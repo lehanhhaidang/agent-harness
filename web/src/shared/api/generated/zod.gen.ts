@@ -3,13 +3,267 @@
 import * as z from 'zod';
 
 /**
- * HealthResponse
+ * ConnectionCheckRequest
  */
-export const zHealthResponse = z.object({
-    status: z.enum(['ok'])
+export const zConnectionCheckRequest = z.object({
+    model: z.string().min(1).max(200),
+    values: z.record(z.string(), z.string()).nullish()
 });
 
 /**
- * The service is up.
+ * ConnectionCheckResponse
+ */
+export const zConnectionCheckResponse = z.object({
+    error_kind: z.string().nullable(),
+    message: z.string().nullable(),
+    ok: z.boolean()
+});
+
+/**
+ * CredentialsRequest
+ */
+export const zCredentialsRequest = z.object({
+    values: z.record(z.string(), z.string())
+});
+
+/**
+ * CredentialsResponse
+ */
+export const zCredentialsResponse = z.object({
+    provider: z.string(),
+    values: z.record(z.string(), z.string())
+});
+
+/**
+ * FormFieldResponse
+ */
+export const zFormFieldResponse = z.object({
+    default: z.string().nullable(),
+    help: z.string().nullable(),
+    label: z.string(),
+    name: z.string(),
+    options: z.array(z.string()),
+    placeholder: z.string().nullable(),
+    required: z.boolean(),
+    type: z.string()
+});
+
+/**
+ * HealthResponse
+ */
+export const zHealthResponse = z.object({
+    name: z.string(),
+    status: z.string(),
+    version: z.string()
+});
+
+/**
+ * MeResponse
+ */
+export const zMeResponse = z.object({
+    account_id: z.uuid(),
+    role: z.string(),
+    workspace_id: z.uuid()
+});
+
+/**
+ * MemberResponse
+ */
+export const zMemberResponse = z.object({
+    account_id: z.uuid(),
+    email: z.string(),
+    joined_at: z.iso.datetime(),
+    name: z.string(),
+    role: z.string(),
+    status: z.string()
+});
+
+/**
+ * NewAdminRequest
+ */
+export const zNewAdminRequest = z.object({
+    email: z.email(),
+    name: z.string().min(1).max(255),
+    password: z.string().min(8).max(128)
+});
+
+/**
+ * ProviderResponse
+ */
+export const zProviderResponse = z.object({
+    configured: z.boolean(),
+    credential_schema: z.array(zFormFieldResponse),
+    description: z.string(),
+    label: z.string(),
+    model_placeholder: z.string().nullable(),
+    name: z.string(),
+    parameter_schema: z.array(zFormFieldResponse)
+});
+
+/**
+ * SessionResponse
+ */
+export const zSessionResponse = z.object({
+    account_id: z.uuid()
+});
+
+/**
+ * SetupRequest
+ */
+export const zSetupRequest = z.object({
+    email: z.email(),
+    init_password: z.string().nullish(),
+    name: z.string().min(1).max(255),
+    password: z.string().min(8).max(128),
+    workspace_name: z.string().min(1).max(255)
+});
+
+/**
+ * SetupResponse
+ */
+export const zSetupResponse = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * SetupStatusResponse
+ */
+export const zSetupStatusResponse = z.object({
+    done: z.boolean(),
+    init_password_required: z.boolean()
+});
+
+/**
+ * SignInRequest
+ */
+export const zSignInRequest = z.object({
+    email: z.email(),
+    password: z.string().min(1).max(128)
+});
+
+/**
+ * ValidationError
+ */
+export const zValidationError = z.object({
+    ctx: z.record(z.string(), z.unknown()).optional(),
+    input: z.unknown().optional(),
+    loc: z.array(z.union([z.string(), z.int()])),
+    msg: z.string(),
+    type: z.string()
+});
+
+/**
+ * HTTPValidationError
+ */
+export const zHttpValidationError = z.object({
+    detail: z.array(zValidationError).optional()
+});
+
+export const zSignInBody = zSignInRequest;
+
+/**
+ * Successful Response
+ */
+export const zSignInResponse = zSessionResponse;
+
+/**
+ * Successful Response
+ */
+export const zSignOutResponse = z.void();
+
+/**
+ * Successful Response
+ */
+export const zGetMeResponse = zMeResponse;
+
+/**
+ * Response List Members
+ *
+ * Successful Response
+ */
+export const zListMembersResponse = z.array(zMemberResponse);
+
+export const zAddAdminBody = zNewAdminRequest;
+
+/**
+ * Successful Response
+ */
+export const zAddAdminResponse = zMemberResponse;
+
+export const zRemoveAdminPath = z.object({
+    account_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveAdminResponse = z.void();
+
+/**
+ * Response List Providers
+ *
+ * Successful Response
+ */
+export const zListProvidersResponse = z.array(zProviderResponse);
+
+export const zCheckConnectionBody = zConnectionCheckRequest;
+
+export const zCheckConnectionPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCheckConnectionResponse = zConnectionCheckResponse;
+
+export const zDeleteCredentialsPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteCredentialsResponse = z.void();
+
+export const zGetCredentialsPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetCredentialsResponse = zCredentialsResponse;
+
+export const zSaveCredentialsBody = zCredentialsRequest;
+
+export const zSaveCredentialsPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveCredentialsResponse = zCredentialsResponse;
+
+/**
+ * Successful Response
+ */
+export const zRefreshResponse = zSessionResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetSetupStatusResponse = zSetupStatusResponse;
+
+export const zRunSetupBody = zSetupRequest;
+
+/**
+ * Successful Response
+ */
+export const zRunSetupResponse = zSetupResponse;
+
+/**
+ * Successful Response
  */
 export const zGetHealthResponse = zHealthResponse;

@@ -8,6 +8,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
 from controllers.console.auth import router as console_auth_router
@@ -18,6 +19,14 @@ from controllers.console.setup import router as console_setup_router
 from controllers.health import router as health_router
 from extensions.application_services import build_application_services
 from extensions.logging_setup import configure_logging
+
+
+def operation_id(route: APIRoute) -> str:
+    """OpenAPI operation ids are the handler names, so the generated web client reads naturally.
+
+    Invariant: handler names are unique across the API (checked by a test).
+    """
+    return route.name
 
 
 def create_app(settings: HarnessSettings | None = None) -> FastAPI:
@@ -31,7 +40,12 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         yield
         services.resources.close()
 
-    app = FastAPI(title=resolved.APP_NAME, version=resolved.APP_VERSION, lifespan=lifespan)
+    app = FastAPI(
+        title=resolved.APP_NAME,
+        version=resolved.APP_VERSION,
+        lifespan=lifespan,
+        generate_unique_id_function=operation_id,
+    )
     app.state.services = services
     register_console_error_handlers(app)
     routers = (

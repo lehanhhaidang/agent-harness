@@ -1,17 +1,12 @@
-import { existsSync } from "node:fs";
-
 import { defineConfig } from "@hey-api/openapi-ts";
 
 /**
  * Regenerate with `pnpm api:generate` after backend schema changes.
- * The backend writes its schema to `api/openapi.json`; until that file exists,
- * the committed fixture keeps the generated client and its consumers compiling.
+ * The backend writes its schema to `api/openapi.json`
+ * (`uv run python -m scripts.export_openapi` in `api/`).
  */
-const backendSchema = "../api/openapi.json";
-const fixtureSchema = "./openapi/fixture.json";
-
 export default defineConfig({
-  input: existsSync(backendSchema) ? backendSchema : fixtureSchema,
+  input: "../api/openapi.json",
   output: {
     path: "src/shared/api/generated",
   },
