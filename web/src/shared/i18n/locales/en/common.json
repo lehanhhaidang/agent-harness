@@ -1,0 +1,11 @@
+{
+  "appName": "Chatbot harness",
+  "console": {
+    "title": "Admin console",
+    "placeholder": "The admin screens arrive in the next step."
+  },
+  "widget": {
+    "title": "Chat",
+    "placeholder": "The chat widget arrives in a later step."
+  }
+}

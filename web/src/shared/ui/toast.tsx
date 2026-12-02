@@ -1,0 +1,36 @@
+"use client";
+
+import { Toast as BaseToast } from "@base-ui/react/toast";
+import type { ReactNode } from "react";
+
+/** Shows toasts added through `useToast().add(...)` anywhere below it. */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  return (
+    <BaseToast.Provider>
+      {children}
+      <BaseToast.Portal>
+        <BaseToast.Viewport className="fixed right-4 bottom-4 flex w-80 flex-col gap-2">
+          <ToastList />
+        </BaseToast.Viewport>
+      </BaseToast.Portal>
+    </BaseToast.Provider>
+  );
+}
+
+function ToastList() {
+  const { toasts } = BaseToast.useToastManager();
+  return toasts.map((toast) => (
+    <BaseToast.Root
+      key={toast.id}
+      toast={toast}
+      className="rounded-panel border border-border bg-surface p-4 shadow-md"
+    >
+      <BaseToast.Content>
+        <BaseToast.Title className="text-sm font-medium" />
+        <BaseToast.Description className="text-sm text-muted" />
+      </BaseToast.Content>
+    </BaseToast.Root>
+  ));
+}
+
+export const useToast = BaseToast.useToastManager;
