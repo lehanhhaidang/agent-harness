@@ -5,20 +5,96 @@ constructs application services. Transport handlers and Celery tasks receive the
 built container; nothing else constructs services or adapters.
 """
 
+import secrets
 from dataclasses import dataclass
 
+from redis import Redis
+from sqlalchemy import Engine
+
+from adapters.auth.passwords import Argon2PasswordHasher
+from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
+from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from configs import HarnessSettings
+from extensions.database import build_engine, build_session_factory
+from extensions.redis_setup import build_redis
+from libs.clock import utcnow
+from libs.keys import derive_key
+from repositories.accounts.account_repository import SqlAccountStore
+from repositories.accounts.setup_repository import SqlSetupStore
+from services.accounts.members import MemberService
+from services.accounts.sessions import SessionService
+from services.accounts.setup import SetupService
 from services.system.health import HealthService
+
+
+@dataclass(frozen=True, slots=True)
+class ConsoleTransportSettings:
+    """Values the Admin API transport needs; handlers never read settings directly."""
+
+    cookie_secure: bool
+    access_ttl: int
+    refresh_ttl: int
+
+
+@dataclass(frozen=True, slots=True)
+class Resources:
+    """Process-wide connections, closed on shutdown."""
+
+    engine: Engine
+    redis: Redis
+
+    def close(self) -> None:
+        self.engine.dispose()
+        self.redis.close()
 
 
 @dataclass(frozen=True, slots=True)
 class ApplicationServices:
     """Every use case the transport layer and tasks may call, built once per process."""
 
+    resources: Resources
     health: HealthService
+    setup: SetupService
+    sessions: SessionService
+    members: MemberService
+    csrf: CsrfTokens
+    console: ConsoleTransportSettings
 
 
 def build_application_services(settings: HarnessSettings) -> ApplicationServices:
+    master_key = settings.HARNESS_SECRET_KEY.get_secret_value()
+    engine = build_engine(settings.SQLALCHEMY_DATABASE_URI)
+    session_factory = build_session_factory(engine)
+    redis = build_redis(settings.REDIS_URL)
+
+    hasher = Argon2PasswordHasher()
+    accounts = SqlAccountStore(session_factory)
+    init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
+
     return ApplicationServices(
+        resources=Resources(engine=engine, redis=redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
+        setup=SetupService(
+            store=SqlSetupStore(session_factory), hasher=hasher, clock=utcnow, init_password=init_password
+        ),
+        sessions=SessionService(
+            accounts=accounts,
+            hasher=hasher,
+            access_tokens=JwtAccessTokenCodec(
+                derive_key(master_key, "admin-session"), settings.ACCESS_TOKEN_TTL_SECONDS, utcnow
+            ),
+            refresh_tokens=RedisRefreshTokenStore(redis, settings.REFRESH_TOKEN_TTL_SECONDS),
+            limiter=RedisLoginLimiter(redis, settings.LOGIN_MAX_FAILURES, settings.LOGIN_LOCKOUT_SECONDS),
+            clock=utcnow,
+            access_ttl=settings.ACCESS_TOKEN_TTL_SECONDS,
+            refresh_ttl=settings.REFRESH_TOKEN_TTL_SECONDS,
+            timing_dummy_hash=hasher.hash(secrets.token_urlsafe(16)),
+        ),
+        members=MemberService(accounts=accounts, hasher=hasher),
+        csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
+        console=ConsoleTransportSettings(
+            cookie_secure=settings.COOKIE_SECURE,
+            access_ttl=settings.ACCESS_TOKEN_TTL_SECONDS,
+            refresh_ttl=settings.REFRESH_TOKEN_TTL_SECONDS,
+        ),
     )

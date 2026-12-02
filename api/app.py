@@ -4,9 +4,16 @@ Run in development with:
     uv run uvicorn app:create_app --factory --reload
 """
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from configs import HarnessSettings
+from controllers.console.auth import router as console_auth_router
+from controllers.console.errors import register_console_error_handlers
+from controllers.console.members import router as console_members_router
+from controllers.console.setup import router as console_setup_router
 from controllers.health import router as health_router
 from extensions.application_services import build_application_services
 from extensions.logging_setup import configure_logging
@@ -16,8 +23,16 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     """Build the API. `settings` defaults to values read from the environment."""
     resolved = settings if settings is not None else HarnessSettings()
     configure_logging(resolved.LOG_LEVEL)
+    services = build_application_services(resolved)
 
-    app = FastAPI(title=resolved.APP_NAME, version=resolved.APP_VERSION)
-    app.state.services = build_application_services(resolved)
-    app.include_router(health_router)
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        yield
+        services.resources.close()
+
+    app = FastAPI(title=resolved.APP_NAME, version=resolved.APP_VERSION, lifespan=lifespan)
+    app.state.services = services
+    register_console_error_handlers(app)
+    for router in (health_router, console_setup_router, console_auth_router, console_members_router):
+        app.include_router(router)
     return app

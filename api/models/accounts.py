@@ -50,10 +50,18 @@ class WorkspaceMember(IdMixin, TimestampMixin, TypeBase):
     role: Mapped[WorkspaceRole] = mapped_column(EnumText(WorkspaceRole))
 
 
+SETUP_SINGLETON_KEY = "default"
+
+
 class SetupState(IdMixin, TimestampMixin, TypeBase):
-    """Records that first-run setup finished. At most one row exists."""
+    """Records that first-run setup finished.
+
+    Invariant: at most one row exists. The unique `singleton_key` (always `SETUP_SINGLETON_KEY`)
+    makes a concurrent second setup fail at insert time.
+    """
 
     __tablename__ = "setup_state"
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), unique=True)
     completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    singleton_key: Mapped[str] = mapped_column(String(16), unique=True, default=SETUP_SINGLETON_KEY)
