@@ -11,7 +11,7 @@ Dependencies point toward the application core. Outer layers know about inner on
 - **Transport** (`controllers/`): FastAPI routers. Admits the caller, validates input, maps it to application inputs, calls one use case, translates application errors into HTTP errors, and serializes the result. No business rules, no persistence.
 - **Application** (`services/<area>/`): application services own use cases and orchestration. They work with plain values, the admitted caller identity, domain objects, and the ports they declare. They never import FastAPI, SQLAlchemy, Celery, Redis, configuration, persistence models, transport code, or concrete adapters.
 - **Domain** (`domain/<area>/`): aggregates, entities, value objects, and domain services own business state, invariants, transitions, and policies. No external I/O; no dependency on the application layer or infrastructure.
-- **Infrastructure**: repositories (`repositories/<area>/`), provider plugins (`providers/<kind>/<name>/`), Celery tasks (`tasks/`), and other adapters implement ports over the database, caches, queues, and external services. They depend on the contracts they implement, never on transport.
+- **Infrastructure**: repositories (`repositories/<area>/`), runtime adapters (`adapters/`), provider plugins (`providers/<kind>/<name>/`), Celery tasks (`tasks/`), and other adapters implement ports over the database, caches, queues, and external services. They depend on the contracts they implement, never on transport.
 - **Composition root** (`extensions/`): the only place that chooses implementations, reads configuration, and constructs services. Everything else receives its dependencies.
 - **Persistence models** (`models/`): describe tables and nothing else.
 - **Shared support** (`libs/`): framework-neutral caller identity and business-agnostic utilities. No product policy.
@@ -28,6 +28,7 @@ api/
   services/<area>/    # use cases, records, ports, errors
   domain/<area>/      # pure business model, only where needed
   repositories/<area>/
+  adapters/           # runtime adapters: Redis streams, agent runtime, crypto, rate limiting
   providers/<kind>/<name>/
   tasks/              # Celery entry points (thin)
   models/             # SQLAlchemy mappings

@@ -1,0 +1,64 @@
+# Chat streaming contract
+
+How a chat run reaches the widget. The run executes in a worker; the API only relays events.
+
+## Flow
+
+1. The widget sends `POST /widget/chat` with the conversation id (or none for a new one) and the question.
+2. The API validates the caller, creates the message row (status `pending`), and creates the run id.
+3. The API records the current tail of `stream:run:{run_id}` (`XREVRANGE … COUNT 1`, or `0-0` when empty) as the read position.
+4. The API starts reading from that position, then enqueues the `chat_run` Celery task. The enqueue is idempotent per run id. Reading starts before the task, so no early event is lost.
+5. The response is an SSE stream that relays every event from the Redis stream until a terminal event.
+
+## Redis stream
+
+- Key: `stream:run:{run_id}`. Each event is one `XADD` entry with a single `data` field holding the JSON event.
+- `XADD … MAXLEN ~ 5000`, and the key's TTL (default 600 s) is refreshed on every event.
+- The Redis entry id is the SSE `id`, so a client that reconnects with `Last-Event-ID` resumes with `XREAD` from that id and never receives an event twice.
+
+## SSE framing
+
+```
+id: <redis entry id>
+event: <event type>
+data: <JSON>
+
+```
+
+- `ping` is sent immediately when the stream opens and every 10 seconds of silence. It has no `id` and is never stored in Redis.
+- The stream closes after a terminal event, or after an idle timeout (default 300 s) with no event from the worker.
+- Proxies must not buffer: responses set `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
+
+## Event union
+
+Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, and `created_at` (ISO 8601, UTC). Variants:
+
+| `type` | Extra fields | Terminal |
+|---|---|---|
+| `run_started` | — | no |
+| `text_delta` | `text` | no |
+| `message_end` | `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`), `latency_ms` | yes |
+| `error` | `code`, `status`, `message` | yes |
+| `stopped` | — | yes |
+
+Later phases add variants (tool calls, approval requests, citations). Clients must ignore unknown event types instead of failing.
+
+### Error codes
+
+`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Initial codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `internal_error` (500).
+
+## Guarantees
+
+- **Exactly one terminal event per run.** If the worker crashes or the task fails, the failure handler publishes `error` with `internal_error`. A watchdog marks runs that exceed the run timeout as failed and publishes the terminal event.
+- **The message row is the source of truth.** The final answer, status, usage, and latency are written to the database before the terminal event is published.
+
+## Stop
+
+- `POST /widget/runs/{run_id}/stop` checks that the caller owns the run, then sets `run:stop:{run_id}` with a TTL.
+- The worker checks the flag between model chunks and ends the run with `stopped`.
+
+## Reconnect
+
+- `GET /widget/runs/{run_id}/events` with `Last-Event-ID` resumes from that entry.
+- If the run already finished and the stream expired, the API rebuilds the final state from the message row and sends a single terminal event.
+- Ownership is checked on every reconnect.

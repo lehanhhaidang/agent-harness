@@ -27,6 +27,9 @@ The harness is built for the author's own work first: whenever a project needs a
 | 9. Model selection and routing | Decided | [design/components/09-model-routing.md](design/components/09-model-routing.md) |
 | Decisions before P0 | Decided | [design/pre-p0-decisions.md](design/pre-p0-decisions.md) |
 | Roadmap (P0–P5) | Decided | [design/roadmap.md](design/roadmap.md) |
+| P0: running skeleton | In progress | [design/phases/P0.md](design/phases/P0.md) |
+| Chat streaming contract | Decided | [docs/CHAT_STREAMING.md](docs/CHAT_STREAMING.md) |
+| Testing strategy | Decided | [docs/TESTING.md](docs/TESTING.md) |
 | Coding conventions | Decided | [AGENTS.md](AGENTS.md), [api/AGENTS.md](api/AGENTS.md), [web/AGENTS.md](web/AGENTS.md), [docs/](docs/) |
 | Decision log | Ongoing | [design/decision-log.md](design/decision-log.md) |
 
