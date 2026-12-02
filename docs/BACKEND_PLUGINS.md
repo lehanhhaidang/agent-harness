@@ -41,12 +41,15 @@ A plugin never reads configuration, environment variables, or the database. It r
 
 ## Registry and loading
 
-- **Stage 1 (now):** plugins run in-process. They are discovered through Python entry points (group `harness.plugins.<kind>`), validated against their manifest at startup, and registered by kind and name.
+- **Stage 1 (now):** plugins run in-process. Built-in plugins are registered by the catalog in `api/providers/registry.py`; third-party packages add plugins through Python entry points (group `harness.plugins.<kind>`, for example `harness.plugins.model`). Duplicate names fail at startup.
 - **Stage 2 (later, optional):** a separate plugin runtime process for installing plugins at runtime or isolating untrusted plugins. The port contracts must not change when this happens, so keep them serializable: plain records in, plain records or streams of records out.
 
 ## Credentials
 
 - Credentials are stored per workspace, encrypted in the database with the master key, and shown masked in the Admin UI.
+- Encryption is AES-256-GCM with a key derived from the master key for this purpose only. Ciphertext is versioned (`v1:`) so another key provider can be added later, and the workspace and provider are authenticated with it, so a value copied to another row does not decrypt.
+- The Admin UI sends a masked secret back unchanged to keep the stored value; the server never returns a secret in clear.
+- A connection check makes one minimal real request (a few output tokens) with the given or stored values and reports one of the error categories above.
 - Only the composition root decrypts them, right before constructing the plugin instance.
 - Never log credentials, include them in traces, or return them from any API.
 

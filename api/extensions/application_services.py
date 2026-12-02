@@ -14,16 +14,20 @@ from sqlalchemy import Engine
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
 from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
+from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.redis_setup import build_redis
 from libs.clock import utcnow
 from libs.keys import derive_key
+from providers.registry import build_plugin_catalog
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
+from repositories.providers.credential_repository import SqlCredentialStore
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
+from services.providers.service import ProviderService
 from services.system.health import HealthService
 
 
@@ -57,6 +61,7 @@ class ApplicationServices:
     setup: SetupService
     sessions: SessionService
     members: MemberService
+    providers: ProviderService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
 
@@ -91,6 +96,11 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             timing_dummy_hash=hasher.hash(secrets.token_urlsafe(16)),
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
+        providers=ProviderService(
+            catalog=build_plugin_catalog(),
+            store=SqlCredentialStore(session_factory),
+            cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
+        ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,
