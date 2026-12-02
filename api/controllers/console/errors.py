@@ -14,6 +14,18 @@ from services.accounts.contracts import (
     MemberNotFoundError,
     SetupAlreadyDoneError,
 )
+from services.apps.contracts import (
+    AppNameTakenError,
+    AppNotFoundError,
+    AppsError,
+    EmptyPromptError,
+    InvalidAppSettingsError,
+    PromptConflictError,
+    PromptVersionNotFoundError,
+    RoleInUseError,
+    RoleNameTakenError,
+    RoleNotFoundError,
+)
 from services.providers.contracts import (
     CredentialsNotConfiguredError,
     InvalidCredentialsInputError,
@@ -21,7 +33,7 @@ from services.providers.contracts import (
     UnknownProviderError,
 )
 
-ConsoleError = AccountsError | ProvidersError
+ConsoleError = AccountsError | ProvidersError | AppsError
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
@@ -35,6 +47,15 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     UnknownProviderError: (status.HTTP_404_NOT_FOUND, "unknown_provider"),
     CredentialsNotConfiguredError: (status.HTTP_404_NOT_FOUND, "credentials_not_configured"),
     InvalidCredentialsInputError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_credentials_input"),
+    AppNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
+    RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
+    PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),
+    AppNameTakenError: (status.HTTP_409_CONFLICT, "app_name_taken"),
+    RoleNameTakenError: (status.HTTP_409_CONFLICT, "role_name_taken"),
+    RoleInUseError: (status.HTTP_409_CONFLICT, "role_in_use"),
+    InvalidAppSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_app_settings"),
+    EmptyPromptError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "empty_prompt"),
+    PromptConflictError: (status.HTTP_409_CONFLICT, "prompt_conflict"),
 }
 
 
@@ -44,11 +65,11 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
 
 
 async def _handle_console_error(_: Request, error: Exception) -> JSONResponse:
-    if not isinstance(error, AccountsError | ProvidersError):
+    if not isinstance(error, AccountsError | ProvidersError | AppsError):
         raise error
     return console_error_response(error)
 
 
 def register_console_error_handlers(app: FastAPI) -> None:
-    for error_type in (AccountsError, ProvidersError):
+    for error_type in (AccountsError, ProvidersError, AppsError):
         app.add_exception_handler(error_type, _handle_console_error)

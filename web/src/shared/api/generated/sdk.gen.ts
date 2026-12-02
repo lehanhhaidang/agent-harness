@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAdminData, AddAdminErrors, AddAdminResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetSetupStatusData, GetSetupStatusResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
-import { zAddAdminBody, zAddAdminResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetSetupStatusResponse, zListMembersResponse, zListProvidersResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSignInBody, zSignInResponse, zSignOutResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetSetupStatusData, GetSetupStatusResponses, ListAppsData, ListAppsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetSetupStatusResponse, zListAppsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSignInBody, zSignInResponse, zSignOutResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -20,6 +20,216 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * List Apps
+ */
+export const listApps = <ThrowOnError extends boolean = false>(options?: Options<ListAppsData, ThrowOnError>): RequestResult<ListAppsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListAppsResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListAppsResponse.parseAsync(data),
+    url: '/console/api/apps',
+    ...options
+});
+
+/**
+ * Create App
+ */
+export const createApp = <ThrowOnError extends boolean = false>(options: Options<CreateAppData, ThrowOnError>): RequestResult<CreateAppResponses, CreateAppErrors, ThrowOnError> => (options.client ?? client).post<CreateAppResponses, CreateAppErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zCreateAppBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zCreateAppResponse.parseAsync(data),
+    url: '/console/api/apps',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Role
+ */
+export const deleteRole = <ThrowOnError extends boolean = false>(options: Options<DeleteRoleData, ThrowOnError>): RequestResult<DeleteRoleResponses, DeleteRoleErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoleResponses, DeleteRoleErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteRolePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteRoleResponse.parseAsync(data),
+    url: '/console/api/apps/roles/{role_id}',
+    ...options
+});
+
+/**
+ * Set Role Model
+ */
+export const setRoleModel = <ThrowOnError extends boolean = false>(options: Options<SetRoleModelData, ThrowOnError>): RequestResult<SetRoleModelResponses, SetRoleModelErrors, ThrowOnError> => (options.client ?? client).put<SetRoleModelResponses, SetRoleModelErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSetRoleModelBody,
+        path: zSetRoleModelPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetRoleModelResponse.parseAsync(data),
+    url: '/console/api/apps/roles/{role_id}/model',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Prompt
+ */
+export const getPrompt = <ThrowOnError extends boolean = false>(options: Options<GetPromptData, ThrowOnError>): RequestResult<GetPromptResponses, GetPromptErrors, ThrowOnError> => (options.client ?? client).get<GetPromptResponses, GetPromptErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetPromptPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetPromptResponse.parseAsync(data),
+    url: '/console/api/apps/roles/{role_id}/prompt',
+    ...options
+});
+
+/**
+ * Save Prompt Draft
+ */
+export const savePromptDraft = <ThrowOnError extends boolean = false>(options: Options<SavePromptDraftData, ThrowOnError>): RequestResult<SavePromptDraftResponses, SavePromptDraftErrors, ThrowOnError> => (options.client ?? client).put<SavePromptDraftResponses, SavePromptDraftErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSavePromptDraftBody,
+        path: zSavePromptDraftPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSavePromptDraftResponse.parseAsync(data),
+    url: '/console/api/apps/roles/{role_id}/prompt/draft',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Publish Prompt
+ */
+export const publishPrompt = <ThrowOnError extends boolean = false>(options: Options<PublishPromptData, ThrowOnError>): RequestResult<PublishPromptResponses, PublishPromptErrors, ThrowOnError> => (options.client ?? client).post<PublishPromptResponses, PublishPromptErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zPublishPromptPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zPublishPromptResponse.parseAsync(data),
+    url: '/console/api/apps/roles/{role_id}/prompt/publish',
+    ...options
+});
+
+/**
+ * Rollback Prompt
+ *
+ * Copy an old version into the draft. Nothing changes for end users until the draft is published.
+ */
+export const rollbackPrompt = <ThrowOnError extends boolean = false>(options: Options<RollbackPromptData, ThrowOnError>): RequestResult<RollbackPromptResponses, RollbackPromptErrors, ThrowOnError> => (options.client ?? client).post<RollbackPromptResponses, RollbackPromptErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zRollbackPromptBody,
+        path: zRollbackPromptPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zRollbackPromptResponse.parseAsync(data),
+    url: '/console/api/apps/roles/{role_id}/prompt/rollback',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get App
+ */
+export const getApp = <ThrowOnError extends boolean = false>(options: Options<GetAppData, ThrowOnError>): RequestResult<GetAppResponses, GetAppErrors, ThrowOnError> => (options.client ?? client).get<GetAppResponses, GetAppErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetAppPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetAppResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}',
+    ...options
+});
+
+/**
+ * Update App
+ */
+export const updateApp = <ThrowOnError extends boolean = false>(options: Options<UpdateAppData, ThrowOnError>): RequestResult<UpdateAppResponses, UpdateAppErrors, ThrowOnError> => (options.client ?? client).put<UpdateAppResponses, UpdateAppErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zUpdateAppBody,
+        path: zUpdateAppPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUpdateAppResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Roles
+ */
+export const listRoles = <ThrowOnError extends boolean = false>(options: Options<ListRolesData, ThrowOnError>): RequestResult<ListRolesResponses, ListRolesErrors, ThrowOnError> => (options.client ?? client).get<ListRolesResponses, ListRolesErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zListRolesPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListRolesResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}/roles',
+    ...options
+});
+
+/**
+ * Add Role
+ */
+export const addRole = <ThrowOnError extends boolean = false>(options: Options<AddRoleData, ThrowOnError>): RequestResult<AddRoleResponses, AddRoleErrors, ThrowOnError> => (options.client ?? client).post<AddRoleResponses, AddRoleErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zAddRoleBody,
+        path: zAddRolePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zAddRoleResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Rotate Site Key
+ *
+ * Issue a new public site key. Pages embedding the old key stop working for anonymous visitors.
+ */
+export const rotateSiteKey = <ThrowOnError extends boolean = false>(options: Options<RotateSiteKeyData, ThrowOnError>): RequestResult<RotateSiteKeyResponses, RotateSiteKeyErrors, ThrowOnError> => (options.client ?? client).post<RotateSiteKeyResponses, RotateSiteKeyErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zRotateSiteKeyPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zRotateSiteKeyResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}/site-key',
+    ...options
+});
 
 /**
  * Sign In

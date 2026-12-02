@@ -3,8 +3,270 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, checkConnection, deleteCredentials, getCredentials, getHealth, getMe, getSetupStatus, listMembers, listProviders, type Options, refresh, removeAdmin, runSetup, saveCredentials, signIn, signOut } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetHealthData, GetHealthResponse, GetMeData, GetMeResponse, GetSetupStatusData, GetSetupStatusResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse } from '../types.gen';
+import { addAdmin, addRole, checkConnection, createApp, deleteCredentials, deleteRole, getApp, getCredentials, getHealth, getMe, getPrompt, getSetupStatus, listApps, listMembers, listProviders, listRoles, type Options, publishPrompt, refresh, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setRoleModel, signIn, signOut, updateApp } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CreateAppData, CreateAppError, CreateAppResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetHealthData, GetHealthResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetSetupStatusData, GetSetupStatusResponse, ListAppsData, ListAppsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, UpdateAppData, UpdateAppError, UpdateAppResponse } from '../types.gen';
+
+export type QueryKey<TOptions extends Options> = [
+    Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
+        _id: string;
+        _infinite?: boolean;
+        tags?: ReadonlyArray<string>;
+    }
+];
+
+const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions, infinite?: boolean, tags?: ReadonlyArray<string>): [
+    QueryKey<TOptions>[0]
+] => {
+    const params: QueryKey<TOptions>[0] = { _id: id, baseUrl: options?.baseUrl || (options?.client ?? client).getConfig().baseUrl } as QueryKey<TOptions>[0];
+    if (infinite) {
+        params._infinite = infinite;
+    }
+    if (tags) {
+        params.tags = tags;
+    }
+    if (options?.body) {
+        params.body = options.body;
+    }
+    if (options?.headers) {
+        params.headers = options.headers;
+    }
+    if (options?.path) {
+        params.path = options.path;
+    }
+    if (options?.query) {
+        params.query = options.query;
+    }
+    return [params];
+};
+
+export const listAppsQueryKey = (options?: Options<ListAppsData>) => createQueryKey('listApps', options);
+
+/**
+ * List Apps
+ */
+export const listAppsOptions = (options?: Options<ListAppsData>) => queryOptions<ListAppsResponse, DefaultError, ListAppsResponse, ReturnType<typeof listAppsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listApps({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAppsQueryKey(options)
+});
+
+/**
+ * Create App
+ */
+export const createAppMutation = (options?: Partial<Options<CreateAppData>>): UseMutationOptions<CreateAppResponse, CreateAppError, Options<CreateAppData>> => {
+    const mutationOptions: UseMutationOptions<CreateAppResponse, CreateAppError, Options<CreateAppData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createApp({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Role
+ */
+export const deleteRoleMutation = (options?: Partial<Options<DeleteRoleData>>): UseMutationOptions<DeleteRoleResponse, DeleteRoleError, Options<DeleteRoleData>> => {
+    const mutationOptions: UseMutationOptions<DeleteRoleResponse, DeleteRoleError, Options<DeleteRoleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteRole({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Set Role Model
+ */
+export const setRoleModelMutation = (options?: Partial<Options<SetRoleModelData>>): UseMutationOptions<SetRoleModelResponse, SetRoleModelError, Options<SetRoleModelData>> => {
+    const mutationOptions: UseMutationOptions<SetRoleModelResponse, SetRoleModelError, Options<SetRoleModelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setRoleModel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getPromptQueryKey = (options: Options<GetPromptData>) => createQueryKey('getPrompt', options);
+
+/**
+ * Get Prompt
+ */
+export const getPromptOptions = (options: Options<GetPromptData>) => queryOptions<GetPromptResponse, GetPromptError, GetPromptResponse, ReturnType<typeof getPromptQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPrompt({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPromptQueryKey(options)
+});
+
+/**
+ * Save Prompt Draft
+ */
+export const savePromptDraftMutation = (options?: Partial<Options<SavePromptDraftData>>): UseMutationOptions<SavePromptDraftResponse, SavePromptDraftError, Options<SavePromptDraftData>> => {
+    const mutationOptions: UseMutationOptions<SavePromptDraftResponse, SavePromptDraftError, Options<SavePromptDraftData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await savePromptDraft({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Publish Prompt
+ */
+export const publishPromptMutation = (options?: Partial<Options<PublishPromptData>>): UseMutationOptions<PublishPromptResponse, PublishPromptError, Options<PublishPromptData>> => {
+    const mutationOptions: UseMutationOptions<PublishPromptResponse, PublishPromptError, Options<PublishPromptData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await publishPrompt({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Rollback Prompt
+ *
+ * Copy an old version into the draft. Nothing changes for end users until the draft is published.
+ */
+export const rollbackPromptMutation = (options?: Partial<Options<RollbackPromptData>>): UseMutationOptions<RollbackPromptResponse, RollbackPromptError, Options<RollbackPromptData>> => {
+    const mutationOptions: UseMutationOptions<RollbackPromptResponse, RollbackPromptError, Options<RollbackPromptData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await rollbackPrompt({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAppQueryKey = (options: Options<GetAppData>) => createQueryKey('getApp', options);
+
+/**
+ * Get App
+ */
+export const getAppOptions = (options: Options<GetAppData>) => queryOptions<GetAppResponse, GetAppError, GetAppResponse, ReturnType<typeof getAppQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getApp({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAppQueryKey(options)
+});
+
+/**
+ * Update App
+ */
+export const updateAppMutation = (options?: Partial<Options<UpdateAppData>>): UseMutationOptions<UpdateAppResponse, UpdateAppError, Options<UpdateAppData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAppResponse, UpdateAppError, Options<UpdateAppData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateApp({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listRolesQueryKey = (options: Options<ListRolesData>) => createQueryKey('listRoles', options);
+
+/**
+ * List Roles
+ */
+export const listRolesOptions = (options: Options<ListRolesData>) => queryOptions<ListRolesResponse, ListRolesError, ListRolesResponse, ReturnType<typeof listRolesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listRoles({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listRolesQueryKey(options)
+});
+
+/**
+ * Add Role
+ */
+export const addRoleMutation = (options?: Partial<Options<AddRoleData>>): UseMutationOptions<AddRoleResponse, AddRoleError, Options<AddRoleData>> => {
+    const mutationOptions: UseMutationOptions<AddRoleResponse, AddRoleError, Options<AddRoleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addRole({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Rotate Site Key
+ *
+ * Issue a new public site key. Pages embedding the old key stop working for anonymous visitors.
+ */
+export const rotateSiteKeyMutation = (options?: Partial<Options<RotateSiteKeyData>>): UseMutationOptions<RotateSiteKeyResponse, RotateSiteKeyError, Options<RotateSiteKeyData>> => {
+    const mutationOptions: UseMutationOptions<RotateSiteKeyResponse, RotateSiteKeyError, Options<RotateSiteKeyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await rotateSiteKey({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 /**
  * Sign In
@@ -38,39 +300,6 @@ export const signOutMutation = (options?: Partial<Options<SignOutData>>): UseMut
         }
     };
     return mutationOptions;
-};
-
-export type QueryKey<TOptions extends Options> = [
-    Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
-        _id: string;
-        _infinite?: boolean;
-        tags?: ReadonlyArray<string>;
-    }
-];
-
-const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions, infinite?: boolean, tags?: ReadonlyArray<string>): [
-    QueryKey<TOptions>[0]
-] => {
-    const params: QueryKey<TOptions>[0] = { _id: id, baseUrl: options?.baseUrl || (options?.client ?? client).getConfig().baseUrl } as QueryKey<TOptions>[0];
-    if (infinite) {
-        params._infinite = infinite;
-    }
-    if (tags) {
-        params.tags = tags;
-    }
-    if (options?.body) {
-        params.body = options.body;
-    }
-    if (options?.headers) {
-        params.headers = options.headers;
-    }
-    if (options?.path) {
-        params.path = options.path;
-    }
-    if (options?.query) {
-        params.query = options.query;
-    }
-    return [params];
 };
 
 export const getMeQueryKey = (options?: Options<GetMeData>) => createQueryKey('getMe', options);

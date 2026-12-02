@@ -23,10 +23,13 @@ from libs.keys import derive_key
 from providers.registry import build_plugin_catalog
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
+from repositories.apps.app_repository import SqlAppStore
+from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
+from services.apps.service import AppService, PromptService
 from services.providers.service import ProviderService
 from services.system.health import HealthService
 
@@ -62,6 +65,8 @@ class ApplicationServices:
     sessions: SessionService
     members: MemberService
     providers: ProviderService
+    apps: AppService
+    prompts: PromptService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
 
@@ -73,6 +78,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     redis = build_redis(settings.REDIS_URL)
 
     hasher = Argon2PasswordHasher()
+    catalog = build_plugin_catalog()
+    app_store = SqlAppStore(session_factory)
     accounts = SqlAccountStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
@@ -97,10 +104,12 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=ProviderService(
-            catalog=build_plugin_catalog(),
+            catalog=catalog,
             store=SqlCredentialStore(session_factory),
             cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
         ),
+        apps=AppService(apps=app_store, catalog=catalog),
+        prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,

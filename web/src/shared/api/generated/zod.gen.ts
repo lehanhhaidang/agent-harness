@@ -35,6 +35,13 @@ export const zCredentialsResponse = z.object({
 });
 
 /**
+ * DraftBody
+ */
+export const zDraftBody = z.object({
+    content: z.string().max(50000)
+});
+
+/**
  * FormFieldResponse
  */
 export const zFormFieldResponse = z.object({
@@ -79,12 +86,72 @@ export const zMemberResponse = z.object({
 });
 
 /**
+ * ModelChoiceBody
+ */
+export const zModelChoiceBody = z.object({
+    model: z.string().max(200).nullish(),
+    provider: z.string().max(64).nullish()
+});
+
+/**
+ * AppResponse
+ */
+export const zAppResponse = z.object({
+    allowed_origins: z.array(z.string()),
+    anonymous_enabled: z.boolean(),
+    anonymous_role: z.string().nullable(),
+    app_code: z.string(),
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    jwks_url: z.string().nullable(),
+    jwt_audience: z.string().nullable(),
+    jwt_issuer: z.string().nullable(),
+    model: zModelChoiceBody,
+    name: z.string(),
+    roles_claim: z.string(),
+    site_key: z.string()
+});
+
+/**
+ * AppSettingsBody
+ */
+export const zAppSettingsBody = z.object({
+    allowed_origins: z.array(z.string()).max(50).optional(),
+    anonymous_enabled: z.boolean().optional().default(false),
+    anonymous_role: z.string().nullish(),
+    jwks_url: z.string().max(2048).nullish(),
+    jwt_audience: z.string().max(2048).nullish(),
+    jwt_issuer: z.string().max(2048).nullish(),
+    model: zModelChoiceBody.optional(),
+    name: z.string().min(1).max(255),
+    roles_claim: z.string().max(64).optional().default('roles')
+});
+
+/**
  * NewAdminRequest
  */
 export const zNewAdminRequest = z.object({
     email: z.email(),
     name: z.string().min(1).max(255),
     password: z.string().min(8).max(128)
+});
+
+/**
+ * NewRoleBody
+ */
+export const zNewRoleBody = z.object({
+    model: zModelChoiceBody.optional(),
+    name: z.string().min(1).max(64)
+});
+
+/**
+ * PromptVersionResponse
+ */
+export const zPromptVersionResponse = z.object({
+    content: z.string(),
+    published_at: z.iso.datetime(),
+    published_by: z.uuid().nullable(),
+    version: z.int()
 });
 
 /**
@@ -98,6 +165,34 @@ export const zProviderResponse = z.object({
     model_placeholder: z.string().nullable(),
     name: z.string(),
     parameter_schema: z.array(zFormFieldResponse)
+});
+
+/**
+ * RoleResponse
+ */
+export const zRoleResponse = z.object({
+    app_id: z.uuid(),
+    id: z.uuid(),
+    model: zModelChoiceBody,
+    name: z.string(),
+    published_version: z.int().nullable()
+});
+
+/**
+ * PromptStateResponse
+ */
+export const zPromptStateResponse = z.object({
+    draft: z.string(),
+    history: z.array(zPromptVersionResponse),
+    published_version: z.int().nullable(),
+    role: zRoleResponse
+});
+
+/**
+ * RollbackBody
+ */
+export const zRollbackBody = z.object({
+    version: z.int().gte(1)
 });
 
 /**
@@ -158,6 +253,131 @@ export const zValidationError = z.object({
 export const zHttpValidationError = z.object({
     detail: z.array(zValidationError).optional()
 });
+
+/**
+ * Response List Apps
+ *
+ * Successful Response
+ */
+export const zListAppsResponse = z.array(zAppResponse);
+
+export const zCreateAppBody = zAppSettingsBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateAppResponse = zAppResponse;
+
+export const zDeleteRolePath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteRoleResponse = z.void();
+
+export const zSetRoleModelBody = zModelChoiceBody;
+
+export const zSetRoleModelPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetRoleModelResponse = zRoleResponse;
+
+export const zGetPromptPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetPromptResponse = zPromptStateResponse;
+
+export const zSavePromptDraftBody = zDraftBody;
+
+export const zSavePromptDraftPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSavePromptDraftResponse = zPromptStateResponse;
+
+export const zPublishPromptPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublishPromptResponse = zPromptStateResponse;
+
+export const zRollbackPromptBody = zRollbackBody;
+
+export const zRollbackPromptPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRollbackPromptResponse = zPromptStateResponse;
+
+export const zGetAppPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAppResponse = zAppResponse;
+
+export const zUpdateAppBody = zAppSettingsBody;
+
+export const zUpdateAppPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateAppResponse = zAppResponse;
+
+export const zListRolesPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Response List Roles
+ *
+ * Successful Response
+ */
+export const zListRolesResponse = z.array(zRoleResponse);
+
+export const zAddRoleBody = zNewRoleBody;
+
+export const zAddRolePath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddRoleResponse = zRoleResponse;
+
+export const zRotateSiteKeyPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRotateSiteKeyResponse = zAppResponse;
 
 export const zSignInBody = zSignInRequest;
 
