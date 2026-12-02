@@ -18,6 +18,8 @@ from controllers.console.members import router as console_members_router
 from controllers.console.providers import router as console_providers_router
 from controllers.console.setup import router as console_setup_router
 from controllers.health import router as health_router
+from controllers.widget.errors import register_widget_error_handlers
+from controllers.widget.session import router as widget_session_router
 from extensions.application_services import build_application_services
 from extensions.logging_setup import configure_logging
 
@@ -49,6 +51,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     )
     app.state.services = services
     register_console_error_handlers(app)
+    register_widget_error_handlers(app)
     routers = (
         health_router,
         console_setup_router,
@@ -56,6 +59,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_members_router,
         console_providers_router,
         console_apps_router,
+        widget_session_router,
     )
     for router in routers:
         app.include_router(router)

@@ -3,6 +3,27 @@
 import * as z from 'zod';
 
 /**
+ * AnonymousSessionRequest
+ */
+export const zAnonymousSessionRequest = z.object({
+    app_code: z.string().min(1).max(64),
+    session_id: z.string().min(1).max(128),
+    site_key: z.string().min(1).max(64)
+});
+
+/**
+ * CallerResponse
+ */
+export const zCallerResponse = z.object({
+    app_id: z.uuid(),
+    attributes: z.record(z.string(), z.string()),
+    end_user_id: z.uuid(),
+    kind: z.string(),
+    role: z.string(),
+    roles: z.array(z.string())
+});
+
+/**
  * ConnectionCheckRequest
  */
 export const zConnectionCheckRequest = z.object({
@@ -62,6 +83,14 @@ export const zHealthResponse = z.object({
     name: z.string(),
     status: z.string(),
     version: z.string()
+});
+
+/**
+ * HostSessionRequest
+ */
+export const zHostSessionRequest = z.object({
+    app_code: z.string().min(1).max(64),
+    host_token: z.string().min(1).max(8192)
 });
 
 /**
@@ -196,13 +225,6 @@ export const zRollbackBody = z.object({
 });
 
 /**
- * SessionResponse
- */
-export const zSessionResponse = z.object({
-    account_id: z.uuid()
-});
-
-/**
  * SetupRequest
  */
 export const zSetupRequest = z.object({
@@ -252,6 +274,22 @@ export const zValidationError = z.object({
  */
 export const zHttpValidationError = z.object({
     detail: z.array(zValidationError).optional()
+});
+
+/**
+ * SessionResponse
+ */
+export const zControllersConsoleAuthSessionResponse = z.object({
+    account_id: z.uuid()
+});
+
+/**
+ * SessionResponse
+ */
+export const zControllersWidgetSessionSessionResponse = z.object({
+    caller: zCallerResponse,
+    expires_in: z.int(),
+    token: z.string()
 });
 
 /**
@@ -384,7 +422,7 @@ export const zSignInBody = zSignInRequest;
 /**
  * Successful Response
  */
-export const zSignInResponse = zSessionResponse;
+export const zSignInResponse = zControllersConsoleAuthSessionResponse;
 
 /**
  * Successful Response
@@ -469,7 +507,7 @@ export const zSaveCredentialsResponse = zCredentialsResponse;
 /**
  * Successful Response
  */
-export const zRefreshResponse = zSessionResponse;
+export const zRefreshResponse = zControllersConsoleAuthSessionResponse;
 
 /**
  * Successful Response
@@ -487,3 +525,22 @@ export const zRunSetupResponse = zSetupResponse;
  * Successful Response
  */
 export const zGetHealthResponse = zHealthResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetWidgetCallerResponse = zCallerResponse;
+
+export const zStartHostSessionBody = zHostSessionRequest;
+
+/**
+ * Successful Response
+ */
+export const zStartHostSessionResponse = zControllersWidgetSessionSessionResponse;
+
+export const zStartAnonymousSessionBody = zAnonymousSessionRequest;
+
+/**
+ * Successful Response
+ */
+export const zStartAnonymousSessionResponse = zControllersWidgetSessionSessionResponse;

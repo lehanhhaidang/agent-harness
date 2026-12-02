@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetSetupStatusData, GetSetupStatusResponses, ListAppsData, ListAppsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses } from './types.gen';
-import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetSetupStatusResponse, zListAppsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSignInBody, zSignInResponse, zSignOutResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetSetupStatusData, GetSetupStatusResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetSetupStatusResponse, zGetWidgetCallerResponse, zListAppsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -463,4 +463,59 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
     responseValidator: async (data) => await zGetHealthResponse.parseAsync(data),
     url: '/health',
     ...options
+});
+
+/**
+ * Get Widget Caller
+ */
+export const getWidgetCaller = <ThrowOnError extends boolean = false>(options?: Options<GetWidgetCallerData, ThrowOnError>): RequestResult<GetWidgetCallerResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetWidgetCallerResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetWidgetCallerResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/me',
+    ...options
+});
+
+/**
+ * Start Host Session
+ *
+ * For visitors signed in on the host site: the host backend signed `host_token` (ES256).
+ */
+export const startHostSession = <ThrowOnError extends boolean = false>(options: Options<StartHostSessionData, ThrowOnError>): RequestResult<StartHostSessionResponses, StartHostSessionErrors, ThrowOnError> => (options.client ?? client).post<StartHostSessionResponses, StartHostSessionErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zStartHostSessionBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zStartHostSessionResponse.parseAsync(data),
+    url: '/widget/api/session',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Start Anonymous Session
+ *
+ * For anonymous visitors, when the app allows it.
+ */
+export const startAnonymousSession = <ThrowOnError extends boolean = false>(options: Options<StartAnonymousSessionData, ThrowOnError>): RequestResult<StartAnonymousSessionResponses, StartAnonymousSessionErrors, ThrowOnError> => (options.client ?? client).post<StartAnonymousSessionResponses, StartAnonymousSessionErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zStartAnonymousSessionBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zStartAnonymousSessionResponse.parseAsync(data),
+    url: '/widget/api/session/anonymous',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
