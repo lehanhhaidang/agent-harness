@@ -29,8 +29,8 @@
 
 Each rule is tagged with its source. **Hard** rules are enforced by lint; **warn** rules are lint warnings that ask for a look, not a rewrite; **soft** rules are checked in review. Thresholds use the linter defaults; adjust only with a recorded reason. A disabled rule must say why on the same line.
 
-- **Rules of Hooks and effect dependencies.** *Hard. `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`.*
-- **Size and complexity signals.** *Warn. ESLint defaults:* `max-lines` 300 per file, `max-lines-per-function` 50 (with `skipBlankLines` and `skipComments` on, since JSX is verbose), `complexity` 20, `max-depth` 4, `max-params` 3. A warning means "check whether this has more than one owner", not "split mechanically".
+- **Rules of Hooks and effect dependencies.** *Hard. Oxlint `react/rules-of-hooks`, `react/exhaustive-deps`.*
+- **Size and complexity signals.** *Warn. ESLint defaults:* `max-lines` 300 per file, `max-lines-per-function` 50 (with `skipBlankLines` and `skipComments` on, since JSX is verbose), `complexity` 20, `max-depth` 4, `max-params` 3, `no-nested-ternary`. Oxlint implements these under the same names. A warning means "check whether this has more than one owner", not "split mechanically".
 - **No effects for derived data.** *Soft. React docs, "You Might Not Need an Effect": "If you can calculate something during render, you don't need an Effect."* Effects are for synchronizing with external systems (subscriptions, the widget's `postMessage` bridge, timers). Code that runs because the user did something belongs in an event handler.
 - **Extract a custom hook for a concrete use case.** *Soft. React docs, "Reusing Logic with Custom Hooks".* Consider a hook whenever you write an Effect, and name it for its use case (`useChatStream`, `useApprovalQueue`). Some duplication is fine; do not extract every small repeated bit. Do not write lifecycle wrappers such as `useMount` or `useEffectOnce`.
 - **Split by owner, not by length.** *Soft. Project rule.* Organize by feature and keep a feature's components, hooks, local types, query options, and tests together. Extract a component or hook when it clarifies who owns the logic; do not extract only to shorten a file. Do not replace prop passing with one large view-model hook; give each consumer the query, derived value, or handler it uses, in the lowest component that uses it.
@@ -40,12 +40,19 @@ Each rule is tagged with its source. **Hard** rules are enforced by lint; **warn
 
 ## Stack
 
-- API client: generated from the FastAPI OpenAPI schema with `@hey-api/openapi-ts` (TanStack Query and Zod plugins). Regenerate after backend schema changes.
+Versions are pinned in `package.json`; the layout and boundaries are in [docs/FRONTEND_ARCHITECTURE.md](../docs/FRONTEND_ARCHITECTURE.md).
+
+- Package manager: pnpm, pinned through `packageManager` (enable it with `corepack enable` or install that version). `web/` is the pnpm workspace root.
+- Framework: Next.js App Router with React and TypeScript. Route groups `(console)` and `(widget)` each have their own root layout.
+- API client: generated from the FastAPI OpenAPI schema with `@hey-api/openapi-ts` (`openapi-ts.config.ts`), using the Fetch client and the `@tanstack/react-query` and `zod` plugins; the SDK validates responses with Zod. The output in `src/shared/api/generated/` is committed and never edited by hand. Regenerate with `pnpm api:generate` after backend schema changes; it reads `../api/openapi.json` and falls back to `openapi/fixture.json` until the backend exports that file. CI fails when the committed client differs from a fresh generation.
+- Request layer: `src/shared/api/auth-fetch.ts` is the client's `fetch`. It sends `X-CSRF-Token` from the readable CSRF cookie on unsafe methods, and on a 401 refreshes the session once and retries.
 - Server state: TanStack Query. No extra client-state library until a concrete need appears; ask before adding one.
-- UI: Base UI primitives with Tailwind, wrapped in a few shared components.
-- i18n: i18next with `react-i18next`.
-- Lint and format: Oxlint and Oxfmt if they support the rules above; otherwise ESLint and Prettier. Confirm when setting up tooling.
+- UI: Base UI primitives with Tailwind v4, wrapped in `src/shared/ui/` (Button, Input, Field, Dialog, Toast). Design tokens live in `src/app/globals.css` under `@theme`.
+- i18n: i18next with `react-i18next`. Locale files are `src/shared/i18n/locales/<lang>/common.json` (`en`, `vi`); keys are type-checked against English and a test checks that every locale has the same keys.
+- Lint: Oxlint (`.oxlintrc.json`) with the rules above. Format: Oxfmt (`.oxfmtrc.json`, beta; chosen deliberately). Tests: Vitest.
 - Widget theming beyond CSS variables is deferred.
+
+Commands (run in `web/`): `pnpm install`, `pnpm dev`, `pnpm lint`, `pnpm format` / `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm api:generate`.
 
 ## Skills
 
