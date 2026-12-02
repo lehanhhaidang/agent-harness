@@ -54,5 +54,5 @@ select = [
 [lint.isort]
 known-first-party = [
     "adapters", "app", "configs", "controllers", "domain", "enums", "extensions",
-    "libs", "models", "providers", "repositories", "services", "tasks",
+    "libs", "models", "providers", "repositories", "scripts", "services", "tasks",
 ]
