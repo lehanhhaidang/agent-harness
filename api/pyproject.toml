@@ -1,0 +1,38 @@
+[project]
+name = "harness-api"
+version = "0.1.0"
+description = "Backend of the self-hosted chatbot harness"
+readme = "AGENTS.md"
+requires-python = "~=3.13.0"
+dependencies = [
+    "fastapi>=0.165.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "fastapi[standard]>=0.165.0",
+    "httpx>=0.29.0",
+    "import-linter>=2.17",
+    "pyrefly>=1.5.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --import-mode=importlib"
+markers = [
+    "integration: needs Docker (PostgreSQL, Redis) through testcontainers",
+]
+
+[tool.pyrefly]
+project-includes = ["."]
+project-excludes = ["**/.venv/**", "migrations/versions/**"]
+python-version = "3.13"

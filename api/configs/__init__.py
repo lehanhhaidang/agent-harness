@@ -1,0 +1,24 @@
+"""Settings, read only by the composition root.
+
+Settings come from environment variables (and `api/.env` in development). Only
+infrastructure and the master key live here; everything else is stored in the
+database and edited in the Admin UI.
+"""
+
+from pydantic_settings import SettingsConfigDict
+
+from configs.database import DatabaseSettings, DatabaseType
+from configs.deployment import DeploymentEnvironment, DeploymentSettings
+from configs.redis import RedisSettings
+from configs.security import SecuritySettings
+
+
+class HarnessSettings(DeploymentSettings, DatabaseSettings, RedisSettings, SecuritySettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True)
+
+
+__all__ = [
+    "DatabaseType",
+    "DeploymentEnvironment",
+    "HarnessSettings",
+]

@@ -1,0 +1,58 @@
+target-version = "py313"
+line-length = 120
+extend-exclude = ["migrations/versions"]
+
+[format]
+quote-style = "double"
+
+[lint]
+preview = true
+select = [
+    "B",       # flake8-bugbear
+    "C4",      # flake8-comprehensions
+    "E",       # pycodestyle errors
+    "F",       # pyflakes
+    "FURB",    # refurb
+    "I",       # isort
+    "N",       # pep8-naming
+    "PT",      # flake8-pytest-style
+    "SIM",     # flake8-simplify
+    "UP",      # pyupgrade
+    "TID",     # flake8-tidy-imports
+    "W",       # pycodestyle warnings
+    "T201",    # print found
+    "G001",    # str.format in logging
+    "G003",    # + in logging
+    "G004",    # f-string in logging
+    "S102",    # exec
+    "S110",    # try-except-pass
+    "S301",    # pickle
+    "S302",    # marshal
+    "S307",    # eval
+    "S311",    # non-cryptographic random
+    "S506",    # unsafe yaml load
+    "RUF013",  # implicit Optional
+    "RUF019",  # unnecessary key check
+    "RUF100",  # unused noqa
+    "TRY400",  # error instead of exception in except
+    "TRY401",  # redundant exception in log message
+    "PLC0415", # import outside top level (PEP 8)
+    "C90",     # McCabe complexity
+    "PLR0911", # too many returns
+    "PLR0912", # too many branches
+    "PLR0913", # too many arguments
+    "PLR0915", # too many statements
+    "PLR1702", # too many nested blocks
+    "BLE",     # blind except
+    "ARG",     # unused arguments
+    "ERA",     # commented-out code
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["ARG", "PLR0913"]
+
+[lint.isort]
+known-first-party = [
+    "adapters", "app", "configs", "controllers", "domain", "extensions",
+    "libs", "models", "providers", "repositories", "services", "tasks",
+]

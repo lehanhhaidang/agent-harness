@@ -4,13 +4,16 @@ Read surrounding module, class, and function docstrings plus non-obvious comment
 
 ## Commands
 
-Run from the repository root:
+Run from `api/` (tool configs live there; Python is pinned to 3.13 in `.python-version`):
 
-- Format, lint, and import boundaries: `uv run --project api ruff format api && uv run --project api ruff check --fix api && uv run --project api lint-imports`
-- Type check: `uv run --project api pyrefly check`
-- Targeted tests: `uv run --project api pytest api/tests/<path>`
+- Format and lint: `uv run ruff format . && uv run ruff check --fix .`
+- Import boundaries: `uv run lint-imports` (contracts in `.importlinter`)
+- Type check: `uv run pyrefly check`
+- Unit tests: `uv run pytest tests/unit`; targeted: `uv run pytest tests/unit/<path>`
+- Integration tests (need Docker): `uv run pytest tests/integration`
+- Dev server: `uv run uvicorn app:create_app --factory --reload` (needs `HARNESS_SECRET_KEY`, at least 32 characters, in the environment or `api/.env`)
 
-Integration tests that need Docker (Postgres, Redis) are not part of routine local work. Do not start long-running services as part of routine agent work.
+CI (`.github/workflows/ci-api.yml`) runs the same checks. Do not start long-running services as part of routine agent work.
 
 ## Architecture and boundaries
 

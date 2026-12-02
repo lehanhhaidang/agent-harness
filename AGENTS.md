@@ -23,7 +23,7 @@ Read:
 
 ## Repository gotchas
 
-- Run backend commands through `uv run --project api <command>`.
+- Run backend commands from `api/` with `uv run <command>` (see `api/AGENTS.md`).
 - Prefer targeted checks (specific test files, changed paths). Ask the user before running the full test suite or a heavy build.
 - `docker/.env.example` holds only what the user must set: the master key and infrastructure connection settings. Everything else is stored in the database and edited in the Admin UI.
 - Policies (permissions, tool approval, rate limits, timeouts, …) are configured by the admin. Never hard-code a policy; code may only ship a suggested default.

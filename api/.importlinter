@@ -1,0 +1,81 @@
+[importlinter]
+root_packages =
+    adapters
+    configs
+    controllers
+    domain
+    extensions
+    libs
+    models
+    providers
+    repositories
+    services
+    tasks
+include_external_packages = True
+
+[importlinter:contract:application-boundary]
+name = Application services depend only on their own ports, domain code, and libs
+type = forbidden
+source_modules =
+    services
+forbidden_modules =
+    adapters
+    configs
+    controllers
+    extensions
+    models
+    providers
+    repositories
+    tasks
+    fastapi
+    starlette
+    pydantic_settings
+allow_indirect_imports = True
+
+[importlinter:contract:domain-boundary]
+name = Domain code is pure: no application, infrastructure, framework, or configuration imports
+type = forbidden
+source_modules =
+    domain
+forbidden_modules =
+    adapters
+    configs
+    controllers
+    extensions
+    models
+    providers
+    repositories
+    services
+    tasks
+    fastapi
+    starlette
+    pydantic_settings
+
+[importlinter:contract:transport-boundary]
+name = Handlers reach persistence only through use cases from the composition root
+type = forbidden
+source_modules =
+    controllers
+forbidden_modules =
+    models
+    repositories
+    adapters
+    providers
+allow_indirect_imports = True
+
+[importlinter:contract:libs-boundary]
+name = Shared libs are business-agnostic
+type = forbidden
+source_modules =
+    libs
+forbidden_modules =
+    adapters
+    configs
+    controllers
+    domain
+    extensions
+    models
+    providers
+    repositories
+    services
+    tasks
