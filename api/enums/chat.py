@@ -1,0 +1,31 @@
+"""Enums for conversations, messages, and chat runs."""
+
+from enum import StrEnum
+
+
+class MessageStatus(StrEnum):
+    """Lifecycle of one question and its answer (one chat run).
+
+    `PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.
+    """
+
+    PENDING = "pending"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    STOPPED = "stopped"
+
+
+TERMINAL_STATUSES = frozenset({MessageStatus.SUCCEEDED, MessageStatus.FAILED, MessageStatus.STOPPED})
+
+
+class ChatErrorCode(StrEnum):
+    """Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md)."""
+
+    INVALID_REQUEST = "invalid_request"
+    FORBIDDEN = "forbidden"
+    RATE_LIMITED = "rate_limited"
+    MODEL_UNAVAILABLE = "model_unavailable"
+    MODEL_QUOTA_EXCEEDED = "model_quota_exceeded"
+    NOT_CONFIGURED = "not_configured"
+    INTERNAL_ERROR = "internal_error"

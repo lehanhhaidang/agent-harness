@@ -1,0 +1,229 @@
+"""SQL implementations of `ConversationStore`, `RunStore`, and `ChatConfigSource`."""
+
+from collections.abc import Mapping
+from datetime import date, datetime
+from typing import Any, cast
+
+from sqlalchemy import CursorResult, case, exists, func, select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from enums.chat import TERMINAL_STATUSES, MessageStatus
+from libs.caller import AppId, EndUserId, WorkspaceId
+from libs.clock import utcnow
+from models import App, AppRole, Conversation, Message, PromptVersion
+from services.chat.contracts import (
+    ChatConfig,
+    ChatNotConfiguredError,
+    ConversationId,
+    Owner,
+    RunId,
+    RunNotFoundError,
+    RunOutcome,
+    RunRecord,
+    Turn,
+)
+from services.chat.usage import DailyUsage
+
+
+def _record(message: Message) -> RunRecord:
+    return RunRecord(
+        run_id=RunId(message.id),
+        conversation_id=ConversationId(message.conversation_id),
+        owner=Owner(
+            workspace_id=WorkspaceId(message.workspace_id),
+            app_id=AppId(message.app_id),
+            end_user_id=EndUserId(message.end_user_id),
+        ),
+        role=message.role,
+        query=message.query,
+        variables={str(k): str(v) for k, v in message.variables.items()},
+        status=message.status,
+        answer=message.answer,
+        error_code=message.error_code,
+    )
+
+
+def _owned(owner: Owner) -> list[Any]:
+    return [
+        Message.workspace_id == owner.workspace_id,
+        Message.app_id == owner.app_id,
+        Message.end_user_id == owner.end_user_id,
+    ]
+
+
+class SqlChatStore:
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._sessions = session_factory
+
+    # ConversationStore
+
+    def start_conversation(self, owner: Owner, role: str) -> ConversationId:
+        with self._sessions.begin() as session:
+            row = Conversation(
+                workspace_id=owner.workspace_id, app_id=owner.app_id, end_user_id=owner.end_user_id, role=role
+            )
+            session.add(row)
+            session.flush()
+            return ConversationId(row.id)
+
+    def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool:
+        statement = select(
+            exists().where(
+                Conversation.id == conversation_id,
+                Conversation.workspace_id == owner.workspace_id,
+                Conversation.app_id == owner.app_id,
+                Conversation.end_user_id == owner.end_user_id,
+            )
+        )
+        with self._sessions() as session:
+            return bool(session.scalar(statement))
+
+    def create_run(
+        self, owner: Owner, conversation_id: ConversationId, role: str, query: str, variables: Mapping[str, str]
+    ) -> RunId:
+        with self._sessions.begin() as session:
+            row = Message(
+                workspace_id=owner.workspace_id,
+                app_id=owner.app_id,
+                conversation_id=conversation_id,
+                end_user_id=owner.end_user_id,
+                role=role,
+                query=query,
+                variables=dict(variables),
+            )
+            session.add(row)
+            session.flush()
+            return RunId(row.id)
+
+    def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
+        with self._sessions() as session:
+            row = session.scalar(select(Message).where(Message.id == run_id, *_owned(owner)))
+            if row is None:
+                raise RunNotFoundError
+            return _record(row)
+
+    # RunStore
+
+    def load(self, run_id: RunId) -> RunRecord | None:
+        with self._sessions() as session:
+            row = session.get(Message, run_id)
+            return _record(row) if row else None
+
+    def claim(self, run_id: RunId) -> bool:
+        statement = (
+            update(Message)
+            .where(Message.id == run_id, Message.status == MessageStatus.PENDING)
+            .values(status=MessageStatus.RUNNING, updated_at=utcnow())
+        )
+        with self._sessions.begin() as session:
+            return cast(CursorResult[Any], session.execute(statement)).rowcount == 1
+
+    def history(self, run: RunRecord, limit: int) -> list[Turn]:
+        statement = (
+            select(Message.query, Message.answer)
+            .where(
+                Message.conversation_id == run.conversation_id,
+                *_owned(run.owner),
+                Message.status == MessageStatus.SUCCEEDED,
+                Message.id != run.run_id,
+            )
+            .order_by(Message.created_at.desc())
+            .limit(limit)
+        )
+        with self._sessions() as session:
+            rows = session.execute(statement).all()
+        return [Turn(query=query, answer=answer) for query, answer in reversed(rows)]
+
+    def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
+        statement = (
+            update(Message)
+            .where(Message.id == run_id, Message.status == MessageStatus.RUNNING)
+            .values(
+                status=status,
+                answer=answer,
+                error_code=result.error_code,
+                model_provider=result.provider,
+                model_name=result.model,
+                prompt_version=result.prompt_version,
+                input_tokens=result.usage.input_tokens,
+                output_tokens=result.usage.output_tokens,
+                cache_read_tokens=result.usage.cache_read_tokens,
+                cache_write_tokens=result.usage.cache_write_tokens,
+                latency_ms=result.latency_ms,
+                finished_at=utcnow(),
+                updated_at=utcnow(),
+            )
+        )
+        with self._sessions.begin() as session:
+            session.execute(statement)
+
+
+class SqlChatConfigSource:
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._sessions = session_factory
+
+    def resolve(self, workspace_id: WorkspaceId, app_id: AppId, role: str) -> ChatConfig:
+        statement = (
+            select(App, AppRole, PromptVersion)
+            .join(AppRole, AppRole.app_id == App.id)
+            .join(PromptVersion, PromptVersion.role_id == AppRole.id)
+            .where(
+                App.workspace_id == workspace_id,
+                App.id == app_id,
+                AppRole.name == role,
+                PromptVersion.version == AppRole.published_version,
+            )
+        )
+        with self._sessions() as session:
+            row = session.execute(statement).first()
+        if row is None:
+            raise ChatNotConfiguredError
+        app, app_role, version = row
+        provider = app_role.model_provider or app.model_provider
+        model = app_role.model_name or app.model_name
+        if not provider or not model:
+            raise ChatNotConfiguredError
+        return ChatConfig(
+            prompt_template=version.content, prompt_version=version.version, provider=provider, model=model
+        )
+
+
+class SqlUsageStore:
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._sessions = session_factory
+
+    def daily(self, workspace_id: WorkspaceId, app_id: AppId, since: datetime) -> list[DailyUsage]:
+        day = func.date(Message.created_at).label("day")
+        statement = (
+            select(
+                day,
+                func.count(Message.id),
+                func.sum(case((Message.status == MessageStatus.FAILED, 1), else_=0)),
+                func.sum(Message.input_tokens),
+                func.sum(Message.output_tokens),
+                func.sum(Message.cache_read_tokens),
+                func.sum(Message.cache_write_tokens),
+            )
+            .where(
+                Message.workspace_id == workspace_id,
+                Message.app_id == app_id,
+                Message.created_at >= since,
+                Message.status.in_(TERMINAL_STATUSES),
+            )
+            .group_by(day)
+            .order_by(day)
+        )
+        with self._sessions() as session:
+            rows = session.execute(statement).all()
+        return [
+            DailyUsage(
+                day=row[0] if isinstance(row[0], date) else date.fromisoformat(str(row[0])),
+                messages=int(row[1]),
+                failed=int(row[2] or 0),
+                input_tokens=int(row[3] or 0),
+                output_tokens=int(row[4] or 0),
+                cache_read_tokens=int(row[5] or 0),
+                cache_write_tokens=int(row[6] or 0),
+            )
+            for row in rows
+        ]

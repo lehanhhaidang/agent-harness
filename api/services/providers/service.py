@@ -74,6 +74,10 @@ class ProviderService:
             raise CredentialsNotConfiguredError
         return plugin.check_connection(values, model.strip())
 
+    def decrypted_credentials(self, workspace_id: WorkspaceId, provider: str) -> CredentialValues | None:
+        """For other slices running a model on behalf of the workspace; never expose the result to a client."""
+        return self._load(workspace_id, provider)
+
     def _load(self, workspace_id: WorkspaceId, provider: str) -> CredentialValues | None:
         encrypted = self.store.get(workspace_id, provider)
         if encrypted is None:

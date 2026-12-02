@@ -1,0 +1,226 @@
+"""Records, ports, and errors of the chat slice."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import NewType, Protocol
+from uuid import UUID
+
+from enums.chat import ChatErrorCode, MessageStatus
+from enums.providers import ProviderErrorKind
+from libs.caller import AppId, EndUserId, WorkspaceId
+from services.chat.events import RunEvent, Usage
+
+ConversationId = NewType("ConversationId", UUID)
+RunId = NewType("RunId", UUID)
+"""A run id is the id of the message it answers."""
+
+# ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class Owner:
+    """The full owner chain of a conversation; every store call takes it."""
+
+    workspace_id: WorkspaceId
+    app_id: AppId
+    end_user_id: EndUserId
+
+
+@dataclass(frozen=True, slots=True)
+class RunRecord:
+    run_id: RunId
+    conversation_id: ConversationId
+    owner: Owner
+    role: str
+    query: str
+    variables: Mapping[str, str]
+    status: MessageStatus
+    answer: str
+    error_code: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Turn:
+    query: str
+    answer: str
+
+
+@dataclass(frozen=True, slots=True)
+class ChatConfig:
+    """What a run of this role uses: the published prompt and the effective model."""
+
+    prompt_template: str
+    prompt_version: int
+    provider: str
+    model: str
+
+
+@dataclass(frozen=True, slots=True)
+class ModelRequest:
+    provider: str
+    model: str
+    credentials: Mapping[str, str]
+    system_prompt: str
+    history: list[Turn]
+    question: str
+
+
+@dataclass(frozen=True, slots=True)
+class ModelResult:
+    usage: Usage
+    completed: bool
+    """False when the run was stopped before the model finished."""
+
+
+@dataclass(frozen=True, slots=True)
+class StoredEvent:
+    event_id: str
+    """Stream entry id; the client sends it back as `Last-Event-ID`."""
+    event: RunEvent
+
+
+@dataclass(frozen=True, slots=True)
+class StartedRun:
+    run_id: RunId
+    conversation_id: ConversationId
+    read_from: str
+    """Stream position recorded before the run was queued; read after it to miss nothing."""
+
+
+# ---------- errors ----------
+
+
+class ChatError(Exception):
+    """Base error of the chat slice. `message` is safe to show to the end user."""
+
+    message = "The chat could not answer."
+
+
+class ConversationNotFoundError(ChatError):
+    message = "This conversation does not exist."
+
+
+class RunNotFoundError(ChatError):
+    message = "This answer does not exist."
+
+
+class InvalidQuestionError(ChatError):
+    message = "The question is empty or too long."
+
+
+class ChatNotConfiguredError(ChatError):
+    """Raised by the worker when the role has no published prompt or no usable model."""
+
+    message = "This chat is not set up yet."
+
+
+class ChatModelError(ChatError):
+    def __init__(self, kind: ProviderErrorKind) -> None:
+        super().__init__(kind.value)
+        self.kind = kind
+
+
+ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
+    ProviderErrorKind.RATE_LIMIT: (ChatErrorCode.RATE_LIMITED, 429, "The assistant is busy. Try again shortly."),
+    ProviderErrorKind.QUOTA: (ChatErrorCode.MODEL_QUOTA_EXCEEDED, 503, "The assistant is unavailable right now."),
+    ProviderErrorKind.AUTH: (ChatErrorCode.MODEL_UNAVAILABLE, 503, "The assistant is unavailable right now."),
+    ProviderErrorKind.INVALID_REQUEST: (
+        ChatErrorCode.MODEL_UNAVAILABLE,
+        503,
+        "The assistant is unavailable right now.",
+    ),
+    ProviderErrorKind.UNAVAILABLE: (ChatErrorCode.MODEL_UNAVAILABLE, 503, "The assistant is unavailable right now."),
+}
+
+
+# ---------- ports ----------
+
+
+class ConversationStore(Protocol):
+    """Every call is scoped by the full owner chain; another owner's ids behave as missing."""
+
+    def start_conversation(self, owner: Owner, role: str) -> ConversationId: ...
+
+    def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool: ...
+
+    def create_run(
+        self, owner: Owner, conversation_id: ConversationId, role: str, query: str, variables: Mapping[str, str]
+    ) -> RunId: ...
+
+    def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
+        """Raises `RunNotFoundError`."""
+        ...
+
+
+class RunStore(Protocol):
+    """Worker-side access to a run by id. The id comes from the queue; the owner chain is read from the row."""
+
+    def load(self, run_id: RunId) -> RunRecord | None: ...
+
+    def claim(self, run_id: RunId) -> bool:
+        """Move PENDING → RUNNING with a conditional write. False if another worker claimed it or it ended."""
+        ...
+
+    def history(self, run: RunRecord, limit: int) -> list[Turn]:
+        """Earlier succeeded turns of the run's conversation, oldest first."""
+        ...
+
+    def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: "RunOutcome") -> None:
+        """Write the terminal state. Only a RUNNING run can finish (conditional write)."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class RunOutcome:
+    usage: Usage
+    latency_ms: int
+    error_code: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    prompt_version: int | None = None
+
+
+class ChatConfigSource(Protocol):
+    def resolve(self, workspace_id: WorkspaceId, app_id: AppId, role: str) -> ChatConfig:
+        """The role's published prompt and its model (role override, else app default).
+
+        Raises `ChatNotConfiguredError` when either is missing.
+        """
+        ...
+
+
+class ModelCredentials(Protocol):
+    def get(self, workspace_id: WorkspaceId, provider: str) -> Mapping[str, str]:
+        """Decrypted credentials. Raises `ChatNotConfiguredError` when the provider has none."""
+        ...
+
+
+class ChatModelRunner(Protocol):
+    def stream(self, request: ModelRequest, on_delta: Callable[[str], bool]) -> ModelResult:
+        """Stream the answer. `on_delta` gets each text chunk and returns False to stop early.
+
+        Raises `ChatModelError` for provider failures.
+        """
+        ...
+
+
+class RunEventStream(Protocol):
+    def position(self, run_id: RunId) -> str:
+        """The id of the latest entry, or the start position when the stream is empty."""
+        ...
+
+    def publish(self, run_id: RunId, event: RunEvent) -> str: ...
+
+    def read(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]: ...
+
+
+class StopFlags(Protocol):
+    def request_stop(self, run_id: RunId) -> None: ...
+
+    def is_stop_requested(self, run_id: RunId) -> bool: ...
+
+
+class RunQueue(Protocol):
+    def enqueue(self, run_id: RunId) -> None:
+        """Queue the run for a worker. Duplicate deliveries are harmless: workers claim runs."""
+        ...
