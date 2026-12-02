@@ -5,6 +5,100 @@ export type ClientOptions = {
 };
 
 /**
+ * AppResponse
+ */
+export type AppResponse = {
+    /**
+     * Allowed Origins
+     */
+    allowed_origins: Array<string>;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled: boolean;
+    /**
+     * Anonymous Role
+     */
+    anonymous_role: string | null;
+    /**
+     * App Code
+     */
+    app_code: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jwks Url
+     */
+    jwks_url: string | null;
+    /**
+     * Jwt Audience
+     */
+    jwt_audience: string | null;
+    /**
+     * Jwt Issuer
+     */
+    jwt_issuer: string | null;
+    model: ModelChoiceBody;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Roles Claim
+     */
+    roles_claim: string;
+    /**
+     * Site Key
+     */
+    site_key: string;
+};
+
+/**
+ * AppSettingsBody
+ */
+export type AppSettingsBody = {
+    /**
+     * Allowed Origins
+     */
+    allowed_origins?: Array<string>;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled?: boolean;
+    /**
+     * Anonymous Role
+     */
+    anonymous_role?: string | null;
+    /**
+     * Jwks Url
+     */
+    jwks_url?: string | null;
+    /**
+     * Jwt Audience
+     */
+    jwt_audience?: string | null;
+    /**
+     * Jwt Issuer
+     */
+    jwt_issuer?: string | null;
+    model?: ModelChoiceBody;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Roles Claim
+     */
+    roles_claim?: string;
+};
+
+/**
  * ConnectionCheckRequest
  */
 export type ConnectionCheckRequest = {
@@ -68,6 +162,16 @@ export type CredentialsResponse = {
     values: {
         [key: string]: string;
     };
+};
+
+/**
+ * DraftBody
+ */
+export type DraftBody = {
+    /**
+     * Content
+     */
+    content: string;
 };
 
 /**
@@ -185,6 +289,20 @@ export type MemberResponse = {
 };
 
 /**
+ * ModelChoiceBody
+ */
+export type ModelChoiceBody = {
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+};
+
+/**
  * NewAdminRequest
  */
 export type NewAdminRequest = {
@@ -200,6 +318,58 @@ export type NewAdminRequest = {
      * Password
      */
     password: string;
+};
+
+/**
+ * NewRoleBody
+ */
+export type NewRoleBody = {
+    model?: ModelChoiceBody;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * PromptStateResponse
+ */
+export type PromptStateResponse = {
+    /**
+     * Draft
+     */
+    draft: string;
+    /**
+     * History
+     */
+    history: Array<PromptVersionResponse>;
+    /**
+     * Published Version
+     */
+    published_version: number | null;
+    role: RoleResponse;
+};
+
+/**
+ * PromptVersionResponse
+ */
+export type PromptVersionResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Published At
+     */
+    published_at: string;
+    /**
+     * Published By
+     */
+    published_by: string | null;
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -234,6 +404,39 @@ export type ProviderResponse = {
      * Parameter Schema
      */
     parameter_schema: Array<FormFieldResponse>;
+};
+
+/**
+ * RoleResponse
+ */
+export type RoleResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Id
+     */
+    id: string;
+    model: ModelChoiceBody;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Published Version
+     */
+    published_version: number | null;
+};
+
+/**
+ * RollbackBody
+ */
+export type RollbackBody = {
+    /**
+     * Version
+     */
+    version: number;
 };
 
 /**
@@ -339,6 +542,381 @@ export type ValidationError = {
      */
     type: string;
 };
+
+export type ListAppsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/apps';
+};
+
+export type ListAppsResponses = {
+    /**
+     * Response List Apps
+     *
+     * Successful Response
+     */
+    200: Array<AppResponse>;
+};
+
+export type ListAppsResponse = ListAppsResponses[keyof ListAppsResponses];
+
+export type CreateAppData = {
+    body: AppSettingsBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/apps';
+};
+
+export type CreateAppErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAppError = CreateAppErrors[keyof CreateAppErrors];
+
+export type CreateAppResponses = {
+    /**
+     * Successful Response
+     */
+    201: AppResponse;
+};
+
+export type CreateAppResponse = CreateAppResponses[keyof CreateAppResponses];
+
+export type DeleteRoleData = {
+    body?: never;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}';
+};
+
+export type DeleteRoleErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteRoleError = DeleteRoleErrors[keyof DeleteRoleErrors];
+
+export type DeleteRoleResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteRoleResponse = DeleteRoleResponses[keyof DeleteRoleResponses];
+
+export type SetRoleModelData = {
+    body: ModelChoiceBody;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/model';
+};
+
+export type SetRoleModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetRoleModelError = SetRoleModelErrors[keyof SetRoleModelErrors];
+
+export type SetRoleModelResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoleResponse;
+};
+
+export type SetRoleModelResponse = SetRoleModelResponses[keyof SetRoleModelResponses];
+
+export type GetPromptData = {
+    body?: never;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/prompt';
+};
+
+export type GetPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPromptError = GetPromptErrors[keyof GetPromptErrors];
+
+export type GetPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type GetPromptResponse = GetPromptResponses[keyof GetPromptResponses];
+
+export type SavePromptDraftData = {
+    body: DraftBody;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/prompt/draft';
+};
+
+export type SavePromptDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SavePromptDraftError = SavePromptDraftErrors[keyof SavePromptDraftErrors];
+
+export type SavePromptDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type SavePromptDraftResponse = SavePromptDraftResponses[keyof SavePromptDraftResponses];
+
+export type PublishPromptData = {
+    body?: never;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/prompt/publish';
+};
+
+export type PublishPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PublishPromptError = PublishPromptErrors[keyof PublishPromptErrors];
+
+export type PublishPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type PublishPromptResponse = PublishPromptResponses[keyof PublishPromptResponses];
+
+export type RollbackPromptData = {
+    body: RollbackBody;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/prompt/rollback';
+};
+
+export type RollbackPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RollbackPromptError = RollbackPromptErrors[keyof RollbackPromptErrors];
+
+export type RollbackPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type RollbackPromptResponse = RollbackPromptResponses[keyof RollbackPromptResponses];
+
+export type GetAppData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}';
+};
+
+export type GetAppErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppError = GetAppErrors[keyof GetAppErrors];
+
+export type GetAppResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppResponse;
+};
+
+export type GetAppResponse = GetAppResponses[keyof GetAppResponses];
+
+export type UpdateAppData = {
+    body: AppSettingsBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}';
+};
+
+export type UpdateAppErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateAppError = UpdateAppErrors[keyof UpdateAppErrors];
+
+export type UpdateAppResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppResponse;
+};
+
+export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
+
+export type ListRolesData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/roles';
+};
+
+export type ListRolesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListRolesError = ListRolesErrors[keyof ListRolesErrors];
+
+export type ListRolesResponses = {
+    /**
+     * Response List Roles
+     *
+     * Successful Response
+     */
+    200: Array<RoleResponse>;
+};
+
+export type ListRolesResponse = ListRolesResponses[keyof ListRolesResponses];
+
+export type AddRoleData = {
+    body: NewRoleBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/roles';
+};
+
+export type AddRoleErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddRoleError = AddRoleErrors[keyof AddRoleErrors];
+
+export type AddRoleResponses = {
+    /**
+     * Successful Response
+     */
+    201: RoleResponse;
+};
+
+export type AddRoleResponse = AddRoleResponses[keyof AddRoleResponses];
+
+export type RotateSiteKeyData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/site-key';
+};
+
+export type RotateSiteKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RotateSiteKeyError = RotateSiteKeyErrors[keyof RotateSiteKeyErrors];
+
+export type RotateSiteKeyResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppResponse;
+};
+
+export type RotateSiteKeyResponse = RotateSiteKeyResponses[keyof RotateSiteKeyResponses];
 
 export type SignInData = {
     body: SignInRequest;
