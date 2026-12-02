@@ -5,7 +5,18 @@ Alembic uses for autogeneration.
 """
 
 from models.accounts import Account, SetupState, Workspace, WorkspaceMember
+from models.apps import App, AppRole, PromptVersion
 from models.base import TypeBase
 from models.providers import ProviderCredential
 
-__all__ = ["Account", "ProviderCredential", "SetupState", "TypeBase", "Workspace", "WorkspaceMember"]
+__all__ = [
+    "Account",
+    "App",
+    "AppRole",
+    "PromptVersion",
+    "ProviderCredential",
+    "SetupState",
+    "TypeBase",
+    "Workspace",
+    "WorkspaceMember",
+]
