@@ -1,0 +1,111 @@
+"""Widget admission rules with fake ports."""
+
+from dataclasses import replace
+from uuid import uuid4
+
+import pytest
+
+from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, WidgetCaller, WorkspaceId
+from services.widget.admission import WidgetAdmissionService
+from services.widget.contracts import (
+    AnonymousAccessDeniedError,
+    HostAuthNotConfiguredError,
+    HostClaims,
+    NoAllowedRoleError,
+    PublicApp,
+    UnknownAppError,
+)
+
+APP = PublicApp(
+    workspace_id=WorkspaceId(uuid4()),
+    app_id=AppId(uuid4()),
+    site_key="pk_right",
+    role_names=("customer", "guest"),
+    anonymous_enabled=True,
+    anonymous_role="guest",
+    jwt_issuer=None,
+    jwt_audience=None,
+    jwks_url="https://host.example/jwks.json",
+    roles_claim="roles",
+)
+
+
+class Directory:
+    def __init__(self, app: PublicApp) -> None:
+        self.app = app
+
+    def find_by_code(self, app_code: str) -> PublicApp | None:
+        return self.app if app_code == "code" else None
+
+
+class EndUsers:
+    def __init__(self) -> None:
+        self.ids: dict[str, EndUserId] = {}
+
+    def upsert(self, app: PublicApp, subject: str, is_anonymous: bool) -> EndUserId:
+        return self.ids.setdefault(subject, EndUserId(uuid4()))
+
+
+class HostTokens:
+    def __init__(self, claims: HostClaims) -> None:
+        self.claims = claims
+
+    def verify(self, token: str, app: PublicApp) -> HostClaims:
+        return self.claims
+
+
+class Tokens:
+    def issue(self, caller: WidgetCaller) -> str:
+        return "widget-token"
+
+    def decode(self, token: str) -> WidgetCaller:
+        raise NotImplementedError
+
+
+def service(app: PublicApp = APP, roles: tuple[str, ...] = ("customer",)) -> WidgetAdmissionService:
+    claims = HostClaims(subject="user-1", roles=roles, attributes={"name": "An"})
+    return WidgetAdmissionService(
+        directory=Directory(app),
+        end_users=EndUsers(),
+        host_tokens=HostTokens(claims),
+        widget_tokens=Tokens(),
+        token_ttl=60,
+    )
+
+
+def test_host_user_keeps_only_app_roles_in_host_order() -> None:
+    session = service(roles=("admin", "guest", "customer")).admit_host_user("code", "t")
+
+    assert isinstance(session.caller, EndUserCaller)
+    assert session.caller.roles == ("guest", "customer")
+    assert session.caller.attributes == {"id": "user-1", "name": "An"}
+
+
+def test_host_user_without_app_role_or_host_auth_is_refused() -> None:
+    with pytest.raises(NoAllowedRoleError):
+        service(roles=("admin",)).admit_host_user("code", "t")
+    with pytest.raises(HostAuthNotConfiguredError):
+        service(app=replace(APP, jwks_url=None)).admit_host_user("code", "t")
+    with pytest.raises(UnknownAppError):
+        service().admit_host_user("other", "t")
+
+
+def test_anonymous_visitor_gets_the_anonymous_role() -> None:
+    session = service().admit_anonymous("code", "pk_right", "browser-1")
+
+    assert isinstance(session.caller, AnonymousCaller)
+    assert session.caller.role == "guest"
+
+
+@pytest.mark.parametrize(
+    ("app", "site_key", "session_id"),
+    [
+        (APP, "pk_wrong", "browser-1"),
+        (APP, "pk_right", ""),
+        (APP, "pk_right", "x" * 129),
+        (replace(APP, anonymous_enabled=False), "pk_right", "browser-1"),
+    ],
+)
+def test_anonymous_visitor_is_refused(app: PublicApp, site_key: str, session_id: str) -> None:
+    with pytest.raises(AnonymousAccessDeniedError):
+        service(app=app).admit_anonymous("code", site_key, session_id)

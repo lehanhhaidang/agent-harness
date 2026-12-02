@@ -9,6 +9,7 @@ class AuthSettings(BaseSettings):
     REFRESH_TOKEN_TTL_SECONDS: int = Field(default=30 * 24 * 3600, gt=0, description="Lifetime of a refresh token.")
     LOGIN_MAX_FAILURES: int = Field(default=5, gt=0, description="Failed sign-ins per email before a lockout.")
     LOGIN_LOCKOUT_SECONDS: int = Field(default=900, gt=0, description="How long a locked email must wait.")
+    WIDGET_TOKEN_TTL_SECONDS: int = Field(default=3600, gt=0, description="Lifetime of a widget session token.")
     COOKIE_SECURE: bool = Field(
         default=False,
         description="Serve session cookies with Secure and the __Host- prefix. Must be true behind HTTPS.",
