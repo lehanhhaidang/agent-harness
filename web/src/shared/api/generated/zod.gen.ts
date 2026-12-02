@@ -24,6 +24,14 @@ export const zCallerResponse = z.object({
 });
 
 /**
+ * ChatRequest
+ */
+export const zChatRequest = z.object({
+    conversation_id: z.uuid().nullish(),
+    query: z.string().min(1).max(8000)
+});
+
+/**
  * ConnectionCheckRequest
  */
 export const zConnectionCheckRequest = z.object({
@@ -53,6 +61,19 @@ export const zCredentialsRequest = z.object({
 export const zCredentialsResponse = z.object({
     provider: z.string(),
     values: z.record(z.string(), z.string())
+});
+
+/**
+ * DailyUsageResponse
+ */
+export const zDailyUsageResponse = z.object({
+    cache_read_tokens: z.int(),
+    cache_write_tokens: z.int(),
+    day: z.iso.date(),
+    failed: z.int(),
+    input_tokens: z.int(),
+    messages: z.int(),
+    output_tokens: z.int()
 });
 
 /**
@@ -417,6 +438,21 @@ export const zRotateSiteKeyPath = z.object({
  */
 export const zRotateSiteKeyResponse = zAppResponse;
 
+export const zGetAppUsagePath = z.object({
+    app_id: z.uuid()
+});
+
+export const zGetAppUsageQuery = z.object({
+    days: z.int().gte(1).lte(365).optional().default(30)
+});
+
+/**
+ * Response Get App Usage
+ *
+ * Successful Response
+ */
+export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
+
 export const zSignInBody = zSignInRequest;
 
 /**
@@ -526,10 +562,24 @@ export const zRunSetupResponse = zSetupResponse;
  */
 export const zGetHealthResponse = zHealthResponse;
 
+export const zChatBody = zChatRequest;
+
 /**
  * Successful Response
  */
 export const zGetWidgetCallerResponse = zCallerResponse;
+
+export const zResumeEventsHeaders = z.object({
+    'Last-Event-ID': z.string().max(64).nullish()
+});
+
+export const zResumeEventsPath = z.object({
+    run_id: z.uuid()
+});
+
+export const zStopRunPath = z.object({
+    run_id: z.uuid()
+});
 
 export const zStartHostSessionBody = zHostSessionRequest;
 

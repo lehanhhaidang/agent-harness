@@ -1,0 +1,179 @@
+"""Fakes for the chat slice: a scripted streaming model and in-memory stores."""
+
+from collections.abc import AsyncIterator, Callable, Mapping
+from dataclasses import dataclass, field, replace
+from uuid import uuid4
+
+from pydantic_ai.messages import ModelMessage
+from pydantic_ai.models import Model
+from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
+
+from enums.chat import MessageStatus
+from enums.providers import ProviderErrorKind
+from services.chat.contracts import (
+    ChatConfig,
+    ChatModelError,
+    ChatNotConfiguredError,
+    ConversationId,
+    ModelRequest,
+    ModelResult,
+    Owner,
+    RunId,
+    RunNotFoundError,
+    RunOutcome,
+    RunRecord,
+    StoredEvent,
+    Turn,
+)
+from services.chat.events import RunEvent, Usage
+
+
+def scripted_model(chunks: list[str]) -> Callable[[str, str, dict[str, str]], Model]:
+    """A model factory whose model streams `chunks` and records what it was asked."""
+
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+        for chunk in chunks:
+            yield chunk
+
+    return lambda provider, model, credentials: FunctionModel(stream_function=stream)
+
+
+@dataclass
+class ScriptedRunner:
+    """`ChatModelRunner` fake: emits chunks, honors stop requests, or raises a provider error."""
+
+    chunks: list[str] = field(default_factory=lambda: ["Hello", " there"])
+    error: ProviderErrorKind | None = None
+    requests: list[ModelRequest] = field(default_factory=list)
+
+    def stream(self, request: ModelRequest, on_delta: Callable[[str], bool]) -> ModelResult:
+        self.requests.append(request)
+        if self.error:
+            raise ChatModelError(self.error)
+        for chunk in self.chunks:
+            if not on_delta(chunk):
+                return ModelResult(usage=Usage(input_tokens=5, output_tokens=1), completed=False)
+        return ModelResult(usage=Usage(input_tokens=5, output_tokens=len(self.chunks)), completed=True)
+
+
+class InMemoryChatStore:
+    """Implements `ConversationStore` and `RunStore`."""
+
+    def __init__(self) -> None:
+        self.conversations: dict[ConversationId, Owner] = {}
+        self.runs: dict[RunId, RunRecord] = {}
+        self.outcomes: dict[RunId, RunOutcome] = {}
+
+    def start_conversation(self, owner: Owner, role: str) -> ConversationId:
+        conversation_id = ConversationId(uuid4())
+        self.conversations[conversation_id] = owner
+        return conversation_id
+
+    def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool:
+        return self.conversations.get(conversation_id) == owner
+
+    def create_run(
+        self, owner: Owner, conversation_id: ConversationId, role: str, query: str, variables: Mapping[str, str]
+    ) -> RunId:
+        run_id = RunId(uuid4())
+        self.runs[run_id] = RunRecord(
+            run_id=run_id,
+            conversation_id=conversation_id,
+            owner=owner,
+            role=role,
+            query=query,
+            variables=dict(variables),
+            status=MessageStatus.PENDING,
+            answer="",
+            error_code=None,
+        )
+        return run_id
+
+    def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
+        run = self.runs.get(run_id)
+        if run is None or run.owner != owner:
+            raise RunNotFoundError
+        return run
+
+    def load(self, run_id: RunId) -> RunRecord | None:
+        return self.runs.get(run_id)
+
+    def claim(self, run_id: RunId) -> bool:
+        run = self.runs[run_id]
+        if run.status is not MessageStatus.PENDING:
+            return False
+        self.runs[run_id] = replace(run, status=MessageStatus.RUNNING)
+        return True
+
+    def history(self, run: RunRecord, limit: int) -> list[Turn]:
+        done = [
+            r
+            for r in self.runs.values()
+            if r.conversation_id == run.conversation_id
+            and r.status is MessageStatus.SUCCEEDED
+            and r.run_id != run.run_id
+        ]
+        return [Turn(query=r.query, answer=r.answer) for r in done][-limit:]
+
+    def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
+        run = self.runs[run_id]
+        if run.status is MessageStatus.RUNNING:
+            self.runs[run_id] = replace(run, status=status, answer=answer, error_code=result.error_code)
+            self.outcomes[run_id] = result
+
+
+class FixedConfig:
+    def __init__(self, config: ChatConfig | None) -> None:
+        self.config = config
+
+    def resolve(self, workspace_id: object, app_id: object, role: str) -> ChatConfig:
+        if self.config is None:
+            raise ChatNotConfiguredError
+        return self.config
+
+
+class FixedCredentials:
+    def get(self, workspace_id: object, provider: str) -> Mapping[str, str]:
+        return {"api_key": "test"}
+
+
+class InMemoryEvents:
+    def __init__(self) -> None:
+        self.streams: dict[RunId, list[StoredEvent]] = {}
+
+    def position(self, run_id: RunId) -> str:
+        events = self.streams.get(run_id, [])
+        return events[-1].event_id if events else "0-0"
+
+    def publish(self, run_id: RunId, event: RunEvent) -> str:
+        events = self.streams.setdefault(run_id, [])
+        event_id = f"{len(events) + 1}-0"
+        events.append(StoredEvent(event_id=event_id, event=event))
+        return event_id
+
+    def read(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
+        events = self.streams.get(run_id, [])
+        index = next((i + 1 for i, e in enumerate(events) if e.event_id == after), 0)
+        return events[index:]
+
+    def types(self, run_id: RunId) -> list[str]:
+        return [stored.event.type for stored in self.streams.get(run_id, [])]
+
+
+class MemoryStopFlags:
+    def __init__(self) -> None:
+        self.stopped: set[RunId] = set()
+
+    def request_stop(self, run_id: RunId) -> None:
+        self.stopped.add(run_id)
+
+    def is_stop_requested(self, run_id: RunId) -> bool:
+        return run_id in self.stopped
+
+
+@dataclass
+class RecordingQueue:
+    queued: list[RunId] = field(default_factory=list)
+
+    def enqueue(self, run_id: RunId) -> None:
+        self.queued.append(run_id)

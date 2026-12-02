@@ -8,7 +8,10 @@ A third-party package registers a model plugin under the entry-point group
 from collections.abc import Callable, Iterable
 from importlib.metadata import entry_points
 
+from pydantic_ai.models import Model
+
 from providers.model.anthropic import AnthropicModelPlugin
+from providers.model.base import PydanticAIModelPlugin
 from providers.model.openai import OpenAIModelPlugin
 from providers.model.openrouter import OpenRouterModelPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
@@ -35,6 +38,13 @@ class PluginCatalog:
         if plugin is None:
             raise UnknownProviderError
         return plugin
+
+    def build_model(self, provider: str, model: str, credentials: dict[str, str]) -> Model:
+        """A Pydantic AI model from the named plugin. Raises `UnknownProviderError`."""
+        plugin = self.get(provider)
+        if not isinstance(plugin, PydanticAIModelPlugin):
+            raise UnknownProviderError
+        return plugin.build_model(credentials, model)
 
 
 def builtin_model_plugins() -> list[ModelPlugin]:

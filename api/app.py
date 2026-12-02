@@ -18,6 +18,7 @@ from controllers.console.members import router as console_members_router
 from controllers.console.providers import router as console_providers_router
 from controllers.console.setup import router as console_setup_router
 from controllers.health import router as health_router
+from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
 from controllers.widget.session import router as widget_session_router
 from extensions.application_services import build_application_services
@@ -60,6 +61,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_providers_router,
         console_apps_router,
         widget_session_router,
+        widget_chat_router,
     )
     for router in routers:
         app.include_router(router)

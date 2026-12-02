@@ -1,0 +1,173 @@
+"""Chat run rules with fakes: start, ownership, exactly one terminal event, stop, failures."""
+
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import pytest
+
+from enums.chat import ChatErrorCode, MessageStatus
+from enums.providers import ProviderErrorKind
+from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, WorkspaceId
+from services.chat.contracts import (
+    ChatConfig,
+    ConversationId,
+    ConversationNotFoundError,
+    InvalidQuestionError,
+    RunNotFoundError,
+)
+from services.chat.events import RunError
+from services.chat.service import ChatRunService, ChatService
+from tests.fakes.chat import (
+    FixedConfig,
+    FixedCredentials,
+    InMemoryChatStore,
+    InMemoryEvents,
+    MemoryStopFlags,
+    RecordingQueue,
+    ScriptedRunner,
+)
+
+CONFIG = ChatConfig(
+    prompt_template="You help {{user.name}} as {{user.role}}.", prompt_version=3, provider="p", model="m"
+)
+WORKSPACE, APP = WorkspaceId(uuid4()), AppId(uuid4())
+
+
+def user(name: str = "An") -> EndUserCaller:
+    return EndUserCaller(
+        workspace_id=WORKSPACE,
+        app_id=APP,
+        end_user_id=EndUserId(uuid4()),
+        roles=("customer",),
+        attributes={"name": name},
+    )
+
+
+class Harness:
+    def __init__(self, runner: ScriptedRunner | None = None, config: ChatConfig | None = CONFIG) -> None:
+        self.store, self.events, self.flags, self.queue = (
+            InMemoryChatStore(),
+            InMemoryEvents(),
+            MemoryStopFlags(),
+            RecordingQueue(),
+        )
+        self.runner = runner or ScriptedRunner()
+        self.chat = ChatService(conversations=self.store, events=self.events, stop_flags=self.flags, queue=self.queue)
+        self.worker = ChatRunService(
+            runs=self.store,
+            configs=FixedConfig(config),
+            credentials=FixedCredentials(),
+            model=self.runner,
+            events=self.events,
+            stop_flags=self.flags,
+            clock=lambda: datetime(2026, 1, 1, tzinfo=UTC),
+        )
+
+
+def test_successful_run_streams_text_and_ends_once() -> None:
+    harness, caller = Harness(), user()
+
+    started = harness.chat.start(caller, None, "  Hi  ")
+    harness.worker.execute(started.run_id)
+
+    assert harness.queue.queued == [started.run_id]
+    assert harness.events.types(started.run_id) == ["run_started", "text_delta", "text_delta", "message_end"]
+    run = harness.store.runs[started.run_id]
+    assert (run.status, run.answer, run.query) == (MessageStatus.SUCCEEDED, "Hello there", "Hi")
+    assert harness.store.outcomes[started.run_id].prompt_version == 3
+
+
+def test_prompt_uses_verified_variables_and_previous_turns() -> None:
+    harness, caller = Harness(), user("Binh")
+    first = harness.chat.start(caller, None, "First?")
+    harness.worker.execute(first.run_id)
+
+    second = harness.chat.start(caller, first.conversation_id, "Second?")
+    harness.worker.execute(second.run_id)
+
+    request = harness.runner.requests[-1]
+    assert request.system_prompt == "You help Binh as customer."
+    assert [(t.query, t.answer) for t in request.history] == [("First?", "Hello there")]
+
+
+def test_a_run_executes_at_most_once() -> None:
+    harness = Harness()
+    started = harness.chat.start(user(), None, "Hi")
+
+    harness.worker.execute(started.run_id)
+    harness.worker.execute(started.run_id)
+
+    assert len(harness.runner.requests) == 1
+    assert harness.events.types(started.run_id).count("message_end") == 1
+
+
+def test_stop_ends_the_run_with_stopped() -> None:
+    harness, caller = Harness(), user()
+    started = harness.chat.start(caller, None, "Hi")
+    harness.chat.stop(caller, started.run_id)
+
+    harness.worker.execute(started.run_id)
+
+    assert harness.events.types(started.run_id)[-1] == "stopped"
+    assert harness.store.runs[started.run_id].status is MessageStatus.STOPPED
+
+
+@pytest.mark.parametrize(
+    ("runner", "config", "code"),
+    [
+        (ScriptedRunner(error=ProviderErrorKind.RATE_LIMIT), CONFIG, ChatErrorCode.RATE_LIMITED),
+        (ScriptedRunner(error=ProviderErrorKind.AUTH), CONFIG, ChatErrorCode.MODEL_UNAVAILABLE),
+        (ScriptedRunner(), None, ChatErrorCode.NOT_CONFIGURED),
+    ],
+)
+def test_failures_end_with_one_error_event(
+    runner: ScriptedRunner, config: ChatConfig | None, code: ChatErrorCode
+) -> None:
+    harness = Harness(runner, config)
+    started = harness.chat.start(user(), None, "Hi")
+
+    harness.worker.execute(started.run_id)
+
+    last = harness.events.streams[started.run_id][-1].event
+    assert isinstance(last, RunError)
+    assert last.code is code
+    assert harness.store.runs[started.run_id].status is MessageStatus.FAILED
+
+
+def test_unexpected_failure_still_ends_the_run() -> None:
+    harness = Harness()
+    started = harness.chat.start(user(), None, "Hi")
+    harness.store.claim(started.run_id)
+
+    harness.worker.fail_unexpectedly(started.run_id)
+    harness.worker.fail_unexpectedly(started.run_id)
+
+    assert harness.events.types(started.run_id) == ["error"]
+
+
+def test_questions_and_conversations_are_checked() -> None:
+    harness = Harness()
+
+    with pytest.raises(InvalidQuestionError):
+        harness.chat.start(user(), None, "   ")
+    with pytest.raises(ConversationNotFoundError):
+        harness.chat.start(user(), ConversationId(uuid4()), "Hi")
+
+
+def test_other_users_cannot_continue_read_or_stop_a_run() -> None:
+    harness, owner, stranger = Harness(), user(), user()
+    started = harness.chat.start(owner, None, "Hi")
+
+    with pytest.raises(ConversationNotFoundError):
+        harness.chat.start(stranger, started.conversation_id, "Me too")
+    with pytest.raises(RunNotFoundError):
+        harness.chat.stop(stranger, started.run_id)
+
+
+def test_anonymous_callers_get_only_the_role_variable() -> None:
+    harness = Harness()
+    caller = AnonymousCaller(workspace_id=WORKSPACE, app_id=APP, end_user_id=EndUserId(uuid4()), role="guest")
+
+    harness.worker.execute(harness.chat.start(caller, None, "Hi").run_id)
+
+    assert harness.runner.requests[-1].system_prompt == "You help  as guest."

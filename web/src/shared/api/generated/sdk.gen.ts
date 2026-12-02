@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetSetupStatusData, GetSetupStatusResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses } from './types.gen';
-import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetSetupStatusResponse, zGetWidgetCallerResponse, zListAppsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetSetupStatusData, GetSetupStatusResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StopRunData, StopRunErrors, StopRunResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetSetupStatusResponse, zGetWidgetCallerResponse, zListAppsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStopRunPath, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -228,6 +228,22 @@ export const rotateSiteKey = <ThrowOnError extends boolean = false>(options: Opt
     }).parseAsync(data),
     responseValidator: async (data) => await zRotateSiteKeyResponse.parseAsync(data),
     url: '/console/api/apps/{app_id}/site-key',
+    ...options
+});
+
+/**
+ * Get App Usage
+ *
+ * Finished runs and tokens per UTC day.
+ */
+export const getAppUsage = <ThrowOnError extends boolean = false>(options: Options<GetAppUsageData, ThrowOnError>): RequestResult<GetAppUsageResponses, GetAppUsageErrors, ThrowOnError> => (options.client ?? client).get<GetAppUsageResponses, GetAppUsageErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetAppUsagePath,
+        query: zGetAppUsageQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetAppUsageResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}/usage',
     ...options
 });
 
@@ -466,6 +482,26 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
 });
 
 /**
+ * Chat
+ *
+ * Ask a question; the response is the run's event stream.
+ */
+export const chat = <ThrowOnError extends boolean = false>(options: Options<ChatData, ThrowOnError>): RequestResult<ChatResponses, ChatErrors, ThrowOnError> => (options.client ?? client).post<ChatResponses, ChatErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zChatBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/chat',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Get Widget Caller
  */
 export const getWidgetCaller = <ThrowOnError extends boolean = false>(options?: Options<GetWidgetCallerData, ThrowOnError>): RequestResult<GetWidgetCallerResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetWidgetCallerResponses, unknown, ThrowOnError>({
@@ -477,6 +513,39 @@ export const getWidgetCaller = <ThrowOnError extends boolean = false>(options?: 
     responseValidator: async (data) => await zGetWidgetCallerResponse.parseAsync(data),
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/widget/api/me',
+    ...options
+});
+
+/**
+ * Resume Events
+ *
+ * Reconnect to a run's events after `Last-Event-ID` (or from the start).
+ */
+export const resumeEvents = <ThrowOnError extends boolean = false>(options: Options<ResumeEventsData, ThrowOnError>): RequestResult<ResumeEventsResponses, ResumeEventsErrors, ThrowOnError> => (options.client ?? client).get<ResumeEventsResponses, ResumeEventsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        headers: zResumeEventsHeaders.optional(),
+        path: zResumeEventsPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/runs/{run_id}/events',
+    ...options
+});
+
+/**
+ * Stop Run
+ *
+ * Ask the worker to stop; the stream then ends with a `stopped` event.
+ */
+export const stopRun = <ThrowOnError extends boolean = false>(options: Options<StopRunData, ThrowOnError>): RequestResult<StopRunResponses, StopRunErrors, ThrowOnError> => (options.client ?? client).post<StopRunResponses, StopRunErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zStopRunPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/runs/{run_id}/stop',
     ...options
 });
 
