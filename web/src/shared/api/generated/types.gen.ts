@@ -5,25 +5,676 @@ export type ClientOptions = {
 };
 
 /**
+ * ConnectionCheckRequest
+ */
+export type ConnectionCheckRequest = {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Values
+     *
+     * Unsaved values to check; omit to check saved ones.
+     */
+    values?: {
+        [key: string]: string;
+    } | null;
+};
+
+/**
+ * ConnectionCheckResponse
+ */
+export type ConnectionCheckResponse = {
+    /**
+     * Error Kind
+     */
+    error_kind: string | null;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Ok
+     */
+    ok: boolean;
+};
+
+/**
+ * CredentialsRequest
+ */
+export type CredentialsRequest = {
+    /**
+     * Values
+     */
+    values: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * CredentialsResponse
+ */
+export type CredentialsResponse = {
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Values
+     *
+     * Secret fields are masked. Send a masked value back to keep it.
+     */
+    values: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * FormFieldResponse
+ */
+export type FormFieldResponse = {
+    /**
+     * Default
+     */
+    default: string | null;
+    /**
+     * Help
+     */
+    help: string | null;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Options
+     */
+    options: Array<string>;
+    /**
+     * Placeholder
+     */
+    placeholder: string | null;
+    /**
+     * Required
+     */
+    required: boolean;
+    /**
+     * Type
+     */
+    type: string;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
     /**
+     * Name
+     */
+    name: string;
+    /**
      * Status
      */
-    status: 'ok';
+    status: string;
+    /**
+     * Version
+     */
+    version: string;
 };
+
+/**
+ * MeResponse
+ */
+export type MeResponse = {
+    /**
+     * Account Id
+     */
+    account_id: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+};
+
+/**
+ * MemberResponse
+ */
+export type MemberResponse = {
+    /**
+     * Account Id
+     */
+    account_id: string;
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Joined At
+     */
+    joined_at: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
+ * NewAdminRequest
+ */
+export type NewAdminRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * ProviderResponse
+ */
+export type ProviderResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Credential Schema
+     */
+    credential_schema: Array<FormFieldResponse>;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Model Placeholder
+     */
+    model_placeholder: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Parameter Schema
+     */
+    parameter_schema: Array<FormFieldResponse>;
+};
+
+/**
+ * SessionResponse
+ */
+export type SessionResponse = {
+    /**
+     * Account Id
+     */
+    account_id: string;
+};
+
+/**
+ * SetupRequest
+ */
+export type SetupRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Init Password
+     *
+     * Required when the server sets INIT_PASSWORD.
+     */
+    init_password?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
+};
+
+/**
+ * SetupResponse
+ */
+export type SetupResponse = {
+    /**
+     * Workspace Id
+     */
+    workspace_id: string;
+};
+
+/**
+ * SetupStatusResponse
+ */
+export type SetupStatusResponse = {
+    /**
+     * Done
+     */
+    done: boolean;
+    /**
+     * Init Password Required
+     */
+    init_password_required: boolean;
+};
+
+/**
+ * SignInRequest
+ */
+export type SignInRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Password
+     */
+    password: string;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+};
+
+export type SignInData = {
+    body: SignInRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/login';
+};
+
+export type SignInErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SignInError = SignInErrors[keyof SignInErrors];
+
+export type SignInResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type SignInResponse = SignInResponses[keyof SignInResponses];
+
+export type SignOutData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/logout';
+};
+
+export type SignOutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type SignOutResponse = SignOutResponses[keyof SignOutResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/me';
+};
+
+export type GetMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeResponse;
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type ListMembersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/members';
+};
+
+export type ListMembersResponses = {
+    /**
+     * Response List Members
+     *
+     * Successful Response
+     */
+    200: Array<MemberResponse>;
+};
+
+export type ListMembersResponse = ListMembersResponses[keyof ListMembersResponses];
+
+export type AddAdminData = {
+    body: NewAdminRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/members';
+};
+
+export type AddAdminErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddAdminError = AddAdminErrors[keyof AddAdminErrors];
+
+export type AddAdminResponses = {
+    /**
+     * Successful Response
+     */
+    201: MemberResponse;
+};
+
+export type AddAdminResponse = AddAdminResponses[keyof AddAdminResponses];
+
+export type RemoveAdminData = {
+    body?: never;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/console/api/members/{account_id}';
+};
+
+export type RemoveAdminErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveAdminError = RemoveAdminErrors[keyof RemoveAdminErrors];
+
+export type RemoveAdminResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveAdminResponse = RemoveAdminResponses[keyof RemoveAdminResponses];
+
+export type ListProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/providers';
+};
+
+export type ListProvidersResponses = {
+    /**
+     * Response List Providers
+     *
+     * Successful Response
+     */
+    200: Array<ProviderResponse>;
+};
+
+export type ListProvidersResponse = ListProvidersResponses[keyof ListProvidersResponses];
+
+export type CheckConnectionData = {
+    body: ConnectionCheckRequest;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/check';
+};
+
+export type CheckConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckConnectionError = CheckConnectionErrors[keyof CheckConnectionErrors];
+
+export type CheckConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionCheckResponse;
+};
+
+export type CheckConnectionResponse = CheckConnectionResponses[keyof CheckConnectionResponses];
+
+export type DeleteCredentialsData = {
+    body?: never;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/credentials';
+};
+
+export type DeleteCredentialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteCredentialsError = DeleteCredentialsErrors[keyof DeleteCredentialsErrors];
+
+export type DeleteCredentialsResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCredentialsResponse = DeleteCredentialsResponses[keyof DeleteCredentialsResponses];
+
+export type GetCredentialsData = {
+    body?: never;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/credentials';
+};
+
+export type GetCredentialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetCredentialsError = GetCredentialsErrors[keyof GetCredentialsErrors];
+
+export type GetCredentialsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CredentialsResponse;
+};
+
+export type GetCredentialsResponse = GetCredentialsResponses[keyof GetCredentialsResponses];
+
+export type SaveCredentialsData = {
+    body: CredentialsRequest;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/credentials';
+};
+
+export type SaveCredentialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveCredentialsError = SaveCredentialsErrors[keyof SaveCredentialsErrors];
+
+export type SaveCredentialsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CredentialsResponse;
+};
+
+export type SaveCredentialsResponse = SaveCredentialsResponses[keyof SaveCredentialsResponses];
+
+export type RefreshData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/refresh';
+};
+
+export type RefreshResponses = {
+    /**
+     * Successful Response
+     */
+    200: SessionResponse;
+};
+
+export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type GetSetupStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/setup';
+};
+
+export type GetSetupStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: SetupStatusResponse;
+};
+
+export type GetSetupStatusResponse = GetSetupStatusResponses[keyof GetSetupStatusResponses];
+
+export type RunSetupData = {
+    body: SetupRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/setup';
+};
+
+export type RunSetupErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RunSetupError = RunSetupErrors[keyof RunSetupErrors];
+
+export type RunSetupResponses = {
+    /**
+     * Successful Response
+     */
+    201: SetupResponse;
+};
+
+export type RunSetupResponse = RunSetupResponses[keyof RunSetupResponses];
 
 export type GetHealthData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/health';
+    url: '/health';
 };
 
 export type GetHealthResponses = {
     /**
-     * The service is up.
+     * Successful Response
      */
     200: HealthResponse;
 };

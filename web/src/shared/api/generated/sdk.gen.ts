@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetHealthData, GetHealthResponses } from './types.gen';
-import { zGetHealthResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetSetupStatusData, GetSetupStatusResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetHealthResponse, zGetMeResponse, zGetSetupStatusResponse, zListMembersResponse, zListProvidersResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSignInBody, zSignInResponse, zSignOutResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,7 +22,227 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * Service health
+ * Sign In
+ */
+export const signIn = <ThrowOnError extends boolean = false>(options: Options<SignInData, ThrowOnError>): RequestResult<SignInResponses, SignInErrors, ThrowOnError> => (options.client ?? client).post<SignInResponses, SignInErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSignInBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSignInResponse.parseAsync(data),
+    url: '/console/api/login',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sign Out
+ */
+export const signOut = <ThrowOnError extends boolean = false>(options?: Options<SignOutData, ThrowOnError>): RequestResult<SignOutResponses, unknown, ThrowOnError> => (options?.client ?? client).post<SignOutResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSignOutResponse.parseAsync(data),
+    url: '/console/api/logout',
+    ...options
+});
+
+/**
+ * Get Me
+ */
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetMeResponse.parseAsync(data),
+    url: '/console/api/me',
+    ...options
+});
+
+/**
+ * List Members
+ */
+export const listMembers = <ThrowOnError extends boolean = false>(options?: Options<ListMembersData, ThrowOnError>): RequestResult<ListMembersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListMembersResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListMembersResponse.parseAsync(data),
+    url: '/console/api/members',
+    ...options
+});
+
+/**
+ * Add Admin
+ */
+export const addAdmin = <ThrowOnError extends boolean = false>(options: Options<AddAdminData, ThrowOnError>): RequestResult<AddAdminResponses, AddAdminErrors, ThrowOnError> => (options.client ?? client).post<AddAdminResponses, AddAdminErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zAddAdminBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zAddAdminResponse.parseAsync(data),
+    url: '/console/api/members',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove Admin
+ */
+export const removeAdmin = <ThrowOnError extends boolean = false>(options: Options<RemoveAdminData, ThrowOnError>): RequestResult<RemoveAdminResponses, RemoveAdminErrors, ThrowOnError> => (options.client ?? client).delete<RemoveAdminResponses, RemoveAdminErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zRemoveAdminPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zRemoveAdminResponse.parseAsync(data),
+    url: '/console/api/members/{account_id}',
+    ...options
+});
+
+/**
+ * List Providers
+ */
+export const listProviders = <ThrowOnError extends boolean = false>(options?: Options<ListProvidersData, ThrowOnError>): RequestResult<ListProvidersResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListProvidersResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListProvidersResponse.parseAsync(data),
+    url: '/console/api/providers',
+    ...options
+});
+
+/**
+ * Check Connection
+ *
+ * Makes one real, minimal request to the provider (a few tokens).
+ */
+export const checkConnection = <ThrowOnError extends boolean = false>(options: Options<CheckConnectionData, ThrowOnError>): RequestResult<CheckConnectionResponses, CheckConnectionErrors, ThrowOnError> => (options.client ?? client).post<CheckConnectionResponses, CheckConnectionErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zCheckConnectionBody,
+        path: zCheckConnectionPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zCheckConnectionResponse.parseAsync(data),
+    url: '/console/api/providers/{provider}/check',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Credentials
+ */
+export const deleteCredentials = <ThrowOnError extends boolean = false>(options: Options<DeleteCredentialsData, ThrowOnError>): RequestResult<DeleteCredentialsResponses, DeleteCredentialsErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCredentialsResponses, DeleteCredentialsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteCredentialsPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteCredentialsResponse.parseAsync(data),
+    url: '/console/api/providers/{provider}/credentials',
+    ...options
+});
+
+/**
+ * Get Credentials
+ */
+export const getCredentials = <ThrowOnError extends boolean = false>(options: Options<GetCredentialsData, ThrowOnError>): RequestResult<GetCredentialsResponses, GetCredentialsErrors, ThrowOnError> => (options.client ?? client).get<GetCredentialsResponses, GetCredentialsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetCredentialsPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetCredentialsResponse.parseAsync(data),
+    url: '/console/api/providers/{provider}/credentials',
+    ...options
+});
+
+/**
+ * Save Credentials
+ */
+export const saveCredentials = <ThrowOnError extends boolean = false>(options: Options<SaveCredentialsData, ThrowOnError>): RequestResult<SaveCredentialsResponses, SaveCredentialsErrors, ThrowOnError> => (options.client ?? client).put<SaveCredentialsResponses, SaveCredentialsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSaveCredentialsBody,
+        path: zSaveCredentialsPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSaveCredentialsResponse.parseAsync(data),
+    url: '/console/api/providers/{provider}/credentials',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Refresh
+ *
+ * Exempt from the CSRF header: SameSite=Lax keeps the refresh cookie off cross-site POSTs.
+ */
+export const refresh = <ThrowOnError extends boolean = false>(options?: Options<RefreshData, ThrowOnError>): RequestResult<RefreshResponses, unknown, ThrowOnError> => (options?.client ?? client).post<RefreshResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zRefreshResponse.parseAsync(data),
+    url: '/console/api/refresh',
+    ...options
+});
+
+/**
+ * Get Setup Status
+ */
+export const getSetupStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSetupStatusData, ThrowOnError>): RequestResult<GetSetupStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetSetupStatusResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetSetupStatusResponse.parseAsync(data),
+    url: '/console/api/setup',
+    ...options
+});
+
+/**
+ * Run Setup
+ */
+export const runSetup = <ThrowOnError extends boolean = false>(options: Options<RunSetupData, ThrowOnError>): RequestResult<RunSetupResponses, RunSetupErrors, ThrowOnError> => (options.client ?? client).post<RunSetupResponses, RunSetupErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zRunSetupBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zRunSetupResponse.parseAsync(data),
+    url: '/console/api/setup',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Health
  */
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, unknown, ThrowOnError>({
     requestValidator: async (data) => await z.object({
@@ -31,6 +251,6 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
         query: z.never().optional()
     }).parseAsync(data),
     responseValidator: async (data) => await zGetHealthResponse.parseAsync(data),
-    url: '/api/health',
+    url: '/health',
     ...options
 });

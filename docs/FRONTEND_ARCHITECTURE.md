@@ -9,7 +9,6 @@ Rules for day-to-day work (lint rules, component and hook guidance, the stack) a
 ```text
 web/
   openapi-ts.config.ts      # API client generation
-  openapi/fixture.json      # placeholder schema until api/openapi.json exists
   src/
     app/                    # routing only: layouts, pages, route-level providers
       globals.css           # Tailwind entry and design tokens (@theme)
@@ -57,7 +56,7 @@ features/providers/
 ## Data fetching
 
 - The backend is reached only through the client generated from FastAPI's OpenAPI schema by `@hey-api/openapi-ts`: the Fetch client, the SDK (with Zod response validation), Zod schemas, and TanStack Query options. No handwritten `fetch` calls, HTTP libraries, or copied DTO types. When the contract is wrong, fix the backend schema and regenerate.
-- `pnpm api:generate` reads `../api/openapi.json`, which the backend's export script writes. Until that file exists it reads `openapi/fixture.json`. The generated output is committed; CI regenerates it and fails on any diff.
+- `pnpm api:generate` reads `../api/openapi.json`, which `uv run python -m scripts.export_openapi` writes in `api/`. The generated output is committed; CI regenerates it and fails on any diff.
 - The generated client takes its runtime configuration from `shared/api/client-config.ts`: a same-origin base URL (the reverse proxy routes `/api`), `credentials: "include"` for the session cookies, and the auth transport as its `fetch`.
 - **Auth transport** (`shared/api/auth-fetch.ts`):
   - Unsafe methods (anything but GET, HEAD, OPTIONS, TRACE) carry `X-CSRF-Token`, read from the readable CSRF cookie (double-submit).
