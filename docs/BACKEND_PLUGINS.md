@@ -1,0 +1,62 @@
+# Plugins and providers
+
+Every pluggable capability is a **port** owned by the application layer and implemented by **provider plugins**. The admin chooses and configures providers in the Admin UI; code never hard-codes which provider is used.
+
+## Plugin kinds
+
+| Kind | Port responsibility | Examples |
+|---|---|---|
+| `model` | Chat completion with streaming and tool calls; reports usage, including cache read/write tokens | OpenAI, OpenRouter (tested first), Anthropic, Ollama (later) |
+| `embedding` | Embed documents and queries | OpenAI, Cohere, local bge-m3 |
+| `rerank` | Score candidates against a query | bge-reranker, Cohere, Jina |
+| `vector_store` | Upsert, delete, vector search, full-text search, metadata pre-filtering | pgvector (default) |
+| `parser` | Turn a source file into structured text for chunking | Docling |
+| `data_source` | List and fetch documents from an external system | later |
+| `moderation` | Check inputs, outputs, RAG chunks, or tool results; return a verdict | keywords, OpenAI Moderation, API extension, injection classifier |
+| `tool` | Native tools callable by the agent | host-specific tools |
+| `tracing` | Export traces | Langfuse, LangSmith, Opik, Phoenix |
+
+MCP servers are not plugins. They are a second tool source that the Tool Registry adapts to the same tool port.
+
+## Agent runtime (Pydantic AI)
+
+The agent loop runs on Pydantic AI, inside an infrastructure adapter behind the harness's agent-run port. Application services never import Pydantic AI.
+
+- **Models:** each `model` plugin produces a Pydantic AI model, either by wrapping a built-in provider (`openai:`, `openrouter:`, `anthropic:`, `ollama:`) or by subclassing `pydantic_ai.models.Model` for a provider without one. The plugin still owns credentials, parameter schema, error translation, and usage normalization.
+- **Tools:** the Tool Registry hands the adapter one toolset per run, containing only the tools the caller's role may use. MCP servers attach as Pydantic AI MCP toolsets (Streamable HTTP).
+- **Approvals:** the adapter marks a tool as requiring approval according to the admin's policy (`requires_approval`, or `ApprovalRequired` for argument-based conditions). A paused run returns its deferred tool requests; the adapter stores the serialized conversation and an approval request, and a Celery task resumes the run with the decision. The decision is authorized by the harness, never taken from client-submitted history.
+- **Limits:** every run sets usage limits (requests, tool calls) from admin configuration.
+- **Events:** the adapter maps Pydantic AI stream events to the harness's SSE event union and publishes them.
+
+## Contract of a plugin
+
+Each plugin package provides:
+
+- **A manifest** (Pydantic model, also exportable as YAML): kind, name, version, a **credential schema**, and a **parameter schema**. The Admin UI renders forms from these schemas; no provider-specific UI code.
+- **An implementation** of the kind's port, using the provider's official SDK where one exists.
+- **Error translation**: SDK and network failures become the port's documented errors (authentication, rate limited, quota exceeded, invalid request, unavailable). Fallback models and load balancing (3.9) depend on these categories.
+- **Normalized results**: plain records defined by the port, such as usage with input, output, cache-read, and cache-write tokens. Never leak SDK types across the port.
+
+A plugin never reads configuration, environment variables, or the database. It receives decrypted credentials and validated parameters at construction from the composition root.
+
+## Registry and loading
+
+- **Stage 1 (now):** plugins run in-process. They are discovered through Python entry points (group `harness.plugins.<kind>`), validated against their manifest at startup, and registered by kind and name.
+- **Stage 2 (later, optional):** a separate plugin runtime process for installing plugins at runtime or isolating untrusted plugins. The port contracts must not change when this happens, so keep them serializable: plain records in, plain records or streams of records out.
+
+## Credentials
+
+- Credentials are stored per workspace, encrypted in the database with the master key, and shown masked in the Admin UI.
+- Only the composition root decrypts them, right before constructing the plugin instance.
+- Never log credentials, include them in traces, or return them from any API.
+
+## Policies around plugins
+
+Plugins implement capabilities; they do not own policy. Permissions, approval rules, rate limits, timeouts, fallback order, and which moderation checks run where are admin configuration enforced by application services, never by individual plugins.
+
+## Tools
+
+- Native tool plugins and MCP tools are adapted into one Tool Registry with a common tool definition.
+- MCP servers connect over HTTP only (stdio is deferred). The admin approves each server; the harness pins a hash of each tool description at approval time and blocks the tool when the description changes until re-approved.
+- MCP tool annotations (`readOnlyHint`, `destructiveHint`) are untrusted hints. They may seed suggested defaults in the Admin UI but never decide approval.
+- Tool results are untrusted input: validate them at the boundary and pass them through moderation when the admin enables it.

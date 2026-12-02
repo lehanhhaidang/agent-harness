@@ -1,0 +1,44 @@
+# Agent Harness
+
+A self-hosted chatbot harness that runs next to another project as a Docker image. A host project adds a few lines to its `docker-compose.yml`, embeds the chat widget with a script tag, and configures everything else in the Admin UI: model providers, prompts per role, knowledge bases with per-role access, tools with human approval, and evaluation.
+
+The harness is built for the author's own work first: whenever a project needs a chatbot, plug the harness in. Anyone can fork it and adapt it.
+
+## What makes it different
+
+1. **Verified end-user identity.** The host backend signs a short-lived JWT; the harness never trusts identity from chat input.
+2. **Permission-aware retrieval.** Every retrieval is filtered by the caller's role inside the vector query, so a user never receives chunks they may not read.
+3. **Human approval per tool call.** Tools that act on the outside world pause the run until an approver decides, with idempotency and an audit log.
+4. **Everything is measured.** Evaluation, injection block rate, cache hit rate, and cost are first-class features of the self-hosted product.
+
+## Status
+
+| Area | Status | Document |
+|---|---|---|
+| Overall architecture | Decided | [design/overview.md](design/overview.md) |
+| 1. Chat, models, embedding | Decided (host SDK deferred) | [design/components/01-chat-and-embedding.md](design/components/01-chat-and-embedding.md) |
+| 2. System prompts | Decided | [design/components/02-system-prompts.md](design/components/02-system-prompts.md) |
+| 3. RAG | Decided | [design/components/03-rag.md](design/components/03-rag.md) |
+| 4. Tools, agent, evaluation | Decided | [design/components/04-tools-agent-evaluation.md](design/components/04-tools-agent-evaluation.md) |
+| 5. Knowledge permissions | Decided | [design/components/05-knowledge-permissions.md](design/components/05-knowledge-permissions.md) |
+| 6. Prompt-injection defense | Decided | [design/components/06-prompt-injection.md](design/components/06-prompt-injection.md) |
+| 7. Human approval for tools | Decided | [design/components/07-human-approval.md](design/components/07-human-approval.md) |
+| 8. Prompt caching | Decided | [design/components/08-prompt-caching.md](design/components/08-prompt-caching.md) |
+| 9. Model selection and routing | Decided | [design/components/09-model-routing.md](design/components/09-model-routing.md) |
+| Decisions before P0 | Decided | [design/pre-p0-decisions.md](design/pre-p0-decisions.md) |
+| Roadmap (P0–P5) | Decided | [design/roadmap.md](design/roadmap.md) |
+| Coding conventions | Decided | [AGENTS.md](AGENTS.md), [api/AGENTS.md](api/AGENTS.md), [web/AGENTS.md](web/AGENTS.md), [docs/](docs/) |
+| Decision log | Ongoing | [design/decision-log.md](design/decision-log.md) |
+
+## Open questions
+
+- Stack of the first host project (needed for the P1 demo).
+- Time budget.
+- Whether to write behavior specs before changes (spec-driven workflow).
+- Server SDK for host projects (Python and Node): deferred until integration work.
+
+## How these documents work
+
+- Each design document starts with its status and decisions; research and sources follow below.
+- A decision is recorded as decided only when the project owner approved it. Everything else is marked as a proposal.
+- Policies (permissions, approvals, rate limits, timeouts) are admin configuration, never hard-coded.
