@@ -1,4 +1,4 @@
-"""Helpers shared by integration tests."""
+"""Alembic configuration for integration tests."""
 
 from pathlib import Path
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from testcontainers.community.postgres import PostgresContainer
 
 from models import TypeBase
-from tests.integration.helpers import alembic_config
+from tests.integration.alembic_support import alembic_config
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg17"
 

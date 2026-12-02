@@ -6,7 +6,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import Engine, create_engine, inspect
 
 from models import TypeBase
-from tests.integration.helpers import alembic_config
+from tests.integration.alembic_support import alembic_config
 
 
 def test_models_match_migrations(migrated_engine: Engine) -> None:

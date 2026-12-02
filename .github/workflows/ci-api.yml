@@ -55,3 +55,12 @@ jobs:
         run: uv sync --frozen
       - name: Integration tests (PostgreSQL via testcontainers)
         run: uv run pytest tests/integration
+
+  image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build --tag agent-harness-api:ci .
