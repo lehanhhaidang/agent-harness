@@ -1,9 +1,10 @@
 """Apps, their end-user roles, and each role's versioned prompt."""
 
-from datetime import datetime
+from datetime import date, datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
@@ -18,6 +19,7 @@ from services.apps.contracts import (
     RoleRecord,
 )
 from services.apps.service import AppSettingsInput
+from services.chat.usage import DailyUsage
 
 router = APIRouter(prefix="/console/api/apps", tags=["apps"])
 
@@ -224,3 +226,33 @@ def publish_prompt(role_id: UUID, caller: AdminDep, services: ServicesDep) -> Pr
 def rollback_prompt(role_id: UUID, body: RollbackBody, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
     """Copy an old version into the draft. Nothing changes for end users until the draft is published."""
     return _prompt(services.prompts.rollback(caller, RoleId(role_id), body.version))
+
+
+class DailyUsageResponse(BaseModel):
+    day: date
+    messages: int
+    failed: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+
+
+def _usage(row: DailyUsage) -> DailyUsageResponse:
+    return DailyUsageResponse(
+        day=row.day,
+        messages=row.messages,
+        failed=row.failed,
+        input_tokens=row.input_tokens,
+        output_tokens=row.output_tokens,
+        cache_read_tokens=row.cache_read_tokens,
+        cache_write_tokens=row.cache_write_tokens,
+    )
+
+
+@router.get("/{app_id}/usage", response_model=list[DailyUsageResponse])
+def get_app_usage(
+    app_id: UUID, caller: AdminDep, services: ServicesDep, days: Annotated[int, Query(ge=1, le=365)] = 30
+) -> list[DailyUsageResponse]:
+    """Finished runs and tokens per UTC day."""
+    return [_usage(row) for row in services.usage.daily(caller, AppId(app_id), days)]

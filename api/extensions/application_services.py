@@ -11,12 +11,16 @@ from dataclasses import dataclass
 from redis import Redis
 from sqlalchemy import Engine
 
+from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
 from adapters.auth.host_tokens import JwksHostTokenVerifier
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
 from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
+from adapters.provider_credentials import ProviderServiceCredentials
+from adapters.queue.celery_run_queue import CeleryRunQueue
+from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.redis_setup import build_redis
@@ -27,12 +31,15 @@ from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
+from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
 from services.apps.service import AppService, PromptService
+from services.chat.service import ChatRunService, ChatService
+from services.chat.usage import UsageService
 from services.providers.service import ProviderService
 from services.system.health import HealthService
 from services.widget.admission import WidgetAdmissionService
@@ -45,6 +52,14 @@ class ConsoleTransportSettings:
     cookie_secure: bool
     access_ttl: int
     refresh_ttl: int
+
+
+@dataclass(frozen=True, slots=True)
+class ChatTransportSettings:
+    """Values the chat event stream needs; handlers never read settings directly."""
+
+    ping_seconds: int
+    idle_timeout_seconds: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +87,10 @@ class ApplicationServices:
     apps: AppService
     prompts: PromptService
     widget: WidgetAdmissionService
+    chat: ChatService
+    chat_runs: ChatRunService
+    chat_transport: ChatTransportSettings
+    usage: UsageService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
 
@@ -85,6 +104,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     hasher = Argon2PasswordHasher()
     catalog = build_plugin_catalog()
     app_store = SqlAppStore(session_factory)
+    chat_store = SqlChatStore(session_factory)
+    run_events = RedisRunEventStream(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
+    stop_flags = RedisStopFlags(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
+    providers = ProviderService(
+        catalog=catalog,
+        store=SqlCredentialStore(session_factory),
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
+    )
     accounts = SqlAccountStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
@@ -108,11 +135,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             timing_dummy_hash=hasher.hash(secrets.token_urlsafe(16)),
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
-        providers=ProviderService(
-            catalog=catalog,
-            store=SqlCredentialStore(session_factory),
-            cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
-        ),
+        providers=providers,
         apps=AppService(apps=app_store, catalog=catalog),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
@@ -124,6 +147,26 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             ),
             token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
         ),
+        chat=ChatService(
+            conversations=chat_store,
+            events=run_events,
+            stop_flags=stop_flags,
+            queue=CeleryRunQueue(settings.REDIS_URL),
+        ),
+        chat_runs=ChatRunService(
+            runs=chat_store,
+            configs=SqlChatConfigSource(session_factory),
+            credentials=ProviderServiceCredentials(providers),
+            model=PydanticAIChatRunner(catalog.build_model),
+            events=run_events,
+            stop_flags=stop_flags,
+            clock=utcnow,
+        ),
+        chat_transport=ChatTransportSettings(
+            ping_seconds=settings.CHAT_SSE_PING_SECONDS,
+            idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
+        ),
+        usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,

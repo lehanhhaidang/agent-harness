@@ -4,7 +4,7 @@ How a chat run reaches the widget. The run executes in a worker; the API only re
 
 ## Flow
 
-1. The widget sends `POST /widget/chat` with the conversation id (or none for a new one) and the question.
+1. The widget sends `POST /widget/api/chat` (bearer widget token) with the conversation id (or none for a new one) and the question.
 2. The API validates the caller, creates the message row (status `pending`), and creates the run id.
 3. The API records the current tail of `stream:run:{run_id}` (`XREVRANGE … COUNT 1`, or `0-0` when empty) as the read position.
 4. The API starts reading from that position, then enqueues the `chat_run` Celery task. The enqueue is idempotent per run id. Reading starts before the task, so no early event is lost.
@@ -49,16 +49,16 @@ Later phases add variants (tool calls, approval requests, citations). Clients mu
 
 ## Guarantees
 
-- **Exactly one terminal event per run.** If the worker crashes or the task fails, the failure handler publishes `error` with `internal_error`. A watchdog marks runs that exceed the run timeout as failed and publishes the terminal event.
+- **Exactly one terminal event per run.** If the worker crashes or the task fails, the failure handler publishes `error` with `internal_error`. Model calls time out after 120 s, which also ends the run with an error event.
 - **The message row is the source of truth.** The final answer, status, usage, and latency are written to the database before the terminal event is published.
 
 ## Stop
 
-- `POST /widget/runs/{run_id}/stop` checks that the caller owns the run, then sets `run:stop:{run_id}` with a TTL.
+- `POST /widget/api/runs/{run_id}/stop` checks that the caller owns the run, then sets `run:stop:{run_id}` with a TTL.
 - The worker checks the flag between model chunks and ends the run with `stopped`.
 
 ## Reconnect
 
-- `GET /widget/runs/{run_id}/events` with `Last-Event-ID` resumes from that entry.
-- If the run already finished and the stream expired, the API rebuilds the final state from the message row and sends a single terminal event.
+- `GET /widget/api/runs/{run_id}/events` with `Last-Event-ID` resumes from that entry.
+- Reconnecting works while the stream is retained (`CHAT_STREAM_RETENTION_SECONDS`, default 600 s after the last event). After that, the finished answer is read from the conversation's messages (endpoint comes with the widget).
 - Ownership is checked on every reconnect.

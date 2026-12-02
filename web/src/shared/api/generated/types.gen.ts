@@ -149,6 +149,22 @@ export type CallerResponse = {
 };
 
 /**
+ * ChatRequest
+ */
+export type ChatRequest = {
+    /**
+     * Conversation Id
+     *
+     * Omit to start a new conversation.
+     */
+    conversation_id?: string | null;
+    /**
+     * Query
+     */
+    query: string;
+};
+
+/**
  * ConnectionCheckRequest
  */
 export type ConnectionCheckRequest = {
@@ -212,6 +228,40 @@ export type CredentialsResponse = {
     values: {
         [key: string]: string;
     };
+};
+
+/**
+ * DailyUsageResponse
+ */
+export type DailyUsageResponse = {
+    /**
+     * Cache Read Tokens
+     */
+    cache_read_tokens: number;
+    /**
+     * Cache Write Tokens
+     */
+    cache_write_tokens: number;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Messages
+     */
+    messages: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
 };
 
 /**
@@ -997,6 +1047,43 @@ export type RotateSiteKeyResponses = {
 
 export type RotateSiteKeyResponse = RotateSiteKeyResponses[keyof RotateSiteKeyResponses];
 
+export type GetAppUsageData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: {
+        /**
+         * Days
+         */
+        days?: number;
+    };
+    url: '/console/api/apps/{app_id}/usage';
+};
+
+export type GetAppUsageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppUsageError = GetAppUsageErrors[keyof GetAppUsageErrors];
+
+export type GetAppUsageResponses = {
+    /**
+     * Response Get App Usage
+     *
+     * Successful Response
+     */
+    200: Array<DailyUsageResponse>;
+};
+
+export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
+
 export type SignInData = {
     body: SignInRequest;
     path?: never;
@@ -1338,6 +1425,29 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type ChatData = {
+    body: ChatRequest;
+    path?: never;
+    query?: never;
+    url: '/widget/api/chat';
+};
+
+export type ChatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatError = ChatErrors[keyof ChatErrors];
+
+export type ChatResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type GetWidgetCallerData = {
     body?: never;
     path?: never;
@@ -1353,6 +1463,68 @@ export type GetWidgetCallerResponses = {
 };
 
 export type GetWidgetCallerResponse = GetWidgetCallerResponses[keyof GetWidgetCallerResponses];
+
+export type ResumeEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'Last-Event-ID'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/widget/api/runs/{run_id}/events';
+};
+
+export type ResumeEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResumeEventsError = ResumeEventsErrors[keyof ResumeEventsErrors];
+
+export type ResumeEventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type StopRunData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/widget/api/runs/{run_id}/stop';
+};
+
+export type StopRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StopRunError = StopRunErrors[keyof StopRunErrors];
+
+export type StopRunResponses = {
+    /**
+     * Successful Response
+     */
+    202: unknown;
+};
 
 export type StartHostSessionData = {
     body: HostSessionRequest;
