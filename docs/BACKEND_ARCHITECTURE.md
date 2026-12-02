@@ -32,6 +32,7 @@ api/
   providers/<kind>/<name>/
   tasks/              # Celery entry points (thin)
   models/             # SQLAlchemy mappings
+  enums/              # business enums shared by every layer; imports nothing from the project
   configs/            # settings (pydantic-settings)
   extensions/         # composition root, db, redis, celery wiring
   libs/

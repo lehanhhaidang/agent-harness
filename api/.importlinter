@@ -4,6 +4,7 @@ root_packages =
     configs
     controllers
     domain
+    enums
     extensions
     libs
     models
@@ -74,6 +75,24 @@ forbidden_modules =
     controllers
     domain
     extensions
+    models
+    providers
+    repositories
+    services
+    tasks
+
+[importlinter:contract:enums-boundary]
+name = Shared enums import nothing from the project
+type = forbidden
+source_modules =
+    enums
+forbidden_modules =
+    adapters
+    configs
+    controllers
+    domain
+    extensions
+    libs
     models
     providers
     repositories
