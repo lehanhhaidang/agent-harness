@@ -1,0 +1,60 @@
+name: CI (web)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "api/openapi.json"
+      - ".github/workflows/ci-web.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - "api/openapi.json"
+      - ".github/workflows/ci-web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (Oxlint)
+        run: pnpm lint
+
+      - name: Format check (Oxfmt)
+        run: pnpm format:check
+
+      - name: Generated API client is up to date
+        run: |
+          pnpm api:generate
+          git diff --exit-code -- src/shared/api/generated
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Test (Vitest)
+        run: pnpm test

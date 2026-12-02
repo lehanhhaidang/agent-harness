@@ -1,0 +1,4 @@
+# The web workspace. The Next.js app lives at the workspace root; shared
+# packages can be added under packages/ when a second consumer appears.
+packages:
+  - .

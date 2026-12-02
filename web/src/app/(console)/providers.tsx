@@ -1,0 +1,23 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import { I18nProvider, type Language } from "@/shared/i18n";
+import { QueryProvider } from "@/shared/query";
+import { ToastProvider } from "@/shared/ui";
+
+export function ConsoleProviders({
+  language,
+  children,
+}: {
+  language: Language;
+  children: ReactNode;
+}) {
+  return (
+    <QueryProvider>
+      <I18nProvider language={language}>
+        <ToastProvider>{children}</ToastProvider>
+      </I18nProvider>
+    </QueryProvider>
+  );
+}

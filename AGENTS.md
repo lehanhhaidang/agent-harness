@@ -29,6 +29,9 @@ Read:
 - Types: `feat` (new behavior), `fix` (bug fix), `chore` (tooling, dependencies, CI, housekeeping), `docs` (documentation only), `refactor` (no behavior change), `test` (tests only).
 - Scopes name the module touched: `api`, `web`, `docker`, `ci`, `docs`, or a backend area such as `auth`, `providers`, `chat`, `rag`. Use the narrowest scope that covers the change; omit it only for repository-wide changes.
 - Examples: `feat(providers): add encrypted provider credentials`, `fix(auth): clear cookies when refresh fails`, `chore(ci): pin setup-uv to a release tag`.
+- Before opening a pull request, rebase the branch onto the latest `main`.
+- Pull requests are squash-merged once CI is green, so the PR title becomes the single commit on `main`: write it in the commit format above. The PR description carries the detail: what changed, how it was tested, and what is left out.
+- Delete the branch after merging.
 
 ## Repository gotchas
 

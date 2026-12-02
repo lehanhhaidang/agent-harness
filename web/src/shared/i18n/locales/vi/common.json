@@ -1,0 +1,11 @@
+{
+  "appName": "Chatbot harness",
+  "console": {
+    "title": "Trang quản trị",
+    "placeholder": "Các màn hình quản trị sẽ có ở bước tiếp theo."
+  },
+  "widget": {
+    "title": "Trò chuyện",
+    "placeholder": "Widget trò chuyện sẽ có ở một bước sau."
+  }
+}

@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Components use these semantic names (bg-surface, text-muted,
+ * border-border, ...) instead of raw palette colors, so a theme only has to
+ * change the values here. Widget theming beyond these CSS variables is deferred.
+ */
+@theme {
+  --color-background: oklch(0.99 0 0);
+  --color-surface: oklch(1 0 0);
+  --color-foreground: oklch(0.21 0.01 260);
+  --color-muted: oklch(0.55 0.01 260);
+  --color-border: oklch(0.9 0.005 260);
+  --color-primary: oklch(0.5 0.17 260);
+  --color-primary-foreground: oklch(0.99 0 0);
+  --color-danger: oklch(0.55 0.2 25);
+  --color-danger-foreground: oklch(0.99 0 0);
+  --color-focus: oklch(0.62 0.17 260);
+
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+
+  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  /* Keep a visible focus indicator on every focusable element. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+}
