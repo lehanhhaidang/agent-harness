@@ -5,6 +5,24 @@ export type ClientOptions = {
 };
 
 /**
+ * AnonymousSessionRequest
+ */
+export type AnonymousSessionRequest = {
+    /**
+     * App Code
+     */
+    app_code: string;
+    /**
+     * Session Id
+     */
+    session_id: string;
+    /**
+     * Site Key
+     */
+    site_key: string;
+};
+
+/**
  * AppResponse
  */
 export type AppResponse = {
@@ -96,6 +114,38 @@ export type AppSettingsBody = {
      * Roles Claim
      */
     roles_claim?: string;
+};
+
+/**
+ * CallerResponse
+ */
+export type CallerResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Attributes
+     */
+    attributes: {
+        [key: string]: string;
+    };
+    /**
+     * End User Id
+     */
+    end_user_id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Roles
+     */
+    roles: Array<string>;
 };
 
 /**
@@ -238,6 +288,20 @@ export type HealthResponse = {
      * Version
      */
     version: string;
+};
+
+/**
+ * HostSessionRequest
+ */
+export type HostSessionRequest = {
+    /**
+     * App Code
+     */
+    app_code: string;
+    /**
+     * Host Token
+     */
+    host_token: string;
 };
 
 /**
@@ -440,16 +504,6 @@ export type RollbackBody = {
 };
 
 /**
- * SessionResponse
- */
-export type SessionResponse = {
-    /**
-     * Account Id
-     */
-    account_id: string;
-};
-
-/**
  * SetupRequest
  */
 export type SetupRequest = {
@@ -541,6 +595,31 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * SessionResponse
+ */
+export type ControllersConsoleAuthSessionResponse = {
+    /**
+     * Account Id
+     */
+    account_id: string;
+};
+
+/**
+ * SessionResponse
+ */
+export type ControllersWidgetSessionSessionResponse = {
+    caller: CallerResponse;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    /**
+     * Token
+     */
+    token: string;
 };
 
 export type ListAppsData = {
@@ -938,7 +1017,7 @@ export type SignInResponses = {
     /**
      * Successful Response
      */
-    200: SessionResponse;
+    200: ControllersConsoleAuthSessionResponse;
 };
 
 export type SignInResponse = SignInResponses[keyof SignInResponses];
@@ -1197,7 +1276,7 @@ export type RefreshResponses = {
     /**
      * Successful Response
      */
-    200: SessionResponse;
+    200: ControllersConsoleAuthSessionResponse;
 };
 
 export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
@@ -1258,3 +1337,69 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type GetWidgetCallerData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/widget/api/me';
+};
+
+export type GetWidgetCallerResponses = {
+    /**
+     * Successful Response
+     */
+    200: CallerResponse;
+};
+
+export type GetWidgetCallerResponse = GetWidgetCallerResponses[keyof GetWidgetCallerResponses];
+
+export type StartHostSessionData = {
+    body: HostSessionRequest;
+    path?: never;
+    query?: never;
+    url: '/widget/api/session';
+};
+
+export type StartHostSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartHostSessionError = StartHostSessionErrors[keyof StartHostSessionErrors];
+
+export type StartHostSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ControllersWidgetSessionSessionResponse;
+};
+
+export type StartHostSessionResponse = StartHostSessionResponses[keyof StartHostSessionResponses];
+
+export type StartAnonymousSessionData = {
+    body: AnonymousSessionRequest;
+    path?: never;
+    query?: never;
+    url: '/widget/api/session/anonymous';
+};
+
+export type StartAnonymousSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartAnonymousSessionError = StartAnonymousSessionErrors[keyof StartAnonymousSessionErrors];
+
+export type StartAnonymousSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ControllersWidgetSessionSessionResponse;
+};
+
+export type StartAnonymousSessionResponse = StartAnonymousSessionResponses[keyof StartAnonymousSessionResponses];

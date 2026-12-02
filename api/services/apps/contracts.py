@@ -5,9 +5,8 @@ from datetime import datetime
 from typing import NewType, Protocol
 from uuid import UUID
 
-from libs.caller import AccountId, WorkspaceId
+from libs.caller import AccountId, AppId, WorkspaceId
 
-AppId = NewType("AppId", UUID)
 RoleId = NewType("RoleId", UUID)
 
 # ---------- records ----------

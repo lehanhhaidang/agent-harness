@@ -1,10 +1,12 @@
 """Framework-neutral identity of whoever is calling a use case.
 
 The transport layer admits a caller and passes this value first to every use
-case. End-user and anonymous variants are added with the widget.
+case. Every variant carries `workspace_id`; widget callers also carry the app
+they were admitted to.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import NewType
 from uuid import UUID
 
@@ -12,6 +14,8 @@ from enums.accounts import WorkspaceRole
 
 AccountId = NewType("AccountId", UUID)
 WorkspaceId = NewType("WorkspaceId", UUID)
+AppId = NewType("AppId", UUID)
+EndUserId = NewType("EndUserId", UUID)
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,3 +29,36 @@ class AdminCaller:
     @property
     def is_owner(self) -> bool:
         return self.role is WorkspaceRole.OWNER
+
+
+@dataclass(frozen=True, slots=True)
+class EndUserCaller:
+    """An end user admitted through a host-signed JWT.
+
+    Invariant: `roles` is non-empty and contains only roles defined on the app, in the order the
+    host listed them; `roles[0]` is the role whose prompt and model apply.
+    """
+
+    workspace_id: WorkspaceId
+    app_id: AppId
+    end_user_id: EndUserId
+    roles: tuple[str, ...]
+    attributes: Mapping[str, str] = field(default_factory=dict)
+    """Verified claims available to prompt templates as `user.<name>` (for example `user.name`)."""
+
+    @property
+    def role(self) -> str:
+        return self.roles[0]
+
+
+@dataclass(frozen=True, slots=True)
+class AnonymousCaller:
+    """A widget visitor admitted with the app's public site key; gets the app's anonymous role."""
+
+    workspace_id: WorkspaceId
+    app_id: AppId
+    end_user_id: EndUserId
+    role: str
+
+
+WidgetCaller = EndUserCaller | AnonymousCaller

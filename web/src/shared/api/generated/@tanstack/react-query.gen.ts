@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, addRole, checkConnection, createApp, deleteCredentials, deleteRole, getApp, getCredentials, getHealth, getMe, getPrompt, getSetupStatus, listApps, listMembers, listProviders, listRoles, type Options, publishPrompt, refresh, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setRoleModel, signIn, signOut, updateApp } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CreateAppData, CreateAppError, CreateAppResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetHealthData, GetHealthResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetSetupStatusData, GetSetupStatusResponse, ListAppsData, ListAppsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, UpdateAppData, UpdateAppError, UpdateAppResponse } from '../types.gen';
+import { addAdmin, addRole, checkConnection, createApp, deleteCredentials, deleteRole, getApp, getCredentials, getHealth, getMe, getPrompt, getSetupStatus, getWidgetCaller, listApps, listMembers, listProviders, listRoles, type Options, publishPrompt, refresh, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setRoleModel, signIn, signOut, startAnonymousSession, startHostSession, updateApp } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CreateAppData, CreateAppError, CreateAppResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetHealthData, GetHealthResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetSetupStatusData, GetSetupStatusResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, UpdateAppData, UpdateAppError, UpdateAppResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -532,3 +532,59 @@ export const getHealthOptions = (options?: Options<GetHealthData>) => queryOptio
     },
     queryKey: getHealthQueryKey(options)
 });
+
+export const getWidgetCallerQueryKey = (options?: Options<GetWidgetCallerData>) => createQueryKey('getWidgetCaller', options);
+
+/**
+ * Get Widget Caller
+ */
+export const getWidgetCallerOptions = (options?: Options<GetWidgetCallerData>) => queryOptions<GetWidgetCallerResponse, DefaultError, GetWidgetCallerResponse, ReturnType<typeof getWidgetCallerQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getWidgetCaller({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getWidgetCallerQueryKey(options)
+});
+
+/**
+ * Start Host Session
+ *
+ * For visitors signed in on the host site: the host backend signed `host_token` (ES256).
+ */
+export const startHostSessionMutation = (options?: Partial<Options<StartHostSessionData>>): UseMutationOptions<StartHostSessionResponse, StartHostSessionError, Options<StartHostSessionData>> => {
+    const mutationOptions: UseMutationOptions<StartHostSessionResponse, StartHostSessionError, Options<StartHostSessionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startHostSession({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Start Anonymous Session
+ *
+ * For anonymous visitors, when the app allows it.
+ */
+export const startAnonymousSessionMutation = (options?: Partial<Options<StartAnonymousSessionData>>): UseMutationOptions<StartAnonymousSessionResponse, StartAnonymousSessionError, Options<StartAnonymousSessionData>> => {
+    const mutationOptions: UseMutationOptions<StartAnonymousSessionResponse, StartAnonymousSessionError, Options<StartAnonymousSessionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startAnonymousSession({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};

@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from redis import Redis
 from sqlalchemy import Engine
 
+from adapters.auth.host_tokens import JwksHostTokenVerifier
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
 from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
+from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
@@ -26,12 +28,14 @@ from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.providers.credential_repository import SqlCredentialStore
+from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
 from services.apps.service import AppService, PromptService
 from services.providers.service import ProviderService
 from services.system.health import HealthService
+from services.widget.admission import WidgetAdmissionService
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +71,7 @@ class ApplicationServices:
     providers: ProviderService
     apps: AppService
     prompts: PromptService
+    widget: WidgetAdmissionService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
 
@@ -110,6 +115,15 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         apps=AppService(apps=app_store, catalog=catalog),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
+        widget=WidgetAdmissionService(
+            directory=SqlPublicAppDirectory(session_factory),
+            end_users=SqlEndUserStore(session_factory),
+            host_tokens=JwksHostTokenVerifier(),
+            widget_tokens=JwtWidgetTokenCodec(
+                derive_key(master_key, "widget-session"), settings.WIDGET_TOKEN_TTL_SECONDS, utcnow
+            ),
+            token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
+        ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,

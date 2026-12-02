@@ -1,0 +1,84 @@
+"""Admit end users (host-signed JWT) and anonymous visitors (public site key) to an app's widget."""
+
+import hmac
+from dataclasses import dataclass
+
+from libs.caller import AnonymousCaller, EndUserCaller, WidgetCaller
+from services.widget.contracts import (
+    AnonymousAccessDeniedError,
+    EndUserStore,
+    HostAuthNotConfiguredError,
+    HostTokenVerifier,
+    NoAllowedRoleError,
+    PublicApp,
+    PublicAppDirectory,
+    UnknownAppError,
+    WidgetSession,
+    WidgetTokenCodec,
+)
+
+ANONYMOUS_SUBJECT_PREFIX = "anonymous:"
+MAX_SESSION_ID_LENGTH = 128
+
+
+@dataclass(frozen=True, slots=True)
+class WidgetAdmissionService:
+    """Invariants:
+    - End-user identity and roles come only from a verified host token, never from the request body.
+    - An end user gets only roles defined on the app; with none, admission fails.
+    - Anonymous visitors need anonymous access on and the current site key, and always get the anonymous role.
+    """
+
+    directory: PublicAppDirectory
+    end_users: EndUserStore
+    host_tokens: HostTokenVerifier
+    widget_tokens: WidgetTokenCodec
+    token_ttl: int
+
+    def admit_host_user(self, app_code: str, host_token: str) -> WidgetSession:
+        """Raises `UnknownAppError`, `HostAuthNotConfiguredError`, `InvalidHostTokenError`, or `NoAllowedRoleError`."""
+        app = self._app(app_code)
+        if not app.jwks_url:
+            raise HostAuthNotConfiguredError
+        claims = self.host_tokens.verify(host_token, app)
+        roles = tuple(role for role in claims.roles if role in app.role_names)
+        if not roles:
+            raise NoAllowedRoleError
+        end_user_id = self.end_users.upsert(app, claims.subject, is_anonymous=False)
+        caller = EndUserCaller(
+            workspace_id=app.workspace_id,
+            app_id=app.app_id,
+            end_user_id=end_user_id,
+            roles=roles,
+            attributes={"id": claims.subject, **claims.attributes},
+        )
+        return self._session(caller)
+
+    def admit_anonymous(self, app_code: str, site_key: str, session_id: str) -> WidgetSession:
+        """Admit an anonymous visitor. Raises `AnonymousAccessDeniedError`.
+
+        `session_id` is a random id the widget keeps in the visitor's browser.
+        """
+        app = self._app(app_code)
+        key_ok = hmac.compare_digest(site_key.encode(), app.site_key.encode())
+        valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
+        if not (app.anonymous_enabled and app.anonymous_role and key_ok and valid_session):
+            raise AnonymousAccessDeniedError
+        end_user_id = self.end_users.upsert(app, ANONYMOUS_SUBJECT_PREFIX + session_id, is_anonymous=True)
+        caller = AnonymousCaller(
+            workspace_id=app.workspace_id, app_id=app.app_id, end_user_id=end_user_id, role=app.anonymous_role
+        )
+        return self._session(caller)
+
+    def admit_token(self, widget_token: str) -> WidgetCaller:
+        """Turn a widget token into the caller. Raises `InvalidWidgetTokenError`."""
+        return self.widget_tokens.decode(widget_token)
+
+    def _app(self, app_code: str) -> PublicApp:
+        app = self.directory.find_by_code(app_code)
+        if app is None:
+            raise UnknownAppError
+        return app
+
+    def _session(self, caller: WidgetCaller) -> WidgetSession:
+        return WidgetSession(token=self.widget_tokens.issue(caller), expires_in=self.token_ttl, caller=caller)
