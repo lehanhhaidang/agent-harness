@@ -13,6 +13,7 @@ from configs import HarnessSettings
 from controllers.console.auth import router as console_auth_router
 from controllers.console.errors import register_console_error_handlers
 from controllers.console.members import router as console_members_router
+from controllers.console.providers import router as console_providers_router
 from controllers.console.setup import router as console_setup_router
 from controllers.health import router as health_router
 from extensions.application_services import build_application_services
@@ -33,6 +34,13 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     app = FastAPI(title=resolved.APP_NAME, version=resolved.APP_VERSION, lifespan=lifespan)
     app.state.services = services
     register_console_error_handlers(app)
-    for router in (health_router, console_setup_router, console_auth_router, console_members_router):
+    routers = (
+        health_router,
+        console_setup_router,
+        console_auth_router,
+        console_members_router,
+        console_providers_router,
+    )
+    for router in routers:
         app.include_router(router)
     return app

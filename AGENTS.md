@@ -21,6 +21,15 @@ Read:
 - [SQLAlchemy](docs/BACKEND_SQLALCHEMY.md)
 - [Database schema](docs/BACKEND_DATABASE_SCHEMA.md)
 
+## Branches and commits
+
+- Never commit straight to `main`. Work on a branch and open a pull request.
+- Branch names: `<type>/<scope>-<short-description>`, for example `feat/api-model-providers`, `fix/api-refresh-cookie`, `chore/ci-cache`.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<scope>): <summary>`, summary in the imperative, lower case, no trailing period, at most 72 characters. Add a body when the why is not obvious.
+- Types: `feat` (new behavior), `fix` (bug fix), `chore` (tooling, dependencies, CI, housekeeping), `docs` (documentation only), `refactor` (no behavior change), `test` (tests only).
+- Scopes name the module touched: `api`, `web`, `docker`, `ci`, `docs`, or a backend area such as `auth`, `providers`, `chat`, `rag`. Use the narrowest scope that covers the change; omit it only for repository-wide changes.
+- Examples: `feat(providers): add encrypted provider credentials`, `fix(auth): clear cookies when refresh fails`, `chore(ci): pin setup-uv to a release tag`.
+
 ## Repository gotchas
 
 - Run backend commands from `api/` with `uv run <command>` (see `api/AGENTS.md`).

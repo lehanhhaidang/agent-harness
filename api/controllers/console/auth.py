@@ -7,7 +7,7 @@ from pydantic import BaseModel, EmailStr, Field
 
 from controllers.console.admission import AdminDep
 from controllers.console.cookies import REFRESH_COOKIE, clear_session_cookies, read_cookie, set_session_cookies
-from controllers.console.errors import accounts_error_response
+from controllers.console.errors import console_error_response
 from extensions.dependencies import ServicesDep
 from services.accounts.contracts import InvalidSessionError, SessionTokens
 
@@ -48,7 +48,7 @@ def refresh(request: Request, response: Response, services: ServicesDep) -> Sess
             raise InvalidSessionError
         tokens = services.sessions.refresh(token)
     except InvalidSessionError as error:
-        failed = accounts_error_response(error)
+        failed = console_error_response(error)
         clear_session_cookies(failed, services.console)
         return failed
     return _session_response(response, tokens, services)

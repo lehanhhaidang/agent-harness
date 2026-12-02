@@ -1,0 +1,73 @@
+"""Validation and masking of credential values against a plugin's schema. Pure functions."""
+
+from collections.abc import Mapping
+
+from enums.providers import FieldType
+from services.providers.contracts import CredentialValues, FormField, InvalidCredentialsInputError
+
+MASK_VISIBLE_PREFIX = 4
+MASK_VISIBLE_SUFFIX = 2
+MASK_MIN_LENGTH = 10
+MASK_FILL = "*" * 12
+
+
+def mask_secret(value: str) -> str:
+    """Show only the ends of a secret; short secrets are fully hidden."""
+    if len(value) < MASK_MIN_LENGTH:
+        return MASK_FILL
+    return f"{value[:MASK_VISIBLE_PREFIX]}{MASK_FILL}{value[-MASK_VISIBLE_SUFFIX:]}"
+
+
+def mask_values(schema: tuple[FormField, ...], values: CredentialValues) -> dict[str, str]:
+    secrets = {f.name for f in schema if f.type is FieldType.SECRET}
+    return {name: mask_secret(value) if name in secrets else value for name, value in values.items()}
+
+
+def merge_and_validate(
+    schema: tuple[FormField, ...], submitted: Mapping[str, str], existing: CredentialValues | None
+) -> dict[str, str]:
+    """Return the values to store.
+
+    A secret submitted exactly as its masked form keeps the existing value, so the
+    Admin UI can echo masked values back without the server ever sending secrets.
+    Unknown fields are dropped. Raises `InvalidCredentialsInputError` naming the bad fields.
+    """
+    result: dict[str, str] = {}
+    problems: list[str] = []
+    for spec in schema:
+        value = _resolve(spec, submitted.get(spec.name, "").strip(), existing)
+        if value:
+            result[spec.name] = value
+        problem = _problem(spec, value)
+        if problem:
+            problems.append(problem)
+    if problems:
+        raise InvalidCredentialsInputError("; ".join(problems))
+    return result
+
+
+def _resolve(spec: FormField, value: str, existing: CredentialValues | None) -> str:
+    previous = (existing or {}).get(spec.name, "")
+    if spec.type is FieldType.SECRET and previous and value == mask_secret(previous):
+        return previous
+    return value or (spec.default or "")
+
+
+def _problem(spec: FormField, value: str) -> str | None:
+    if not value:
+        return f"{spec.label} is required" if spec.required else None
+    if spec.type is FieldType.SELECT and value not in spec.options:
+        return f"{spec.label} must be one of: {', '.join(spec.options)}"
+    if spec.type is FieldType.NUMBER and not _is_number(value):
+        return f"{spec.label} must be a number"
+    if spec.type is FieldType.BOOLEAN and value not in {"true", "false"}:
+        return f"{spec.label} must be true or false"
+    return None
+
+
+def _is_number(value: str) -> bool:
+    try:
+        float(value)
+    except ValueError:
+        return False
+    return True
