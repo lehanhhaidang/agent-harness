@@ -13,7 +13,7 @@ from extensions.application_services import ApplicationServices, build_applicati
 
 DEFAULT_QUEUE = "default"
 QUEUES = (DEFAULT_QUEUE,)
-TASK_MODULES = ["tasks.system"]
+TASK_MODULES = ["tasks.system", "tasks.chat"]
 
 
 class _ServiceHolder:

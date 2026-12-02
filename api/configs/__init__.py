@@ -8,13 +8,16 @@ database and edited in the Admin UI.
 from pydantic_settings import SettingsConfigDict
 
 from configs.auth import AuthSettings
+from configs.chat import ChatSettings
 from configs.database import DatabaseSettings, DatabaseType
 from configs.deployment import DeploymentEnvironment, DeploymentSettings
 from configs.redis import RedisSettings
 from configs.security import SecuritySettings
 
 
-class HarnessSettings(DeploymentSettings, DatabaseSettings, RedisSettings, SecuritySettings, AuthSettings):
+class HarnessSettings(
+    DeploymentSettings, DatabaseSettings, RedisSettings, SecuritySettings, AuthSettings, ChatSettings
+):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True)
 
 
