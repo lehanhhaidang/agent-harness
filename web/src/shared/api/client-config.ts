@@ -7,8 +7,8 @@ import type { CreateClientConfig } from "./generated/client.gen";
  */
 const API_BASE_URL = "";
 
-/** Placeholder until the backend's auth routes are final. */
-export const REFRESH_PATH = "/api/auth/refresh";
+/** Admin session refresh endpoint (rotates the refresh token and the CSRF cookie). */
+export const REFRESH_PATH = "/console/api/refresh";
 
 const authFetch = createAuthFetch({
   refreshUrl: `${API_BASE_URL}${REFRESH_PATH}`,

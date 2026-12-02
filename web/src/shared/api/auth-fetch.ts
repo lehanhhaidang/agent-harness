@@ -7,6 +7,8 @@
 export const CSRF_HEADER = "X-CSRF-Token";
 /** Readable (non-HttpOnly) cookie the backend sets for double-submit CSRF. */
 export const CSRF_COOKIE = "csrf_token";
+/** Over HTTPS the backend prefixes session cookies with `__Host-`. */
+export const SECURE_COOKIE_PREFIX = "__Host-";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
 
@@ -26,9 +28,14 @@ export function readCookie(name: string): string | undefined {
   return match ? decodeURIComponent(match.slice(prefix.length)) : undefined;
 }
 
+/** The CSRF token from the secure (`__Host-`) cookie, or the plain one in local HTTP development. */
+export function readCsrfCookie(): string | undefined {
+  return readCookie(`${SECURE_COOKIE_PREFIX}${CSRF_COOKIE}`) ?? readCookie(CSRF_COOKIE);
+}
+
 export function createAuthFetch(options: AuthFetchOptions): typeof fetch {
   const baseFetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
-  const readCsrfToken = options.readCsrfToken ?? (() => readCookie(CSRF_COOKIE));
+  const readCsrfToken = options.readCsrfToken ?? readCsrfCookie;
   let pendingRefresh: Promise<boolean> | null = null;
 
   function withCsrf(request: Request): Request {

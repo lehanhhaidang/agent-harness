@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CSRF_HEADER, createAuthFetch } from "./auth-fetch";
+import { CSRF_HEADER, createAuthFetch, readCsrfCookie } from "./auth-fetch";
 
 const API = "http://api.test";
-const REFRESH_URL = `${API}/api/auth/refresh`;
+const REFRESH_URL = `${API}/console/api/refresh`;
 
 type Handler = (request: Request) => Response;
 
@@ -68,5 +68,14 @@ describe("createAuthFetch", () => {
 
     expect(response.status).toBe(401);
     expect(onSessionExpired).toHaveBeenCalledOnce();
+  });
+
+  it("reads the secure __Host- CSRF cookie before the plain one", () => {
+    vi.stubGlobal("document", { cookie: "csrf_token=plain; __Host-csrf_token=secure" });
+    expect(readCsrfCookie()).toBe("secure");
+
+    vi.stubGlobal("document", { cookie: "csrf_token=plain" });
+    expect(readCsrfCookie()).toBe("plain");
+    vi.unstubAllGlobals();
   });
 });
