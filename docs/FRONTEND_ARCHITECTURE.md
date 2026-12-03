@@ -14,7 +14,7 @@ web/
       globals.css           # Tailwind entry and design tokens (@theme)
       (console)/            # Admin UI; own root layout and providers
       (widget)/             # chat widget document; own root layout and providers
-        widget/page.tsx     # served at /widget, loaded by the host page's iframe
+        chat/[appCode]/     # served at /chat/<app code>, loaded by the host page's iframe
     features/<feature>/     # one folder per feature; public entry is index.ts
     shared/
       api/                  # generated client, its runtime config, the auth transport
@@ -82,7 +82,8 @@ features/providers/
 
 ## Widget and iframe boundary
 
-- The host page includes a small loader script that creates a cross-origin iframe pointing at `/widget`. The widget document is the `(widget)` route group with its own root layout.
+- The host page includes a small loader script (`public/embed.js`) that creates a cross-origin iframe pointing at `/chat/<app code>`. The widget document is the `(widget)` route group with its own root layout. `src/proxy.ts` sets `frame-ancestors` on it from the app's allowed origins. The protocol and checks are in [WIDGET_EMBED.md](WIDGET_EMBED.md).
+- The widget calls the end-user API through `widgetClient` (`shared/api/widget-client.ts`): no cookies, CSRF, or admin refresh; each call passes the widget token as `auth`.
 - The widget and the host page communicate only through `postMessage`:
   - check `event.origin` against the app's configured allowlist on every received message;
   - always send with an explicit `targetOrigin`, never `"*"`;

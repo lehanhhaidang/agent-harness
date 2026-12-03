@@ -193,6 +193,38 @@
   },
   "widget": {
     "title": "Trò chuyện",
-    "placeholder": "Widget trò chuyện sẽ có ở một bước sau."
+    "connecting": "Đang kết nối…",
+    "empty": "Đặt câu hỏi để bắt đầu.",
+    "newChat": "Cuộc mới",
+    "close": "Đóng khung chat",
+    "question": "Câu hỏi của bạn",
+    "placeholder": "Nhập câu hỏi…",
+    "send": "Gửi",
+    "stop": "Dừng",
+    "stopped": "Đã dừng.",
+    "you": "Bạn nói:",
+    "assistant": "Trợ lý nói:",
+    "errors": {
+      "unknown": "Đã có lỗi. Hãy thử lại.",
+      "network": "Mất kết nối. Hãy thử lại.",
+      "interrupted": "Câu trả lời bị gián đoạn. Hãy thử lại.",
+      "invalid_request": "Không trả lời được câu hỏi này. Hãy thử diễn đạt khác.",
+      "forbidden": "Bạn không được phép hỏi điều này.",
+      "rate_limited": "Đang có quá nhiều câu hỏi. Đợi một chút rồi thử lại.",
+      "model_unavailable": "Trợ lý tạm thời không khả dụng. Hãy thử lại sau.",
+      "model_quota_exceeded": "Trợ lý tạm thời không khả dụng. Hãy thử lại sau.",
+      "not_configured": "Khung chat này chưa được cài đặt.",
+      "internal_error": "Đã có lỗi. Hãy thử lại."
+    },
+    "unavailable": {
+      "unknown": "Không mở được khung chat. Tải lại trang rồi thử lại.",
+      "unknown_app": "Khung chat này không tồn tại.",
+      "sign_in_required": "Hãy đăng nhập trên trang này để dùng chat.",
+      "origin_not_allowed": "Không dùng được khung chat này trên trang này.",
+      "anonymous_access_denied": "Hãy đăng nhập trên trang này để dùng chat.",
+      "invalid_host_token": "Phiên đăng nhập đã hết hạn. Hãy tải lại trang.",
+      "no_allowed_role": "Tài khoản của bạn không dùng được khung chat này.",
+      "host_auth_not_configured": "Khung chat này chưa cài đặt cho người dùng đã đăng nhập."
+    }
   }
 }

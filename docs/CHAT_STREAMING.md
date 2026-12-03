@@ -25,7 +25,8 @@ data: <JSON>
 
 ```
 
-- `ping` is sent immediately when the stream opens and every 10 seconds of silence. It has no `id` and is never stored in Redis.
+- `ping` is sent immediately when the stream opens and every 10 seconds of silence. Its data is `{}`; it has no `id` and is never stored in Redis.
+- The OpenAPI schema documents these responses as `text/event-stream` whose `data` is the event union (`StreamedEvent`), so the generated client exposes `chat` and `resumeEvents` as SSE calls with typed events. Clients validate each frame on its own: a `ping` or an unknown type is skipped, not an error.
 - The stream closes after a terminal event, or after an idle timeout (default 300 s) with no event from the worker.
 - Proxies must not buffer: responses set `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
 
@@ -60,5 +61,5 @@ Later phases add variants (tool calls, approval requests, citations). Clients mu
 ## Reconnect
 
 - `GET /widget/api/runs/{run_id}/events` with `Last-Event-ID` resumes from that entry.
-- Reconnecting works while the stream is retained (`CHAT_STREAM_RETENTION_SECONDS`, default 600 s after the last event). After that, the finished answer is read from the conversation's messages (endpoint comes with the widget).
+- Reconnecting works while the stream is retained (`CHAT_STREAM_RETENTION_SECONDS`, default 600 s after the last event). After that, `GET /widget/api/runs/{run_id}` returns the stored status, answer, and error code.
 - Ownership is checked on every reconnect.

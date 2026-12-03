@@ -1,1 +1,1 @@
-export { WidgetHome } from "./widget-home";
+export { ChatWidget } from "./chat-widget";

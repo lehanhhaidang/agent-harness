@@ -7,6 +7,7 @@ import * as z from 'zod';
  */
 export const zAnonymousSessionRequest = z.object({
     app_code: z.string().min(1).max(64),
+    origin: z.string().min(1).max(2048),
     session_id: z.string().min(1).max(128),
     site_key: z.string().min(1).max(64)
 });
@@ -22,6 +23,21 @@ export const zCallerResponse = z.object({
     role: z.string(),
     roles: z.array(z.string())
 });
+
+/**
+ * ChatErrorCode
+ *
+ * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
+ */
+export const zChatErrorCode = z.enum([
+    'invalid_request',
+    'forbidden',
+    'rate_limited',
+    'model_unavailable',
+    'model_quota_exceeded',
+    'not_configured',
+    'internal_error'
+]);
 
 /**
  * ChatRequest
@@ -84,6 +100,15 @@ export const zDraftBody = z.object({
 });
 
 /**
+ * EmbedSettingsResponse
+ */
+export const zEmbedSettingsResponse = z.object({
+    allowed_origins: z.array(z.string()),
+    anonymous_enabled: z.boolean(),
+    host_sign_in: z.boolean()
+});
+
+/**
  * FormFieldResponse
  */
 export const zFormFieldResponse = z.object({
@@ -134,6 +159,21 @@ export const zMemberResponse = z.object({
     role: z.string(),
     status: z.string()
 });
+
+/**
+ * MessageStatus
+ *
+ * Lifecycle of one question and its answer (one chat run).
+ *
+ * `PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.
+ */
+export const zMessageStatus = z.enum([
+    'pending',
+    'running',
+    'succeeded',
+    'failed',
+    'stopped'
+]);
 
 /**
  * ModelChoiceBody
@@ -246,6 +286,40 @@ export const zRollbackBody = z.object({
 });
 
 /**
+ * RunError
+ */
+export const zRunError = z.object({
+    code: zChatErrorCode,
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    message: z.string(),
+    run_id: z.uuid(),
+    status: z.int(),
+    type: z.literal('error').optional().default('error')
+});
+
+/**
+ * RunStarted
+ */
+export const zRunStarted = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    run_id: z.uuid(),
+    type: z.literal('run_started').optional().default('run_started')
+});
+
+/**
+ * RunStateResponse
+ */
+export const zRunStateResponse = z.object({
+    answer: z.string(),
+    conversation_id: z.uuid(),
+    error_code: z.string().nullable(),
+    run_id: z.uuid(),
+    status: zMessageStatus
+});
+
+/**
  * SetupRequest
  */
 export const zSetupRequest = z.object({
@@ -278,6 +352,62 @@ export const zSignInRequest = z.object({
     email: z.email(),
     password: z.string().min(1).max(128)
 });
+
+/**
+ * Stopped
+ */
+export const zStopped = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    run_id: z.uuid(),
+    type: z.literal('stopped').optional().default('stopped')
+});
+
+/**
+ * TextDelta
+ */
+export const zTextDelta = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    run_id: z.uuid(),
+    text: z.string(),
+    type: z.literal('text_delta').optional().default('text_delta')
+});
+
+/**
+ * Usage
+ */
+export const zUsage = z.object({
+    cache_read_tokens: z.int().optional().default(0),
+    cache_write_tokens: z.int().optional().default(0),
+    input_tokens: z.int().optional().default(0),
+    output_tokens: z.int().optional().default(0)
+});
+
+/**
+ * MessageEnd
+ */
+export const zMessageEnd = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    latency_ms: z.int(),
+    run_id: z.uuid(),
+    type: z.literal('message_end').optional().default('message_end'),
+    usage: zUsage
+});
+
+/**
+ * StreamedEvent
+ *
+ * The `data` of each stored event in the stream. `ping` frames carry `{}` and are not part of it.
+ */
+export const zStreamedEvent = z.discriminatedUnion('type', [
+    zRunStarted,
+    zTextDelta,
+    zMessageEnd,
+    zRunError,
+    zStopped
+]);
 
 /**
  * ValidationError
@@ -562,12 +692,35 @@ export const zRunSetupResponse = zSetupResponse;
  */
 export const zGetHealthResponse = zHealthResponse;
 
+export const zGetEmbedSettingsPath = z.object({
+    app_code: z.string().min(1).max(64)
+});
+
+/**
+ * Successful Response
+ */
+export const zGetEmbedSettingsResponse = zEmbedSettingsResponse;
+
 export const zChatBody = zChatRequest;
+
+/**
+ * The run's events (docs/CHAT_STREAMING.md).
+ */
+export const zChatResponse = zStreamedEvent;
 
 /**
  * Successful Response
  */
 export const zGetWidgetCallerResponse = zCallerResponse;
+
+export const zGetRunPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetRunResponse = zRunStateResponse;
 
 export const zResumeEventsHeaders = z.object({
     'Last-Event-ID': z.string().max(64).nullish()
@@ -576,6 +729,11 @@ export const zResumeEventsHeaders = z.object({
 export const zResumeEventsPath = z.object({
     run_id: z.uuid()
 });
+
+/**
+ * The run's events (docs/CHAT_STREAMING.md).
+ */
+export const zResumeEventsResponse = zStreamedEvent;
 
 export const zStopRunPath = z.object({
     run_id: z.uuid()

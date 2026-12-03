@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, addRole, chat, checkConnection, createApp, deleteCredentials, deleteRole, getApp, getAppUsage, getCredentials, getHealth, getMe, getPrompt, getSetupStatus, getWidgetCaller, listApps, listMembers, listProviders, listRoles, type Options, publishPrompt, refresh, removeAdmin, resumeEvents, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setRoleModel, signIn, signOut, startAnonymousSession, startHostSession, stopRun, updateApp } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, ChatData, ChatError, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CreateAppData, CreateAppError, CreateAppResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetHealthData, GetHealthResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetSetupStatusData, GetSetupStatusResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, ResumeEventsData, ResumeEventsError, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, UpdateAppData, UpdateAppError, UpdateAppResponse } from '../types.gen';
+import { addAdmin, addRole, checkConnection, createApp, deleteCredentials, deleteRole, getApp, getAppUsage, getCredentials, getEmbedSettings, getHealth, getMe, getPrompt, getRun, getSetupStatus, getWidgetCaller, listApps, listMembers, listProviders, listRoles, type Options, publishPrompt, refresh, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setRoleModel, signIn, signOut, startAnonymousSession, startHostSession, stopRun, updateApp } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CreateAppData, CreateAppError, CreateAppResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetHealthData, GetHealthResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, UpdateAppData, UpdateAppError, UpdateAppResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -553,24 +553,25 @@ export const getHealthOptions = (options?: Options<GetHealthData>) => queryOptio
     queryKey: getHealthQueryKey(options)
 });
 
+export const getEmbedSettingsQueryKey = (options: Options<GetEmbedSettingsData>) => createQueryKey('getEmbedSettings', options);
+
 /**
- * Chat
+ * Get Embed Settings
  *
- * Ask a question; the response is the run's event stream.
+ * Public: which host pages may embed the app and which sign-in paths it offers.
  */
-export const chatMutation = (options?: Partial<Options<ChatData>>): UseMutationOptions<unknown, ChatError, Options<ChatData>> => {
-    const mutationOptions: UseMutationOptions<unknown, ChatError, Options<ChatData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await chat({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
+export const getEmbedSettingsOptions = (options: Options<GetEmbedSettingsData>) => queryOptions<GetEmbedSettingsResponse, GetEmbedSettingsError, GetEmbedSettingsResponse, ReturnType<typeof getEmbedSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getEmbedSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getEmbedSettingsQueryKey(options)
+});
 
 export const getWidgetCallerQueryKey = (options?: Options<GetWidgetCallerData>) => createQueryKey('getWidgetCaller', options);
 
@@ -590,16 +591,16 @@ export const getWidgetCallerOptions = (options?: Options<GetWidgetCallerData>) =
     queryKey: getWidgetCallerQueryKey(options)
 });
 
-export const resumeEventsQueryKey = (options: Options<ResumeEventsData>) => createQueryKey('resumeEvents', options);
+export const getRunQueryKey = (options: Options<GetRunData>) => createQueryKey('getRun', options);
 
 /**
- * Resume Events
+ * Get Run
  *
- * Reconnect to a run's events after `Last-Event-ID` (or from the start).
+ * The run's stored state: the final answer once it has finished, also after its stream expired.
  */
-export const resumeEventsOptions = (options: Options<ResumeEventsData>) => queryOptions<unknown, ResumeEventsError, unknown, ReturnType<typeof resumeEventsQueryKey>>({
+export const getRunOptions = (options: Options<GetRunData>) => queryOptions<GetRunResponse, GetRunError, GetRunResponse, ReturnType<typeof getRunQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await resumeEvents({
+        const { data } = await getRun({
             ...options,
             ...queryKey[0],
             signal,
@@ -607,7 +608,7 @@ export const resumeEventsOptions = (options: Options<ResumeEventsData>) => query
         });
         return data;
     },
-    queryKey: resumeEventsQueryKey(options)
+    queryKey: getRunQueryKey(options)
 });
 
 /**
