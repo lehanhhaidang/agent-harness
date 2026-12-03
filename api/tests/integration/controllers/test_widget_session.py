@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 
+HOST_ORIGIN = "https://host.example"
+
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 
 
@@ -31,6 +33,7 @@ def configured_app(client: TestClient, host: HostIdentity, *, anonymous: bool = 
         "jwt_issuer": ISSUER,
         "jwt_audience": AUDIENCE,
         "jwks_url": host.jwks_url,
+        "allowed_origins": [HOST_ORIGIN],
     }
     updated = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf)
     assert updated.status_code == 200, updated.text
@@ -76,7 +79,12 @@ def test_users_without_an_app_role_and_bad_tokens_are_refused(client: TestClient
 
 def test_anonymous_visitors_need_the_current_site_key(client: TestClient, host: HostIdentity) -> None:
     app = configured_app(client, host)
-    request = {"app_code": app["app_code"], "site_key": app["site_key"], "session_id": "browser-1"}
+    request = {
+        "app_code": app["app_code"],
+        "site_key": app["site_key"],
+        "session_id": "browser-1",
+        "origin": HOST_ORIGIN,
+    }
 
     session = client.post("/widget/api/session/anonymous", json=request)
     assert session.status_code == 200, session.text
@@ -85,10 +93,28 @@ def test_anonymous_visitors_need_the_current_site_key(client: TestClient, host: 
     wrong_key = client.post("/widget/api/session/anonymous", json=request | {"site_key": "pk_wrong"})
     assert (wrong_key.status_code, wrong_key.json()["code"]) == (403, "anonymous_access_denied")
 
+    elsewhere = client.post("/widget/api/session/anonymous", json=request | {"origin": "https://evil.example"})
+    assert (elsewhere.status_code, elsewhere.json()["code"]) == (403, "origin_not_allowed")
+
+
+def test_embed_settings_are_public(client: TestClient, host: HostIdentity) -> None:
+    app = configured_app(client, host)
+
+    settings = client.get(f"/widget/api/apps/{app['app_code']}")
+
+    assert settings.status_code == 200, settings.text
+    assert settings.json() == {"allowed_origins": [HOST_ORIGIN], "anonymous_enabled": True, "host_sign_in": True}
+    assert client.get("/widget/api/apps/nope").json()["code"] == "unknown_app"
+
 
 def test_anonymous_access_off_unknown_app_and_missing_token(client: TestClient, host: HostIdentity) -> None:
     app = configured_app(client, host, anonymous=False)
-    request = {"app_code": app["app_code"], "site_key": app["site_key"], "session_id": "browser-1"}
+    request = {
+        "app_code": app["app_code"],
+        "site_key": app["site_key"],
+        "session_id": "browser-1",
+        "origin": HOST_ORIGIN,
+    }
 
     assert client.post("/widget/api/session/anonymous", json=request).json()["code"] == "anonymous_access_denied"
     unknown = client.post("/widget/api/session/anonymous", json=request | {"app_code": "nope"})

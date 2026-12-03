@@ -12,6 +12,7 @@ from services.widget.contracts import (
     HostAuthNotConfiguredError,
     HostClaims,
     NoAllowedRoleError,
+    OriginNotAllowedError,
     PublicApp,
     UnknownAppError,
 )
@@ -27,7 +28,10 @@ APP = PublicApp(
     jwt_audience=None,
     jwks_url="https://host.example/jwks.json",
     roles_claim="roles",
+    allowed_origins=("https://host.example",),
 )
+
+HOST = "https://host.example"
 
 
 class Directory:
@@ -91,7 +95,7 @@ def test_host_user_without_app_role_or_host_auth_is_refused() -> None:
 
 
 def test_anonymous_visitor_gets_the_anonymous_role() -> None:
-    session = service().admit_anonymous("code", "pk_right", "browser-1")
+    session = service().admit_anonymous("code", "pk_right", "browser-1", HOST)
 
     assert isinstance(session.caller, AnonymousCaller)
     assert session.caller.role == "guest"
@@ -108,4 +112,18 @@ def test_anonymous_visitor_gets_the_anonymous_role() -> None:
 )
 def test_anonymous_visitor_is_refused(app: PublicApp, site_key: str, session_id: str) -> None:
     with pytest.raises(AnonymousAccessDeniedError):
-        service(app=app).admit_anonymous("code", site_key, session_id)
+        service(app=app).admit_anonymous("code", site_key, session_id, HOST)
+
+
+@pytest.mark.parametrize("origin", ["https://evil.example", "https://host.example:8443", "null"])
+def test_anonymous_visitor_from_another_site_is_refused(origin: str) -> None:
+    with pytest.raises(OriginNotAllowedError):
+        service().admit_anonymous("code", "pk_right", "browser-1", origin)
+
+
+def test_embed_settings_tell_the_widget_what_the_app_offers() -> None:
+    settings = service().embed_settings("code")
+    assert (settings.allowed_origins, settings.anonymous_enabled, settings.host_sign_in) == ((HOST,), True, True)
+
+    closed = service(app=replace(APP, anonymous_role=None, jwks_url=None)).embed_settings("code")
+    assert (closed.anonymous_enabled, closed.host_sign_in) == (False, False)

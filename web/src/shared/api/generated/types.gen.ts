@@ -13,6 +13,12 @@ export type AnonymousSessionRequest = {
      */
     app_code: string;
     /**
+     * Origin
+     *
+     * The host page's origin, as the browser reported it to the widget.
+     */
+    origin: string;
+    /**
      * Session Id
      */
     session_id: string;
@@ -149,6 +155,13 @@ export type CallerResponse = {
 };
 
 /**
+ * ChatErrorCode
+ *
+ * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
+ */
+export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'internal_error';
+
+/**
  * ChatRequest
  */
 export type ChatRequest = {
@@ -272,6 +285,24 @@ export type DraftBody = {
      * Content
      */
     content: string;
+};
+
+/**
+ * EmbedSettingsResponse
+ */
+export type EmbedSettingsResponse = {
+    /**
+     * Allowed Origins
+     */
+    allowed_origins: Array<string>;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled: boolean;
+    /**
+     * Host Sign In
+     */
+    host_sign_in: boolean;
 };
 
 /**
@@ -401,6 +432,42 @@ export type MemberResponse = {
      */
     status: string;
 };
+
+/**
+ * MessageEnd
+ */
+export type MessageEnd = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Latency Ms
+     */
+    latency_ms: number;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Type
+     */
+    type?: 'message_end';
+    usage: Usage;
+};
+
+/**
+ * MessageStatus
+ *
+ * Lifecycle of one question and its answer (one chat run).
+ *
+ * `PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.
+ */
+export type MessageStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'stopped';
 
 /**
  * ModelChoiceBody
@@ -554,6 +621,84 @@ export type RollbackBody = {
 };
 
 /**
+ * RunError
+ */
+export type RunError = {
+    code: ChatErrorCode;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Type
+     */
+    type?: 'error';
+};
+
+/**
+ * RunStarted
+ */
+export type RunStarted = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Type
+     */
+    type?: 'run_started';
+};
+
+/**
+ * RunStateResponse
+ */
+export type RunStateResponse = {
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Error Code
+     *
+     * Set when the run failed; same codes as `error` events.
+     */
+    error_code: string | null;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    status: MessageStatus;
+};
+
+/**
  * SetupRequest
  */
 export type SetupRequest = {
@@ -617,6 +762,93 @@ export type SignInRequest = {
      * Password
      */
     password: string;
+};
+
+/**
+ * Stopped
+ */
+export type Stopped = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Type
+     */
+    type?: 'stopped';
+};
+
+/**
+ * StreamedEvent
+ *
+ * The `data` of each stored event in the stream. `ping` frames carry `{}` and are not part of it.
+ */
+export type StreamedEvent = ({
+    type: 'run_started';
+} & RunStarted) | ({
+    type: 'text_delta';
+} & TextDelta) | ({
+    type: 'message_end';
+} & MessageEnd) | ({
+    type: 'error';
+} & RunError) | ({
+    type: 'stopped';
+} & Stopped);
+
+/**
+ * TextDelta
+ */
+export type TextDelta = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Type
+     */
+    type?: 'text_delta';
+};
+
+/**
+ * Usage
+ */
+export type Usage = {
+    /**
+     * Cache Read Tokens
+     */
+    cache_read_tokens?: number;
+    /**
+     * Cache Write Tokens
+     */
+    cache_write_tokens?: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens?: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens?: number;
 };
 
 /**
@@ -1425,6 +1657,36 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type GetEmbedSettingsData = {
+    body?: never;
+    path: {
+        /**
+         * App Code
+         */
+        app_code: string;
+    };
+    query?: never;
+    url: '/widget/api/apps/{app_code}';
+};
+
+export type GetEmbedSettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEmbedSettingsError = GetEmbedSettingsErrors[keyof GetEmbedSettingsErrors];
+
+export type GetEmbedSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmbedSettingsResponse;
+};
+
+export type GetEmbedSettingsResponse = GetEmbedSettingsResponses[keyof GetEmbedSettingsResponses];
+
 export type ChatData = {
     body: ChatRequest;
     path?: never;
@@ -1443,10 +1705,12 @@ export type ChatError = ChatErrors[keyof ChatErrors];
 
 export type ChatResponses = {
     /**
-     * Successful Response
+     * The run's events (docs/CHAT_STREAMING.md).
      */
-    200: unknown;
+    200: StreamedEvent;
 };
+
+export type ChatResponse = ChatResponses[keyof ChatResponses];
 
 export type GetWidgetCallerData = {
     body?: never;
@@ -1463,6 +1727,36 @@ export type GetWidgetCallerResponses = {
 };
 
 export type GetWidgetCallerResponse = GetWidgetCallerResponses[keyof GetWidgetCallerResponses];
+
+export type GetRunData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/widget/api/runs/{run_id}';
+};
+
+export type GetRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRunError = GetRunErrors[keyof GetRunErrors];
+
+export type GetRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: RunStateResponse;
+};
+
+export type GetRunResponse = GetRunResponses[keyof GetRunResponses];
 
 export type ResumeEventsData = {
     body?: never;
@@ -1493,10 +1787,12 @@ export type ResumeEventsError = ResumeEventsErrors[keyof ResumeEventsErrors];
 
 export type ResumeEventsResponses = {
     /**
-     * Successful Response
+     * The run's events (docs/CHAT_STREAMING.md).
      */
-    200: unknown;
+    200: StreamedEvent;
 };
+
+export type ResumeEventsResponse = ResumeEventsResponses[keyof ResumeEventsResponses];
 
 export type StopRunData = {
     body?: never;

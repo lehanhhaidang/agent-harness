@@ -7,28 +7,53 @@ in its threadpool and the Redis read blocks only that thread.
 
 import time
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Header, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, RootModel
 
 from controllers.widget.session import WidgetCallerDep
+from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices, ChatTransportSettings
 from extensions.dependencies import ServicesDep
 from services.chat.contracts import ConversationId, RunId, StoredEvent
-from services.chat.events import RUN_EVENT, is_terminal
+from services.chat.events import RUN_EVENT, RunEvent, is_terminal
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
 READ_BLOCK_MS = 1000
+
+
+class EventStreamResponse(StreamingResponse):
+    """A `text/event-stream` response; the media type also tells OpenAPI how these routes respond."""
+
+    media_type = "text/event-stream"
+
+
+class StreamedEvent(RootModel[RunEvent]):
+    """The `data` of each stored event in the stream. `ping` frames carry `{}` and are not part of it."""
+
+
+# Documents the `data` of each frame, so the generated client types the events.
+SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
+    200: {"model": StreamedEvent, "description": "The run's events (docs/CHAT_STREAMING.md)."}
+}
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}
 
 
 class ChatRequest(BaseModel):
     conversation_id: UUID | None = Field(default=None, description="Omit to start a new conversation.")
     query: str = Field(min_length=1, max_length=8000)
+
+
+class RunStateResponse(BaseModel):
+    run_id: UUID
+    conversation_id: UUID
+    status: MessageStatus
+    answer: str
+    error_code: str | None = Field(description="Set when the run failed; same codes as `error` events.")
 
 
 def _frame(event: StoredEvent) -> str:
@@ -60,28 +85,41 @@ def _relay(services: ApplicationServices, run_id: RunId, after: str) -> Iterator
             yield PING
 
 
-def _stream(services: ApplicationServices, run_id: RunId, after: str) -> StreamingResponse:
-    return StreamingResponse(_relay(services, run_id, after), media_type="text/event-stream", headers=SSE_HEADERS)
+def _stream(services: ApplicationServices, run_id: RunId, after: str) -> EventStreamResponse:
+    return EventStreamResponse(_relay(services, run_id, after), headers=SSE_HEADERS)
 
 
-@router.post("/chat", response_class=StreamingResponse)
-def chat(body: ChatRequest, caller: WidgetCallerDep, services: ServicesDep) -> StreamingResponse:
+@router.post("/chat", response_class=EventStreamResponse, responses=SSE_RESPONSE)
+def chat(body: ChatRequest, caller: WidgetCallerDep, services: ServicesDep) -> EventStreamResponse:
     """Ask a question; the response is the run's event stream."""
     conversation = ConversationId(body.conversation_id) if body.conversation_id else None
     started = services.chat.start(caller, conversation, body.query)
     return _stream(services, started.run_id, started.read_from)
 
 
-@router.get("/runs/{run_id}/events", response_class=StreamingResponse)
+@router.get("/runs/{run_id}/events", response_class=EventStreamResponse, responses=SSE_RESPONSE)
 def resume_events(
     run_id: UUID,
     caller: WidgetCallerDep,
     services: ServicesDep,
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID", max_length=64)] = None,
-) -> StreamingResponse:
+) -> EventStreamResponse:
     """Reconnect to a run's events after `Last-Event-ID` (or from the start)."""
     run = services.chat.run(caller, RunId(run_id))
     return _stream(services, run.run_id, last_event_id or "0-0")
+
+
+@router.get("/runs/{run_id}", response_model=RunStateResponse)
+def get_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> RunStateResponse:
+    """The run's stored state: the final answer once it has finished, also after its stream expired."""
+    run = services.chat.run(caller, RunId(run_id))
+    return RunStateResponse(
+        run_id=run.run_id,
+        conversation_id=run.conversation_id,
+        status=run.status,
+        answer=run.answer,
+        error_code=run.error_code,
+    )
 
 
 @router.post("/runs/{run_id}/stop", status_code=status.HTTP_202_ACCEPTED)

@@ -40,6 +40,7 @@ class SqlPublicAppDirectory:
                 jwt_audience=app.jwt_audience,
                 jwks_url=app.jwks_url,
                 roles_claim=app.roles_claim,
+                allowed_origins=tuple(app.allowed_origins),
             )
 
 

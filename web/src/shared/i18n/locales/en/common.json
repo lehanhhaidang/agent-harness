@@ -193,6 +193,38 @@
   },
   "widget": {
     "title": "Chat",
-    "placeholder": "The chat widget arrives in a later step."
+    "connecting": "Connecting…",
+    "empty": "Ask a question to start.",
+    "newChat": "New chat",
+    "close": "Close chat",
+    "question": "Your question",
+    "placeholder": "Type your question…",
+    "send": "Send",
+    "stop": "Stop",
+    "stopped": "Stopped.",
+    "you": "You said:",
+    "assistant": "Assistant said:",
+    "errors": {
+      "unknown": "Something went wrong. Try again.",
+      "network": "The connection was lost. Try again.",
+      "interrupted": "The answer was interrupted. Try again.",
+      "invalid_request": "This question cannot be answered. Try rephrasing it.",
+      "forbidden": "You are not allowed to ask this.",
+      "rate_limited": "Too many questions right now. Wait a moment and try again.",
+      "model_unavailable": "The assistant is unavailable right now. Try again later.",
+      "model_quota_exceeded": "The assistant is unavailable right now. Try again later.",
+      "not_configured": "This chat is not set up yet.",
+      "internal_error": "Something went wrong. Try again."
+    },
+    "unavailable": {
+      "unknown": "The chat could not start. Reload the page and try again.",
+      "unknown_app": "This chat does not exist.",
+      "sign_in_required": "Sign in on this site to use the chat.",
+      "origin_not_allowed": "This chat cannot be used on this site.",
+      "anonymous_access_denied": "Sign in on this site to use the chat.",
+      "invalid_host_token": "Your sign-in has expired. Reload the page.",
+      "no_allowed_role": "Your account cannot use this chat.",
+      "host_auth_not_configured": "This chat is not set up for signed-in users."
+    }
   }
 }

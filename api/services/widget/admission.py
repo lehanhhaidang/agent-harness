@@ -6,10 +6,12 @@ from dataclasses import dataclass
 from libs.caller import AnonymousCaller, EndUserCaller, WidgetCaller
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
+    EmbedSettings,
     EndUserStore,
     HostAuthNotConfiguredError,
     HostTokenVerifier,
     NoAllowedRoleError,
+    OriginNotAllowedError,
     PublicApp,
     PublicAppDirectory,
     UnknownAppError,
@@ -26,7 +28,8 @@ class WidgetAdmissionService:
     """Invariants:
     - End-user identity and roles come only from a verified host token, never from the request body.
     - An end user gets only roles defined on the app; with none, admission fails.
-    - Anonymous visitors need anonymous access on and the current site key, and always get the anonymous role.
+    - Anonymous visitors need anonymous access on, the current site key, and a host page origin on the
+      app's allowlist, and always get the anonymous role.
     """
 
     directory: PublicAppDirectory
@@ -54,12 +57,25 @@ class WidgetAdmissionService:
         )
         return self._session(caller)
 
-    def admit_anonymous(self, app_code: str, site_key: str, session_id: str) -> WidgetSession:
-        """Admit an anonymous visitor. Raises `AnonymousAccessDeniedError`.
+    def embed_settings(self, app_code: str) -> EmbedSettings:
+        """Raises `UnknownAppError`."""
+        app = self._app(app_code)
+        return EmbedSettings(
+            allowed_origins=app.allowed_origins,
+            anonymous_enabled=bool(app.anonymous_enabled and app.anonymous_role),
+            host_sign_in=bool(app.jwks_url),
+        )
 
-        `session_id` is a random id the widget keeps in the visitor's browser.
+    def admit_anonymous(self, app_code: str, site_key: str, session_id: str, origin: str) -> WidgetSession:
+        """Admit an anonymous visitor. Raises `OriginNotAllowedError` or `AnonymousAccessDeniedError`.
+
+        `session_id` is a random id the widget keeps in the visitor's browser. `origin` is the host
+        page's origin as the browser reported it to the widget; with the page's `frame-ancestors`
+        policy it keeps the public site key from working on other sites' embeds.
         """
         app = self._app(app_code)
+        if origin not in app.allowed_origins:
+            raise OriginNotAllowedError
         key_ok = hmac.compare_digest(site_key.encode(), app.site_key.encode())
         valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
         if not (app.anonymous_enabled and app.anonymous_role and key_ok and valid_session):

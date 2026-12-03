@@ -8,7 +8,7 @@ where third-party cookies are unreliable.
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -29,6 +29,15 @@ class AnonymousSessionRequest(BaseModel):
     app_code: str = Field(min_length=1, max_length=64)
     site_key: str = Field(min_length=1, max_length=64)
     session_id: str = Field(min_length=1, max_length=128)
+    origin: str = Field(
+        min_length=1, max_length=2048, description="The host page's origin, as the browser reported it to the widget."
+    )
+
+
+class EmbedSettingsResponse(BaseModel):
+    allowed_origins: list[str]
+    anonymous_enabled: bool
+    host_sign_in: bool
 
 
 class CallerResponse(BaseModel):
@@ -91,7 +100,20 @@ def start_host_session(body: HostSessionRequest, services: ServicesDep) -> Sessi
 @router.post("/session/anonymous", response_model=SessionResponse)
 def start_anonymous_session(body: AnonymousSessionRequest, services: ServicesDep) -> SessionResponse:
     """For anonymous visitors, when the app allows it."""
-    return _session(services.widget.admit_anonymous(body.app_code, body.site_key, body.session_id))
+    return _session(services.widget.admit_anonymous(body.app_code, body.site_key, body.session_id, body.origin))
+
+
+@router.get("/apps/{app_code}", response_model=EmbedSettingsResponse)
+def get_embed_settings(
+    app_code: Annotated[str, Path(min_length=1, max_length=64)], services: ServicesDep
+) -> EmbedSettingsResponse:
+    """Public: which host pages may embed the app and which sign-in paths it offers."""
+    settings = services.widget.embed_settings(app_code)
+    return EmbedSettingsResponse(
+        allowed_origins=list(settings.allowed_origins),
+        anonymous_enabled=settings.anonymous_enabled,
+        host_sign_in=settings.host_sign_in,
+    )
 
 
 @router.get("/me", response_model=CallerResponse)

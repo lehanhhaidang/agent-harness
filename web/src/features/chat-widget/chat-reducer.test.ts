@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+
+import type { StreamedEvent } from "@/shared/api";
+
+import { type ChatState, chatReducer, initialChatState } from "./chat-reducer";
+
+const RUN = "01a238ab-0000-7000-8000-000000000001";
+const CONVERSATION = "01a238ab-0000-7000-8000-000000000002";
+const META = { run_id: RUN, conversation_id: CONVERSATION, created_at: "2026-12-03T00:00:00Z" };
+
+function play(...events: StreamedEvent[]): ChatState {
+  const asked = chatReducer(initialChatState, { type: "asked", id: "1", query: "Hi" });
+  return events.reduce((state, event) => chatReducer(state, { type: "event", event }), asked);
+}
+
+describe("chatReducer", () => {
+  it("adds the question and an empty answer while busy", () => {
+    const state = play();
+
+    expect(state.busy).toBe(true);
+    expect(state.messages.map((message) => [message.role, message.status])).toEqual([
+      ["user", "done"],
+      ["assistant", "pending"],
+    ]);
+  });
+
+  it("streams text into the answer and finishes on message_end", () => {
+    const state = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "text_delta", text: "Hel" },
+      { ...META, type: "text_delta", text: "lo" },
+      {
+        ...META,
+        type: "message_end",
+        latency_ms: 5,
+        usage: { input_tokens: 1, output_tokens: 1, cache_read_tokens: 0, cache_write_tokens: 0 },
+      },
+    );
+
+    expect(state.conversationId).toBe(CONVERSATION);
+    expect(state.messages.at(-1)).toMatchObject({ text: "Hello", status: "done" });
+    expect(state.busy).toBe(false);
+    expect(state.runId).toBeNull();
+  });
+
+  it("keeps the run id while streaming, for stop and resume", () => {
+    expect(play({ ...META, type: "run_started" }).runId).toBe(RUN);
+  });
+
+  it("ends with the error code of an error event", () => {
+    const state = play({
+      ...META,
+      type: "error",
+      code: "model_unavailable",
+      status: 503,
+      message: "x",
+    });
+
+    expect(state.messages.at(-1)).toMatchObject({
+      status: "error",
+      errorCode: "model_unavailable",
+    });
+  });
+
+  it("ignores event types it does not know", () => {
+    const unknown = { ...META, type: "tool_call" } as unknown as StreamedEvent;
+
+    expect(play(unknown)).toEqual(play());
+  });
+
+  it("restores a finished answer read back after the stream was lost", () => {
+    const state = chatReducer(play({ ...META, type: "run_started" }), {
+      type: "recovered",
+      run: {
+        run_id: RUN,
+        conversation_id: CONVERSATION,
+        status: "succeeded",
+        answer: "Full answer",
+        error_code: null,
+      },
+    });
+
+    expect(state.messages.at(-1)).toMatchObject({ text: "Full answer", status: "done" });
+    expect(state.busy).toBe(false);
+  });
+
+  it("starts over on reset", () => {
+    expect(chatReducer(play(), { type: "reset" })).toEqual(initialChatState);
+  });
+});
