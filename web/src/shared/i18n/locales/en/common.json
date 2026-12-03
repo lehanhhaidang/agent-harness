@@ -174,7 +174,9 @@
     "live": "Live",
     "restore": "Restore to draft",
     "restoreTitle": "Restore version {{version}} to the draft?",
-    "restoreDescription": "The current draft is replaced. What end users get does not change until you publish."
+    "restoreDescription": "The current draft is replaced. What end users get does not change until you publish.",
+    "variables": "Variables you can use:",
+    "variablesSignedIn": "* Only for visitors signed in on the host site; empty for anonymous visitors."
   },
   "usage": {
     "title": "Usage",

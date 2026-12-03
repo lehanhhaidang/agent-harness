@@ -174,7 +174,9 @@
     "live": "Đang dùng",
     "restore": "Khôi phục vào nháp",
     "restoreTitle": "Khôi phục phiên bản {{version}} vào bản nháp?",
-    "restoreDescription": "Bản nháp hiện tại sẽ bị thay. Người dùng cuối không thấy thay đổi cho tới khi bạn xuất bản."
+    "restoreDescription": "Bản nháp hiện tại sẽ bị thay. Người dùng cuối không thấy thay đổi cho tới khi bạn xuất bản.",
+    "variables": "Biến có thể dùng:",
+    "variablesSignedIn": "* Chỉ có với người đã đăng nhập ở trang host; để trống với khách ẩn danh."
   },
   "usage": {
     "title": "Thống kê",

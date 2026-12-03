@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { type PromptStateResponse, useApiErrorText } from "@/shared/api";
 import { Button, FormError, Panel, TextareaField, useToast } from "@/shared/ui";
 
+import { PromptVariables } from "./prompt-variables";
 import { usePublishPrompt, useSavePromptDraft } from "./role-queries";
 
 const MAX_PROMPT_LENGTH = 50_000;
@@ -54,6 +55,7 @@ export function PromptEditor({ appId, state }: { appId: string; state: PromptSta
           maxLength={MAX_PROMPT_LENGTH}
           rows={14}
         />
+        <PromptVariables />
         <FormError>{failure ? errorText(failure) : null}</FormError>
         <div className="flex justify-end gap-2">
           <Button type="submit" variant="secondary" disabled={!unsaved || saveDraft.isPending}>
