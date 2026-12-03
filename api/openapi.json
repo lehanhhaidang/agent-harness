@@ -1051,6 +1051,30 @@
         "title": "KnowledgeBaseResponse",
         "type": "object"
       },
+      "MatchedChildResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "segment_id": {
+            "format": "uuid",
+            "title": "Segment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "segment_id",
+          "content",
+          "score"
+        ],
+        "title": "MatchedChildResponse",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "account_id": {
@@ -1498,6 +1522,153 @@
         ],
         "title": "RetrievalMethod",
         "type": "string"
+      },
+      "RetrievalTestBody": {
+        "properties": {
+          "query": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "role_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Role Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "role_ids"
+        ],
+        "title": "RetrievalTestBody",
+        "type": "object"
+      },
+      "RetrievalTestResponse": {
+        "properties": {
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedChunkResponse"
+            },
+            "title": "Chunks",
+            "type": "array"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RetrievalMethod"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
+          "warnings",
+          "chunks"
+        ],
+        "title": "RetrievalTestResponse",
+        "type": "object"
+      },
+      "RetrievalWarning": {
+        "enum": [
+          "query_embedding_failed",
+          "no_vectors",
+          "no_keywords"
+        ],
+        "title": "RetrievalWarning",
+        "type": "string"
+      },
+      "RetrievedChunkResponse": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/MatchedChildResponse"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "keyword_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyword Score"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "segment_id": {
+            "format": "uuid",
+            "title": "Segment Id",
+            "type": "string"
+          },
+          "vector_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Score"
+          }
+        },
+        "required": [
+          "document_id",
+          "document_name",
+          "segment_id",
+          "content",
+          "position",
+          "page",
+          "score",
+          "vector_score",
+          "keyword_score",
+          "children"
+        ],
+        "title": "RetrievedChunkResponse",
+        "type": "object"
       },
       "RoleOptionResponse": {
         "properties": {
@@ -3642,6 +3813,59 @@
         "summary": "Set Segment Enabled",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/retrieval-test": {
+      "post": {
+        "operationId": "test_retrieval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetrievalTestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetrievalTestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Retrieval",
+        "tags": [
+          "retrieval"
         ]
       }
     },

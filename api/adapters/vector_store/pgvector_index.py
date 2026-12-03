@@ -20,6 +20,7 @@ from user input.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -149,3 +150,151 @@ def _params(row: IndexRow) -> dict[str, object]:
 
 def _vector_literal(vector: Sequence[float]) -> str:
     return "[" + ",".join(repr(float(x)) for x in vector) + "]"
+
+
+# ---------- search ----------
+
+
+@dataclass(frozen=True, slots=True)
+class SearchFilter:
+    """Who searches what. Every search returns only rows that pass all of it."""
+
+    workspace_id: UUID
+    knowledge_base_id: UUID
+    role_ids: Sequence[UUID]
+
+
+@dataclass(frozen=True, slots=True)
+class SearchHit:
+    segment_id: UUID
+    document_id: UUID
+    document_name: str
+    content: str
+    position: int
+    page: int | None
+    parent_id: UUID | None
+    vector_score: float | None
+
+
+_ACCESS = """
+    FROM {table} i
+    JOIN segments s ON s.id = i.segment_id
+    LEFT JOIN segments p ON p.id = s.parent_id
+    JOIN documents d ON d.id = i.document_id
+    WHERE i.workspace_id = :workspace_id
+      AND d.workspace_id = :workspace_id
+      AND d.knowledge_base_id = :knowledge_base_id
+      AND s.enabled AND d.enabled AND (p.id IS NULL OR p.enabled)
+      AND EXISTS (
+        SELECT 1 FROM knowledge_base_roles kr
+        WHERE kr.workspace_id = :workspace_id AND kr.knowledge_base_id = :knowledge_base_id
+          AND kr.role_id = ANY(CAST(:role_ids AS uuid[])))
+      AND (
+        NOT EXISTS (SELECT 1 FROM document_roles dr WHERE dr.document_id = d.id)
+        OR EXISTS (
+          SELECT 1 FROM document_roles dr
+          WHERE dr.document_id = d.id AND dr.role_id = ANY(CAST(:role_ids AS uuid[]))))
+"""
+"""The pre-filter shared by every search: the workspace, enabled documents, segments, and parents,
+and read access (a role on the base, and on the document when it narrows the base's roles)."""
+
+_COLUMNS = "i.segment_id, d.id, d.name, s.content, s.position, s.page, s.parent_id"
+
+
+def vector_search(session: Session, where: SearchFilter, query_vector: Sequence[float], limit: int) -> list[SearchHit]:
+    """Nearest rows by cosine distance, best first; empty when the table or its vectors are missing.
+
+    The HNSW index is scanned iteratively (pgvector 0.8 `hnsw.iterative_scan`) so the access
+    filter cannot leave fewer than `limit` rows while more readable ones exist.
+    """
+    dimension = embedding_dimension(session, where.knowledge_base_id)
+    if dimension is None or dimension != len(query_vector):
+        return []
+    table = table_name(where.knowledge_base_id)
+    distance = _distance(dimension)
+    session.execute(text("SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)"))
+    rows = session.execute(
+        text(
+            f"SELECT * FROM (SELECT {_COLUMNS}, {distance} AS distance {_ACCESS.format(table=table)}"
+            f" AND i.embedding IS NOT NULL ORDER BY {distance} LIMIT :limit) found"
+            " ORDER BY distance, segment_id"
+        ),
+        _params_for(where) | {"query_vector": _vector_literal(query_vector), "limit": limit},
+    ).all()
+    return [_hit(row, 1.0 - float(row.distance)) for row in rows]
+
+
+def keyword_search(
+    session: Session,
+    where: SearchFilter,
+    query_tokens: Sequence[str],
+    query_vector: Sequence[float] | None,
+    limit: int,
+) -> list[SearchHit]:
+    """Rows sharing at least one token with the query, most shared tokens first.
+
+    With `query_vector` (and stored vectors of the same dimension) each hit carries its cosine
+    similarity too. Empty when the table is missing or the query has no tokens.
+    """
+    if not query_tokens or not _table_exists(session, where.knowledge_base_id):
+        return []
+    table = table_name(where.knowledge_base_id)
+    dimension = embedding_dimension(session, where.knowledge_base_id)
+    with_vector = query_vector is not None and dimension == len(query_vector)
+    vector_column = f"1 - {_distance(dimension or 0)}" if with_vector else "NULL"
+    params = _params_for(where) | {"query": to_tsquery_literal(query_tokens), "limit": limit}
+    if with_vector:
+        params["query_vector"] = _vector_literal(query_vector or ())
+    rows = session.execute(
+        text(
+            f"SELECT {_COLUMNS}, {vector_column} AS vector_score,"
+            " ts_rank(i.tokens, CAST(:query AS tsquery)) AS rank"
+            f" {_ACCESS.format(table=table)} AND i.tokens @@ CAST(:query AS tsquery)"
+            " ORDER BY rank DESC, i.segment_id LIMIT :limit"
+        ),
+        params,
+    ).all()
+    return [_hit(row, None if row.vector_score is None else float(row.vector_score)) for row in rows]
+
+
+def to_tsquery_literal(tokens: Sequence[str]) -> str:
+    """`'a' | 'b'` with every token quoted, so the cast keeps tokens as they are (no parser, no stemming).
+
+    Inside a quoted lexeme, quotes and backslashes are doubled (PostgreSQL text search syntax).
+    """
+    quoted = ("'" + token.replace("\\", "\\\\").replace("'", "''") + "'" for token in sorted(set(tokens)))
+    return " | ".join(quoted)
+
+
+def _distance(dimension: int) -> str:
+    """The cosine distance expression that matches the HNSW index of this dimension."""
+    if dimension <= HNSW_VECTOR_MAX_DIMENSIONS:
+        return "(i.embedding <=> CAST(:query_vector AS vector))"
+    return f"(i.embedding::halfvec({dimension}) <=> CAST(:query_vector AS halfvec({dimension})))"
+
+
+def _table_exists(session: Session, knowledge_base_id: UUID) -> bool:
+    return bool(
+        session.scalar(text("SELECT to_regclass(:table) IS NOT NULL"), {"table": table_name(knowledge_base_id)})
+    )
+
+
+def _params_for(where: SearchFilter) -> dict[str, object]:
+    return {
+        "workspace_id": where.workspace_id,
+        "knowledge_base_id": where.knowledge_base_id,
+        "role_ids": [str(role_id) for role_id in where.role_ids],
+    }
+
+
+def _hit(row: Any, vector_score: float | None) -> SearchHit:
+    return SearchHit(
+        segment_id=UUID(str(row[0])),
+        document_id=UUID(str(row[1])),
+        document_name=row[2],
+        content=row[3],
+        position=row[4],
+        page=row[5],
+        parent_id=None if row[6] is None else UUID(str(row[6])),
+        vector_score=vector_score,
+    )

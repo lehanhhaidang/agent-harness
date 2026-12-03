@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -166,3 +167,20 @@ def test_search_mode_and_reindex(client: TestClient) -> None:
     reindexed = client.post(f"/console/api/knowledge-bases/{kb['id']}/documents/{doc['id']}/reindex", headers=csrf)
 
     assert (reindexed.status_code, reindexed.json()["status"]) == (200, "queued")
+
+
+def test_retrieval_test_searches_as_the_given_roles(client: TestClient) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+    staff, outsider = role_ids(client, csrf, "staff", "outsider")
+    client.put(f"/console/api/knowledge-bases/{kb['id']}/roles", json={"role_ids": [staff]}, headers=csrf)
+    url = f"/console/api/knowledge-bases/{kb['id']}/retrieval-test"
+
+    found = client.post(url, json={"query": "nghỉ phép", "role_ids": [outsider]}, headers=csrf)
+    assert found.status_code == 200
+    assert found.json() == {"method": "full_text", "warnings": [], "chunks": []}
+
+    assert client.post(url, json={"query": "", "role_ids": [staff]}, headers=csrf).status_code == 422
+    assert client.post(url, json={"query": "x", "role_ids": []}, headers=csrf).status_code == 422
+    missing = f"/console/api/knowledge-bases/{uuid4()}/retrieval-test"
+    assert client.post(missing, json={"query": "x", "role_ids": [staff]}, headers=csrf).status_code == 404

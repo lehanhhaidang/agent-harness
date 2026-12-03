@@ -48,6 +48,7 @@ from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.providers.credential_repository import SqlCredentialStore
+from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
@@ -60,6 +61,7 @@ from services.files.service import FileService
 from services.ingestion.indexing import IndexingService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
+from services.retrieval.service import RetrievalService
 from services.system.health import HealthService
 from services.widget.admission import WidgetAdmissionService
 
@@ -116,6 +118,7 @@ class ApplicationServices:
     files: FileService
     embeddings: EmbeddingService
     knowledge: KnowledgeService
+    retrieval: RetrievalService
     indexing: IndexingService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
@@ -154,6 +157,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ceiling_bytes=settings.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024,
         new_id=new_id,
     )
+    knowledge_store = SqlKnowledgeStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
     return ApplicationServices(
@@ -211,11 +215,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         files=files,
         embeddings=embeddings,
         knowledge=KnowledgeService(
-            store=SqlKnowledgeStore(session_factory),
+            store=knowledge_store,
             files=files,
             embeddings=embeddings,
             index_queue=CeleryIndexQueue(settings.REDIS_URL),
             readers=readers,
+        ),
+        retrieval=RetrievalService(
+            knowledge_bases=knowledge_store, index=SqlSearchIndex(session_factory), embedder=embeddings
         ),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),

@@ -44,7 +44,7 @@ class WidgetAdmissionService:
         if not app.jwks_url:
             raise HostAuthNotConfiguredError
         claims = self.host_tokens.verify(host_token, app)
-        roles = tuple(role for role in claims.roles if role in app.role_names)
+        roles = tuple(dict.fromkeys(role for role in claims.roles if role in app.role_ids))
         if not roles:
             raise NoAllowedRoleError
         end_user_id = self.end_users.upsert(app, claims.subject, is_anonymous=False)
@@ -53,6 +53,7 @@ class WidgetAdmissionService:
             app_id=app.app_id,
             end_user_id=end_user_id,
             roles=roles,
+            role_ids=tuple(app.role_ids[role] for role in roles),
             attributes={"id": claims.subject, **claims.attributes},
         )
         return self._session(caller)
@@ -78,11 +79,16 @@ class WidgetAdmissionService:
             raise OriginNotAllowedError
         key_ok = hmac.compare_digest(site_key.encode(), app.site_key.encode())
         valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
-        if not (app.anonymous_enabled and app.anonymous_role and key_ok and valid_session):
+        role_id = app.role_ids.get(app.anonymous_role) if app.anonymous_role else None
+        if not (app.anonymous_enabled and app.anonymous_role and role_id and key_ok and valid_session):
             raise AnonymousAccessDeniedError
         end_user_id = self.end_users.upsert(app, ANONYMOUS_SUBJECT_PREFIX + session_id, is_anonymous=True)
         caller = AnonymousCaller(
-            workspace_id=app.workspace_id, app_id=app.app_id, end_user_id=end_user_id, role=app.anonymous_role
+            workspace_id=app.workspace_id,
+            app_id=app.app_id,
+            end_user_id=end_user_id,
+            role=app.anonymous_role,
+            role_id=role_id,
         )
         return self._session(caller)
 

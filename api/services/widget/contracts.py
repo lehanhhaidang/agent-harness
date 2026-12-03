@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from libs.caller import AppId, EndUserId, WidgetCaller, WorkspaceId
+from libs.caller import AppId, EndUserId, RoleId, WidgetCaller, WorkspaceId
 
 # ---------- records ----------
 
@@ -16,8 +16,8 @@ class PublicApp:
     workspace_id: WorkspaceId
     app_id: AppId
     site_key: str
-    role_names: tuple[str, ...]
-    """Roles defined on the app, in creation order."""
+    role_ids: Mapping[str, RoleId]
+    """Roles defined on the app, name to ID, in creation order."""
     anonymous_enabled: bool
     anonymous_role: str | None
     jwt_issuer: str | None

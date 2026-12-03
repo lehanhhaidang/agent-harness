@@ -7,7 +7,7 @@ import pytest
 
 from enums.chat import ChatErrorCode, MessageStatus
 from enums.providers import ProviderErrorKind
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.chat.contracts import (
     ChatConfig,
     ConversationId,
@@ -39,6 +39,7 @@ def user(name: str = "An") -> EndUserCaller:
         app_id=APP,
         end_user_id=EndUserId(uuid4()),
         roles=("customer",),
+        role_ids=(RoleId(uuid4()),),
         attributes={"name": name},
     )
 
@@ -166,7 +167,9 @@ def test_other_users_cannot_continue_read_or_stop_a_run() -> None:
 
 def test_anonymous_callers_get_only_the_role_variable() -> None:
     harness = Harness()
-    caller = AnonymousCaller(workspace_id=WORKSPACE, app_id=APP, end_user_id=EndUserId(uuid4()), role="guest")
+    caller = AnonymousCaller(
+        workspace_id=WORKSPACE, app_id=APP, end_user_id=EndUserId(uuid4()), role="guest", role_id=RoleId(uuid4())
+    )
 
     harness.worker.execute(harness.chat.start(caller, None, "Hi").run_id)
 

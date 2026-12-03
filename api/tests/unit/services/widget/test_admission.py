@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, WidgetCaller, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WidgetCaller, WorkspaceId
 from services.widget.admission import WidgetAdmissionService
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
@@ -17,11 +17,13 @@ from services.widget.contracts import (
     UnknownAppError,
 )
 
+CUSTOMER, GUEST = RoleId(uuid4()), RoleId(uuid4())
+
 APP = PublicApp(
     workspace_id=WorkspaceId(uuid4()),
     app_id=AppId(uuid4()),
     site_key="pk_right",
-    role_names=("customer", "guest"),
+    role_ids={"customer": CUSTOMER, "guest": GUEST},
     anonymous_enabled=True,
     anonymous_role="guest",
     jwt_issuer=None,
@@ -82,6 +84,7 @@ def test_host_user_keeps_only_app_roles_in_host_order() -> None:
 
     assert isinstance(session.caller, EndUserCaller)
     assert session.caller.roles == ("guest", "customer")
+    assert session.caller.role_ids == (GUEST, CUSTOMER)
     assert session.caller.attributes == {"id": "user-1", "name": "An"}
 
 
@@ -99,6 +102,7 @@ def test_anonymous_visitor_gets_the_anonymous_role() -> None:
 
     assert isinstance(session.caller, AnonymousCaller)
     assert session.caller.role == "guest"
+    assert session.caller.role_ids == (GUEST,)
 
 
 @pytest.mark.parametrize(

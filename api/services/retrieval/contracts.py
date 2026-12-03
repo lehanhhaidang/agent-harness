@@ -1,0 +1,137 @@
+"""Records and ports of retrieval.
+
+Access is decided inside the search itself: the index returns only chunks of enabled
+documents and segments that one of the caller's roles may read (pre-filter), so `top_k`,
+scores, and timing never reveal what is hidden.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Protocol
+
+from enums.knowledge import RetrievalMethod
+from libs.caller import RoleId, WorkspaceId
+from services.embeddings.contracts import EmbeddedTexts
+from services.knowledge.contracts import DocumentId, KnowledgeBaseId, KnowledgeBaseRecord, SegmentId
+
+MAX_QUERY_CHARS = 2000
+"""Longer questions are cut before searching; embedding models cap their input too."""
+
+
+# ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class SearchScope:
+    """Where to search and for whom; every index query is limited to it."""
+
+    workspace_id: WorkspaceId
+    knowledge_base_id: KnowledgeBaseId
+    role_ids: tuple[RoleId, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """A searchable chunk the scope may read, as found by one search method."""
+
+    segment_id: SegmentId
+    document_id: DocumentId
+    document_name: str
+    content: str
+    position: int
+    page: int | None
+    parent_id: SegmentId | None
+    vector_score: float | None
+    """Cosine similarity to the query vector; None without a query vector or a stored vector."""
+
+
+@dataclass(frozen=True, slots=True)
+class ParentSegment:
+    segment_id: SegmentId
+    content: str
+    position: int
+    page: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class MatchedChild:
+    segment_id: SegmentId
+    content: str
+    score: float
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievedChunk:
+    """One result. In parent-child bases it is the parent, with the children that matched."""
+
+    knowledge_base_id: KnowledgeBaseId
+    document_id: DocumentId
+    document_name: str
+    segment_id: SegmentId
+    content: str
+    position: int
+    page: int | None
+    score: float
+    vector_score: float | None
+    keyword_score: float | None
+    children: tuple[MatchedChild, ...] = ()
+    """Parent-child bases: the children that matched, best first."""
+    parent_id: SegmentId | None = None
+    """Set on a child before it is replaced by its parent; None in results."""
+
+
+class RetrievalWarning(StrEnum):
+    QUERY_EMBEDDING_FAILED = "query_embedding_failed"
+    """The query could not be embedded, so only keywords were searched."""
+    NO_VECTORS = "no_vectors"
+    """The base has an embedding model but no stored vectors yet, so only keywords were searched."""
+    NO_KEYWORDS = "no_keywords"
+    """The question has no keyword tokens (only punctuation, for example)."""
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalResult:
+    chunks: tuple[RetrievedChunk, ...]
+    method: RetrievalMethod
+    """The method actually used, which falls back to full text when vectors are unavailable."""
+    warnings: tuple[RetrievalWarning, ...] = ()
+
+
+# ---------- ports ----------
+
+
+class KnowledgeBases(Protocol):
+    def get_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord:
+        """Raises `KnowledgeBaseNotFoundError`."""
+        ...
+
+
+class SearchIndex(Protocol):
+    def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
+        """Nearest chunks by cosine similarity, best first. Empty when the base has no vectors."""
+        ...
+
+    def keyword_search(
+        self, scope: SearchScope, query_tokens: Sequence[str], query_vector: Sequence[float] | None, limit: int
+    ) -> list[Candidate]:
+        """Chunks sharing at least one token with the query, most shared tokens first.
+
+        With `query_vector`, each candidate also carries its vector score, so hybrid search can
+        rescore keyword hits on the same scale.
+        """
+        ...
+
+    def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]: ...
+
+
+class QueryEmbedder(Protocol):
+    def embed_query(self, workspace_id: WorkspaceId, provider: str, model: str, text: str) -> EmbeddedTexts:
+        """Raises `EmbeddingUnavailableError` or `EmbeddingError`."""
+        ...
+
+
+class Reranker(Protocol):
+    """Reorders scored chunks with a rerank model. No plugin implements it yet."""
+
+    def rerank(self, query: str, chunks: Sequence[RetrievedChunk], top_n: int) -> list[RetrievedChunk]: ...

@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from adapters.auth.host_tokens import JwksHostTokenVerifier
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.widget.contracts import InvalidHostTokenError, InvalidWidgetTokenError, PublicApp
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 
@@ -30,7 +30,7 @@ def app(host: HostIdentity, **overrides: Any) -> PublicApp:
         workspace_id=WorkspaceId(uuid4()),
         app_id=AppId(uuid4()),
         site_key="pk_x",
-        role_names=("customer",),
+        role_ids={"customer": RoleId(uuid4())},
         anonymous_enabled=False,
         anonymous_role=None,
         jwt_issuer=ISSUER,
@@ -104,8 +104,10 @@ def codec(ttl: int = 60) -> JwtWidgetTokenCodec:
 
 def test_widget_tokens_round_trip_both_caller_kinds() -> None:
     ids = {"workspace_id": WorkspaceId(uuid4()), "app_id": AppId(uuid4()), "end_user_id": EndUserId(uuid4())}
-    user = EndUserCaller(**ids, roles=("customer", "vip"), attributes={"name": "An"})
-    anonymous = AnonymousCaller(**ids, role="guest")
+    user = EndUserCaller(
+        **ids, roles=("customer", "vip"), role_ids=(RoleId(uuid4()), RoleId(uuid4())), attributes={"name": "An"}
+    )
+    anonymous = AnonymousCaller(**ids, role="guest", role_id=RoleId(uuid4()))
 
     assert codec().decode(codec().issue(user)) == user
     assert codec().decode(codec().issue(anonymous)) == anonymous
@@ -113,7 +115,11 @@ def test_widget_tokens_round_trip_both_caller_kinds() -> None:
 
 def test_expired_or_tampered_widget_tokens_are_rejected() -> None:
     caller = AnonymousCaller(
-        workspace_id=WorkspaceId(uuid4()), app_id=AppId(uuid4()), end_user_id=EndUserId(uuid4()), role="guest"
+        workspace_id=WorkspaceId(uuid4()),
+        app_id=AppId(uuid4()),
+        end_user_id=EndUserId(uuid4()),
+        role="guest",
+        role_id=RoleId(uuid4()),
     )
     token = codec().issue(caller)
     other_key = JwtWidgetTokenCodec(b"o" * 32, 60, lambda: datetime.now(UTC))
