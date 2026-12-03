@@ -26,6 +26,25 @@ from services.apps.contracts import (
     RoleNameTakenError,
     RoleNotFoundError,
 )
+from services.files.contracts import (
+    EmptyFileError,
+    FileContentMismatchError,
+    FilesError,
+    FileTooLargeError,
+    FileTypeNotAllowedError,
+    InvalidUploadLimitsError,
+)
+from services.knowledge.contracts import (
+    DocumentNotFoundError,
+    InvalidKnowledgeSettingsError,
+    KnowledgeBaseNameTakenError,
+    KnowledgeBaseNotFoundError,
+    KnowledgeBaseRolesInUseError,
+    KnowledgeError,
+    RolesOutsideKnowledgeBaseError,
+    SegmentNotFoundError,
+    UnknownRolesError,
+)
 from services.providers.contracts import (
     CredentialsNotConfiguredError,
     InvalidCredentialsInputError,
@@ -33,7 +52,8 @@ from services.providers.contracts import (
     UnknownProviderError,
 )
 
-ConsoleError = AccountsError | ProvidersError | AppsError
+ConsoleError = AccountsError | ProvidersError | AppsError | KnowledgeError | FilesError
+_CONSOLE_ERRORS = (AccountsError, ProvidersError, AppsError, KnowledgeError, FilesError)
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
@@ -56,6 +76,19 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidAppSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_app_settings"),
     EmptyPromptError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "empty_prompt"),
     PromptConflictError: (status.HTTP_409_CONFLICT, "prompt_conflict"),
+    KnowledgeBaseNotFoundError: (status.HTTP_404_NOT_FOUND, "knowledge_base_not_found"),
+    DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),
+    SegmentNotFoundError: (status.HTTP_404_NOT_FOUND, "segment_not_found"),
+    KnowledgeBaseNameTakenError: (status.HTTP_409_CONFLICT, "knowledge_base_name_taken"),
+    InvalidKnowledgeSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_knowledge_settings"),
+    UnknownRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
+    RolesOutsideKnowledgeBaseError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "roles_outside_knowledge_base"),
+    KnowledgeBaseRolesInUseError: (status.HTTP_409_CONFLICT, "knowledge_base_roles_in_use"),
+    EmptyFileError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "empty_file"),
+    FileTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "file_too_large"),
+    FileTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_type_not_allowed"),
+    FileContentMismatchError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_content_mismatch"),
+    InvalidUploadLimitsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_upload_limits"),
 }
 
 
@@ -65,11 +98,11 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
 
 
 async def _handle_console_error(_: Request, error: Exception) -> JSONResponse:
-    if not isinstance(error, AccountsError | ProvidersError | AppsError):
+    if not isinstance(error, _CONSOLE_ERRORS):
         raise error
     return console_error_response(error)
 
 
 def register_console_error_handlers(app: FastAPI) -> None:
-    for error_type in (AccountsError, ProvidersError, AppsError):
+    for error_type in _CONSOLE_ERRORS:
         app.add_exception_handler(error_type, _handle_console_error)

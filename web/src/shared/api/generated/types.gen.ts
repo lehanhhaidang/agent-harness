@@ -123,6 +123,16 @@ export type AppSettingsBody = {
 };
 
 /**
+ * Body_upload_document
+ */
+export type BodyUploadDocument = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * CallerResponse
  */
 export type CallerResponse = {
@@ -278,6 +288,64 @@ export type DailyUsageResponse = {
 };
 
 /**
+ * DocumentResponse
+ */
+export type DocumentResponse = {
+    /**
+     * Char Count
+     */
+    char_count: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * Extension
+     */
+    extension: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Knowledge Base Id
+     */
+    knowledge_base_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role Ids
+     */
+    role_ids: Array<string>;
+    /**
+     * Segment Count
+     */
+    segment_count: number;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    status: DocumentStatus;
+};
+
+/**
+ * DocumentStatus
+ *
+ * Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change).
+ */
+export type DocumentStatus = 'queued' | 'parsing' | 'chunking' | 'embedding' | 'ready' | 'error';
+
+/**
  * DraftBody
  */
 export type DraftBody = {
@@ -303,6 +371,30 @@ export type EmbedSettingsResponse = {
      * Host Sign In
      */
     host_sign_in: boolean;
+};
+
+/**
+ * EmbeddingBody
+ */
+export type EmbeddingBody = {
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+};
+
+/**
+ * EnabledBody
+ */
+export type EnabledBody = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
 };
 
 /**
@@ -341,6 +433,24 @@ export type FormFieldResponse = {
      * Type
      */
     type: string;
+};
+
+/**
+ * GeneralChunkingBody
+ */
+export type GeneralChunkingBody = {
+    /**
+     * Max Chars
+     */
+    max_chars?: number;
+    /**
+     * Mode
+     */
+    mode?: 'general';
+    /**
+     * Overlap Chars
+     */
+    overlap_chars?: number;
 };
 
 /**
@@ -383,6 +493,84 @@ export type HostSessionRequest = {
      * Host Token
      */
     host_token: string;
+};
+
+/**
+ * KnowledgeBaseBody
+ */
+export type KnowledgeBaseBody = {
+    /**
+     * Chunking
+     */
+    chunking?: ({
+        mode: 'general';
+    } & GeneralChunkingBody) | ({
+        mode: 'parent_child';
+    } & ParentChildChunkingBody);
+    /**
+     * Description
+     */
+    description?: string;
+    embedding?: EmbeddingBody;
+    /**
+     * Name
+     */
+    name: string;
+    reader?: ReaderKind;
+    /**
+     * Reader Fallback
+     */
+    reader_fallback?: boolean;
+    retrieval?: RetrievalBody;
+};
+
+/**
+ * KnowledgeBaseResponse
+ */
+export type KnowledgeBaseResponse = {
+    /**
+     * Chunking
+     */
+    chunking?: ({
+        mode: 'general';
+    } & GeneralChunkingBody) | ({
+        mode: 'parent_child';
+    } & ParentChildChunkingBody);
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Document Count
+     */
+    document_count: number;
+    embedding?: EmbeddingBody;
+    /**
+     * Embedding Dimension
+     */
+    embedding_dimension: number | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    reader?: ReaderKind;
+    /**
+     * Reader Fallback
+     */
+    reader_fallback?: boolean;
+    retrieval?: RetrievalBody;
+    /**
+     * Role Ids
+     */
+    role_ids: Array<string>;
 };
 
 /**
@@ -513,6 +701,30 @@ export type NewRoleBody = {
 };
 
 /**
+ * ParentChildChunkingBody
+ */
+export type ParentChildChunkingBody = {
+    /**
+     * Child Max Chars
+     */
+    child_max_chars?: number;
+    /**
+     * Mode
+     */
+    mode?: 'parent_child';
+    /**
+     * Parent Max Chars
+     */
+    parent_max_chars?: number;
+    parent_mode?: ParentMode;
+};
+
+/**
+ * ParentMode
+ */
+export type ParentMode = 'paragraph' | 'full_document';
+
+/**
  * PromptStateResponse
  */
 export type PromptStateResponse = {
@@ -588,6 +800,63 @@ export type ProviderResponse = {
 };
 
 /**
+ * ReaderKind
+ *
+ * Which reader extracts text: built in, or an optional container the operator runs.
+ */
+export type ReaderKind = 'builtin' | 'docling' | 'unstructured';
+
+/**
+ * RetrievalBody
+ */
+export type RetrievalBody = {
+    method?: RetrievalMethod;
+    /**
+     * Rerank Enabled
+     */
+    rerank_enabled?: boolean;
+    /**
+     * Score Threshold
+     */
+    score_threshold?: number | null;
+    /**
+     * Top K
+     */
+    top_k?: number;
+    /**
+     * Vector Weight
+     */
+    vector_weight?: number;
+};
+
+/**
+ * RetrievalMethod
+ */
+export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
+
+/**
+ * RoleOptionResponse
+ */
+export type RoleOptionResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * RoleResponse
  */
 export type RoleResponse = {
@@ -608,6 +877,16 @@ export type RoleResponse = {
      * Published Version
      */
     published_version: number | null;
+};
+
+/**
+ * RolesBody
+ */
+export type RolesBody = {
+    /**
+     * Role Ids
+     */
+    role_ids: Array<string>;
 };
 
 /**
@@ -696,6 +975,54 @@ export type RunStateResponse = {
      */
     run_id: string;
     status: MessageStatus;
+};
+
+/**
+ * SegmentPageResponse
+ */
+export type SegmentPageResponse = {
+    /**
+     * Items
+     */
+    items: Array<SegmentResponse>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * SegmentResponse
+ */
+export type SegmentResponse = {
+    /**
+     * Char Count
+     */
+    char_count: number;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
+    /**
+     * Position
+     */
+    position: number;
 };
 
 /**
@@ -827,6 +1154,42 @@ export type TextDelta = {
      * Type
      */
     type?: 'text_delta';
+};
+
+/**
+ * UploadLimitsBody
+ */
+export type UploadLimitsBody = {
+    /**
+     * Allowed Extensions
+     */
+    allowed_extensions: Array<string>;
+    /**
+     * Max File Mb
+     */
+    max_file_mb: number;
+};
+
+/**
+ * UploadLimitsResponse
+ */
+export type UploadLimitsResponse = {
+    /**
+     * Allowed Extensions
+     */
+    allowed_extensions: Array<string>;
+    /**
+     * Ceiling Mb
+     */
+    ceiling_mb: number;
+    /**
+     * Max File Mb
+     */
+    max_file_mb: number;
+    /**
+     * Supported Extensions
+     */
+    supported_extensions: Array<string>;
 };
 
 /**
@@ -1316,6 +1679,466 @@ export type GetAppUsageResponses = {
 
 export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
 
+export type ListKnowledgeBasesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/knowledge-bases';
+};
+
+export type ListKnowledgeBasesResponses = {
+    /**
+     * Response List Knowledge Bases
+     *
+     * Successful Response
+     */
+    200: Array<KnowledgeBaseResponse>;
+};
+
+export type ListKnowledgeBasesResponse = ListKnowledgeBasesResponses[keyof ListKnowledgeBasesResponses];
+
+export type CreateKnowledgeBaseData = {
+    body: KnowledgeBaseBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/knowledge-bases';
+};
+
+export type CreateKnowledgeBaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateKnowledgeBaseError = CreateKnowledgeBaseErrors[keyof CreateKnowledgeBaseErrors];
+
+export type CreateKnowledgeBaseResponses = {
+    /**
+     * Successful Response
+     */
+    201: KnowledgeBaseResponse;
+};
+
+export type CreateKnowledgeBaseResponse = CreateKnowledgeBaseResponses[keyof CreateKnowledgeBaseResponses];
+
+export type ListKnowledgeRoleOptionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/knowledge-bases/role-options';
+};
+
+export type ListKnowledgeRoleOptionsResponses = {
+    /**
+     * Response List Knowledge Role Options
+     *
+     * Successful Response
+     */
+    200: Array<RoleOptionResponse>;
+};
+
+export type ListKnowledgeRoleOptionsResponse = ListKnowledgeRoleOptionsResponses[keyof ListKnowledgeRoleOptionsResponses];
+
+export type DeleteKnowledgeBaseData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}';
+};
+
+export type DeleteKnowledgeBaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteKnowledgeBaseError = DeleteKnowledgeBaseErrors[keyof DeleteKnowledgeBaseErrors];
+
+export type DeleteKnowledgeBaseResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteKnowledgeBaseResponse = DeleteKnowledgeBaseResponses[keyof DeleteKnowledgeBaseResponses];
+
+export type GetKnowledgeBaseData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}';
+};
+
+export type GetKnowledgeBaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetKnowledgeBaseError = GetKnowledgeBaseErrors[keyof GetKnowledgeBaseErrors];
+
+export type GetKnowledgeBaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeBaseResponse;
+};
+
+export type GetKnowledgeBaseResponse = GetKnowledgeBaseResponses[keyof GetKnowledgeBaseResponses];
+
+export type UpdateKnowledgeBaseData = {
+    body: KnowledgeBaseBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}';
+};
+
+export type UpdateKnowledgeBaseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateKnowledgeBaseError = UpdateKnowledgeBaseErrors[keyof UpdateKnowledgeBaseErrors];
+
+export type UpdateKnowledgeBaseResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeBaseResponse;
+};
+
+export type UpdateKnowledgeBaseResponse = UpdateKnowledgeBaseResponses[keyof UpdateKnowledgeBaseResponses];
+
+export type ListDocumentsData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents';
+};
+
+export type ListDocumentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListDocumentsError = ListDocumentsErrors[keyof ListDocumentsErrors];
+
+export type ListDocumentsResponses = {
+    /**
+     * Response List Documents
+     *
+     * Successful Response
+     */
+    200: Array<DocumentResponse>;
+};
+
+export type ListDocumentsResponse = ListDocumentsResponses[keyof ListDocumentsResponses];
+
+export type UploadDocumentData = {
+    body: BodyUploadDocument;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents';
+};
+
+export type UploadDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadDocumentError = UploadDocumentErrors[keyof UploadDocumentErrors];
+
+export type UploadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentResponse;
+};
+
+export type UploadDocumentResponse = UploadDocumentResponses[keyof UploadDocumentResponses];
+
+export type DeleteDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}';
+};
+
+export type DeleteDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteDocumentError = DeleteDocumentErrors[keyof DeleteDocumentErrors];
+
+export type DeleteDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteDocumentResponse = DeleteDocumentResponses[keyof DeleteDocumentResponses];
+
+export type GetDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}';
+};
+
+export type GetDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetDocumentError = GetDocumentErrors[keyof GetDocumentErrors];
+
+export type GetDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentResponse;
+};
+
+export type GetDocumentResponse = GetDocumentResponses[keyof GetDocumentResponses];
+
+export type SetDocumentEnabledData = {
+    body: EnabledBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/enabled';
+};
+
+export type SetDocumentEnabledErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDocumentEnabledError = SetDocumentEnabledErrors[keyof SetDocumentEnabledErrors];
+
+export type SetDocumentEnabledResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentResponse;
+};
+
+export type SetDocumentEnabledResponse = SetDocumentEnabledResponses[keyof SetDocumentEnabledResponses];
+
+export type SetDocumentRolesData = {
+    body: RolesBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/roles';
+};
+
+export type SetDocumentRolesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDocumentRolesError = SetDocumentRolesErrors[keyof SetDocumentRolesErrors];
+
+export type SetDocumentRolesResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentResponse;
+};
+
+export type SetDocumentRolesResponse = SetDocumentRolesResponses[keyof SetDocumentRolesResponses];
+
+export type ListSegmentsData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: {
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments';
+};
+
+export type ListSegmentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSegmentsError = ListSegmentsErrors[keyof ListSegmentsErrors];
+
+export type ListSegmentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SegmentPageResponse;
+};
+
+export type ListSegmentsResponse = ListSegmentsResponses[keyof ListSegmentsResponses];
+
+export type SetSegmentEnabledData = {
+    body: EnabledBody;
+    path: {
+        /**
+         * Segment Id
+         */
+        segment_id: string;
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments/{segment_id}/enabled';
+};
+
+export type SetSegmentEnabledErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetSegmentEnabledError = SetSegmentEnabledErrors[keyof SetSegmentEnabledErrors];
+
+export type SetSegmentEnabledResponses = {
+    /**
+     * Successful Response
+     */
+    200: SegmentResponse;
+};
+
+export type SetSegmentEnabledResponse = SetSegmentEnabledResponses[keyof SetSegmentEnabledResponses];
+
+export type SetKnowledgeBaseRolesData = {
+    body: RolesBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/roles';
+};
+
+export type SetKnowledgeBaseRolesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetKnowledgeBaseRolesError = SetKnowledgeBaseRolesErrors[keyof SetKnowledgeBaseRolesErrors];
+
+export type SetKnowledgeBaseRolesResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeBaseResponse;
+};
+
+export type SetKnowledgeBaseRolesResponse = SetKnowledgeBaseRolesResponses[keyof SetKnowledgeBaseRolesResponses];
+
 export type SignInData = {
     body: SignInRequest;
     path?: never;
@@ -1640,6 +2463,47 @@ export type RunSetupResponses = {
 };
 
 export type RunSetupResponse = RunSetupResponses[keyof RunSetupResponses];
+
+export type GetUploadLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/workspace/upload-limits';
+};
+
+export type GetUploadLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadLimitsResponse;
+};
+
+export type GetUploadLimitsResponse = GetUploadLimitsResponses[keyof GetUploadLimitsResponses];
+
+export type SetUploadLimitsData = {
+    body: UploadLimitsBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/workspace/upload-limits';
+};
+
+export type SetUploadLimitsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetUploadLimitsError = SetUploadLimitsErrors[keyof SetUploadLimitsErrors];
+
+export type SetUploadLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: UploadLimitsResponse;
+};
+
+export type SetUploadLimitsResponse = SetUploadLimitsResponses[keyof SetUploadLimitsResponses];
 
 export type GetHealthData = {
     body?: never;

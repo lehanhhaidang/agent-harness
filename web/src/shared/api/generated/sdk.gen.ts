@@ -2,10 +2,10 @@
 
 import * as z from 'zod';
 
-import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
+import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponse, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetEmbedSettingsData, GetEmbedSettingsErrors, GetEmbedSettingsResponses, GetHealthData, GetHealthResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetRunData, GetRunErrors, GetRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponse, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StopRunData, StopRunErrors, StopRunResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses } from './types.gen';
-import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zChatResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetEmbedSettingsPath, zGetEmbedSettingsResponse, zGetHealthResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetRunPath, zGetRunResponse, zGetSetupStatusResponse, zGetWidgetCallerResponse, zListAppsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zResumeEventsResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStopRunPath, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponse, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateKnowledgeBaseData, CreateKnowledgeBaseErrors, CreateKnowledgeBaseResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteDocumentData, DeleteDocumentErrors, DeleteDocumentResponses, DeleteKnowledgeBaseData, DeleteKnowledgeBaseErrors, DeleteKnowledgeBaseResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetDocumentData, GetDocumentErrors, GetDocumentResponses, GetEmbedSettingsData, GetEmbedSettingsErrors, GetEmbedSettingsResponses, GetHealthData, GetHealthResponses, GetKnowledgeBaseData, GetKnowledgeBaseErrors, GetKnowledgeBaseResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetRunData, GetRunErrors, GetRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetUploadLimitsData, GetUploadLimitsResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListDocumentsData, ListDocumentsErrors, ListDocumentsResponses, ListKnowledgeBasesData, ListKnowledgeBasesResponses, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListSegmentsData, ListSegmentsErrors, ListSegmentsResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponse, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetDocumentEnabledData, SetDocumentEnabledErrors, SetDocumentEnabledResponses, SetDocumentRolesData, SetDocumentRolesErrors, SetDocumentRolesResponses, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesErrors, SetKnowledgeBaseRolesResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SetSegmentEnabledData, SetSegmentEnabledErrors, SetSegmentEnabledResponses, SetUploadLimitsData, SetUploadLimitsErrors, SetUploadLimitsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StopRunData, StopRunErrors, StopRunResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateKnowledgeBaseData, UpdateKnowledgeBaseErrors, UpdateKnowledgeBaseResponses, UploadDocumentData, UploadDocumentErrors, UploadDocumentResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zChatResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCreateAppBody, zCreateAppResponse, zCreateKnowledgeBaseBody, zCreateKnowledgeBaseResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteDocumentPath, zDeleteDocumentResponse, zDeleteKnowledgeBasePath, zDeleteKnowledgeBaseResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetDocumentPath, zGetDocumentResponse, zGetEmbedSettingsPath, zGetEmbedSettingsResponse, zGetHealthResponse, zGetKnowledgeBasePath, zGetKnowledgeBaseResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetRunPath, zGetRunResponse, zGetSetupStatusResponse, zGetUploadLimitsResponse, zGetWidgetCallerResponse, zListAppsResponse, zListDocumentsPath, zListDocumentsResponse, zListKnowledgeBasesResponse, zListKnowledgeRoleOptionsResponse, zListMembersResponse, zListProvidersResponse, zListRolesPath, zListRolesResponse, zListSegmentsPath, zListSegmentsQuery, zListSegmentsResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zResumeEventsResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetDocumentEnabledBody, zSetDocumentEnabledPath, zSetDocumentEnabledResponse, zSetDocumentRolesBody, zSetDocumentRolesPath, zSetDocumentRolesResponse, zSetKnowledgeBaseRolesBody, zSetKnowledgeBaseRolesPath, zSetKnowledgeBaseRolesResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSetSegmentEnabledBody, zSetSegmentEnabledPath, zSetSegmentEnabledResponse, zSetUploadLimitsBody, zSetUploadLimitsResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStopRunPath, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse, zUpdateKnowledgeBaseBody, zUpdateKnowledgeBasePath, zUpdateKnowledgeBaseResponse, zUploadDocumentBody, zUploadDocumentPath, zUploadDocumentResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -248,6 +248,257 @@ export const getAppUsage = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * List Knowledge Bases
+ */
+export const listKnowledgeBases = <ThrowOnError extends boolean = false>(options?: Options<ListKnowledgeBasesData, ThrowOnError>): RequestResult<ListKnowledgeBasesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListKnowledgeBasesResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListKnowledgeBasesResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases',
+    ...options
+});
+
+/**
+ * Create Knowledge Base
+ *
+ * New knowledge bases grant no roles; nobody can read them until roles are set.
+ */
+export const createKnowledgeBase = <ThrowOnError extends boolean = false>(options: Options<CreateKnowledgeBaseData, ThrowOnError>): RequestResult<CreateKnowledgeBaseResponses, CreateKnowledgeBaseErrors, ThrowOnError> => (options.client ?? client).post<CreateKnowledgeBaseResponses, CreateKnowledgeBaseErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zCreateKnowledgeBaseBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zCreateKnowledgeBaseResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Knowledge Role Options
+ *
+ * Every app role in the workspace, to choose who may read a knowledge base.
+ */
+export const listKnowledgeRoleOptions = <ThrowOnError extends boolean = false>(options?: Options<ListKnowledgeRoleOptionsData, ThrowOnError>): RequestResult<ListKnowledgeRoleOptionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListKnowledgeRoleOptionsResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListKnowledgeRoleOptionsResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/role-options',
+    ...options
+});
+
+/**
+ * Delete Knowledge Base
+ */
+export const deleteKnowledgeBase = <ThrowOnError extends boolean = false>(options: Options<DeleteKnowledgeBaseData, ThrowOnError>): RequestResult<DeleteKnowledgeBaseResponses, DeleteKnowledgeBaseErrors, ThrowOnError> => (options.client ?? client).delete<DeleteKnowledgeBaseResponses, DeleteKnowledgeBaseErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteKnowledgeBasePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteKnowledgeBaseResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}',
+    ...options
+});
+
+/**
+ * Get Knowledge Base
+ */
+export const getKnowledgeBase = <ThrowOnError extends boolean = false>(options: Options<GetKnowledgeBaseData, ThrowOnError>): RequestResult<GetKnowledgeBaseResponses, GetKnowledgeBaseErrors, ThrowOnError> => (options.client ?? client).get<GetKnowledgeBaseResponses, GetKnowledgeBaseErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetKnowledgeBasePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetKnowledgeBaseResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}',
+    ...options
+});
+
+/**
+ * Update Knowledge Base
+ *
+ * Changing the embedding provider or model puts every document back in the indexing queue.
+ */
+export const updateKnowledgeBase = <ThrowOnError extends boolean = false>(options: Options<UpdateKnowledgeBaseData, ThrowOnError>): RequestResult<UpdateKnowledgeBaseResponses, UpdateKnowledgeBaseErrors, ThrowOnError> => (options.client ?? client).put<UpdateKnowledgeBaseResponses, UpdateKnowledgeBaseErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zUpdateKnowledgeBaseBody,
+        path: zUpdateKnowledgeBasePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUpdateKnowledgeBaseResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Documents
+ */
+export const listDocuments = <ThrowOnError extends boolean = false>(options: Options<ListDocumentsData, ThrowOnError>): RequestResult<ListDocumentsResponses, ListDocumentsErrors, ThrowOnError> => (options.client ?? client).get<ListDocumentsResponses, ListDocumentsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zListDocumentsPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListDocumentsResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents',
+    ...options
+});
+
+/**
+ * Upload Document
+ *
+ * Upload one file. It is checked against the workspace's upload limits and queued for indexing.
+ */
+export const uploadDocument = <ThrowOnError extends boolean = false>(options: Options<UploadDocumentData, ThrowOnError>): RequestResult<UploadDocumentResponses, UploadDocumentErrors, ThrowOnError> => (options.client ?? client).post<UploadDocumentResponses, UploadDocumentErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    requestValidator: async (data) => await z.object({
+        body: zUploadDocumentBody,
+        path: zUploadDocumentPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUploadDocumentResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Document
+ */
+export const deleteDocument = <ThrowOnError extends boolean = false>(options: Options<DeleteDocumentData, ThrowOnError>): RequestResult<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteDocumentPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteDocumentResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}',
+    ...options
+});
+
+/**
+ * Get Document
+ */
+export const getDocument = <ThrowOnError extends boolean = false>(options: Options<GetDocumentData, ThrowOnError>): RequestResult<GetDocumentResponses, GetDocumentErrors, ThrowOnError> => (options.client ?? client).get<GetDocumentResponses, GetDocumentErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetDocumentPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetDocumentResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}',
+    ...options
+});
+
+/**
+ * Set Document Enabled
+ */
+export const setDocumentEnabled = <ThrowOnError extends boolean = false>(options: Options<SetDocumentEnabledData, ThrowOnError>): RequestResult<SetDocumentEnabledResponses, SetDocumentEnabledErrors, ThrowOnError> => (options.client ?? client).put<SetDocumentEnabledResponses, SetDocumentEnabledErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSetDocumentEnabledBody,
+        path: zSetDocumentEnabledPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetDocumentEnabledResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/enabled',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set Document Roles
+ *
+ * Limit the document to some of its knowledge base's roles. An empty list means it inherits them.
+ */
+export const setDocumentRoles = <ThrowOnError extends boolean = false>(options: Options<SetDocumentRolesData, ThrowOnError>): RequestResult<SetDocumentRolesResponses, SetDocumentRolesErrors, ThrowOnError> => (options.client ?? client).put<SetDocumentRolesResponses, SetDocumentRolesErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSetDocumentRolesBody,
+        path: zSetDocumentRolesPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetDocumentRolesResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Segments
+ */
+export const listSegments = <ThrowOnError extends boolean = false>(options: Options<ListSegmentsData, ThrowOnError>): RequestResult<ListSegmentsResponses, ListSegmentsErrors, ThrowOnError> => (options.client ?? client).get<ListSegmentsResponses, ListSegmentsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zListSegmentsPath,
+        query: zListSegmentsQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListSegmentsResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments',
+    ...options
+});
+
+/**
+ * Set Segment Enabled
+ */
+export const setSegmentEnabled = <ThrowOnError extends boolean = false>(options: Options<SetSegmentEnabledData, ThrowOnError>): RequestResult<SetSegmentEnabledResponses, SetSegmentEnabledErrors, ThrowOnError> => (options.client ?? client).put<SetSegmentEnabledResponses, SetSegmentEnabledErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSetSegmentEnabledBody,
+        path: zSetSegmentEnabledPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetSegmentEnabledResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments/{segment_id}/enabled',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Set Knowledge Base Roles
+ *
+ * Replace the roles that may read the knowledge base. Refused while documents are limited to a removed role.
+ */
+export const setKnowledgeBaseRoles = <ThrowOnError extends boolean = false>(options: Options<SetKnowledgeBaseRolesData, ThrowOnError>): RequestResult<SetKnowledgeBaseRolesResponses, SetKnowledgeBaseRolesErrors, ThrowOnError> => (options.client ?? client).put<SetKnowledgeBaseRolesResponses, SetKnowledgeBaseRolesErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSetKnowledgeBaseRolesBody,
+        path: zSetKnowledgeBaseRolesPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetKnowledgeBaseRolesResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Sign In
  */
 export const signIn = <ThrowOnError extends boolean = false>(options: Options<SignInData, ThrowOnError>): RequestResult<SignInResponses, SignInErrors, ThrowOnError> => (options.client ?? client).post<SignInResponses, SignInErrors, ThrowOnError>({
@@ -460,6 +711,40 @@ export const runSetup = <ThrowOnError extends boolean = false>(options: Options<
     }).parseAsync(data),
     responseValidator: async (data) => await zRunSetupResponse.parseAsync(data),
     url: '/console/api/setup',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Upload Limits
+ */
+export const getUploadLimits = <ThrowOnError extends boolean = false>(options?: Options<GetUploadLimitsData, ThrowOnError>): RequestResult<GetUploadLimitsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetUploadLimitsResponses, unknown, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetUploadLimitsResponse.parseAsync(data),
+    url: '/console/api/workspace/upload-limits',
+    ...options
+});
+
+/**
+ * Set Upload Limits
+ *
+ * The size cannot exceed the operator's ceiling; types must be ones the built-in reader supports.
+ */
+export const setUploadLimits = <ThrowOnError extends boolean = false>(options: Options<SetUploadLimitsData, ThrowOnError>): RequestResult<SetUploadLimitsResponses, SetUploadLimitsErrors, ThrowOnError> => (options.client ?? client).put<SetUploadLimitsResponses, SetUploadLimitsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSetUploadLimitsBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSetUploadLimitsResponse.parseAsync(data),
+    url: '/console/api/workspace/upload-limits',
     ...options,
     headers: {
         'Content-Type': 'application/json',

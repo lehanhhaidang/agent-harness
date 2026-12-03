@@ -1,0 +1,134 @@
+"""Knowledge base and document use cases. Every admin (owner or admin) may manage them.
+
+Uploading stores the bytes first, then records the document; if recording fails, the stored
+bytes are removed. Deleting removes the rows first and the bytes after the commit, so a crash
+in between leaves at worst an unreferenced file, never a row pointing at nothing.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from libs.caller import AdminCaller
+from services.apps.contracts import RoleId
+from services.files.contracts import Upload
+from services.files.service import FileService
+from services.knowledge.contracts import (
+    DocumentId,
+    DocumentRecord,
+    InvalidKnowledgeSettingsError,
+    KnowledgeBaseId,
+    KnowledgeBaseRecord,
+    KnowledgeBaseSettings,
+    KnowledgeStore,
+    NewDocument,
+    RoleOption,
+    SegmentId,
+    SegmentPage,
+    SegmentRecord,
+)
+from services.knowledge.validation import check_settings
+
+MAX_PAGE_SIZE = 100
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeService:
+    store: KnowledgeStore
+    files: FileService
+
+    # ---------- knowledge bases ----------
+
+    def create(self, caller: AdminCaller, settings: KnowledgeBaseSettings) -> KnowledgeBaseRecord:
+        """New knowledge bases grant no roles: nobody reads them until an admin says who may."""
+        return self.store.create_knowledge_base(caller.workspace_id, check_settings(settings))
+
+    def list_knowledge_bases(self, caller: AdminCaller) -> list[KnowledgeBaseRecord]:
+        return self.store.list_knowledge_bases(caller.workspace_id)
+
+    def get(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord:
+        return self.store.get_knowledge_base(caller.workspace_id, kb_id)
+
+    def update(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, settings: KnowledgeBaseSettings
+    ) -> KnowledgeBaseRecord:
+        """The chunking mode cannot change: existing segments were cut by it.
+
+        Changing the embedding re-queues every document.
+        """
+        checked = check_settings(settings)
+        current = self.store.get_knowledge_base(caller.workspace_id, kb_id)
+        if checked.chunking.mode is not current.settings.chunking.mode:
+            raise InvalidKnowledgeSettingsError("The chunking mode cannot change. Create a new knowledge base instead.")
+        return self.store.update_knowledge_base(caller.workspace_id, kb_id, checked)
+
+    def delete(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> None:
+        removed = self.store.delete_knowledge_base(caller.workspace_id, kb_id)
+        self.files.delete(removed.keys)
+
+    def set_roles(self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]) -> KnowledgeBaseRecord:
+        return self.store.set_knowledge_base_roles(caller.workspace_id, kb_id, _unique(role_ids))
+
+    def role_options(self, caller: AdminCaller) -> list[RoleOption]:
+        return self.store.list_role_options(caller.workspace_id)
+
+    # ---------- documents ----------
+
+    def upload(self, caller: AdminCaller, kb_id: KnowledgeBaseId, upload: Upload) -> DocumentRecord:
+        """Raises the `FilesError` subtypes of the upload checks, or `KnowledgeBaseNotFoundError`."""
+        self.store.get_knowledge_base(caller.workspace_id, kb_id)
+        stored = self.files.store_upload(caller, upload)
+        document = NewDocument(file=stored, name=_document_name(upload.filename), created_by=caller.account_id)
+        try:
+            return self.store.add_document(caller.workspace_id, kb_id, document)
+        except BaseException:
+            self.files.delete([stored.key])
+            raise
+
+    def list_documents(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> list[DocumentRecord]:
+        return self.store.list_documents(caller.workspace_id, kb_id)
+
+    def get_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        return self.store.get_document(caller.workspace_id, kb_id, doc_id)
+
+    def set_document_enabled(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
+    ) -> DocumentRecord:
+        return self.store.set_document_enabled(caller.workspace_id, kb_id, doc_id, enabled)
+
+    def set_document_roles(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, role_ids: Sequence[RoleId]
+    ) -> DocumentRecord:
+        """Empty `role_ids`: the document inherits its knowledge base's roles."""
+        return self.store.set_document_roles(caller.workspace_id, kb_id, doc_id, _unique(role_ids))
+
+    def delete_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
+        removed = self.store.delete_document(caller.workspace_id, kb_id, doc_id)
+        self.files.delete(removed.keys)
+
+    # ---------- segments ----------
+
+    def list_segments(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, offset: int, limit: int
+    ) -> SegmentPage:
+        page_size = max(1, min(limit, MAX_PAGE_SIZE))
+        return self.store.list_segments(caller.workspace_id, kb_id, doc_id, max(0, offset), page_size)
+
+    def set_segment_enabled(
+        self,
+        caller: AdminCaller,
+        kb_id: KnowledgeBaseId,
+        doc_id: DocumentId,
+        segment_id: SegmentId,
+        enabled: bool,
+    ) -> SegmentRecord:
+        return self.store.set_segment_enabled(caller.workspace_id, kb_id, doc_id, segment_id, enabled)
+
+
+def _unique(role_ids: Sequence[RoleId]) -> list[RoleId]:
+    return list(dict.fromkeys(role_ids))
+
+
+def _document_name(filename: str) -> str:
+    """The uploaded name without any path the browser sent, at most 255 characters."""
+    name = filename.replace("\\", "/").rsplit("/", 1)[-1].strip() or "untitled"
+    return name[:255]
