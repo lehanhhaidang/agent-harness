@@ -21,6 +21,11 @@ dependencies = [
     "pydantic-ai-slim[anthropic,openai]>=2.78.0",
     "ssrfguard[httpx]==0.4.1",
     "python-multipart>=0.0.34",
+    "pypdfium2>=5.15.2",
+    "python-docx>=1.2.0",
+    "openpyxl>=3.1.5",
+    "charset-normalizer>=3.5.3",
+    "beautifulsoup4>=4.13",
 ]
 
 [dependency-groups]
@@ -32,6 +37,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "testcontainers[postgres]>=4.15.0",
+    "types-openpyxl>=3.1.5.20261122",
 ]
 
 [tool.uv]
