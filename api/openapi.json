@@ -9,6 +9,13 @@
             "title": "App Code",
             "type": "string"
           },
+          "origin": {
+            "description": "The host page's origin, as the browser reported it to the widget.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Origin",
+            "type": "string"
+          },
           "session_id": {
             "maxLength": 128,
             "minLength": 1,
@@ -25,7 +32,8 @@
         "required": [
           "app_code",
           "site_key",
-          "session_id"
+          "session_id",
+          "origin"
         ],
         "title": "AnonymousSessionRequest",
         "type": "object"
@@ -265,6 +273,20 @@
         "title": "CallerResponse",
         "type": "object"
       },
+      "ChatErrorCode": {
+        "description": "Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).",
+        "enum": [
+          "invalid_request",
+          "forbidden",
+          "rate_limited",
+          "model_unavailable",
+          "model_quota_exceeded",
+          "not_configured",
+          "internal_error"
+        ],
+        "title": "ChatErrorCode",
+        "type": "string"
+      },
       "ChatRequest": {
         "properties": {
           "conversation_id": {
@@ -454,6 +476,32 @@
           "content"
         ],
         "title": "DraftBody",
+        "type": "object"
+      },
+      "EmbedSettingsResponse": {
+        "properties": {
+          "allowed_origins": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "anonymous_enabled": {
+            "title": "Anonymous Enabled",
+            "type": "boolean"
+          },
+          "host_sign_in": {
+            "title": "Host Sign In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "allowed_origins",
+          "anonymous_enabled",
+          "host_sign_in"
+        ],
+        "title": "EmbedSettingsResponse",
         "type": "object"
       },
       "FormFieldResponse": {
@@ -650,6 +698,59 @@
         ],
         "title": "MemberResponse",
         "type": "object"
+      },
+      "MessageEnd": {
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "message_end",
+            "default": "message_end",
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Usage"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "usage",
+          "latency_ms"
+        ],
+        "title": "MessageEnd",
+        "type": "object"
+      },
+      "MessageStatus": {
+        "description": "Lifecycle of one question and its answer (one chat run).\n\n`PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.",
+        "enum": [
+          "pending",
+          "running",
+          "succeeded",
+          "failed",
+          "stopped"
+        ],
+        "title": "MessageStatus",
+        "type": "string"
       },
       "ModelChoiceBody": {
         "properties": {
@@ -912,6 +1013,126 @@
         "title": "RollbackBody",
         "type": "object"
       },
+      "RunError": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ChatErrorCode"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "code",
+          "status",
+          "message"
+        ],
+        "title": "RunError",
+        "type": "object"
+      },
+      "RunStarted": {
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "run_started",
+            "default": "run_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at"
+        ],
+        "title": "RunStarted",
+        "type": "object"
+      },
+      "RunStateResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the run failed; same codes as `error` events.",
+            "title": "Error Code"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MessageStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "status",
+          "answer",
+          "error_code"
+        ],
+        "title": "RunStateResponse",
+        "type": "object"
+      },
       "SetupRequest": {
         "properties": {
           "email": {
@@ -1010,6 +1231,132 @@
           "password"
         ],
         "title": "SignInRequest",
+        "type": "object"
+      },
+      "Stopped": {
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "stopped",
+            "default": "stopped",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at"
+        ],
+        "title": "Stopped",
+        "type": "object"
+      },
+      "StreamedEvent": {
+        "description": "The `data` of each stored event in the stream. `ping` frames carry `{}` and are not part of it.",
+        "discriminator": {
+          "mapping": {
+            "error": "#/components/schemas/RunError",
+            "message_end": "#/components/schemas/MessageEnd",
+            "run_started": "#/components/schemas/RunStarted",
+            "stopped": "#/components/schemas/Stopped",
+            "text_delta": "#/components/schemas/TextDelta"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RunStarted"
+          },
+          {
+            "$ref": "#/components/schemas/TextDelta"
+          },
+          {
+            "$ref": "#/components/schemas/MessageEnd"
+          },
+          {
+            "$ref": "#/components/schemas/RunError"
+          },
+          {
+            "$ref": "#/components/schemas/Stopped"
+          }
+        ],
+        "title": "StreamedEvent"
+      },
+      "TextDelta": {
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "text_delta",
+            "default": "text_delta",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "text"
+        ],
+        "title": "TextDelta",
+        "type": "object"
+      },
+      "Usage": {
+        "properties": {
+          "cache_read_tokens": {
+            "default": 0,
+            "title": "Cache Read Tokens",
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "default": 0,
+            "title": "Cache Write Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "default": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "default": 0,
+            "title": "Output Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "Usage",
         "type": "object"
       },
       "ValidationError": {
@@ -2226,6 +2573,51 @@
         ]
       }
     },
+    "/widget/api/apps/{app_code}": {
+      "get": {
+        "description": "Public: which host pages may embed the app and which sign-in paths it offers.",
+        "operationId": "get_embed_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "App Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbedSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Embed Settings",
+        "tags": [
+          "widget"
+        ]
+      }
+    },
     "/widget/api/chat": {
       "post": {
         "description": "Ask a question; the response is the run's event stream.",
@@ -2242,7 +2634,15 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamedEvent",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The run's events (docs/CHAT_STREAMING.md)."
           },
           "422": {
             "content": {
@@ -2292,6 +2692,55 @@
         ]
       }
     },
+    "/widget/api/runs/{run_id}": {
+      "get": {
+        "description": "The run's stored state: the final answer once it has finished, also after its stream expired.",
+        "operationId": "get_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Run",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/widget/api/runs/{run_id}/events": {
       "get": {
         "description": "Reconnect to a run's events after `Last-Event-ID` (or from the start).",
@@ -2327,7 +2776,15 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamedEvent",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The run's events (docs/CHAT_STREAMING.md)."
           },
           "422": {
             "content": {

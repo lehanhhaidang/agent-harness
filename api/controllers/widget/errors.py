@@ -15,6 +15,7 @@ from services.widget.contracts import (
     InvalidHostTokenError,
     InvalidWidgetTokenError,
     NoAllowedRoleError,
+    OriginNotAllowedError,
     UnknownAppError,
     WidgetError,
 )
@@ -23,6 +24,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     UnknownAppError: (status.HTTP_404_NOT_FOUND, "unknown_app"),
     AnonymousAccessDeniedError: (status.HTTP_403_FORBIDDEN, "anonymous_access_denied"),
     HostAuthNotConfiguredError: (status.HTTP_403_FORBIDDEN, "host_auth_not_configured"),
+    OriginNotAllowedError: (status.HTTP_403_FORBIDDEN, "origin_not_allowed"),
     InvalidHostTokenError: (status.HTTP_401_UNAUTHORIZED, "invalid_host_token"),
     NoAllowedRoleError: (status.HTTP_403_FORBIDDEN, "no_allowed_role"),
     InvalidWidgetTokenError: (status.HTTP_401_UNAUTHORIZED, "invalid_widget_token"),

@@ -12,6 +12,8 @@ from services.chat.contracts import RunId
 from services.chat.service import ChatRunService
 from tests.fakes.chat import scripted_model
 
+HOST_ORIGIN = "https://host.example"
+
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 
 
@@ -47,14 +49,25 @@ def ready_app(client: TestClient, *, publish: bool = True) -> dict:
     client.put(f"{prompt}/draft", json={"content": "You are a helpful assistant."}, headers=csrf)
     if publish:
         client.post(f"{prompt}/publish", headers=csrf)
-    settings = {"name": "Support", "model": body["model"], "anonymous_enabled": True, "anonymous_role": "guest"}
+    settings = {
+        "name": "Support",
+        "model": body["model"],
+        "anonymous_enabled": True,
+        "anonymous_role": "guest",
+        "allowed_origins": [HOST_ORIGIN],
+    }
     app = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf).json()
     client.cookies.clear()
     return app
 
 
 def widget_token(client: TestClient, app: dict) -> dict[str, str]:
-    request = {"app_code": app["app_code"], "site_key": app["site_key"], "session_id": "browser-1"}
+    request = {
+        "app_code": app["app_code"],
+        "site_key": app["site_key"],
+        "session_id": "browser-1",
+        "origin": HOST_ORIGIN,
+    }
     token = client.post("/widget/api/session/anonymous", json=request).json()["token"]
     return {"Authorization": f"Bearer {token}"}
 
@@ -89,6 +102,9 @@ def test_chat_streams_the_answer_and_records_usage(client: TestClient) -> None:
     resumed = sse(client.get(f"/widget/api/runs/{run_id}/events", headers=auth | {"Last-Event-ID": after_start}).text)
     assert [event for _, event, _ in resumed] == ["ping", *events[2:]]
 
+    state = client.get(f"/widget/api/runs/{run_id}", headers=auth).json()
+    assert (state["status"], state["answer"], state["error_code"]) == ("succeeded", "Hello from the bot", None)
+
 
 def test_follow_up_in_the_same_conversation(client: TestClient) -> None:
     app = ready_app(client)
@@ -120,11 +136,17 @@ def test_runs_of_other_visitors_are_not_readable(client: TestClient) -> None:
     use_scripted_model(client, ["Hi"])
     owner = widget_token(client, app)
     run_id = sse(client.post("/widget/api/chat", json={"query": "Hi"}, headers=owner).text)[1][2]["run_id"]
-    request = {"app_code": app["app_code"], "site_key": app["site_key"], "session_id": "browser-2"}
+    request = {
+        "app_code": app["app_code"],
+        "site_key": app["site_key"],
+        "session_id": "browser-2",
+        "origin": HOST_ORIGIN,
+    }
     stranger = {"Authorization": f"Bearer {client.post('/widget/api/session/anonymous', json=request).json()['token']}"}
 
     assert client.get(f"/widget/api/runs/{run_id}/events", headers=stranger).json()["code"] == "run_not_found"
     assert client.post(f"/widget/api/runs/{run_id}/stop", headers=stranger).status_code == 404
+    assert client.get(f"/widget/api/runs/{run_id}", headers=stranger).status_code == 404
     assert UUID(run_id)
 
 

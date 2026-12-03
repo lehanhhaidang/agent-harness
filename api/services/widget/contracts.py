@@ -24,6 +24,8 @@ class PublicApp:
     jwt_audience: str | None
     jwks_url: str | None
     roles_claim: str
+    allowed_origins: tuple[str, ...] = ()
+    """Host page origins that may embed the widget (`scheme://host[:port]`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,15 @@ class HostClaims:
     """Values of the app's roles claim, in the host's order; unknown roles included."""
     attributes: Mapping[str, str]
     """Other string claims exposed to prompt templates (`name`, `email`)."""
+
+
+@dataclass(frozen=True, slots=True)
+class EmbedSettings:
+    """Public facts the widget needs before admission. None of them is secret."""
+
+    allowed_origins: tuple[str, ...]
+    anonymous_enabled: bool
+    host_sign_in: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +70,10 @@ class UnknownAppError(WidgetError):
 
 class AnonymousAccessDeniedError(WidgetError):
     message = "This chat requires signing in on the host site."
+
+
+class OriginNotAllowedError(WidgetError):
+    message = "This chat cannot be used on this site."
 
 
 class InvalidHostTokenError(WidgetError):
