@@ -46,6 +46,8 @@ class StoredFile:
     extension: str
     size_bytes: int
     """Stored so usage per workspace is a sum."""
+    content_hash: str
+    """SHA-256 of the bytes, hex."""
 
 
 # ---------- errors ----------
@@ -89,6 +91,10 @@ class StoredFileMissingError(FilesError):
     message = "The stored file no longer exists."
 
 
+class InvalidUploadLimitsError(FilesError):
+    message = "The upload limits are invalid."
+
+
 # ---------- ports ----------
 
 
@@ -118,7 +124,11 @@ class FileStore(Protocol):
         ...
 
 
-class UploadLimitsSource(Protocol):
-    def for_workspace(self, workspace_id: WorkspaceId) -> UploadLimits:
-        """The workspace's limits, already clipped to the operator's ceiling."""
+class UploadLimitsStore(Protocol):
+    def get(self, workspace_id: WorkspaceId) -> UploadLimits | None:
+        """The limits the workspace saved, as saved. None: it never saved any."""
+        ...
+
+    def save(self, workspace_id: WorkspaceId, limits: UploadLimits) -> None:
+        """Insert or replace (one row per workspace)."""
         ...

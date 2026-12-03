@@ -227,6 +227,20 @@
         "title": "AppSettingsBody",
         "type": "object"
       },
+      "Body_upload_document": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_document",
+        "type": "object"
+      },
       "CallerResponse": {
         "properties": {
           "app_id": {
@@ -464,6 +478,100 @@
         "title": "DailyUsageResponse",
         "type": "object"
       },
+      "DocumentResponse": {
+        "properties": {
+          "char_count": {
+            "title": "Char Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "extension": {
+            "title": "Extension",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "knowledge_base_id": {
+            "format": "uuid",
+            "title": "Knowledge Base Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Role Ids",
+            "type": "array"
+          },
+          "segment_count": {
+            "title": "Segment Count",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          }
+        },
+        "required": [
+          "id",
+          "knowledge_base_id",
+          "name",
+          "extension",
+          "size_bytes",
+          "status",
+          "error",
+          "enabled",
+          "char_count",
+          "segment_count",
+          "role_ids",
+          "created_at"
+        ],
+        "title": "DocumentResponse",
+        "type": "object"
+      },
+      "DocumentStatus": {
+        "description": "Ingestion progress. `QUEUED` also means \"needs indexing again\" (for example after an embedding change).",
+        "enum": [
+          "queued",
+          "parsing",
+          "chunking",
+          "embedding",
+          "ready",
+          "error"
+        ],
+        "title": "DocumentStatus",
+        "type": "string"
+      },
       "DraftBody": {
         "properties": {
           "content": {
@@ -502,6 +610,49 @@
           "host_sign_in"
         ],
         "title": "EmbedSettingsResponse",
+        "type": "object"
+      },
+      "EmbeddingBody": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "title": "EmbeddingBody",
+        "type": "object"
+      },
+      "EnabledBody": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "EnabledBody",
         "type": "object"
       },
       "FormFieldResponse": {
@@ -576,6 +727,28 @@
         "title": "FormFieldResponse",
         "type": "object"
       },
+      "GeneralChunkingBody": {
+        "properties": {
+          "max_chars": {
+            "default": 500,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "mode": {
+            "const": "general",
+            "default": "general",
+            "title": "Mode",
+            "type": "string"
+          },
+          "overlap_chars": {
+            "default": 50,
+            "title": "Overlap Chars",
+            "type": "integer"
+          }
+        },
+        "title": "GeneralChunkingBody",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -632,6 +805,152 @@
           "host_token"
         ],
         "title": "HostSessionRequest",
+        "type": "object"
+      },
+      "KnowledgeBaseBody": {
+        "properties": {
+          "chunking": {
+            "discriminator": {
+              "mapping": {
+                "general": "#/components/schemas/GeneralChunkingBody",
+                "parent_child": "#/components/schemas/ParentChildChunkingBody"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeneralChunkingBody"
+              },
+              {
+                "$ref": "#/components/schemas/ParentChildChunkingBody"
+              }
+            ],
+            "title": "Chunking"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "embedding": {
+            "$ref": "#/components/schemas/EmbeddingBody"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reader": {
+            "$ref": "#/components/schemas/ReaderKind",
+            "default": "builtin"
+          },
+          "reader_fallback": {
+            "default": false,
+            "title": "Reader Fallback",
+            "type": "boolean"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/RetrievalBody"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "KnowledgeBaseBody",
+        "type": "object"
+      },
+      "KnowledgeBaseResponse": {
+        "properties": {
+          "chunking": {
+            "discriminator": {
+              "mapping": {
+                "general": "#/components/schemas/GeneralChunkingBody",
+                "parent_child": "#/components/schemas/ParentChildChunkingBody"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeneralChunkingBody"
+              },
+              {
+                "$ref": "#/components/schemas/ParentChildChunkingBody"
+              }
+            ],
+            "title": "Chunking"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "document_count": {
+            "title": "Document Count",
+            "type": "integer"
+          },
+          "embedding": {
+            "$ref": "#/components/schemas/EmbeddingBody"
+          },
+          "embedding_dimension": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Dimension"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reader": {
+            "$ref": "#/components/schemas/ReaderKind",
+            "default": "builtin"
+          },
+          "reader_fallback": {
+            "default": false,
+            "title": "Reader Fallback",
+            "type": "boolean"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/RetrievalBody"
+          },
+          "role_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Role Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "embedding_dimension",
+          "role_ids",
+          "document_count",
+          "created_at"
+        ],
+        "title": "KnowledgeBaseResponse",
         "type": "object"
       },
       "MeResponse": {
@@ -828,6 +1147,40 @@
         "title": "NewRoleBody",
         "type": "object"
       },
+      "ParentChildChunkingBody": {
+        "properties": {
+          "child_max_chars": {
+            "default": 512,
+            "title": "Child Max Chars",
+            "type": "integer"
+          },
+          "mode": {
+            "const": "parent_child",
+            "default": "parent_child",
+            "title": "Mode",
+            "type": "string"
+          },
+          "parent_max_chars": {
+            "default": 1024,
+            "title": "Parent Max Chars",
+            "type": "integer"
+          },
+          "parent_mode": {
+            "$ref": "#/components/schemas/ParentMode",
+            "default": "paragraph"
+          }
+        },
+        "title": "ParentChildChunkingBody",
+        "type": "object"
+      },
+      "ParentMode": {
+        "enum": [
+          "paragraph",
+          "full_document"
+        ],
+        "title": "ParentMode",
+        "type": "string"
+      },
       "PromptStateResponse": {
         "properties": {
           "draft": {
@@ -958,6 +1311,91 @@
         "title": "ProviderResponse",
         "type": "object"
       },
+      "ReaderKind": {
+        "description": "Which reader extracts text: built in, or an optional container the operator runs.",
+        "enum": [
+          "builtin",
+          "docling",
+          "unstructured"
+        ],
+        "title": "ReaderKind",
+        "type": "string"
+      },
+      "RetrievalBody": {
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/RetrievalMethod",
+            "default": "hybrid"
+          },
+          "rerank_enabled": {
+            "default": false,
+            "title": "Rerank Enabled",
+            "type": "boolean"
+          },
+          "score_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Threshold"
+          },
+          "top_k": {
+            "default": 4,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "vector_weight": {
+            "default": 0.7,
+            "title": "Vector Weight",
+            "type": "number"
+          }
+        },
+        "title": "RetrievalBody",
+        "type": "object"
+      },
+      "RetrievalMethod": {
+        "enum": [
+          "vector",
+          "full_text",
+          "hybrid"
+        ],
+        "title": "RetrievalMethod",
+        "type": "string"
+      },
+      "RoleOptionResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "app_name",
+          "name"
+        ],
+        "title": "RoleOptionResponse",
+        "type": "object"
+      },
       "RoleResponse": {
         "properties": {
           "app_id": {
@@ -997,6 +1435,24 @@
           "published_version"
         ],
         "title": "RoleResponse",
+        "type": "object"
+      },
+      "RolesBody": {
+        "properties": {
+          "role_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Role Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "role_ids"
+        ],
+        "title": "RolesBody",
         "type": "object"
       },
       "RollbackBody": {
@@ -1131,6 +1587,80 @@
           "error_code"
         ],
         "title": "RunStateResponse",
+        "type": "object"
+      },
+      "SegmentPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SegmentPageResponse",
+        "type": "object"
+      },
+      "SegmentResponse": {
+        "properties": {
+          "char_count": {
+            "title": "Char Count",
+            "type": "integer"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "document_id",
+          "parent_id",
+          "position",
+          "content",
+          "char_count",
+          "enabled"
+        ],
+        "title": "SegmentResponse",
         "type": "object"
       },
       "SetupRequest": {
@@ -1331,6 +1861,64 @@
           "text"
         ],
         "title": "TextDelta",
+        "type": "object"
+      },
+      "UploadLimitsBody": {
+        "properties": {
+          "allowed_extensions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Allowed Extensions",
+            "type": "array"
+          },
+          "max_file_mb": {
+            "minimum": 1.0,
+            "title": "Max File Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_file_mb",
+          "allowed_extensions"
+        ],
+        "title": "UploadLimitsBody",
+        "type": "object"
+      },
+      "UploadLimitsResponse": {
+        "properties": {
+          "allowed_extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Extensions",
+            "type": "array"
+          },
+          "ceiling_mb": {
+            "title": "Ceiling Mb",
+            "type": "integer"
+          },
+          "max_file_mb": {
+            "title": "Max File Mb",
+            "type": "integer"
+          },
+          "supported_extensions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Extensions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "max_file_mb",
+          "allowed_extensions",
+          "ceiling_mb",
+          "supported_extensions"
+        ],
+        "title": "UploadLimitsResponse",
         "type": "object"
       },
       "Usage": {
@@ -2091,6 +2679,752 @@
         ]
       }
     },
+    "/console/api/knowledge-bases": {
+      "get": {
+        "operationId": "list_knowledge_bases",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                  },
+                  "title": "Response List Knowledge Bases",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Knowledge Bases",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "post": {
+        "description": "New knowledge bases grant no roles; nobody can read them until roles are set.",
+        "operationId": "create_knowledge_base",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeBaseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Knowledge Base",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/role-options": {
+      "get": {
+        "description": "Every app role in the workspace, to choose who may read a knowledge base.",
+        "operationId": "list_knowledge_role_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleOptionResponse"
+                  },
+                  "title": "Response List Knowledge Role Options",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Knowledge Role Options",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}": {
+      "delete": {
+        "operationId": "delete_knowledge_base",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Knowledge Base",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "get": {
+        "operationId": "get_knowledge_base",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge Base",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "put": {
+        "description": "Changing the embedding provider or model puts every document back in the indexing queue.",
+        "operationId": "update_knowledge_base",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeBaseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Knowledge Base",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents": {
+      "get": {
+        "operationId": "list_documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponse"
+                  },
+                  "title": "Response List Documents",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "post": {
+        "description": "Upload one file. It is checked against the workspace's upload limits and queued for indexing.",
+        "operationId": "upload_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Document",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}": {
+      "delete": {
+        "operationId": "delete_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Document",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "get": {
+        "operationId": "get_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Document",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/enabled": {
+      "put": {
+        "operationId": "set_document_enabled",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Document Enabled",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/roles": {
+      "put": {
+        "description": "Limit the document to some of its knowledge base's roles. An empty list means it inherits them.",
+        "operationId": "set_document_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Document Roles",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments": {
+      "get": {
+        "operationId": "list_segments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Segments",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments/{segment_id}/enabled": {
+      "put": {
+        "operationId": "set_segment_enabled",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "segment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Segment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnabledBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Segment Enabled",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/roles": {
+      "put": {
+        "description": "Replace the roles that may read the knowledge base. Refused while documents are limited to a removed role.",
+        "operationId": "set_knowledge_base_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Knowledge Base Roles",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/console/api/login": {
       "post": {
         "operationId": "sign_in",
@@ -2549,6 +3883,67 @@
         "summary": "Run Setup",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/console/api/workspace/upload-limits": {
+      "get": {
+        "operationId": "get_upload_limits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadLimitsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Upload Limits",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "put": {
+        "description": "The size cannot exceed the operator's ceiling; types must be ones the built-in reader supports.",
+        "operationId": "set_upload_limits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadLimitsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadLimitsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Upload Limits",
+        "tags": [
+          "knowledge"
         ]
       }
     },

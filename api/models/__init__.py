@@ -9,6 +9,15 @@ from models.apps import App, AppRole, PromptVersion
 from models.base import TypeBase
 from models.chat import Conversation, Message
 from models.end_users import EndUser
+from models.knowledge import (
+    Document,
+    DocumentRole,
+    KnowledgeBase,
+    KnowledgeBaseRole,
+    Segment,
+    UploadedFile,
+    WorkspaceUploadLimits,
+)
 from models.providers import ProviderCredential
 
 __all__ = [
@@ -16,12 +25,19 @@ __all__ = [
     "App",
     "AppRole",
     "Conversation",
+    "Document",
+    "DocumentRole",
     "EndUser",
+    "KnowledgeBase",
+    "KnowledgeBaseRole",
     "Message",
     "PromptVersion",
     "ProviderCredential",
+    "Segment",
     "SetupState",
     "TypeBase",
+    "UploadedFile",
     "Workspace",
     "WorkspaceMember",
+    "WorkspaceUploadLimits",
 ]

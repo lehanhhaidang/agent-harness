@@ -1,0 +1,135 @@
+"""Uploaded files, knowledge bases, their documents and segments, and who may read them.
+
+Read access is stored as ID join tables (`knowledge_base_roles`, `document_roles`) pointing
+at `app_roles`. Deleting a role removes its grants. A document with no rows in
+`document_roles` inherits its knowledge base's roles; a document with rows is limited to
+them, and they must be a subset of the knowledge base's roles.
+"""
+
+from uuid import UUID
+
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from enums.knowledge import ChunkMode, DocumentStatus, ReaderKind
+from models.base import IdMixin, TimestampMixin, TypeBase
+from models.types import EnumText, JSONColumn, LongText, StringUUID
+
+NAME_LENGTH = 255
+KEY_LENGTH = 512
+EXTENSION_LENGTH = 16
+HASH_LENGTH = 64
+PROVIDER_LENGTH = 64
+MODEL_LENGTH = 200
+
+
+class UploadedFile(IdMixin, TimestampMixin, TypeBase):
+    """A stored upload. `storage_key` names the bytes in the file store; `name` is what the user uploaded."""
+
+    __tablename__ = "files"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    storage_key: Mapped[str] = mapped_column(String(KEY_LENGTH), unique=True)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    extension: Mapped[str] = mapped_column(String(EXTENSION_LENGTH))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    content_hash: Mapped[str] = mapped_column(String(HASH_LENGTH))
+    """SHA-256 of the bytes, hex."""
+    created_by: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
+
+
+class KnowledgeBase(IdMixin, TimestampMixin, TypeBase):
+    """`embedding_dimension` is None until the first document is embedded; it is reset when the model changes."""
+
+    __tablename__ = "knowledge_bases"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    description: Mapped[str] = mapped_column(LongText, default="")
+    chunk_mode: Mapped[ChunkMode] = mapped_column(EnumText(ChunkMode), default=ChunkMode.GENERAL)
+    chunk_settings: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict)
+    embedding_provider: Mapped[str | None] = mapped_column(String(PROVIDER_LENGTH), default=None)
+    embedding_model: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
+    embedding_dimension: Mapped[int | None] = mapped_column(Integer, default=None)
+    reader: Mapped[ReaderKind] = mapped_column(EnumText(ReaderKind), default=ReaderKind.BUILTIN)
+    reader_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieval_settings: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict)
+
+
+class Document(IdMixin, TimestampMixin, TypeBase):
+    __tablename__ = "documents"
+    __table_args__ = (Index("ix_documents_workspace_kb_position", "workspace_id", "knowledge_base_id", "position"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"))
+    file_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("files.id", ondelete="RESTRICT"), index=True)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    position: Mapped[int] = mapped_column(Integer)
+    status: Mapped[DocumentStatus] = mapped_column(EnumText(DocumentStatus), default=DocumentStatus.QUEUED)
+    error: Mapped[str | None] = mapped_column(LongText, default=None)
+    content_hash: Mapped[str] = mapped_column(String(HASH_LENGTH), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    char_count: Mapped[int] = mapped_column(Integer, default=0)
+    segment_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_by: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
+
+
+class Segment(IdMixin, TimestampMixin, TypeBase):
+    """A chunk. In parent-child mode, children point at their parent with `parent_id`."""
+
+    __tablename__ = "segments"
+    __table_args__ = (Index("ix_segments_workspace_document_position", "workspace_id", "document_id", "position"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("documents.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer)
+    content: Mapped[str] = mapped_column(LongText)
+    content_hash: Mapped[str] = mapped_column(String(HASH_LENGTH))
+    char_count: Mapped[int] = mapped_column(Integer)
+    parent_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("segments.id", ondelete="CASCADE"), default=None, index=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class KnowledgeBaseRole(IdMixin, TimestampMixin, TypeBase):
+    """Role `role_id` may read knowledge base `knowledge_base_id`."""
+
+    __tablename__ = "knowledge_base_roles"
+    __table_args__ = (UniqueConstraint("knowledge_base_id", "role_id"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"))
+    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
+
+
+class DocumentRole(IdMixin, TimestampMixin, TypeBase):
+    """Role `role_id` may read document `document_id`; only consulted when the document has any rows here."""
+
+    __tablename__ = "document_roles"
+    __table_args__ = (UniqueConstraint("document_id", "role_id"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("documents.id", ondelete="CASCADE"))
+    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
+
+
+class WorkspaceUploadLimits(IdMixin, TimestampMixin, TypeBase):
+    """A workspace's own upload limits. Absent: suggested defaults. Always clipped to the operator ceiling."""
+
+    __tablename__ = "workspace_upload_limits"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), unique=True)
+    max_file_bytes: Mapped[int] = mapped_column(BigInteger)
+    allowed_extensions: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)

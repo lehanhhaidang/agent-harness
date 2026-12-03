@@ -1,0 +1,156 @@
+"""Knowledge bases, document uploads, read access, and upload limits through the Admin API."""
+
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import create_app
+from configs import HarnessSettings
+
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+PDF = b"%PDF-1.7\nhello"
+
+
+@pytest.fixture
+def files_root(tmp_path: Path) -> Path:
+    return tmp_path / "files"
+
+
+@pytest.fixture
+def client(integration_settings: HarnessSettings, files_root: Path) -> Iterator[TestClient]:
+    settings = integration_settings.model_copy(
+        update={"STORAGE_FILES_ROOT": str(files_root), "UPLOAD_MAX_FILE_SIZE_MB": 20}
+    )
+    with TestClient(create_app(settings)) as test_client:
+        yield test_client
+
+
+def signed_in(client: TestClient) -> dict[str, str]:
+    client.post("/console/api/setup", json=OWNER)
+    client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
+    return {"X-CSRF-Token": client.cookies["csrf_token"]}
+
+
+def role_ids(client: TestClient, csrf: dict[str, str], *names: str) -> list[str]:
+    app = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf).json()
+    for name in names:
+        client.post(f"/console/api/apps/{app['id']}/roles", json={"name": name}, headers=csrf)
+    options = client.get("/console/api/knowledge-bases/role-options").json()
+    return [next(o["id"] for o in options if o["name"] == name) for name in names]
+
+
+def create_kb(client: TestClient, csrf: dict[str, str], name: str = "HR") -> dict:
+    response = client.post("/console/api/knowledge-bases", json={"name": name}, headers=csrf)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def upload(client: TestClient, csrf: dict[str, str], kb_id: str, name: str = "policy.pdf", data: bytes = PDF):
+    return client.post(f"/console/api/knowledge-bases/{kb_id}/documents", files={"file": (name, data)}, headers=csrf)
+
+
+def test_create_update_and_list(client: TestClient) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+
+    assert kb["chunking"] == {"mode": "general", "max_chars": 500, "overlap_chars": 50}
+    assert kb["retrieval"]["top_k"] == 4
+    assert (kb["role_ids"], kb["document_count"]) == ([], 0)
+
+    body = {**kb, "name": "HR policies", "chunking": {"mode": "general", "max_chars": 800, "overlap_chars": 80}}
+    updated = client.put(f"/console/api/knowledge-bases/{kb['id']}", json=body, headers=csrf).json()
+    assert (updated["name"], updated["chunking"]["max_chars"]) == ("HR policies", 800)
+
+    switched = {**body, "chunking": {"mode": "parent_child"}}
+    refused = client.put(f"/console/api/knowledge-bases/{kb['id']}", json=switched, headers=csrf)
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_knowledge_settings")
+
+    duplicate = client.post("/console/api/knowledge-bases", json={"name": "HR policies"}, headers=csrf)
+    assert (duplicate.status_code, duplicate.json()["code"]) == (409, "knowledge_base_name_taken")
+    assert [k["name"] for k in client.get("/console/api/knowledge-bases").json()] == ["HR policies"]
+
+
+def test_upload_list_disable_and_delete_documents(client: TestClient, files_root: Path) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+
+    response = upload(client, csrf, kb["id"], "C:\\Users\\me\\Báo cáo.pdf")
+    assert response.status_code == 201, response.text
+    doc = response.json()
+    assert (doc["name"], doc["extension"], doc["status"], doc["role_ids"]) == ("Báo cáo.pdf", "pdf", "queued", [])
+    assert len(list(files_root.rglob("*.pdf"))) == 1
+
+    base = f"/console/api/knowledge-bases/{kb['id']}/documents/{doc['id']}"
+    assert client.put(f"{base}/enabled", json={"enabled": False}, headers=csrf).json()["enabled"] is False
+    assert client.get(f"{base}/segments").json() == {"items": [], "total": 0}
+
+    assert client.delete(base, headers=csrf).status_code == 204
+    assert client.get(base).json()["code"] == "document_not_found"
+    assert list(files_root.rglob("*.pdf")) == []
+
+
+def test_uploads_are_checked(client: TestClient, files_root: Path) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+
+    renamed = upload(client, csrf, kb["id"], "evil.pdf", b"MZ\x90\x00")
+    assert (renamed.status_code, renamed.json()["code"]) == (415, "file_content_mismatch")
+    unlisted = upload(client, csrf, kb["id"], "tool.exe", b"MZ")
+    assert (unlisted.status_code, unlisted.json()["code"]) == (415, "file_type_not_allowed")
+    empty = upload(client, csrf, kb["id"], "empty.txt", b"")
+    assert (empty.status_code, empty.json()["code"]) == (422, "empty_file")
+    too_big = upload(client, csrf, kb["id"], "big.txt", b"x" * (15 * 1024 * 1024 + 1))
+    assert (too_big.status_code, too_big.json()["code"]) == (413, "file_too_large")
+    missing = upload(client, csrf, "00000000-0000-7000-8000-000000000000")
+    assert missing.json()["code"] == "knowledge_base_not_found"
+    assert not files_root.exists() or not any(files_root.rglob("*.*"))
+
+
+def test_read_access_by_role(client: TestClient) -> None:
+    csrf = signed_in(client)
+    staff, manager = role_ids(client, csrf, "staff", "manager")
+    kb = create_kb(client, csrf)
+    doc = upload(client, csrf, kb["id"], "salaries.pdf").json()
+    kb_roles = f"/console/api/knowledge-bases/{kb['id']}/roles"
+    doc_roles = f"/console/api/knowledge-bases/{kb['id']}/documents/{doc['id']}/roles"
+
+    outside = client.put(doc_roles, json={"role_ids": [manager]}, headers=csrf)
+    assert (outside.status_code, outside.json()["code"]) == (422, "roles_outside_knowledge_base")
+
+    assert client.put(kb_roles, json={"role_ids": [staff, manager]}, headers=csrf).status_code == 200
+    assert client.put(doc_roles, json={"role_ids": [manager]}, headers=csrf).json()["role_ids"] == [manager]
+
+    narrowed = client.put(kb_roles, json={"role_ids": [staff]}, headers=csrf)
+    assert (narrowed.status_code, narrowed.json()["code"]) == (409, "knowledge_base_roles_in_use")
+    assert "salaries.pdf" in narrowed.json()["message"]
+
+    unknown = client.put(kb_roles, json={"role_ids": ["00000000-0000-7000-8000-000000000000"]}, headers=csrf)
+    assert (unknown.status_code, unknown.json()["code"]) == (422, "unknown_roles")
+
+
+def test_workspace_upload_limits(client: TestClient) -> None:
+    csrf = signed_in(client)
+    defaults = client.get("/console/api/workspace/upload-limits").json()
+    assert (defaults["max_file_mb"], defaults["ceiling_mb"]) == (15, 20)
+    assert defaults["allowed_extensions"] == defaults["supported_extensions"]
+
+    saved = client.put(
+        "/console/api/workspace/upload-limits", json={"max_file_mb": 1, "allowed_extensions": ["pdf"]}, headers=csrf
+    ).json()
+    assert (saved["max_file_mb"], saved["allowed_extensions"]) == (1, ["pdf"])
+
+    over = client.put(
+        "/console/api/workspace/upload-limits", json={"max_file_mb": 21, "allowed_extensions": ["pdf"]}, headers=csrf
+    )
+    assert (over.status_code, over.json()["code"]) == (422, "invalid_upload_limits")
+
+    kb = create_kb(client, csrf)
+    text_refused = upload(client, csrf, kb["id"], "notes.txt", b"hello")
+    assert text_refused.json()["code"] == "file_type_not_allowed"
+
+
+def test_knowledge_endpoints_need_a_session(client: TestClient) -> None:
+    assert client.get("/console/api/knowledge-bases").status_code == 401
+    assert client.get("/console/api/workspace/upload-limits").status_code == 401

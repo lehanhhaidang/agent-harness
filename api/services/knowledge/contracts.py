@@ -1,0 +1,281 @@
+"""Records, ports, and errors of the knowledge slice.
+
+Who may read what: a knowledge base lists the app roles that may read it; a document
+may narrow that to a subset, and without its own list it inherits the knowledge base's.
+Roles are `app_roles` IDs, never names.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Literal, NewType, Protocol
+from uuid import UUID
+
+from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
+from libs.caller import AccountId, AppId, WorkspaceId
+from services.apps.contracts import RoleId
+from services.files.contracts import FileKey, StoredFile
+
+KnowledgeBaseId = NewType("KnowledgeBaseId", UUID)
+DocumentId = NewType("DocumentId", UUID)
+SegmentId = NewType("SegmentId", UUID)
+
+# ---------- settings ----------
+
+
+@dataclass(frozen=True, slots=True)
+class GeneralChunking:
+    mode: Literal[ChunkMode.GENERAL] = ChunkMode.GENERAL
+    max_chars: int = 500
+    overlap_chars: int = 50
+
+
+@dataclass(frozen=True, slots=True)
+class ParentChildChunking:
+    mode: Literal[ChunkMode.PARENT_CHILD] = ChunkMode.PARENT_CHILD
+    parent_mode: ParentMode = ParentMode.PARAGRAPH
+    parent_max_chars: int = 1024
+    """Ignored when `parent_mode` is `FULL_DOCUMENT`."""
+    child_max_chars: int = 512
+
+
+ChunkSettings = GeneralChunking | ParentChildChunking
+
+
+@dataclass(frozen=True, slots=True)
+class EmbeddingChoice:
+    """Both None: not chosen yet; documents cannot be indexed until it is."""
+
+    provider: str | None = None
+    model: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RetrievalSettings:
+    method: RetrievalMethod = RetrievalMethod.HYBRID
+    vector_weight: float = 0.7
+    """Hybrid only; the keyword weight is `1 - vector_weight`."""
+    top_k: int = 4
+    score_threshold: float | None = None
+    """None: no threshold."""
+    rerank_enabled: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeBaseSettings:
+    """Validated and normalized by the service."""
+
+    name: str
+    description: str = ""
+    chunking: ChunkSettings = field(default_factory=GeneralChunking)
+    embedding: EmbeddingChoice = field(default_factory=EmbeddingChoice)
+    reader: ReaderKind = ReaderKind.BUILTIN
+    reader_fallback: bool = False
+    """When the chosen reader fails, try the built-in one instead of reporting an error."""
+    retrieval: RetrievalSettings = field(default_factory=RetrievalSettings)
+
+
+# ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeBaseRecord:
+    id: KnowledgeBaseId
+    settings: KnowledgeBaseSettings
+    embedding_dimension: int | None
+    """None until the first document is embedded with the current model."""
+    role_ids: tuple[RoleId, ...]
+    """Roles that may read it. Empty: nobody."""
+    document_count: int
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentRecord:
+    id: DocumentId
+    knowledge_base_id: KnowledgeBaseId
+    name: str
+    extension: str
+    size_bytes: int
+    status: DocumentStatus
+    error: str | None
+    enabled: bool
+    char_count: int
+    segment_count: int
+    role_ids: tuple[RoleId, ...]
+    """The document's own roles. Empty: it inherits the knowledge base's roles."""
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentRecord:
+    id: SegmentId
+    document_id: DocumentId
+    parent_id: SegmentId | None
+    """Set on child chunks in parent-child mode."""
+    position: int
+    content: str
+    char_count: int
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentPage:
+    items: list[SegmentRecord]
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class RoleOption:
+    """An app role an admin can grant read access to."""
+
+    id: RoleId
+    app_id: AppId
+    app_name: str
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class NewDocument:
+    """What the store records for an upload whose bytes are already stored."""
+
+    file: StoredFile
+    name: str
+    created_by: AccountId
+
+
+@dataclass(frozen=True, slots=True)
+class RemovedFiles:
+    """Storage keys whose rows were deleted; the caller removes the bytes after the commit."""
+
+    keys: tuple[FileKey, ...]
+
+
+# ---------- errors ----------
+
+
+class KnowledgeError(Exception):
+    """Base error of the knowledge slice. `message` is safe to show to the admin."""
+
+    message = "The request could not be completed."
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or self.message)
+        if message:
+            self.message = message
+
+
+class KnowledgeBaseNotFoundError(KnowledgeError):
+    message = "The knowledge base does not exist."
+
+
+class KnowledgeBaseNameTakenError(KnowledgeError):
+    message = "A knowledge base with this name already exists."
+
+
+class DocumentNotFoundError(KnowledgeError):
+    message = "The document does not exist."
+
+
+class SegmentNotFoundError(KnowledgeError):
+    message = "The segment does not exist."
+
+
+class InvalidKnowledgeSettingsError(KnowledgeError):
+    message = "Some knowledge base settings are invalid."
+
+
+class UnknownRolesError(KnowledgeError):
+    message = "Some roles do not exist in this workspace."
+
+
+class RolesOutsideKnowledgeBaseError(KnowledgeError):
+    message = "A document can only be limited to roles that may read its knowledge base."
+
+
+class KnowledgeBaseRolesInUseError(KnowledgeError):
+    """Narrowing a knowledge base's roles would leave documents limited to roles it no longer has."""
+
+    def __init__(self, document_names: Sequence[str]) -> None:
+        shown = ", ".join(document_names[:5]) + (", ..." if len(document_names) > 5 else "")
+        super().__init__(f"Remove these roles from the documents first: {shown}.")
+        self.document_names = tuple(document_names)
+
+
+# ---------- ports ----------
+
+
+class KnowledgeStore(Protocol):
+    """Knowledge bases, documents, segments, and their read access, scoped by workspace.
+
+    Every method filters by `workspace_id` and, below a knowledge base, by its id, and raises
+    the matching `...NotFoundError` when a target is outside that scope. Each call is one
+    transaction.
+
+    Invariants kept atomically (the knowledge base row is locked with `SELECT ... FOR UPDATE`
+    while access changes):
+    - Every granted role is an app role of the same workspace (`UnknownRolesError`).
+    - A document's own roles are a subset of its knowledge base's roles
+      (`RolesOutsideKnowledgeBaseError`, `KnowledgeBaseRolesInUseError`).
+    - Changing the embedding provider or model resets `embedding_dimension` and puts every
+      document back to `QUEUED`, so each is embedded again with the new model.
+    """
+
+    def create_knowledge_base(self, workspace_id: WorkspaceId, settings: KnowledgeBaseSettings) -> KnowledgeBaseRecord:
+        """Raises `KnowledgeBaseNameTakenError`."""
+        ...
+
+    def list_knowledge_bases(self, workspace_id: WorkspaceId) -> list[KnowledgeBaseRecord]: ...
+
+    def get_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord: ...
+
+    def update_knowledge_base(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, settings: KnowledgeBaseSettings
+    ) -> KnowledgeBaseRecord:
+        """Raises `KnowledgeBaseNameTakenError`. See the embedding invariant above."""
+        ...
+
+    def delete_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> RemovedFiles:
+        """Deletes its documents, segments, grants, and file rows."""
+        ...
+
+    def set_knowledge_base_roles(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
+    ) -> KnowledgeBaseRecord: ...
+
+    def add_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, document: NewDocument) -> DocumentRecord:
+        """Records the file and a `QUEUED` document at the end of the knowledge base."""
+        ...
+
+    def list_documents(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> list[DocumentRecord]: ...
+
+    def get_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord: ...
+
+    def set_document_enabled(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
+    ) -> DocumentRecord: ...
+
+    def set_document_roles(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, role_ids: Sequence[RoleId]
+    ) -> DocumentRecord:
+        """Empty `role_ids`: the document inherits the knowledge base's roles."""
+        ...
+
+    def delete_document(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId
+    ) -> RemovedFiles: ...
+
+    def list_segments(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, offset: int, limit: int
+    ) -> SegmentPage: ...
+
+    def set_segment_enabled(
+        self,
+        workspace_id: WorkspaceId,
+        kb_id: KnowledgeBaseId,
+        doc_id: DocumentId,
+        segment_id: SegmentId,
+        enabled: bool,
+    ) -> SegmentRecord: ...
+
+    def list_role_options(self, workspace_id: WorkspaceId) -> list[RoleOption]: ...

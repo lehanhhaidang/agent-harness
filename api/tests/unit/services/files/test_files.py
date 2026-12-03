@@ -1,5 +1,6 @@
 """Upload checks and storing files per workspace, on a real directory."""
 
+import hashlib
 import io
 import zipfile
 from pathlib import Path
@@ -8,7 +9,6 @@ from uuid import UUID
 import pytest
 
 from adapters.storage.local_file_store import LocalFileStore
-from adapters.storage.upload_limits import DefaultUploadLimits
 from enums.accounts import WorkspaceRole
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from services.files.checks import check_upload, content_matches, extension_of
@@ -20,6 +20,7 @@ from services.files.contracts import (
     FileKey,
     FileTooLargeError,
     FileTypeNotAllowedError,
+    InvalidUploadLimitsError,
     StoredFileMissingError,
     Upload,
     UploadLimits,
@@ -104,10 +105,54 @@ def test_unknown_extensions_never_match_content() -> None:
     assert not content_matches("exe", b"anything")
 
 
-def test_limits_are_clipped_to_the_operator_ceiling() -> None:
-    assert DefaultUploadLimits(ceiling_bytes=1000).for_workspace(WORKSPACE).max_file_bytes == 1000
-    default = DefaultUploadLimits(ceiling_bytes=10**9).for_workspace(WORKSPACE)
-    assert default.max_file_bytes == DEFAULT_MAX_FILE_BYTES
+class MemoryLimits:
+    """`UploadLimitsStore` fake."""
+
+    def __init__(self) -> None:
+        self.saved: dict[WorkspaceId, UploadLimits] = {}
+
+    def get(self, workspace_id: WorkspaceId) -> UploadLimits | None:
+        return self.saved.get(workspace_id)
+
+    def save(self, workspace_id: WorkspaceId, limits: UploadLimits) -> None:
+        self.saved[workspace_id] = limits
+
+
+def service(tmp_path: Path, ceiling: int = 10**9) -> FileService:
+    return FileService(
+        store=LocalFileStore(tmp_path), limits=MemoryLimits(), ceiling_bytes=ceiling, new_id=lambda: FILE_ID
+    )
+
+
+def test_defaults_are_clipped_to_the_operator_ceiling(tmp_path: Path) -> None:
+    assert service(tmp_path, ceiling=1000).limits_for(admin()).max_file_bytes == 1000
+    assert service(tmp_path).limits_for(admin()).max_file_bytes == DEFAULT_MAX_FILE_BYTES
+
+
+def test_saved_limits_apply_per_workspace_and_are_validated(tmp_path: Path) -> None:
+    files = service(tmp_path, ceiling=50 * 1024 * 1024)
+
+    saved = files.set_limits(admin(), UploadLimits(max_file_bytes=1024, allowed_extensions=frozenset({".PDF", "txt"})))
+
+    assert saved.allowed_extensions == frozenset({"pdf", "txt"})
+    assert files.limits_for(admin()) == saved
+    assert files.limits_for(admin(OTHER_WORKSPACE)).max_file_bytes == DEFAULT_MAX_FILE_BYTES
+    for bad in (
+        UploadLimits(max_file_bytes=51 * 1024 * 1024, allowed_extensions=frozenset({"pdf"})),
+        UploadLimits(max_file_bytes=0, allowed_extensions=frozenset({"pdf"})),
+        UploadLimits(max_file_bytes=1024, allowed_extensions=frozenset()),
+        UploadLimits(max_file_bytes=1024, allowed_extensions=frozenset({"exe"})),
+    ):
+        with pytest.raises(InvalidUploadLimitsError):
+            files.set_limits(admin(), bad)
+
+
+def test_a_lowered_ceiling_clips_saved_limits(tmp_path: Path) -> None:
+    limits = MemoryLimits()
+    limits.save(WORKSPACE, UploadLimits(max_file_bytes=10**9, allowed_extensions=frozenset({"pdf"})))
+    files = FileService(store=LocalFileStore(tmp_path), limits=limits, ceiling_bytes=2048, new_id=lambda: FILE_ID)
+
+    assert files.limits_for(admin()).max_file_bytes == 2048
 
 
 # ---------- local store ----------
@@ -151,20 +196,21 @@ def test_save_load_stream_and_idempotent_delete(tmp_path: Path) -> None:
 
 def test_uploads_are_stored_under_a_generated_key_in_the_workspace(tmp_path: Path) -> None:
     store = LocalFileStore(tmp_path)
-    service = FileService(store=store, limits=DefaultUploadLimits(10**9), new_id=lambda: FILE_ID)
+    files = FileService(store=store, limits=MemoryLimits(), ceiling_bytes=10**9, new_id=lambda: FILE_ID)
 
-    stored = service.store_upload(admin(), Upload(filename="../../Báo cáo.PDF", data=b"%PDF-1.7 body"))
+    stored = files.store_upload(admin(), Upload(filename="../../Báo cáo.PDF", data=b"%PDF-1.7 body"))
 
     assert stored.key == f"files/{WORKSPACE}/{FILE_ID}.pdf"
     assert (stored.filename, stored.extension, stored.size_bytes) == ("../../Báo cáo.PDF", "pdf", 13)
+    assert stored.content_hash == hashlib.sha256(b"%PDF-1.7 body").hexdigest()
     assert store.load(stored.key) == b"%PDF-1.7 body"
 
 
 def test_workspaces_get_separate_keys(tmp_path: Path) -> None:
-    service = FileService(store=LocalFileStore(tmp_path), limits=DefaultUploadLimits(10**9), new_id=lambda: FILE_ID)
+    files = service(tmp_path)
 
-    first = service.store_upload(admin(WORKSPACE), Upload("a.txt", b"one"))
-    second = service.store_upload(admin(OTHER_WORKSPACE), Upload("a.txt", b"two"))
+    first = files.store_upload(admin(WORKSPACE), Upload("a.txt", b"one"))
+    second = files.store_upload(admin(OTHER_WORKSPACE), Upload("a.txt", b"two"))
 
     assert first.key != second.key
     assert first.key.startswith(f"files/{WORKSPACE}/")
@@ -172,9 +218,9 @@ def test_workspaces_get_separate_keys(tmp_path: Path) -> None:
 
 
 def test_a_refused_upload_writes_nothing(tmp_path: Path) -> None:
-    service = FileService(store=LocalFileStore(tmp_path), limits=DefaultUploadLimits(10**9), new_id=lambda: FILE_ID)
+    files = service(tmp_path)
 
     with pytest.raises(FileContentMismatchError):
-        service.store_upload(admin(), Upload("evil.pdf", b"MZ not a pdf"))
+        files.store_upload(admin(), Upload("evil.pdf", b"MZ not a pdf"))
 
     assert not any(tmp_path.rglob("*.*"))

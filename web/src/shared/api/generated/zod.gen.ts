@@ -13,6 +13,13 @@ export const zAnonymousSessionRequest = z.object({
 });
 
 /**
+ * Body_upload_document
+ */
+export const zBodyUploadDocument = z.object({
+    file: z.string()
+});
+
+/**
  * CallerResponse
  */
 export const zCallerResponse = z.object({
@@ -93,6 +100,38 @@ export const zDailyUsageResponse = z.object({
 });
 
 /**
+ * DocumentStatus
+ *
+ * Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change).
+ */
+export const zDocumentStatus = z.enum([
+    'queued',
+    'parsing',
+    'chunking',
+    'embedding',
+    'ready',
+    'error'
+]);
+
+/**
+ * DocumentResponse
+ */
+export const zDocumentResponse = z.object({
+    char_count: z.int(),
+    created_at: z.iso.datetime(),
+    enabled: z.boolean(),
+    error: z.string().nullable(),
+    extension: z.string(),
+    id: z.uuid(),
+    knowledge_base_id: z.uuid(),
+    name: z.string(),
+    role_ids: z.array(z.uuid()),
+    segment_count: z.int(),
+    size_bytes: z.int(),
+    status: zDocumentStatus
+});
+
+/**
  * DraftBody
  */
 export const zDraftBody = z.object({
@@ -109,6 +148,21 @@ export const zEmbedSettingsResponse = z.object({
 });
 
 /**
+ * EmbeddingBody
+ */
+export const zEmbeddingBody = z.object({
+    model: z.string().max(200).nullish(),
+    provider: z.string().max(64).nullish()
+});
+
+/**
+ * EnabledBody
+ */
+export const zEnabledBody = z.object({
+    enabled: z.boolean()
+});
+
+/**
  * FormFieldResponse
  */
 export const zFormFieldResponse = z.object({
@@ -120,6 +174,15 @@ export const zFormFieldResponse = z.object({
     placeholder: z.string().nullable(),
     required: z.boolean(),
     type: z.string()
+});
+
+/**
+ * GeneralChunkingBody
+ */
+export const zGeneralChunkingBody = z.object({
+    max_chars: z.int().optional().default(500),
+    mode: z.literal('general').optional().default('general'),
+    overlap_chars: z.int().optional().default(50)
 });
 
 /**
@@ -235,6 +298,21 @@ export const zNewRoleBody = z.object({
 });
 
 /**
+ * ParentMode
+ */
+export const zParentMode = z.enum(['paragraph', 'full_document']);
+
+/**
+ * ParentChildChunkingBody
+ */
+export const zParentChildChunkingBody = z.object({
+    child_max_chars: z.int().optional().default(512),
+    mode: z.literal('parent_child').optional().default('parent_child'),
+    parent_max_chars: z.int().optional().default(1024),
+    parent_mode: zParentMode.optional().default('paragraph')
+});
+
+/**
  * PromptVersionResponse
  */
 export const zPromptVersionResponse = z.object({
@@ -258,6 +336,84 @@ export const zProviderResponse = z.object({
 });
 
 /**
+ * ReaderKind
+ *
+ * Which reader extracts text: built in, or an optional container the operator runs.
+ */
+export const zReaderKind = z.enum([
+    'builtin',
+    'docling',
+    'unstructured'
+]);
+
+/**
+ * RetrievalMethod
+ */
+export const zRetrievalMethod = z.enum([
+    'vector',
+    'full_text',
+    'hybrid'
+]);
+
+/**
+ * RetrievalBody
+ */
+export const zRetrievalBody = z.object({
+    method: zRetrievalMethod.optional().default('hybrid'),
+    rerank_enabled: z.boolean().optional().default(false),
+    score_threshold: z.number().nullish(),
+    top_k: z.int().optional().default(4),
+    vector_weight: z.number().optional().default(0.7)
+});
+
+/**
+ * KnowledgeBaseBody
+ */
+export const zKnowledgeBaseBody = z.object({
+    chunking: z.discriminatedUnion('mode', [
+        zGeneralChunkingBody,
+        zParentChildChunkingBody
+    ]).optional(),
+    description: z.string().max(2000).optional().default(''),
+    embedding: zEmbeddingBody.optional(),
+    name: z.string().min(1).max(255),
+    reader: zReaderKind.optional().default('builtin'),
+    reader_fallback: z.boolean().optional().default(false),
+    retrieval: zRetrievalBody.optional()
+});
+
+/**
+ * KnowledgeBaseResponse
+ */
+export const zKnowledgeBaseResponse = z.object({
+    chunking: z.discriminatedUnion('mode', [
+        zGeneralChunkingBody,
+        zParentChildChunkingBody
+    ]).optional(),
+    created_at: z.iso.datetime(),
+    description: z.string().max(2000).optional().default(''),
+    document_count: z.int(),
+    embedding: zEmbeddingBody.optional(),
+    embedding_dimension: z.int().nullable(),
+    id: z.uuid(),
+    name: z.string().min(1).max(255),
+    reader: zReaderKind.optional().default('builtin'),
+    reader_fallback: z.boolean().optional().default(false),
+    retrieval: zRetrievalBody.optional(),
+    role_ids: z.array(z.uuid())
+});
+
+/**
+ * RoleOptionResponse
+ */
+export const zRoleOptionResponse = z.object({
+    app_id: z.uuid(),
+    app_name: z.string(),
+    id: z.uuid(),
+    name: z.string()
+});
+
+/**
  * RoleResponse
  */
 export const zRoleResponse = z.object({
@@ -276,6 +432,13 @@ export const zPromptStateResponse = z.object({
     history: z.array(zPromptVersionResponse),
     published_version: z.int().nullable(),
     role: zRoleResponse
+});
+
+/**
+ * RolesBody
+ */
+export const zRolesBody = z.object({
+    role_ids: z.array(z.uuid()).max(200)
 });
 
 /**
@@ -317,6 +480,27 @@ export const zRunStateResponse = z.object({
     error_code: z.string().nullable(),
     run_id: z.uuid(),
     status: zMessageStatus
+});
+
+/**
+ * SegmentResponse
+ */
+export const zSegmentResponse = z.object({
+    char_count: z.int(),
+    content: z.string(),
+    document_id: z.uuid(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    parent_id: z.uuid().nullable(),
+    position: z.int()
+});
+
+/**
+ * SegmentPageResponse
+ */
+export const zSegmentPageResponse = z.object({
+    items: z.array(zSegmentResponse),
+    total: z.int()
 });
 
 /**
@@ -372,6 +556,24 @@ export const zTextDelta = z.object({
     run_id: z.uuid(),
     text: z.string(),
     type: z.literal('text_delta').optional().default('text_delta')
+});
+
+/**
+ * UploadLimitsBody
+ */
+export const zUploadLimitsBody = z.object({
+    allowed_extensions: z.array(z.string()).min(1).max(20),
+    max_file_mb: z.int().gte(1)
+});
+
+/**
+ * UploadLimitsResponse
+ */
+export const zUploadLimitsResponse = z.object({
+    allowed_extensions: z.array(z.string()),
+    ceiling_mb: z.int(),
+    max_file_mb: z.int(),
+    supported_extensions: z.array(z.string())
 });
 
 /**
@@ -583,6 +785,161 @@ export const zGetAppUsageQuery = z.object({
  */
 export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
 
+/**
+ * Response List Knowledge Bases
+ *
+ * Successful Response
+ */
+export const zListKnowledgeBasesResponse = z.array(zKnowledgeBaseResponse);
+
+export const zCreateKnowledgeBaseBody = zKnowledgeBaseBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateKnowledgeBaseResponse = zKnowledgeBaseResponse;
+
+/**
+ * Response List Knowledge Role Options
+ *
+ * Successful Response
+ */
+export const zListKnowledgeRoleOptionsResponse = z.array(zRoleOptionResponse);
+
+export const zDeleteKnowledgeBasePath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteKnowledgeBaseResponse = z.void();
+
+export const zGetKnowledgeBasePath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetKnowledgeBaseResponse = zKnowledgeBaseResponse;
+
+export const zUpdateKnowledgeBaseBody = zKnowledgeBaseBody;
+
+export const zUpdateKnowledgeBasePath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateKnowledgeBaseResponse = zKnowledgeBaseResponse;
+
+export const zListDocumentsPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Response List Documents
+ *
+ * Successful Response
+ */
+export const zListDocumentsResponse = z.array(zDocumentResponse);
+
+export const zUploadDocumentBody = zBodyUploadDocument;
+
+export const zUploadDocumentPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUploadDocumentResponse = zDocumentResponse;
+
+export const zDeleteDocumentPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteDocumentResponse = z.void();
+
+export const zGetDocumentPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetDocumentResponse = zDocumentResponse;
+
+export const zSetDocumentEnabledBody = zEnabledBody;
+
+export const zSetDocumentEnabledPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetDocumentEnabledResponse = zDocumentResponse;
+
+export const zSetDocumentRolesBody = zRolesBody;
+
+export const zSetDocumentRolesPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetDocumentRolesResponse = zDocumentResponse;
+
+export const zListSegmentsPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+export const zListSegmentsQuery = z.object({
+    offset: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Successful Response
+ */
+export const zListSegmentsResponse = zSegmentPageResponse;
+
+export const zSetSegmentEnabledBody = zEnabledBody;
+
+export const zSetSegmentEnabledPath = z.object({
+    segment_id: z.uuid(),
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetSegmentEnabledResponse = zSegmentResponse;
+
+export const zSetKnowledgeBaseRolesBody = zRolesBody;
+
+export const zSetKnowledgeBaseRolesPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
+
 export const zSignInBody = zSignInRequest;
 
 /**
@@ -686,6 +1043,18 @@ export const zRunSetupBody = zSetupRequest;
  * Successful Response
  */
 export const zRunSetupResponse = zSetupResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetUploadLimitsResponse = zUploadLimitsResponse;
+
+export const zSetUploadLimitsBody = zUploadLimitsBody;
+
+/**
+ * Successful Response
+ */
+export const zSetUploadLimitsResponse = zUploadLimitsResponse;
 
 /**
  * Successful Response
