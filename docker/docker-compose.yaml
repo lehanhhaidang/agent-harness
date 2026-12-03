@@ -1,14 +1,14 @@
-# Agent harness: development and self-hosted deployment.
+# Beso Harness: development and self-hosted deployment.
 # Copy .env.example to .env, set the values, then: docker compose up -d
 
-name: agent-harness
+name: beso-harness
 
 x-backend: &backend
   build:
     context: ../api
-  image: agent-harness-api:local
+  image: beso-api:local
   env_file: .env
-  # The generated master key (when HARNESS_SECRET_KEY is empty) lives here;
+  # The generated master key (when BESO_SECRET_KEY is empty) lives here;
   # api and worker must share it. Back this volume up with the database.
   volumes:
     - harness-storage:/app/storage
@@ -94,7 +94,7 @@ services:
   web:
     build:
       context: ../web
-    image: agent-harness-web:local
+    image: beso-web:local
     restart: unless-stopped
     environment:
       API_ORIGIN: http://api:5001
@@ -114,7 +114,7 @@ services:
   # widget and signs test JWTs for any claims. Never run it in production.
   devhost:
     profiles: ["dev"]
-    image: agent-harness-api:local
+    image: beso-api:local
     entrypoint: ["python", "/devhost/server.py"]
     volumes:
       - ./devhost:/devhost:ro
@@ -125,7 +125,15 @@ services:
     ports:
       - "${DEVHOST_PORT:-8080}:8080"
 
+# Volume names are pinned to the ones created before the project was renamed from
+# agent-harness, so upgrading keeps the database, uploads, and the generated master key.
+# Upgrading an existing install: stop the old project once, keeping its volumes,
+#   docker compose -p agent-harness down
+# then start this one as usual.
 volumes:
   harness-storage:
+    name: agent-harness_harness-storage
   postgres-data:
+    name: agent-harness_postgres-data
   redis-data:
+    name: agent-harness_redis-data

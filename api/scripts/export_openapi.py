@@ -18,7 +18,7 @@ PLACEHOLDER_SECRET = "openapi-export-placeholder-key-not-a-secret"
 
 
 def render_schema() -> str:
-    settings = HarnessSettings(HARNESS_SECRET_KEY=SecretStr(PLACEHOLDER_SECRET), _env_file=None)
+    settings = HarnessSettings(BESO_SECRET_KEY=SecretStr(PLACEHOLDER_SECRET), _env_file=None)
     schema = create_app(settings).openapi()
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 

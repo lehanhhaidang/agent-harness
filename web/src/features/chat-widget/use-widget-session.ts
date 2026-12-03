@@ -14,7 +14,9 @@ import type { HostLink } from "./use-host-bridge";
 
 /** Renew the widget token this long before it expires. */
 const RENEW_BEFORE_SECONDS = 60;
-const SESSION_ID_KEY = "harness-chat-session";
+const SESSION_ID_KEY = "beso-chat-session";
+/** The key before the project was renamed; read once so returning visitors keep their history. */
+const OLD_SESSION_ID_KEY = "harness-chat-session";
 
 /** Neither sign-in path is open to this visitor. Carries a code like API errors do. */
 class SignInRequiredError extends Error {
@@ -40,8 +42,11 @@ export function useEmbedSettings(appCode: string) {
 /** A random id for this browser, kept so an anonymous visitor stays the same end user. */
 function anonymousSessionId(): string {
   try {
-    const stored = localStorage.getItem(SESSION_ID_KEY);
-    if (stored) return stored;
+    const stored = localStorage.getItem(SESSION_ID_KEY) ?? localStorage.getItem(OLD_SESSION_ID_KEY);
+    if (stored) {
+      localStorage.setItem(SESSION_ID_KEY, stored);
+      return stored;
+    }
     const created = crypto.randomUUID();
     localStorage.setItem(SESSION_ID_KEY, created);
     return created;

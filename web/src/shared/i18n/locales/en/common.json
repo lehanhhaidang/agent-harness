@@ -1,5 +1,5 @@
 {
-  "appName": "Chatbot harness",
+  "appName": "Beso Harness",
   "common": {
     "actions": "Actions",
     "cancel": "Cancel",
@@ -48,7 +48,7 @@
     "signOut": "Sign out"
   },
   "setup": {
-    "title": "Set up the harness",
+    "title": "Set up Beso Harness",
     "description": "Create the workspace and its owner account.",
     "workspaceName": "Workspace name",
     "initPassword": "Setup password",

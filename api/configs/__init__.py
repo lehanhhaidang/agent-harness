@@ -27,7 +27,9 @@ class HarnessSettings(
     OutboundSettings,
     StorageSettings,
 ):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True)
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True, validate_by_name=True
+    )
 
 
 __all__ = [

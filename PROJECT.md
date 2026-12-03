@@ -1,4 +1,4 @@
-# Agent Harness
+# Beso Harness
 
 A self-hosted chatbot harness that runs next to another project as a Docker image. A host project adds a few lines to its `docker-compose.yml`, embeds the chat widget with a script tag, and configures everything else in the Admin UI: model providers, prompts per role, knowledge bases with per-role access, tools with human approval, and evaluation.
 

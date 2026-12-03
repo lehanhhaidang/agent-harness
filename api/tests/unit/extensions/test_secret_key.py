@@ -15,8 +15,8 @@ CONFIGURED = "c" * 40
 
 def settings(key_file: Path, key: str | None = None) -> HarnessSettings:
     return HarnessSettings(
-        HARNESS_SECRET_KEY=SecretStr(key) if key else None,
-        HARNESS_SECRET_KEY_FILE=str(key_file),
+        BESO_SECRET_KEY=SecretStr(key) if key else None,
+        BESO_SECRET_KEY_FILE=str(key_file),
         _env_file=None,
     )
 

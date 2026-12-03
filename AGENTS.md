@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Chatbot harness: a self-hosted service that runs next to another project as a Docker image. It provides an embeddable chat widget (iframe), an Admin UI for configuration, permission-aware RAG, tools with human approval, and evaluation. [PROJECT.md](PROJECT.md) indexes the design; each component's decisions live in `design/`. Read the relevant document before changing behavior, and the [roadmap](design/roadmap.md) to know which phase a task belongs to.
+Beso Harness, a self-hosted chatbot harness: a service that runs next to another project as a Docker image. It provides an embeddable chat widget (iframe), an Admin UI for configuration, permission-aware RAG, tools with human approval, and evaluation. [PROJECT.md](PROJECT.md) indexes the design; each component's decisions live in `design/`. Read the relevant document before changing behavior, and the [roadmap](design/roadmap.md) to know which phase a task belongs to.
 
 Layout:
 
