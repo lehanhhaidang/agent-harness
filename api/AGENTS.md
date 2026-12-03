@@ -12,7 +12,7 @@ Run from `api/` (tool configs live there; Python is pinned to 3.13 in `.python-v
 - Unit tests: `uv run pytest tests/unit`; targeted: `uv run pytest tests/unit/<path>`
 - Integration tests (need Docker): `uv run pytest tests/integration`
 - OpenAPI schema: `uv run python -m scripts.export_openapi` writes `openapi.json`, which the web client is generated from; a unit test fails when it is stale. Handler names are the operation ids, so keep them unique and descriptive.
-- Dev server: `uv run uvicorn app:create_app --factory --reload` (needs `HARNESS_SECRET_KEY`, at least 32 characters, in the environment or `api/.env`)
+- Dev server: `uv run uvicorn app:create_app --factory --reload`. Without `HARNESS_SECRET_KEY` (at least 32 characters) in the environment or `api/.env`, a key is generated into `api/storage/secret_key` (git-ignored).
 
 CI (`.github/workflows/ci-api.yml`) runs the same checks. Do not start long-running services as part of routine agent work.
 

@@ -8,6 +8,10 @@ x-backend: &backend
     context: ../api
   image: agent-harness-api:local
   env_file: .env
+  # The generated master key (when HARNESS_SECRET_KEY is empty) lives here;
+  # api and worker must share it. Back this volume up with the database.
+  volumes:
+    - harness-storage:/app/storage
   environment:
     DB_HOST: postgres
     DB_PORT: "5432"
@@ -122,5 +126,6 @@ services:
       - "${DEVHOST_PORT:-8080}:8080"
 
 volumes:
+  harness-storage:
   postgres-data:
   redis-data:

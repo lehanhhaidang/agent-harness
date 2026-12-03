@@ -25,5 +25,10 @@ def test_secret_key_must_be_long_enough() -> None:
         HarnessSettings(HARNESS_SECRET_KEY="short", _env_file=None)
 
 
+def test_empty_secret_key_means_generated() -> None:
+    assert HarnessSettings(HARNESS_SECRET_KEY="", _env_file=None).HARNESS_SECRET_KEY is None
+
+
 def test_secret_key_is_not_exposed_in_repr(settings: HarnessSettings) -> None:
+    assert settings.HARNESS_SECRET_KEY is not None
     assert settings.HARNESS_SECRET_KEY.get_secret_value() not in repr(settings)
