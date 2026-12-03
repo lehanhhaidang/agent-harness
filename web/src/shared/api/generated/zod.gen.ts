@@ -13,6 +13,24 @@ export const zAnonymousSessionRequest = z.object({
 });
 
 /**
+ * AppRetrievalBody
+ */
+export const zAppRetrievalBody = z.object({
+    rerank_enabled: z.boolean().optional().default(false),
+    score_threshold: z.number().nullish(),
+    show_sources: z.boolean().optional().default(true),
+    top_k: z.int().optional().default(4)
+});
+
+/**
+ * AppKnowledgeBody
+ */
+export const zAppKnowledgeBody = z.object({
+    knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
+    retrieval: zAppRetrievalBody.optional()
+});
+
+/**
  * Body_upload_document
  */
 export const zBodyUploadDocument = z.object({
@@ -484,6 +502,36 @@ export const zRetrievalTestResponse = z.object({
 });
 
 /**
+ * RetrievedSource
+ *
+ * A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).
+ */
+export const zRetrievedSource = z.object({
+    document_id: z.uuid(),
+    document_name: z.string(),
+    excerpt: z.string(),
+    knowledge_base_id: z.uuid(),
+    page: z.int().nullable(),
+    position: z.int(),
+    score: z.number(),
+    segment_id: z.uuid()
+});
+
+/**
+ * Retrieval
+ *
+ * Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
+ * caller may read matched, or when the app hides sources.
+ */
+export const zRetrieval = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    run_id: z.uuid(),
+    sources: z.array(zRetrievedSource),
+    type: z.literal('retrieval').optional().default('retrieval')
+});
+
+/**
  * RoleOptionResponse
  */
 export const zRoleOptionResponse = z.object({
@@ -714,6 +762,7 @@ export const zMessageEnd = z.object({
  */
 export const zStreamedEvent = z.discriminatedUnion('type', [
     zRunStarted,
+    zRetrieval,
     zTextDelta,
     zMessageEnd,
     zRunError,
@@ -847,6 +896,26 @@ export const zUpdateAppPath = z.object({
  * Successful Response
  */
 export const zUpdateAppResponse = zAppResponse;
+
+export const zGetAppKnowledgePath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAppKnowledgeResponse = zAppKnowledgeBody;
+
+export const zSetAppKnowledgeBody = zAppKnowledgeBody;
+
+export const zSetAppKnowledgePath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetAppKnowledgeResponse = zAppKnowledgeBody;
 
 export const zListRolesPath = z.object({
     app_id: z.uuid()

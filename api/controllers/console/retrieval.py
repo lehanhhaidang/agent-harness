@@ -1,4 +1,4 @@
-"""Retrieval testing: what an end user with given roles would get for a question."""
+"""Retrieval testing, and which knowledge bases an app answers from."""
 
 from uuid import UUID
 
@@ -8,8 +8,9 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from enums.knowledge import RetrievalMethod
 from extensions.dependencies import ServicesDep
-from libs.caller import RoleId
-from services.knowledge.contracts import KnowledgeBaseId
+from libs.caller import AppId, RoleId
+from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
+from services.knowledge.contracts import AppKnowledge, AppRetrievalSettings, KnowledgeBaseId
 from services.retrieval.contracts import MAX_QUERY_CHARS, RetrievalResult, RetrievalWarning, RetrievedChunk
 
 router = APIRouter(prefix="/console/api", tags=["retrieval"])
@@ -74,4 +75,49 @@ def _chunk(chunk: RetrievedChunk) -> RetrievedChunkResponse:
         children=[
             MatchedChildResponse(segment_id=c.segment_id, content=c.content, score=c.score) for c in chunk.children
         ],
+    )
+
+
+# ---------- app knowledge ----------
+
+
+class AppRetrievalBody(BaseModel):
+    top_k: int = 4
+    score_threshold: float | None = None
+    rerank_enabled: bool = False
+    show_sources: bool = True
+
+
+class AppKnowledgeBody(BaseModel):
+    knowledge_base_ids: list[UUID] = Field(default_factory=list, max_length=MAX_KNOWLEDGE_BASES_PER_APP)
+    retrieval: AppRetrievalBody = Field(default_factory=AppRetrievalBody)
+
+
+@router.get("/apps/{app_id}/knowledge", response_model=AppKnowledgeBody)
+def get_app_knowledge(app_id: UUID, caller: AdminDep, services: ServicesDep) -> AppKnowledgeBody:
+    return _knowledge(services.app_knowledge.get(caller, AppId(app_id)))
+
+
+@router.put("/apps/{app_id}/knowledge", response_model=AppKnowledgeBody)
+def set_app_knowledge(
+    app_id: UUID, body: AppKnowledgeBody, caller: AdminDep, services: ServicesDep
+) -> AppKnowledgeBody:
+    """Replace the app's knowledge bases (in answer order) and how their results are merged."""
+    knowledge = AppKnowledge(
+        knowledge_base_ids=tuple(KnowledgeBaseId(i) for i in body.knowledge_base_ids),
+        retrieval=AppRetrievalSettings(**body.retrieval.model_dump()),
+    )
+    return _knowledge(services.app_knowledge.set(caller, AppId(app_id), knowledge))
+
+
+def _knowledge(knowledge: AppKnowledge) -> AppKnowledgeBody:
+    r = knowledge.retrieval
+    return AppKnowledgeBody(
+        knowledge_base_ids=list(knowledge.knowledge_base_ids),
+        retrieval=AppRetrievalBody(
+            top_k=r.top_k,
+            score_threshold=r.score_threshold,
+            rerank_enabled=r.rerank_enabled,
+            show_sources=r.show_sources,
+        ),
     )

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
 from libs.caller import EndUserCaller, WidgetCaller
@@ -23,8 +24,11 @@ from services.chat.contracts import (
     ConversationNotFoundError,
     ConversationStore,
     InvalidQuestionError,
+    KnowledgeRetriever,
+    MessageSource,
     ModelCredentials,
     ModelRequest,
+    NewRun,
     Owner,
     RunEventStream,
     RunId,
@@ -36,7 +40,18 @@ from services.chat.contracts import (
     StopFlags,
     StoredEvent,
 )
-from services.chat.events import MessageEnd, RunError, RunEvent, RunStarted, Stopped, TextDelta, Usage
+from services.chat.events import (
+    EXCERPT_CHARS,
+    MessageEnd,
+    Retrieval,
+    RetrievedSource,
+    RunError,
+    RunEvent,
+    RunStarted,
+    Stopped,
+    TextDelta,
+    Usage,
+)
 
 MAX_QUESTION_LENGTH = 8000
 HISTORY_TURNS = 10
@@ -71,7 +86,8 @@ class ChatService:
             conversation_id = self.conversations.start_conversation(owner, caller.role)
         elif not self.conversations.conversation_exists(owner, conversation_id):
             raise ConversationNotFoundError
-        run_id = self.conversations.create_run(owner, conversation_id, caller.role, text, prompt_variables(caller))
+        run = NewRun(role=caller.role, role_ids=caller.role_ids, query=text, variables=prompt_variables(caller))
+        run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)
         self.queue.enqueue(run_id)
         return StartedRun(run_id=run_id, conversation_id=conversation_id, read_from=read_from)
@@ -97,12 +113,15 @@ class ChatRunService:
     - A run executes at most once: the worker must claim it (PENDING → RUNNING) first.
     - Every claimed run ends with exactly one terminal event and a terminal status, even on failure.
     - The message row is written before the terminal event is published.
+    - Knowledge is searched only with the role IDs stored on the message row, so an end user's answer
+      and its `retrieval` event contain only chunks those roles may read.
     """
 
     runs: RunStore
     configs: ChatConfigSource
     credentials: ModelCredentials
     model: ChatModelRunner
+    knowledge: KnowledgeRetriever
     events: RunEventStream
     stop_flags: StopFlags
     clock: Callable[[], datetime]
@@ -133,11 +152,15 @@ class ChatRunService:
 
     def _answer(self, run: RunRecord, started: float) -> None:
         config = self.configs.resolve(run.owner.workspace_id, run.owner.app_id, run.role)
+        credentials = self.credentials.get(run.owner.workspace_id, config.provider)
+        sources = self._retrieve(run)
+        block = knowledge_block([Passage(s.document_name, s.page, s.content) for s in sources])
+        template, extra = with_knowledge(config.prompt_template, block)
         request = ModelRequest(
             provider=config.provider,
             model=config.model,
-            credentials=self.credentials.get(run.owner.workspace_id, config.provider),
-            system_prompt=render_prompt(config.prompt_template, run.variables),
+            credentials=credentials,
+            system_prompt=render_prompt(template, {**run.variables, **extra}),
             history=self.runs.history(run, HISTORY_TURNS),
             question=run.query,
         )
@@ -155,6 +178,7 @@ class ChatRunService:
             provider=config.provider,
             model=config.model,
             prompt_version=config.prompt_version,
+            sources=sources,
         )
         status = MessageStatus.SUCCEEDED if result.completed else MessageStatus.STOPPED
         self.runs.finish(run.run_id, status, "".join(chunks), outcome)
@@ -165,6 +189,28 @@ class ChatRunService:
         )
         self.events.publish(run.run_id, end)
 
+    def _retrieve(self, run: RunRecord) -> tuple[MessageSource, ...]:
+        """Search the app's knowledge bases with the run's role IDs (read back from the message row)
+        and announce the sources. Nothing is sent when the app has no knowledge bases."""
+        result = self.knowledge.retrieve_for_app(run.owner.workspace_id, run.owner.app_id, run.role_ids, run.query)
+        sources = tuple(
+            MessageSource(
+                position=position,
+                knowledge_base_id=chunk.knowledge_base_id,
+                document_id=chunk.document_id,
+                document_name=chunk.document_name,
+                segment_id=chunk.segment_id,
+                page=chunk.page,
+                score=chunk.score,
+                content=chunk.content,
+            )
+            for position, chunk in enumerate(result.chunks, start=1)
+        )
+        if result.searched:
+            shown = [_shown(source) for source in sources] if result.show_sources else []
+            self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
+        return sources
+
     def _fail(self, run: RunRecord, started: float, code: ChatErrorCode, status: int, message: str) -> None:
         outcome = RunOutcome(usage=Usage(), latency_ms=_elapsed_ms(started), error_code=code.value)
         self.runs.finish(run.run_id, MessageStatus.FAILED, "", outcome)
@@ -172,6 +218,19 @@ class ChatRunService:
 
     def _meta(self, run: RunRecord) -> dict[str, Any]:
         return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
+
+
+def _shown(source: MessageSource) -> RetrievedSource:
+    return RetrievedSource(
+        position=source.position,
+        knowledge_base_id=source.knowledge_base_id,
+        document_id=source.document_id,
+        document_name=source.document_name,
+        segment_id=source.segment_id,
+        page=source.page,
+        score=source.score,
+        excerpt=source.content[:EXCERPT_CHARS],
+    )
 
 
 def _elapsed_ms(started: float) -> int:

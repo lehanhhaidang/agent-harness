@@ -46,6 +46,7 @@ from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore,
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.ingestion.index_repository import SqlIndexStore
+from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.retrieval.search_repository import SqlSearchIndex
@@ -59,6 +60,7 @@ from services.chat.usage import UsageService
 from services.embeddings.service import EmbeddingService
 from services.files.service import FileService
 from services.ingestion.indexing import IndexingService
+from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
 from services.retrieval.service import RetrievalService
@@ -119,6 +121,7 @@ class ApplicationServices:
     embeddings: EmbeddingService
     knowledge: KnowledgeService
     retrieval: RetrievalService
+    app_knowledge: AppKnowledgeService
     indexing: IndexingService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
@@ -158,6 +161,13 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         new_id=new_id,
     )
     knowledge_store = SqlKnowledgeStore(session_factory)
+    app_knowledge_store = SqlAppKnowledgeStore(session_factory)
+    retrieval = RetrievalService(
+        knowledge_bases=knowledge_store,
+        apps=app_knowledge_store,
+        index=SqlSearchIndex(session_factory),
+        embedder=embeddings,
+    )
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
     return ApplicationServices(
@@ -203,6 +213,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             configs=SqlChatConfigSource(session_factory),
             credentials=ProviderServiceCredentials(providers),
             model=PydanticAIChatRunner(catalog.build_model, outbound),
+            knowledge=retrieval,
             events=run_events,
             stop_flags=stop_flags,
             clock=utcnow,
@@ -221,9 +232,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             index_queue=CeleryIndexQueue(settings.REDIS_URL),
             readers=readers,
         ),
-        retrieval=RetrievalService(
-            knowledge_bases=knowledge_store, index=SqlSearchIndex(session_factory), embedder=embeddings
-        ),
+        retrieval=retrieval,
+        app_knowledge=AppKnowledgeService(store=app_knowledge_store),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),
             locks=RedisDocumentLock(redis, timeout_seconds=INDEXING_LOCK_SECONDS),

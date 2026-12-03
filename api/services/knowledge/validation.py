@@ -6,6 +6,7 @@ ceiling of 20 is our own choice.
 """
 
 from services.knowledge.contracts import (
+    AppRetrievalSettings,
     ChunkSettings,
     EmbeddingChoice,
     GeneralChunking,
@@ -77,6 +78,16 @@ def check_embedding(embedding: EmbeddingChoice) -> EmbeddingChoice:
 def check_retrieval(retrieval: RetrievalSettings) -> RetrievalSettings:
     if not 0.0 <= retrieval.vector_weight <= 1.0:
         raise InvalidKnowledgeSettingsError("The vector weight must be between 0 and 1.")
+    if not 1 <= retrieval.top_k <= MAX_TOP_K:
+        raise InvalidKnowledgeSettingsError(f"Top K must be between 1 and {MAX_TOP_K}.")
+    if retrieval.score_threshold is not None and not 0.0 <= retrieval.score_threshold <= 1.0:
+        raise InvalidKnowledgeSettingsError("The score threshold must be between 0 and 1.")
+    if retrieval.rerank_enabled:
+        raise InvalidKnowledgeSettingsError("Reranking needs a rerank model, and none is installed yet.")
+    return retrieval
+
+
+def check_app_retrieval(retrieval: AppRetrievalSettings) -> AppRetrievalSettings:
     if not 1 <= retrieval.top_k <= MAX_TOP_K:
         raise InvalidKnowledgeSettingsError(f"Top K must be between 1 and {MAX_TOP_K}.")
     if retrieval.score_threshold is not None and not 0.0 <= retrieval.score_threshold <= 1.0:

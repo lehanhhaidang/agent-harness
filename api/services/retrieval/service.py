@@ -23,11 +23,18 @@ from domain.ingestion.text import normalize_text
 from domain.ingestion.tokens import tokenize
 from domain.retrieval.scoring import keyword_scores, weighted_score
 from enums.knowledge import ChunkMode, RetrievalMethod, SearchMode
-from libs.caller import AdminCaller, RoleId, WorkspaceId
+from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
 from services.embeddings.contracts import EmbeddingError, EmbeddingUnavailableError
-from services.knowledge.contracts import KnowledgeBaseId, KnowledgeBaseRecord, RetrievalSettings, SegmentId
+from services.knowledge.contracts import (
+    KnowledgeBaseId,
+    KnowledgeBaseNotFoundError,
+    KnowledgeBaseRecord,
+    SegmentId,
+)
 from services.retrieval.contracts import (
     MAX_QUERY_CHARS,
+    AppKnowledgeSource,
+    AppRetrievalResult,
     Candidate,
     KnowledgeBases,
     MatchedChild,
@@ -42,8 +49,22 @@ from services.retrieval.contracts import (
 
 
 @dataclass(frozen=True, slots=True)
+class _Request:
+    workspace_id: WorkspaceId
+    role_ids: tuple[RoleId, ...]
+    query: str
+    top_k: int
+    score_threshold: float | None
+    """None: no threshold (an app applies its own after merging)."""
+
+
+@dataclass(frozen=True, slots=True)
 class RetrievalService:
+    """Invariant: every search is scoped to the workspace and pre-filtered by the given role IDs
+    (see `SearchIndex`); no role IDs find nothing."""
+
     knowledge_bases: KnowledgeBases
+    apps: AppKnowledgeSource
     index: SearchIndex
     embedder: QueryEmbedder
     reranker: Reranker | None = None
@@ -61,22 +82,67 @@ class RetrievalService:
     def retrieve(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId], query: str
     ) -> RetrievalResult:
-        """Chunks of `kb_id` that one of `role_ids` may read, best first.
+        """Chunks of `kb_id` that one of `role_ids` may read, best first, cut by the base's own settings.
 
         Raises `KnowledgeBaseNotFoundError`. No roles, or an empty question, finds nothing.
         """
         kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
         settings = kb.settings.retrieval
+        return self._search(
+            kb, _Request(workspace_id, tuple(role_ids), query, settings.top_k, settings.score_threshold)
+        )
+
+    def retrieve_for_app(
+        self, workspace_id: WorkspaceId, app_id: AppId, role_ids: Sequence[RoleId], query: str
+    ) -> AppRetrievalResult:
+        """Chunks from every knowledge base of the app that one of `role_ids` may read, best first.
+
+        Each base searches with its own method and weights and returns up to the app's `top_k`;
+        the merged list is cut by the app's threshold and `top_k` (sources: an established
+        platform's retrieval across several knowledge bases). Scores are comparable because every
+        method scores on 0..1; bases on different embedding models are not perfectly comparable,
+        which an app-level rerank model will fix once one exists. Raises `AppNotFoundError`.
+        """
+        knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
+        settings = knowledge.retrieval
+        if not knowledge.knowledge_base_ids:
+            return AppRetrievalResult(show_sources=settings.show_sources)
+        request = _Request(workspace_id, tuple(role_ids), query, settings.top_k, None)
+        order = {kb_id: i for i, kb_id in enumerate(knowledge.knowledge_base_ids)}
+        chunks: list[RetrievedChunk] = []
+        warnings: list[RetrievalWarning] = []
+        for kb_id in knowledge.knowledge_base_ids:
+            try:
+                kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
+            except KnowledgeBaseNotFoundError:
+                continue  # deleted after the app settings were read
+            result = self._search(kb, request)
+            chunks.extend(result.chunks)
+            warnings.extend(result.warnings)
+        if settings.score_threshold is not None:
+            chunks = [c for c in chunks if c.score >= settings.score_threshold]
+        chunks.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
+        return AppRetrievalResult(
+            chunks=tuple(chunks[: settings.top_k]),
+            warnings=tuple(dict.fromkeys(warnings)),
+            show_sources=settings.show_sources,
+            searched=True,
+        )
+
+    def _search(self, kb: KnowledgeBaseRecord, request: "_Request") -> RetrievalResult:
+        settings = kb.settings.retrieval
         method = settings.method if kb.search_mode is SearchMode.HYBRID else RetrievalMethod.FULL_TEXT
-        text = normalize_text(query)[:MAX_QUERY_CHARS]
-        if not role_ids or not text:
+        text = normalize_text(request.query)[:MAX_QUERY_CHARS]
+        if not request.role_ids or not text:
             return RetrievalResult(chunks=(), method=method)
-        scope = SearchScope(workspace_id=workspace_id, knowledge_base_id=kb_id, role_ids=tuple(dict.fromkeys(role_ids)))
+        scope = SearchScope(
+            workspace_id=request.workspace_id, knowledge_base_id=kb.id, role_ids=tuple(dict.fromkeys(request.role_ids))
+        )
 
         warnings: list[RetrievalWarning] = []
         vector: Sequence[float] | None = None
         if method is not RetrievalMethod.FULL_TEXT:
-            vector, warning = self._query_vector(workspace_id, kb, text)
+            vector, warning = self._query_vector(request.workspace_id, kb, text)
             if vector is None:
                 method = RetrievalMethod.FULL_TEXT
                 warnings.append(warning or RetrievalWarning.QUERY_EMBEDDING_FAILED)
@@ -84,10 +150,10 @@ class RetrievalService:
         tokens = tokenize(text)
         if method is not RetrievalMethod.VECTOR and not tokens:
             warnings.append(RetrievalWarning.NO_KEYWORDS)
-        candidates = self._candidates(scope, method, vector, tokens, settings.top_k)
-        chunks = _best(kb_id, candidates, tokens, method, settings)
+        candidates = self._candidates(scope, method, vector, tokens, request.top_k)
+        chunks = _best(kb, candidates, tokens, method, request)
         if settings.rerank_enabled and self.reranker is not None and chunks:
-            chunks = self.reranker.rerank(text, chunks, settings.top_k)
+            chunks = self.reranker.rerank(text, chunks, request.top_k)
         if kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
             chunks = self._parents(scope, chunks)
         return RetrievalResult(chunks=tuple(chunks), method=method, warnings=tuple(warnings))
@@ -150,11 +216,11 @@ class RetrievalService:
 
 
 def _best(
-    kb_id: KnowledgeBaseId,
+    kb: KnowledgeBaseRecord,
     candidates: list[Candidate],
     query_tokens: Sequence[str],
     method: RetrievalMethod,
-    settings: RetrievalSettings,
+    request: "_Request",
 ) -> list[RetrievedChunk]:
     keywords: list[float | None] = [None] * len(candidates)
     if method is not RetrievalMethod.VECTOR:
@@ -163,14 +229,14 @@ def _best(
     for candidate, keyword in zip(candidates, keywords, strict=True):
         vector = candidate.vector_score if method is not RetrievalMethod.FULL_TEXT else None
         if method is RetrievalMethod.HYBRID:
-            score = weighted_score(vector or 0.0, keyword or 0.0, settings.vector_weight)
+            score = weighted_score(vector or 0.0, keyword or 0.0, kb.settings.retrieval.vector_weight)
         else:
             score = (vector if method is RetrievalMethod.VECTOR else keyword) or 0.0
-        if settings.score_threshold is not None and score < settings.score_threshold:
+        if request.score_threshold is not None and score < request.score_threshold:
             continue
-        chunks.append(_chunk(kb_id, candidate, score, vector, keyword))
+        chunks.append(_chunk(kb.id, candidate, score, vector, keyword))
     chunks.sort(key=lambda c: (-c.score, str(c.document_id), c.position))
-    return chunks[: settings.top_k]
+    return chunks[: request.top_k]
 
 
 def _chunk(

@@ -1,20 +1,22 @@
 """SQL implementations of `ConversationStore`, `RunStore`, and `ChatConfigSource`."""
 
-from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Any, cast
+from uuid import UUID
 
 from sqlalchemy import CursorResult, case, exists, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus
-from libs.caller import AppId, EndUserId, WorkspaceId
+from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, Conversation, Message, PromptVersion
 from services.chat.contracts import (
     ChatConfig,
     ChatNotConfiguredError,
     ConversationId,
+    MessageSource,
+    NewRun,
     Owner,
     RunId,
     RunNotFoundError,
@@ -35,12 +37,26 @@ def _record(message: Message) -> RunRecord:
             end_user_id=EndUserId(message.end_user_id),
         ),
         role=message.role,
+        role_ids=tuple(RoleId(UUID(r)) for r in message.role_ids),
         query=message.query,
         variables={str(k): str(v) for k, v in message.variables.items()},
         status=message.status,
         answer=message.answer,
         error_code=message.error_code,
     )
+
+
+def _source_json(source: MessageSource) -> dict[str, Any]:
+    return {
+        "position": source.position,
+        "knowledge_base_id": str(source.knowledge_base_id),
+        "document_id": str(source.document_id),
+        "document_name": source.document_name,
+        "segment_id": str(source.segment_id),
+        "page": source.page,
+        "score": source.score,
+        "content": source.content,
+    }
 
 
 def _owned(owner: Owner) -> list[Any]:
@@ -78,18 +94,17 @@ class SqlChatStore:
         with self._sessions() as session:
             return bool(session.scalar(statement))
 
-    def create_run(
-        self, owner: Owner, conversation_id: ConversationId, role: str, query: str, variables: Mapping[str, str]
-    ) -> RunId:
+    def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
         with self._sessions.begin() as session:
             row = Message(
                 workspace_id=owner.workspace_id,
                 app_id=owner.app_id,
                 conversation_id=conversation_id,
                 end_user_id=owner.end_user_id,
-                role=role,
-                query=query,
-                variables=dict(variables),
+                role=run.role,
+                role_ids=[str(role_id) for role_id in run.role_ids],
+                query=run.query,
+                variables=dict(run.variables),
             )
             session.add(row)
             session.flush()
@@ -150,6 +165,7 @@ class SqlChatStore:
                 cache_read_tokens=result.usage.cache_read_tokens,
                 cache_write_tokens=result.usage.cache_write_tokens,
                 latency_ms=result.latency_ms,
+                sources=[_source_json(source) for source in result.sources],
                 finished_at=utcnow(),
                 updated_at=utcnow(),
             )

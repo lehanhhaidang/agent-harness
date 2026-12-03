@@ -1,0 +1,104 @@
+"""SQL implementation of `AppKnowledgeStore`: an app's knowledge bases and its retrieval settings.
+
+Both the app and every knowledge base are looked up in the caller's workspace, so an app can
+never be linked to another workspace's knowledge base.
+"""
+
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from libs.caller import AppId, WorkspaceId
+from models import App, AppKnowledgeBase, KnowledgeBase
+from models import AppRetrievalSettings as AppRetrievalSettingsRow
+from services.apps.contracts import AppNotFoundError
+from services.knowledge.contracts import (
+    AppKnowledge,
+    AppRetrievalSettings,
+    KnowledgeBaseId,
+    KnowledgeBaseNotFoundError,
+)
+
+
+class SqlAppKnowledgeStore:
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._sessions = session_factory
+
+    def get_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
+        with self._sessions() as session:
+            _check_app(session, workspace_id, app_id)
+            return _load(session, workspace_id, app_id)
+
+    def set_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId, knowledge: AppKnowledge) -> AppKnowledge:
+        with self._sessions.begin() as session:
+            _check_app(session, workspace_id, app_id, lock=True)
+            found = set(
+                session.scalars(
+                    select(KnowledgeBase.id).where(
+                        KnowledgeBase.workspace_id == workspace_id,
+                        KnowledgeBase.id.in_(knowledge.knowledge_base_ids),
+                    )
+                )
+            )
+            if found != set(knowledge.knowledge_base_ids):
+                raise KnowledgeBaseNotFoundError
+            session.execute(
+                delete(AppKnowledgeBase).where(
+                    AppKnowledgeBase.workspace_id == workspace_id, AppKnowledgeBase.app_id == app_id
+                )
+            )
+            session.flush()
+            for kb_id in knowledge.knowledge_base_ids:
+                session.add(AppKnowledgeBase(workspace_id=workspace_id, app_id=app_id, knowledge_base_id=kb_id))
+            row = session.scalar(
+                select(AppRetrievalSettingsRow).where(
+                    AppRetrievalSettingsRow.workspace_id == workspace_id, AppRetrievalSettingsRow.app_id == app_id
+                )
+            )
+            if row is None:
+                row = AppRetrievalSettingsRow(workspace_id=workspace_id, app_id=app_id)
+                session.add(row)
+            row.settings = _settings_json(knowledge.retrieval)
+            session.flush()
+            return _load(session, workspace_id, app_id)
+
+
+def _check_app(session: Session, workspace_id: WorkspaceId, app_id: AppId, *, lock: bool = False) -> None:
+    statement = select(App.id).where(App.workspace_id == workspace_id, App.id == app_id)
+    if session.scalar(statement.with_for_update() if lock else statement) is None:
+        raise AppNotFoundError
+
+
+def _load(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
+    ids = session.scalars(
+        select(AppKnowledgeBase.knowledge_base_id)
+        .where(AppKnowledgeBase.workspace_id == workspace_id, AppKnowledgeBase.app_id == app_id)
+        .order_by(AppKnowledgeBase.created_at, AppKnowledgeBase.id)
+    ).all()
+    settings = session.scalar(
+        select(AppRetrievalSettingsRow.settings).where(
+            AppRetrievalSettingsRow.workspace_id == workspace_id, AppRetrievalSettingsRow.app_id == app_id
+        )
+    )
+    return AppKnowledge(knowledge_base_ids=tuple(KnowledgeBaseId(i) for i in ids), retrieval=_settings(settings or {}))
+
+
+def _settings_json(settings: AppRetrievalSettings) -> dict[str, Any]:
+    return {
+        "top_k": settings.top_k,
+        "score_threshold": settings.score_threshold,
+        "rerank_enabled": settings.rerank_enabled,
+        "show_sources": settings.show_sources,
+    }
+
+
+def _settings(data: dict[str, Any]) -> AppRetrievalSettings:
+    default = AppRetrievalSettings()
+    threshold = data.get("score_threshold", default.score_threshold)
+    return AppRetrievalSettings(
+        top_k=int(data.get("top_k", default.top_k)),
+        score_threshold=None if threshold is None else float(threshold),
+        rerank_enabled=bool(data.get("rerank_enabled", default.rerank_enabled)),
+        show_sources=bool(data.get("show_sources", default.show_sources)),
+    )

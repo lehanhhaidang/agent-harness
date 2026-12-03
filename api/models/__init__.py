@@ -11,6 +11,8 @@ from models.chat import Conversation, Message
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
 from models.knowledge import (
+    AppKnowledgeBase,
+    AppRetrievalSettings,
     Document,
     DocumentRole,
     KnowledgeBase,
@@ -31,6 +33,8 @@ __all__ = [
     "EmbeddingCacheEntry",
     "EmbeddingUsage",
     "EndUser",
+    "AppKnowledgeBase",
+    "AppRetrievalSettings",
     "KnowledgeBase",
     "KnowledgeBaseRole",
     "Message",

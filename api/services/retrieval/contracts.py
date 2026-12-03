@@ -11,9 +11,9 @@ from enum import StrEnum
 from typing import Protocol
 
 from enums.knowledge import RetrievalMethod
-from libs.caller import RoleId, WorkspaceId
+from libs.caller import AppId, RoleId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts
-from services.knowledge.contracts import DocumentId, KnowledgeBaseId, KnowledgeBaseRecord, SegmentId
+from services.knowledge.contracts import AppKnowledge, DocumentId, KnowledgeBaseId, KnowledgeBaseRecord, SegmentId
 
 MAX_QUERY_CHARS = 2000
 """Longer questions are cut before searching; embedding models cap their input too."""
@@ -98,12 +98,27 @@ class RetrievalResult:
     warnings: tuple[RetrievalWarning, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class AppRetrievalResult:
+    chunks: tuple[RetrievedChunk, ...] = ()
+    warnings: tuple[RetrievalWarning, ...] = ()
+    show_sources: bool = True
+    searched: bool = False
+    """False when the app has no knowledge bases, so nothing was searched."""
+
+
 # ---------- ports ----------
 
 
 class KnowledgeBases(Protocol):
     def get_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord:
         """Raises `KnowledgeBaseNotFoundError`."""
+        ...
+
+
+class AppKnowledgeSource(Protocol):
+    def get_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
+        """Raises `AppNotFoundError`."""
         ...
 
 
