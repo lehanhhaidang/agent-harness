@@ -38,6 +38,24 @@
         "title": "AnonymousSessionRequest",
         "type": "object"
       },
+      "AppKnowledgeBody": {
+        "properties": {
+          "knowledge_base_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Knowledge Base Ids",
+            "type": "array"
+          },
+          "retrieval": {
+            "$ref": "#/components/schemas/AppRetrievalBody"
+          }
+        },
+        "title": "AppKnowledgeBody",
+        "type": "object"
+      },
       "AppResponse": {
         "properties": {
           "allowed_origins": {
@@ -141,6 +159,38 @@
           "created_at"
         ],
         "title": "AppResponse",
+        "type": "object"
+      },
+      "AppRetrievalBody": {
+        "properties": {
+          "rerank_enabled": {
+            "default": false,
+            "title": "Rerank Enabled",
+            "type": "boolean"
+          },
+          "score_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Threshold"
+          },
+          "show_sources": {
+            "default": true,
+            "title": "Show Sources",
+            "type": "boolean"
+          },
+          "top_k": {
+            "default": 4,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "title": "AppRetrievalBody",
         "type": "object"
       },
       "AppSettingsBody": {
@@ -1478,6 +1528,47 @@
         "title": "ReaderStatusResponse",
         "type": "object"
       },
+      "Retrieval": {
+        "description": "Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the\ncaller may read matched, or when the app hides sources.",
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "type": {
+            "const": "retrieval",
+            "default": "retrieval",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "sources"
+        ],
+        "title": "Retrieval",
+        "type": "object"
+      },
       "RetrievalBody": {
         "properties": {
           "method": {
@@ -1668,6 +1759,65 @@
           "children"
         ],
         "title": "RetrievedChunkResponse",
+        "type": "object"
+      },
+      "RetrievedSource": {
+        "description": "A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).",
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_name": {
+            "title": "Document Name",
+            "type": "string"
+          },
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "knowledge_base_id": {
+            "format": "uuid",
+            "title": "Knowledge Base Id",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "segment_id": {
+            "format": "uuid",
+            "title": "Segment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "knowledge_base_id",
+          "document_id",
+          "document_name",
+          "segment_id",
+          "page",
+          "score",
+          "excerpt"
+        ],
+        "title": "RetrievedSource",
         "type": "object"
       },
       "RoleOptionResponse": {
@@ -2114,6 +2264,7 @@
           "mapping": {
             "error": "#/components/schemas/RunError",
             "message_end": "#/components/schemas/MessageEnd",
+            "retrieval": "#/components/schemas/Retrieval",
             "run_started": "#/components/schemas/RunStarted",
             "stopped": "#/components/schemas/Stopped",
             "text_delta": "#/components/schemas/TextDelta"
@@ -2123,6 +2274,9 @@
         "oneOf": [
           {
             "$ref": "#/components/schemas/RunStarted"
+          },
+          {
+            "$ref": "#/components/schemas/Retrieval"
           },
           {
             "$ref": "#/components/schemas/TextDelta"
@@ -2787,6 +2941,101 @@
         "summary": "Update App",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/knowledge": {
+      "get": {
+        "operationId": "get_app_knowledge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppKnowledgeBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get App Knowledge",
+        "tags": [
+          "retrieval"
+        ]
+      },
+      "put": {
+        "description": "Replace the app's knowledge bases (in answer order) and how their results are merged.",
+        "operationId": "set_app_knowledge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppKnowledgeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppKnowledgeBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set App Knowledge",
+        "tags": [
+          "retrieval"
         ]
       }
     },

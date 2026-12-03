@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from enums.chat import ChatErrorCode
 
+EXCERPT_CHARS = 300
+
 
 class _Event(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -22,6 +24,31 @@ class _Event(BaseModel):
 
 class RunStarted(_Event):
     type: Literal["run_started"] = "run_started"
+
+
+class RetrievedSource(BaseModel):
+    """A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    position: int
+    """1-based, the number the chunk has in the prompt."""
+    knowledge_base_id: UUID
+    document_id: UUID
+    document_name: str
+    segment_id: UUID
+    page: int | None
+    score: float
+    excerpt: str
+    """The start of the chunk, at most `EXCERPT_CHARS` characters."""
+
+
+class Retrieval(_Event):
+    """Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
+    caller may read matched, or when the app hides sources."""
+
+    type: Literal["retrieval"] = "retrieval"
+    sources: list[RetrievedSource]
 
 
 class TextDelta(_Event):
@@ -55,7 +82,7 @@ class Stopped(_Event):
     type: Literal["stopped"] = "stopped"
 
 
-RunEvent = Annotated[RunStarted | TextDelta | MessageEnd | RunError | Stopped, Field(discriminator="type")]
+RunEvent = Annotated[RunStarted | Retrieval | TextDelta | MessageEnd | RunError | Stopped, Field(discriminator="type")]
 RUN_EVENT = TypeAdapter(RunEvent)
 TERMINAL_EVENT_TYPES = frozenset({"message_end", "error", "stopped"})
 

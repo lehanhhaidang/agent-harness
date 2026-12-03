@@ -1,14 +1,15 @@
 """Records, ports, and errors of the chat slice."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NewType, Protocol
 from uuid import UUID
 
 from enums.chat import ChatErrorCode, MessageStatus
 from enums.providers import ProviderErrorKind
-from libs.caller import AppId, EndUserId, WorkspaceId
+from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
 from services.chat.events import RunEvent, Usage
+from services.retrieval.contracts import AppRetrievalResult
 
 ConversationId = NewType("ConversationId", UUID)
 RunId = NewType("RunId", UUID)
@@ -32,11 +33,35 @@ class RunRecord:
     conversation_id: ConversationId
     owner: Owner
     role: str
+    role_ids: tuple[RoleId, ...]
+    """The caller's role IDs, captured from the verified widget token when the run started."""
     query: str
     variables: Mapping[str, str]
     status: MessageStatus
     answer: str
     error_code: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class NewRun:
+    role: str
+    role_ids: tuple[RoleId, ...]
+    query: str
+    variables: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class MessageSource:
+    """A knowledge chunk given to the model for an answer, stored on the message."""
+
+    position: int
+    knowledge_base_id: UUID
+    document_id: UUID
+    document_name: str
+    segment_id: UUID
+    page: int | None
+    score: float
+    content: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,9 +173,7 @@ class ConversationStore(Protocol):
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool: ...
 
-    def create_run(
-        self, owner: Owner, conversation_id: ConversationId, role: str, query: str, variables: Mapping[str, str]
-    ) -> RunId: ...
+    def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
         """Raises `RunNotFoundError`."""
@@ -183,6 +206,7 @@ class RunOutcome:
     provider: str | None = None
     model: str | None = None
     prompt_version: int | None = None
+    sources: tuple[MessageSource, ...] = ()
 
 
 class ChatConfigSource(Protocol):
@@ -191,6 +215,14 @@ class ChatConfigSource(Protocol):
 
         Raises `ChatNotConfiguredError` when either is missing.
         """
+        ...
+
+
+class KnowledgeRetriever(Protocol):
+    def retrieve_for_app(
+        self, workspace_id: WorkspaceId, app_id: AppId, role_ids: Sequence[RoleId], query: str
+    ) -> AppRetrievalResult:
+        """Chunks from the app's knowledge bases that one of `role_ids` may read (pre-filtered in the search)."""
         ...
 
 

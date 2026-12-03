@@ -29,6 +29,17 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * AppKnowledgeBody
+ */
+export type AppKnowledgeBody = {
+    /**
+     * Knowledge Base Ids
+     */
+    knowledge_base_ids?: Array<string>;
+    retrieval?: AppRetrievalBody;
+};
+
+/**
  * AppResponse
  */
 export type AppResponse = {
@@ -81,6 +92,28 @@ export type AppResponse = {
      * Site Key
      */
     site_key: string;
+};
+
+/**
+ * AppRetrievalBody
+ */
+export type AppRetrievalBody = {
+    /**
+     * Rerank Enabled
+     */
+    rerank_enabled?: boolean;
+    /**
+     * Score Threshold
+     */
+    score_threshold?: number | null;
+    /**
+     * Show Sources
+     */
+    show_sources?: boolean;
+    /**
+     * Top K
+     */
+    top_k?: number;
 };
 
 /**
@@ -899,6 +932,35 @@ export type ReaderStatusResponse = {
 };
 
 /**
+ * Retrieval
+ *
+ * Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
+ * caller may read matched, or when the app hides sources.
+ */
+export type Retrieval = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Sources
+     */
+    sources: Array<RetrievedSource>;
+    /**
+     * Type
+     */
+    type?: 'retrieval';
+};
+
+/**
  * RetrievalBody
  */
 export type RetrievalBody = {
@@ -1004,6 +1066,46 @@ export type RetrievedChunkResponse = {
      * Vector Score
      */
     vector_score: number | null;
+};
+
+/**
+ * RetrievedSource
+ *
+ * A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).
+ */
+export type RetrievedSource = {
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Document Name
+     */
+    document_name: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Knowledge Base Id
+     */
+    knowledge_base_id: string;
+    /**
+     * Page
+     */
+    page: number | null;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Segment Id
+     */
+    segment_id: string;
 };
 
 /**
@@ -1300,6 +1402,8 @@ export type Stopped = {
 export type StreamedEvent = ({
     type: 'run_started';
 } & RunStarted) | ({
+    type: 'retrieval';
+} & Retrieval) | ({
     type: 'text_delta';
 } & TextDelta) | ({
     type: 'message_end';
@@ -1728,6 +1832,66 @@ export type UpdateAppResponses = {
 };
 
 export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
+
+export type GetAppKnowledgeData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/knowledge';
+};
+
+export type GetAppKnowledgeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppKnowledgeError = GetAppKnowledgeErrors[keyof GetAppKnowledgeErrors];
+
+export type GetAppKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppKnowledgeBody;
+};
+
+export type GetAppKnowledgeResponse = GetAppKnowledgeResponses[keyof GetAppKnowledgeResponses];
+
+export type SetAppKnowledgeData = {
+    body: AppKnowledgeBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/knowledge';
+};
+
+export type SetAppKnowledgeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetAppKnowledgeError = SetAppKnowledgeErrors[keyof SetAppKnowledgeErrors];
+
+export type SetAppKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppKnowledgeBody;
+};
+
+export type SetAppKnowledgeResponse = SetAppKnowledgeResponses[keyof SetAppKnowledgeResponses];
 
 export type ListRolesData = {
     body?: never;

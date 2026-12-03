@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from enums.knowledge import RetrievalMethod
 from libs.caller import RoleId, WorkspaceId
 from models import App, AppRole, KnowledgeBase, Segment
+from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.retrieval.search_repository import SqlSearchIndex
 from services.knowledge.contracts import (
     DocumentId,
@@ -38,7 +39,10 @@ def world(session_factory: sessionmaker[Session], tmp_path: Path) -> World:
 @pytest.fixture
 def retrieval(world: World) -> RetrievalService:
     return RetrievalService(
-        knowledge_bases=world.knowledge, index=SqlSearchIndex(world.sessions), embedder=world.embedder
+        knowledge_bases=world.knowledge,
+        apps=SqlAppKnowledgeStore(world.sessions),
+        index=SqlSearchIndex(world.sessions),
+        embedder=world.embedder,
     )
 
 

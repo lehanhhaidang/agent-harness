@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.chat import MessageStatus
@@ -45,6 +45,10 @@ class Message(IdMixin, TimestampMixin, TypeBase):
     role: Mapped[str] = mapped_column(String(ROLE_LENGTH))
     query: Mapped[str] = mapped_column(LongText)
     variables: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    role_ids: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """IDs of the caller's roles from the verified widget token; knowledge access is checked with them."""
+    sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """Knowledge chunks given to the model for this answer, in the order they were given."""
     status: Mapped[MessageStatus] = mapped_column(EnumText(MessageStatus), default=MessageStatus.PENDING)
     answer: Mapped[str] = mapped_column(LongText, default="")
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)

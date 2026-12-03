@@ -1,6 +1,6 @@
 """Fakes for the chat slice: a scripted streaming model and in-memory stores."""
 
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
@@ -10,6 +10,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
 
 from enums.chat import MessageStatus
 from enums.providers import ProviderErrorKind
+from libs.caller import AppId, RoleId, WorkspaceId
 from services.chat.contracts import (
     ChatConfig,
     ChatModelError,
@@ -17,6 +18,7 @@ from services.chat.contracts import (
     ConversationId,
     ModelRequest,
     ModelResult,
+    NewRun,
     Owner,
     RunId,
     RunNotFoundError,
@@ -26,6 +28,7 @@ from services.chat.contracts import (
     Turn,
 )
 from services.chat.events import RunEvent, Usage
+from services.retrieval.contracts import AppRetrievalResult
 
 
 def scripted_model(chunks: list[str]) -> Callable[..., Model]:
@@ -72,17 +75,16 @@ class InMemoryChatStore:
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool:
         return self.conversations.get(conversation_id) == owner
 
-    def create_run(
-        self, owner: Owner, conversation_id: ConversationId, role: str, query: str, variables: Mapping[str, str]
-    ) -> RunId:
+    def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
         run_id = RunId(uuid4())
         self.runs[run_id] = RunRecord(
             run_id=run_id,
             conversation_id=conversation_id,
             owner=owner,
-            role=role,
-            query=query,
-            variables=dict(variables),
+            role=run.role,
+            role_ids=run.role_ids,
+            query=run.query,
+            variables=dict(run.variables),
             status=MessageStatus.PENDING,
             answer="",
             error_code=None,
@@ -177,3 +179,17 @@ class RecordingQueue:
 
     def enqueue(self, run_id: RunId) -> None:
         self.queued.append(run_id)
+
+
+class FixedKnowledge:
+    """Implements `KnowledgeRetriever`: returns the same result and records the role IDs it was asked with."""
+
+    def __init__(self, result: AppRetrievalResult | None = None) -> None:
+        self.result = result or AppRetrievalResult()
+        self.asked: list[tuple[RoleId, ...]] = []
+
+    def retrieve_for_app(
+        self, workspace_id: WorkspaceId, app_id: AppId, role_ids: Sequence[RoleId], query: str
+    ) -> AppRetrievalResult:
+        self.asked.append(tuple(role_ids))
+        return self.result

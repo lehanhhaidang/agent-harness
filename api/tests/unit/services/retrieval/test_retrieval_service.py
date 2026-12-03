@@ -7,9 +7,11 @@ import pytest
 
 from enums.knowledge import RetrievalMethod
 from enums.providers import ProviderErrorKind
-from libs.caller import RoleId, WorkspaceId
+from libs.caller import AppId, RoleId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts, EmbeddingError
 from services.knowledge.contracts import (
+    AppKnowledge,
+    AppRetrievalSettings,
     DocumentId,
     EmbeddingChoice,
     KnowledgeBaseId,
@@ -88,6 +90,14 @@ class FakeBases:
 
 
 @dataclass
+class FakeApps:
+    knowledge: AppKnowledge = field(default_factory=AppKnowledge)
+
+    def get_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
+        return self.knowledge
+
+
+@dataclass
 class FakeEmbedder:
     fail: bool = False
 
@@ -98,7 +108,9 @@ class FakeEmbedder:
 
 
 def service(index: FakeIndex, record: KnowledgeBaseRecord | None = None, fail: bool = False) -> RetrievalService:
-    return RetrievalService(knowledge_bases=FakeBases(record or base()), index=index, embedder=FakeEmbedder(fail))
+    return RetrievalService(
+        knowledge_bases=FakeBases(record or base()), apps=FakeApps(), index=index, embedder=FakeEmbedder(fail)
+    )
 
 
 def test_hybrid_unions_candidates_once_and_scores_both_on_one_scale() -> None:
@@ -218,6 +230,58 @@ def test_an_enabled_rerank_model_reorders_the_results() -> None:
 
     hits = [candidate("a", 0.9), candidate("b", 0.5)]
     record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, rerank_enabled=True))
-    svc = RetrievalService(FakeBases(record), FakeIndex(vector_hits=hits), FakeEmbedder(), reranker=Reverse())
+    svc = RetrievalService(
+        FakeBases(record), FakeApps(), FakeIndex(vector_hits=hits), FakeEmbedder(), reranker=Reverse()
+    )
 
     assert [c.content for c in svc.retrieve(WORKSPACE, KB, [ROLE], "q").chunks] == ["b", "a"]
+
+
+@dataclass
+class ManyBases:
+    records: dict[KnowledgeBaseId, KnowledgeBaseRecord]
+
+    def get_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord:
+        return self.records[kb_id]
+
+
+@dataclass
+class IndexPerBase:
+    hits: dict[KnowledgeBaseId, list[Candidate]]
+    limits: list[int] = field(default_factory=list)
+
+    def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
+        self.limits.append(limit)
+        return self.hits[scope.knowledge_base_id][:limit]
+
+    def keyword_search(
+        self, scope: SearchScope, query_tokens: Sequence[str], query_vector: Sequence[float] | None, limit: int
+    ) -> list[Candidate]:
+        return []
+
+    def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
+        return []
+
+
+def test_an_app_merges_its_bases_by_score_and_cuts_with_its_own_settings() -> None:
+    first, second = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
+    vector_only = RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=1, score_threshold=0.95)
+    records = {kb: replace(base(vector_only), id=kb) for kb in (first, second)}
+    index = IndexPerBase({first: [candidate("a1", 0.6), candidate("a2", 0.3)], second: [candidate("b1", 0.8)]})
+    apps = FakeApps(AppKnowledge((first, second), AppRetrievalSettings(top_k=2, score_threshold=0.5)))
+    svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder())
+
+    result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), [ROLE], "q")
+
+    assert index.limits == [2, 2]  # each base returns the app's top_k; its own top_k and threshold do not apply
+    assert [c.content for c in result.chunks] == ["b1", "a1"]
+    assert [c.knowledge_base_id for c in result.chunks] == [second, first]
+    assert result.searched
+
+
+def test_an_app_without_bases_searches_nothing() -> None:
+    index = FakeIndex(vector_hits=[candidate("x", 0.9)])
+
+    result = service(index).retrieve_for_app(WORKSPACE, AppId(uuid4()), [ROLE], "q")
+
+    assert (result.chunks, result.searched, index.calls) == ((), False, [])

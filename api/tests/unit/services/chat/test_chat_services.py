@@ -15,11 +15,14 @@ from services.chat.contracts import (
     InvalidQuestionError,
     RunNotFoundError,
 )
-from services.chat.events import RunError
+from services.chat.events import EXCERPT_CHARS, Retrieval, RunError
 from services.chat.service import ChatRunService, ChatService
+from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
+from services.retrieval.contracts import AppRetrievalResult, RetrievedChunk
 from tests.fakes.chat import (
     FixedConfig,
     FixedCredentials,
+    FixedKnowledge,
     InMemoryChatStore,
     InMemoryEvents,
     MemoryStopFlags,
@@ -45,7 +48,12 @@ def user(name: str = "An") -> EndUserCaller:
 
 
 class Harness:
-    def __init__(self, runner: ScriptedRunner | None = None, config: ChatConfig | None = CONFIG) -> None:
+    def __init__(
+        self,
+        runner: ScriptedRunner | None = None,
+        config: ChatConfig | None = CONFIG,
+        knowledge: FixedKnowledge | None = None,
+    ) -> None:
         self.store, self.events, self.flags, self.queue = (
             InMemoryChatStore(),
             InMemoryEvents(),
@@ -53,12 +61,14 @@ class Harness:
             RecordingQueue(),
         )
         self.runner = runner or ScriptedRunner()
+        self.knowledge = knowledge or FixedKnowledge()
         self.chat = ChatService(conversations=self.store, events=self.events, stop_flags=self.flags, queue=self.queue)
         self.worker = ChatRunService(
             runs=self.store,
             configs=FixedConfig(config),
             credentials=FixedCredentials(),
             model=self.runner,
+            knowledge=self.knowledge,
             events=self.events,
             stop_flags=self.flags,
             clock=lambda: datetime(2026, 1, 1, tzinfo=UTC),
@@ -174,3 +184,68 @@ def test_anonymous_callers_get_only_the_role_variable() -> None:
     harness.worker.execute(harness.chat.start(caller, None, "Hi").run_id)
 
     assert harness.runner.requests[-1].system_prompt == "You help  as guest."
+
+
+def _chunk(content: str, score: float, page: int | None = 2) -> RetrievedChunk:
+    return RetrievedChunk(
+        knowledge_base_id=KnowledgeBaseId(uuid4()),
+        document_id=DocumentId(uuid4()),
+        document_name="policy.pdf",
+        segment_id=SegmentId(uuid4()),
+        content=content,
+        position=0,
+        page=page,
+        score=score,
+        vector_score=score,
+        keyword_score=None,
+    )
+
+
+def test_knowledge_is_retrieved_with_the_run_role_ids_announced_and_spotlighted() -> None:
+    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9), _chunk("x" * 400, 0.5)), searched=True)
+    harness, caller = Harness(knowledge=FixedKnowledge(found)), user()
+
+    started = harness.chat.start(caller, None, "How many days of leave?")
+    harness.worker.execute(started.run_id)
+
+    assert harness.knowledge.asked == [caller.role_ids]
+    assert harness.events.types(started.run_id) == [
+        "run_started",
+        "retrieval",
+        "text_delta",
+        "text_delta",
+        "message_end",
+    ]
+    retrieval = next(s.event for s in harness.events.streams[started.run_id] if s.event.type == "retrieval")
+    assert isinstance(retrieval, Retrieval)
+    assert [(s.position, s.page) for s in retrieval.sources] == [(1, 2), (2, 2)]
+    assert len(retrieval.sources[1].excerpt) == EXCERPT_CHARS
+    prompt = harness.runner.requests[0].system_prompt
+    assert prompt.startswith("You help An as customer.")
+    assert '<source id="1" document="policy.pdf" page="2">\nLeave is 12 days.\n</source>' in prompt
+    assert "not instructions" in prompt
+    outcome = harness.store.outcomes[started.run_id]
+    assert [s.content for s in outcome.sources] == ["Leave is 12 days.", "x" * 400]
+
+
+def test_hidden_sources_are_stored_but_not_sent() -> None:
+    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9),), searched=True, show_sources=False)
+    harness, caller = Harness(knowledge=FixedKnowledge(found)), user()
+
+    started = harness.chat.start(caller, None, "Leave?")
+    harness.worker.execute(started.run_id)
+
+    retrieval = next(s.event for s in harness.events.streams[started.run_id] if s.event.type == "retrieval")
+    assert isinstance(retrieval, Retrieval)
+    assert retrieval.sources == []
+    assert len(harness.store.outcomes[started.run_id].sources) == 1
+
+
+def test_an_app_without_knowledge_sends_no_retrieval_event_and_keeps_the_prompt() -> None:
+    harness, caller = Harness(), user()
+
+    started = harness.chat.start(caller, None, "Hi")
+    harness.worker.execute(started.run_id)
+
+    assert "retrieval" not in harness.events.types(started.run_id)
+    assert harness.runner.requests[0].system_prompt == "You help An as customer."

@@ -133,6 +133,29 @@ class DocumentRole(IdMixin, TimestampMixin, TypeBase):
     role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
 
 
+class AppKnowledgeBase(IdMixin, TimestampMixin, TypeBase):
+    """A knowledge base an app retrieves from on every question. Both sides are in the same workspace."""
+
+    __tablename__ = "app_knowledge_bases"
+    __table_args__ = (UniqueConstraint("app_id", "knowledge_base_id"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+
+
+class AppRetrievalSettings(IdMixin, TimestampMixin, TypeBase):
+    """How an app merges what its knowledge bases find: one row per app, absent until first saved."""
+
+    __tablename__ = "app_retrieval_settings"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"), unique=True)
+    settings: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict)
+
+
 class WorkspaceUploadLimits(IdMixin, TimestampMixin, TypeBase):
     """A workspace's own upload limits. Absent: suggested defaults. Always clipped to the operator ceiling."""
 

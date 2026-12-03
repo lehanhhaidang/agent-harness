@@ -37,12 +37,15 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 | `type` | Extra fields | Terminal |
 |---|---|---|
 | `run_started` | — | no |
+| `retrieval` | `sources`: `position`, `knowledge_base_id`, `document_id`, `document_name`, `segment_id`, `page`, `score`, `excerpt` (first 300 characters) | no |
 | `text_delta` | `text` | no |
 | `message_end` | `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`), `latency_ms` | yes |
 | `error` | `code`, `status`, `message` | yes |
 | `stopped` | — | yes |
 
-Later phases add variants (tool calls, approval requests, citations). Clients must ignore unknown event types instead of failing.
+`retrieval` comes before the first `text_delta` when the app has knowledge bases, and only then. Its `sources` are the chunks given to the model, numbered as in the prompt, and only ever chunks the caller's roles may read; the list is empty when nothing matched or when the app hides sources. The full chunks are stored on the message either way.
+
+Later phases add variants (tool calls, approval requests). Clients must ignore unknown event types instead of failing.
 
 ### Error codes
 

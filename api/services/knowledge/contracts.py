@@ -77,6 +77,32 @@ class KnowledgeBaseSettings:
     retrieval: RetrievalSettings = field(default_factory=RetrievalSettings)
 
 
+@dataclass(frozen=True, slots=True)
+class AppRetrievalSettings:
+    """How an app merges what its knowledge bases find (sources: an established platform's app-level
+    settings for retrieving from several knowledge bases).
+
+    Each knowledge base searches with its own method and weights and returns up to `top_k`
+    candidates; the merged list is cut by `score_threshold` and `top_k` here, because one
+    knowledge base can serve several apps with different needs.
+    """
+
+    top_k: int = 4
+    score_threshold: float | None = None
+    """None: no threshold."""
+    rerank_enabled: bool = False
+    """Rerank the merged list with a rerank model; refused until one is installed."""
+    show_sources: bool = True
+    """Send the sources to the widget. They are stored on the message either way."""
+
+
+@dataclass(frozen=True, slots=True)
+class AppKnowledge:
+    knowledge_base_ids: tuple[KnowledgeBaseId, ...] = ()
+    """In the order the admin listed them; empty means the app answers without knowledge."""
+    retrieval: AppRetrievalSettings = field(default_factory=AppRetrievalSettings)
+
+
 # ---------- records ----------
 
 
@@ -303,6 +329,19 @@ class EmbeddingProviders(Protocol):
 class IndexQueue(Protocol):
     def enqueue(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         """Ask a worker to index the document. Sent after the write that made it necessary commits."""
+        ...
+
+
+class AppKnowledgeStore(Protocol):
+    def get_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
+        """Raises `AppNotFoundError`. Defaults when the app has never been configured."""
+        ...
+
+    def set_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId, knowledge: AppKnowledge) -> AppKnowledge:
+        """Replace the app's knowledge bases and settings in one transaction.
+
+        Raises `AppNotFoundError`, or `KnowledgeBaseNotFoundError` when a knowledge base is not in the workspace.
+        """
         ...
 
 
