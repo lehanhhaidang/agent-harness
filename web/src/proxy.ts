@@ -4,13 +4,31 @@ import { widgetContentSecurityPolicy } from "@/features/chat-widget/embed-policy
 import { getEmbedSettings } from "@/shared/api";
 import { apiOrigin } from "@/shared/api/api-origin";
 
+const API_PATHS = ["/console/api/", "/widget/api/"];
+
+function isApiPath(pathname: string): boolean {
+  return pathname === "/health" || API_PATHS.some((prefix) => pathname.startsWith(prefix));
+}
+
 /**
- * Widget pages (`/chat/<app code>`) may be framed only by the app's allowed
- * origins. The browser enforces this through `frame-ancestors`, so another
- * site cannot embed the widget even with the public site key.
+ * Two jobs, both at request time so `API_ORIGIN` is read when the server
+ * starts rather than baked in at build time (one image works everywhere):
+ *
+ * - API paths go to the API on the same origin as the pages, so the admin
+ *   session cookies stay first-party and the widget needs no CORS.
+ * - Widget pages (`/chat/<app code>`) may be framed only by the app's allowed
+ *   origins. The browser enforces this through `frame-ancestors`, so another
+ *   site cannot embed the widget even with the public site key.
  */
 export async function proxy(request: NextRequest) {
-  const appCode = request.nextUrl.pathname.split("/")[2] ?? "";
+  const { pathname, search } = request.nextUrl;
+  if (isApiPath(pathname)) {
+    return NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()));
+  }
+  return withEmbedPolicy(pathname.split("/")[2] ?? "");
+}
+
+async function withEmbedPolicy(appCode: string) {
   const { data } = await getEmbedSettings({
     baseUrl: apiOrigin(),
     fetch: globalThis.fetch,
@@ -25,5 +43,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/chat/:appCode",
+  matcher: ["/console/api/:path*", "/widget/api/:path*", "/health", "/chat/:appCode"],
 };

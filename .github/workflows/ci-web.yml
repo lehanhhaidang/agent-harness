@@ -58,3 +58,12 @@ jobs:
 
       - name: Test (Vitest)
         run: pnpm test
+
+  image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build --tag agent-harness-web:ci web
