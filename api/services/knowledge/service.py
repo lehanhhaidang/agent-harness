@@ -8,6 +8,7 @@ in between leaves at worst an unreferenced file, never a row pointing at nothing
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller
 from services.apps.contracts import RoleId
 from services.files.contracts import Upload
@@ -15,6 +16,7 @@ from services.files.service import FileService
 from services.knowledge.contracts import (
     DocumentId,
     DocumentRecord,
+    EmbeddingProviders,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
     KnowledgeBaseRecord,
@@ -35,12 +37,13 @@ MAX_PAGE_SIZE = 100
 class KnowledgeService:
     store: KnowledgeStore
     files: FileService
+    embeddings: EmbeddingProviders
 
     # ---------- knowledge bases ----------
 
     def create(self, caller: AdminCaller, settings: KnowledgeBaseSettings) -> KnowledgeBaseRecord:
         """New knowledge bases grant no roles: nobody reads them until an admin says who may."""
-        return self.store.create_knowledge_base(caller.workspace_id, check_settings(settings))
+        return self.store.create_knowledge_base(caller.workspace_id, self._checked(caller, settings))
 
     def list_knowledge_bases(self, caller: AdminCaller) -> list[KnowledgeBaseRecord]:
         return self.store.list_knowledge_bases(caller.workspace_id)
@@ -55,7 +58,7 @@ class KnowledgeService:
 
         Changing the embedding re-queues every document.
         """
-        checked = check_settings(settings)
+        checked = self._checked(caller, settings)
         current = self.store.get_knowledge_base(caller.workspace_id, kb_id)
         if checked.chunking.mode is not current.settings.chunking.mode:
             raise InvalidKnowledgeSettingsError("The chunking mode cannot change. Create a new knowledge base instead.")
@@ -70,6 +73,19 @@ class KnowledgeService:
 
     def role_options(self, caller: AdminCaller) -> list[RoleOption]:
         return self.store.list_role_options(caller.workspace_id)
+
+    def _checked(self, caller: AdminCaller, settings: KnowledgeBaseSettings) -> KnowledgeBaseSettings:
+        """Validate settings; an embedding provider must have a plugin and saved credentials (no network call)."""
+        checked = check_settings(settings)
+        provider = checked.embedding.provider
+        if provider is None:
+            return checked
+        availability = self.embeddings.availability(caller.workspace_id, provider)
+        if availability is EmbeddingAvailability.UNSUPPORTED:
+            raise InvalidKnowledgeSettingsError(f"{provider} cannot create embeddings.")
+        if availability is EmbeddingAvailability.NOT_CONFIGURED:
+            raise InvalidKnowledgeSettingsError(f"Save the {provider} credentials before using it for embeddings.")
+        return checked
 
     # ---------- documents ----------
 

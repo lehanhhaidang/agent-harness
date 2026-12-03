@@ -8,7 +8,7 @@ them, and they must be a subset of the knowledge base's roles.
 
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.knowledge import ChunkMode, DocumentStatus, ReaderKind
@@ -74,6 +74,8 @@ class Document(IdMixin, TimestampMixin, TypeBase):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     char_count: Mapped[int] = mapped_column(Integer, default=0)
     segment_count: Mapped[int] = mapped_column(Integer, default=0)
+    embedding_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    """Tokens billed to embed this document's last indexing; cache hits add nothing."""
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )

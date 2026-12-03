@@ -23,3 +23,20 @@ class ProviderErrorKind(StrEnum):
     UNAVAILABLE = "unavailable"
     BLOCKED_ADDRESS = "blocked_address"
     """The endpoint is on an address the outbound policy denies (private, loopback, metadata)."""
+
+
+class EmbeddingPurpose(StrEnum):
+    """Why texts are embedded. Some providers embed queries and documents differently."""
+
+    DOCUMENT = "document"
+    QUERY = "query"
+
+
+class EmbeddingAvailability(StrEnum):
+    """Whether a workspace can embed with a provider, decided without calling it."""
+
+    READY = "ready"
+    UNSUPPORTED = "unsupported"
+    """No embedding plugin by that name."""
+    NOT_CONFIGURED = "not_configured"
+    """The provider has no saved credentials in the workspace."""

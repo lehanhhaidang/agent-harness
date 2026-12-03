@@ -156,6 +156,22 @@ export const zEmbeddingBody = z.object({
 });
 
 /**
+ * EmbeddingCheckBody
+ */
+export const zEmbeddingCheckBody = z.object({
+    model: z.string().min(1).max(200)
+});
+
+/**
+ * EmbeddingProviderResponse
+ */
+export const zEmbeddingProviderResponse = z.object({
+    configured: z.boolean(),
+    label: z.string(),
+    name: z.string()
+});
+
+/**
  * EnabledBody
  */
 export const zEnabledBody = z.object({
@@ -320,6 +336,30 @@ export const zPromptVersionResponse = z.object({
     published_at: z.iso.datetime(),
     published_by: z.uuid().nullable(),
     version: z.int()
+});
+
+/**
+ * ProviderErrorKind
+ *
+ * Categories every plugin maps provider failures to. Fallback and load balancing rely on them.
+ */
+export const zProviderErrorKind = z.enum([
+    'auth',
+    'rate_limit',
+    'quota',
+    'invalid_request',
+    'unavailable',
+    'blocked_address'
+]);
+
+/**
+ * EmbeddingCheckResponse
+ */
+export const zEmbeddingCheckResponse = z.object({
+    dimension: z.int().nullable(),
+    error_kind: zProviderErrorKind.nullable(),
+    message: z.string().nullable(),
+    ok: z.boolean()
 });
 
 /**
@@ -784,6 +824,24 @@ export const zGetAppUsageQuery = z.object({
  * Successful Response
  */
 export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
+
+/**
+ * Response List Embedding Providers
+ *
+ * Successful Response
+ */
+export const zListEmbeddingProvidersResponse = z.array(zEmbeddingProviderResponse);
+
+export const zCheckEmbeddingModelBody = zEmbeddingCheckBody;
+
+export const zCheckEmbeddingModelPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCheckEmbeddingModelResponse = zEmbeddingCheckResponse;
 
 /**
  * Response List Knowledge Bases

@@ -1,10 +1,23 @@
-"""`ModelCredentials` for the chat slice, backed by the providers slice."""
+"""Credentials for the chat and embeddings slices, backed by the providers slice."""
 
 from collections.abc import Mapping
 
 from libs.caller import WorkspaceId
 from services.chat.contracts import ChatNotConfiguredError
 from services.providers.service import ProviderService
+
+
+class ProviderEmbeddingCredentials:
+    """`EmbeddingCredentials` for the embeddings slice: the model provider's saved credentials."""
+
+    def __init__(self, providers: ProviderService) -> None:
+        self._providers = providers
+
+    def get(self, workspace_id: WorkspaceId, provider: str) -> Mapping[str, str] | None:
+        return self._providers.decrypted_credentials(workspace_id, provider)
+
+    def configured(self, workspace_id: WorkspaceId) -> set[str]:
+        return self._providers.configured_providers(workspace_id)
 
 
 class ProviderServiceCredentials:

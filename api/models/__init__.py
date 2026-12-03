@@ -8,6 +8,7 @@ from models.accounts import Account, SetupState, Workspace, WorkspaceMember
 from models.apps import App, AppRole, PromptVersion
 from models.base import TypeBase
 from models.chat import Conversation, Message
+from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
 from models.knowledge import (
     Document,
@@ -27,6 +28,8 @@ __all__ = [
     "Conversation",
     "Document",
     "DocumentRole",
+    "EmbeddingCacheEntry",
+    "EmbeddingUsage",
     "EndUser",
     "KnowledgeBase",
     "KnowledgeBaseRole",

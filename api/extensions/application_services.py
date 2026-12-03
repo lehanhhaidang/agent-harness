@@ -19,7 +19,8 @@ from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
 from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
-from adapters.provider_credentials import ProviderServiceCredentials
+from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
+from adapters.provider_credentials import ProviderEmbeddingCredentials, ProviderServiceCredentials
 from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
@@ -32,12 +33,13 @@ from libs.clock import utcnow
 from libs.ids import new_id
 from libs.keys import derive_key
 from libs.outbound_http import GuardedOutboundHttp
-from providers.registry import build_plugin_catalog
+from providers.registry import build_embedding_registry, build_plugin_catalog
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
+from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.providers.credential_repository import SqlCredentialStore
@@ -48,6 +50,7 @@ from services.accounts.setup import SetupService
 from services.apps.service import AppService, PromptService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
+from services.embeddings.service import EmbeddingService
 from services.files.service import FileService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
@@ -102,6 +105,7 @@ class ApplicationServices:
     chat_transport: ChatTransportSettings
     usage: UsageService
     files: FileService
+    embeddings: EmbeddingService
     knowledge: KnowledgeService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
@@ -126,6 +130,13 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
     )
     accounts = SqlAccountStore(session_factory)
+    embeddings = EmbeddingService(
+        plugins=build_embedding_registry(outbound),
+        credentials=ProviderEmbeddingCredentials(providers),
+        documents=SqlDocumentEmbeddingCache(session_factory),
+        queries=RedisQueryEmbeddingCache(redis, settings.EMBEDDING_QUERY_CACHE_SECONDS),
+        usage=SqlEmbeddingUsageLedger(session_factory),
+    )
     files = FileService(
         store=LocalFileStore(Path(settings.STORAGE_FILES_ROOT)),
         limits=SqlUploadLimitsStore(session_factory),
@@ -187,7 +198,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,
-        knowledge=KnowledgeService(store=SqlKnowledgeStore(session_factory), files=files),
+        embeddings=embeddings,
+        knowledge=KnowledgeService(store=SqlKnowledgeStore(session_factory), files=files, embeddings=embeddings),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,

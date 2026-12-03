@@ -39,6 +39,8 @@ Each plugin package provides:
 
 A plugin never reads configuration, environment variables, or the database. It receives decrypted credentials and validated parameters at construction from the composition root.
 
+Embedding plugins use the credentials of the model provider with the same name (an OpenAI key saved for chat also embeds); they have no credential schema of their own.
+
 A plugin that makes HTTP calls sends them through the client it is handed, built by the guarded `OutboundHttp` (`libs/outbound_http.py`), so an admin-set URL cannot reach internal addresses. A plugin whose SDK cannot take that client may only call a fixed endpoint.
 
 ## Registry and loading
