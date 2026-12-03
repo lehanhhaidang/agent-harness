@@ -540,6 +540,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -554,6 +561,7 @@
           "char_count",
           "segment_count",
           "role_ids",
+          "warnings",
           "created_at"
         ],
         "title": "DocumentResponse",
@@ -1026,11 +1034,15 @@
             },
             "title": "Role Ids",
             "type": "array"
+          },
+          "search_mode": {
+            "$ref": "#/components/schemas/SearchMode"
           }
         },
         "required": [
           "name",
           "id",
+          "search_mode",
           "embedding_dimension",
           "role_ids",
           "document_count",
@@ -1687,6 +1699,15 @@
         ],
         "title": "RunStateResponse",
         "type": "object"
+      },
+      "SearchMode": {
+        "description": "How a knowledge base can be searched, decided by whether it has an embedding model.",
+        "enum": [
+          "full_text",
+          "hybrid"
+        ],
+        "title": "SearchMode",
+        "type": "string"
       },
       "SegmentPageResponse": {
         "properties": {
@@ -3330,6 +3351,60 @@
           }
         },
         "summary": "Set Document Enabled",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/reindex": {
+      "post": {
+        "description": "Queue the document for indexing again, for example after a failure or a stuck `queued` state.",
+        "operationId": "reindex_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Doc Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reindex Document",
         "tags": [
           "knowledge"
         ]

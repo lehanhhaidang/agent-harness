@@ -1,0 +1,272 @@
+"""Indexing one document: read, prepare, embed, and store its segments and search index.
+
+Status runs `queued` → `parsing` → `chunking` → `embedding` → `ready`, or `error` with a message
+safe to show to the admin. A knowledge base without an embedding model indexes full text only
+and the document carries the `no_embedding_model` warning.
+
+Invariants:
+- Idempotent per document version: a `ready` document whose fingerprint (file, chunking, reader,
+  embedding) has not changed is left alone, so redelivered tasks do nothing.
+- One indexer per document at a time (a lock); a busy document is reported, not waited for.
+- Segments and their index rows are replaced in one transaction, after all network calls
+  (embedding) are done, so a reader never sees half of a document.
+- A file or settings change during indexing is detected at save time; the stale result is
+  discarded and the document stays queued for the newer request.
+"""
+
+import hashlib
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Protocol
+from uuid import UUID
+
+from domain.ingestion.chunking import Chunk, ParentChunk
+from domain.ingestion.tokens import tokenize
+from enums.knowledge import DocumentStatus, ReaderKind
+from libs.caller import WorkspaceId
+from libs.ids import new_id
+from services.embeddings.contracts import EmbeddedTexts, EmbeddingError, EmbeddingUnavailableError
+from services.files.contracts import FileKey, StoredFileMissingError
+from services.ingestion.contracts import DocumentReader, IndexWarning, ReadError
+from services.ingestion.preparation import PreparedDocument, prepare
+from services.knowledge.contracts import ChunkSettings, DocumentId, EmbeddingChoice, KnowledgeBaseId
+
+# ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class IndexJob:
+    """What indexing needs, loaded fresh from the database (never from the task payload)."""
+
+    workspace_id: WorkspaceId
+    knowledge_base_id: KnowledgeBaseId
+    document_id: DocumentId
+    file_key: FileKey
+    extension: str
+    content_hash: str
+    status: DocumentStatus
+    indexed_version: str | None
+    chunking: ChunkSettings
+    embedding: EmbeddingChoice
+    reader: ReaderKind
+    reader_fallback: bool
+
+    @property
+    def version(self) -> str:
+        """Fingerprint of everything that decides the result; changing any of it means indexing again."""
+        payload = {
+            "file": self.content_hash,
+            "chunking": repr(self.chunking),
+            "reader": self.reader.value,
+            "embedding": [self.embedding.provider, self.embedding.model],
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentDraft:
+    id: UUID
+    parent_id: UUID | None
+    position: int
+    content: str
+    page: int | None
+    searchable: bool
+    """True for the units that are embedded and keyword-indexed (general chunks, child chunks)."""
+
+
+@dataclass(frozen=True, slots=True)
+class IndexedDocument:
+    """Everything one indexing run writes, in one transaction."""
+
+    version: str
+    segments: tuple[SegmentDraft, ...]
+    tokens: dict[UUID, list[str]]
+    """Keyword tokens per searchable segment."""
+    vectors: dict[UUID, tuple[float, ...]] = field(default_factory=dict)
+    """Embedding per searchable segment; empty when the knowledge base has no embedding model."""
+    char_count: int = 0
+    embedding_tokens: int = 0
+    warnings: tuple[str, ...] = ()
+
+
+class IndexOutcome(StrEnum):
+    INDEXED = "indexed"
+    UNCHANGED = "unchanged"
+    """Already `ready` at this version; nothing done."""
+    FAILED = "failed"
+    """The document is now `error` with a message."""
+    BUSY = "busy"
+    """Another indexer holds the document; the caller retries later."""
+    GONE = "gone"
+    """The document no longer exists."""
+    STALE = "stale"
+    """The file or settings changed meanwhile; the result was discarded."""
+
+
+# ---------- ports ----------
+
+
+class IndexStore(Protocol):
+    """Document state and the search index. Every method filters by workspace and knowledge base."""
+
+    def load_job(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexJob | None: ...
+
+    def set_status(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, status: DocumentStatus
+    ) -> None: ...
+
+    def fail(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, message: str) -> None:
+        """Status `error` with `message`; previous segments stay searchable."""
+        ...
+
+    def save(self, job: IndexJob, result: IndexedDocument) -> bool:
+        """Replace the document's segments and index rows and mark it `ready`, in one transaction.
+
+        Returns False, writing nothing, when the document is gone or its current version no
+        longer equals `result.version`. Sets the knowledge base's embedding dimension on first
+        use and rebuilds the index column when the dimension changed.
+        """
+        ...
+
+
+class DocumentLock(Protocol):
+    def acquire(self, doc_id: DocumentId) -> "LockHandle | None":
+        """A held lock, or None when another indexer holds it."""
+        ...
+
+
+class LockHandle(Protocol):
+    def release(self) -> None: ...
+
+
+class StoredFiles(Protocol):
+    def load(self, key: FileKey) -> bytes:
+        """Raises `StoredFileMissingError`."""
+        ...
+
+
+class DocumentEmbedder(Protocol):
+    def embed_documents(
+        self,
+        workspace_id: WorkspaceId,
+        provider: str,
+        model: str,
+        texts: Sequence[str],
+        knowledge_base_id: UUID | None = None,
+    ) -> EmbeddedTexts:
+        """Raises `EmbeddingUnavailableError` or `EmbeddingError`."""
+        ...
+
+
+class ReaderCatalog(Protocol):
+    def find(self, kind: ReaderKind) -> DocumentReader | None:
+        """The reader, or None when it is not configured on this install."""
+        ...
+
+
+# ---------- service ----------
+
+READER_UNAVAILABLE = "The chosen reader is not available on this install. Choose another reader or enable the fallback."
+FILE_MISSING = "The uploaded file is missing from storage. Upload it again."
+UNEXPECTED_FAILURE = "Indexing failed unexpectedly. Try indexing the document again."
+
+
+@dataclass(frozen=True, slots=True)
+class IndexingService:
+    store: IndexStore
+    locks: DocumentLock
+    files: StoredFiles
+    readers: ReaderCatalog
+    embedder: DocumentEmbedder
+
+    def index(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexOutcome:
+        handle = self.locks.acquire(doc_id)
+        if handle is None:
+            return IndexOutcome.BUSY
+        try:
+            return self._index(workspace_id, kb_id, doc_id)
+        finally:
+            handle.release()
+
+    def fail_unexpectedly(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
+        """Called by the task adapter after an unexpected error, so the document never stays mid-way."""
+        self.store.fail(workspace_id, kb_id, doc_id, UNEXPECTED_FAILURE)
+
+    def _index(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexOutcome:
+        job = self.store.load_job(workspace_id, kb_id, doc_id)
+        if job is None:
+            return IndexOutcome.GONE
+        if job.status is DocumentStatus.READY and job.indexed_version == job.version:
+            return IndexOutcome.UNCHANGED
+        try:
+            result = self._build(job)
+        except (ReadError, EmbeddingError, EmbeddingUnavailableError) as error:
+            self.store.fail(workspace_id, kb_id, doc_id, error.message)
+            return IndexOutcome.FAILED
+        except StoredFileMissingError:
+            self.store.fail(workspace_id, kb_id, doc_id, FILE_MISSING)
+            return IndexOutcome.FAILED
+        except _ReaderUnavailableError:
+            self.store.fail(workspace_id, kb_id, doc_id, READER_UNAVAILABLE)
+            return IndexOutcome.FAILED
+        return IndexOutcome.INDEXED if self.store.save(job, result) else IndexOutcome.STALE
+
+    def _build(self, job: IndexJob) -> IndexedDocument:
+        ids = (job.workspace_id, job.knowledge_base_id, job.document_id)
+        self.store.set_status(*ids, DocumentStatus.PARSING)
+        extracted = self._reader(job).read(job.extension, self.files.load(job.file_key))
+        self.store.set_status(*ids, DocumentStatus.CHUNKING)
+        prepared = prepare(extracted, job.chunking)
+        segments = _drafts(prepared)
+        searchable = [s for s in segments if s.searchable]
+        tokens = {s.id: tokenize(s.content) for s in searchable}
+        warnings = [w.value for w in prepared.warnings]
+        if job.embedding.provider is None or job.embedding.model is None:
+            warnings.append(IndexWarning.NO_EMBEDDING_MODEL.value)
+            return IndexedDocument(job.version, segments, tokens, {}, prepared.char_count, 0, tuple(warnings))
+        self.store.set_status(*ids, DocumentStatus.EMBEDDING)
+        embedded = self.embedder.embed_documents(
+            job.workspace_id,
+            job.embedding.provider,
+            job.embedding.model,
+            [s.content for s in searchable],
+            job.knowledge_base_id,
+        )
+        vectors = {s.id: v for s, v in zip(searchable, embedded.vectors, strict=True)}
+        return IndexedDocument(
+            job.version, segments, tokens, vectors, prepared.char_count, embedded.billed_tokens, tuple(warnings)
+        )
+
+    def _reader(self, job: IndexJob) -> DocumentReader:
+        reader = self.readers.find(job.reader)
+        if reader is not None:
+            return reader
+        fallback = self.readers.find(ReaderKind.BUILTIN) if job.reader_fallback else None
+        if fallback is None:
+            raise _ReaderUnavailableError
+        return fallback
+
+
+class _ReaderUnavailableError(Exception):
+    pass
+
+
+def _drafts(prepared: PreparedDocument) -> tuple[SegmentDraft, ...]:
+    """Segment rows in order: general chunks are searchable; in parent-child mode only children are."""
+    drafts: list[SegmentDraft] = []
+    for chunk in prepared.chunks:
+        if isinstance(chunk, Chunk):
+            drafts.append(SegmentDraft(new_id(), None, len(drafts) + 1, chunk.content, chunk.page, True))
+            continue
+        drafts.extend(_parent_and_children(chunk, len(drafts)))
+    return tuple(drafts)
+
+
+def _parent_and_children(parent: ParentChunk, offset: int) -> list[SegmentDraft]:
+    parent_id = new_id()
+    rows = [SegmentDraft(parent_id, None, offset + 1, parent.content, parent.page, False)]
+    for child in parent.children:
+        rows.append(SegmentDraft(new_id(), parent_id, offset + len(rows) + 1, child, parent.page, True))
+    return rows

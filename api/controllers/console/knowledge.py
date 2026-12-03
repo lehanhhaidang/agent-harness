@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
+from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from extensions.dependencies import ServicesDep
 from services.apps.contracts import RoleId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
@@ -105,6 +105,8 @@ class PageQuery:
 
 class KnowledgeBaseResponse(KnowledgeBaseBody):
     id: UUID
+    search_mode: SearchMode
+    """`full_text` until an embedding model is chosen: keyword search only."""
     embedding_dimension: int | None
     role_ids: list[UUID]
     document_count: int
@@ -124,6 +126,8 @@ class DocumentResponse(BaseModel):
     segment_count: int
     role_ids: list[UUID]
     """Empty: the document inherits the knowledge base's roles."""
+    warnings: list[str]
+    """From the last indexing, for example `legacy_vietnamese_font` or `no_embedding_model`."""
     created_at: datetime
 
 
@@ -210,6 +214,7 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
             score_threshold=retrieval.score_threshold,
             rerank_enabled=retrieval.rerank_enabled,
         ),
+        search_mode=record.search_mode,
         embedding_dimension=record.embedding_dimension,
         role_ids=list(record.role_ids),
         document_count=record.document_count,
@@ -230,6 +235,7 @@ def _document(record: DocumentRecord) -> DocumentResponse:
         char_count=record.char_count,
         segment_count=record.segment_count,
         role_ids=list(record.role_ids),
+        warnings=list(record.warnings),
         created_at=record.created_at,
     )
 
@@ -349,6 +355,12 @@ def set_document_roles(
     """Limit the document to some of its knowledge base's roles. An empty list means it inherits them."""
     record = services.knowledge.set_document_roles(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id), _roles(body))
     return _document(record)
+
+
+@router.post("/knowledge-bases/{kb_id}/documents/{doc_id}/reindex", response_model=DocumentResponse)
+def reindex_document(kb_id: UUID, doc_id: UUID, caller: AdminDep, services: ServicesDep) -> DocumentResponse:
+    """Queue the document for indexing again, for example after a failure or a stuck `queued` state."""
+    return _document(services.knowledge.reindex_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
 
 
 @router.delete("/knowledge-bases/{kb_id}/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)

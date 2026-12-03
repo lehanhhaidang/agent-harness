@@ -6,12 +6,18 @@ from alembic.migration import MigrationContext
 from sqlalchemy import Engine, create_engine, inspect
 
 from models import TypeBase
+from models.base import is_runtime_table
 from tests.integration.alembic_support import alembic_config
+
+
+def _not_runtime(_object: object, name: str | None, type_: str, reflected: bool, _compare_to: object) -> bool:
+    return not (type_ == "table" and reflected and is_runtime_table(name))
 
 
 def test_models_match_migrations(migrated_engine: Engine) -> None:
     with migrated_engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), TypeBase.metadata)
+        context = MigrationContext.configure(conn, opts={"compare_type": True, "include_object": _not_runtime})
+        diff = compare_metadata(context, TypeBase.metadata)
 
     assert diff == []
 

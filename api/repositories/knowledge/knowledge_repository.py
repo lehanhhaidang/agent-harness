@@ -12,6 +12,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from adapters.vector_store import pgvector_index
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
 from libs.caller import AppId, WorkspaceId
 from models import App, AppRole, Document, DocumentRole, KnowledgeBase, KnowledgeBaseRole, Segment, UploadedFile
@@ -103,6 +104,11 @@ def _columns(settings: KnowledgeBaseSettings) -> dict[str, Any]:
     }
 
 
+def knowledge_base_settings(kb: KnowledgeBase) -> KnowledgeBaseSettings:
+    """Settings of a loaded knowledge base row. Shared with the indexing repository."""
+    return _settings(kb)
+
+
 def _settings(kb: KnowledgeBase) -> KnowledgeBaseSettings:
     return KnowledgeBaseSettings(
         name=kb.name,
@@ -158,6 +164,7 @@ def _document_record(session: Session, doc: Document, file: UploadedFile) -> Doc
         segment_count=doc.segment_count,
         role_ids=tuple(RoleId(r) for r in role_ids),
         created_at=doc.created_at,
+        warnings=tuple(doc.warnings or ()),
     )
 
 
@@ -234,6 +241,7 @@ class SqlKnowledgeStore:
                     )
                 )
             )
+            pgvector_index.drop_table(session, kb_id)
             session.execute(
                 delete(KnowledgeBase).where(KnowledgeBase.workspace_id == workspace_id, KnowledgeBase.id == kb_id)
             )
@@ -366,6 +374,15 @@ class SqlKnowledgeStore:
                 DocumentRole(workspace_id=workspace_id, knowledge_base_id=kb_id, document_id=doc_id, role_id=r)
                 for r in role_ids
             )
+            session.flush()
+            return _document_record(session, doc, file)
+
+    def requeue_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        with self._sessions.begin() as session:
+            doc, file = _load_document(session, workspace_id, kb_id, doc_id)
+            doc.status = DocumentStatus.QUEUED
+            doc.error = None
+            doc.indexed_version = None
             session.flush()
             return _document_record(session, doc, file)
 

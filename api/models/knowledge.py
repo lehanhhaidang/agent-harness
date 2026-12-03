@@ -76,6 +76,10 @@ class Document(IdMixin, TimestampMixin, TypeBase):
     segment_count: Mapped[int] = mapped_column(Integer, default=0)
     embedding_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     """Tokens billed to embed this document's last indexing; cache hits add nothing."""
+    warnings: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """`ReadWarning` values from the last indexing, such as a legacy font or no embedding model."""
+    indexed_version: Mapped[str | None] = mapped_column(String(HASH_LENGTH), default=None)
+    """Fingerprint of what the last successful indexing used (file, chunking, reader, embedding); None until then."""
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
@@ -96,6 +100,8 @@ class Segment(IdMixin, TimestampMixin, TypeBase):
     content: Mapped[str] = mapped_column(LongText)
     content_hash: Mapped[str] = mapped_column(String(HASH_LENGTH))
     char_count: Mapped[int] = mapped_column(Integer)
+    page: Mapped[int | None] = mapped_column(Integer, default=None)
+    """1-based page in paged formats, for citations; None otherwise."""
     parent_id: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("segments.id", ondelete="CASCADE"), default=None, index=True
     )

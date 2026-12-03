@@ -11,12 +11,18 @@ from sqlalchemy import engine_from_config, pool
 
 import models
 from configs import HarnessSettings
+from models.base import is_runtime_table
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = models.TypeBase.metadata
+
+
+def include_object(_object: object, name: str | None, type_: str, reflected: bool, _compare_to: object) -> bool:
+    """Leave runtime tables (per-knowledge-base search indexes) out of autogenerate."""
+    return not (type_ == "table" and reflected and is_runtime_table(name))
 
 
 def _database_url() -> str:
@@ -33,6 +39,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
+        include_object=include_object,
     )
     with context.begin_transaction():
         context.run_migrations()

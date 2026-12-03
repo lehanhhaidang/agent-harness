@@ -53,3 +53,13 @@ class DocumentReader(Protocol):
     def read(self, extension: str, data: bytes) -> ExtractedDocument:
         """Sections in reading order. Raises `ReadError`; never returns an empty document."""
         ...
+
+
+# ---------- indexing ----------
+
+
+class IndexWarning(StrEnum):
+    """Warnings the indexing step adds next to the reader's own."""
+
+    NO_EMBEDDING_MODEL = "no_embedding_model"
+    """The knowledge base has no embedding model: the document is searchable by keywords only."""

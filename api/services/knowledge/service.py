@@ -1,8 +1,10 @@
 """Knowledge base and document use cases. Every admin (owner or admin) may manage them.
 
 Uploading stores the bytes first, then records the document; if recording fails, the stored
-bytes are removed. Deleting removes the rows first and the bytes after the commit, so a crash
-in between leaves at worst an unreferenced file, never a row pointing at nothing.
+bytes are removed. Indexing is queued after the write commits: on upload, on request, and for
+every document when the embedding model or chunk sizes change. Deleting removes the rows first
+and the bytes after the commit, so a crash in between leaves at worst an unreferenced file,
+never a row pointing at nothing.
 """
 
 from collections.abc import Sequence
@@ -17,6 +19,7 @@ from services.knowledge.contracts import (
     DocumentId,
     DocumentRecord,
     EmbeddingProviders,
+    IndexQueue,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
     KnowledgeBaseRecord,
@@ -38,6 +41,7 @@ class KnowledgeService:
     store: KnowledgeStore
     files: FileService
     embeddings: EmbeddingProviders
+    index_queue: IndexQueue
 
     # ---------- knowledge bases ----------
 
@@ -62,7 +66,11 @@ class KnowledgeService:
         current = self.store.get_knowledge_base(caller.workspace_id, kb_id)
         if checked.chunking.mode is not current.settings.chunking.mode:
             raise InvalidKnowledgeSettingsError("The chunking mode cannot change. Create a new knowledge base instead.")
-        return self.store.update_knowledge_base(caller.workspace_id, kb_id, checked)
+        updated = self.store.update_knowledge_base(caller.workspace_id, kb_id, checked)
+        if (current.settings.embedding, current.settings.chunking) != (checked.embedding, checked.chunking):
+            for document in self.store.list_documents(caller.workspace_id, kb_id):
+                self.index_queue.enqueue(caller.workspace_id, kb_id, document.id)
+        return updated
 
     def delete(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> None:
         removed = self.store.delete_knowledge_base(caller.workspace_id, kb_id)
@@ -95,10 +103,18 @@ class KnowledgeService:
         stored = self.files.store_upload(caller, upload)
         document = NewDocument(file=stored, name=_document_name(upload.filename), created_by=caller.account_id)
         try:
-            return self.store.add_document(caller.workspace_id, kb_id, document)
+            record = self.store.add_document(caller.workspace_id, kb_id, document)
         except BaseException:
             self.files.delete([stored.key])
             raise
+        self.index_queue.enqueue(caller.workspace_id, kb_id, record.id)
+        return record
+
+    def reindex_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        """Queue the document for indexing again, also when nothing changed (for example after a failure)."""
+        record = self.store.requeue_document(caller.workspace_id, kb_id, doc_id)
+        self.index_queue.enqueue(caller.workspace_id, kb_id, doc_id)
+        return record
 
     def list_documents(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> list[DocumentRecord]:
         return self.store.list_documents(caller.workspace_id, kb_id)
