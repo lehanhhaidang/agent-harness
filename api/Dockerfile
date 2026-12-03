@@ -17,7 +17,8 @@ FROM base AS runtime
 RUN groupadd --system harness && useradd --system --gid harness --home /app harness
 COPY --from=deps /app/.venv /app/.venv
 COPY . .
-RUN chmod +x docker/entrypoint.sh && chown -R harness:harness /app
+# /app/storage holds the generated master key; mount a volume there.
+RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage && chown -R harness:harness /app
 USER harness
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5001

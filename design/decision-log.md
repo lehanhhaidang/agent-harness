@@ -18,4 +18,5 @@
 | 2026-12-03 | Before P0 | Synchronous core with chat runs streamed through Redis Streams; admin sign-in with Argon2id; owner and admin roles; OpenAI and OpenRouter first; frontend stack chosen. |
 | 2026-12-03 | Agent runtime | Pydantic AI replaces the hand-written Function Calling and ReAct loop. |
 | 2026-12-03 | Widget embedding | Widget pages send `frame-ancestors` from the app's allowed origins; loader and widget check origin, source window, and message type on every `postMessage`; anonymous sessions must carry an allowed host origin. |
-| 2026-12-03 | P0 | Accepted: anonymous and JWT visitors chat with streamed answers, roles get their own prompts, statistics show tokens. The `web` compose service, SSRF-safe client, and rate limits carry over. |
+| 2026-12-03 | P0 | Accepted: anonymous and JWT visitors chat with streamed answers, roles get their own prompts, statistics show tokens. The SSRF-safe client and rate limits carry over; the `web` compose service was added right after. |
+| 2026-12-03 | Master key | `HARNESS_SECRET_KEY` may stay empty: the first start generates a key and keeps it in the `harness-storage` volume, shared by api and worker; an explicit key wins. The volume is backed up with the database. |

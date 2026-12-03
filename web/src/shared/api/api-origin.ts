@@ -1,7 +1,8 @@
 /**
- * Where the Next server reaches the API when it is not behind the reverse
- * proxy: the dev rewrites and the widget's embed-policy lookup use it.
- * Server-side only; the browser always calls the API on its own origin.
+ * Where the Next server reaches the API. `src/proxy.ts` forwards the API paths
+ * there and looks up widget embed settings. Read at request time, so a built
+ * image takes it from the environment it runs in. Server-side only; the
+ * browser always calls the API on the pages' own origin.
  */
 export function apiOrigin(): string {
   return process.env.API_ORIGIN ?? "http://localhost:5001";

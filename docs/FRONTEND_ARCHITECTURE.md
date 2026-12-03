@@ -57,8 +57,9 @@ features/providers/
 
 - The backend is reached only through the client generated from FastAPI's OpenAPI schema by `@hey-api/openapi-ts`: the Fetch client, the SDK (with Zod response validation), Zod schemas, and TanStack Query options. No handwritten `fetch` calls, HTTP libraries, or copied DTO types. When the contract is wrong, fix the backend schema and regenerate.
 - `pnpm api:generate` reads `../api/openapi.json`, which `uv run python -m scripts.export_openapi` writes in `api/`. The generated output is committed; CI regenerates it and fails on any diff.
-- The generated client takes its runtime configuration from `shared/api/client-config.ts`: a same-origin base URL (the reverse proxy routes `/api`), `credentials: "include"` for the session cookies, and the auth transport as its `fetch`.
-- Outside the reverse proxy (`next dev`, `next start`), `next.config.ts` rewrites `/console/api/*`, `/widget/api/*`, and `/health` to `API_ORIGIN` (default `http://localhost:5001`), so the session cookies stay first-party.
+- The generated client takes its runtime configuration from `shared/api/client-config.ts`: a same-origin base URL, `credentials: "include"` for the session cookies, and the auth transport as its `fetch`.
+- The browser talks only to the web server. `src/proxy.ts` forwards `/console/api/*`, `/widget/api/*`, and `/health` to `API_ORIGIN` (default `http://localhost:5001`), so the session cookies stay first-party and the widget needs no CORS. It runs at request time rather than as `next.config.ts` rewrites, which are fixed at build time: one image reads `API_ORIGIN` wherever it runs.
+- The Docker image (`web/Dockerfile`) is a Next standalone build started with `node server.js`; its runtime settings are `API_ORIGIN` and `PORT`.
 - **Auth transport** (`shared/api/auth-fetch.ts`):
   - Unsafe methods (anything but GET, HEAD, OPTIONS, TRACE) carry `X-CSRF-Token`, read from the readable CSRF cookie (double-submit).
   - A 401 triggers one call to the refresh endpoint, then a single retry of the original request with a fresh CSRF token. Concurrent 401s share one refresh. If the refresh fails, the original 401 is returned and the session-expired callback runs.

@@ -24,6 +24,7 @@ from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.redis_setup import build_redis
+from extensions.secret_key import resolve_secret_key
 from libs.clock import utcnow
 from libs.keys import derive_key
 from providers.registry import build_plugin_catalog
@@ -96,7 +97,7 @@ class ApplicationServices:
 
 
 def build_application_services(settings: HarnessSettings) -> ApplicationServices:
-    master_key = settings.HARNESS_SECRET_KEY.get_secret_value()
+    master_key = resolve_secret_key(settings)
     engine = build_engine(settings.SQLALCHEMY_DATABASE_URI)
     session_factory = build_session_factory(engine)
     redis = build_redis(settings.REDIS_URL)

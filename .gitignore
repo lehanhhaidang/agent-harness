@@ -34,3 +34,6 @@ Thumbs.db
 
 # Local environment files
 api/.env
+
+# Generated master key in local development (api/storage/secret_key)
+api/storage/
