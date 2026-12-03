@@ -130,6 +130,11 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
         "The assistant is unavailable right now.",
     ),
     ProviderErrorKind.UNAVAILABLE: (ChatErrorCode.MODEL_UNAVAILABLE, 503, "The assistant is unavailable right now."),
+    ProviderErrorKind.BLOCKED_ADDRESS: (
+        ChatErrorCode.MODEL_UNAVAILABLE,
+        503,
+        "The assistant is unavailable right now.",
+    ),
 }
 
 

@@ -8,8 +8,10 @@ A third-party package registers a model plugin under the entry-point group
 from collections.abc import Callable, Iterable
 from importlib.metadata import entry_points
 
+import httpx
 from pydantic_ai.models import Model
 
+from libs.outbound_http import OutboundHttp
 from providers.model.anthropic import AnthropicModelPlugin
 from providers.model.base import PydanticAIModelPlugin
 from providers.model.openai import OpenAIModelPlugin
@@ -39,16 +41,18 @@ class PluginCatalog:
             raise UnknownProviderError
         return plugin
 
-    def build_model(self, provider: str, model: str, credentials: dict[str, str]) -> Model:
-        """A Pydantic AI model from the named plugin. Raises `UnknownProviderError`."""
+    def build_model(
+        self, provider: str, model: str, credentials: dict[str, str], http_client: httpx.AsyncClient
+    ) -> Model:
+        """A Pydantic AI model from the named plugin, sending through `http_client`. Raises `UnknownProviderError`."""
         plugin = self.get(provider)
         if not isinstance(plugin, PydanticAIModelPlugin):
             raise UnknownProviderError
-        return plugin.build_model(credentials, model)
+        return plugin.build_model(credentials, model, http_client)
 
 
-def builtin_model_plugins() -> list[ModelPlugin]:
-    return [OpenAIModelPlugin(), OpenRouterModelPlugin(), AnthropicModelPlugin()]
+def builtin_model_plugins(outbound: OutboundHttp) -> list[ModelPlugin]:
+    return [OpenAIModelPlugin(outbound), OpenRouterModelPlugin(outbound), AnthropicModelPlugin(outbound)]
 
 
 def installed_model_plugins() -> list[ModelPlugin]:
@@ -56,5 +60,5 @@ def installed_model_plugins() -> list[ModelPlugin]:
     return [factory() for factory in factories]
 
 
-def build_plugin_catalog() -> PluginCatalog:
-    return PluginCatalog([*builtin_model_plugins(), *installed_model_plugins()])
+def build_plugin_catalog(outbound: OutboundHttp) -> PluginCatalog:
+    return PluginCatalog([*builtin_model_plugins(outbound), *installed_model_plugins()])

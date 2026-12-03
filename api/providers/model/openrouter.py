@@ -2,6 +2,7 @@
 
 from typing import override
 
+import httpx
 from pydantic_ai.models import Model
 from pydantic_ai.models.openrouter import OpenRouterModel
 from pydantic_ai.providers.openrouter import OpenRouterProvider
@@ -28,5 +29,6 @@ class OpenRouterModelPlugin(PydanticAIModelPlugin):
         return MANIFEST
 
     @override
-    def build_model(self, credentials: CredentialValues, model: str) -> Model:
-        return OpenRouterModel(model, provider=OpenRouterProvider(api_key=credentials["api_key"]))
+    def build_model(self, credentials: CredentialValues, model: str, http_client: httpx.AsyncClient) -> Model:
+        provider = OpenRouterProvider(api_key=credentials["api_key"], http_client=http_client)
+        return OpenRouterModel(model, provider=provider)

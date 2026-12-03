@@ -2,6 +2,7 @@
 
 from typing import override
 
+import httpx
 from pydantic_ai.models import Model
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.providers.anthropic import AnthropicProvider
@@ -28,5 +29,8 @@ class AnthropicModelPlugin(PydanticAIModelPlugin):
         return MANIFEST
 
     @override
-    def build_model(self, credentials: CredentialValues, model: str) -> Model:
+    def build_model(self, credentials: CredentialValues, model: str, http_client: httpx.AsyncClient) -> Model:
+        # The Anthropic SDK only accepts an httpx2 client, so `http_client` is not used. Safe because the
+        # endpoint is fixed (api.anthropic.com); add a base URL field only together with a guarded client.
+        del http_client
         return AnthropicModel(model, provider=AnthropicProvider(api_key=credentials["api_key"]))

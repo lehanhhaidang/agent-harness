@@ -7,6 +7,7 @@ built container; nothing else constructs services or adapters.
 
 import secrets
 from dataclasses import dataclass
+from pathlib import Path
 
 from redis import Redis
 from sqlalchemy import Engine
@@ -20,13 +21,18 @@ from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from adapters.provider_credentials import ProviderServiceCredentials
 from adapters.queue.celery_run_queue import CeleryRunQueue
+from adapters.storage.local_file_store import LocalFileStore
+from adapters.storage.upload_limits import DefaultUploadLimits
 from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
+from extensions.outbound import build_outbound_policy, build_resolver
 from extensions.redis_setup import build_redis
 from extensions.secret_key import resolve_secret_key
 from libs.clock import utcnow
+from libs.ids import new_id
 from libs.keys import derive_key
+from libs.outbound_http import GuardedOutboundHttp
 from providers.registry import build_plugin_catalog
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
@@ -41,6 +47,7 @@ from services.accounts.setup import SetupService
 from services.apps.service import AppService, PromptService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
+from services.files.service import FileService
 from services.providers.service import ProviderService
 from services.system.health import HealthService
 from services.widget.admission import WidgetAdmissionService
@@ -92,6 +99,7 @@ class ApplicationServices:
     chat_runs: ChatRunService
     chat_transport: ChatTransportSettings
     usage: UsageService
+    files: FileService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
 
@@ -103,7 +111,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     redis = build_redis(settings.REDIS_URL)
 
     hasher = Argon2PasswordHasher()
-    catalog = build_plugin_catalog()
+    outbound = GuardedOutboundHttp(build_outbound_policy(settings), build_resolver(settings))
+    catalog = build_plugin_catalog(outbound)
     app_store = SqlAppStore(session_factory)
     chat_store = SqlChatStore(session_factory)
     run_events = RedisRunEventStream(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
@@ -158,7 +167,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             runs=chat_store,
             configs=SqlChatConfigSource(session_factory),
             credentials=ProviderServiceCredentials(providers),
-            model=PydanticAIChatRunner(catalog.build_model),
+            model=PydanticAIChatRunner(catalog.build_model, outbound),
             events=run_events,
             stop_flags=stop_flags,
             clock=utcnow,
@@ -168,6 +177,11 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
         ),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
+        files=FileService(
+            store=LocalFileStore(Path(settings.STORAGE_FILES_ROOT)),
+            limits=DefaultUploadLimits(ceiling_bytes=settings.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024),
+            new_id=new_id,
+        ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,

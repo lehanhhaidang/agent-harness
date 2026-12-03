@@ -94,7 +94,8 @@
       "rate_limit": "Nhà cung cấp đang giới hạn tần suất. Thử lại sau.",
       "quota": "Tài khoản đã hết hạn mức hoặc hết tiền.",
       "invalid_request": "Nhà cung cấp từ chối yêu cầu. Kiểm tra tên model.",
-      "unavailable": "Không kết nối được tới nhà cung cấp."
+      "unavailable": "Không kết nối được tới nhà cung cấp.",
+      "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng nội bộ hoặc mạng riêng."
     }
   },
   "model": {

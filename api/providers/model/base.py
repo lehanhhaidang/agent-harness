@@ -1,18 +1,25 @@
 """Shared behavior of model plugins built on Pydantic AI providers.
 
 A plugin subclass declares its manifest and how to build a Pydantic AI model from
-credentials. This base class implements the connection check and translates
-provider failures into `ProviderErrorKind` categories.
+credentials and an HTTP client. This base class implements the connection check and
+translates provider failures into `ProviderErrorKind` categories.
+
+The HTTP client comes from the guarded `OutboundHttp`, so an admin-set base URL cannot
+reach internal addresses. The caller owns the client: it is opened and closed around
+one run, inside the event loop that uses it.
 """
 
+import asyncio
 from abc import ABC, abstractmethod
 
+import httpx
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, ModelHTTPError, UsageLimitExceeded
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
 from enums.providers import ProviderErrorKind
+from libs.outbound_http import OutboundHttp, OutboundRefusedError, blocked_by_policy
 from services.providers.contracts import ConnectionCheck, CredentialValues, ModelPluginManifest
 
 CHECK_PROMPT = "Reply with OK."
@@ -35,11 +42,14 @@ _MESSAGES: dict[ProviderErrorKind, str] = {
     ProviderErrorKind.QUOTA: "The provider account has no remaining quota or credit.",
     ProviderErrorKind.INVALID_REQUEST: "The provider rejected the request. Check the model id.",
     ProviderErrorKind.UNAVAILABLE: "The provider could not be reached.",
+    ProviderErrorKind.BLOCKED_ADDRESS: "This address is not allowed: it points to a private or internal network.",
 }
 
 
 def classify_model_error(error: Exception) -> ProviderErrorKind:
     """Map a Pydantic AI failure to a category. Unknown failures count as `UNAVAILABLE`."""
+    if blocked_by_policy(error):
+        return ProviderErrorKind.BLOCKED_ADDRESS
     if not isinstance(error, ModelHTTPError):
         return ProviderErrorKind.UNAVAILABLE
     details = f"{error.provider_error_code or ''} {error.provider_error_type or ''} {error.body or ''}".lower()
@@ -55,28 +65,38 @@ def failed_check(kind: ProviderErrorKind) -> ConnectionCheck:
 
 
 class PydanticAIModelPlugin(ABC):
+    def __init__(self, outbound: OutboundHttp) -> None:
+        self._outbound = outbound
+
     @property
     @abstractmethod
     def manifest(self) -> ModelPluginManifest: ...
 
     @abstractmethod
-    def build_model(self, credentials: CredentialValues, model: str) -> Model:
-        """A Pydantic AI model for these credentials. Must not make network calls."""
+    def build_model(self, credentials: CredentialValues, model: str, http_client: httpx.AsyncClient) -> Model:
+        """A Pydantic AI model for these credentials, sending through `http_client`. Must not make network calls.
+
+        A plugin whose SDK cannot take this client must only call a fixed endpoint, never an admin-set URL.
+        """
 
     def check_connection(self, credentials: CredentialValues, model: str) -> ConnectionCheck:
         """One minimal request (a few output tokens). Never raises for provider failures."""
         if not model:
             return ConnectionCheck(ok=False, error_kind=ProviderErrorKind.INVALID_REQUEST, message="Enter a model id.")
-        agent = Agent(self.build_model(credentials, model))
         try:
-            agent.run_sync(
+            asyncio.run(self._send_check(credentials, model))
+        except UsageLimitExceeded:
+            return ConnectionCheck(ok=True)
+        except (ModelAPIError, AgentRunError, TimeoutError, OSError, OutboundRefusedError) as error:
+            return failed_check(classify_model_error(error))
+        return ConnectionCheck(ok=True)
+
+    async def _send_check(self, credentials: CredentialValues, model: str) -> None:
+        async with self._outbound.async_client() as http_client:
+            agent = Agent(self.build_model(credentials, model, http_client))
+            await agent.run(
                 CHECK_PROMPT,
                 model_settings={"max_tokens": 5},
                 usage_limits=UsageLimits(request_limit=1),
                 timeout=CHECK_TIMEOUT_SECONDS,
             )
-        except UsageLimitExceeded:
-            return ConnectionCheck(ok=True)
-        except (ModelAPIError, AgentRunError, TimeoutError, OSError) as error:
-            return failed_check(classify_model_error(error))
-        return ConnectionCheck(ok=True)

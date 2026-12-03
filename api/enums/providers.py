@@ -21,3 +21,5 @@ class ProviderErrorKind(StrEnum):
     QUOTA = "quota"
     INVALID_REQUEST = "invalid_request"
     UNAVAILABLE = "unavailable"
+    BLOCKED_ADDRESS = "blocked_address"
+    """The endpoint is on an address the outbound policy denies (private, loopback, metadata)."""

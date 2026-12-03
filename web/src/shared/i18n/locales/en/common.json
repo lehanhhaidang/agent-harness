@@ -94,7 +94,8 @@
       "rate_limit": "The provider is rate limiting requests. Try again later.",
       "quota": "The account has no quota or credit left.",
       "invalid_request": "The provider rejected the request. Check the model name.",
-      "unavailable": "The provider could not be reached."
+      "unavailable": "The provider could not be reached.",
+      "blocked_address": "This address is not allowed: it points to a private or internal network."
     }
   },
   "model": {
