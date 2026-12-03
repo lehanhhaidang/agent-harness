@@ -26,7 +26,7 @@ The harness is built for the author's own work first: whenever a project needs a
 | 8. Prompt caching | Decided | [design/components/08-prompt-caching.md](design/components/08-prompt-caching.md) |
 | 9. Model selection and routing | Decided | [design/components/09-model-routing.md](design/components/09-model-routing.md) |
 | Decisions before P0 | Decided | [design/pre-p0-decisions.md](design/pre-p0-decisions.md) |
-| Roadmap (P0–P5) | Decided | [design/roadmap.md](design/roadmap.md) |
+| Roadmap (P0–P6) | Decided | [design/roadmap.md](design/roadmap.md) |
 | P0: running skeleton | Done (2026-12-03) | [design/phases/P0.md](design/phases/P0.md) |
 | P1: RAG and permissions | Planned | [design/phases/P1.md](design/phases/P1.md) |
 | Chat streaming contract | Decided | [docs/CHAT_STREAMING.md](docs/CHAT_STREAMING.md) |

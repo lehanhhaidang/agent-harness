@@ -73,6 +73,14 @@ Application services receive this value first and derive every permission check 
 
 The harness is self-hosted, one install per project, but it is built tenant-ready: every owned row and every query carries `workspace_id`. A self-hosted install creates one default workspace at first start, and users never see the concept. Multi-tenant hosting later needs product work (workspace management, sign-up, quotas, stronger isolation), not a rewrite of tables and queries. Never add a code path that reads or writes owned data without a `workspace_id`. Below the transport layer, never read identity from request objects, context variables, or framework globals.
 
+Sharing one install among several workspaces is planned (P6). Until then, keep these rules so it needs no refactor:
+
+- **Two tiers of limits.** The operator sets a ceiling in the environment; a workspace admin sets a value within it in the database. Services read limits through a port that answers for a workspace, never from settings directly.
+- **Operator settings stay operator settings.** Anything that protects the install (allowed internal hosts, ceilings, infrastructure URLs) is never editable from a workspace.
+- **Every key carries the workspace.** Storage keys (`files/{workspace_id}/…`), cache keys, Redis keys, and rate-limit keys (`ratelimit:{workspace_id}:{app_id}:{end user or IP}`). Nothing cached is shared across workspaces, embeddings included.
+- **Usage is recorded per workspace** for every call that costs money (chat, embeddings, later rerank and tools), so quotas and billing can be built on it.
+- **Filter by workspace even when the table is already scoped**, such as per-knowledge-base vector tables, as a second guard.
+
 ## Adapters
 
 - **Repositories** implement persistence and query ports. Each operation owns its session: a short read or one bounded write transaction. Every statement filters by the complete owner chain. Rows become records before the session closes; sessions, persistence models, and lazy relationships never cross a port. See [repositories](BACKEND_REPOSITORIES.md) and [SQLAlchemy](BACKEND_SQLALCHEMY.md).
