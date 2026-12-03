@@ -36,8 +36,8 @@
 ### Store permission metadata where retrieval filters it
 
 - Category: security
-- Description: Retrieval filters by workspace and role inside the vector query, so the filterable permission data must be part of what the vector store indexes.
-- Suggested fix: Write `workspace_id`, `knowledge_base_id`, and the effective allowed roles of a document into each chunk's metadata, and recompute them in the same write path whenever knowledge-base or document permissions change. Document this invariant on the repository that writes it.
+- Description: Retrieval filters by workspace and role inside the vector query (pre-filter), so the query must be able to see each chunk's workspace, knowledge base, document, and the roles allowed to read it.
+- Suggested fix: With pgvector, which shares the database with the access tables, join `knowledge_base_roles` and `document_roles` in the retrieval query instead of copying roles into chunks; an access change then applies at once and nothing can drift. Vector rows still carry `workspace_id`, `knowledge_base_id`, and `document_id`. A vector store that cannot join (Qdrant, Weaviate, ...) must instead receive each document's effective role IDs in chunk metadata, recomputed in the same write path whenever access changes; document that invariant on the adapter that writes it.
 
 ### Avoid redundant indexes
 

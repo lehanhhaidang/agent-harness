@@ -1,0 +1,27 @@
+"""Text normalization applied to every extracted text and every query.
+
+Vietnamese letters have several valid code point sequences (macOS often stores decomposed
+forms), so comparisons, hashes, and keyword matches only agree when both sides use NFC.
+Invariant: `normalize_text` is idempotent.
+"""
+
+import re
+import unicodedata
+
+_ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
+"""Zero-width spaces and joiners, word joiner, byte order mark, soft hyphen."""
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f￾￿]")
+_SPACES = re.compile(r"[ \t   -   　]+")
+_BLANK_LINES = re.compile(r"\n{3,}")
+
+
+def normalize_text(text: str) -> str:
+    """NFC; line endings as `\\n`; no control or zero-width characters; runs of spaces collapsed.
+
+    Line breaks are kept (at most one blank line in a row), because chunking splits on them.
+    The ideographic space (U+3000) becomes a plain space like any other horizontal space.
+    """
+    text = unicodedata.normalize("NFC", text).replace("\r\n", "\n").replace("\r", "\n")
+    text = _CONTROL.sub("", text.translate(_ZERO_WIDTH))
+    lines = (_SPACES.sub(" ", line).strip() for line in text.split("\n"))
+    return _BLANK_LINES.sub("\n\n", "\n".join(lines)).strip()
