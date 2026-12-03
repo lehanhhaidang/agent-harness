@@ -27,6 +27,8 @@ from sqlalchemy.orm import Session
 
 HNSW_VECTOR_MAX_DIMENSIONS = 2000
 HNSW_HALFVEC_MAX_DIMENSIONS = 4000
+ADVISORY_LOCK_SPACE = 0x6B62
+"""First key of the two-key advisory locks taken here ("kb"), apart from other advisory lock users."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,8 +45,22 @@ def table_name(knowledge_base_id: UUID) -> str:
 
 
 def ensure_table(session: Session, knowledge_base_id: UUID) -> None:
+    """Create the extension and the table if missing, and lock the table's schema for this transaction.
+
+    `IF NOT EXISTS` is not safe against concurrent creators in PostgreSQL (two workers indexing
+    the first documents of a base both try, and one fails on a unique violation), so creation is
+    serialized with transaction-level advisory locks: one for the extension, one per knowledge
+    base. The per-base lock is held until commit, so concurrent saves to one base also apply
+    column changes one after another.
+    """
     table = table_name(knowledge_base_id)
-    session.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    if not session.scalar(text("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')")):
+        session.execute(text("SELECT pg_advisory_xact_lock(:space, 0)"), {"space": ADVISORY_LOCK_SPACE})
+        session.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:space, hashtext(:table))"),
+        {"space": ADVISORY_LOCK_SPACE, "table": table},
+    )
     session.execute(
         text(
             f"CREATE TABLE IF NOT EXISTS {table} ("

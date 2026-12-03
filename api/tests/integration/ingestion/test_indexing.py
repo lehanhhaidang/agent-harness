@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -324,3 +325,26 @@ def test_requeue_forces_indexing_again(world: World) -> None:
     assert requeued.status is DocumentStatus.QUEUED
     assert world.index(kb, doc) is IndexOutcome.INDEXED
     assert world.document(doc).status is DocumentStatus.READY
+
+
+def test_first_documents_of_a_base_can_be_indexed_at_the_same_time(world: World) -> None:
+    """Two workers creating the base's table and embedding column at once must both succeed."""
+    kb = world.knowledge_base()
+    first = world.upload(kb, "a.txt", TEXT.encode())
+    second = world.upload(kb, "b.txt", "Một tài liệu khác. Another document.".encode())
+    both_embedded = threading.Barrier(2, timeout=10)
+    world.embedder.on_embed = both_embedded.wait
+    outcomes: dict[DocumentId, IndexOutcome] = {}
+
+    def index(doc: DocumentId) -> None:
+        outcomes[doc] = world.index(kb, doc)
+
+    threads = [threading.Thread(target=index, args=(doc,)) for doc in (first, second)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert outcomes == {first: IndexOutcome.INDEXED, second: IndexOutcome.INDEXED}
+    assert {world.document(d).status for d in (first, second)} == {DocumentStatus.READY}
+    assert all(has_vector for _, _, has_vector in world.index_rows(kb))
