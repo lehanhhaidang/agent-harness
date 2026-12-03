@@ -7,7 +7,10 @@ export const DialogRoot = BaseDialog.Root;
 export const DialogTrigger = BaseDialog.Trigger;
 export const DialogClose = BaseDialog.Close;
 
-export type DialogContentProps = Omit<ComponentProps<typeof BaseDialog.Popup>, "className"> & {
+export type DialogContentProps = Omit<
+  ComponentProps<typeof BaseDialog.Popup>,
+  "className" | "title"
+> & {
   title: ReactNode;
   description?: ReactNode;
   className?: string;
