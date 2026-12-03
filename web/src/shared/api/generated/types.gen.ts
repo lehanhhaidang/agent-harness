@@ -866,6 +866,21 @@ export type ProviderResponse = {
 export type ReaderKind = 'builtin' | 'docling' | 'unstructured';
 
 /**
+ * ReaderStatusResponse
+ */
+export type ReaderStatusResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    kind: ReaderKind;
+    /**
+     * Reachable
+     */
+    reachable: boolean;
+};
+
+/**
  * RetrievalBody
  */
 export type RetrievalBody = {
@@ -2554,6 +2569,24 @@ export type SaveCredentialsResponses = {
 };
 
 export type SaveCredentialsResponse = SaveCredentialsResponses[keyof SaveCredentialsResponses];
+
+export type ListReaderStatusesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/readers';
+};
+
+export type ListReaderStatusesResponses = {
+    /**
+     * Response List Reader Statuses
+     *
+     * Successful Response
+     */
+    200: Array<ReaderStatusResponse>;
+};
+
+export type ListReaderStatusesResponse = ListReaderStatusesResponses[keyof ListReaderStatusesResponses];
 
 export type RefreshData = {
     body?: never;

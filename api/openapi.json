@@ -1432,6 +1432,28 @@
         "title": "ReaderKind",
         "type": "string"
       },
+      "ReaderStatusResponse": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReaderKind"
+          },
+          "reachable": {
+            "title": "Reachable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "configured",
+          "reachable"
+        ],
+        "title": "ReaderStatusResponse",
+        "type": "object"
+      },
       "RetrievalBody": {
         "properties": {
           "method": {
@@ -4053,6 +4075,32 @@
         "summary": "Save Credentials",
         "tags": [
           "providers"
+        ]
+      }
+    },
+    "/console/api/readers": {
+      "get": {
+        "description": "Readers this install offers (built-in always; Docling and Unstructured when installed), and if they answer.",
+        "operationId": "list_reader_statuses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReaderStatusResponse"
+                  },
+                  "title": "Response List Reader Statuses",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Reader Statuses",
+        "tags": [
+          "knowledge"
         ]
       }
     },

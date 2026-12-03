@@ -12,6 +12,7 @@ from configs.chat import ChatSettings
 from configs.database import DatabaseSettings, DatabaseType
 from configs.deployment import DeploymentEnvironment, DeploymentSettings
 from configs.outbound import OutboundSettings
+from configs.readers import ReaderSettings
 from configs.redis import RedisSettings
 from configs.security import SecuritySettings
 from configs.storage import StorageSettings
@@ -26,6 +27,7 @@ class HarnessSettings(
     ChatSettings,
     OutboundSettings,
     StorageSettings,
+    ReaderSettings,
 ):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True, validate_by_name=True

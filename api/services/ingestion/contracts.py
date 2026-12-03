@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from domain.ingestion.chunking import Section
+from enums.knowledge import ReaderKind
 
 
 class ReadFailure(StrEnum):
@@ -20,6 +21,8 @@ class ReadFailure(StrEnum):
     """The file has no text at all."""
     NO_TEXT_LAYER = "no_text_layer"
     """A PDF whose pages are images (a scan): only OCR, such as the Docling reader, can read it."""
+    SERVICE_UNAVAILABLE = "service_unavailable"
+    """An optional reader service did not answer, timed out, or failed; trying again may work."""
 
 
 class ReadWarning(StrEnum):
@@ -41,12 +44,22 @@ class ReadError(Exception):
         ReadFailure.UNREADABLE: "The file could not be read. It may be damaged or password protected.",
         ReadFailure.NO_TEXT: "The file contains no text.",
         ReadFailure.NO_TEXT_LAYER: "This PDF has no text layer (it is a scan). Use the Docling reader with OCR.",
+        ReadFailure.SERVICE_UNAVAILABLE: "The document reader service did not answer. Try indexing again later.",
     }
 
     def __init__(self, failure: ReadFailure) -> None:
         super().__init__(self.MESSAGES[failure])
         self.failure = failure
         self.message = self.MESSAGES[failure]
+
+
+@dataclass(frozen=True, slots=True)
+class ReaderStatus:
+    kind: ReaderKind
+    configured: bool
+    """The operator set it up on this install."""
+    reachable: bool
+    """It answered just now. The built-in reader always does."""
 
 
 class DocumentReader(Protocol):

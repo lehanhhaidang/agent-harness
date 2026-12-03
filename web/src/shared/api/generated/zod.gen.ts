@@ -388,6 +388,15 @@ export const zReaderKind = z.enum([
 ]);
 
 /**
+ * ReaderStatusResponse
+ */
+export const zReaderStatusResponse = z.object({
+    configured: z.boolean(),
+    kind: zReaderKind,
+    reachable: z.boolean()
+});
+
+/**
  * RetrievalMethod
  */
 export const zRetrievalMethod = z.enum([
@@ -1103,6 +1112,13 @@ export const zSaveCredentialsPath = z.object({
  * Successful Response
  */
 export const zSaveCredentialsResponse = zCredentialsResponse;
+
+/**
+ * Response List Reader Statuses
+ *
+ * Successful Response
+ */
+export const zListReaderStatusesResponse = z.array(zReaderStatusResponse);
 
 /**
  * Successful Response

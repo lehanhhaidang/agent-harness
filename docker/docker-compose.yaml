@@ -125,6 +125,24 @@ services:
     ports:
       - "${DEVHOST_PORT:-8080}:8080"
 
+  # Optional document readers. Start with --profile docling and/or --profile unstructured,
+  # and set DOCLING_SERVE_URL / UNSTRUCTURED_API_URL in .env so api and worker use them.
+  # Both images are large (unpacked: docling-serve-cpu 7.84 GB, unstructured-api 31.9 GB) and need
+  # several GB of RAM. For scanned Vietnamese, Unstructured OCR works best (see design/phases/P1.md).
+  docling:
+    profiles: ["docling"]
+    image: quay.io/docling-project/docling-serve-cpu:v1.41.0
+    restart: unless-stopped
+    environment:
+      # One worker: with the local engine, async tasks live in the worker that accepted them.
+      UVICORN_WORKERS: "1"
+      DOCLING_SERVE_ENABLE_UI: "false"
+
+  unstructured:
+    profiles: ["unstructured"]
+    image: quay.io/unstructured-io/unstructured-api:0.1.16
+    restart: unless-stopped
+
 # Volume names are pinned to the ones created before the project was renamed from
 # agent-harness, so upgrading keeps the database, uploads, and the generated master key.
 # Upgrading an existing install: stop the old project once, keeping its volumes,

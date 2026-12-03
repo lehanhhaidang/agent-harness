@@ -9,6 +9,7 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import SecretStr
 from redis import Redis
 from sqlalchemy import Engine
 
@@ -24,7 +25,7 @@ from adapters.locks.redis_document_lock import RedisDocumentLock
 from adapters.provider_credentials import ProviderEmbeddingCredentials, ProviderServiceCredentials
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
-from adapters.readers.catalog import build_reader_registry
+from adapters.readers.catalog import OptionalReaders, build_reader_registry
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
@@ -139,6 +140,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
     )
     accounts = SqlAccountStore(session_factory)
+    readers = build_reader_registry(_optional_readers(settings))
     embeddings = EmbeddingService(
         plugins=build_embedding_registry(outbound),
         credentials=ProviderEmbeddingCredentials(providers),
@@ -213,12 +215,13 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             files=files,
             embeddings=embeddings,
             index_queue=CeleryIndexQueue(settings.REDIS_URL),
+            readers=readers,
         ),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),
             locks=RedisDocumentLock(redis, timeout_seconds=INDEXING_LOCK_SECONDS),
             files=files.store,
-            readers=build_reader_registry(),
+            readers=readers,
             embedder=embeddings,
         ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
@@ -227,4 +230,21 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             access_ttl=settings.ACCESS_TOKEN_TTL_SECONDS,
             refresh_ttl=settings.REFRESH_TOKEN_TTL_SECONDS,
         ),
+    )
+
+
+def _optional_readers(settings: HarnessSettings) -> OptionalReaders:
+    def secret(value: SecretStr | None) -> str | None:
+        return value.get_secret_value() if value is not None else None
+
+    return OptionalReaders(
+        docling_url=settings.DOCLING_SERVE_URL,
+        docling_api_key=secret(settings.DOCLING_SERVE_API_KEY),
+        docling_ocr_languages=settings.DOCLING_OCR_LANGUAGES,
+        docling_ocr_preset=settings.DOCLING_OCR_PRESET,
+        docling_timeout_seconds=settings.DOCLING_TIMEOUT_SECONDS,
+        unstructured_url=settings.UNSTRUCTURED_API_URL,
+        unstructured_api_key=secret(settings.UNSTRUCTURED_API_KEY),
+        unstructured_languages=settings.UNSTRUCTURED_LANGUAGES,
+        unstructured_timeout_seconds=settings.UNSTRUCTURED_TIMEOUT_SECONDS,
     )
