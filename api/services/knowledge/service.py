@@ -15,6 +15,7 @@ from libs.caller import AdminCaller
 from services.apps.contracts import RoleId
 from services.files.contracts import Upload
 from services.files.service import FileService
+from services.ingestion.contracts import ReaderStatus
 from services.knowledge.contracts import (
     DocumentId,
     DocumentRecord,
@@ -26,6 +27,7 @@ from services.knowledge.contracts import (
     KnowledgeBaseSettings,
     KnowledgeStore,
     NewDocument,
+    ReaderAvailability,
     RoleOption,
     SegmentId,
     SegmentPage,
@@ -42,6 +44,7 @@ class KnowledgeService:
     files: FileService
     embeddings: EmbeddingProviders
     index_queue: IndexQueue
+    readers: ReaderAvailability
 
     # ---------- knowledge bases ----------
 
@@ -79,12 +82,22 @@ class KnowledgeService:
     def set_roles(self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]) -> KnowledgeBaseRecord:
         return self.store.set_knowledge_base_roles(caller.workspace_id, kb_id, _unique(role_ids))
 
+    def reader_statuses(self, caller: AdminCaller) -> list[ReaderStatus]:
+        """Which readers this install offers and whether they answer, for choosing a knowledge base's reader."""
+        del caller
+        return self.readers.statuses()
+
     def role_options(self, caller: AdminCaller) -> list[RoleOption]:
         return self.store.list_role_options(caller.workspace_id)
 
     def _checked(self, caller: AdminCaller, settings: KnowledgeBaseSettings) -> KnowledgeBaseSettings:
-        """Validate settings; an embedding provider must have a plugin and saved credentials (no network call)."""
+        """Validate settings without network calls.
+
+        The reader must be installed; an embedding provider must have a plugin and saved credentials.
+        """
         checked = check_settings(settings)
+        if not self.readers.is_configured(checked.reader):
+            raise InvalidKnowledgeSettingsError(f"The {checked.reader.value} reader is not installed on this server.")
         provider = checked.embedding.provider
         if provider is None:
             return checked

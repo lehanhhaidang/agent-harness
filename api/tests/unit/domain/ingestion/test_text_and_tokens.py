@@ -89,3 +89,11 @@ def test_japanese_kanji_and_kana_become_bigrams_and_single_characters_stay() -> 
 
 def test_mixed_scripts_split_at_script_boundaries() -> None:
     assert tokenize("RAG検索とVector") == ["rag", "検索", "索と", "vector"]
+
+
+def test_spaces_that_ocr_puts_between_cjk_characters_are_removed() -> None:
+    assert normalize_text("員 工 每 年 享 有 帶 薪 年 假 。") == "員工每年享有帶薪年假。"
+    assert normalize_text("社 員 は 毎 年 十 二 日") == "社員は毎年十二日"
+    assert normalize_text("RAG 検索 と Vector 検 索") == "RAG 検索と Vector 検索"
+    assert normalize_text("Hà Nội 河 内") == "Hà Nội 河内"
+    assert tokenize(normalize_text("帶 薪 年 假")) == ["帶薪", "薪年", "年假"]

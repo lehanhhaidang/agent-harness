@@ -153,6 +153,12 @@ class RoleOptionResponse(BaseModel):
     name: str
 
 
+class ReaderStatusResponse(BaseModel):
+    kind: ReaderKind
+    configured: bool
+    reachable: bool
+
+
 class UploadLimitsResponse(BaseModel):
     max_file_mb: int
     allowed_extensions: list[str]
@@ -285,6 +291,15 @@ def list_knowledge_role_options(caller: AdminDep, services: ServicesDep) -> list
     return [
         RoleOptionResponse(id=o.id, app_id=o.app_id, app_name=o.app_name, name=o.name)
         for o in services.knowledge.role_options(caller)
+    ]
+
+
+@router.get("/readers", response_model=list[ReaderStatusResponse])
+def list_reader_statuses(caller: AdminDep, services: ServicesDep) -> list[ReaderStatusResponse]:
+    """Readers this install offers (built-in always; Docling and Unstructured when installed), and if they answer."""
+    return [
+        ReaderStatusResponse(kind=s.kind, configured=s.configured, reachable=s.reachable)
+        for s in services.knowledge.reader_statuses(caller)
     ]
 
 

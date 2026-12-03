@@ -16,6 +16,7 @@ from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.apps.contracts import RoleId
 from services.files.contracts import FileKey, StoredFile
+from services.ingestion.contracts import ReaderStatus
 
 KnowledgeBaseId = NewType("KnowledgeBaseId", UUID)
 DocumentId = NewType("DocumentId", UUID)
@@ -302,4 +303,14 @@ class EmbeddingProviders(Protocol):
 class IndexQueue(Protocol):
     def enqueue(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         """Ask a worker to index the document. Sent after the write that made it necessary commits."""
+        ...
+
+
+class ReaderAvailability(Protocol):
+    def is_configured(self, kind: ReaderKind) -> bool:
+        """Whether this install offers the reader (decided without calling it)."""
+        ...
+
+    def statuses(self) -> list[ReaderStatus]:
+        """Every reader kind, whether it is installed, and whether it answers now (a short network check)."""
         ...
