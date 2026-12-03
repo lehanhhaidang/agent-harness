@@ -336,6 +336,10 @@ export type DocumentResponse = {
      */
     size_bytes: number;
     status: DocumentStatus;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
 };
 
 /**
@@ -618,6 +622,7 @@ export type KnowledgeBaseResponse = {
      * Role Ids
      */
     role_ids: Array<string>;
+    search_mode: SearchMode;
 };
 
 /**
@@ -1030,6 +1035,13 @@ export type RunStateResponse = {
     run_id: string;
     status: MessageStatus;
 };
+
+/**
+ * SearchMode
+ *
+ * How a knowledge base can be searched, decided by whether it has an embedding model.
+ */
+export type SearchMode = 'full_text' | 'hybrid';
 
 /**
  * SegmentPageResponse
@@ -2095,6 +2107,40 @@ export type SetDocumentEnabledResponses = {
 };
 
 export type SetDocumentEnabledResponse = SetDocumentEnabledResponses[keyof SetDocumentEnabledResponses];
+
+export type ReindexDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/reindex';
+};
+
+export type ReindexDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReindexDocumentError = ReindexDocumentErrors[keyof ReindexDocumentErrors];
+
+export type ReindexDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentResponse;
+};
+
+export type ReindexDocumentResponse = ReindexDocumentResponses[keyof ReindexDocumentResponses];
 
 export type SetDocumentRolesData = {
     body: RolesBody;

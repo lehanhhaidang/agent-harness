@@ -154,3 +154,15 @@ def test_workspace_upload_limits(client: TestClient) -> None:
 def test_knowledge_endpoints_need_a_session(client: TestClient) -> None:
     assert client.get("/console/api/knowledge-bases").status_code == 401
     assert client.get("/console/api/workspace/upload-limits").status_code == 401
+
+
+def test_search_mode_and_reindex(client: TestClient) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+    assert kb["search_mode"] == "full_text"
+    doc = upload(client, csrf, kb["id"]).json()
+    assert doc["warnings"] == []
+
+    reindexed = client.post(f"/console/api/knowledge-bases/{kb['id']}/documents/{doc['id']}/reindex", headers=csrf)
+
+    assert (reindexed.status_code, reindexed.json()["status"]) == (200, "queued")

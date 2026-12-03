@@ -39,3 +39,10 @@ class DocumentStatus(StrEnum):
     EMBEDDING = "embedding"
     READY = "ready"
     ERROR = "error"
+
+
+class SearchMode(StrEnum):
+    """How a knowledge base can be searched, decided by whether it has an embedding model."""
+
+    FULL_TEXT = "full_text"
+    HYBRID = "hybrid"

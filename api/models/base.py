@@ -26,6 +26,14 @@ NAMING_CONVENTION = {
 }
 
 
+RUNTIME_TABLE_PREFIXES = ("kb_index_",)
+"""Tables created at run time by the vector store (one per knowledge base), not by migrations."""
+
+
+def is_runtime_table(name: str | None) -> bool:
+    return name is not None and name.startswith(RUNTIME_TABLE_PREFIXES)
+
+
 class TypeBase(MappedAsDataclass, DeclarativeBase, kw_only=True):
     metadata: ClassVar[MetaData] = MetaData(naming_convention=NAMING_CONVENTION)
 

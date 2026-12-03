@@ -128,7 +128,8 @@ export const zDocumentResponse = z.object({
     role_ids: z.array(z.uuid()),
     segment_count: z.int(),
     size_bytes: z.int(),
-    status: zDocumentStatus
+    status: zDocumentStatus,
+    warnings: z.array(z.string())
 });
 
 /**
@@ -423,27 +424,6 @@ export const zKnowledgeBaseBody = z.object({
 });
 
 /**
- * KnowledgeBaseResponse
- */
-export const zKnowledgeBaseResponse = z.object({
-    chunking: z.discriminatedUnion('mode', [
-        zGeneralChunkingBody,
-        zParentChildChunkingBody
-    ]).optional(),
-    created_at: z.iso.datetime(),
-    description: z.string().max(2000).optional().default(''),
-    document_count: z.int(),
-    embedding: zEmbeddingBody.optional(),
-    embedding_dimension: z.int().nullable(),
-    id: z.uuid(),
-    name: z.string().min(1).max(255),
-    reader: zReaderKind.optional().default('builtin'),
-    reader_fallback: z.boolean().optional().default(false),
-    retrieval: zRetrievalBody.optional(),
-    role_ids: z.array(z.uuid())
-});
-
-/**
  * RoleOptionResponse
  */
 export const zRoleOptionResponse = z.object({
@@ -520,6 +500,35 @@ export const zRunStateResponse = z.object({
     error_code: z.string().nullable(),
     run_id: z.uuid(),
     status: zMessageStatus
+});
+
+/**
+ * SearchMode
+ *
+ * How a knowledge base can be searched, decided by whether it has an embedding model.
+ */
+export const zSearchMode = z.enum(['full_text', 'hybrid']);
+
+/**
+ * KnowledgeBaseResponse
+ */
+export const zKnowledgeBaseResponse = z.object({
+    chunking: z.discriminatedUnion('mode', [
+        zGeneralChunkingBody,
+        zParentChildChunkingBody
+    ]).optional(),
+    created_at: z.iso.datetime(),
+    description: z.string().max(2000).optional().default(''),
+    document_count: z.int(),
+    embedding: zEmbeddingBody.optional(),
+    embedding_dimension: z.int().nullable(),
+    id: z.uuid(),
+    name: z.string().min(1).max(255),
+    reader: zReaderKind.optional().default('builtin'),
+    reader_fallback: z.boolean().optional().default(false),
+    retrieval: zRetrievalBody.optional(),
+    role_ids: z.array(z.uuid()),
+    search_mode: zSearchMode
 });
 
 /**
@@ -946,6 +955,16 @@ export const zSetDocumentEnabledPath = z.object({
  * Successful Response
  */
 export const zSetDocumentEnabledResponse = zDocumentResponse;
+
+export const zReindexDocumentPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zReindexDocumentResponse = zDocumentResponse;
 
 export const zSetDocumentRolesBody = zRolesBody;
 

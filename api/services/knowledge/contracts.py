@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Literal, NewType, Protocol
 from uuid import UUID
 
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
+from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.apps.contracts import RoleId
@@ -90,6 +90,11 @@ class KnowledgeBaseRecord:
     document_count: int
     created_at: datetime
 
+    @property
+    def search_mode(self) -> SearchMode:
+        """Hybrid with an embedding model; full text only without one."""
+        return SearchMode.HYBRID if self.settings.embedding.provider else SearchMode.FULL_TEXT
+
 
 @dataclass(frozen=True, slots=True)
 class DocumentRecord:
@@ -106,6 +111,8 @@ class DocumentRecord:
     role_ids: tuple[RoleId, ...]
     """The document's own roles. Empty: it inherits the knowledge base's roles."""
     created_at: datetime
+    warnings: tuple[str, ...] = ()
+    """From the last indexing: a legacy font (`legacy_vietnamese_font`), no embedding model (`no_embedding_model`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,6 +273,10 @@ class KnowledgeStore(Protocol):
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId
     ) -> RemovedFiles: ...
 
+    def requeue_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        """Back to `queued` and forget the indexed version, so the next indexing run does the work again."""
+        ...
+
     def list_segments(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, offset: int, limit: int
     ) -> SegmentPage: ...
@@ -285,4 +296,10 @@ class KnowledgeStore(Protocol):
 class EmbeddingProviders(Protocol):
     def availability(self, workspace_id: WorkspaceId, provider: str) -> EmbeddingAvailability:
         """Decided without calling the provider: a plugin exists and the workspace saved credentials."""
+        ...
+
+
+class IndexQueue(Protocol):
+    def enqueue(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
+        """Ask a worker to index the document. Sent after the write that made it necessary commits."""
         ...

@@ -20,8 +20,11 @@ from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
+from adapters.locks.redis_document_lock import RedisDocumentLock
 from adapters.provider_credentials import ProviderEmbeddingCredentials, ProviderServiceCredentials
+from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
+from adapters.readers.catalog import build_reader_registry
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
@@ -41,6 +44,7 @@ from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
+from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
@@ -52,10 +56,14 @@ from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.embeddings.service import EmbeddingService
 from services.files.service import FileService
+from services.ingestion.indexing import IndexingService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
 from services.system.health import HealthService
 from services.widget.admission import WidgetAdmissionService
+
+INDEXING_LOCK_SECONDS = 30 * 60
+"""Longer than any indexing run; a crashed worker frees its document after this."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +115,7 @@ class ApplicationServices:
     files: FileService
     embeddings: EmbeddingService
     knowledge: KnowledgeService
+    indexing: IndexingService
     csrf: CsrfTokens
     console: ConsoleTransportSettings
 
@@ -199,7 +208,19 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,
         embeddings=embeddings,
-        knowledge=KnowledgeService(store=SqlKnowledgeStore(session_factory), files=files, embeddings=embeddings),
+        knowledge=KnowledgeService(
+            store=SqlKnowledgeStore(session_factory),
+            files=files,
+            embeddings=embeddings,
+            index_queue=CeleryIndexQueue(settings.REDIS_URL),
+        ),
+        indexing=IndexingService(
+            store=SqlIndexStore(session_factory),
+            locks=RedisDocumentLock(redis, timeout_seconds=INDEXING_LOCK_SECONDS),
+            files=files.store,
+            readers=build_reader_registry(),
+            embedder=embeddings,
+        ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(
             cookie_secure=settings.COOKIE_SECURE,
