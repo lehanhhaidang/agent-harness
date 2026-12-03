@@ -1,5 +1,5 @@
-import { ConsoleHome } from "@/features/console-home";
+import { redirect } from "next/navigation";
 
-export default function ConsolePage() {
-  return <ConsoleHome />;
+export default function ConsoleIndex() {
+  redirect("/apps");
 }

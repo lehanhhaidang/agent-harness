@@ -27,9 +27,11 @@
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
     "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/react": "16.3.3",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "jsdom": "31.0.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "tailwindcss": "4.3.5",

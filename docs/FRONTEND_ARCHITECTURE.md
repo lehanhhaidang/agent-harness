@@ -58,10 +58,12 @@ features/providers/
 - The backend is reached only through the client generated from FastAPI's OpenAPI schema by `@hey-api/openapi-ts`: the Fetch client, the SDK (with Zod response validation), Zod schemas, and TanStack Query options. No handwritten `fetch` calls, HTTP libraries, or copied DTO types. When the contract is wrong, fix the backend schema and regenerate.
 - `pnpm api:generate` reads `../api/openapi.json`, which `uv run python -m scripts.export_openapi` writes in `api/`. The generated output is committed; CI regenerates it and fails on any diff.
 - The generated client takes its runtime configuration from `shared/api/client-config.ts`: a same-origin base URL (the reverse proxy routes `/api`), `credentials: "include"` for the session cookies, and the auth transport as its `fetch`.
+- Outside the reverse proxy (`next dev`, `next start`), `next.config.ts` rewrites `/console/api/*`, `/widget/api/*`, and `/health` to `API_ORIGIN` (default `http://localhost:5001`), so the session cookies stay first-party.
 - **Auth transport** (`shared/api/auth-fetch.ts`):
   - Unsafe methods (anything but GET, HEAD, OPTIONS, TRACE) carry `X-CSRF-Token`, read from the readable CSRF cookie (double-submit).
   - A 401 triggers one call to the refresh endpoint, then a single retry of the original request with a fresh CSRF token. Concurrent 401s share one refresh. If the refresh fails, the original 401 is returned and the session-expired callback runs.
-  - The cookie name and refresh path are placeholders until the backend's auth routes are final.
+  - Requests that still fail with `invalid_session` make the session guard re-check `GET /console/api/me` and send the admin to sign-in.
+- Failed requests show `errors.<code>` from the locale files (`useApiErrorText`); server messages are English only and are not shown.
 - Chat streaming uses SSE. The stream consumer handles the `ping` heartbeat and every variant of the backend's tagged event union explicitly. (Built with the chat feature.)
 
 ## Internationalization
