@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from libs.caller import AppId, EndUserId, WorkspaceId
+from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, EndUser
 from services.widget.contracts import PublicApp
@@ -24,8 +24,8 @@ class SqlPublicAppDirectory:
             app = session.scalar(select(App).where(App.app_code == app_code))
             if app is None:
                 return None
-            roles = session.scalars(
-                select(AppRole.name)
+            roles = session.execute(
+                select(AppRole.name, AppRole.id)
                 .where(AppRole.workspace_id == app.workspace_id, AppRole.app_id == app.id)
                 .order_by(AppRole.created_at)
             )
@@ -33,7 +33,7 @@ class SqlPublicAppDirectory:
                 workspace_id=WorkspaceId(app.workspace_id),
                 app_id=AppId(app.id),
                 site_key=app.site_key,
-                role_names=tuple(roles),
+                role_ids={name: RoleId(role_id) for name, role_id in roles},
                 anonymous_enabled=app.anonymous_enabled,
                 anonymous_role=app.anonymous_role,
                 jwt_issuer=app.jwt_issuer,

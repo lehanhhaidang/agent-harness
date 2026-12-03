@@ -49,6 +49,7 @@ def test_embedding_needs_both_parts_or_neither() -> None:
         KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(top_k=0)),
         KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(top_k=21)),
         KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(score_threshold=1.2)),
+        KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(rerank_enabled=True)),
     ],
 )
 def test_invalid_settings_are_refused(settings: KnowledgeBaseSettings) -> None:

@@ -11,7 +11,7 @@ from uuid import UUID
 
 import jwt
 
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, WidgetCaller, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WidgetCaller, WorkspaceId
 from services.widget.contracts import InvalidWidgetTokenError
 
 ALGORITHM = "HS256"
@@ -37,6 +37,7 @@ class JwtWidgetTokenCodec:
             "app": str(caller.app_id),
             "iat": now,
             "exp": now + self._ttl,
+            "rids": [str(role_id) for role_id in caller.role_ids],
         }
         if isinstance(caller, EndUserCaller):
             payload |= {"kind": KIND_USER, "roles": list(caller.roles), "attrs": dict(caller.attributes)}
@@ -51,7 +52,7 @@ class JwtWidgetTokenCodec:
                 self._key,
                 algorithms=[ALGORITHM],
                 issuer=ISSUER,
-                options={"require": ["exp", "iat", "iss", "sub", "wid", "app", "typ", "kind", "roles"]},
+                options={"require": ["exp", "iat", "iss", "sub", "wid", "app", "typ", "kind", "roles", "rids"]},
             )
             return _caller(payload)
         except (jwt.PyJWTError, ValueError, KeyError, TypeError) as error:
@@ -65,11 +66,19 @@ def _caller(payload: dict[str, Any]) -> WidgetCaller:
     app_id = AppId(UUID(payload["app"]))
     end_user_id = EndUserId(UUID(payload["sub"]))
     roles = tuple(str(role) for role in payload["roles"])
-    if not roles:
-        raise ValueError("token has no role")
+    role_ids = tuple(RoleId(UUID(str(role_id))) for role_id in payload["rids"])
+    if not roles or len(role_ids) != len(roles):
+        raise ValueError("token has no role or mismatched role IDs")
     if payload["kind"] == KIND_ANONYMOUS:
-        return AnonymousCaller(workspace_id=workspace_id, app_id=app_id, end_user_id=end_user_id, role=roles[0])
+        return AnonymousCaller(
+            workspace_id=workspace_id, app_id=app_id, end_user_id=end_user_id, role=roles[0], role_id=role_ids[0]
+        )
     attributes = {str(k): str(v) for k, v in dict(payload.get("attrs", {})).items()}
     return EndUserCaller(
-        workspace_id=workspace_id, app_id=app_id, end_user_id=end_user_id, roles=roles, attributes=attributes
+        workspace_id=workspace_id,
+        app_id=app_id,
+        end_user_id=end_user_id,
+        roles=roles,
+        role_ids=role_ids,
+        attributes=attributes,
     )

@@ -220,6 +220,15 @@ export const zHostSessionRequest = z.object({
 });
 
 /**
+ * MatchedChildResponse
+ */
+export const zMatchedChildResponse = z.object({
+    content: z.string(),
+    score: z.number(),
+    segment_id: z.uuid()
+});
+
+/**
  * MeResponse
  */
 export const zMeResponse = z.object({
@@ -430,6 +439,48 @@ export const zKnowledgeBaseBody = z.object({
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
     retrieval: zRetrievalBody.optional()
+});
+
+/**
+ * RetrievalTestBody
+ */
+export const zRetrievalTestBody = z.object({
+    query: z.string().min(1).max(2000),
+    role_ids: z.array(z.uuid()).min(1).max(50)
+});
+
+/**
+ * RetrievalWarning
+ */
+export const zRetrievalWarning = z.enum([
+    'query_embedding_failed',
+    'no_vectors',
+    'no_keywords'
+]);
+
+/**
+ * RetrievedChunkResponse
+ */
+export const zRetrievedChunkResponse = z.object({
+    children: z.array(zMatchedChildResponse),
+    content: z.string(),
+    document_id: z.uuid(),
+    document_name: z.string(),
+    keyword_score: z.number().nullable(),
+    page: z.int().nullable(),
+    position: z.int(),
+    score: z.number(),
+    segment_id: z.uuid(),
+    vector_score: z.number().nullable()
+});
+
+/**
+ * RetrievalTestResponse
+ */
+export const zRetrievalTestResponse = z.object({
+    chunks: z.array(zRetrievedChunkResponse),
+    method: zRetrievalMethod,
+    warnings: z.array(zRetrievalWarning)
 });
 
 /**
@@ -1014,6 +1065,17 @@ export const zSetSegmentEnabledPath = z.object({
  * Successful Response
  */
 export const zSetSegmentEnabledResponse = zSegmentResponse;
+
+export const zTestRetrievalBody = zRetrievalTestBody;
+
+export const zTestRetrievalPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zTestRetrievalResponse = zRetrievalTestResponse;
 
 export const zSetKnowledgeBaseRolesBody = zRolesBody;
 

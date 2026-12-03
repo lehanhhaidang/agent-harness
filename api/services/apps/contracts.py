@@ -2,12 +2,9 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import NewType, Protocol
-from uuid import UUID
+from typing import Protocol
 
-from libs.caller import AccountId, AppId, WorkspaceId
-
-RoleId = NewType("RoleId", UUID)
+from libs.caller import AccountId, AppId, RoleId, WorkspaceId
 
 # ---------- records ----------
 

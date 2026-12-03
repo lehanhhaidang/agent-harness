@@ -626,6 +626,24 @@ export type KnowledgeBaseResponse = {
 };
 
 /**
+ * MatchedChildResponse
+ */
+export type MatchedChildResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Segment Id
+     */
+    segment_id: string;
+};
+
+/**
  * MeResponse
  */
 export type MeResponse = {
@@ -907,6 +925,86 @@ export type RetrievalBody = {
  * RetrievalMethod
  */
 export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
+
+/**
+ * RetrievalTestBody
+ */
+export type RetrievalTestBody = {
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Role Ids
+     */
+    role_ids: Array<string>;
+};
+
+/**
+ * RetrievalTestResponse
+ */
+export type RetrievalTestResponse = {
+    /**
+     * Chunks
+     */
+    chunks: Array<RetrievedChunkResponse>;
+    method: RetrievalMethod;
+    /**
+     * Warnings
+     */
+    warnings: Array<RetrievalWarning>;
+};
+
+/**
+ * RetrievalWarning
+ */
+export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords';
+
+/**
+ * RetrievedChunkResponse
+ */
+export type RetrievedChunkResponse = {
+    /**
+     * Children
+     */
+    children: Array<MatchedChildResponse>;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Document Id
+     */
+    document_id: string;
+    /**
+     * Document Name
+     */
+    document_name: string;
+    /**
+     * Keyword Score
+     */
+    keyword_score: number | null;
+    /**
+     * Page
+     */
+    page: number | null;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Segment Id
+     */
+    segment_id: string;
+    /**
+     * Vector Score
+     */
+    vector_score: number | null;
+};
 
 /**
  * RoleOptionResponse
@@ -2271,6 +2369,36 @@ export type SetSegmentEnabledResponses = {
 };
 
 export type SetSegmentEnabledResponse = SetSegmentEnabledResponses[keyof SetSegmentEnabledResponses];
+
+export type TestRetrievalData = {
+    body: RetrievalTestBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/retrieval-test';
+};
+
+export type TestRetrievalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TestRetrievalError = TestRetrievalErrors[keyof TestRetrievalErrors];
+
+export type TestRetrievalResponses = {
+    /**
+     * Successful Response
+     */
+    200: RetrievalTestResponse;
+};
+
+export type TestRetrievalResponse = TestRetrievalResponses[keyof TestRetrievalResponses];
 
 export type SetKnowledgeBaseRolesData = {
     body: RolesBody;
