@@ -28,14 +28,14 @@ from services.chat.contracts import (
 from services.chat.events import RunEvent, Usage
 
 
-def scripted_model(chunks: list[str]) -> Callable[[str, str, dict[str, str]], Model]:
+def scripted_model(chunks: list[str]) -> Callable[..., Model]:
     """A model factory whose model streams `chunks` and records what it was asked."""
 
     async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
         for chunk in chunks:
             yield chunk
 
-    return lambda provider, model, credentials: FunctionModel(stream_function=stream)
+    return lambda provider, model, credentials, http_client: FunctionModel(stream_function=stream)
 
 
 @dataclass

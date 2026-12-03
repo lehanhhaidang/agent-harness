@@ -52,14 +52,18 @@ def test_invalid_input_unknown_provider_and_delete(client: TestClient) -> None:
     assert client.get("/console/api/providers/openai/credentials").json()["code"] == "credentials_not_configured"
 
 
-def test_connection_check_reports_an_unreachable_endpoint(client: TestClient) -> None:
+def test_connection_check_refuses_a_base_url_on_an_internal_address(client: TestClient) -> None:
     csrf = signed_in(client)
-    values = {"api_key": API_KEY, "base_url": "http://127.0.0.1:9/v1"}
+    values = {"api_key": API_KEY, "base_url": "http://169.254.169.254/v1"}
 
     result = client.post("/console/api/providers/openai/check", json={"model": "m", "values": values}, headers=csrf)
 
     assert result.status_code == 200
-    assert result.json() == {"ok": False, "error_kind": "unavailable", "message": "The provider could not be reached."}
+    assert result.json() == {
+        "ok": False,
+        "error_kind": "blocked_address",
+        "message": "This address is not allowed: it points to a private or internal network.",
+    }
 
 
 def test_provider_endpoints_need_a_session(client: TestClient) -> None:

@@ -39,6 +39,8 @@ Each plugin package provides:
 
 A plugin never reads configuration, environment variables, or the database. It receives decrypted credentials and validated parameters at construction from the composition root.
 
+A plugin that makes HTTP calls sends them through the client it is handed, built by the guarded `OutboundHttp` (`libs/outbound_http.py`), so an admin-set URL cannot reach internal addresses. A plugin whose SDK cannot take that client may only call a fixed endpoint.
+
 ## Registry and loading
 
 - **Stage 1 (now):** plugins run in-process. Built-in plugins are registered by the catalog in `api/providers/registry.py`; third-party packages add plugins through Python entry points (group `harness.plugins.<kind>`, for example `harness.plugins.model`). Duplicate names fail at startup.

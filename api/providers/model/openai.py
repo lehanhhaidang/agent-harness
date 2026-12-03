@@ -2,6 +2,7 @@
 
 from typing import override
 
+import httpx
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -35,6 +36,8 @@ class OpenAIModelPlugin(PydanticAIModelPlugin):
         return MANIFEST
 
     @override
-    def build_model(self, credentials: CredentialValues, model: str) -> Model:
-        provider = OpenAIProvider(api_key=credentials["api_key"], base_url=credentials.get("base_url") or None)
+    def build_model(self, credentials: CredentialValues, model: str, http_client: httpx.AsyncClient) -> Model:
+        provider = OpenAIProvider(
+            api_key=credentials["api_key"], base_url=credentials.get("base_url") or None, http_client=http_client
+        )
         return OpenAIChatModel(model, provider=provider)

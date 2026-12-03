@@ -10,7 +10,14 @@ import { readCredentialValues } from "./credential-field";
 import { useCheckConnection } from "./provider-queries";
 
 /** Provider error kinds the backend reports (`ProviderErrorKind`). */
-const ERROR_KINDS = ["auth", "rate_limit", "quota", "invalid_request", "unavailable"] as const;
+const ERROR_KINDS = [
+  "auth",
+  "rate_limit",
+  "quota",
+  "invalid_request",
+  "unavailable",
+  "blocked_address",
+] as const;
 type ErrorKind = (typeof ERROR_KINDS)[number];
 
 function isErrorKind(kind: string | null): kind is ErrorKind {

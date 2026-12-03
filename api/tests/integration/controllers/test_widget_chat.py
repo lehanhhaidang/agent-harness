@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
 from extensions.application_services import ApplicationServices
+from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from services.chat.contracts import RunId
 from services.chat.service import ChatRunService
 from tests.fakes.chat import scripted_model
@@ -29,7 +30,9 @@ class InlineQueue:
 
 def use_scripted_model(client: TestClient, chunks: list[str]) -> None:
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
-    worker = replace(services.chat_runs, model=PydanticAIChatRunner(scripted_model(chunks)))
+    worker = replace(
+        services.chat_runs, model=PydanticAIChatRunner(scripted_model(chunks), GuardedOutboundHttp(OutboundPolicy()))
+    )
     chat = replace(services.chat, queue=InlineQueue(worker))
     client.app.state.services = replace(services, chat=chat, chat_runs=worker)  # pyrefly: ignore[missing-attribute]
 

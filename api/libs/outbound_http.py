@@ -1,0 +1,111 @@
+"""Outbound HTTP that cannot be pointed at internal addresses.
+
+Every request to a URL that an admin, an end user, or a model can influence (provider
+base URLs, tools, MCP servers, the External Knowledge API) goes through a client from
+`OutboundHttp`. The clients come from ssrfguard: they resolve a name once, check every
+answer against the denied address table (private, loopback, link-local, cloud metadata,
+and IPv6 forms that embed them), connect to the checked address and verify the peer, so
+a DNS answer that changes between the check and the connection cannot redirect them.
+
+Invariant: a client built here never connects to a denied address unless the operator
+listed its network in `allowed_networks`, and never follows a proxy unless the operator
+set `proxy_url`. Environment proxies (`HTTP_PROXY`, ...) are ignored.
+
+Services the operator runs next to the harness (docling-serve, unstructured-api) are not
+reached through these clients: their URLs come from operator settings, not from anyone
+who could aim them elsewhere, and they live on private addresses that must stay denied
+here.
+"""
+
+import ssl
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from ipaddress import ip_network
+from typing import Any, Protocol
+
+import httpx
+from ssrfguard import Policy, SSRFGuardError
+from ssrfguard.httpx import AsyncClient as GuardedAsyncClient
+from ssrfguard.httpx import Client as GuardedClient
+
+type Resolver = Callable[..., Iterable[tuple[Any, ...]]]
+"""A stand-in for `socket.getaddrinfo`; whatever it returns is still checked."""
+
+OutboundRefusedError = SSRFGuardError
+"""Raised by a guarded client when the policy refuses a URL, an address, a proxy, or a redirect.
+
+It is not an `httpx` error and not an `OSError`; SDKs may let it through unwrapped, so callers
+catch it next to their transport errors."""
+
+
+@dataclass(frozen=True, slots=True)
+class OutboundPolicy:
+    """What outbound clients may reach. Set by the operator; workspaces cannot change it."""
+
+    allowed_ports: frozenset[int] = frozenset({80, 443})
+    allowed_networks: tuple[str, ...] = ()
+    """CIDR ranges allowed although the address table denies them, for example a LAN model server."""
+    connect_timeout_seconds: float = 5.0
+    read_timeout_seconds: float = 300.0
+    """Long by default: model responses stream for minutes."""
+    max_redirects: int = 5
+    proxy_url: str | None = None
+    """Egress proxy for every request. None connects directly, with address pinning."""
+
+
+class OutboundHttp(Protocol):
+    """Builds guarded HTTP clients. The caller owns each client and must close it."""
+
+    def client(self) -> httpx.Client: ...
+
+    def async_client(self) -> httpx.AsyncClient:
+        """Bound to the event loop that first uses it; build one per loop."""
+        ...
+
+
+class GuardedOutboundHttp:
+    """`OutboundHttp` on ssrfguard.
+
+    Raises `ValueError` at construction when the policy cannot be satisfied (a bad CIDR, a
+    port out of range), so a typo in operator settings fails at startup.
+    """
+
+    def __init__(
+        self, policy: OutboundPolicy, resolver: Resolver | None = None, verify: ssl.SSLContext | bool = True
+    ) -> None:
+        """`verify` replaces the default trust store, for a private CA; certificates are always checked by name."""
+        self._guard = Policy(
+            allowed_ports=policy.allowed_ports,
+            allowed_networks=tuple(ip_network(cidr) for cidr in policy.allowed_networks),
+            max_redirects=policy.max_redirects,
+            allow_proxy=policy.proxy_url is not None,
+        )
+        self._resolver = resolver
+        self._options: dict[str, Any] = {
+            "timeout": httpx.Timeout(policy.read_timeout_seconds, connect=policy.connect_timeout_seconds),
+            "trust_env": False,
+            "verify": verify,
+        }
+        if policy.proxy_url is not None:
+            self._options["proxy"] = policy.proxy_url
+
+    def client(self) -> httpx.Client:
+        return GuardedClient(policy=self._guard, resolver=self._resolver, **self._options)
+
+    def async_client(self) -> httpx.AsyncClient:
+        return GuardedAsyncClient(policy=self._guard, resolver=self._resolver, **self._options)
+
+
+def blocked_by_policy(error: BaseException) -> bool:
+    """Whether `error`, or anything it was raised from, is a refusal by the outbound policy.
+
+    SDKs wrap transport failures in their own errors, so the refusal is usually a cause.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        if isinstance(current, SSRFGuardError):
+            return True
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return False
