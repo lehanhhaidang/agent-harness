@@ -388,6 +388,53 @@ export type EmbeddingBody = {
 };
 
 /**
+ * EmbeddingCheckBody
+ */
+export type EmbeddingCheckBody = {
+    /**
+     * Model
+     */
+    model: string;
+};
+
+/**
+ * EmbeddingCheckResponse
+ */
+export type EmbeddingCheckResponse = {
+    /**
+     * Dimension
+     */
+    dimension: number | null;
+    error_kind: ProviderErrorKind | null;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Ok
+     */
+    ok: boolean;
+};
+
+/**
+ * EmbeddingProviderResponse
+ */
+export type EmbeddingProviderResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * EnabledBody
  */
 export type EnabledBody = {
@@ -764,6 +811,13 @@ export type PromptVersionResponse = {
      */
     version: number;
 };
+
+/**
+ * ProviderErrorKind
+ *
+ * Categories every plugin maps provider failures to. Fallback and load balancing rely on them.
+ */
+export type ProviderErrorKind = 'auth' | 'rate_limit' | 'quota' | 'invalid_request' | 'unavailable' | 'blocked_address';
 
 /**
  * ProviderResponse
@@ -1678,6 +1732,54 @@ export type GetAppUsageResponses = {
 };
 
 export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
+
+export type ListEmbeddingProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/embedding-providers';
+};
+
+export type ListEmbeddingProvidersResponses = {
+    /**
+     * Response List Embedding Providers
+     *
+     * Successful Response
+     */
+    200: Array<EmbeddingProviderResponse>;
+};
+
+export type ListEmbeddingProvidersResponse = ListEmbeddingProvidersResponses[keyof ListEmbeddingProvidersResponses];
+
+export type CheckEmbeddingModelData = {
+    body: EmbeddingCheckBody;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/embedding-providers/{provider}/check';
+};
+
+export type CheckEmbeddingModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckEmbeddingModelError = CheckEmbeddingModelErrors[keyof CheckEmbeddingModelErrors];
+
+export type CheckEmbeddingModelResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmbeddingCheckResponse;
+};
+
+export type CheckEmbeddingModelResponse = CheckEmbeddingModelResponses[keyof CheckEmbeddingModelResponses];
 
 export type ListKnowledgeBasesData = {
     body?: never;

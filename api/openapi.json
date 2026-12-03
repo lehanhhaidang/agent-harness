@@ -642,6 +642,92 @@
         "title": "EmbeddingBody",
         "type": "object"
       },
+      "EmbeddingCheckBody": {
+        "properties": {
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "EmbeddingCheckBody",
+        "type": "object"
+      },
+      "EmbeddingCheckResponse": {
+        "properties": {
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimension"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "dimension",
+          "error_kind",
+          "message"
+        ],
+        "title": "EmbeddingCheckResponse",
+        "type": "object"
+      },
+      "EmbeddingProviderResponse": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "configured"
+        ],
+        "title": "EmbeddingProviderResponse",
+        "type": "object"
+      },
       "EnabledBody": {
         "properties": {
           "enabled": {
@@ -1254,6 +1340,19 @@
         ],
         "title": "PromptVersionResponse",
         "type": "object"
+      },
+      "ProviderErrorKind": {
+        "description": "Categories every plugin maps provider failures to. Fallback and load balancing rely on them.",
+        "enum": [
+          "auth",
+          "rate_limit",
+          "quota",
+          "invalid_request",
+          "unavailable",
+          "blocked_address"
+        ],
+        "title": "ProviderErrorKind",
+        "type": "string"
       },
       "ProviderResponse": {
         "properties": {
@@ -2676,6 +2775,84 @@
         "summary": "Get App Usage",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/embedding-providers": {
+      "get": {
+        "operationId": "list_embedding_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmbeddingProviderResponse"
+                  },
+                  "title": "Response List Embedding Providers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Embedding Providers",
+        "tags": [
+          "embeddings"
+        ]
+      }
+    },
+    "/console/api/embedding-providers/{provider}/check": {
+      "post": {
+        "description": "Embed one short text with the saved credentials. Costs a few tokens, which are recorded as usage.",
+        "operationId": "check_embedding_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddingCheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Embedding Model",
+        "tags": [
+          "embeddings"
         ]
       }
     },

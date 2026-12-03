@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, addRole, checkConnection, createApp, createKnowledgeBase, deleteCredentials, deleteDocument, deleteKnowledgeBase, deleteRole, getApp, getAppUsage, getCredentials, getDocument, getEmbedSettings, getHealth, getKnowledgeBase, getMe, getPrompt, getRun, getSetupStatus, getUploadLimits, getWidgetCaller, listApps, listDocuments, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listRoles, listSegments, type Options, publishPrompt, refresh, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startHostSession, stopRun, updateApp, updateKnowledgeBase, uploadDocument } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse } from '../types.gen';
+import { addAdmin, addRole, checkConnection, checkEmbeddingModel, createApp, createKnowledgeBase, deleteCredentials, deleteDocument, deleteKnowledgeBase, deleteRole, getApp, getAppUsage, getCredentials, getDocument, getEmbedSettings, getHealth, getKnowledgeBase, getMe, getPrompt, getRun, getSetupStatus, getUploadLimits, getWidgetCaller, listApps, listDocuments, listEmbeddingProviders, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listRoles, listSegments, type Options, publishPrompt, refresh, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startHostSession, stopRun, updateApp, updateKnowledgeBase, uploadDocument } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -287,6 +287,43 @@ export const getAppUsageOptions = (options: Options<GetAppUsageData>) => queryOp
     },
     queryKey: getAppUsageQueryKey(options)
 });
+
+export const listEmbeddingProvidersQueryKey = (options?: Options<ListEmbeddingProvidersData>) => createQueryKey('listEmbeddingProviders', options);
+
+/**
+ * List Embedding Providers
+ */
+export const listEmbeddingProvidersOptions = (options?: Options<ListEmbeddingProvidersData>) => queryOptions<ListEmbeddingProvidersResponse, DefaultError, ListEmbeddingProvidersResponse, ReturnType<typeof listEmbeddingProvidersQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listEmbeddingProviders({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listEmbeddingProvidersQueryKey(options)
+});
+
+/**
+ * Check Embedding Model
+ *
+ * Embed one short text with the saved credentials. Costs a few tokens, which are recorded as usage.
+ */
+export const checkEmbeddingModelMutation = (options?: Partial<Options<CheckEmbeddingModelData>>): UseMutationOptions<CheckEmbeddingModelResponse, CheckEmbeddingModelError, Options<CheckEmbeddingModelData>> => {
+    const mutationOptions: UseMutationOptions<CheckEmbeddingModelResponse, CheckEmbeddingModelError, Options<CheckEmbeddingModelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await checkEmbeddingModel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const listKnowledgeBasesQueryKey = (options?: Options<ListKnowledgeBasesData>) => createQueryKey('listKnowledgeBases', options);
 

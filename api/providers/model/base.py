@@ -60,8 +60,13 @@ def classify_model_error(error: Exception) -> ProviderErrorKind:
     return _STATUS_KINDS.get(error.status_code, ProviderErrorKind.INVALID_REQUEST)
 
 
+def error_message(kind: ProviderErrorKind) -> str:
+    """Admin-facing text for a provider error category."""
+    return _MESSAGES[kind]
+
+
 def failed_check(kind: ProviderErrorKind) -> ConnectionCheck:
-    return ConnectionCheck(ok=False, error_kind=kind, message=_MESSAGES[kind])
+    return ConnectionCheck(ok=False, error_kind=kind, message=error_message(kind))
 
 
 class PydanticAIModelPlugin(ABC):

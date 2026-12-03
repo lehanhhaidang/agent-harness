@@ -12,6 +12,7 @@ from typing import Literal, NewType, Protocol
 from uuid import UUID
 
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
+from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.apps.contracts import RoleId
 from services.files.contracts import FileKey, StoredFile
@@ -279,3 +280,9 @@ class KnowledgeStore(Protocol):
     ) -> SegmentRecord: ...
 
     def list_role_options(self, workspace_id: WorkspaceId) -> list[RoleOption]: ...
+
+
+class EmbeddingProviders(Protocol):
+    def availability(self, workspace_id: WorkspaceId, provider: str) -> EmbeddingAvailability:
+        """Decided without calling the provider: a plugin exists and the workspace saved credentials."""
+        ...
