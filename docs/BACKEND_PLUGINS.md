@@ -45,7 +45,7 @@ A plugin that makes HTTP calls sends them through the client it is handed, built
 
 ## Registry and loading
 
-- **Stage 1 (now):** plugins run in-process. Built-in plugins are registered by the catalog in `api/providers/registry.py`; third-party packages add plugins through Python entry points (group `harness.plugins.<kind>`, for example `harness.plugins.model`). Duplicate names fail at startup.
+- **Stage 1 (now):** plugins run in-process. Built-in plugins are registered by the catalog in `api/providers/registry.py`; third-party packages add plugins through Python entry points (group `beso.plugins.<kind>`, for example `beso.plugins.model`). Duplicate names fail at startup.
 - **Stage 2 (later, optional):** a separate plugin runtime process for installing plugins at runtime or isolating untrusted plugins. The port contracts must not change when this happens, so keep them serializable: plain records in, plain records or streams of records out.
 
 ## Credentials

@@ -4,7 +4,7 @@ import { z } from "zod";
  * The postMessage protocol between the widget and the loader on the host page
  * (public/embed.js, docs/WIDGET_EMBED.md). Every type carries this prefix.
  */
-export const MESSAGE_PREFIX = "harness:";
+export const MESSAGE_PREFIX = "beso:";
 
 /** CSS variables the host may set; anything else in `theme` is dropped. */
 const THEME_VARIABLE = /^--(color|radius)-[a-z0-9-]{1,40}$/;

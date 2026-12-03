@@ -13,7 +13,7 @@ class DeploymentEnvironment(StrEnum):
 
 
 class DeploymentSettings(BaseSettings):
-    APP_NAME: str = Field(default="agent-harness", description="Name reported by the health endpoint and logs.")
+    APP_NAME: str = Field(default="beso-harness", description="Name reported by the health endpoint and logs.")
     APP_VERSION: str = Field(default="0.1.0", description="Version reported by the health endpoint.")
     APP_ENV: DeploymentEnvironment = Field(
         default=DeploymentEnvironment.DEVELOPMENT,

@@ -1,7 +1,7 @@
 [project]
-name = "harness-api"
+name = "beso-api"
 version = "0.1.0"
-description = "Backend of the self-hosted chatbot harness"
+description = "Backend of Beso Harness, a self-hosted chatbot harness"
 readme = "AGENTS.md"
 requires-python = "~=3.13.0"
 dependencies = [

@@ -63,4 +63,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build
-        run: docker build --tag agent-harness-api:ci .
+        run: docker build --tag beso-api:ci .

@@ -1,7 +1,7 @@
 """Plugin catalogs: built-in model and embedding plugins plus any installed through entry points.
 
-A third-party package registers a plugin under the entry-point group `harness.plugins.model`
-or `harness.plugins.embedding`; the entry point must resolve to a zero-argument callable
+A third-party package registers a plugin under the entry-point group `beso.plugins.model`
+or `beso.plugins.embedding`; the entry point must resolve to a zero-argument callable
 (usually the plugin class) that returns the plugin. Third-party plugins are not handed the
 guarded outbound client, so they must only call fixed endpoints.
 """
@@ -22,8 +22,8 @@ from providers.model.openrouter import OpenRouterModelPlugin
 from services.embeddings.contracts import EmbeddingPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
 
-MODEL_ENTRY_POINT_GROUP = "harness.plugins.model"
-EMBEDDING_ENTRY_POINT_GROUP = "harness.plugins.embedding"
+MODEL_ENTRY_POINT_GROUP = "beso.plugins.model"
+EMBEDDING_ENTRY_POINT_GROUP = "beso.plugins.embedding"
 
 
 class PluginCatalog:

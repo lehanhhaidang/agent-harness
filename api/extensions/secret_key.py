@@ -1,6 +1,6 @@
 """Resolve the master key: the configured one, or a generated key kept in a file.
 
-With HARNESS_SECRET_KEY empty, the first process to start generates a random
+With BESO_SECRET_KEY empty, the first process to start generates a random
 key and links it into place atomically; every later start, and every other
 process sharing the file, reads that key back. Losing the file makes stored
 provider credentials unreadable, so it is backed up with the database.
@@ -22,9 +22,9 @@ class SecretKeyUnavailableError(RuntimeError):
 
 
 def resolve_secret_key(settings: HarnessSettings) -> str:
-    if settings.HARNESS_SECRET_KEY is not None:
-        return settings.HARNESS_SECRET_KEY.get_secret_value()
-    return _load_or_create(Path(settings.HARNESS_SECRET_KEY_FILE))
+    if settings.BESO_SECRET_KEY is not None:
+        return settings.BESO_SECRET_KEY.get_secret_value()
+    return _load_or_create(Path(settings.BESO_SECRET_KEY_FILE))
 
 
 def _load_or_create(path: Path) -> str:
@@ -36,8 +36,8 @@ def _load_or_create(path: Path) -> str:
             return _load(path)
     except OSError as error:
         raise SecretKeyUnavailableError(
-            f"HARNESS_SECRET_KEY is not set and {path} cannot be read or created. "
-            "Set HARNESS_SECRET_KEY or make the key file's directory writable."
+            f"BESO_SECRET_KEY is not set and {path} cannot be read or created. "
+            "Set BESO_SECRET_KEY or make the key file's directory writable."
         ) from error
 
 

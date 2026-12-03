@@ -22,13 +22,35 @@ def test_redis_url_includes_password_when_set(settings: HarnessSettings) -> None
 
 def test_secret_key_must_be_long_enough() -> None:
     with pytest.raises(ValidationError):
-        HarnessSettings(HARNESS_SECRET_KEY="short", _env_file=None)
+        HarnessSettings(BESO_SECRET_KEY="short", _env_file=None)
 
 
 def test_empty_secret_key_means_generated() -> None:
-    assert HarnessSettings(HARNESS_SECRET_KEY="", _env_file=None).HARNESS_SECRET_KEY is None
+    assert HarnessSettings(BESO_SECRET_KEY="", _env_file=None).BESO_SECRET_KEY is None
 
 
 def test_secret_key_is_not_exposed_in_repr(settings: HarnessSettings) -> None:
-    assert settings.HARNESS_SECRET_KEY is not None
-    assert settings.HARNESS_SECRET_KEY.get_secret_value() not in repr(settings)
+    assert settings.BESO_SECRET_KEY is not None
+    assert settings.BESO_SECRET_KEY.get_secret_value() not in repr(settings)
+
+
+def test_the_old_secret_key_name_is_still_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    old = "old-name-secret-key-that-is-long-enough"
+    monkeypatch.setenv("HARNESS_SECRET_KEY", old)
+    monkeypatch.setenv("HARNESS_SECRET_KEY_FILE", "old/secret_key")
+
+    settings = HarnessSettings(_env_file=None)
+
+    assert settings.BESO_SECRET_KEY is not None
+    assert settings.BESO_SECRET_KEY.get_secret_value() == old
+    assert settings.BESO_SECRET_KEY_FILE == "old/secret_key"
+
+
+def test_the_new_secret_key_name_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HARNESS_SECRET_KEY", "old-name-secret-key-that-is-long-enough")
+    monkeypatch.setenv("BESO_SECRET_KEY", "new-name-secret-key-that-is-long-enough")
+
+    settings = HarnessSettings(_env_file=None)
+
+    assert settings.BESO_SECRET_KEY is not None
+    assert settings.BESO_SECRET_KEY.get_secret_value() == "new-name-secret-key-that-is-long-enough"

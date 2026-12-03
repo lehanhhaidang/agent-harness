@@ -1,5 +1,5 @@
 {
-  "appName": "Chatbot harness",
+  "appName": "Beso Harness",
   "common": {
     "actions": "Thao tác",
     "cancel": "Hủy",
@@ -48,7 +48,7 @@
     "signOut": "Đăng xuất"
   },
   "setup": {
-    "title": "Cài đặt harness",
+    "title": "Cài đặt Beso Harness",
     "description": "Tạo workspace và tài khoản chủ sở hữu.",
     "workspaceName": "Tên workspace",
     "initPassword": "Mật khẩu cài đặt",

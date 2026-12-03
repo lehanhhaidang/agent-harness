@@ -1,4 +1,4 @@
-# Admin UI and chat widget. Build: docker build -t agent-harness-web .
+# Admin UI and chat widget. Build: docker build -t beso-web .
 # Runtime settings come from the environment, not the build:
 #   API_ORIGIN  where this server reaches the API (default http://localhost:5001)
 #   PORT        port to listen on (default 3000)

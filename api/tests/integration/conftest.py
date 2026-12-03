@@ -81,7 +81,7 @@ def integration_settings(
     db = urlparse(database_url)
     redis_kwargs = redis_client.connection_pool.connection_kwargs
     return HarnessSettings(
-        HARNESS_SECRET_KEY=SecretStr(TEST_SECRET_KEY),
+        BESO_SECRET_KEY=SecretStr(TEST_SECRET_KEY),
         DB_HOST=db.hostname or "localhost",
         DB_PORT=db.port or 5432,
         DB_USERNAME=db.username or "",

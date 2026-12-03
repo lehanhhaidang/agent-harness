@@ -5,7 +5,7 @@ import { readHostMessage, safeTheme } from "./host-messages";
 const parent = {};
 const ORIGIN = "https://shop.example";
 const allowed = [ORIGIN];
-const init = { type: "harness:init", siteKey: "pk_1", signedIn: false, theme: {} };
+const init = { type: "beso:init", siteKey: "pk_1", signedIn: false, theme: {} };
 
 describe("readHostMessage", () => {
   it("accepts an allowlisted message from the parent on an allowed origin", () => {
@@ -15,7 +15,7 @@ describe("readHostMessage", () => {
       allowed,
     );
 
-    expect(message).toMatchObject({ type: "harness:init", siteKey: "pk_1" });
+    expect(message).toMatchObject({ type: "beso:init", siteKey: "pk_1" });
   });
 
   it("rejects other origins and other windows", () => {
@@ -36,12 +36,12 @@ describe("readHostMessage", () => {
     const source = parent as MessageEventSource;
     const origin = ORIGIN;
     expect(
-      readHostMessage({ data: { type: "harness:eval" }, origin, source }, parent, allowed),
+      readHostMessage({ data: { type: "beso:eval" }, origin, source }, parent, allowed),
     ).toBeNull();
     expect(
       readHostMessage({ data: { ...init, signedIn: "yes" }, origin, source }, parent, allowed),
     ).toBeNull();
-    expect(readHostMessage({ data: "harness:init", origin, source }, parent, allowed)).toBeNull();
+    expect(readHostMessage({ data: "beso:init", origin, source }, parent, allowed)).toBeNull();
   });
 });
 

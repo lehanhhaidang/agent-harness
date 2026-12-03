@@ -8,7 +8,7 @@ import { fallbackLanguage } from "@/shared/i18n";
 import { ConsoleProviders } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Chatbot harness",
+  title: "Beso Harness",
 };
 
 // Root layout for the Admin UI. The widget has its own root layout so the
