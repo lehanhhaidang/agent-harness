@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, addRole, checkConnection, checkEmbeddingModel, createApp, createKnowledgeBase, deleteCredentials, deleteDocument, deleteKnowledgeBase, deleteRole, getApp, getAppKnowledge, getAppUsage, getCredentials, getDocument, getEmbedSettings, getHealth, getKnowledgeBase, getMe, getPrompt, getRun, getSetupStatus, getUploadLimits, getWidgetCaller, listApps, listDocuments, listEmbeddingProviders, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listReaderStatuses, listRoles, listSegments, type Options, publishPrompt, refresh, reindexDocument, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setAppKnowledge, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startHostSession, stopRun, testRetrieval, updateApp, updateKnowledgeBase, uploadDocument } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse } from '../types.gen';
+import { addAdmin, addRole, checkConnection, checkEmbeddingModel, createApp, createExternalApi, createKnowledgeBase, deleteCredentials, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteRole, getApp, getAppKnowledge, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMe, getPrompt, getRun, getSetupStatus, getUploadLimits, getWidgetCaller, listApps, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listReaderStatuses, listRoles, listSegments, type Options, publishPrompt, refresh, reindexDocument, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setAppKnowledge, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startHostSession, stopRun, testRetrieval, updateApp, updateExternalApi, updateKnowledgeBase, uploadDocument } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -352,6 +352,97 @@ export const checkEmbeddingModelMutation = (options?: Partial<Options<CheckEmbed
     const mutationOptions: UseMutationOptions<CheckEmbeddingModelResponse, CheckEmbeddingModelError, Options<CheckEmbeddingModelData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await checkEmbeddingModel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listExternalApisQueryKey = (options?: Options<ListExternalApisData>) => createQueryKey('listExternalApis', options);
+
+/**
+ * List External Apis
+ */
+export const listExternalApisOptions = (options?: Options<ListExternalApisData>) => queryOptions<ListExternalApisResponse, DefaultError, ListExternalApisResponse, ReturnType<typeof listExternalApisQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listExternalApis({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listExternalApisQueryKey(options)
+});
+
+/**
+ * Create External Api
+ *
+ * The endpoint is probed first; an unreachable endpoint, a missing `/retrieval`, or a refused key is rejected.
+ */
+export const createExternalApiMutation = (options?: Partial<Options<CreateExternalApiData>>): UseMutationOptions<CreateExternalApiResponse, CreateExternalApiError, Options<CreateExternalApiData>> => {
+    const mutationOptions: UseMutationOptions<CreateExternalApiResponse, CreateExternalApiError, Options<CreateExternalApiData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createExternalApi({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete External Api
+ *
+ * Refused while a knowledge base uses the connection.
+ */
+export const deleteExternalApiMutation = (options?: Partial<Options<DeleteExternalApiData>>): UseMutationOptions<DeleteExternalApiResponse, DeleteExternalApiError, Options<DeleteExternalApiData>> => {
+    const mutationOptions: UseMutationOptions<DeleteExternalApiResponse, DeleteExternalApiError, Options<DeleteExternalApiData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteExternalApi({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getExternalApiQueryKey = (options: Options<GetExternalApiData>) => createQueryKey('getExternalApi', options);
+
+/**
+ * Get External Api
+ */
+export const getExternalApiOptions = (options: Options<GetExternalApiData>) => queryOptions<GetExternalApiResponse, GetExternalApiError, GetExternalApiResponse, ReturnType<typeof getExternalApiQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getExternalApi({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getExternalApiQueryKey(options)
+});
+
+/**
+ * Update External Api
+ */
+export const updateExternalApiMutation = (options?: Partial<Options<UpdateExternalApiData>>): UseMutationOptions<UpdateExternalApiResponse, UpdateExternalApiError, Options<UpdateExternalApiData>> => {
+    const mutationOptions: UseMutationOptions<UpdateExternalApiResponse, UpdateExternalApiError, Options<UpdateExternalApiData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateExternalApi({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

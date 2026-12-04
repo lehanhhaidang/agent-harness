@@ -5,10 +5,12 @@ by paragraph, parent 1024, child 512); 4000 is their ceiling on one segment. The
 ceiling of 20 is our own choice.
 """
 
+from services.external_knowledge.contracts import MAX_KNOWLEDGE_ID_LENGTH
 from services.knowledge.contracts import (
     AppRetrievalSettings,
     ChunkSettings,
     EmbeddingChoice,
+    ExternalSource,
     GeneralChunking,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseSettings,
@@ -31,6 +33,18 @@ def check_settings(settings: KnowledgeBaseSettings) -> KnowledgeBaseSettings:
     description = settings.description.strip()
     if len(description) > DESCRIPTION_MAX:
         raise InvalidKnowledgeSettingsError(f"The description is longer than {DESCRIPTION_MAX} characters.")
+    if settings.external is not None:
+        knowledge_id = settings.external.knowledge_id.strip()
+        if not knowledge_id or len(knowledge_id) > MAX_KNOWLEDGE_ID_LENGTH:
+            raise InvalidKnowledgeSettingsError(
+                f"The external knowledge id must have 1 to {MAX_KNOWLEDGE_ID_LENGTH} characters."
+            )
+        return KnowledgeBaseSettings(
+            name=name,
+            description=description,
+            retrieval=check_retrieval(settings.retrieval),
+            external=ExternalSource(api_id=settings.external.api_id, knowledge_id=knowledge_id),
+        )
     return KnowledgeBaseSettings(
         name=name,
         description=description,

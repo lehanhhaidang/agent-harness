@@ -1,6 +1,6 @@
 """Records, ports, and errors of the chat slice."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import NewType, Protocol
 from uuid import UUID
@@ -9,7 +9,7 @@ from enums.chat import ChatErrorCode, MessageStatus
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
 from services.chat.events import RunEvent, Usage
-from services.retrieval.contracts import AppRetrievalResult
+from services.retrieval.contracts import AppRetrievalResult, Requester
 
 ConversationId = NewType("ConversationId", UUID)
 RunId = NewType("RunId", UUID)
@@ -56,9 +56,10 @@ class MessageSource:
 
     position: int
     knowledge_base_id: UUID
-    document_id: UUID
+    document_id: UUID | None
+    """None for a record from an external knowledge base (its title is in `document_name`)."""
     document_name: str
-    segment_id: UUID
+    segment_id: UUID | None
     page: int | None
     score: float
     content: str
@@ -220,9 +221,9 @@ class ChatConfigSource(Protocol):
 
 class KnowledgeRetriever(Protocol):
     def retrieve_for_app(
-        self, workspace_id: WorkspaceId, app_id: AppId, role_ids: Sequence[RoleId], query: str
+        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        """Chunks from the app's knowledge bases that one of `role_ids` may read (pre-filtered in the search)."""
+        """Chunks from the app's knowledge bases that one of the requester's roles may read (pre-filtered)."""
         ...
 
 

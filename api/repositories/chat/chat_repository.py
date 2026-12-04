@@ -50,9 +50,9 @@ def _source_json(source: MessageSource) -> dict[str, Any]:
     return {
         "position": source.position,
         "knowledge_base_id": str(source.knowledge_base_id),
-        "document_id": str(source.document_id),
+        "document_id": str(source.document_id) if source.document_id else None,
         "document_name": source.document_name,
-        "segment_id": str(source.segment_id),
+        "segment_id": str(source.segment_id) if source.segment_id else None,
         "page": source.page,
         "score": source.score,
         "content": source.content,

@@ -799,6 +799,114 @@
         "title": "EnabledBody",
         "type": "object"
       },
+      "ExternalApiBody": {
+        "properties": {
+          "api_key": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Api Key",
+            "type": "string"
+          },
+          "endpoint": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "identity_mode": {
+            "$ref": "#/components/schemas/IdentityMode",
+            "default": "id_and_roles"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "default": 10,
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "endpoint",
+          "api_key"
+        ],
+        "title": "ExternalApiBody",
+        "type": "object"
+      },
+      "ExternalApiResponse": {
+        "properties": {
+          "api_key": {
+            "title": "Api Key",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identity_mode": {
+            "$ref": "#/components/schemas/IdentityMode"
+          },
+          "knowledge_base_count": {
+            "title": "Knowledge Base Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "endpoint",
+          "api_key",
+          "identity_mode",
+          "timeout_seconds",
+          "knowledge_base_count",
+          "created_at"
+        ],
+        "title": "ExternalApiResponse",
+        "type": "object"
+      },
+      "ExternalSourceBody": {
+        "properties": {
+          "api_id": {
+            "format": "uuid",
+            "title": "Api Id",
+            "type": "string"
+          },
+          "knowledge_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Knowledge Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_id",
+          "knowledge_id"
+        ],
+        "title": "ExternalSourceBody",
+        "type": "object"
+      },
       "FormFieldResponse": {
         "properties": {
           "default": {
@@ -951,6 +1059,16 @@
         "title": "HostSessionRequest",
         "type": "object"
       },
+      "IdentityMode": {
+        "description": "What an external knowledge service is told about who is asking. Chosen per connection by the admin.",
+        "enum": [
+          "none",
+          "id_and_roles",
+          "full"
+        ],
+        "title": "IdentityMode",
+        "type": "string"
+      },
       "KnowledgeBaseBody": {
         "properties": {
           "chunking": {
@@ -979,6 +1097,16 @@
           },
           "embedding": {
             "$ref": "#/components/schemas/EmbeddingBody"
+          },
+          "external": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalSourceBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "maxLength": 255,
@@ -1053,6 +1181,16 @@
               }
             ],
             "title": "Embedding Dimension"
+          },
+          "external": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalSourceBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -1650,7 +1788,14 @@
             "type": "array"
           },
           "method": {
-            "$ref": "#/components/schemas/RetrievalMethod"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "warnings": {
             "items": {
@@ -1672,7 +1817,8 @@
         "enum": [
           "query_embedding_failed",
           "no_vectors",
-          "no_keywords"
+          "no_keywords",
+          "external_failed"
         ],
         "title": "RetrievalWarning",
         "type": "string"
@@ -1691,9 +1837,16 @@
             "type": "string"
           },
           "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
           },
           "document_name": {
             "title": "Document Name",
@@ -1730,9 +1883,16 @@
             "type": "number"
           },
           "segment_id": {
-            "format": "uuid",
-            "title": "Segment Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Id"
           },
           "vector_score": {
             "anyOf": [
@@ -1765,9 +1925,16 @@
         "description": "A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).",
         "properties": {
           "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
           },
           "document_name": {
             "title": "Document Name",
@@ -1802,9 +1969,16 @@
             "type": "number"
           },
           "segment_id": {
-            "format": "uuid",
-            "title": "Segment Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Id"
           }
         },
         "required": [
@@ -2044,10 +2218,11 @@
         "type": "object"
       },
       "SearchMode": {
-        "description": "How a knowledge base can be searched, decided by whether it has an embedding model.",
+        "description": "How a knowledge base can be searched: by an external service, or locally depending on whether\nit has an embedding model.",
         "enum": [
           "full_text",
-          "hybrid"
+          "hybrid",
+          "external"
         ],
         "title": "SearchMode",
         "type": "string"
@@ -3316,6 +3491,200 @@
         "summary": "Check Embedding Model",
         "tags": [
           "embeddings"
+        ]
+      }
+    },
+    "/console/api/external-knowledge-apis": {
+      "get": {
+        "operationId": "list_external_apis",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalApiResponse"
+                  },
+                  "title": "Response List External Apis",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List External Apis",
+        "tags": [
+          "external-knowledge"
+        ]
+      },
+      "post": {
+        "description": "The endpoint is probed first; an unreachable endpoint, a missing `/retrieval`, or a refused key is rejected.",
+        "operationId": "create_external_api",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalApiBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalApiResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create External Api",
+        "tags": [
+          "external-knowledge"
+        ]
+      }
+    },
+    "/console/api/external-knowledge-apis/{api_id}": {
+      "delete": {
+        "description": "Refused while a knowledge base uses the connection.",
+        "operationId": "delete_external_api",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "api_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Api Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete External Api",
+        "tags": [
+          "external-knowledge"
+        ]
+      },
+      "get": {
+        "operationId": "get_external_api",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "api_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Api Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalApiResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get External Api",
+        "tags": [
+          "external-knowledge"
+        ]
+      },
+      "put": {
+        "operationId": "update_external_api",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "api_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Api Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalApiBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalApiResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update External Api",
+        "tags": [
+          "external-knowledge"
         ]
       }
     },

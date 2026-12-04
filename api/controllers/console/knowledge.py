@@ -12,11 +12,13 @@ from controllers.console.admission import AdminDep
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from extensions.dependencies import ServicesDep
 from services.apps.contracts import RoleId
+from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
 from services.knowledge.contracts import (
     DocumentId,
     DocumentRecord,
     EmbeddingChoice,
+    ExternalSource,
     GeneralChunking,
     KnowledgeBaseId,
     KnowledgeBaseRecord,
@@ -63,6 +65,12 @@ class RetrievalBody(BaseModel):
     rerank_enabled: bool = False
 
 
+class ExternalSourceBody(BaseModel):
+    api_id: UUID
+    knowledge_id: str = Field(min_length=1, max_length=512)
+    """The external service's own id for this knowledge."""
+
+
 class KnowledgeBaseBody(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str = Field(default="", max_length=2000)
@@ -71,6 +79,8 @@ class KnowledgeBaseBody(BaseModel):
     reader: ReaderKind = ReaderKind.BUILTIN
     reader_fallback: bool = False
     retrieval: RetrievalBody = Field(default_factory=RetrievalBody)
+    external: ExternalSourceBody | None = None
+    """Set to create an external knowledge base, searched by that connection. Fixed at creation."""
 
 
 class RolesBody(BaseModel):
@@ -106,7 +116,7 @@ class PageQuery:
 class KnowledgeBaseResponse(KnowledgeBaseBody):
     id: UUID
     search_mode: SearchMode
-    """`full_text` until an embedding model is chosen: keyword search only."""
+    """`external` for an external base; else `full_text` until an embedding model is chosen."""
     embedding_dimension: int | None
     role_ids: list[UUID]
     document_count: int
@@ -188,6 +198,11 @@ def _settings(body: KnowledgeBaseBody) -> KnowledgeBaseSettings:
         reader=body.reader,
         reader_fallback=body.reader_fallback,
         retrieval=RetrievalSettings(**body.retrieval.model_dump()),
+        external=(
+            ExternalSource(api_id=ExternalApiId(body.external.api_id), knowledge_id=body.external.knowledge_id)
+            if body.external
+            else None
+        ),
     )
 
 
@@ -219,6 +234,11 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
             top_k=retrieval.top_k,
             score_threshold=retrieval.score_threshold,
             rerank_enabled=retrieval.rerank_enabled,
+        ),
+        external=(
+            ExternalSourceBody(api_id=settings.external.api_id, knowledge_id=settings.external.knowledge_id)
+            if settings.external
+            else None
         ),
         search_mode=record.search_mode,
         embedding_dimension=record.embedding_dimension,

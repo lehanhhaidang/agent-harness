@@ -15,6 +15,7 @@ from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, R
 from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.apps.contracts import RoleId
+from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import FileKey, StoredFile
 from services.ingestion.contracts import ReaderStatus
 
@@ -64,6 +65,14 @@ class RetrievalSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class ExternalSource:
+    """Where an external knowledge base is searched: a connection and the service's own knowledge id."""
+
+    api_id: ExternalApiId
+    knowledge_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class KnowledgeBaseSettings:
     """Validated and normalized by the service."""
 
@@ -75,6 +84,9 @@ class KnowledgeBaseSettings:
     reader_fallback: bool = False
     """When the chosen reader fails, try the built-in one instead of reporting an error."""
     retrieval: RetrievalSettings = field(default_factory=RetrievalSettings)
+    external: ExternalSource | None = None
+    """Set for an external knowledge base: no documents; chunking, embedding, and reader do not apply.
+    Fixed at creation: a base cannot switch between internal and external."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +131,9 @@ class KnowledgeBaseRecord:
 
     @property
     def search_mode(self) -> SearchMode:
-        """Hybrid with an embedding model; full text only without one."""
+        """External for an external base; else hybrid with an embedding model, full text only without one."""
+        if self.settings.external is not None:
+            return SearchMode.EXTERNAL
         return SearchMode.HYBRID if self.settings.embedding.provider else SearchMode.FULL_TEXT
 
 
@@ -226,6 +240,10 @@ class UnknownRolesError(KnowledgeError):
 
 class RolesOutsideKnowledgeBaseError(KnowledgeError):
     message = "A document can only be limited to roles that may read its knowledge base."
+
+
+class ExternalKnowledgeBaseError(KnowledgeError):
+    message = "External knowledge bases have no documents or segments; their service holds the content."
 
 
 class KnowledgeBaseRolesInUseError(KnowledgeError):

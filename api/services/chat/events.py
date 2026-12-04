@@ -34,9 +34,10 @@ class RetrievedSource(BaseModel):
     position: int
     """1-based, the number the chunk has in the prompt."""
     knowledge_base_id: UUID
-    document_id: UUID
+    document_id: UUID | None
+    """None for a record from an external knowledge base; `document_name` is then its title."""
     document_name: str
-    segment_id: UUID
+    segment_id: UUID | None
     page: int | None
     score: float
     excerpt: str

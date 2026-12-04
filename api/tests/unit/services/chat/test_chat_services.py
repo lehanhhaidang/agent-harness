@@ -18,7 +18,7 @@ from services.chat.contracts import (
 from services.chat.events import EXCERPT_CHARS, Retrieval, RunError
 from services.chat.service import ChatRunService, ChatService
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
-from services.retrieval.contracts import AppRetrievalResult, RetrievedChunk
+from services.retrieval.contracts import AppRetrievalResult, Requester, RetrievedChunk
 from tests.fakes.chat import (
     FixedConfig,
     FixedCredentials,
@@ -208,7 +208,7 @@ def test_knowledge_is_retrieved_with_the_run_role_ids_announced_and_spotlighted(
     started = harness.chat.start(caller, None, "How many days of leave?")
     harness.worker.execute(started.run_id)
 
-    assert harness.knowledge.asked == [caller.role_ids]
+    assert harness.knowledge.asked == [Requester(role_ids=caller.role_ids, subject=None, attributes={"name": "An"})]
     assert harness.events.types(started.run_id) == [
         "run_started",
         "retrieval",

@@ -12,7 +12,7 @@
 - **Ingestion pipeline** with replaceable steps (data source, parser, chunker, embedder) as plugins. First version: one parser (Docling).
 - **Content hashing:** SHA-256 per chunk for incremental ingestion and duplicate checks; document embeddings are cached by (provider, model, hash); query embeddings are cached in Redis with a TTL.
 - **Each ingestion operation is a Celery task** (index, update, sync, enable or disable segments). Synced sources re-index a changed document as a whole.
-- **External Knowledge API:** connect an external RAG service through one contract: `POST {url}/retrieval` with a bearer key and a body of `knowledge_id`, `query`, `retrieval_setting {top_k, score_threshold}`, and optional `metadata_condition`; it returns `records[] {content, score, title, metadata}`. The harness also sends the verified caller identity so the external service can filter (component 5).
+- **External Knowledge API:** connect an external RAG service through one contract: `POST {url}/retrieval` with a bearer key and a body of `knowledge_id`, `query`, `retrieval_setting {top_k, score_threshold}`, and optional `metadata_condition`; it returns `records[] {content, score, title, metadata}`. The harness also sends the verified caller identity as `user {id, anonymous, roles[, attributes]}` so the external service can filter (component 5); how much is sent is chosen per connection (`none`, `id_and_roles` by default, or `full`).
 - **Metadata filtering** is the hook for permissions (component 5).
 - **Multilingual:** multilingual embedding models by default (for example bge-m3).
 

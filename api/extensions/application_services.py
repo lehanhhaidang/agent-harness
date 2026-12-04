@@ -21,6 +21,7 @@ from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
+from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.locks.redis_document_lock import RedisDocumentLock
 from adapters.provider_credentials import ProviderEmbeddingCredentials, ProviderServiceCredentials
 from adapters.queue.celery_index_queue import CeleryIndexQueue
@@ -44,6 +45,7 @@ from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
+from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
@@ -58,6 +60,7 @@ from services.apps.service import AppService, PromptService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.embeddings.service import EmbeddingService
+from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
 from services.ingestion.indexing import IndexingService
 from services.knowledge.app_knowledge import AppKnowledgeService
@@ -121,6 +124,7 @@ class ApplicationServices:
     embeddings: EmbeddingService
     knowledge: KnowledgeService
     retrieval: RetrievalService
+    external_knowledge: ExternalKnowledgeService
     app_knowledge: AppKnowledgeService
     indexing: IndexingService
     csrf: CsrfTokens
@@ -162,11 +166,17 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     )
     knowledge_store = SqlKnowledgeStore(session_factory)
     app_knowledge_store = SqlAppKnowledgeStore(session_factory)
+    external_knowledge = ExternalKnowledgeService(
+        store=SqlExternalApiStore(session_factory),
+        gateway=HttpExternalGateway(outbound),
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "external-knowledge")),
+    )
     retrieval = RetrievalService(
         knowledge_bases=knowledge_store,
         apps=app_knowledge_store,
         index=SqlSearchIndex(session_factory),
         embedder=embeddings,
+        external=external_knowledge,
     )
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
@@ -233,6 +243,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             readers=readers,
         ),
         retrieval=retrieval,
+        external_knowledge=external_knowledge,
         app_knowledge=AppKnowledgeService(store=app_knowledge_store),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),

@@ -1,6 +1,6 @@
 """Fakes for the chat slice: a scripted streaming model and in-memory stores."""
 
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
@@ -10,7 +10,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
 
 from enums.chat import MessageStatus
 from enums.providers import ProviderErrorKind
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.chat.contracts import (
     ChatConfig,
     ChatModelError,
@@ -28,7 +28,7 @@ from services.chat.contracts import (
     Turn,
 )
 from services.chat.events import RunEvent, Usage
-from services.retrieval.contracts import AppRetrievalResult
+from services.retrieval.contracts import AppRetrievalResult, Requester
 
 
 def scripted_model(chunks: list[str]) -> Callable[..., Model]:
@@ -182,14 +182,14 @@ class RecordingQueue:
 
 
 class FixedKnowledge:
-    """Implements `KnowledgeRetriever`: returns the same result and records the role IDs it was asked with."""
+    """Implements `KnowledgeRetriever`: returns the same result and records who asked."""
 
     def __init__(self, result: AppRetrievalResult | None = None) -> None:
         self.result = result or AppRetrievalResult()
-        self.asked: list[tuple[RoleId, ...]] = []
+        self.asked: list[Requester] = []
 
     def retrieve_for_app(
-        self, workspace_id: WorkspaceId, app_id: AppId, role_ids: Sequence[RoleId], query: str
+        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        self.asked.append(tuple(role_ids))
+        self.asked.append(requester)
         return self.result

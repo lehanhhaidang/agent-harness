@@ -198,6 +198,14 @@ export const zEnabledBody = z.object({
 });
 
 /**
+ * ExternalSourceBody
+ */
+export const zExternalSourceBody = z.object({
+    api_id: z.uuid(),
+    knowledge_id: z.string().min(1).max(512)
+});
+
+/**
  * FormFieldResponse
  */
 export const zFormFieldResponse = z.object({
@@ -235,6 +243,42 @@ export const zHealthResponse = z.object({
 export const zHostSessionRequest = z.object({
     app_code: z.string().min(1).max(64),
     host_token: z.string().min(1).max(8192)
+});
+
+/**
+ * IdentityMode
+ *
+ * What an external knowledge service is told about who is asking. Chosen per connection by the admin.
+ */
+export const zIdentityMode = z.enum([
+    'none',
+    'id_and_roles',
+    'full'
+]);
+
+/**
+ * ExternalApiBody
+ */
+export const zExternalApiBody = z.object({
+    api_key: z.string().min(1).max(4096),
+    endpoint: z.string().min(1).max(2048),
+    identity_mode: zIdentityMode.optional().default('id_and_roles'),
+    name: z.string().min(1).max(255),
+    timeout_seconds: z.int().optional().default(10)
+});
+
+/**
+ * ExternalApiResponse
+ */
+export const zExternalApiResponse = z.object({
+    api_key: z.string(),
+    created_at: z.iso.datetime(),
+    endpoint: z.string(),
+    id: z.uuid(),
+    identity_mode: zIdentityMode,
+    knowledge_base_count: z.int(),
+    name: z.string(),
+    timeout_seconds: z.int()
 });
 
 /**
@@ -453,6 +497,7 @@ export const zKnowledgeBaseBody = z.object({
     ]).optional(),
     description: z.string().max(2000).optional().default(''),
     embedding: zEmbeddingBody.optional(),
+    external: zExternalSourceBody.nullish(),
     name: z.string().min(1).max(255),
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
@@ -473,7 +518,8 @@ export const zRetrievalTestBody = z.object({
 export const zRetrievalWarning = z.enum([
     'query_embedding_failed',
     'no_vectors',
-    'no_keywords'
+    'no_keywords',
+    'external_failed'
 ]);
 
 /**
@@ -482,13 +528,13 @@ export const zRetrievalWarning = z.enum([
 export const zRetrievedChunkResponse = z.object({
     children: z.array(zMatchedChildResponse),
     content: z.string(),
-    document_id: z.uuid(),
+    document_id: z.uuid().nullable(),
     document_name: z.string(),
     keyword_score: z.number().nullable(),
     page: z.int().nullable(),
     position: z.int(),
     score: z.number(),
-    segment_id: z.uuid(),
+    segment_id: z.uuid().nullable(),
     vector_score: z.number().nullable()
 });
 
@@ -497,7 +543,7 @@ export const zRetrievedChunkResponse = z.object({
  */
 export const zRetrievalTestResponse = z.object({
     chunks: z.array(zRetrievedChunkResponse),
-    method: zRetrievalMethod,
+    method: zRetrievalMethod.nullable(),
     warnings: z.array(zRetrievalWarning)
 });
 
@@ -507,14 +553,14 @@ export const zRetrievalTestResponse = z.object({
  * A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).
  */
 export const zRetrievedSource = z.object({
-    document_id: z.uuid(),
+    document_id: z.uuid().nullable(),
     document_name: z.string(),
     excerpt: z.string(),
     knowledge_base_id: z.uuid(),
     page: z.int().nullable(),
     position: z.int(),
     score: z.number(),
-    segment_id: z.uuid()
+    segment_id: z.uuid().nullable()
 });
 
 /**
@@ -613,9 +659,14 @@ export const zRunStateResponse = z.object({
 /**
  * SearchMode
  *
- * How a knowledge base can be searched, decided by whether it has an embedding model.
+ * How a knowledge base can be searched: by an external service, or locally depending on whether
+ * it has an embedding model.
  */
-export const zSearchMode = z.enum(['full_text', 'hybrid']);
+export const zSearchMode = z.enum([
+    'full_text',
+    'hybrid',
+    'external'
+]);
 
 /**
  * KnowledgeBaseResponse
@@ -630,6 +681,7 @@ export const zKnowledgeBaseResponse = z.object({
     document_count: z.int(),
     embedding: zEmbeddingBody.optional(),
     embedding_dimension: z.int().nullable(),
+    external: zExternalSourceBody.nullish(),
     id: z.uuid(),
     name: z.string().min(1).max(255),
     reader: zReaderKind.optional().default('builtin'),
@@ -980,6 +1032,49 @@ export const zCheckEmbeddingModelPath = z.object({
  * Successful Response
  */
 export const zCheckEmbeddingModelResponse = zEmbeddingCheckResponse;
+
+/**
+ * Response List External Apis
+ *
+ * Successful Response
+ */
+export const zListExternalApisResponse = z.array(zExternalApiResponse);
+
+export const zCreateExternalApiBody = zExternalApiBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateExternalApiResponse = zExternalApiResponse;
+
+export const zDeleteExternalApiPath = z.object({
+    api_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteExternalApiResponse = z.void();
+
+export const zGetExternalApiPath = z.object({
+    api_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetExternalApiResponse = zExternalApiResponse;
+
+export const zUpdateExternalApiBody = zExternalApiBody;
+
+export const zUpdateExternalApiPath = z.object({
+    api_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateExternalApiResponse = zExternalApiResponse;
 
 /**
  * Response List Knowledge Bases
