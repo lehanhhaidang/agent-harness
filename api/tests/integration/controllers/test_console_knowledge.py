@@ -184,3 +184,68 @@ def test_retrieval_test_searches_as_the_given_roles(client: TestClient) -> None:
     assert client.post(url, json={"query": "x", "role_ids": []}, headers=csrf).status_code == 422
     missing = f"/console/api/knowledge-bases/{uuid4()}/retrieval-test"
     assert client.post(missing, json={"query": "x", "role_ids": [staff]}, headers=csrf).status_code == 404
+
+
+WIZARD_TEXT = "\n\n".join(f"Đoạn {i}. Nhân viên được nghỉ phép theo quy định số {i}." for i in range(30))
+
+
+def test_the_wizard_uploads_previews_and_adds_files(client: TestClient) -> None:
+    csrf = signed_in(client)
+    files = client.post(
+        "/console/api/knowledge-files", files={"file": (r"C:\tmp\rules.txt", WIZARD_TEXT.encode())}, headers=csrf
+    )
+    assert files.status_code == 201
+    pending = files.json()
+    assert (pending["name"], pending["extension"]) == ("rules.txt", "txt")
+
+    general = client.post(
+        f"/console/api/knowledge-files/{pending['id']}/chunk-preview",
+        json={"chunking": {"mode": "general", "max_chars": 120, "overlap_chars": 0}},
+        headers=csrf,
+    ).json()
+    assert general["total_chunks"] > 10
+    assert len(general["chunks"]) == 10
+    assert general["chunks"][0]["content"].startswith("Đoạn 0.")
+    assert general["chunks"][0]["children"] == []
+    parent = client.post(
+        f"/console/api/knowledge-files/{pending['id']}/chunk-preview",
+        json={"chunking": {"mode": "parent_child", "parent_max_chars": 400, "child_max_chars": 80}},
+        headers=csrf,
+    ).json()
+    assert parent["chunks"][0]["children"]
+    bad = client.post(
+        f"/console/api/knowledge-files/{pending['id']}/chunk-preview",
+        json={"chunking": {"mode": "general", "max_chars": 10}},
+        headers=csrf,
+    )
+    assert bad.status_code == 422
+
+    kb = create_kb(client, csrf)
+    added = client.post(
+        f"/console/api/knowledge-bases/{kb['id']}/documents/from-files",
+        json={"file_ids": [pending["id"]]},
+        headers=csrf,
+    )
+    assert added.status_code == 201
+    assert [(d["name"], d["status"]) for d in added.json()] == [("rules.txt", "queued")]
+    again = client.post(
+        f"/console/api/knowledge-bases/{kb['id']}/documents/from-files",
+        json={"file_ids": [pending["id"]]},
+        headers=csrf,
+    )
+    assert (again.status_code, again.json()["code"]) == (404, "pending_file_not_found")
+    assert client.delete(f"/console/api/knowledge-files/{pending['id']}", headers=csrf).status_code == 404
+
+
+def test_a_discarded_file_is_gone_and_an_unreadable_file_is_explained(client: TestClient, files_root: Path) -> None:
+    csrf = signed_in(client)
+    text = client.post("/console/api/knowledge-files", files={"file": ("a.txt", b"Hello")}, headers=csrf).json()
+    assert client.delete(f"/console/api/knowledge-files/{text['id']}", headers=csrf).status_code == 204
+    assert not any(p.is_file() for p in files_root.rglob("*"))
+
+    scan = (Path(__file__).resolve().parents[2] / "fixtures" / "documents" / "scan_no_text.pdf").read_bytes()
+    pdf = client.post("/console/api/knowledge-files", files={"file": ("scan.pdf", scan)}, headers=csrf).json()
+    unreadable = client.post(
+        f"/console/api/knowledge-files/{pdf['id']}/chunk-preview", json={"chunking": {"mode": "general"}}, headers=csrf
+    )
+    assert (unreadable.status_code, unreadable.json()["code"]) == (422, "unreadable_file")

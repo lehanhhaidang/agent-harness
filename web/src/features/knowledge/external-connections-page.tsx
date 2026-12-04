@@ -1,0 +1,178 @@
+"use client";
+
+import { useTranslation } from "react-i18next";
+
+import {
+  type ExternalApiBody,
+  type ExternalApiResponse,
+  type IdentityMode,
+  useApiErrorText,
+} from "@/shared/api";
+import {
+  ConfirmButton,
+  Field,
+  FieldControl,
+  FormDialog,
+  FormError,
+  formText,
+  PageHeader,
+  Panel,
+  SelectField,
+} from "@/shared/ui";
+
+import {
+  useCreateExternalApi,
+  useDeleteExternalApi,
+  useExternalApis,
+  useUpdateExternalApi,
+} from "./knowledge-queries";
+
+const IDENTITY_MODES: IdentityMode[] = ["id_and_roles", "none", "full"];
+
+function readConnection(form: FormData): ExternalApiBody {
+  return {
+    name: formText(form, "name").trim(),
+    endpoint: formText(form, "endpoint").trim(),
+    api_key: formText(form, "api_key").trim(),
+    identity_mode: formText(form, "identity_mode") as IdentityMode,
+    timeout_seconds: Number(formText(form, "timeout_seconds")),
+  };
+}
+
+/** Connections to external knowledge services: endpoint, key (masked), and what they learn about askers. */
+export function ExternalConnectionsPage() {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const apis = useExternalApis();
+  const remove = useDeleteExternalApi();
+  const listError = apis.error ?? remove.error;
+
+  return (
+    <>
+      <PageHeader
+        title={t("knowledge.external.title")}
+        description={t("knowledge.external.description")}
+        actions={<ConnectionDialog />}
+      />
+      <Panel title={t("knowledge.external.listTitle")}>
+        <FormError>{listError ? errorText(listError) : null}</FormError>
+        {apis.data?.length === 0 ? (
+          <p className="text-sm text-muted">{t("knowledge.external.empty")}</p>
+        ) : null}
+        <ul className="flex flex-col divide-y divide-border text-sm">
+          {apis.data?.map((api) => (
+            <li key={api.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <span className="flex flex-col">
+                <span className="font-medium">{api.name}</span>
+                <span className="font-mono text-xs text-muted">{api.endpoint}</span>
+                <span className="text-xs text-muted">
+                  {t(`knowledge.external.identity.${api.identity_mode}`)} ·{" "}
+                  {t("knowledge.external.usedBy", { count: api.knowledge_base_count })}
+                </span>
+              </span>
+              <span className="flex gap-2">
+                <ConnectionDialog api={api} />
+                <ConfirmButton
+                  title={t("knowledge.external.deleteTitle", { name: api.name })}
+                  description={t("knowledge.external.deleteHint")}
+                  confirmLabel={t("common.delete")}
+                  cancelLabel={t("common.cancel")}
+                  disabled={api.knowledge_base_count > 0}
+                  onConfirm={() => remove.mutate({ path: { api_id: api.id } })}
+                >
+                  {t("common.delete")}
+                </ConfirmButton>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </>
+  );
+}
+
+/** Add a connection, or edit `api`. The endpoint is probed before anything is saved. */
+function ConnectionDialog({ api }: { api?: ExternalApiResponse }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const create = useCreateExternalApi();
+  const update = useUpdateExternalApi();
+  const mutation = api ? update : create;
+
+  return (
+    <FormDialog
+      label={api ? t("common.edit") : t("knowledge.external.add")}
+      title={api ? t("knowledge.external.editTitle") : t("knowledge.external.addTitle")}
+      description={t("knowledge.external.probeHint")}
+      cancelLabel={t("common.cancel")}
+      error={mutation.isError ? errorText(mutation.error) : null}
+      pending={mutation.isPending}
+      onOpen={mutation.reset}
+      onSubmit={(form, close) => {
+        const body = readConnection(form);
+        if (api) update.mutate({ path: { api_id: api.id }, body }, { onSuccess: close });
+        else create.mutate({ body }, { onSuccess: close });
+      }}
+    >
+      <ConnectionFields api={api} />
+    </FormDialog>
+  );
+}
+
+function ConnectionFields({ api }: { api?: ExternalApiResponse }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Field label={t("fields.name")}>
+        <FieldControl name="name" required maxLength={255} defaultValue={api?.name} />
+      </Field>
+      <Field
+        label={t("knowledge.external.endpoint")}
+        description={t("knowledge.external.endpointHint")}
+      >
+        <FieldControl
+          name="endpoint"
+          type="url"
+          required
+          maxLength={2048}
+          defaultValue={api?.endpoint}
+          placeholder="https://kb.example.com/api"
+        />
+      </Field>
+      <Field
+        label={t("knowledge.external.apiKey")}
+        description={api ? t("knowledge.external.apiKeyKeep") : undefined}
+      >
+        <FieldControl
+          name="api_key"
+          required
+          maxLength={4096}
+          defaultValue={api?.api_key}
+          autoComplete="off"
+        />
+      </Field>
+      <SelectField
+        name="identity_mode"
+        label={t("knowledge.external.identityMode")}
+        description={t("knowledge.external.identityHint")}
+        defaultValue={api?.identity_mode ?? "id_and_roles"}
+      >
+        {IDENTITY_MODES.map((mode) => (
+          <option key={mode} value={mode}>
+            {t(`knowledge.external.identity.${mode}`)}
+          </option>
+        ))}
+      </SelectField>
+      <Field label={t("knowledge.external.timeout")}>
+        <FieldControl
+          name="timeout_seconds"
+          type="number"
+          required
+          min={1}
+          max={60}
+          defaultValue={api?.timeout_seconds ?? 10}
+        />
+      </Field>
+    </>
+  );
+}

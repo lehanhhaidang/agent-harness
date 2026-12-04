@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.vector_store import pgvector_index
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
-from libs.caller import AppId, WorkspaceId
+from libs.caller import AccountId, AppId, WorkspaceId
 from models import (
     App,
     AppRole,
@@ -28,7 +28,7 @@ from models import (
 )
 from services.apps.contracts import RoleId
 from services.external_knowledge.contracts import ExternalApiId, ExternalApiNotFoundError
-from services.files.contracts import FileKey
+from services.files.contracts import FileKey, StoredFile
 from services.knowledge.contracts import (
     ChunkSettings,
     DocumentId,
@@ -36,6 +36,7 @@ from services.knowledge.contracts import (
     DocumentRecord,
     EmbeddingChoice,
     ExternalSource,
+    FileId,
     GeneralChunking,
     KnowledgeBaseId,
     KnowledgeBaseNameTakenError,
@@ -45,6 +46,8 @@ from services.knowledge.contracts import (
     KnowledgeBaseSettings,
     NewDocument,
     ParentChildChunking,
+    PendingFile,
+    PendingFileNotFoundError,
     RemovedFiles,
     RetrievalSettings,
     RoleOption,
@@ -346,6 +349,51 @@ class SqlKnowledgeStore:
             session.flush()
             return _document_record(session, doc, file)
 
+    def add_pending_file(self, workspace_id: WorkspaceId, file: StoredFile, created_by: AccountId) -> PendingFile:
+        with self._sessions.begin() as session:
+            row = _file_row(workspace_id, file, created_by)
+            session.add(row)
+            session.flush()
+            return _pending(row)
+
+    def get_pending_file(self, workspace_id: WorkspaceId, file_id: FileId) -> PendingFile:
+        with self._sessions() as session:
+            return _pending(_load_pending(session, workspace_id, file_id))
+
+    def delete_pending_file(self, workspace_id: WorkspaceId, file_id: FileId) -> RemovedFiles:
+        with self._sessions.begin() as session:
+            row = _load_pending(session, workspace_id, file_id, lock=True)
+            key = FileKey(row.storage_key)
+            session.delete(row)
+            return RemovedFiles(keys=(key,))
+
+    def add_documents_from_files(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, file_ids: Sequence[FileId], created_by: AccountId
+    ) -> list[DocumentRecord]:
+        with self._sessions.begin() as session:
+            _load_kb(session, workspace_id, kb_id, lock=True)
+            files = [_load_pending(session, workspace_id, file_id, lock=True) for file_id in file_ids]
+            last = session.scalar(
+                select(func.max(Document.position)).where(
+                    Document.workspace_id == workspace_id, Document.knowledge_base_id == kb_id
+                )
+            )
+            created = []
+            for offset, file in enumerate(files, start=1):
+                doc = Document(
+                    workspace_id=workspace_id,
+                    knowledge_base_id=kb_id,
+                    file_id=file.id,
+                    name=file.name,
+                    position=(last or 0) + offset,
+                    content_hash=file.content_hash,
+                    created_by=created_by,
+                )
+                session.add(doc)
+                created.append((doc, file))
+            session.flush()
+            return [_document_record(session, doc, file) for doc, file in created]
+
     def list_documents(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> list[DocumentRecord]:
         with self._sessions() as session:
             _load_kb(session, workspace_id, kb_id)
@@ -470,6 +518,42 @@ def _check_external(session: Session, workspace_id: WorkspaceId, settings: Knowl
     )
     if found is None:
         raise ExternalApiNotFoundError
+
+
+def _file_row(workspace_id: WorkspaceId, file: StoredFile, created_by: AccountId | None) -> UploadedFile:
+    return UploadedFile(
+        workspace_id=workspace_id,
+        storage_key=file.key,
+        name=file.filename[:255],
+        extension=file.extension,
+        size_bytes=file.size_bytes,
+        content_hash=file.content_hash,
+        created_by=created_by,
+    )
+
+
+def _load_pending(session: Session, workspace_id: WorkspaceId, file_id: FileId, *, lock: bool = False) -> UploadedFile:
+    """A file of the workspace that no document uses. Locked rows keep two requests from claiming it."""
+    statement = select(UploadedFile).where(
+        UploadedFile.workspace_id == workspace_id,
+        UploadedFile.id == file_id,
+        ~select(Document.id).where(Document.file_id == UploadedFile.id).exists(),
+    )
+    row = session.scalar(statement.with_for_update() if lock else statement)
+    if row is None:
+        raise PendingFileNotFoundError
+    return row
+
+
+def _pending(row: UploadedFile) -> PendingFile:
+    return PendingFile(
+        id=FileId(row.id),
+        name=row.name,
+        extension=row.extension,
+        size_bytes=row.size_bytes,
+        key=FileKey(row.storage_key),
+        created_at=row.created_at,
+    )
 
 
 def _load_kb(

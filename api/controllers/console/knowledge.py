@@ -15,6 +15,7 @@ from services.apps.contracts import RoleId
 from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
 from services.knowledge.contracts import (
+    ChunkSettings,
     DocumentId,
     DocumentRecord,
     EmbeddingChoice,
@@ -180,20 +181,21 @@ class UploadLimitsResponse(BaseModel):
 # ---------- mapping ----------
 
 
+def chunk_settings(chunking: GeneralChunkingBody | ParentChildChunkingBody) -> ChunkSettings:
+    if isinstance(chunking, GeneralChunkingBody):
+        return GeneralChunking(max_chars=chunking.max_chars, overlap_chars=chunking.overlap_chars)
+    return ParentChildChunking(
+        parent_mode=chunking.parent_mode,
+        parent_max_chars=chunking.parent_max_chars,
+        child_max_chars=chunking.child_max_chars,
+    )
+
+
 def _settings(body: KnowledgeBaseBody) -> KnowledgeBaseSettings:
-    chunking = body.chunking
     return KnowledgeBaseSettings(
         name=body.name,
         description=body.description,
-        chunking=(
-            GeneralChunking(max_chars=chunking.max_chars, overlap_chars=chunking.overlap_chars)
-            if isinstance(chunking, GeneralChunkingBody)
-            else ParentChildChunking(
-                parent_mode=chunking.parent_mode,
-                parent_max_chars=chunking.parent_max_chars,
-                child_max_chars=chunking.child_max_chars,
-            )
-        ),
+        chunking=chunk_settings(body.chunking),
         embedding=EmbeddingChoice(provider=body.embedding.provider, model=body.embedding.model),
         reader=body.reader,
         reader_fallback=body.reader_fallback,
@@ -248,7 +250,7 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
     )
 
 
-def _document(record: DocumentRecord) -> DocumentResponse:
+def document_response(record: DocumentRecord) -> DocumentResponse:
     return DocumentResponse(
         id=record.id,
         knowledge_base_id=record.knowledge_base_id,
@@ -354,7 +356,7 @@ def set_knowledge_base_roles(
 
 @router.get("/knowledge-bases/{kb_id}/documents", response_model=list[DocumentResponse])
 def list_documents(kb_id: UUID, caller: AdminDep, services: ServicesDep) -> list[DocumentResponse]:
-    return [_document(d) for d in services.knowledge.list_documents(caller, KnowledgeBaseId(kb_id))]
+    return [document_response(d) for d in services.knowledge.list_documents(caller, KnowledgeBaseId(kb_id))]
 
 
 @router.post("/knowledge-bases/{kb_id}/documents", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
@@ -367,12 +369,12 @@ def upload_document(
     if len(data) > limit:
         raise FileTooLargeError(limit)
     upload = Upload(filename=file.filename or "untitled", data=data)
-    return _document(services.knowledge.upload(caller, KnowledgeBaseId(kb_id), upload))
+    return document_response(services.knowledge.upload(caller, KnowledgeBaseId(kb_id), upload))
 
 
 @router.get("/knowledge-bases/{kb_id}/documents/{doc_id}", response_model=DocumentResponse)
 def get_document(kb_id: UUID, doc_id: UUID, caller: AdminDep, services: ServicesDep) -> DocumentResponse:
-    return _document(services.knowledge.get_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
+    return document_response(services.knowledge.get_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
 
 
 @router.put("/knowledge-bases/{kb_id}/documents/{doc_id}/enabled", response_model=DocumentResponse)
@@ -380,7 +382,7 @@ def set_document_enabled(
     kb_id: UUID, doc_id: UUID, body: EnabledBody, caller: AdminDep, services: ServicesDep
 ) -> DocumentResponse:
     record = services.knowledge.set_document_enabled(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id), body.enabled)
-    return _document(record)
+    return document_response(record)
 
 
 @router.put("/knowledge-bases/{kb_id}/documents/{doc_id}/roles", response_model=DocumentResponse)
@@ -389,13 +391,13 @@ def set_document_roles(
 ) -> DocumentResponse:
     """Limit the document to some of its knowledge base's roles. An empty list means it inherits them."""
     record = services.knowledge.set_document_roles(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id), _roles(body))
-    return _document(record)
+    return document_response(record)
 
 
 @router.post("/knowledge-bases/{kb_id}/documents/{doc_id}/reindex", response_model=DocumentResponse)
 def reindex_document(kb_id: UUID, doc_id: UUID, caller: AdminDep, services: ServicesDep) -> DocumentResponse:
     """Queue the document for indexing again, for example after a failure or a stuck `queued` state."""
-    return _document(services.knowledge.reindex_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
+    return document_response(services.knowledge.reindex_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
 
 
 @router.delete("/knowledge-bases/{kb_id}/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)

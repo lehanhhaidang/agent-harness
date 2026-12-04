@@ -10,6 +10,7 @@ import { cx } from "@/shared/ui";
 
 const NAV_ITEMS = [
   { href: "/apps", label: "nav.apps" },
+  { href: "/knowledge", label: "nav.knowledge" },
   { href: "/providers", label: "nav.providers" },
   { href: "/members", label: "nav.members" },
 ] as const;

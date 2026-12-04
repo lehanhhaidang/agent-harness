@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponse, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CheckEmbeddingModelData, CheckEmbeddingModelErrors, CheckEmbeddingModelResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateExternalApiData, CreateExternalApiErrors, CreateExternalApiResponses, CreateKnowledgeBaseData, CreateKnowledgeBaseErrors, CreateKnowledgeBaseResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteDocumentData, DeleteDocumentErrors, DeleteDocumentResponses, DeleteExternalApiData, DeleteExternalApiErrors, DeleteExternalApiResponses, DeleteKnowledgeBaseData, DeleteKnowledgeBaseErrors, DeleteKnowledgeBaseResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, GetAppData, GetAppErrors, GetAppKnowledgeData, GetAppKnowledgeErrors, GetAppKnowledgeResponses, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetDocumentData, GetDocumentErrors, GetDocumentResponses, GetEmbedSettingsData, GetEmbedSettingsErrors, GetEmbedSettingsResponses, GetExternalApiData, GetExternalApiErrors, GetExternalApiResponses, GetHealthData, GetHealthResponses, GetKnowledgeBaseData, GetKnowledgeBaseErrors, GetKnowledgeBaseResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetRunData, GetRunErrors, GetRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetUploadLimitsData, GetUploadLimitsResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListDocumentsData, ListDocumentsErrors, ListDocumentsResponses, ListEmbeddingProvidersData, ListEmbeddingProvidersResponses, ListExternalApisData, ListExternalApisResponses, ListKnowledgeBasesData, ListKnowledgeBasesResponses, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListReaderStatusesData, ListReaderStatusesResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListSegmentsData, ListSegmentsErrors, ListSegmentsResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, ReindexDocumentData, ReindexDocumentErrors, ReindexDocumentResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponse, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetAppKnowledgeData, SetAppKnowledgeErrors, SetAppKnowledgeResponses, SetDocumentEnabledData, SetDocumentEnabledErrors, SetDocumentEnabledResponses, SetDocumentRolesData, SetDocumentRolesErrors, SetDocumentRolesResponses, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesErrors, SetKnowledgeBaseRolesResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SetSegmentEnabledData, SetSegmentEnabledErrors, SetSegmentEnabledResponses, SetUploadLimitsData, SetUploadLimitsErrors, SetUploadLimitsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StopRunData, StopRunErrors, StopRunResponses, TestRetrievalData, TestRetrievalErrors, TestRetrievalResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateExternalApiData, UpdateExternalApiErrors, UpdateExternalApiResponses, UpdateKnowledgeBaseData, UpdateKnowledgeBaseErrors, UpdateKnowledgeBaseResponses, UploadDocumentData, UploadDocumentErrors, UploadDocumentResponses } from './types.gen';
-import { zAddAdminBody, zAddAdminResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zChatResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCheckEmbeddingModelBody, zCheckEmbeddingModelPath, zCheckEmbeddingModelResponse, zCreateAppBody, zCreateAppResponse, zCreateExternalApiBody, zCreateExternalApiResponse, zCreateKnowledgeBaseBody, zCreateKnowledgeBaseResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteDocumentPath, zDeleteDocumentResponse, zDeleteExternalApiPath, zDeleteExternalApiResponse, zDeleteKnowledgeBasePath, zDeleteKnowledgeBaseResponse, zDeleteRolePath, zDeleteRoleResponse, zGetAppKnowledgePath, zGetAppKnowledgeResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetDocumentPath, zGetDocumentResponse, zGetEmbedSettingsPath, zGetEmbedSettingsResponse, zGetExternalApiPath, zGetExternalApiResponse, zGetHealthResponse, zGetKnowledgeBasePath, zGetKnowledgeBaseResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetRunPath, zGetRunResponse, zGetSetupStatusResponse, zGetUploadLimitsResponse, zGetWidgetCallerResponse, zListAppsResponse, zListDocumentsPath, zListDocumentsResponse, zListEmbeddingProvidersResponse, zListExternalApisResponse, zListKnowledgeBasesResponse, zListKnowledgeRoleOptionsResponse, zListMembersResponse, zListProvidersResponse, zListReaderStatusesResponse, zListRolesPath, zListRolesResponse, zListSegmentsPath, zListSegmentsQuery, zListSegmentsResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zReindexDocumentPath, zReindexDocumentResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zResumeEventsResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetAppKnowledgeBody, zSetAppKnowledgePath, zSetAppKnowledgeResponse, zSetDocumentEnabledBody, zSetDocumentEnabledPath, zSetDocumentEnabledResponse, zSetDocumentRolesBody, zSetDocumentRolesPath, zSetDocumentRolesResponse, zSetKnowledgeBaseRolesBody, zSetKnowledgeBaseRolesPath, zSetKnowledgeBaseRolesResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSetSegmentEnabledBody, zSetSegmentEnabledPath, zSetSegmentEnabledResponse, zSetUploadLimitsBody, zSetUploadLimitsResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStopRunPath, zTestRetrievalBody, zTestRetrievalPath, zTestRetrievalResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse, zUpdateExternalApiBody, zUpdateExternalApiPath, zUpdateExternalApiResponse, zUpdateKnowledgeBaseBody, zUpdateKnowledgeBasePath, zUpdateKnowledgeBaseResponse, zUploadDocumentBody, zUploadDocumentPath, zUploadDocumentResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddDocumentsFromFilesData, AddDocumentsFromFilesErrors, AddDocumentsFromFilesResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponse, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CheckEmbeddingModelData, CheckEmbeddingModelErrors, CheckEmbeddingModelResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateExternalApiData, CreateExternalApiErrors, CreateExternalApiResponses, CreateKnowledgeBaseData, CreateKnowledgeBaseErrors, CreateKnowledgeBaseResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteDocumentData, DeleteDocumentErrors, DeleteDocumentResponses, DeleteExternalApiData, DeleteExternalApiErrors, DeleteExternalApiResponses, DeleteKnowledgeBaseData, DeleteKnowledgeBaseErrors, DeleteKnowledgeBaseResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DiscardKnowledgeFileData, DiscardKnowledgeFileErrors, DiscardKnowledgeFileResponses, GetAppData, GetAppErrors, GetAppKnowledgeData, GetAppKnowledgeErrors, GetAppKnowledgeResponses, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetDocumentData, GetDocumentErrors, GetDocumentResponses, GetEmbedSettingsData, GetEmbedSettingsErrors, GetEmbedSettingsResponses, GetExternalApiData, GetExternalApiErrors, GetExternalApiResponses, GetHealthData, GetHealthResponses, GetKnowledgeBaseData, GetKnowledgeBaseErrors, GetKnowledgeBaseResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetRunData, GetRunErrors, GetRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetUploadLimitsData, GetUploadLimitsResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppsData, ListAppsResponses, ListDocumentsData, ListDocumentsErrors, ListDocumentsResponses, ListEmbeddingProvidersData, ListEmbeddingProvidersResponses, ListExternalApisData, ListExternalApisResponses, ListKnowledgeBasesData, ListKnowledgeBasesResponses, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListReaderStatusesData, ListReaderStatusesResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListSegmentsData, ListSegmentsErrors, ListSegmentsResponses, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksErrors, PreviewKnowledgeFileChunksResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, ReindexDocumentData, ReindexDocumentErrors, ReindexDocumentResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponse, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetAppKnowledgeData, SetAppKnowledgeErrors, SetAppKnowledgeResponses, SetDocumentEnabledData, SetDocumentEnabledErrors, SetDocumentEnabledResponses, SetDocumentRolesData, SetDocumentRolesErrors, SetDocumentRolesResponses, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesErrors, SetKnowledgeBaseRolesResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SetSegmentEnabledData, SetSegmentEnabledErrors, SetSegmentEnabledResponses, SetUploadLimitsData, SetUploadLimitsErrors, SetUploadLimitsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StopRunData, StopRunErrors, StopRunResponses, TestRetrievalData, TestRetrievalErrors, TestRetrievalResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateExternalApiData, UpdateExternalApiErrors, UpdateExternalApiResponses, UpdateKnowledgeBaseData, UpdateKnowledgeBaseErrors, UpdateKnowledgeBaseResponses, UploadDocumentData, UploadDocumentErrors, UploadDocumentResponses, UploadKnowledgeFileData, UploadKnowledgeFileErrors, UploadKnowledgeFileResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zAddDocumentsFromFilesBody, zAddDocumentsFromFilesPath, zAddDocumentsFromFilesResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zChatResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCheckEmbeddingModelBody, zCheckEmbeddingModelPath, zCheckEmbeddingModelResponse, zCreateAppBody, zCreateAppResponse, zCreateExternalApiBody, zCreateExternalApiResponse, zCreateKnowledgeBaseBody, zCreateKnowledgeBaseResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteDocumentPath, zDeleteDocumentResponse, zDeleteExternalApiPath, zDeleteExternalApiResponse, zDeleteKnowledgeBasePath, zDeleteKnowledgeBaseResponse, zDeleteRolePath, zDeleteRoleResponse, zDiscardKnowledgeFilePath, zDiscardKnowledgeFileResponse, zGetAppKnowledgePath, zGetAppKnowledgeResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetDocumentPath, zGetDocumentResponse, zGetEmbedSettingsPath, zGetEmbedSettingsResponse, zGetExternalApiPath, zGetExternalApiResponse, zGetHealthResponse, zGetKnowledgeBasePath, zGetKnowledgeBaseResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetRunPath, zGetRunResponse, zGetSetupStatusResponse, zGetUploadLimitsResponse, zGetWidgetCallerResponse, zListAppsResponse, zListDocumentsPath, zListDocumentsResponse, zListEmbeddingProvidersResponse, zListExternalApisResponse, zListKnowledgeBasesResponse, zListKnowledgeRoleOptionsResponse, zListMembersResponse, zListProvidersResponse, zListReaderStatusesResponse, zListRolesPath, zListRolesResponse, zListSegmentsPath, zListSegmentsQuery, zListSegmentsResponse, zPreviewKnowledgeFileChunksBody, zPreviewKnowledgeFileChunksPath, zPreviewKnowledgeFileChunksResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zReindexDocumentPath, zReindexDocumentResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zResumeEventsResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetAppKnowledgeBody, zSetAppKnowledgePath, zSetAppKnowledgeResponse, zSetDocumentEnabledBody, zSetDocumentEnabledPath, zSetDocumentEnabledResponse, zSetDocumentRolesBody, zSetDocumentRolesPath, zSetDocumentRolesResponse, zSetKnowledgeBaseRolesBody, zSetKnowledgeBaseRolesPath, zSetKnowledgeBaseRolesResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSetSegmentEnabledBody, zSetSegmentEnabledPath, zSetSegmentEnabledResponse, zSetUploadLimitsBody, zSetUploadLimitsResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStopRunPath, zTestRetrievalBody, zTestRetrievalPath, zTestRetrievalResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse, zUpdateExternalApiBody, zUpdateExternalApiPath, zUpdateExternalApiResponse, zUpdateKnowledgeBaseBody, zUpdateKnowledgeBasePath, zUpdateKnowledgeBaseResponse, zUploadDocumentBody, zUploadDocumentPath, zUploadDocumentResponse, zUploadKnowledgeFileBody, zUploadKnowledgeFileResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -531,6 +531,26 @@ export const uploadDocument = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
+ * Add Documents From Files
+ *
+ * Turn uploaded files into documents of the knowledge base and queue them for indexing.
+ */
+export const addDocumentsFromFiles = <ThrowOnError extends boolean = false>(options: Options<AddDocumentsFromFilesData, ThrowOnError>): RequestResult<AddDocumentsFromFilesResponses, AddDocumentsFromFilesErrors, ThrowOnError> => (options.client ?? client).post<AddDocumentsFromFilesResponses, AddDocumentsFromFilesErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zAddDocumentsFromFilesBody,
+        path: zAddDocumentsFromFilesPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zAddDocumentsFromFilesResponse.parseAsync(data),
+    url: '/console/api/knowledge-bases/{kb_id}/documents/from-files',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Delete Document
  */
 export const deleteDocument = <ThrowOnError extends boolean = false>(options: Options<DeleteDocumentData, ThrowOnError>): RequestResult<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteDocumentResponses, DeleteDocumentErrors, ThrowOnError>({
@@ -675,6 +695,63 @@ export const setKnowledgeBaseRoles = <ThrowOnError extends boolean = false>(opti
     }).parseAsync(data),
     responseValidator: async (data) => await zSetKnowledgeBaseRolesResponse.parseAsync(data),
     url: '/console/api/knowledge-bases/{kb_id}/roles',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Upload Knowledge File
+ *
+ * Upload one file before choosing its knowledge base. Checked against the workspace's upload limits.
+ */
+export const uploadKnowledgeFile = <ThrowOnError extends boolean = false>(options: Options<UploadKnowledgeFileData, ThrowOnError>): RequestResult<UploadKnowledgeFileResponses, UploadKnowledgeFileErrors, ThrowOnError> => (options.client ?? client).post<UploadKnowledgeFileResponses, UploadKnowledgeFileErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    requestValidator: async (data) => await z.object({
+        body: zUploadKnowledgeFileBody,
+        path: z.never().optional(),
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUploadKnowledgeFileResponse.parseAsync(data),
+    url: '/console/api/knowledge-files',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Discard Knowledge File
+ *
+ * Remove an uploaded file that no document uses yet.
+ */
+export const discardKnowledgeFile = <ThrowOnError extends boolean = false>(options: Options<DiscardKnowledgeFileData, ThrowOnError>): RequestResult<DiscardKnowledgeFileResponses, DiscardKnowledgeFileErrors, ThrowOnError> => (options.client ?? client).delete<DiscardKnowledgeFileResponses, DiscardKnowledgeFileErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDiscardKnowledgeFilePath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDiscardKnowledgeFileResponse.parseAsync(data),
+    url: '/console/api/knowledge-files/{file_id}',
+    ...options
+});
+
+/**
+ * Preview Knowledge File Chunks
+ *
+ * Read and cut the file with these settings, without storing anything.
+ */
+export const previewKnowledgeFileChunks = <ThrowOnError extends boolean = false>(options: Options<PreviewKnowledgeFileChunksData, ThrowOnError>): RequestResult<PreviewKnowledgeFileChunksResponses, PreviewKnowledgeFileChunksErrors, ThrowOnError> => (options.client ?? client).post<PreviewKnowledgeFileChunksResponses, PreviewKnowledgeFileChunksErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zPreviewKnowledgeFileChunksBody,
+        path: zPreviewKnowledgeFileChunksPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zPreviewKnowledgeFileChunksResponse.parseAsync(data),
+    url: '/console/api/knowledge-files/{file_id}/chunk-preview',
     ...options,
     headers: {
         'Content-Type': 'application/json',

@@ -5,6 +5,16 @@ export type ClientOptions = {
 };
 
 /**
+ * AddDocumentsBody
+ */
+export type AddDocumentsBody = {
+    /**
+     * File Ids
+     */
+    file_ids: Array<string>;
+};
+
+/**
  * AnonymousSessionRequest
  */
 export type AnonymousSessionRequest = {
@@ -166,6 +176,16 @@ export type BodyUploadDocument = {
 };
 
 /**
+ * Body_upload_knowledge_file
+ */
+export type BodyUploadKnowledgeFile = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * CallerResponse
  */
 export type CallerResponse = {
@@ -218,6 +238,43 @@ export type ChatRequest = {
      * Query
      */
     query: string;
+};
+
+/**
+ * ChunkPreviewBody
+ */
+export type ChunkPreviewBody = {
+    /**
+     * Chunking
+     */
+    chunking: ({
+        mode: 'general';
+    } & GeneralChunkingBody) | ({
+        mode: 'parent_child';
+    } & ParentChildChunkingBody);
+    reader?: ReaderKind;
+};
+
+/**
+ * ChunkPreviewResponse
+ */
+export type ChunkPreviewResponse = {
+    /**
+     * Char Count
+     */
+    char_count: number;
+    /**
+     * Chunks
+     */
+    chunks: Array<PreviewChunkResponse>;
+    /**
+     * Total Chunks
+     */
+    total_chunks: number;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
 };
 
 /**
@@ -907,6 +964,54 @@ export type ParentChildChunkingBody = {
  * ParentMode
  */
 export type ParentMode = 'paragraph' | 'full_document';
+
+/**
+ * PendingFileResponse
+ */
+export type PendingFileResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Extension
+     */
+    extension: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+};
+
+/**
+ * PreviewChunkResponse
+ */
+export type PreviewChunkResponse = {
+    /**
+     * Children
+     */
+    children: Array<string>;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Page
+     */
+    page: number | null;
+    /**
+     * Position
+     */
+    position: number;
+};
 
 /**
  * PromptStateResponse
@@ -2498,6 +2603,38 @@ export type UploadDocumentResponses = {
 
 export type UploadDocumentResponse = UploadDocumentResponses[keyof UploadDocumentResponses];
 
+export type AddDocumentsFromFilesData = {
+    body: AddDocumentsBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/from-files';
+};
+
+export type AddDocumentsFromFilesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddDocumentsFromFilesError = AddDocumentsFromFilesErrors[keyof AddDocumentsFromFilesErrors];
+
+export type AddDocumentsFromFilesResponses = {
+    /**
+     * Response Add Documents From Files
+     *
+     * Successful Response
+     */
+    201: Array<DocumentResponse>;
+};
+
+export type AddDocumentsFromFilesResponse = AddDocumentsFromFilesResponses[keyof AddDocumentsFromFilesResponses];
+
 export type DeleteDocumentData = {
     body?: never;
     path: {
@@ -2808,6 +2945,91 @@ export type SetKnowledgeBaseRolesResponses = {
 };
 
 export type SetKnowledgeBaseRolesResponse = SetKnowledgeBaseRolesResponses[keyof SetKnowledgeBaseRolesResponses];
+
+export type UploadKnowledgeFileData = {
+    body: BodyUploadKnowledgeFile;
+    path?: never;
+    query?: never;
+    url: '/console/api/knowledge-files';
+};
+
+export type UploadKnowledgeFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadKnowledgeFileError = UploadKnowledgeFileErrors[keyof UploadKnowledgeFileErrors];
+
+export type UploadKnowledgeFileResponses = {
+    /**
+     * Successful Response
+     */
+    201: PendingFileResponse;
+};
+
+export type UploadKnowledgeFileResponse = UploadKnowledgeFileResponses[keyof UploadKnowledgeFileResponses];
+
+export type DiscardKnowledgeFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-files/{file_id}';
+};
+
+export type DiscardKnowledgeFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscardKnowledgeFileError = DiscardKnowledgeFileErrors[keyof DiscardKnowledgeFileErrors];
+
+export type DiscardKnowledgeFileResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DiscardKnowledgeFileResponse = DiscardKnowledgeFileResponses[keyof DiscardKnowledgeFileResponses];
+
+export type PreviewKnowledgeFileChunksData = {
+    body: ChunkPreviewBody;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-files/{file_id}/chunk-preview';
+};
+
+export type PreviewKnowledgeFileChunksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewKnowledgeFileChunksError = PreviewKnowledgeFileChunksErrors[keyof PreviewKnowledgeFileChunksErrors];
+
+export type PreviewKnowledgeFileChunksResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChunkPreviewResponse;
+};
+
+export type PreviewKnowledgeFileChunksResponse = PreviewKnowledgeFileChunksResponses[keyof PreviewKnowledgeFileChunksResponses];
 
 export type SignInData = {
     body: SignInRequest;

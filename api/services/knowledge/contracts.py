@@ -193,6 +193,21 @@ class NewDocument:
     created_by: AccountId
 
 
+FileId = NewType("FileId", UUID)
+
+
+@dataclass(frozen=True, slots=True)
+class PendingFile:
+    """An uploaded file not yet used by any document (the first step of creating a knowledge base)."""
+
+    id: FileId
+    name: str
+    extension: str
+    size_bytes: int
+    key: FileKey
+    created_at: datetime
+
+
 @dataclass(frozen=True, slots=True)
 class RemovedFiles:
     """Storage keys whose rows were deleted; the caller removes the bytes after the commit."""
@@ -240,6 +255,18 @@ class UnknownRolesError(KnowledgeError):
 
 class RolesOutsideKnowledgeBaseError(KnowledgeError):
     message = "A document can only be limited to roles that may read its knowledge base."
+
+
+class PendingFileNotFoundError(KnowledgeError):
+    message = "This uploaded file does not exist or is already part of a knowledge base."
+
+
+class UnreadableFileError(KnowledgeError):
+    """The reader could not read the file; `failure` says why."""
+
+    def __init__(self, failure: str, message: str) -> None:
+        super().__init__(message)
+        self.failure = failure
 
 
 class ExternalKnowledgeBaseError(KnowledgeError):
@@ -298,6 +325,27 @@ class KnowledgeStore(Protocol):
 
     def add_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, document: NewDocument) -> DocumentRecord:
         """Records the file and a `QUEUED` document at the end of the knowledge base."""
+        ...
+
+    def add_pending_file(self, workspace_id: WorkspaceId, file: StoredFile, created_by: AccountId) -> PendingFile:
+        """Records an uploaded file that no document uses yet."""
+        ...
+
+    def get_pending_file(self, workspace_id: WorkspaceId, file_id: FileId) -> PendingFile:
+        """Raises `PendingFileNotFoundError`, also when a document already uses the file."""
+        ...
+
+    def delete_pending_file(self, workspace_id: WorkspaceId, file_id: FileId) -> RemovedFiles:
+        """Raises `PendingFileNotFoundError`, also when a document already uses the file."""
+        ...
+
+    def add_documents_from_files(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, file_ids: Sequence[FileId], created_by: AccountId
+    ) -> list[DocumentRecord]:
+        """`QUEUED` documents for pending files, in the given order, at the end of the knowledge base.
+
+        All or nothing: raises `PendingFileNotFoundError` when any file is missing or already used.
+        """
         ...
 
     def list_documents(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> list[DocumentRecord]: ...
