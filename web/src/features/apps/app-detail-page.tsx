@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
+import { AppKnowledgePanel } from "@/features/knowledge";
 import { RoleList } from "@/features/roles";
 import { UsagePanel } from "@/features/usage";
 import { useApiErrorText } from "@/shared/api";
@@ -28,6 +29,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
           <PageHeader title={app.data.name} />
           <WidgetAccessPanel app={app.data} />
           <RoleList appId={appId} />
+          <AppKnowledgePanel appId={appId} />
           <AppSettingsForm app={app.data} />
           <UsagePanel appId={appId} />
         </>

@@ -5,3 +5,5 @@ export { KnowledgeSettingsPage } from "./knowledge-settings-page";
 export { DocumentsPage } from "./documents/documents-page";
 export { SegmentsPage } from "./documents/segments-page";
 export { KnowledgeBaseLayout } from "./knowledge-base-layout";
+export { AppKnowledgePanel } from "./app-knowledge-panel";
+export { RetrievalTestPage } from "./retrieval-test-page";

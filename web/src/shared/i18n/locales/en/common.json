@@ -399,7 +399,8 @@
     "tabs": {
       "label": "Knowledge base sections",
       "documents": "Documents",
-      "settings": "Settings"
+      "settings": "Settings",
+      "test": "Retrieval test"
     },
     "documents": {
       "hint": "Each file is indexed in the background; the list refreshes until all are done.",
@@ -434,6 +435,38 @@
       "chunk": "chunk",
       "chars_one": "{{count}} character",
       "chars_other": "{{count}} characters"
+    },
+    "app": {
+      "title": "Knowledge",
+      "hint": "Every question searches these bases with the asker's roles. Each base uses its own search method; top K and the threshold below cut the merged results.",
+      "bases": "Knowledge bases",
+      "noBases": "No knowledge bases yet.",
+      "topKHint": "Chunks given to the model per question (1 to 20).",
+      "showSources": "Show the sources under answers in the widget",
+      "saved": "Knowledge settings saved."
+    },
+    "test": {
+      "title": "Retrieval test",
+      "hint": "Search as an end user with the ticked roles would. Roles without access find nothing.",
+      "query": "Question",
+      "roles": "Search as",
+      "noAccess": "no access",
+      "run": "Search",
+      "results_one": "{{count}} result",
+      "results_other": "{{count}} results",
+      "nothing": "Nothing found for these roles.",
+      "score": "score {{score}}",
+      "vector": "vector {{score}}",
+      "keyword": "keywords {{score}}",
+      "untitled": "Untitled",
+      "matchedChildren_one": "{{count}} matching child chunk",
+      "matchedChildren_other": "{{count}} matching child chunks",
+      "warnings": {
+        "query_embedding_failed": "The question could not be embedded, so only keywords were searched.",
+        "no_vectors": "No vectors are stored yet, so only keywords were searched.",
+        "no_keywords": "The question has no keywords.",
+        "external_failed": "The external service could not be reached."
+      }
     }
   }
 }
