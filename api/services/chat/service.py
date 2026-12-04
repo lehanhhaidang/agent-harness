@@ -52,6 +52,7 @@ from services.chat.events import (
     TextDelta,
     Usage,
 )
+from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
 HISTORY_TURNS = 10
@@ -192,7 +193,7 @@ class ChatRunService:
     def _retrieve(self, run: RunRecord) -> tuple[MessageSource, ...]:
         """Search the app's knowledge bases with the run's role IDs (read back from the message row)
         and announce the sources. Nothing is sent when the app has no knowledge bases."""
-        result = self.knowledge.retrieve_for_app(run.owner.workspace_id, run.owner.app_id, run.role_ids, run.query)
+        result = self.knowledge.retrieve_for_app(run.owner.workspace_id, run.owner.app_id, _requester(run), run.query)
         sources = tuple(
             MessageSource(
                 position=position,
@@ -218,6 +219,14 @@ class ChatRunService:
 
     def _meta(self, run: RunRecord) -> dict[str, Any]:
         return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
+
+
+def _requester(run: RunRecord) -> Requester:
+    """Who asks, from the message row: role IDs and the verified claims captured when the run started."""
+    claims = {k.removeprefix("user."): v for k, v in run.variables.items() if k.startswith("user.")}
+    subject = claims.pop("id", None)
+    claims.pop("role", None)
+    return Requester(role_ids=run.role_ids, subject=subject, attributes=claims)
 
 
 def _shown(source: MessageSource) -> RetrievedSource:

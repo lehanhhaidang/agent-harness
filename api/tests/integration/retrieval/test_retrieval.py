@@ -12,9 +12,11 @@ from libs.caller import RoleId, WorkspaceId
 from models import App, AppRole, KnowledgeBase, Segment
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.retrieval.search_repository import SqlSearchIndex
+from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
 from services.knowledge.contracts import (
     DocumentId,
     EmbeddingChoice,
+    ExternalSource,
     GeneralChunking,
     KnowledgeBaseId,
     KnowledgeBaseNotFoundError,
@@ -22,7 +24,7 @@ from services.knowledge.contracts import (
     RetrievalSettings,
     SegmentId,
 )
-from services.retrieval.contracts import RetrievalResult, RetrievalWarning
+from services.retrieval.contracts import Requester, RetrievalResult, RetrievalWarning
 from services.retrieval.service import RetrievalService
 from tests.integration.knowledge_world import World, build_world
 
@@ -36,6 +38,15 @@ def world(session_factory: sessionmaker[Session], tmp_path: Path) -> World:
     return build_world(session_factory, tmp_path)
 
 
+class NoExternal:
+    """`ExternalSearch` for tests without external bases: any call is a test failure."""
+
+    def search(
+        self, workspace_id: WorkspaceId, source: ExternalSource, query: ExternalQuery, requester: Requester
+    ) -> list[ExternalRecord]:
+        raise AssertionError("no external search expected")
+
+
 @pytest.fixture
 def retrieval(world: World) -> RetrievalService:
     return RetrievalService(
@@ -43,6 +54,7 @@ def retrieval(world: World) -> RetrievalService:
         apps=SqlAppKnowledgeStore(world.sessions),
         index=SqlSearchIndex(world.sessions),
         embedder=world.embedder,
+        external=NoExternal(),
     )
 
 
@@ -87,11 +99,14 @@ def test_a_role_without_access_gets_nothing_and_a_document_can_narrow_access(
     secret = indexed(world, kb, "secret.txt", SECRET)
     world.knowledge.set_document_roles(world.workspace_id, kb, secret, [manager])
 
-    assert retrieval.retrieve(world.workspace_id, kb, [outsider], SECRET).chunks == ()
-    assert retrieval.retrieve(world.workspace_id, kb, [], SECRET).chunks == ()
-    assert names(retrieval.retrieve(world.workspace_id, kb, [staff], SECRET)) == ["leave.txt"]
-    assert names(retrieval.retrieve(world.workspace_id, kb, [manager], SECRET))[0] == "secret.txt"
-    assert names(retrieval.retrieve(world.workspace_id, kb, [outsider, manager], SECRET))[0] == "secret.txt"
+    assert retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(outsider,)), SECRET).chunks == ()
+    assert retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=()), SECRET).chunks == ()
+    assert names(retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), SECRET)) == ["leave.txt"]
+    assert names(retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(manager,)), SECRET))[0] == "secret.txt"
+    assert (
+        names(retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(outsider, manager)), SECRET))[0]
+        == "secret.txt"
+    )
 
 
 def test_hidden_chunks_do_not_take_places_in_top_k(world: World, retrieval: RetrievalService) -> None:
@@ -102,7 +117,7 @@ def test_hidden_chunks_do_not_take_places_in_top_k(world: World, retrieval: Retr
         world.knowledge.set_document_roles(world.workspace_id, kb, doc, [manager])
     indexed(world, kb, "leave.txt", LEAVE)
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], SECRET)
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), SECRET)
 
     assert names(result) == ["leave.txt"]
 
@@ -113,7 +128,7 @@ def test_another_workspace_finds_nothing(world: World, retrieval: RetrievalServi
     indexed(world, kb, "leave.txt", LEAVE)
 
     with pytest.raises(KnowledgeBaseNotFoundError):
-        retrieval.retrieve(WorkspaceId(uuid4()), kb, [staff], LEAVE)
+        retrieval.retrieve(WorkspaceId(uuid4()), kb, Requester(role_ids=(staff,)), LEAVE)
 
 
 def test_disabled_documents_and_segments_are_not_found(world: World, retrieval: RetrievalService) -> None:
@@ -126,10 +141,10 @@ def test_disabled_documents_and_segments_are_not_found(world: World, retrieval: 
     segment = world.segments(salary)[0]
     world.knowledge.set_segment_enabled(world.workspace_id, kb, salary, SegmentId(segment.id), False)
 
-    assert retrieval.retrieve(world.workspace_id, kb, [staff], f"{LEAVE} {SALARY}").chunks == ()
+    assert retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), f"{LEAVE} {SALARY}").chunks == ()
 
     world.knowledge.set_document_enabled(world.workspace_id, kb, leave, True)
-    assert names(retrieval.retrieve(world.workspace_id, kb, [staff], LEAVE)) == ["leave.txt"]
+    assert names(retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), LEAVE)) == ["leave.txt"]
 
 
 def test_hybrid_ranks_the_exact_chunk_first_with_both_scores(world: World, retrieval: RetrievalService) -> None:
@@ -138,7 +153,7 @@ def test_hybrid_ranks_the_exact_chunk_first_with_both_scores(world: World, retri
     indexed(world, kb, "leave.txt", LEAVE)
     indexed(world, kb, "salary.txt", SALARY)
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], LEAVE)
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), LEAVE)
 
     assert result.method is RetrievalMethod.HYBRID
     best = result.chunks[0]
@@ -155,7 +170,7 @@ def test_full_text_only_bases_search_keywords(world: World, retrieval: Retrieval
     indexed(world, kb, "leave.txt", LEAVE)
     indexed(world, kb, "salary.txt", SALARY)
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], "nghỉ phép")
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), "nghỉ phép")
 
     assert result.method is RetrievalMethod.FULL_TEXT
     assert names(result) == ["leave.txt"]
@@ -169,7 +184,7 @@ def test_a_failing_query_embedding_falls_back_to_keywords(world: World, retrieva
     indexed(world, kb, "leave.txt", LEAVE)
     world.embedder.fail_queries = True
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], "nghỉ phép")
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), "nghỉ phép")
 
     assert result.method is RetrievalMethod.FULL_TEXT
     assert result.warnings == (RetrievalWarning.QUERY_EMBEDDING_FAILED,)
@@ -181,7 +196,7 @@ def test_quotes_and_backslashes_in_the_question_are_plain_tokens(world: World, r
     kb = general_base(world, staff, embedding=EmbeddingChoice())
     indexed(world, kb, "leave.txt", LEAVE)
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], "phép' | !(x) \\ :* & 'nghỉ")
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), "phép' | !(x) \\ :* & 'nghỉ")
 
     assert names(result) == ["leave.txt"]
 
@@ -193,7 +208,7 @@ def test_parent_child_returns_parents_with_their_matched_children(world: World, 
     doc = indexed(world, kb, "handbook.txt", f"{LEAVE} {SALARY}\n\n{SECRET}")
     parents = [s for s in world.segments(doc) if s.parent_id is None]
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], LEAVE)
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), LEAVE)
 
     best = result.chunks[0]
     assert best.segment_id in {p.id for p in parents}
@@ -215,7 +230,7 @@ def test_a_disabled_parent_hides_its_children(world: World, retrieval: Retrieval
             update(Segment).where(Segment.document_id == doc, Segment.parent_id.is_(None)).values(enabled=False)
         )
 
-    assert retrieval.retrieve(world.workspace_id, kb, [staff], LEAVE).chunks == ()
+    assert retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), LEAVE).chunks == ()
 
 
 def test_the_score_threshold_applies_after_fusion(world: World, retrieval: RetrievalService) -> None:
@@ -227,7 +242,7 @@ def test_the_score_threshold_applies_after_fusion(world: World, retrieval: Retri
         settings = {"method": "hybrid", "vector_weight": 0.7, "top_k": 4, "score_threshold": 0.9}
         session.execute(update(KnowledgeBase).where(KnowledgeBase.id == kb).values(retrieval_settings=settings))
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], LEAVE)
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), LEAVE)
 
     assert names(result) == ["leave.txt"]
     assert all(chunk.score >= 0.9 for chunk in result.chunks)
@@ -243,7 +258,7 @@ def test_vectors_above_two_thousand_dimensions_are_searched_through_halfvec(
     indexed(world, kb, "leave.txt", LEAVE)
     indexed(world, kb, "salary.txt", SALARY)
 
-    result = retrieval.retrieve(world.workspace_id, kb, [staff], SALARY)
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(role_ids=(staff,)), SALARY)
 
     assert names(result)[0] == "salary.txt"
     assert result.chunks[0].vector_score == pytest.approx(1.0, abs=1e-3)

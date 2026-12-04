@@ -29,9 +29,10 @@ class MatchedChildResponse(BaseModel):
 
 
 class RetrievedChunkResponse(BaseModel):
-    document_id: UUID
+    document_id: UUID | None
+    """None for a record from an external knowledge base."""
     document_name: str
-    segment_id: UUID
+    segment_id: UUID | None
     content: str
     position: int
     page: int | None
@@ -42,7 +43,8 @@ class RetrievedChunkResponse(BaseModel):
 
 
 class RetrievalTestResponse(BaseModel):
-    method: RetrievalMethod
+    method: RetrievalMethod | None
+    """The method used; None for an external knowledge base, whose service decides."""
     warnings: list[RetrievalWarning]
     chunks: list[RetrievedChunkResponse]
 

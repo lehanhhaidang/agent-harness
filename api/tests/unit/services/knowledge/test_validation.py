@@ -1,10 +1,14 @@
 """Knowledge base settings validation."""
 
+from uuid import uuid4
+
 import pytest
 
 from enums.knowledge import ParentMode
+from services.external_knowledge.contracts import ExternalApiId
 from services.knowledge.contracts import (
     EmbeddingChoice,
+    ExternalSource,
     GeneralChunking,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseSettings,
@@ -55,3 +59,20 @@ def test_embedding_needs_both_parts_or_neither() -> None:
 def test_invalid_settings_are_refused(settings: KnowledgeBaseSettings) -> None:
     with pytest.raises(InvalidKnowledgeSettingsError):
         check_settings(settings)
+
+
+def test_an_external_base_keeps_only_name_retrieval_and_source() -> None:
+    api_id = ExternalApiId(uuid4())
+    settings = KnowledgeBaseSettings(
+        name=" Ext ",
+        chunking=GeneralChunking(max_chars=10),
+        embedding=EmbeddingChoice(provider="openai", model=None),
+        external=ExternalSource(api_id=api_id, knowledge_id=" hr-docs "),
+    )
+
+    checked = check_settings(settings)
+
+    assert checked.external == ExternalSource(api_id=api_id, knowledge_id="hr-docs")
+    assert (checked.name, checked.chunking, checked.embedding) == ("Ext", GeneralChunking(), EmbeddingChoice())
+    with pytest.raises(InvalidKnowledgeSettingsError):
+        check_settings(KnowledgeBaseSettings(name="Ext", external=ExternalSource(api_id=api_id, knowledge_id=" ")))

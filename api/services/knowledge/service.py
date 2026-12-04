@@ -20,6 +20,7 @@ from services.knowledge.contracts import (
     DocumentId,
     DocumentRecord,
     EmbeddingProviders,
+    ExternalKnowledgeBaseError,
     IndexQueue,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
@@ -67,6 +68,8 @@ class KnowledgeService:
         """
         checked = self._checked(caller, settings)
         current = self.store.get_knowledge_base(caller.workspace_id, kb_id)
+        if (checked.external is None) != (current.settings.external is None):
+            raise InvalidKnowledgeSettingsError("A knowledge base cannot switch between internal and external.")
         if checked.chunking.mode is not current.settings.chunking.mode:
             raise InvalidKnowledgeSettingsError("The chunking mode cannot change. Create a new knowledge base instead.")
         updated = self.store.update_knowledge_base(caller.workspace_id, kb_id, checked)
@@ -111,8 +114,10 @@ class KnowledgeService:
     # ---------- documents ----------
 
     def upload(self, caller: AdminCaller, kb_id: KnowledgeBaseId, upload: Upload) -> DocumentRecord:
-        """Raises the `FilesError` subtypes of the upload checks, or `KnowledgeBaseNotFoundError`."""
-        self.store.get_knowledge_base(caller.workspace_id, kb_id)
+        """Raises the `FilesError` subtypes of the upload checks, `KnowledgeBaseNotFoundError`, or
+        `ExternalKnowledgeBaseError`."""
+        if self.store.get_knowledge_base(caller.workspace_id, kb_id).settings.external is not None:
+            raise ExternalKnowledgeBaseError
         stored = self.files.store_upload(caller, upload)
         document = NewDocument(file=stored, name=_document_name(upload.filename), created_by=caller.account_id)
         try:

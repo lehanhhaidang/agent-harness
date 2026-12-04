@@ -5,21 +5,41 @@ documents and segments that one of the caller's roles may read (pre-filter), so 
 scores, and timing never reveal what is hidden.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
 from enums.knowledge import RetrievalMethod
 from libs.caller import AppId, RoleId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts
-from services.knowledge.contracts import AppKnowledge, DocumentId, KnowledgeBaseId, KnowledgeBaseRecord, SegmentId
+from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
+from services.knowledge.contracts import (
+    AppKnowledge,
+    DocumentId,
+    ExternalSource,
+    KnowledgeBaseId,
+    KnowledgeBaseRecord,
+    SegmentId,
+)
 
 MAX_QUERY_CHARS = 2000
 """Longer questions are cut before searching; embedding models cap their input too."""
 
 
 # ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class Requester:
+    """Who is asking, from verified state only: role IDs for access, and the identity an external
+    knowledge service may be told (see `IdentityMode`)."""
+
+    role_ids: tuple[RoleId, ...]
+    subject: str | None = None
+    """The host's user id; None for anonymous visitors and for admins testing retrieval."""
+    attributes: Mapping[str, str] = field(default_factory=dict)
+    """Other verified claims, such as name and email."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,9 +86,12 @@ class RetrievedChunk:
     """One result. In parent-child bases it is the parent, with the children that matched."""
 
     knowledge_base_id: KnowledgeBaseId
-    document_id: DocumentId
+    document_id: DocumentId | None
+    """None for a record from an external knowledge base, which has no documents here."""
     document_name: str
-    segment_id: SegmentId
+    """The record's title for an external record."""
+    segment_id: SegmentId | None
+    """None for a record from an external knowledge base."""
     content: str
     position: int
     page: int | None
@@ -87,14 +110,17 @@ class RetrievalWarning(StrEnum):
     NO_VECTORS = "no_vectors"
     """The base has an embedding model but no stored vectors yet, so only keywords were searched."""
     NO_KEYWORDS = "no_keywords"
+    EXTERNAL_FAILED = "external_failed"
+    """An external knowledge service could not be reached or answered outside the contract."""
     """The question has no keyword tokens (only punctuation, for example)."""
 
 
 @dataclass(frozen=True, slots=True)
 class RetrievalResult:
     chunks: tuple[RetrievedChunk, ...]
-    method: RetrievalMethod
-    """The method actually used, which falls back to full text when vectors are unavailable."""
+    method: RetrievalMethod | None
+    """The method actually used, which falls back to full text when vectors are unavailable;
+    None for an external knowledge base, whose service decides."""
     warnings: tuple[RetrievalWarning, ...] = ()
 
 
@@ -122,7 +148,20 @@ class AppKnowledgeSource(Protocol):
         ...
 
 
+class ExternalSearch(Protocol):
+    def search(
+        self, workspace_id: WorkspaceId, source: ExternalSource, query: ExternalQuery, requester: Requester
+    ) -> list[ExternalRecord]:
+        """Ask the external service. Raises `ExternalCallError` or `ExternalApiNotFoundError`.
+        Callers check read access first: the service is never asked for a requester without it."""
+        ...
+
+
 class SearchIndex(Protocol):
+    def can_read(self, scope: SearchScope) -> bool:
+        """Whether one of the scope's roles may read the knowledge base itself."""
+        ...
+
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
         """Nearest chunks by cosine similarity, best first. Empty when the base has no vectors."""
         ...

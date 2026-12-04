@@ -15,8 +15,19 @@ from sqlalchemy.orm import Session, sessionmaker
 from adapters.vector_store import pgvector_index
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
 from libs.caller import AppId, WorkspaceId
-from models import App, AppRole, Document, DocumentRole, KnowledgeBase, KnowledgeBaseRole, Segment, UploadedFile
+from models import (
+    App,
+    AppRole,
+    Document,
+    DocumentRole,
+    ExternalKnowledgeApi,
+    KnowledgeBase,
+    KnowledgeBaseRole,
+    Segment,
+    UploadedFile,
+)
 from services.apps.contracts import RoleId
+from services.external_knowledge.contracts import ExternalApiId, ExternalApiNotFoundError
 from services.files.contracts import FileKey
 from services.knowledge.contracts import (
     ChunkSettings,
@@ -24,6 +35,7 @@ from services.knowledge.contracts import (
     DocumentNotFoundError,
     DocumentRecord,
     EmbeddingChoice,
+    ExternalSource,
     GeneralChunking,
     KnowledgeBaseId,
     KnowledgeBaseNameTakenError,
@@ -101,6 +113,8 @@ def _columns(settings: KnowledgeBaseSettings) -> dict[str, Any]:
         "reader": settings.reader,
         "reader_fallback": settings.reader_fallback,
         "retrieval_settings": _retrieval_json(settings.retrieval),
+        "external_api_id": settings.external.api_id if settings.external else None,
+        "external_knowledge_id": settings.external.knowledge_id if settings.external else None,
     }
 
 
@@ -118,6 +132,11 @@ def _settings(kb: KnowledgeBase) -> KnowledgeBaseSettings:
         reader=ReaderKind(kb.reader),
         reader_fallback=kb.reader_fallback,
         retrieval=_retrieval(kb.retrieval_settings),
+        external=(
+            ExternalSource(api_id=ExternalApiId(kb.external_api_id), knowledge_id=kb.external_knowledge_id or "")
+            if kb.external_api_id
+            else None
+        ),
     )
 
 
@@ -189,6 +208,7 @@ class SqlKnowledgeStore:
     def create_knowledge_base(self, workspace_id: WorkspaceId, settings: KnowledgeBaseSettings) -> KnowledgeBaseRecord:
         try:
             with self._sessions.begin() as session:
+                _check_external(session, workspace_id, settings)
                 kb = KnowledgeBase(workspace_id=workspace_id, **_columns(settings))
                 session.add(kb)
                 session.flush()
@@ -213,6 +233,7 @@ class SqlKnowledgeStore:
         try:
             with self._sessions.begin() as session:
                 kb = _load_kb(session, workspace_id, kb_id, lock=True)
+                _check_external(session, workspace_id, settings)
                 embedding_changed = (kb.embedding_provider, kb.embedding_model) != (
                     settings.embedding.provider,
                     settings.embedding.model,
@@ -436,6 +457,19 @@ class SqlKnowledgeStore:
 
 
 # ---------- helpers ----------
+
+
+def _check_external(session: Session, workspace_id: WorkspaceId, settings: KnowledgeBaseSettings) -> None:
+    """An external base may only use a connection of its own workspace."""
+    if settings.external is None:
+        return
+    found = session.scalar(
+        select(ExternalKnowledgeApi.id).where(
+            ExternalKnowledgeApi.workspace_id == workspace_id, ExternalKnowledgeApi.id == settings.external.api_id
+        )
+    )
+    if found is None:
+        raise ExternalApiNotFoundError
 
 
 def _load_kb(

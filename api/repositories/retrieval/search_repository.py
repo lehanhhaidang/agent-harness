@@ -20,6 +20,10 @@ class SqlSearchIndex:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
+    def can_read(self, scope: SearchScope) -> bool:
+        with self._sessions() as session:
+            return pgvector_index.can_read(session, _filter(scope))
+
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
         with self._sessions() as session:
             hits = pgvector_index.vector_search(session, _filter(scope), query_vector, limit)

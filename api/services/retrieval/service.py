@@ -25,7 +25,9 @@ from domain.retrieval.scoring import keyword_scores, weighted_score
 from enums.knowledge import ChunkMode, RetrievalMethod, SearchMode
 from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
 from services.embeddings.contracts import EmbeddingError, EmbeddingUnavailableError
+from services.external_knowledge.contracts import ExternalApiNotFoundError, ExternalCallError, ExternalQuery
 from services.knowledge.contracts import (
+    ExternalSource,
     KnowledgeBaseId,
     KnowledgeBaseNotFoundError,
     KnowledgeBaseRecord,
@@ -36,9 +38,11 @@ from services.retrieval.contracts import (
     AppKnowledgeSource,
     AppRetrievalResult,
     Candidate,
+    ExternalSearch,
     KnowledgeBases,
     MatchedChild,
     QueryEmbedder,
+    Requester,
     Reranker,
     RetrievalResult,
     RetrievalWarning,
@@ -51,7 +55,7 @@ from services.retrieval.contracts import (
 @dataclass(frozen=True, slots=True)
 class _Request:
     workspace_id: WorkspaceId
-    role_ids: tuple[RoleId, ...]
+    requester: Requester
     query: str
     top_k: int
     score_threshold: float | None
@@ -67,6 +71,7 @@ class RetrievalService:
     apps: AppKnowledgeSource
     index: SearchIndex
     embedder: QueryEmbedder
+    external: ExternalSearch
     reranker: Reranker | None = None
 
     def test(
@@ -77,25 +82,23 @@ class RetrievalService:
         Any admin of the workspace may test. Raises `KnowledgeBaseNotFoundError`. A role from
         another workspace, or one without access, finds nothing.
         """
-        return self.retrieve(caller.workspace_id, kb_id, role_ids, query)
+        return self.retrieve(caller.workspace_id, kb_id, Requester(role_ids=tuple(role_ids)), query)
 
     def retrieve(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId], query: str
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, requester: Requester, query: str
     ) -> RetrievalResult:
-        """Chunks of `kb_id` that one of `role_ids` may read, best first, cut by the base's own settings.
+        """Chunks of `kb_id` that one of the requester's roles may read, best first, cut by the base's own settings.
 
         Raises `KnowledgeBaseNotFoundError`. No roles, or an empty question, finds nothing.
         """
         kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
         settings = kb.settings.retrieval
-        return self._search(
-            kb, _Request(workspace_id, tuple(role_ids), query, settings.top_k, settings.score_threshold)
-        )
+        return self._search(kb, _Request(workspace_id, requester, query, settings.top_k, settings.score_threshold))
 
     def retrieve_for_app(
-        self, workspace_id: WorkspaceId, app_id: AppId, role_ids: Sequence[RoleId], query: str
+        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        """Chunks from every knowledge base of the app that one of `role_ids` may read, best first.
+        """Chunks from every knowledge base of the app that one of the requester's roles may read, best first.
 
         Each base searches with its own method and weights and returns up to the app's `top_k`;
         the merged list is cut by the app's threshold and `top_k` (sources: an established
@@ -107,7 +110,7 @@ class RetrievalService:
         settings = knowledge.retrieval
         if not knowledge.knowledge_base_ids:
             return AppRetrievalResult(show_sources=settings.show_sources)
-        request = _Request(workspace_id, tuple(role_ids), query, settings.top_k, None)
+        request = _Request(workspace_id, requester, query, settings.top_k, None)
         order = {kb_id: i for i, kb_id in enumerate(knowledge.knowledge_base_ids)}
         chunks: list[RetrievedChunk] = []
         warnings: list[RetrievalWarning] = []
@@ -133,11 +136,12 @@ class RetrievalService:
         settings = kb.settings.retrieval
         method = settings.method if kb.search_mode is SearchMode.HYBRID else RetrievalMethod.FULL_TEXT
         text = normalize_text(request.query)[:MAX_QUERY_CHARS]
-        if not request.role_ids or not text:
+        role_ids = tuple(dict.fromkeys(request.requester.role_ids))
+        if not role_ids or not text:
             return RetrievalResult(chunks=(), method=method)
-        scope = SearchScope(
-            workspace_id=request.workspace_id, knowledge_base_id=kb.id, role_ids=tuple(dict.fromkeys(request.role_ids))
-        )
+        scope = SearchScope(workspace_id=request.workspace_id, knowledge_base_id=kb.id, role_ids=role_ids)
+        if kb.settings.external is not None:
+            return self._search_external(kb, kb.settings.external, scope, request, text)
 
         warnings: list[RetrievalWarning] = []
         vector: Sequence[float] | None = None
@@ -157,6 +161,41 @@ class RetrievalService:
         if kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
             chunks = self._parents(scope, chunks)
         return RetrievalResult(chunks=tuple(chunks), method=method, warnings=tuple(warnings))
+
+    def _search_external(
+        self, kb: KnowledgeBaseRecord, source: ExternalSource, scope: SearchScope, request: "_Request", text: str
+    ) -> RetrievalResult:
+        """Ask the external service only when a role may read the base, so it never learns of other askers."""
+        if not self.index.can_read(scope):
+            return RetrievalResult(chunks=(), method=None)
+        query = ExternalQuery(
+            knowledge_id=source.knowledge_id,
+            query=text,
+            top_k=request.top_k,
+            score_threshold=request.score_threshold or 0.0,
+        )
+        try:
+            records = self.external.search(request.workspace_id, source, query, request.requester)
+        except (ExternalCallError, ExternalApiNotFoundError):
+            return RetrievalResult(chunks=(), method=None, warnings=(RetrievalWarning.EXTERNAL_FAILED,))
+        chunks = [
+            RetrievedChunk(
+                knowledge_base_id=kb.id,
+                document_id=None,
+                document_name=record.title or "",
+                segment_id=None,
+                content=record.content,
+                position=position,
+                page=None,
+                score=record.score,
+                vector_score=None,
+                keyword_score=None,
+            )
+            for position, record in enumerate(records)
+            if request.score_threshold is None or record.score >= request.score_threshold
+        ]
+        chunks.sort(key=lambda c: (-c.score, c.position))
+        return RetrievalResult(chunks=tuple(chunks[: request.top_k]), method=None)
 
     def _candidates(
         self,
@@ -192,7 +231,9 @@ class RetrievalService:
         """Replace children by their parents, in order of each parent's best child."""
         groups: dict[SegmentId, list[RetrievedChunk]] = {}
         for child in children:
-            groups.setdefault(child.segment_id if child.parent_id is None else child.parent_id, []).append(child)
+            key = child.segment_id if child.parent_id is None else child.parent_id
+            if key is not None:  # local chunks always have a segment
+                groups.setdefault(key, []).append(child)
         parents = {p.segment_id: p for p in self.index.parents(scope, [k for k, v in groups.items() if v[0].parent_id])}
         result = []
         for key, members in groups.items():
@@ -209,7 +250,9 @@ class RetrievalService:
                         position=parent.position,
                         page=parent.page,
                         parent_id=None,
-                        children=tuple(MatchedChild(m.segment_id, m.content, m.score) for m in members),
+                        children=tuple(
+                            MatchedChild(m.segment_id, m.content, m.score) for m in members if m.segment_id is not None
+                        ),
                     )
                 )
         return result

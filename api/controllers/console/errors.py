@@ -26,6 +26,14 @@ from services.apps.contracts import (
     RoleNameTakenError,
     RoleNotFoundError,
 )
+from services.external_knowledge.contracts import (
+    ExternalApiInUseError,
+    ExternalApiNameTakenError,
+    ExternalApiNotFoundError,
+    ExternalCallError,
+    ExternalKnowledgeError,
+    InvalidExternalApiError,
+)
 from services.files.contracts import (
     EmptyFileError,
     FileContentMismatchError,
@@ -36,6 +44,7 @@ from services.files.contracts import (
 )
 from services.knowledge.contracts import (
     DocumentNotFoundError,
+    ExternalKnowledgeBaseError,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseNameTakenError,
     KnowledgeBaseNotFoundError,
@@ -52,8 +61,8 @@ from services.providers.contracts import (
     UnknownProviderError,
 )
 
-ConsoleError = AccountsError | ProvidersError | AppsError | KnowledgeError | FilesError
-_CONSOLE_ERRORS = (AccountsError, ProvidersError, AppsError, KnowledgeError, FilesError)
+ConsoleError = AccountsError | ProvidersError | AppsError | KnowledgeError | FilesError | ExternalKnowledgeError
+_CONSOLE_ERRORS = (AccountsError, ProvidersError, AppsError, KnowledgeError, FilesError, ExternalKnowledgeError)
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
@@ -89,6 +98,12 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     FileTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_type_not_allowed"),
     FileContentMismatchError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_content_mismatch"),
     InvalidUploadLimitsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_upload_limits"),
+    ExternalKnowledgeBaseError: (status.HTTP_409_CONFLICT, "external_knowledge_base"),
+    ExternalApiNotFoundError: (status.HTTP_404_NOT_FOUND, "external_api_not_found"),
+    ExternalApiNameTakenError: (status.HTTP_409_CONFLICT, "external_api_name_taken"),
+    InvalidExternalApiError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_external_api"),
+    ExternalApiInUseError: (status.HTTP_409_CONFLICT, "external_api_in_use"),
+    ExternalCallError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "external_call_failed"),
 }
 
 

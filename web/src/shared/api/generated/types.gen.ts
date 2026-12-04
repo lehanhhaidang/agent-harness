@@ -482,6 +482,78 @@ export type EnabledBody = {
 };
 
 /**
+ * ExternalApiBody
+ */
+export type ExternalApiBody = {
+    /**
+     * Api Key
+     */
+    api_key: string;
+    /**
+     * Endpoint
+     */
+    endpoint: string;
+    identity_mode?: IdentityMode;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number;
+};
+
+/**
+ * ExternalApiResponse
+ */
+export type ExternalApiResponse = {
+    /**
+     * Api Key
+     */
+    api_key: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Endpoint
+     */
+    endpoint: string;
+    /**
+     * Id
+     */
+    id: string;
+    identity_mode: IdentityMode;
+    /**
+     * Knowledge Base Count
+     */
+    knowledge_base_count: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number;
+};
+
+/**
+ * ExternalSourceBody
+ */
+export type ExternalSourceBody = {
+    /**
+     * Api Id
+     */
+    api_id: string;
+    /**
+     * Knowledge Id
+     */
+    knowledge_id: string;
+};
+
+/**
  * FormFieldResponse
  */
 export type FormFieldResponse = {
@@ -580,6 +652,13 @@ export type HostSessionRequest = {
 };
 
 /**
+ * IdentityMode
+ *
+ * What an external knowledge service is told about who is asking. Chosen per connection by the admin.
+ */
+export type IdentityMode = 'none' | 'id_and_roles' | 'full';
+
+/**
  * KnowledgeBaseBody
  */
 export type KnowledgeBaseBody = {
@@ -596,6 +675,7 @@ export type KnowledgeBaseBody = {
      */
     description?: string;
     embedding?: EmbeddingBody;
+    external?: ExternalSourceBody | null;
     /**
      * Name
      */
@@ -637,6 +717,7 @@ export type KnowledgeBaseResponse = {
      * Embedding Dimension
      */
     embedding_dimension: number | null;
+    external?: ExternalSourceBody | null;
     /**
      * Id
      */
@@ -1010,7 +1091,7 @@ export type RetrievalTestResponse = {
      * Chunks
      */
     chunks: Array<RetrievedChunkResponse>;
-    method: RetrievalMethod;
+    method: RetrievalMethod | null;
     /**
      * Warnings
      */
@@ -1020,7 +1101,7 @@ export type RetrievalTestResponse = {
 /**
  * RetrievalWarning
  */
-export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords';
+export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed';
 
 /**
  * RetrievedChunkResponse
@@ -1037,7 +1118,7 @@ export type RetrievedChunkResponse = {
     /**
      * Document Id
      */
-    document_id: string;
+    document_id: string | null;
     /**
      * Document Name
      */
@@ -1061,7 +1142,7 @@ export type RetrievedChunkResponse = {
     /**
      * Segment Id
      */
-    segment_id: string;
+    segment_id: string | null;
     /**
      * Vector Score
      */
@@ -1077,7 +1158,7 @@ export type RetrievedSource = {
     /**
      * Document Id
      */
-    document_id: string;
+    document_id: string | null;
     /**
      * Document Name
      */
@@ -1105,7 +1186,7 @@ export type RetrievedSource = {
     /**
      * Segment Id
      */
-    segment_id: string;
+    segment_id: string | null;
 };
 
 /**
@@ -1254,9 +1335,10 @@ export type RunStateResponse = {
 /**
  * SearchMode
  *
- * How a knowledge base can be searched, decided by whether it has an embedding model.
+ * How a knowledge base can be searched: by an external service, or locally depending on whether
+ * it has an embedding model.
  */
-export type SearchMode = 'full_text' | 'hybrid';
+export type SearchMode = 'full_text' | 'hybrid' | 'external';
 
 /**
  * SegmentPageResponse
@@ -2069,6 +2151,139 @@ export type CheckEmbeddingModelResponses = {
 };
 
 export type CheckEmbeddingModelResponse = CheckEmbeddingModelResponses[keyof CheckEmbeddingModelResponses];
+
+export type ListExternalApisData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/external-knowledge-apis';
+};
+
+export type ListExternalApisResponses = {
+    /**
+     * Response List External Apis
+     *
+     * Successful Response
+     */
+    200: Array<ExternalApiResponse>;
+};
+
+export type ListExternalApisResponse = ListExternalApisResponses[keyof ListExternalApisResponses];
+
+export type CreateExternalApiData = {
+    body: ExternalApiBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/external-knowledge-apis';
+};
+
+export type CreateExternalApiErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateExternalApiError = CreateExternalApiErrors[keyof CreateExternalApiErrors];
+
+export type CreateExternalApiResponses = {
+    /**
+     * Successful Response
+     */
+    201: ExternalApiResponse;
+};
+
+export type CreateExternalApiResponse = CreateExternalApiResponses[keyof CreateExternalApiResponses];
+
+export type DeleteExternalApiData = {
+    body?: never;
+    path: {
+        /**
+         * Api Id
+         */
+        api_id: string;
+    };
+    query?: never;
+    url: '/console/api/external-knowledge-apis/{api_id}';
+};
+
+export type DeleteExternalApiErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteExternalApiError = DeleteExternalApiErrors[keyof DeleteExternalApiErrors];
+
+export type DeleteExternalApiResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteExternalApiResponse = DeleteExternalApiResponses[keyof DeleteExternalApiResponses];
+
+export type GetExternalApiData = {
+    body?: never;
+    path: {
+        /**
+         * Api Id
+         */
+        api_id: string;
+    };
+    query?: never;
+    url: '/console/api/external-knowledge-apis/{api_id}';
+};
+
+export type GetExternalApiErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExternalApiError = GetExternalApiErrors[keyof GetExternalApiErrors];
+
+export type GetExternalApiResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExternalApiResponse;
+};
+
+export type GetExternalApiResponse = GetExternalApiResponses[keyof GetExternalApiResponses];
+
+export type UpdateExternalApiData = {
+    body: ExternalApiBody;
+    path: {
+        /**
+         * Api Id
+         */
+        api_id: string;
+    };
+    query?: never;
+    url: '/console/api/external-knowledge-apis/{api_id}';
+};
+
+export type UpdateExternalApiErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateExternalApiError = UpdateExternalApiErrors[keyof UpdateExternalApiErrors];
+
+export type UpdateExternalApiResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExternalApiResponse;
+};
+
+export type UpdateExternalApiResponse = UpdateExternalApiResponses[keyof UpdateExternalApiResponses];
 
 export type ListKnowledgeBasesData = {
     body?: never;

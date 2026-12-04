@@ -201,6 +201,20 @@ and read access (a role on the base, and on the document when it narrows the bas
 _COLUMNS = "i.segment_id, d.id, d.name, s.content, s.position, s.page, s.parent_id"
 
 
+def can_read(session: Session, where: SearchFilter) -> bool:
+    """Whether one of the roles may read the knowledge base (the base-level half of `_ACCESS`)."""
+    return bool(
+        session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM knowledge_base_roles kr"
+                " WHERE kr.workspace_id = :workspace_id AND kr.knowledge_base_id = :knowledge_base_id"
+                " AND kr.role_id = ANY(CAST(:role_ids AS uuid[])))"
+            ),
+            _params_for(where),
+        )
+    )
+
+
 def vector_search(session: Session, where: SearchFilter, query_vector: Sequence[float], limit: int) -> list[SearchHit]:
     """Nearest rows by cosine distance, best first; empty when the table or its vectors are missing.
 

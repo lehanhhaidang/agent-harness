@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.knowledge import ChunkMode, DocumentStatus, ReaderKind
+from enums.knowledge import ChunkMode, DocumentStatus, IdentityMode, ReaderKind
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
@@ -21,6 +21,8 @@ EXTENSION_LENGTH = 16
 HASH_LENGTH = 64
 PROVIDER_LENGTH = 64
 MODEL_LENGTH = 200
+URL_LENGTH = 2048
+EXTERNAL_ID_LENGTH = 512
 
 
 class UploadedFile(IdMixin, TimestampMixin, TypeBase):
@@ -35,6 +37,23 @@ class UploadedFile(IdMixin, TimestampMixin, TypeBase):
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     content_hash: Mapped[str] = mapped_column(String(HASH_LENGTH))
     """SHA-256 of the bytes, hex."""
+    created_by: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
+
+
+class ExternalKnowledgeApi(IdMixin, TimestampMixin, TypeBase):
+    """A connection to an external knowledge service. The API key is encrypted, bound to the workspace."""
+
+    __tablename__ = "external_knowledge_apis"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    endpoint: Mapped[str] = mapped_column(String(URL_LENGTH))
+    encrypted_api_key: Mapped[str] = mapped_column(LongText)
+    identity_mode: Mapped[IdentityMode] = mapped_column(EnumText(IdentityMode), default=IdentityMode.ID_AND_ROLES)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=10)
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
@@ -57,6 +76,11 @@ class KnowledgeBase(IdMixin, TimestampMixin, TypeBase):
     reader: Mapped[ReaderKind] = mapped_column(EnumText(ReaderKind), default=ReaderKind.BUILTIN)
     reader_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
     retrieval_settings: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict)
+    external_api_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("external_knowledge_apis.id", ondelete="RESTRICT"), default=None, index=True
+    )
+    """Set for an external knowledge base: searched by that service, with no documents of its own."""
+    external_knowledge_id: Mapped[str | None] = mapped_column(String(EXTERNAL_ID_LENGTH), default=None)
 
 
 class Document(IdMixin, TimestampMixin, TypeBase):
