@@ -4,6 +4,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   addDocumentsFromFilesMutation,
+  deleteDocumentMutation,
+  getDocumentOptions,
+  listDocumentsQueryKey,
+  listSegmentsOptions,
+  listSegmentsQueryKey,
+  reindexDocumentMutation,
+  setDocumentEnabledMutation,
+  setDocumentRolesMutation,
+  setSegmentEnabledMutation,
+  uploadDocumentMutation,
   createExternalApiMutation,
   createKnowledgeBaseMutation,
   deleteExternalApiMutation,
@@ -139,4 +149,70 @@ export function useUpdateExternalApi() {
 export function useDeleteExternalApi() {
   const refresh = useRefreshExternalApis();
   return useMutation({ ...deleteExternalApiMutation(), onSuccess: refresh });
+}
+
+// ---------- documents and segments ----------
+
+export function useDocument(kbId: string, docId: string) {
+  return useQuery(getDocumentOptions({ path: { kb_id: kbId, doc_id: docId } }));
+}
+
+export function useSegments(kbId: string, docId: string, page: { offset: number; limit: number }) {
+  return useQuery({
+    ...listSegmentsOptions({ path: { kb_id: kbId, doc_id: docId }, query: page }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Document writes change the list (status, counts) and the base's document count. */
+function useRefreshDocuments(kbId: string) {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: listDocumentsQueryKey({ path: { kb_id: kbId } }) }),
+      queryClient.invalidateQueries({ queryKey: listKnowledgeBasesQueryKey() }),
+      queryClient.invalidateQueries({
+        queryKey: getKnowledgeBaseQueryKey({ path: { kb_id: kbId } }),
+      }),
+    ]);
+}
+
+/** See `useUploadKnowledgeFile` for why the request check is off. */
+export function useUploadDocument(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({
+    ...uploadDocumentMutation({ requestValidator: undefined }),
+    onSuccess: refresh,
+  });
+}
+
+export function useSetDocumentEnabled(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({ ...setDocumentEnabledMutation(), onSuccess: refresh });
+}
+
+export function useSetDocumentRoles(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({ ...setDocumentRolesMutation(), onSuccess: refresh });
+}
+
+export function useReindexDocument(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({ ...reindexDocumentMutation(), onSuccess: refresh });
+}
+
+export function useDeleteDocument(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({ ...deleteDocumentMutation(), onSuccess: refresh });
+}
+
+export function useSetSegmentEnabled(kbId: string, docId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...setSegmentEnabledMutation(),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: listSegmentsQueryKey({ path: { kb_id: kbId, doc_id: docId } }),
+      }),
+  });
 }

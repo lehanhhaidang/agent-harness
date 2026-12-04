@@ -12,7 +12,6 @@ import {
   FieldControl,
   FormError,
   formText,
-  PageHeader,
   Panel,
   SelectField,
   useToast,
@@ -44,10 +43,6 @@ export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
   if (!kb.data) return <p className="text-sm text-muted">{t("common.loading")}</p>;
   return (
     <>
-      <PageHeader
-        title={kb.data.name}
-        description={t(`knowledge.searchModes.${kb.data.search_mode}`)}
-      />
       <SettingsForm kb={kb.data} />
       <RoleAccessPanel kb={kb.data} />
       <DeletePanel kb={kb.data} />

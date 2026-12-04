@@ -394,6 +394,46 @@
       "usedBy_other": "used by {{count}} knowledge bases",
       "deleteTitle": "Delete {{name}}?",
       "deleteHint": "Only connections no knowledge base uses can be deleted."
+    },
+    "backToList": "All knowledge bases",
+    "tabs": {
+      "label": "Knowledge base sections",
+      "documents": "Documents",
+      "settings": "Settings"
+    },
+    "documents": {
+      "hint": "Each file is indexed in the background; the list refreshes until all are done.",
+      "external": "External knowledge bases have no documents here; their service holds the content.",
+      "empty": "No documents yet.",
+      "upload": "Upload files",
+      "status": "Status",
+      "size": "Size",
+      "access": "Who may read it",
+      "enabled": "Enabled",
+      "enabledFor": "{{name}} is used in answers",
+      "chunks_one": "{{count}} chunk",
+      "chunks_other": "{{count}} chunks",
+      "reindex": "Index again",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteHint": "The file, its chunks, and its search entries are deleted. This cannot be undone.",
+      "inherits": "Same as the base",
+      "limited_one": "Limited to {{count}} role",
+      "limited_other": "Limited to {{count}} roles",
+      "rolesTitle": "Who may read {{name}}",
+      "rolesHint": "Tick roles to narrow this document to them. Tick none to follow the knowledge base.",
+      "noBaseRoles": "The knowledge base grants no roles yet. Set them in its settings first."
+    },
+    "segments": {
+      "summary": "{{total}} chunks",
+      "back": "Back to documents",
+      "empty": "No chunks: the document is not indexed yet.",
+      "previous": "Previous",
+      "next": "Next",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "child": "child",
+      "chunk": "chunk",
+      "chars_one": "{{count}} character",
+      "chars_other": "{{count}} characters"
     }
   }
 }

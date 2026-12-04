@@ -394,6 +394,46 @@
       "usedBy_other": "{{count}} knowledge base đang dùng",
       "deleteTitle": "Xoá {{name}}?",
       "deleteHint": "Chỉ xoá được kết nối mà không knowledge base nào dùng."
+    },
+    "backToList": "Tất cả knowledge base",
+    "tabs": {
+      "label": "Các mục của knowledge base",
+      "documents": "Tài liệu",
+      "settings": "Cài đặt"
+    },
+    "documents": {
+      "hint": "Mỗi file được lập chỉ mục ở nền; danh sách tự cập nhật đến khi xong.",
+      "external": "Knowledge base ngoài không có tài liệu ở đây; nội dung nằm ở dịch vụ ngoài.",
+      "empty": "Chưa có tài liệu.",
+      "upload": "Tải file lên",
+      "status": "Trạng thái",
+      "size": "Kích thước",
+      "access": "Ai được đọc",
+      "enabled": "Bật",
+      "enabledFor": "{{name}} được dùng để trả lời",
+      "chunks_one": "{{count}} đoạn",
+      "chunks_other": "{{count}} đoạn",
+      "reindex": "Lập chỉ mục lại",
+      "deleteTitle": "Xoá {{name}}?",
+      "deleteHint": "File, các đoạn và mục tìm kiếm của nó bị xoá. Không thể hoàn tác.",
+      "inherits": "Theo knowledge base",
+      "limited_one": "Giới hạn {{count}} role",
+      "limited_other": "Giới hạn {{count}} role",
+      "rolesTitle": "Ai được đọc {{name}}",
+      "rolesHint": "Chọn role để giới hạn tài liệu này. Không chọn gì thì theo knowledge base.",
+      "noBaseRoles": "Knowledge base chưa cấp role nào. Hãy đặt trong phần cài đặt trước."
+    },
+    "segments": {
+      "summary": "{{total}} đoạn",
+      "back": "Về danh sách tài liệu",
+      "empty": "Chưa có đoạn: tài liệu chưa được lập chỉ mục.",
+      "previous": "Trước",
+      "next": "Sau",
+      "range": "{{from}}–{{to}} / {{total}}",
+      "child": "đoạn con",
+      "chunk": "đoạn",
+      "chars_one": "{{count}} ký tự",
+      "chars_other": "{{count}} ký tự"
     }
   }
 }
