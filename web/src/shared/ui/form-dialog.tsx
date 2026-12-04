@@ -2,13 +2,17 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import { Button } from "./button";
+import { Button, type ButtonVariant } from "./button";
 import { DialogContent, DialogRoot } from "./dialog";
 import { FormError } from "./native-fields";
 
 export type FormDialogProps = {
-  /** Text of the button that opens the dialog; also the submit button's text. */
+  /** Text of the button that opens the dialog; also the submit button's text unless `submitLabel` is set. */
   label: ReactNode;
+  /** Text of the submit button when it differs from the opening button (for example "Edit" opens, "Save" submits). */
+  submitLabel?: ReactNode;
+  /** Style of the opening button. */
+  variant?: ButtonVariant;
   title: ReactNode;
   description?: ReactNode;
   cancelLabel: ReactNode;
@@ -25,6 +29,8 @@ export type FormDialogProps = {
 /** A button that opens a dialog holding a form: the fields, an error slot, cancel and submit. */
 export function FormDialog({
   label,
+  submitLabel,
+  variant,
   title,
   description,
   cancelLabel,
@@ -44,6 +50,7 @@ export function FormDialog({
   return (
     <>
       <Button
+        variant={variant}
         onClick={() => {
           onOpen?.();
           setOpen(true);
@@ -61,7 +68,7 @@ export function FormDialog({
                 {cancelLabel}
               </Button>
               <Button type="submit" disabled={pending}>
-                {label}
+                {submitLabel ?? label}
               </Button>
             </div>
           </form>

@@ -41,11 +41,7 @@ export function KnowledgeListPage() {
           <span className="text-sm text-muted">{t("knowledge.createHint")}</span>
         </Link>
         {bases.data?.map((kb) => (
-          <Link
-            key={kb.id}
-            href={`/knowledge/${kb.id}/settings`}
-            className={`${CARD} hover:border-primary`}
-          >
+          <Link key={kb.id} href={`/knowledge/${kb.id}`} className={`${CARD} hover:border-primary`}>
             <span className="font-semibold">{kb.name}</span>
             {kb.description ? (
               <span className="line-clamp-2 text-sm text-muted">{kb.description}</span>

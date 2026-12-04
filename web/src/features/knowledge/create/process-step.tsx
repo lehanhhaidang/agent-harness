@@ -23,7 +23,7 @@ export function ProcessStep({ kbId }: { kbId: string }) {
       description={t("knowledge.wizard.processHint", { done, total: documents.data?.length ?? 0 })}
       actions={
         <Link
-          href={`/knowledge/${kbId}/settings`}
+          href={`/knowledge/${kbId}`}
           className="text-sm font-medium text-primary hover:underline"
         >
           {t("knowledge.wizard.open")}

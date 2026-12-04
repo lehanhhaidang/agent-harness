@@ -102,6 +102,8 @@ function ConnectionDialog({ api }: { api?: ExternalApiResponse }) {
   return (
     <FormDialog
       label={api ? t("common.edit") : t("knowledge.external.add")}
+      submitLabel={api ? t("common.save") : undefined}
+      variant={api ? "secondary" : "primary"}
       title={api ? t("knowledge.external.editTitle") : t("knowledge.external.addTitle")}
       description={t("knowledge.external.probeHint")}
       cancelLabel={t("common.cancel")}
