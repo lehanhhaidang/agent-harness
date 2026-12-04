@@ -399,7 +399,8 @@
     "tabs": {
       "label": "Các mục của knowledge base",
       "documents": "Tài liệu",
-      "settings": "Cài đặt"
+      "settings": "Cài đặt",
+      "test": "Thử truy xuất"
     },
     "documents": {
       "hint": "Mỗi file được lập chỉ mục ở nền; danh sách tự cập nhật đến khi xong.",
@@ -434,6 +435,38 @@
       "chunk": "đoạn",
       "chars_one": "{{count}} ký tự",
       "chars_other": "{{count}} ký tự"
+    },
+    "app": {
+      "title": "Kiến thức",
+      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này theo role của người hỏi. Mỗi knowledge base dùng cách tìm riêng; top K và ngưỡng bên dưới cắt kết quả sau khi gộp.",
+      "bases": "Knowledge base",
+      "noBases": "Chưa có knowledge base.",
+      "topKHint": "Số đoạn đưa cho model mỗi câu hỏi (1 đến 20).",
+      "showSources": "Hiện nguồn dưới câu trả lời trong widget",
+      "saved": "Đã lưu cài đặt kiến thức."
+    },
+    "test": {
+      "title": "Thử truy xuất",
+      "hint": "Tìm như một người dùng có các role đã chọn. Role không có quyền sẽ không tìm thấy gì.",
+      "query": "Câu hỏi",
+      "roles": "Tìm với tư cách",
+      "noAccess": "không có quyền",
+      "run": "Tìm",
+      "results_one": "{{count}} kết quả",
+      "results_other": "{{count}} kết quả",
+      "nothing": "Không tìm thấy gì với các role này.",
+      "score": "điểm {{score}}",
+      "vector": "vector {{score}}",
+      "keyword": "từ khoá {{score}}",
+      "untitled": "Không tên",
+      "matchedChildren_one": "{{count}} đoạn con khớp",
+      "matchedChildren_other": "{{count}} đoạn con khớp",
+      "warnings": {
+        "query_embedding_failed": "Không embed được câu hỏi nên chỉ tìm theo từ khoá.",
+        "no_vectors": "Chưa có vector nên chỉ tìm theo từ khoá.",
+        "no_keywords": "Câu hỏi không có từ khoá.",
+        "external_failed": "Không kết nối được dịch vụ ngoài."
+      }
     }
   }
 }

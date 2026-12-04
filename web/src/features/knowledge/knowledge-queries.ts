@@ -4,6 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   addDocumentsFromFilesMutation,
+  getAppKnowledgeOptions,
+  getAppKnowledgeQueryKey,
+  setAppKnowledgeMutation,
+  testRetrievalMutation,
   deleteDocumentMutation,
   getDocumentOptions,
   listDocumentsQueryKey,
@@ -215,4 +219,24 @@ export function useSetSegmentEnabled(kbId: string, docId: string) {
         queryKey: listSegmentsQueryKey({ path: { kb_id: kbId, doc_id: docId } }),
       }),
   });
+}
+
+// ---------- apps and retrieval tests ----------
+
+export function useAppKnowledge(appId: string) {
+  return useQuery(getAppKnowledgeOptions({ path: { app_id: appId } }));
+}
+
+/** The response is the saved state: store it. */
+export function useSetAppKnowledge() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...setAppKnowledgeMutation(),
+    onSuccess: (saved, variables) =>
+      queryClient.setQueryData(getAppKnowledgeQueryKey({ path: variables.path }), saved),
+  });
+}
+
+export function useRetrievalTest() {
+  return useMutation(testRetrievalMutation());
 }

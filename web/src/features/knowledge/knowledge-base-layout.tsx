@@ -22,6 +22,11 @@ export function KnowledgeBaseLayout({ kbId, children }: { kbId: string; children
       active: pathname === base || pathname.startsWith(`${base}/documents`),
     },
     {
+      href: `${base}/test`,
+      label: t("knowledge.tabs.test"),
+      active: pathname.startsWith(`${base}/test`),
+    },
+    {
       href: `${base}/settings`,
       label: t("knowledge.tabs.settings"),
       active: pathname.startsWith(`${base}/settings`),
