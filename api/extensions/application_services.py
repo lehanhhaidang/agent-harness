@@ -64,6 +64,7 @@ from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
 from services.ingestion.indexing import IndexingService
 from services.knowledge.app_knowledge import AppKnowledgeService
+from services.knowledge.preview import ChunkPreviewService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
 from services.retrieval.service import RetrievalService
@@ -123,6 +124,7 @@ class ApplicationServices:
     files: FileService
     embeddings: EmbeddingService
     knowledge: KnowledgeService
+    chunk_preview: ChunkPreviewService
     retrieval: RetrievalService
     external_knowledge: ExternalKnowledgeService
     app_knowledge: AppKnowledgeService
@@ -245,6 +247,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         retrieval=retrieval,
         external_knowledge=external_knowledge,
         app_knowledge=AppKnowledgeService(store=app_knowledge_store),
+        chunk_preview=ChunkPreviewService(store=knowledge_store, files=files.store, readers=readers),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),
             locks=RedisDocumentLock(redis, timeout_seconds=INDEXING_LOCK_SECONDS),

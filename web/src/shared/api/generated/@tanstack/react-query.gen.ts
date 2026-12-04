@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, addRole, checkConnection, checkEmbeddingModel, createApp, createExternalApi, createKnowledgeBase, deleteCredentials, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteRole, getApp, getAppKnowledge, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMe, getPrompt, getRun, getSetupStatus, getUploadLimits, getWidgetCaller, listApps, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listReaderStatuses, listRoles, listSegments, type Options, publishPrompt, refresh, reindexDocument, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setAppKnowledge, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startHostSession, stopRun, testRetrieval, updateApp, updateExternalApi, updateKnowledgeBase, uploadDocument } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse } from '../types.gen';
+import { addAdmin, addDocumentsFromFiles, addRole, checkConnection, checkEmbeddingModel, createApp, createExternalApi, createKnowledgeBase, deleteCredentials, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteRole, discardKnowledgeFile, getApp, getAppKnowledge, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMe, getPrompt, getRun, getSetupStatus, getUploadLimits, getWidgetCaller, listApps, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listReaderStatuses, listRoles, listSegments, type Options, previewKnowledgeFileChunks, publishPrompt, refresh, reindexDocument, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setAppKnowledge, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startHostSession, stopRun, testRetrieval, updateApp, updateExternalApi, updateKnowledgeBase, uploadDocument, uploadKnowledgeFile } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddDocumentsFromFilesData, AddDocumentsFromFilesError, AddDocumentsFromFilesResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, DiscardKnowledgeFileData, DiscardKnowledgeFileError, DiscardKnowledgeFileResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksError, PreviewKnowledgeFileChunksResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse, UploadKnowledgeFileData, UploadKnowledgeFileError, UploadKnowledgeFileResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -602,6 +602,25 @@ export const uploadDocumentMutation = (options?: Partial<Options<UploadDocumentD
 };
 
 /**
+ * Add Documents From Files
+ *
+ * Turn uploaded files into documents of the knowledge base and queue them for indexing.
+ */
+export const addDocumentsFromFilesMutation = (options?: Partial<Options<AddDocumentsFromFilesData>>): UseMutationOptions<AddDocumentsFromFilesResponse, AddDocumentsFromFilesError, Options<AddDocumentsFromFilesData>> => {
+    const mutationOptions: UseMutationOptions<AddDocumentsFromFilesResponse, AddDocumentsFromFilesError, Options<AddDocumentsFromFilesData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addDocumentsFromFiles({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
  * Delete Document
  */
 export const deleteDocumentMutation = (options?: Partial<Options<DeleteDocumentData>>): UseMutationOptions<DeleteDocumentResponse, DeleteDocumentError, Options<DeleteDocumentData>> => {
@@ -811,6 +830,63 @@ export const setKnowledgeBaseRolesMutation = (options?: Partial<Options<SetKnowl
     const mutationOptions: UseMutationOptions<SetKnowledgeBaseRolesResponse, SetKnowledgeBaseRolesError, Options<SetKnowledgeBaseRolesData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await setKnowledgeBaseRoles({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Upload Knowledge File
+ *
+ * Upload one file before choosing its knowledge base. Checked against the workspace's upload limits.
+ */
+export const uploadKnowledgeFileMutation = (options?: Partial<Options<UploadKnowledgeFileData>>): UseMutationOptions<UploadKnowledgeFileResponse, UploadKnowledgeFileError, Options<UploadKnowledgeFileData>> => {
+    const mutationOptions: UseMutationOptions<UploadKnowledgeFileResponse, UploadKnowledgeFileError, Options<UploadKnowledgeFileData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadKnowledgeFile({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Discard Knowledge File
+ *
+ * Remove an uploaded file that no document uses yet.
+ */
+export const discardKnowledgeFileMutation = (options?: Partial<Options<DiscardKnowledgeFileData>>): UseMutationOptions<DiscardKnowledgeFileResponse, DiscardKnowledgeFileError, Options<DiscardKnowledgeFileData>> => {
+    const mutationOptions: UseMutationOptions<DiscardKnowledgeFileResponse, DiscardKnowledgeFileError, Options<DiscardKnowledgeFileData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await discardKnowledgeFile({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Preview Knowledge File Chunks
+ *
+ * Read and cut the file with these settings, without storing anything.
+ */
+export const previewKnowledgeFileChunksMutation = (options?: Partial<Options<PreviewKnowledgeFileChunksData>>): UseMutationOptions<PreviewKnowledgeFileChunksResponse, PreviewKnowledgeFileChunksError, Options<PreviewKnowledgeFileChunksData>> => {
+    const mutationOptions: UseMutationOptions<PreviewKnowledgeFileChunksResponse, PreviewKnowledgeFileChunksError, Options<PreviewKnowledgeFileChunksData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await previewKnowledgeFileChunks({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

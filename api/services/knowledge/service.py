@@ -8,7 +8,7 @@ never a row pointing at nothing.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller
@@ -21,6 +21,7 @@ from services.knowledge.contracts import (
     DocumentRecord,
     EmbeddingProviders,
     ExternalKnowledgeBaseError,
+    FileId,
     IndexQueue,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
@@ -28,6 +29,7 @@ from services.knowledge.contracts import (
     KnowledgeBaseSettings,
     KnowledgeStore,
     NewDocument,
+    PendingFile,
     ReaderAvailability,
     RoleOption,
     SegmentId,
@@ -128,6 +130,39 @@ class KnowledgeService:
         self.index_queue.enqueue(caller.workspace_id, kb_id, record.id)
         return record
 
+    def upload_file(self, caller: AdminCaller, upload: Upload) -> PendingFile:
+        """Store a file for a knowledge base that does not exist yet (the wizard's first step).
+
+        Raises the `FilesError` subtypes of the upload checks. Until `add_documents` uses it, or
+        `discard_file` removes it, the file is pending.
+        """
+        stored = self.files.store_upload(caller, upload)
+        try:
+            return self.store.add_pending_file(
+                caller.workspace_id, replace(stored, filename=_document_name(upload.filename)), caller.account_id
+            )
+        except BaseException:
+            self.files.delete([stored.key])
+            raise
+
+    def discard_file(self, caller: AdminCaller, file_id: FileId) -> None:
+        """Raises `PendingFileNotFoundError`, also for a file a document already uses."""
+        self.files.delete(self.store.delete_pending_file(caller.workspace_id, file_id).keys)
+
+    def add_documents(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, file_ids: Sequence[FileId]
+    ) -> list[DocumentRecord]:
+        """Turn pending files into documents of `kb_id` and queue them, all or nothing.
+
+        Raises `KnowledgeBaseNotFoundError`, `ExternalKnowledgeBaseError`, or `PendingFileNotFoundError`.
+        """
+        if self.store.get_knowledge_base(caller.workspace_id, kb_id).settings.external is not None:
+            raise ExternalKnowledgeBaseError
+        records = self.store.add_documents_from_files(caller.workspace_id, kb_id, _unique(file_ids), caller.account_id)
+        for record in records:
+            self.index_queue.enqueue(caller.workspace_id, kb_id, record.id)
+        return records
+
     def reindex_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
         """Queue the document for indexing again, also when nothing changed (for example after a failure)."""
         record = self.store.requeue_document(caller.workspace_id, kb_id, doc_id)
@@ -174,8 +209,8 @@ class KnowledgeService:
         return self.store.set_segment_enabled(caller.workspace_id, kb_id, doc_id, segment_id, enabled)
 
 
-def _unique(role_ids: Sequence[RoleId]) -> list[RoleId]:
-    return list(dict.fromkeys(role_ids))
+def _unique[T](items: Sequence[T]) -> list[T]:
+    return list(dict.fromkeys(items))
 
 
 def _document_name(filename: str) -> str:

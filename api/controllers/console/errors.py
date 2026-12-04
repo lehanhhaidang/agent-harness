@@ -50,9 +50,11 @@ from services.knowledge.contracts import (
     KnowledgeBaseNotFoundError,
     KnowledgeBaseRolesInUseError,
     KnowledgeError,
+    PendingFileNotFoundError,
     RolesOutsideKnowledgeBaseError,
     SegmentNotFoundError,
     UnknownRolesError,
+    UnreadableFileError,
 )
 from services.providers.contracts import (
     CredentialsNotConfiguredError,
@@ -99,6 +101,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     FileContentMismatchError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_content_mismatch"),
     InvalidUploadLimitsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_upload_limits"),
     ExternalKnowledgeBaseError: (status.HTTP_409_CONFLICT, "external_knowledge_base"),
+    PendingFileNotFoundError: (status.HTTP_404_NOT_FOUND, "pending_file_not_found"),
+    UnreadableFileError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"),
     ExternalApiNotFoundError: (status.HTTP_404_NOT_FOUND, "external_api_not_found"),
     ExternalApiNameTakenError: (status.HTTP_409_CONFLICT, "external_api_name_taken"),
     InvalidExternalApiError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_external_api"),

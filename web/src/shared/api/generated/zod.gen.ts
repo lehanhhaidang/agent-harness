@@ -3,6 +3,13 @@
 import * as z from 'zod';
 
 /**
+ * AddDocumentsBody
+ */
+export const zAddDocumentsBody = z.object({
+    file_ids: z.array(z.uuid()).min(1).max(100)
+});
+
+/**
  * AnonymousSessionRequest
  */
 export const zAnonymousSessionRequest = z.object({
@@ -34,6 +41,13 @@ export const zAppKnowledgeBody = z.object({
  * Body_upload_document
  */
 export const zBodyUploadDocument = z.object({
+    file: z.string()
+});
+
+/**
+ * Body_upload_knowledge_file
+ */
+export const zBodyUploadKnowledgeFile = z.object({
     file: z.string()
 });
 
@@ -401,6 +415,37 @@ export const zParentChildChunkingBody = z.object({
 });
 
 /**
+ * PendingFileResponse
+ */
+export const zPendingFileResponse = z.object({
+    created_at: z.iso.datetime(),
+    extension: z.string(),
+    id: z.uuid(),
+    name: z.string(),
+    size_bytes: z.int()
+});
+
+/**
+ * PreviewChunkResponse
+ */
+export const zPreviewChunkResponse = z.object({
+    children: z.array(z.string()),
+    content: z.string(),
+    page: z.int().nullable(),
+    position: z.int()
+});
+
+/**
+ * ChunkPreviewResponse
+ */
+export const zChunkPreviewResponse = z.object({
+    char_count: z.int(),
+    chunks: z.array(zPreviewChunkResponse),
+    total_chunks: z.int(),
+    warnings: z.array(z.string())
+});
+
+/**
  * PromptVersionResponse
  */
 export const zPromptVersionResponse = z.object({
@@ -457,6 +502,17 @@ export const zReaderKind = z.enum([
     'docling',
     'unstructured'
 ]);
+
+/**
+ * ChunkPreviewBody
+ */
+export const zChunkPreviewBody = z.object({
+    chunking: z.discriminatedUnion('mode', [
+        zGeneralChunkingBody,
+        zParentChildChunkingBody
+    ]),
+    reader: zReaderKind.optional().default('builtin')
+});
 
 /**
  * ReaderStatusResponse
@@ -1148,6 +1204,19 @@ export const zUploadDocumentPath = z.object({
  */
 export const zUploadDocumentResponse = zDocumentResponse;
 
+export const zAddDocumentsFromFilesBody = zAddDocumentsBody;
+
+export const zAddDocumentsFromFilesPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Response Add Documents From Files
+ *
+ * Successful Response
+ */
+export const zAddDocumentsFromFilesResponse = z.array(zDocumentResponse);
+
 export const zDeleteDocumentPath = z.object({
     kb_id: z.uuid(),
     doc_id: z.uuid()
@@ -1251,6 +1320,33 @@ export const zSetKnowledgeBaseRolesPath = z.object({
  * Successful Response
  */
 export const zSetKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
+
+export const zUploadKnowledgeFileBody = zBodyUploadKnowledgeFile;
+
+/**
+ * Successful Response
+ */
+export const zUploadKnowledgeFileResponse = zPendingFileResponse;
+
+export const zDiscardKnowledgeFilePath = z.object({
+    file_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDiscardKnowledgeFileResponse = z.void();
+
+export const zPreviewKnowledgeFileChunksBody = zChunkPreviewBody;
+
+export const zPreviewKnowledgeFileChunksPath = z.object({
+    file_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPreviewKnowledgeFileChunksResponse = zChunkPreviewResponse;
 
 export const zSignInBody = zSignInRequest;
 

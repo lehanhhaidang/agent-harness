@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AddDocumentsBody": {
+        "properties": {
+          "file_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "File Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "file_ids"
+        ],
+        "title": "AddDocumentsBody",
+        "type": "object"
+      },
       "AnonymousSessionRequest": {
         "properties": {
           "app_code": {
@@ -291,6 +310,20 @@
         "title": "Body_upload_document",
         "type": "object"
       },
+      "Body_upload_knowledge_file": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_knowledge_file",
+        "type": "object"
+      },
       "CallerResponse": {
         "properties": {
           "app_id": {
@@ -377,6 +410,71 @@
           "query"
         ],
         "title": "ChatRequest",
+        "type": "object"
+      },
+      "ChunkPreviewBody": {
+        "properties": {
+          "chunking": {
+            "discriminator": {
+              "mapping": {
+                "general": "#/components/schemas/GeneralChunkingBody",
+                "parent_child": "#/components/schemas/ParentChildChunkingBody"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GeneralChunkingBody"
+              },
+              {
+                "$ref": "#/components/schemas/ParentChildChunkingBody"
+              }
+            ],
+            "title": "Chunking"
+          },
+          "reader": {
+            "$ref": "#/components/schemas/ReaderKind",
+            "default": "builtin"
+          }
+        },
+        "required": [
+          "chunking"
+        ],
+        "title": "ChunkPreviewBody",
+        "type": "object"
+      },
+      "ChunkPreviewResponse": {
+        "properties": {
+          "char_count": {
+            "title": "Char Count",
+            "type": "integer"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewChunkResponse"
+            },
+            "title": "Chunks",
+            "type": "array"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_chunks",
+          "chunks",
+          "char_count",
+          "warnings"
+        ],
+        "title": "ChunkPreviewResponse",
         "type": "object"
       },
       "ConnectionCheckRequest": {
@@ -1490,6 +1588,79 @@
         ],
         "title": "ParentMode",
         "type": "string"
+      },
+      "PendingFileResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "extension": {
+            "title": "Extension",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "extension",
+          "size_bytes",
+          "created_at"
+        ],
+        "title": "PendingFileResponse",
+        "type": "object"
+      },
+      "PreviewChunkResponse": {
+        "properties": {
+          "children": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "content",
+          "page",
+          "children"
+        ],
+        "title": "PreviewChunkResponse",
+        "type": "object"
       },
       "PromptStateResponse": {
         "properties": {
@@ -4007,6 +4178,64 @@
         ]
       }
     },
+    "/console/api/knowledge-bases/{kb_id}/documents/from-files": {
+      "post": {
+        "description": "Turn uploaded files into documents of the knowledge base and queue them for indexing.",
+        "operationId": "add_documents_from_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDocumentsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponse"
+                  },
+                  "title": "Response Add Documents From Files",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Documents From Files",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}": {
       "delete": {
         "operationId": "delete_document",
@@ -4536,6 +4765,139 @@
           }
         },
         "summary": "Set Knowledge Base Roles",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-files": {
+      "post": {
+        "description": "Upload one file before choosing its knowledge base. Checked against the workspace's upload limits.",
+        "operationId": "upload_knowledge_file",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_knowledge_file"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingFileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Knowledge File",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-files/{file_id}": {
+      "delete": {
+        "description": "Remove an uploaded file that no document uses yet.",
+        "operationId": "discard_knowledge_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Knowledge File",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-files/{file_id}/chunk-preview": {
+      "post": {
+        "description": "Read and cut the file with these settings, without storing anything.",
+        "operationId": "preview_knowledge_file_chunks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChunkPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChunkPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Knowledge File Chunks",
         "tags": [
           "knowledge"
         ]
