@@ -208,7 +208,7 @@ class ChatRunService:
             for position, chunk in enumerate(result.chunks, start=1)
         )
         if result.searched:
-            shown = [_shown(source) for source in sources] if result.show_sources else []
+            shown = [shown_source(source) for source in sources] if result.show_sources else []
             self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
         return sources
 
@@ -229,7 +229,8 @@ def _requester(run: RunRecord) -> Requester:
     return Requester(role_ids=run.role_ids, subject=subject, attributes=claims)
 
 
-def _shown(source: MessageSource) -> RetrievedSource:
+def shown_source(source: MessageSource) -> RetrievedSource:
+    """A stored source as end users see it: an excerpt instead of the whole chunk."""
     return RetrievedSource(
         position=source.position,
         knowledge_base_id=source.knowledge_base_id,

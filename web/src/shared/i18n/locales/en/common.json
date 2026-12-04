@@ -249,7 +249,12 @@
       "invalid_host_token": "Your sign-in has expired. Reload the page.",
       "no_allowed_role": "Your account cannot use this chat.",
       "host_auth_not_configured": "This chat is not set up for signed-in users."
-    }
+    },
+    "sources": "Sources",
+    "untitledSource": "Untitled source",
+    "excerpts_one": "{{count}} excerpt",
+    "excerpts_other": "{{count}} excerpts",
+    "page": "page {{page}}"
   },
   "knowledge": {
     "title": "Knowledge",

@@ -1434,6 +1434,12 @@ export type RunStateResponse = {
      * Run Id
      */
     run_id: string;
+    /**
+     * Sources
+     *
+     * As in the `retrieval` event; empty when the app hides sources.
+     */
+    sources?: Array<RetrievedSource>;
     status: MessageStatus;
 };
 

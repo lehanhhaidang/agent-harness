@@ -101,3 +101,24 @@ def test_app_knowledge_refuses_bases_and_apps_it_cannot_see(client: TestClient) 
     assert rerank.status_code == 422
     other_app = f"/console/api/apps/{UUID(int=2)}/knowledge"
     assert client.put(other_app, json={}, headers=csrf).status_code == 404
+
+
+def test_the_run_state_returns_sources_unless_the_app_hides_them(client: TestClient) -> None:
+    app = ready_app(client)
+    csrf = sign_in(client)
+    roles = {r["name"]: r["id"] for r in client.get(f"/console/api/apps/{app['id']}/roles").json()}
+    public = indexed_base(client, csrf, "public", roles["guest"], GUEST_TEXT)
+    url = f"/console/api/apps/{app['id']}/knowledge"
+    client.put(url, json={"knowledge_base_ids": [public]}, headers=csrf)
+    use_scripted_model(client, ["Mười hai ngày."])
+    auth = widget_token(client, app)
+
+    frames = sse(client.post("/widget/api/chat", json={"query": "nghỉ phép bao nhiêu ngày"}, headers=auth).text)
+    run_id = frames[1][2]["run_id"]
+    state = client.get(f"/widget/api/runs/{run_id}", headers=auth).json()
+    assert [(s["position"], s["document_name"], s["excerpt"]) for s in state["sources"]] == [
+        (1, "public.txt", GUEST_TEXT)
+    ]
+
+    client.put(url, json={"knowledge_base_ids": [public], "retrieval": {"show_sources": False}}, headers=csrf)
+    assert client.get(f"/widget/api/runs/{run_id}", headers=auth).json()["sources"] == []

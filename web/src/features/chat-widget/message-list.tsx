@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/ui";
 
 import type { ChatMessage } from "./chat-reducer";
+import { MessageSources } from "./message-sources";
 
 /** The conversation, newest at the bottom; new text is announced politely. */
 export function MessageList({ messages }: { messages: ChatMessage[] }) {
@@ -51,6 +52,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           {message.text || "…"}
         </div>
       ) : null}
+      {message.sources && !waiting ? <MessageSources sources={message.sources} /> : null}
       <AnswerStatus message={message} />
     </li>
   );

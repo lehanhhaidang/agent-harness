@@ -87,4 +87,24 @@ describe("chatReducer", () => {
   it("starts over on reset", () => {
     expect(chatReducer(play(), { type: "reset" })).toEqual(initialChatState);
   });
+  it("keeps the sources of a retrieval event on the answer", () => {
+    const source = {
+      position: 1,
+      knowledge_base_id: RUN,
+      document_id: null,
+      document_name: "HR policy",
+      segment_id: null,
+      page: 2,
+      score: 0.8,
+      excerpt: "Twelve days of leave.",
+    };
+    const state = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "retrieval", sources: [source] },
+      { ...META, type: "text_delta", text: "12 days" },
+    );
+
+    expect(state.messages.at(-1)?.sources).toEqual([source]);
+    expect(state.messages.at(-1)?.text).toBe("12 days");
+  });
 });

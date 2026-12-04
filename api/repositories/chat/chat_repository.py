@@ -1,5 +1,6 @@
 """SQL implementations of `ConversationStore`, `RunStore`, and `ChatConfigSource`."""
 
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from enums.chat import TERMINAL_STATUSES, MessageStatus
 from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, Conversation, Message, PromptVersion
+from models import App, AppRetrievalSettings, AppRole, Conversation, Message, PromptVersion
 from services.chat.contracts import (
     ChatConfig,
     ChatNotConfiguredError,
@@ -43,6 +44,23 @@ def _record(message: Message) -> RunRecord:
         status=message.status,
         answer=message.answer,
         error_code=message.error_code,
+        sources=tuple(_source(item) for item in message.sources),
+    )
+
+
+def _source(item: dict[str, Any]) -> MessageSource:
+    def uuid_or_none(value: object) -> UUID | None:
+        return UUID(str(value)) if value else None
+
+    return MessageSource(
+        position=int(item["position"]),
+        knowledge_base_id=UUID(str(item["knowledge_base_id"])),
+        document_id=uuid_or_none(item.get("document_id")),
+        document_name=str(item.get("document_name", "")),
+        segment_id=uuid_or_none(item.get("segment_id")),
+        page=item.get("page"),
+        score=float(item.get("score", 0.0)),
+        content=str(item.get("content", "")),
     )
 
 
@@ -115,7 +133,13 @@ class SqlChatStore:
             row = session.scalar(select(Message).where(Message.id == run_id, *_owned(owner)))
             if row is None:
                 raise RunNotFoundError
-            return _record(row)
+            settings = session.scalar(
+                select(AppRetrievalSettings.settings).where(
+                    AppRetrievalSettings.workspace_id == owner.workspace_id, AppRetrievalSettings.app_id == owner.app_id
+                )
+            )
+            shown = bool((settings or {}).get("show_sources", True))
+            return _record(row) if shown else replace(_record(row), sources=())
 
     # RunStore
 
