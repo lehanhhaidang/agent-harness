@@ -1,6 +1,6 @@
 # Roadmap
 
-**Status:** decided (2026-12-03). P0 done on 2026-12-03 ([acceptance](phases/P0.md#acceptance-2026-12-03)).
+**Status:** decided (2026-12-03). P0 done on 2026-12-03 ([acceptance](phases/P0.md#acceptance-2026-12-03)). P1 done on 2026-12-05 ([acceptance](phases/P1.md#acceptance-2026-12-05)).
 
 Each phase is usable on its own and builds on the previous one. Evaluation comes early because routing, approval hardening, and the injection block rate all wait for measurements. Injection defense comes before tools, because tools act on the outside world.
 

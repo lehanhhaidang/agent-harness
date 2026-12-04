@@ -28,7 +28,8 @@ The harness is built for the author's own work first: whenever a project needs a
 | Decisions before P0 | Decided | [design/pre-p0-decisions.md](design/pre-p0-decisions.md) |
 | Roadmap (P0–P6) | Decided | [design/roadmap.md](design/roadmap.md) |
 | P0: running skeleton | Done (2026-12-03) | [design/phases/P0.md](design/phases/P0.md) |
-| P1: RAG and permissions | Planned | [design/phases/P1.md](design/phases/P1.md) |
+| P1: RAG and permissions | Done (2026-12-05) | [design/phases/P1.md](design/phases/P1.md) |
+| P2: measurement | Next; not planned yet | [design/roadmap.md](design/roadmap.md) |
 | Chat streaming contract | Decided | [docs/CHAT_STREAMING.md](docs/CHAT_STREAMING.md) |
 | Widget embedding and origin checks | Decided | [docs/WIDGET_EMBED.md](docs/WIDGET_EMBED.md) |
 | Testing strategy | Decided | [docs/TESTING.md](docs/TESTING.md) |
@@ -37,7 +38,7 @@ The harness is built for the author's own work first: whenever a project needs a
 
 ## Open questions
 
-- Stack of the first host project (needed for the P1 demo).
+- Stack of the first host project (the P1 acceptance used the dev host page instead).
 - Time budget.
 - Whether to write behavior specs before changes (spec-driven workflow).
 - Server SDK for host projects (Python and Node): deferred until integration work.
