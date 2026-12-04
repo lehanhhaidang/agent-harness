@@ -40,6 +40,8 @@ class RunRecord:
     status: MessageStatus
     answer: str
     error_code: str | None
+    sources: tuple["MessageSource", ...] = ()
+    """Knowledge given to the model, as stored. From `get_run`: empty when the app hides sources."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,7 +179,7 @@ class ConversationStore(Protocol):
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
-        """Raises `RunNotFoundError`."""
+        """Raises `RunNotFoundError`. Sources are left out when the app hides them from end users."""
         ...
 
 

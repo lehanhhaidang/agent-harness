@@ -19,7 +19,8 @@ from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices, ChatTransportSettings
 from extensions.dependencies import ServicesDep
 from services.chat.contracts import ConversationId, RunId, StoredEvent
-from services.chat.events import RUN_EVENT, RunEvent, is_terminal
+from services.chat.events import RUN_EVENT, RetrievedSource, RunEvent, is_terminal
+from services.chat.service import shown_source
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
@@ -54,6 +55,9 @@ class RunStateResponse(BaseModel):
     status: MessageStatus
     answer: str
     error_code: str | None = Field(description="Set when the run failed; same codes as `error` events.")
+    sources: list[RetrievedSource] = Field(
+        default_factory=list, description="As in the `retrieval` event; empty when the app hides sources."
+    )
 
 
 def _frame(event: StoredEvent) -> str:
@@ -119,6 +123,7 @@ def get_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> Run
         status=run.status,
         answer=run.answer,
         error_code=run.error_code,
+        sources=[shown_source(source) for source in run.sources],
     )
 
 

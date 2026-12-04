@@ -43,7 +43,7 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 | `error` | `code`, `status`, `message` | yes |
 | `stopped` | — | yes |
 
-`retrieval` comes before the first `text_delta` when the app has knowledge bases, and only then. Its `sources` are the chunks given to the model, numbered as in the prompt, and only ever chunks the caller's roles may read; the list is empty when nothing matched or when the app hides sources. The full chunks are stored on the message either way.
+`retrieval` comes before the first `text_delta` when the app has knowledge bases, and only then. Its `sources` are the chunks given to the model, numbered as in the prompt, and only ever chunks the caller's roles may read; the list is empty when nothing matched or when the app hides sources. The full chunks are stored on the message either way. `GET /widget/api/runs/{run_id}` returns the same `sources` with the final state, so a widget that lost the stream can still show them; they are left out while the app hides sources.
 
 Later phases add variants (tool calls, approval requests). Clients must ignore unknown event types instead of failing.
 

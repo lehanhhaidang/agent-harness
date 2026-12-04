@@ -2374,6 +2374,14 @@
             "title": "Run Id",
             "type": "string"
           },
+          "sources": {
+            "description": "As in the `retrieval` event; empty when the app hides sources.",
+            "items": {
+              "$ref": "#/components/schemas/RetrievedSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
           "status": {
             "$ref": "#/components/schemas/MessageStatus"
           }

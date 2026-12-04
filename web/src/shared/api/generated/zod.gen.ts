@@ -709,6 +709,7 @@ export const zRunStateResponse = z.object({
     conversation_id: z.uuid(),
     error_code: z.string().nullable(),
     run_id: z.uuid(),
+    sources: z.array(zRetrievedSource).optional(),
     status: zMessageStatus
 });
 

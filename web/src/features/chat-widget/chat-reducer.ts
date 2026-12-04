@@ -1,4 +1,4 @@
-import type { RunStateResponse, StreamedEvent } from "@/shared/api";
+import type { RetrievedSource, RunStateResponse, StreamedEvent } from "@/shared/api";
 
 export type MessageStatus = "pending" | "streaming" | "done" | "stopped" | "error";
 
@@ -9,6 +9,8 @@ export type ChatMessage = {
   status: MessageStatus;
   /** Stable code of a failed answer (`error` events, or a client-side code such as `network`). */
   errorCode?: string;
+  /** Knowledge the answer drew on, from the `retrieval` event (or the run state after a lost stream). */
+  sources?: RetrievedSource[];
 };
 
 export type ChatState = {
@@ -53,6 +55,8 @@ function applyEvent(state: ChatState, event: StreamedEvent): ChatState {
         runId: event.run_id,
         messages: updateAnswer(state, { status: "streaming" }),
       };
+    case "retrieval":
+      return { ...state, messages: updateAnswer(state, { sources: event.sources }) };
     case "text_delta": {
       const text = (state.messages.at(-1)?.text ?? "") + event.text;
       return { ...state, messages: updateAnswer(state, { text, status: "streaming" }) };
@@ -74,9 +78,9 @@ function applyRecovered(state: ChatState, run: RunStateResponse): ChatState {
   const base = { ...state, conversationId: run.conversation_id };
   switch (run.status) {
     case "succeeded":
-      return finish(base, { status: "done", text: run.answer });
+      return finish(base, { status: "done", text: run.answer, sources: run.sources });
     case "stopped":
-      return finish(base, { status: "stopped", text: run.answer });
+      return finish(base, { status: "stopped", text: run.answer, sources: run.sources });
     case "failed":
       return finish(base, { status: "error", errorCode: run.error_code ?? "internal_error" });
     default:

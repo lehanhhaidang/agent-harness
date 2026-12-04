@@ -249,7 +249,12 @@
       "invalid_host_token": "Phiên đăng nhập đã hết hạn. Hãy tải lại trang.",
       "no_allowed_role": "Tài khoản của bạn không dùng được khung chat này.",
       "host_auth_not_configured": "Khung chat này chưa cài đặt cho người dùng đã đăng nhập."
-    }
+    },
+    "sources": "Nguồn",
+    "untitledSource": "Nguồn không tên",
+    "excerpts_one": "{{count}} đoạn trích",
+    "excerpts_other": "{{count}} đoạn trích",
+    "page": "trang {{page}}"
   },
   "knowledge": {
     "title": "Kiến thức",
