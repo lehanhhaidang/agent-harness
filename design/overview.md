@@ -5,7 +5,7 @@
 ## Decisions
 
 - **Distribution.** One Docker image, run as several services with different commands. A host project adds the harness to its own `docker-compose.yml`. Developers who want deep changes fork the repository; development runs from source with `uv run` plus Docker for infrastructure. There is no `pip install` mode.
-- **Self-hosted, tenant-ready.** Each project runs its own instance. Every owned row and every query carries `workspace_id`; an instance starts with one default workspace. Multi-tenant hosting can be added later without rewriting tables or queries.
+- **Self-hosted now, hosted service later.** Each project can run its own instance; P8 turns one install into a hosted service that many people sign up for, each with their own workspace. Every owned row and every query carries `workspace_id`; an instance starts with one default workspace. Multi-tenant hosting can be added later without rewriting tables or queries.
 - **Services:**
   - `api`: FastAPI. Chat API, SSE relay, Admin API.
   - `worker`: Celery. Ingestion, chat runs, approvals, evaluation, scheduled jobs.
@@ -41,5 +41,5 @@
 ## Out of scope for now
 
 - Visual workflow builder.
-- Multi-tenant SaaS features (workspace management, sign-up, quotas).
+- Multi-tenant SaaS features (workspace management, sign-up, quotas): planned for P8.
 - Marketplace for third-party plugins.
