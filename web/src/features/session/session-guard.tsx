@@ -12,7 +12,7 @@ import {
   type MeResponse,
   useApiErrorText,
 } from "@/shared/api";
-import { Button } from "@/shared/ui";
+import { Button, PanelSkeleton, Skeleton } from "@/shared/ui";
 
 import { useMe, useSetupStatus } from "./session-queries";
 
@@ -71,9 +71,26 @@ function useSessionExpiry() {
 function GuardLoading() {
   const { t } = useTranslation();
   return (
-    <p role="status" className="p-8 text-sm text-muted">
-      {t("common.loading")}
-    </p>
+    <div role="status" aria-label={t("common.loading")} className="flex min-h-screen flex-col">
+      <div className="border-b border-border bg-surface">
+        <div className="mx-auto flex h-15 w-full max-w-5xl items-center gap-6 px-6">
+          <Skeleton className="h-5 w-28" />
+          <div className="flex flex-1 gap-2">
+            <Skeleton className="h-7 w-16" />
+            <Skeleton className="h-7 w-24" />
+            <Skeleton className="h-7 w-28" />
+          </div>
+          <Skeleton className="h-9 w-24" />
+        </div>
+      </div>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+        <PanelSkeleton lines={4} />
+      </div>
+    </div>
   );
 }
 

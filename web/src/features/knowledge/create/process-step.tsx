@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
-import { FormError, Panel } from "@/shared/ui";
+import { FormError, Panel, SkeletonLines } from "@/shared/ui";
 
 import { useIndexingDocuments } from "../knowledge-queries";
 import { DocumentStatusBadge } from "../document-status-badge";
@@ -31,6 +31,9 @@ export function ProcessStep({ kbId }: { kbId: string }) {
       }
     >
       <FormError>{documents.isError ? errorText(documents.error) : null}</FormError>
+      {!documents.data && !documents.isError ? (
+        <SkeletonLines rows={3} label={t("common.loading")} />
+      ) : null}
       {documents.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("knowledge.wizard.noDocuments")}</p>
       ) : null}

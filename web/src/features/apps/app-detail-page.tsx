@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { AppKnowledgePanel } from "@/features/knowledge";
 import { RoleList } from "@/features/roles";
 import { UsagePanel } from "@/features/usage";
 import { useApiErrorText } from "@/shared/api";
-import { FormError, PageHeader } from "@/shared/ui";
+import { Breadcrumbs, FormError, PageHeader, PanelSkeleton, Skeleton } from "@/shared/ui";
 
 import { useApp } from "./app-queries";
 import { AppSettingsForm } from "./app-settings-form";
@@ -20,10 +19,24 @@ export function AppDetailPage({ appId }: { appId: string }) {
 
   return (
     <>
-      <Link href="/apps" className="text-sm text-primary hover:underline">
-        {t("apps.back")}
-      </Link>
+      <Breadcrumbs
+        ariaLabel={t("nav.breadcrumb")}
+        backHref="/apps"
+        backLabel={t("apps.back")}
+        items={[
+          { label: t("nav.apps"), href: "/apps" },
+          { label: app.data ? app.data.name : <Skeleton className="h-4 w-28" /> },
+        ]}
+      />
       <FormError>{app.isError ? errorText(app.error) : null}</FormError>
+      {!app.data && !app.isError ? (
+        <div role="status" aria-label={t("common.loading")} className="flex flex-col gap-6">
+          <Skeleton className="h-8 w-48" />
+          <PanelSkeleton lines={2} />
+          <PanelSkeleton lines={3} />
+          <PanelSkeleton lines={4} />
+        </div>
+      ) : null}
       {app.data ? (
         <>
           <PageHeader title={app.data.name} />

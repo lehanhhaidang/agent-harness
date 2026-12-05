@@ -4,7 +4,15 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
-import { Field, FieldControl, FormDialog, formText, SelectField, TextareaField } from "@/shared/ui";
+import {
+  Field,
+  FieldControl,
+  FieldSkeleton,
+  FormDialog,
+  formText,
+  SelectField,
+  TextareaField,
+} from "@/shared/ui";
 
 import { useCreateKnowledgeBase, useExternalApis } from "./knowledge-queries";
 
@@ -45,16 +53,22 @@ export function ConnectExternalDialog() {
         <FieldControl name="name" required maxLength={255} />
       </Field>
       <TextareaField name="description" label={t("knowledge.descriptionField")} maxLength={2000} />
-      <SelectField name="api_id" label={t("knowledge.external.connection")} required>
-        {apis.data?.length ? null : (
-          <option value="">{t("knowledge.external.noConnections")}</option>
-        )}
-        {apis.data?.map((api) => (
-          <option key={api.id} value={api.id}>
-            {api.name}
-          </option>
-        ))}
-      </SelectField>
+      {!apis.data && !apis.isError ? (
+        <FieldSkeleton label={t("knowledge.external.connection")} />
+      ) : (
+        <SelectField
+          key={apis.data?.[0]?.id ?? "empty"}
+          name="api_id"
+          label={t("knowledge.external.connection")}
+          defaultValue={apis.data?.[0]?.id ?? ""}
+          options={
+            apis.data?.length
+              ? apis.data.map((api) => ({ value: api.id, label: api.name }))
+              : [{ value: "", label: t("knowledge.external.noConnections") }]
+          }
+          required
+        />
+      )}
       <Field
         label={t("knowledge.external.knowledgeId")}
         description={t("knowledge.external.knowledgeIdHint")}

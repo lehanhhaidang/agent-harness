@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   addRoleMutation,
   deleteRoleMutation,
+  getAppOptions,
   getPromptOptions,
   getPromptQueryKey,
   listRolesOptions,
@@ -15,6 +16,10 @@ import {
   savePromptDraftMutation,
   setRoleModelMutation,
 } from "@/shared/api";
+
+export function useRoleApp(appId: string) {
+  return useQuery(getAppOptions({ path: { app_id: appId } }));
+}
 
 export function useRoles(appId: string) {
   return useQuery(listRolesOptions({ path: { app_id: appId } }));

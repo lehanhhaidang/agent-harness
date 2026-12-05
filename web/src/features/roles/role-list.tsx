@@ -13,6 +13,7 @@ import {
   FormError,
   formText,
   Panel,
+  TableSkeleton,
 } from "@/shared/ui";
 
 import { useAddRole, useDeleteRole, useRoles } from "./role-queries";
@@ -26,25 +27,30 @@ export function RoleList({ appId }: { appId: string }) {
   return (
     <Panel title={t("roles.title")} description={t("roles.description")}>
       <FormError>{roles.isError ? errorText(roles.error) : null}</FormError>
+      {!roles.data && !roles.isError ? (
+        <TableSkeleton rows={2} columns={4} label={t("common.loading")} />
+      ) : null}
       {roles.data?.length === 0 ? <p className="text-sm text-muted">{t("roles.empty")}</p> : null}
       {roles.data?.length ? (
-        <table className="w-full text-left text-sm">
-          <thead className="text-muted">
-            <tr>
-              <th className="py-2 font-medium">{t("fields.name")}</th>
-              <th className="py-2 font-medium">{t("roles.model")}</th>
-              <th className="py-2 font-medium">{t("roles.published")}</th>
-              <th className="py-2">
-                <span className="sr-only">{t("common.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.data.map((role) => (
-              <RoleRow key={role.id} appId={appId} role={role} />
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-muted">
+              <tr>
+                <th className="py-2 pr-3 font-medium">{t("fields.name")}</th>
+                <th className="py-2 pr-3 font-medium">{t("roles.model")}</th>
+                <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("roles.published")}</th>
+                <th className="w-28 py-2 text-right whitespace-nowrap">
+                  <span className="sr-only">{t("common.actions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {roles.data.map((role) => (
+                <RoleRow key={role.id} appId={appId} role={role} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
       <AddRoleForm appId={appId} />
     </Panel>
@@ -59,7 +65,7 @@ function RoleRow({ appId, role }: { appId: string; role: RoleResponse }) {
 
   return (
     <tr className="border-t border-border">
-      <td className="py-2">
+      <td className="py-2 pr-3">
         <Link
           href={`/apps/${appId}/roles/${role.id}`}
           className="font-medium text-primary hover:underline"
@@ -67,13 +73,13 @@ function RoleRow({ appId, role }: { appId: string; role: RoleResponse }) {
           {role.name}
         </Link>
       </td>
-      <td className="py-2">{model ?? t("roles.appModel")}</td>
-      <td className="py-2">
+      <td className="py-2 pr-3">{model ?? t("roles.appModel")}</td>
+      <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
         {role.published_version === null
           ? t("roles.notPublished")
           : t("roles.version", { version: role.published_version })}
       </td>
-      <td className="py-2 text-right">
+      <td className="py-2 text-right whitespace-nowrap">
         <ConfirmButton
           title={t("roles.deleteTitle", { name: role.name })}
           description={t("roles.deleteDescription")}

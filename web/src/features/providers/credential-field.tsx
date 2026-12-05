@@ -33,14 +33,9 @@ export function CredentialField({
         label={field.label}
         description={description}
         required={field.required}
-        defaultValue={initial}
-      >
-        {field.options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </SelectField>
+        defaultValue={initial || field.options[0] || ""}
+        options={field.options.map((option) => ({ value: option, label: option }))}
+      />
     );
   }
   return (

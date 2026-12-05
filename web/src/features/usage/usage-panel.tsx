@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { type DailyUsageResponse, getAppUsageOptions, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { FormError, Panel, SelectField } from "@/shared/ui";
+import { FormError, Panel, SelectField, TableSkeleton } from "@/shared/ui";
 
 import { totalUsage } from "./usage-totals";
 
@@ -27,18 +27,20 @@ export function UsagePanel({ appId }: { appId: string }) {
       actions={
         <SelectField
           label={t("usage.span")}
-          value={days}
-          onChange={(event) => setDays(Number(event.target.value))}
-        >
-          {SPANS.map((span) => (
-            <option key={span} value={span}>
-              {t("usage.lastDays", { count: span })}
-            </option>
-          ))}
-        </SelectField>
+          className="w-40"
+          value={String(days)}
+          onValueChange={(next) => setDays(Number(next))}
+          options={SPANS.map((span) => ({
+            value: String(span),
+            label: t("usage.lastDays", { count: span }),
+          }))}
+        />
       }
     >
       <FormError>{usage.isError ? errorText(usage.error) : null}</FormError>
+      {!usage.data && !usage.isError ? (
+        <TableSkeleton rows={4} columns={6} label={t("common.loading")} />
+      ) : null}
       {usage.data ? <UsageTable rows={usage.data} /> : null}
     </Panel>
   );
@@ -61,21 +63,27 @@ function UsageTable({ rows }: { rows: DailyUsageResponse[] }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-sm tabular-nums">
         <thead className="text-muted">
           <tr>
-            <th className="py-2 font-medium">{t("usage.day")}</th>
-            <th className="py-2 text-right font-medium">{t("usage.messages")}</th>
-            <th className="py-2 text-right font-medium">{t("usage.failed")}</th>
-            <th className="py-2 text-right font-medium">{t("usage.inputTokens")}</th>
-            <th className="py-2 text-right font-medium">{t("usage.outputTokens")}</th>
-            <th className="py-2 text-right font-medium">{t("usage.cachedTokens")}</th>
+            <th className="py-2 font-medium whitespace-nowrap">{t("usage.day")}</th>
+            <th className="py-2 text-right font-medium whitespace-nowrap">{t("usage.messages")}</th>
+            <th className="py-2 text-right font-medium whitespace-nowrap">{t("usage.failed")}</th>
+            <th className="py-2 text-right font-medium whitespace-nowrap">
+              {t("usage.inputTokens")}
+            </th>
+            <th className="py-2 text-right font-medium whitespace-nowrap">
+              {t("usage.outputTokens")}
+            </th>
+            <th className="py-2 text-right font-medium whitespace-nowrap">
+              {t("usage.cachedTokens")}
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.day} className="border-t border-border">
-              <td className="py-2">{format.day(row.day)}</td>
+              <td className="py-2 whitespace-nowrap">{format.day(row.day)}</td>
               {cells(row)}
             </tr>
           ))}

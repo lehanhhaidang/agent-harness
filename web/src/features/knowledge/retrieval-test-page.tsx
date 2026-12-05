@@ -8,7 +8,16 @@ import {
   type RetrievedChunkResponse,
   useApiErrorText,
 } from "@/shared/api";
-import { Button, CheckboxField, FormError, formText, Panel, TextareaField } from "@/shared/ui";
+import {
+  Button,
+  CheckboxField,
+  FormError,
+  formText,
+  Panel,
+  PanelSkeleton,
+  SkeletonLines,
+  TextareaField,
+} from "@/shared/ui";
 
 import { useKnowledgeBase, useRetrievalTest, useRoleOptions } from "./knowledge-queries";
 
@@ -20,7 +29,6 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const kb = useKnowledgeBase(kbId);
-  const options = useRoleOptions();
   const test = useRetrievalTest();
   const granted = new Set(kb.data?.role_ids ?? []);
 
@@ -42,28 +50,40 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
         {/* Rendered once the base is known, so its roles start ticked. */}
         <form key={kb.data ? "ready" : "loading"} onSubmit={submit} className="flex flex-col gap-4">
           <TextareaField name="query" label={t("knowledge.test.query")} required maxLength={2000} />
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{t("knowledge.test.roles")}</legend>
-            {options.data?.map((role) => (
-              <CheckboxField
-                key={role.id}
-                name="role_ids"
-                value={role.id}
-                label={`${role.app_name} · ${role.name}${granted.has(role.id) ? "" : ` (${t("knowledge.test.noAccess")})`}`}
-                defaultChecked={granted.has(role.id)}
-              />
-            ))}
-          </fieldset>
+          <RoleFieldset granted={granted} />
           <FormError>{test.isError ? errorText(test.error) : null}</FormError>
           <div className="flex justify-end">
-            <Button type="submit" disabled={test.isPending}>
+            <Button type="submit" className="min-w-24" disabled={test.isPending}>
               {test.isPending ? t("common.loading") : t("knowledge.test.run")}
             </Button>
           </div>
         </form>
       </Panel>
-      {test.data ? <TestResult result={test.data} /> : null}
+      {test.isPending ? <PanelSkeleton lines={4} label={t("common.loading")} /> : null}
+      {!test.isPending && test.data ? <TestResult result={test.data} /> : null}
     </div>
+  );
+}
+
+function RoleFieldset({ granted }: { granted: Set<string> }) {
+  const { t } = useTranslation();
+  const options = useRoleOptions();
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">{t("knowledge.test.roles")}</legend>
+      {!options.data && !options.isError ? (
+        <SkeletonLines rows={2} label={t("common.loading")} />
+      ) : null}
+      {options.data?.map((role) => (
+        <CheckboxField
+          key={role.id}
+          name="role_ids"
+          value={role.id}
+          label={`${role.app_name} · ${role.name}${granted.has(role.id) ? "" : ` (${t("knowledge.test.noAccess")})`}`}
+          defaultChecked={granted.has(role.id)}
+        />
+      ))}
+    </fieldset>
   );
 }
 
@@ -103,7 +123,7 @@ function ResultChunk({ chunk }: { chunk: RetrievedChunkResponse }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-col gap-2 rounded-control border border-border p-3 text-sm">
-      <p className="flex flex-wrap gap-x-3 text-xs text-muted">
+      <p className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
         <span className="font-medium text-foreground">
           {t("knowledge.test.score", { score: score(chunk.score) })}
         </span>

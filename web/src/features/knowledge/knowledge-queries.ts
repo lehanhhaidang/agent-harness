@@ -79,12 +79,17 @@ export function useIndexingDocuments(kbId: string) {
   });
 }
 
-/** Every write returns the whole knowledge base: store it, and refresh the list. */
+/** Every write returns the whole knowledge base: store it, and refresh the list and documents. */
 function useStoreKnowledgeBase() {
   const queryClient = useQueryClient();
   return (kb: KnowledgeBaseResponse) => {
     queryClient.setQueryData(getKnowledgeBaseQueryKey({ path: { kb_id: kb.id } }), kb);
-    return queryClient.invalidateQueries({ queryKey: listKnowledgeBasesQueryKey() });
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: listKnowledgeBasesQueryKey() }),
+      queryClient.invalidateQueries({
+        queryKey: listDocumentsQueryKey({ path: { kb_id: kb.id } }),
+      }),
+    ]);
   };
 }
 

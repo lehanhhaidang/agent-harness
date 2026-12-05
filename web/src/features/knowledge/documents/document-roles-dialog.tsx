@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 
 import { type DocumentResponse, type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
-import { CheckboxField, FormDialog } from "@/shared/ui";
+import { CheckboxField, FormDialog, SkeletonLines } from "@/shared/ui";
 
 import { useRoleOptions, useSetDocumentRoles } from "../knowledge-queries";
 
@@ -51,7 +51,10 @@ export function DocumentRolesDialog({
         )
       }
     >
-      {roles.length === 0 ? (
+      {!options.data && !options.isError ? (
+        <SkeletonLines rows={2} label={t("common.loading")} />
+      ) : null}
+      {options.data && roles.length === 0 ? (
         <p className="text-sm text-muted">{t("knowledge.documents.noBaseRoles")}</p>
       ) : null}
       {roles.map((role) => (

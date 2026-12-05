@@ -27,11 +27,23 @@ export function DialogContent({
 }: DialogContentProps) {
   return (
     <BaseDialog.Portal>
-      <BaseDialog.Backdrop className="fixed inset-0 bg-foreground/30" />
+      <BaseDialog.Backdrop
+        className={cx(
+          "fixed inset-0 z-40 bg-backdrop backdrop-blur-[1px]",
+          "transition-opacity duration-150 ease-out",
+          "data-starting-style:opacity-0 data-ending-style:opacity-0",
+          "motion-reduce:transition-none",
+        )}
+      />
       <BaseDialog.Popup
         className={cx(
-          "fixed top-1/2 left-1/2 w-full max-w-md -translate-x-1/2 -translate-y-1/2",
-          "rounded-panel border border-border bg-surface p-6 shadow-lg",
+          "fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 sm:max-w-md",
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-none",
+          "rounded-panel border border-border bg-surface p-6 shadow-xl outline-hidden",
+          "scale-[calc(1-0.04*var(--nested-dialogs,0))] transition-[transform,scale,opacity] duration-150 ease-out",
+          "data-starting-style:scale-95 data-starting-style:opacity-0",
+          "data-ending-style:scale-95 data-ending-style:opacity-0",
+          "motion-reduce:transition-none",
           className,
         )}
         {...props}

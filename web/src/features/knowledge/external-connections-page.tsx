@@ -9,6 +9,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import {
+  Breadcrumbs,
   ConfirmButton,
   Field,
   FieldControl,
@@ -18,6 +19,7 @@ import {
   PageHeader,
   Panel,
   SelectField,
+  SkeletonLines,
 } from "@/shared/ui";
 
 import {
@@ -49,6 +51,15 @@ export function ExternalConnectionsPage() {
 
   return (
     <>
+      <Breadcrumbs
+        ariaLabel={t("nav.breadcrumb")}
+        backHref="/knowledge"
+        backLabel={t("knowledge.backToList")}
+        items={[
+          { label: t("nav.knowledge"), href: "/knowledge" },
+          { label: t("knowledge.external.title") },
+        ]}
+      />
       <PageHeader
         title={t("knowledge.external.title")}
         description={t("knowledge.external.description")}
@@ -56,38 +67,59 @@ export function ExternalConnectionsPage() {
       />
       <Panel title={t("knowledge.external.listTitle")}>
         <FormError>{listError ? errorText(listError) : null}</FormError>
+        {!apis.data && !apis.isError ? (
+          <SkeletonLines rows={3} label={t("common.loading")} />
+        ) : null}
         {apis.data?.length === 0 ? (
           <p className="text-sm text-muted">{t("knowledge.external.empty")}</p>
         ) : null}
-        <ul className="flex flex-col divide-y divide-border text-sm">
-          {apis.data?.map((api) => (
-            <li key={api.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <span className="flex flex-col">
-                <span className="font-medium">{api.name}</span>
-                <span className="font-mono text-xs text-muted">{api.endpoint}</span>
-                <span className="text-xs text-muted">
-                  {t(`knowledge.external.identity.${api.identity_mode}`)} ·{" "}
-                  {t("knowledge.external.usedBy", { count: api.knowledge_base_count })}
-                </span>
-              </span>
-              <span className="flex gap-2">
-                <ConnectionDialog api={api} />
-                <ConfirmButton
-                  title={t("knowledge.external.deleteTitle", { name: api.name })}
-                  description={t("knowledge.external.deleteHint")}
-                  confirmLabel={t("common.delete")}
-                  cancelLabel={t("common.cancel")}
-                  disabled={api.knowledge_base_count > 0}
-                  onConfirm={() => remove.mutate({ path: { api_id: api.id } })}
-                >
-                  {t("common.delete")}
-                </ConfirmButton>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {apis.data?.length ? (
+          <ConnectionList
+            apis={apis.data}
+            onDelete={(apiId) => remove.mutate({ path: { api_id: apiId } })}
+          />
+        ) : null}
       </Panel>
     </>
+  );
+}
+
+function ConnectionList({
+  apis,
+  onDelete,
+}: {
+  apis: ExternalApiResponse[];
+  onDelete: (apiId: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ul className="flex flex-col divide-y divide-border text-sm">
+      {apis.map((api) => (
+        <li key={api.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <span className="flex flex-col">
+            <span className="font-medium">{api.name}</span>
+            <span className="font-mono text-xs text-muted">{api.endpoint}</span>
+            <span className="text-xs text-muted">
+              {t(`knowledge.external.identity.${api.identity_mode}`)} ·{" "}
+              {t("knowledge.external.usedBy", { count: api.knowledge_base_count })}
+            </span>
+          </span>
+          <span className="flex gap-2">
+            <ConnectionDialog api={api} />
+            <ConfirmButton
+              title={t("knowledge.external.deleteTitle", { name: api.name })}
+              description={t("knowledge.external.deleteHint")}
+              confirmLabel={t("common.delete")}
+              cancelLabel={t("common.cancel")}
+              disabled={api.knowledge_base_count > 0}
+              onConfirm={() => onDelete(api.id)}
+            >
+              {t("common.delete")}
+            </ConfirmButton>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -158,13 +190,11 @@ function ConnectionFields({ api }: { api?: ExternalApiResponse }) {
         label={t("knowledge.external.identityMode")}
         description={t("knowledge.external.identityHint")}
         defaultValue={api?.identity_mode ?? "id_and_roles"}
-      >
-        {IDENTITY_MODES.map((mode) => (
-          <option key={mode} value={mode}>
-            {t(`knowledge.external.identity.${mode}`)}
-          </option>
-        ))}
-      </SelectField>
+        options={IDENTITY_MODES.map((mode) => ({
+          value: mode,
+          label: t(`knowledge.external.identity.${mode}`),
+        }))}
+      />
       <Field label={t("knowledge.external.timeout")}>
         <FieldControl
           name="timeout_seconds"

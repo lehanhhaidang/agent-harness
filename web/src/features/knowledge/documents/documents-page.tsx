@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useApiErrorText } from "@/shared/api";
-import { FormError, Panel } from "@/shared/ui";
+import { type DocumentResponse, type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
+import { FormError, Panel, TableSkeleton } from "@/shared/ui";
 
 import { useIndexingDocuments, useKnowledgeBase, useUploadDocument } from "../knowledge-queries";
 import { DocumentRow } from "./document-row";
@@ -15,6 +15,8 @@ export function DocumentsPage({ kbId }: { kbId: string }) {
   const errorText = useApiErrorText();
   const kb = useKnowledgeBase(kbId);
   const documents = useIndexingDocuments(kbId);
+  const listError = documents.error ?? kb.error;
+  const isLoading = (!kb.data || !documents.data) && !documents.isError && !kb.isError;
 
   if (kb.data?.external) {
     return (
@@ -29,32 +31,56 @@ export function DocumentsPage({ kbId }: { kbId: string }) {
       description={t("knowledge.documents.hint")}
       actions={<UploadButton kbId={kbId} />}
     >
-      <FormError>{documents.isError ? errorText(documents.error) : null}</FormError>
+      <FormError>{listError ? errorText(listError) : null}</FormError>
+      {isLoading ? <TableSkeleton rows={3} columns={6} label={t("common.loading")} /> : null}
       {documents.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("knowledge.documents.empty")}</p>
       ) : null}
       {documents.data?.length && kb.data ? (
-        <table className="w-full text-left text-sm">
-          <thead className="text-muted">
-            <tr>
-              <th className="py-2 font-medium">{t("fields.name")}</th>
-              <th className="py-2 font-medium">{t("knowledge.documents.status")}</th>
-              <th className="py-2 font-medium">{t("knowledge.documents.size")}</th>
-              <th className="py-2 font-medium">{t("knowledge.documents.access")}</th>
-              <th className="py-2 font-medium">{t("knowledge.documents.enabled")}</th>
-              <th className="py-2 font-medium">
-                <span className="sr-only">{t("common.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {documents.data.map((doc) => (
-              <DocumentRow key={doc.id} kb={kb.data} doc={doc} />
-            ))}
-          </tbody>
-        </table>
+        <DocumentsTable kb={kb.data} documents={documents.data} />
       ) : null}
     </Panel>
+  );
+}
+
+function DocumentsTable({
+  kb,
+  documents,
+}: {
+  kb: KnowledgeBaseResponse;
+  documents: DocumentResponse[];
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="text-muted">
+          <tr>
+            <th className="w-full min-w-48 py-2 pr-3 font-medium">{t("fields.name")}</th>
+            <th className="w-36 py-2 pr-3 font-medium whitespace-nowrap">
+              {t("knowledge.documents.status")}
+            </th>
+            <th className="w-28 py-2 pr-3 font-medium whitespace-nowrap">
+              {t("knowledge.documents.size")}
+            </th>
+            <th className="w-32 py-2 pr-3 font-medium whitespace-nowrap">
+              {t("knowledge.documents.access")}
+            </th>
+            <th className="w-20 py-2 pr-3 font-medium whitespace-nowrap">
+              {t("knowledge.documents.enabled")}
+            </th>
+            <th className="w-44 py-2 text-right font-medium whitespace-nowrap">
+              <span className="sr-only">{t("common.actions")}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {documents.map((doc) => (
+            <DocumentRow key={doc.id} kb={kb} doc={doc} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -79,7 +105,7 @@ function UploadButton({ kbId }: { kbId: string }) {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <label className="cursor-pointer rounded-control bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground focus-within:outline-2 focus-within:outline-focus hover:opacity-90">
+      <label className="inline-flex min-w-28 cursor-pointer items-center justify-center rounded-control bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground focus-within:outline-2 focus-within:outline-focus hover:opacity-90">
         {upload.isPending ? t("knowledge.wizard.uploading") : t("knowledge.documents.upload")}
         <input
           type="file"

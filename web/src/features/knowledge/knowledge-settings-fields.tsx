@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -78,21 +79,30 @@ export function readKnowledgeSettings(form: FormData, mode: ChunkMode): Knowledg
 export function NameFields({
   name = "",
   description = "",
+  onBlurField,
 }: {
   name?: string;
   description?: string;
+  onBlurField?: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <>
       <Field label={t("fields.name")}>
-        <FieldControl name="name" required maxLength={255} defaultValue={name} />
+        <FieldControl
+          name="name"
+          required
+          maxLength={255}
+          defaultValue={name}
+          onBlur={onBlurField}
+        />
       </Field>
       <TextareaField
         name="description"
         label={t("knowledge.descriptionField")}
         maxLength={2000}
         defaultValue={description}
+        onBlur={onBlurField}
       />
     </>
   );
@@ -103,31 +113,64 @@ export function ChunkingFields({
   mode,
   value,
   onModeChange,
+  onBlurGroup,
 }: {
   mode: ChunkMode;
   value?: Chunking;
   onModeChange?: (mode: ChunkMode) => void;
+  onBlurGroup?: () => void;
 }) {
   const { t } = useTranslation();
+  const groupRef = useRef<HTMLDivElement>(null);
   const general = value?.mode === "general" ? value : DEFAULT_GENERAL;
   const parent = value?.mode === "parent_child" ? value : DEFAULT_PARENT_CHILD;
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
+    if (!onBlurGroup) return;
+    const group = event.currentTarget;
+    if (group.contains(event.relatedTarget as Node) || group.querySelector("[data-popup-open]")) {
+      return;
+    }
+    onBlurGroup();
+  }
+
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      ref={groupRef}
+      onBlur={handleBlur}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && onBlurGroup) {
+          event.preventDefault();
+          onBlurGroup();
+        }
+      }}
+      className="flex flex-col gap-4"
+    >
       <SelectField
         name="chunk_mode"
         label={t("knowledge.chunkMode")}
         description={onModeChange ? t("knowledge.chunkModeHint") : t("knowledge.chunkModeFixed")}
         value={mode}
         disabled={!onModeChange}
-        onChange={(event) => onModeChange?.(event.target.value as ChunkMode)}
-      >
-        <option value="general">{t("knowledge.modeGeneral")}</option>
-        <option value="parent_child">{t("knowledge.modeParentChild")}</option>
-      </SelectField>
+        onValueChange={(next) => onModeChange?.(next as ChunkMode)}
+        options={[
+          { value: "general", label: t("knowledge.modeGeneral") },
+          { value: "parent_child", label: t("knowledge.modeParentChild") },
+        ]}
+      />
       {mode === "general" ? (
         <GeneralSizeFields value={general} />
       ) : (
-        <ParentChildSizeFields value={parent} />
+        <ParentChildSizeFields
+          value={parent}
+          onCloseSelect={() => {
+            requestAnimationFrame(() => {
+              if (groupRef.current && !groupRef.current.contains(document.activeElement)) {
+                onBlurGroup?.();
+              }
+            });
+          }}
+        />
       )}
     </div>
   );
@@ -155,7 +198,13 @@ function GeneralSizeFields({ value }: { value: GeneralChunkingBody }) {
   );
 }
 
-function ParentChildSizeFields({ value }: { value: ParentChildChunkingBody }) {
+function ParentChildSizeFields({
+  value,
+  onCloseSelect,
+}: {
+  value: ParentChildChunkingBody;
+  onCloseSelect?: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-3">
@@ -163,10 +212,14 @@ function ParentChildSizeFields({ value }: { value: ParentChildChunkingBody }) {
         name="parent_mode"
         label={t("knowledge.parentMode")}
         defaultValue={value.parent_mode}
-      >
-        <option value="paragraph">{t("knowledge.parentParagraph")}</option>
-        <option value="full_document">{t("knowledge.parentFullDocument")}</option>
-      </SelectField>
+        onOpenChange={(open) => {
+          if (!open) onCloseSelect?.();
+        }}
+        options={[
+          { value: "paragraph", label: t("knowledge.parentParagraph") },
+          { value: "full_document", label: t("knowledge.parentFullDocument") },
+        ]}
+      />
       <NumberField
         name="parent_max_chars"
         label={t("knowledge.parentMaxChars")}
@@ -189,11 +242,13 @@ function NumberField({
   name,
   label,
   value,
+  onBlur,
   ...limits
 }: {
   name: string;
   label: string;
   value?: number | null;
+  onBlur?: () => void;
   min?: number;
   max?: number;
   step?: number;
@@ -205,6 +260,7 @@ function NumberField({
         type="number"
         required
         defaultValue={value ?? undefined}
+        onBlur={onBlur}
         {...limits}
       />
     </Field>
@@ -214,7 +270,13 @@ function NumberField({
 const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
 
 /** Search method, weights, `top_k`, and threshold used when this base is searched on its own. */
-export function RetrievalFields({ value }: { value?: RetrievalBody }) {
+export function RetrievalFields({
+  value,
+  onCommit,
+}: {
+  value?: RetrievalBody;
+  onCommit?: (methodOverride?: RetrievalMethod) => void;
+}) {
   const { t } = useTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -222,13 +284,12 @@ export function RetrievalFields({ value }: { value?: RetrievalBody }) {
         name="method"
         label={t("knowledge.method")}
         defaultValue={value?.method ?? "hybrid"}
-      >
-        {METHODS.map((method) => (
-          <option key={method} value={method}>
-            {t(`knowledge.methods.${method}`)}
-          </option>
-        ))}
-      </SelectField>
+        onValueChange={(next) => requestAnimationFrame(() => onCommit?.(next as RetrievalMethod))}
+        options={METHODS.map((method) => ({
+          value: method,
+          label: t(`knowledge.methods.${method}`),
+        }))}
+      />
       <NumberField
         name="vector_weight"
         label={t("knowledge.vectorWeight")}
@@ -236,6 +297,7 @@ export function RetrievalFields({ value }: { value?: RetrievalBody }) {
         max={1}
         step={0.05}
         value={value?.vector_weight ?? 0.7}
+        onBlur={() => onCommit?.()}
       />
       <NumberField
         name="top_k"
@@ -243,6 +305,7 @@ export function RetrievalFields({ value }: { value?: RetrievalBody }) {
         min={1}
         max={20}
         value={value?.top_k ?? 4}
+        onBlur={() => onCommit?.()}
       />
       <Field label={t("knowledge.scoreThreshold")} description={t("knowledge.scoreThresholdHint")}>
         <FieldControl
@@ -252,6 +315,7 @@ export function RetrievalFields({ value }: { value?: RetrievalBody }) {
           max={1}
           step={0.05}
           defaultValue={value?.score_threshold ?? undefined}
+          onBlur={() => onCommit?.()}
         />
       </Field>
     </div>

@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ReaderKind, ReaderStatusResponse } from "@/shared/api";
-import { CheckboxField, Field, FieldControl, SelectField } from "@/shared/ui";
+import type { EmbeddingBody, ReaderKind, ReaderStatusResponse } from "@/shared/api";
+import { CheckboxField, FieldSkeleton, PairedModelFields, SelectField } from "@/shared/ui";
 
 import { useEmbeddingProviders, useReaderStatuses } from "./knowledge-queries";
 
@@ -18,34 +19,65 @@ function readerProblem(
 export function ReaderFields({
   reader = "builtin",
   fallback = false,
+  onChange,
 }: {
   reader?: ReaderKind;
   fallback?: boolean;
+  onChange?: (next: { reader: ReaderKind; reader_fallback: boolean }) => void;
 }) {
   const { t } = useTranslation();
   const statuses = useReaderStatuses();
+  const [currentReader, setCurrentReader] = useState<ReaderKind>(reader);
+  const [currentFallback, setCurrentFallback] = useState(fallback);
+  const [prev, setPrev] = useState({ reader, fallback });
+
+  if (prev.reader !== reader || prev.fallback !== fallback) {
+    setPrev({ reader, fallback });
+    setCurrentReader(reader);
+    setCurrentFallback(fallback);
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <SelectField
-        name="reader"
-        label={t("knowledge.reader")}
-        description={t("knowledge.readerHint")}
-        defaultValue={reader}
-      >
-        {(statuses.data ?? [{ kind: reader, configured: true, reachable: true }]).map((status) => {
-          const problem = readerProblem(status);
-          return (
-            <option key={status.kind} value={status.kind} disabled={!status.configured}>
-              {t(`knowledge.readers.${status.kind}`)}
-              {problem ? ` — ${t(problem)}` : ""}
-            </option>
-          );
-        })}
-      </SelectField>
+      {!statuses.data && !statuses.isError ? (
+        <FieldSkeleton
+          name="reader"
+          defaultValue={currentReader}
+          label={t("knowledge.reader")}
+          description={t("knowledge.readerHint")}
+        />
+      ) : (
+        <SelectField
+          name="reader"
+          label={t("knowledge.reader")}
+          description={t("knowledge.readerHint")}
+          value={currentReader}
+          onValueChange={(next) => {
+            const kind = next as ReaderKind;
+            setCurrentReader(kind);
+            onChange?.({ reader: kind, reader_fallback: currentFallback });
+          }}
+          options={(
+            statuses.data ?? [{ kind: currentReader, configured: true, reachable: true }]
+          ).map((status) => {
+            const problem = readerProblem(status);
+            const label = t(`knowledge.readers.${status.kind}`);
+            return {
+              value: status.kind,
+              label: problem ? `${label} — ${t(problem)}` : label,
+              disabled: !status.configured,
+            };
+          })}
+        />
+      )}
       <CheckboxField
         name="reader_fallback"
         label={t("knowledge.readerFallback")}
-        defaultChecked={fallback}
+        checked={currentFallback}
+        onCheckedChange={(checked) => {
+          setCurrentFallback(checked);
+          onChange?.({ reader: currentReader, reader_fallback: checked });
+        }}
       />
     </div>
   );
@@ -55,40 +87,36 @@ export function ReaderFields({
 export function EmbeddingFields({
   provider,
   model,
+  onCommit,
 }: {
   provider?: string | null;
   model?: string | null;
+  onCommit?: (embedding: Required<EmbeddingBody>) => void;
 }) {
   const { t } = useTranslation();
   const providers = useEmbeddingProviders();
   const current = provider ?? "";
-  const options =
+  const list =
     providers.data ?? (current ? [{ name: current, label: current, configured: true }] : []);
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <SelectField
-        name="provider"
-        label={t("knowledge.embeddingProvider")}
-        description={t("knowledge.embeddingHint")}
-        defaultValue={current}
-      >
-        <option value="">{t("knowledge.noEmbedding")}</option>
-        {options.map((option) => (
-          <option key={option.name} value={option.name}>
-            {option.configured
-              ? option.label
-              : t("model.notConfigured", { provider: option.label })}
-          </option>
-        ))}
-      </SelectField>
-      <Field label={t("knowledge.embeddingModel")} description={t("knowledge.embeddingModelHint")}>
-        <FieldControl
-          name="model"
-          maxLength={200}
-          defaultValue={model ?? ""}
-          placeholder="text-embedding-3-small"
-        />
-      </Field>
-    </div>
+    <PairedModelFields
+      provider={provider}
+      model={model}
+      loading={!providers.data && !providers.isError}
+      emptyLabel={t("knowledge.noEmbedding")}
+      options={list.map((option) => ({
+        value: option.name,
+        label: option.configured
+          ? option.label
+          : t("model.notConfigured", { provider: option.label }),
+      }))}
+      providerLabel={t("knowledge.embeddingProvider")}
+      providerDescription={t("knowledge.embeddingHint")}
+      modelLabel={t("knowledge.embeddingModel")}
+      modelDescription={t("knowledge.embeddingModelHint")}
+      modelPlaceholder="text-embedding-3-small"
+      onCommit={onCommit}
+    />
   );
 }

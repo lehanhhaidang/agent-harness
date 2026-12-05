@@ -8,7 +8,10 @@
     "loading": "Loading…",
     "remove": "Remove",
     "retry": "Try again",
-    "save": "Save"
+    "save": "Save",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "confirmType": "Type \"{{name}}\" to confirm"
   },
   "fields": {
     "email": "Email",
@@ -62,11 +65,15 @@
   },
   "nav": {
     "label": "Main",
+    "breadcrumb": "Breadcrumb",
     "apps": "Apps",
     "knowledge": "Knowledge",
     "providers": "Model providers",
     "members": "Members",
     "signOut": "Sign out"
+  },
+  "theme": {
+    "darkMode": "Dark mode"
   },
   "setup": {
     "title": "Set up Beso Harness",
@@ -137,7 +144,7 @@
     "create": "Create app",
     "createTitle": "Create an app",
     "createDescription": "Pick a name; configure the rest on the app's page.",
-    "back": "← All apps",
+    "back": "All apps",
     "saved": "App settings saved.",
     "general": "General",
     "allowedOrigins": "Allowed origins",
@@ -177,7 +184,7 @@
     "add": "Add role",
     "deleteTitle": "Delete the role {{name}}?",
     "deleteDescription": "Its prompt and history are deleted too.",
-    "back": "← Back to the app",
+    "back": "Back to app",
     "roleTitle": "Role: {{name}}"
   },
   "prompt": {
@@ -185,6 +192,7 @@
     "description": "End users only ever get a published version.",
     "draft": "Draft",
     "saved": "All changes saved.",
+    "savingDraft": "Saving draft…",
     "unsaved": "Unsaved changes.",
     "saveDraft": "Save draft",
     "draftSaved": "Draft saved.",
@@ -261,6 +269,10 @@
     "pageDescription": "Documents the chatbots answer from, and who may read them.",
     "create": "Create knowledge base",
     "createHint": "Upload files, choose how they are cut and searched, then index them.",
+    "quickCreate": {
+      "title": "Create a knowledge base",
+      "hint": "Name it now; upload documents and adjust its settings on its page later."
+    },
     "descriptionField": "Description",
     "documentCount_one": "{{count}} document",
     "documentCount_other": "{{count}} documents",
@@ -320,7 +332,27 @@
     "noRoleOptions": "No app has roles yet. Add roles to an app first.",
     "deleteTitle": "Delete knowledge base",
     "deleteHint": "Its documents, chunks, and search index are deleted. This cannot be undone.",
+    "deleteCountHint_one": "{{count}} document and all of its chunks and search entries will be permanently deleted.",
+    "deleteCountHint_other": "{{count}} documents and all of their chunks and search entries will be permanently deleted.",
     "deleteConfirm": "Delete {{name}}?",
+    "reindexConfirm": {
+      "title_one": "Re-index {{count}} document?",
+      "title_other": "Re-index {{count}} documents?",
+      "description": "Changing embedding or chunking settings queues every document in this knowledge base for re-indexing. Existing vectors are replaced and new embedding tokens may be billed.",
+      "confirm": "Confirm and re-index",
+      "embeddingSummary": "Embedding: {{from}} → {{to}}",
+      "chunkingSummary": "Chunking settings updated"
+    },
+    "indexingBanner": {
+      "running": "Indexing documents ({{done}} of {{total}} finished)",
+      "finished": "All {{total}} documents finished indexing.",
+      "finishedWithErrors_one": "Indexing finished with {{count}} failed document.",
+      "finishedWithErrors_other": "Indexing finished with {{count}} failed documents.",
+      "hideBackground": "Hide (run in background)",
+      "showProgress": "Show progress",
+      "dismiss": "Dismiss",
+      "viewDocuments": "Open documents"
+    },
     "page": "page {{page}}",
     "status": {
       "queued": "Queued",

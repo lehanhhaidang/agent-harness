@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type SegmentResponse, useApiErrorText } from "@/shared/api";
-import { Button, cx, FormError, Panel } from "@/shared/ui";
+import { BackButton, Button, CheckboxField, cx, FormError, Panel, Skeleton } from "@/shared/ui";
 
 import { DocumentStatusBadge } from "../document-status-badge";
 import { useDocument, useSegments, useSetSegmentEnabled } from "../knowledge-queries";
@@ -23,31 +22,54 @@ export function SegmentsPage({ kbId, docId }: { kbId: string; docId: string }) {
 
   return (
     <Panel
-      title={doc.data?.name ?? t("common.loading")}
-      description={t("knowledge.segments.summary", { total })}
-      actions={
-        <span className="flex items-center gap-3">
-          {doc.data ? <DocumentStatusBadge status={doc.data.status} /> : null}
-          <Link
-            href={`/knowledge/${kbId}`}
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            {t("knowledge.segments.back")}
-          </Link>
+      title={
+        <span className="inline-flex items-center gap-2.5">
+          <BackButton href={`/knowledge/${kbId}`} label={t("knowledge.segments.back")} />
+          <span>{doc.data ? doc.data.name : <Skeleton className="h-6 w-48" />}</span>
         </span>
       }
+      description={
+        segments.data ? (
+          t("knowledge.segments.summary", { total })
+        ) : (
+          <Skeleton className="h-4 w-28" />
+        )
+      }
+      actions={doc.data ? <DocumentStatusBadge status={doc.data.status} /> : null}
     >
       <FormError>{segments.isError ? errorText(segments.error) : null}</FormError>
+      {!segments.data && !segments.isError ? (
+        <SegmentsSkeleton label={t("common.loading")} />
+      ) : null}
       {total === 0 && segments.isSuccess ? (
         <p className="text-sm text-muted">{t("knowledge.segments.empty")}</p>
       ) : null}
-      <ol className="flex flex-col gap-2">
-        {segments.data?.items.map((segment) => (
-          <SegmentItem key={segment.id} kbId={kbId} docId={docId} segment={segment} />
-        ))}
-      </ol>
+      {segments.data?.items.length ? (
+        <ol className="flex flex-col gap-2">
+          {segments.data.items.map((segment) => (
+            <SegmentItem key={segment.id} kbId={kbId} docId={docId} segment={segment} />
+          ))}
+        </ol>
+      ) : null}
       <Pager offset={offset} total={total} onOffsetChange={setOffset} />
     </Panel>
+  );
+}
+
+function SegmentsSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-2">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="flex flex-col gap-2 rounded-control border border-border p-3">
+          <div className="flex items-center justify-between gap-2">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-4 w-16" />
+          </div>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -117,21 +139,18 @@ function SegmentItem({
           #{segment.position} · {t(child ? "knowledge.segments.child" : "knowledge.segments.chunk")}{" "}
           · {t("knowledge.segments.chars", { count: segment.char_count })}
         </span>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={segment.enabled}
-            disabled={toggle.isPending}
-            onChange={(event) =>
-              toggle.mutate({
-                path: { kb_id: kbId, doc_id: docId, segment_id: segment.id },
-                body: { enabled: event.target.checked },
-              })
-            }
-          />
-          {t("knowledge.documents.enabled")}
-        </label>
+        <CheckboxField
+          className="text-xs text-muted hover:text-foreground"
+          label={t("knowledge.documents.enabled")}
+          checked={segment.enabled}
+          disabled={toggle.isPending}
+          onCheckedChange={(checked) =>
+            toggle.mutate({
+              path: { kb_id: kbId, doc_id: docId, segment_id: segment.id },
+              body: { enabled: checked },
+            })
+          }
+        />
       </div>
       <p className="whitespace-pre-wrap">{segment.content}</p>
       {toggle.isError ? <p className="text-xs text-danger">{errorText(toggle.error)}</p> : null}
