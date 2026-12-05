@@ -82,12 +82,12 @@ The `docs/` guides are authoritative. Use the skills below only for what the gui
 | API and contract design | `api-and-interface-design` |
 | Module design and seam placement | `codebase-design`, `improve-codebase-architecture` |
 | Simplifying code without changing behavior | `code-simplification` |
-| Agent loop, tools, approvals (P4) | `pydantic-ai`, plus the official Pydantic AI docs; `tool-design` for tool descriptions and error messages |
-| Sample MCP server (P4) | `mcp-builder` (its bundled evaluator makes billable API calls) |
+| Agent loop, tools, approvals (P5) | `pydantic-ai`, plus the official Pydantic AI docs; `tool-design` for tool descriptions and error messages |
+| Sample MCP server (P5) | `mcp-builder` (its bundled evaluator makes billable API calls) |
 | Context assembly for model calls | `context-engineering`, `context-fundamentals` |
 | RAG (P1) | `rag-engineer`, `hybrid-search-implementation`, `embedding-strategies` |
 | Evaluation and tracing (P2) | `llm-evaluation`, `agent-evaluation`, `rag-observability-evals`, `langfuse` |
-| Injection defense and agent security (P3–P4) | `prompt-injection-defense`, `llm-app-security`, `ai-agent-security` |
-| Prompt caching (P5) | `prompt-caching` |
+| Injection defense and agent security (P4–P5) | `prompt-injection-defense`, `llm-app-security`, `ai-agent-security` |
+| Prompt caching (P7) | `prompt-caching` |
 
 The agent loop uses Pydantic AI (V2). Do not use `langgraph` or hand-roll a tool-calling loop. Pydantic AI is an adapter detail: application services depend on the harness's own ports and records, never on Pydantic AI types, so the agent runtime stays replaceable. Check the official Pydantic AI docs for current APIs before using one; the skill may lag behind V2.
