@@ -19,7 +19,7 @@
   "use strict";
 
   var script = document.currentScript;
-  var widgetOrigin = new URL(script.src).origin;
+  var widgetOrigin = script && script.src ? new URL(script.src).origin : window.location.origin;
   var PREFIX = "beso:";
   var FROM_WIDGET = { ready: true, "token-request": true, close: true };
   var HANDSHAKE_INTERVAL_MS = 250;
@@ -36,12 +36,24 @@
     iframe.style.cssText = "border:0;width:100%;height:100%;display:block;";
 
     var panel = config.container ? mount(config.container, iframe) : floating(config, iframe);
-    connect(config, iframe, panel);
+    var disconnect = connect(config, iframe, panel);
+    return {
+      close: panel.close,
+      destroy: function () {
+        disconnect();
+        panel.remove();
+      },
+    };
   }
 
   function mount(container, iframe) {
     container.appendChild(iframe);
-    return { close: function () {} };
+    return {
+      close: function () {},
+      remove: function () {
+        iframe.remove();
+      },
+    };
   }
 
   function floating(config, iframe) {
@@ -75,6 +87,10 @@
         setOpen(false);
         button.focus();
       },
+      remove: function () {
+        frame.remove();
+        button.remove();
+      },
     };
   }
 
@@ -103,7 +119,7 @@
       });
     }, HANDSHAKE_INTERVAL_MS);
 
-    window.addEventListener("message", function (event) {
+    function onMessage(event) {
       if (event.origin !== widgetOrigin || event.source !== iframe.contentWindow) return;
       var data = event.data;
       if (!data || typeof data.type !== "string" || data.type.indexOf(PREFIX) !== 0) return;
@@ -117,7 +133,13 @@
       } else if (type === "token-request") {
         answerTokenRequest(config, send, data.requestId);
       }
-    });
+    }
+
+    window.addEventListener("message", onMessage);
+    return function () {
+      clearInterval(timer);
+      window.removeEventListener("message", onMessage);
+    };
   }
 
   function answerTokenRequest(config, send, requestId) {

@@ -2,12 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import Script from "next/script";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useApps } from "@/features/apps";
 import { SessionGuard, SignOutButton } from "@/features/session";
+import { fallbackLanguage, supportedLanguages, useLanguagePreference } from "@/shared/i18n";
 import { useIsHydrated, useThemePreference } from "@/shared/theme";
 import { cx, Switch } from "@/shared/ui";
+
+declare global {
+  interface Window {
+    BesoChat?: {
+      init: (config: { appCode: string; siteKey: string }) => { destroy: () => void };
+    };
+  }
+}
 
 const NAV_ITEMS = [
   { href: "/apps", label: "nav.apps" },
@@ -24,8 +35,25 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         <TopBar />
         <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">{children}</main>
       </div>
+      <ConsoleWidget />
     </SessionGuard>
   );
+}
+
+function ConsoleWidget() {
+  const { data: apps } = useApps();
+  const [ready, setReady] = useState(false);
+  const app = apps?.find((item) => item.anonymous_enabled && Boolean(item.anonymous_role));
+  const appCode = app?.app_code;
+  const siteKey = app?.site_key;
+
+  useEffect(() => {
+    if (!ready || !appCode || !siteKey || !window.BesoChat) return;
+    const widget = window.BesoChat.init({ appCode, siteKey });
+    return () => widget.destroy();
+  }, [ready, appCode, siteKey]);
+
+  return <Script src="/embed.js" strategy="afterInteractive" onReady={() => setReady(true)} />;
 }
 
 function TopBar() {
@@ -54,11 +82,45 @@ function TopBar() {
           })}
         </nav>
         <div className="flex shrink-0 items-center gap-3">
+          <LanguageSwitch />
           <ThemeSwitch />
           <SignOutButton />
         </div>
       </div>
     </header>
+  );
+}
+
+function LanguageSwitch() {
+  const { t } = useTranslation();
+  const { language, setLanguage } = useLanguagePreference();
+  const hydrated = useIsHydrated();
+  const activeLanguage = hydrated ? language : fallbackLanguage;
+
+  return (
+    <div
+      role="group"
+      aria-label={t("nav.language")}
+      className="inline-flex items-center rounded-control border border-border bg-background p-0.5 text-xs font-medium"
+    >
+      {supportedLanguages.map((code) => {
+        const active = activeLanguage === code;
+        return (
+          <button
+            key={code}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setLanguage(code)}
+            className={cx(
+              "cursor-pointer rounded px-2 py-0.5 uppercase transition",
+              active ? "bg-surface text-foreground shadow-xs" : "text-muted hover:text-foreground",
+            )}
+          >
+            {code}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

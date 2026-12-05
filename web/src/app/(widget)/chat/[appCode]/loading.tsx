@@ -2,7 +2,7 @@ import { Skeleton } from "@/shared/ui";
 
 export default function ChatWidgetLoading() {
   return (
-    <main aria-busy="true" className="flex h-dvh flex-col bg-surface">
+    <main aria-busy="true" className="flex h-full flex-col overflow-hidden bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <Skeleton className="h-5 w-28" />
         <Skeleton className="ml-auto h-8 w-20" />

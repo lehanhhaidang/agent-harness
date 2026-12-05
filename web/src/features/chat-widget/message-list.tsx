@@ -6,21 +6,23 @@ import { useTranslation } from "react-i18next";
 import { cx } from "@/shared/ui";
 
 import type { ChatMessage } from "./chat-reducer";
+import { ChatMarkdown } from "./chat-markdown";
 import { MessageSources } from "./message-sources";
 
 /** The conversation, newest at the bottom; new text is announced politely. */
 export function MessageList({ messages }: { messages: ChatMessage[] }) {
   const { t } = useTranslation();
-  const end = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const lastText = messages.at(-1)?.text;
 
-  // Keeps the newest text in view while it streams (scrolling is a DOM side effect).
+  // Scroll only the message container itself so the iframe document never shifts.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, lastText]);
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
+    <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
       {messages.length === 0 ? (
         <p className="pt-8 text-center text-sm text-muted">{t("widget.empty")}</p>
       ) : (
@@ -30,7 +32,6 @@ export function MessageList({ messages }: { messages: ChatMessage[] }) {
           ))}
         </ol>
       )}
-      <div ref={end} />
     </div>
   );
 }
@@ -45,11 +46,13 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       {message.text || waiting ? (
         <div
           className={cx(
-            "max-w-[85%] rounded-panel px-3 py-2 text-sm whitespace-pre-wrap",
-            mine ? "bg-primary text-primary-foreground" : "bg-background",
+            "max-w-[85%] rounded-panel px-3 py-2 text-sm",
+            mine
+              ? "bg-primary text-primary-foreground whitespace-pre-wrap break-words"
+              : "min-w-0 bg-background",
           )}
         >
-          {message.text || "…"}
+          {mine || !message.text ? message.text || "…" : <ChatMarkdown content={message.text} />}
         </div>
       ) : null}
       {message.sources && !waiting ? <MessageSources sources={message.sources} /> : null}
