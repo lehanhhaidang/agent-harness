@@ -1,14 +1,15 @@
 # Beso Harness
 
-A self-hosted chatbot harness that runs next to your own project as a set of Docker containers. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, prompts per role, knowledge bases with per-role access, and (as the roadmap progresses) tools with human approval and evaluation.
+A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, prompts per role, knowledge bases with per-role access, and (as the roadmap progresses) tools with human approval and evaluation.
 
-> **Status:** early and built for the author's own projects first. Phases P0 (running skeleton) and P1 (knowledge and permissions) are done; P2 (measurement) is next. See the [roadmap](design/roadmap.md).
+> **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge and permissions) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](design/roadmap.md).
 
 ## Why
 
 - **Verified end-user identity.** Your backend signs a short-lived ES256 JWT; the harness checks it against your JWKS and never trusts identity typed into the chat.
 - **Permission-aware retrieval.** Every search is filtered by the caller's roles inside the SQL query, so a user never receives a chunk they may not read, and the model never sees one either.
 - **Answers that cite their sources.** The widget shows which documents an answer drew on, with numbered excerpts and pages.
+- **Self-hosted now, a hosted service later.** Every row and every query already carries its workspace, so one install can become a multi-tenant service (P8) without rewriting the data model.
 - **Measured, not guessed** (P2). Evaluation, tracing, and cost are meant to be first-class features of the self-hosted product.
 
 ## What works today
@@ -125,6 +126,6 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 | P5 | Tools, agent, and human approval (MCP over HTTP) | |
 | P6 | Agents everywhere: a setup agent, scheduled agents, Telegram | |
 | P7 | Model operations: fallbacks, key rotation, caching statistics | |
-| P8 | Multi-tenant hosting | |
+| P8 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
 
 Details and "done when" criteria: [design/roadmap.md](design/roadmap.md).
