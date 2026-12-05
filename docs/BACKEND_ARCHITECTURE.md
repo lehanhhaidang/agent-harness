@@ -73,7 +73,7 @@ Application services receive this value first and derive every permission check 
 
 The harness is self-hosted, one install per project, but it is built tenant-ready: every owned row and every query carries `workspace_id`. A self-hosted install creates one default workspace at first start, and users never see the concept. Multi-tenant hosting later needs product work (workspace management, sign-up, quotas, stronger isolation), not a rewrite of tables and queries. Never add a code path that reads or writes owned data without a `workspace_id`. Below the transport layer, never read identity from request objects, context variables, or framework globals.
 
-Sharing one install among several workspaces is planned (P6). Until then, keep these rules so it needs no refactor:
+Sharing one install among several workspaces is planned (P8). Until then, keep these rules so it needs no refactor:
 
 - **Two tiers of limits.** The operator sets a ceiling in the environment; a workspace admin sets a value within it in the database. Services read limits through a port that answers for a workspace, never from settings directly.
 - **Operator settings stay operator settings.** Anything that protects the install (allowed internal hosts, ceilings, infrastructure URLs) is never editable from a workspace.

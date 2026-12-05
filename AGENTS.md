@@ -21,6 +21,11 @@ Read:
 - [SQLAlchemy](docs/BACKEND_SQLALCHEMY.md)
 - [Database schema](docs/BACKEND_DATABASE_SCHEMA.md)
 
+## Before each step
+
+- Read the phase plan in `design/phases/` and research how established platforms handle the topic.
+- Write the step's behavior spec in [design/specs/](design/specs/README.md) and get the owner's approval before coding.
+
 ## Branches and commits
 
 - Never commit straight to `main`. Work on a branch and open a pull request.
