@@ -35,7 +35,7 @@ export function ChatComposer({ busy, canStop, onAsk, onStop }: ComposerProps) {
   }
 
   return (
-    <form onSubmit={send} className="flex items-end gap-2 border-t border-border p-3">
+    <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-border p-3">
       <label htmlFor={id} className="sr-only">
         {t("widget.question")}
       </label>

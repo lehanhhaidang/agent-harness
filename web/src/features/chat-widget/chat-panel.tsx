@@ -19,8 +19,8 @@ export function ChatPanel({ auth, onClose }: PanelProps) {
   const { state, ask, stop, reset } = useChatStream(auth);
 
   return (
-    <div className="flex h-dvh flex-col bg-surface">
-      <header className="flex items-center gap-2 border-b border-border px-4 py-3">
+    <div className="flex h-full flex-col overflow-hidden bg-surface">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3">
         <h1 className="flex-1 text-base font-semibold">{t("widget.title")}</h1>
         <Button variant="secondary" className="h-8 px-3" disabled={state.busy} onClick={reset}>
           {t("widget.newChat")}

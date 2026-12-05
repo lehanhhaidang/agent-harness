@@ -43,7 +43,7 @@ function Connecting() {
     <main
       role="status"
       aria-label={t("widget.connecting")}
-      className="flex h-dvh flex-col bg-surface"
+      className="flex h-full flex-col overflow-hidden bg-surface"
     >
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <Skeleton className="h-5 w-28" />
@@ -71,7 +71,7 @@ function Notice({ code }: { code: string }) {
     ? t(key as "widget.unavailable.unknown")
     : t("widget.unavailable.unknown");
   return (
-    <main className="flex h-dvh items-center justify-center p-6">
+    <main className="flex h-full items-center justify-center overflow-hidden p-6">
       <p role="alert" className="text-center text-sm">
         {text}
       </p>
