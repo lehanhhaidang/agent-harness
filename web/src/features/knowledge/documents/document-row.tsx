@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { type DocumentResponse, type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { Button, ConfirmButton } from "@/shared/ui";
+import { Button, Checkbox, ConfirmButton } from "@/shared/ui";
 
 import { DocumentStatusBadge } from "../document-status-badge";
 import { useDeleteDocument, useReindexDocument, useSetDocumentEnabled } from "../knowledge-queries";
@@ -21,10 +21,10 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
 
   return (
     <tr className="border-t border-border align-top">
-      <td className="py-2 pr-2">
+      <td className="py-2 pr-3">
         <Link
           href={`/knowledge/${kb.id}/documents/${doc.id}`}
-          className="font-medium text-primary hover:underline"
+          className="font-medium break-words text-primary hover:underline"
         >
           {doc.name}
         </Link>
@@ -35,26 +35,24 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
         ))}
         {enable.isError ? <p className="text-xs text-danger">{errorText(enable.error)}</p> : null}
       </td>
-      <td className="py-2 pr-2">
+      <td className="py-2 pr-3">
         <DocumentStatusBadge status={doc.status} />
-        {doc.error ? <p className="mt-1 text-xs text-danger">{doc.error}</p> : null}
+        {doc.error ? <p className="mt-1 max-w-xs text-xs text-danger">{doc.error}</p> : null}
       </td>
-      <td className="py-2 pr-2 text-muted">
+      <td className="py-2 pr-3 text-muted tabular-nums whitespace-nowrap">
         {format.bytes(doc.size_bytes)}
         <br />
         {t("knowledge.documents.chunks", { count: doc.segment_count })}
       </td>
-      <td className="py-2 pr-2">
+      <td className="py-2 pr-3 whitespace-nowrap">
         <DocumentRolesDialog kb={kb} doc={doc} />
       </td>
-      <td className="py-2 pr-2">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
+      <td className="py-2 pr-3 whitespace-nowrap">
+        <Checkbox
           aria-label={t("knowledge.documents.enabledFor", { name: doc.name })}
           checked={doc.enabled}
           disabled={enable.isPending}
-          onChange={(event) => enable.mutate({ ...ids, body: { enabled: event.target.checked } })}
+          onCheckedChange={(checked) => enable.mutate({ ...ids, body: { enabled: checked } })}
         />
       </td>
       <td className="py-2">
@@ -74,7 +72,7 @@ function DocumentActions({ kbId, doc }: { kbId: string; doc: DocumentResponse })
   const failure = reindex.error ?? remove.error;
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-2">
+      <div className="flex gap-2 whitespace-nowrap">
         <Button
           variant="secondary"
           disabled={reindex.isPending}
@@ -92,7 +90,9 @@ function DocumentActions({ kbId, doc }: { kbId: string; doc: DocumentResponse })
           {t("common.delete")}
         </ConfirmButton>
       </div>
-      {failure ? <p className="text-xs text-danger">{errorText(failure)}</p> : null}
+      {failure ? (
+        <p className="max-w-xs text-right text-xs text-danger">{errorText(failure)}</p>
+      ) : null}
     </div>
   );
 }

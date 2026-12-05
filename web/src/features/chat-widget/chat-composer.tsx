@@ -53,11 +53,11 @@ export function ChatComposer({ busy, canStop, onAsk, onStop }: ComposerProps) {
         )}
       />
       {busy ? (
-        <Button variant="secondary" disabled={!canStop} onClick={onStop}>
+        <Button variant="secondary" className="min-w-20" disabled={!canStop} onClick={onStop}>
           {t("widget.stop")}
         </Button>
       ) : (
-        <Button type="submit" disabled={!query}>
+        <Button type="submit" className="min-w-20" disabled={!query}>
           {t("widget.send")}
         </Button>
       )}

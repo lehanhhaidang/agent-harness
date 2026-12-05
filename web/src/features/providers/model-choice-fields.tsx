@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { ModelChoiceBody } from "@/shared/api";
-import { Field, FieldControl, formOptionalText, SelectField } from "@/shared/ui";
+import { formOptionalText, PairedModelFields } from "@/shared/ui";
 
 import { useProviders } from "./provider-queries";
 
@@ -14,43 +14,35 @@ import { useProviders } from "./provider-queries";
 export function ModelChoiceFields({
   value,
   emptyLabel,
+  onCommit,
 }: {
   value: ModelChoiceBody;
   /** Text of the empty provider option, e.g. "Use the app's model". */
   emptyLabel: string;
+  onCommit?: (choice: ModelChoiceBody) => void;
 }) {
   const { t } = useTranslation();
   const providers = useProviders();
   const current = value.provider ?? "";
-  // One keyed list, so the current option keeps its DOM node (and the selection) when the list arrives.
   const options =
-    providers.data?.map((provider) => ({
-      value: provider.name,
-      label: provider.configured
-        ? provider.label
-        : t("model.notConfigured", { provider: provider.label }),
+    providers.data?.map((item) => ({
+      value: item.name,
+      label: item.configured ? item.label : t("model.notConfigured", { provider: item.label }),
     })) ?? (current ? [{ value: current, label: current }] : []);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {/* While the list loads, the current choice stays selectable so a save keeps it. */}
-      <SelectField
-        name="provider"
-        label={t("model.provider")}
-        description={t("model.providerHint")}
-        defaultValue={current}
-      >
-        <option value="">{emptyLabel}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectField>
-      <Field label={t("model.model")} description={t("model.modelHint")}>
-        <FieldControl name="model" defaultValue={value.model ?? ""} maxLength={200} />
-      </Field>
-    </div>
+    <PairedModelFields
+      provider={value.provider}
+      model={value.model}
+      loading={!providers.data && !providers.isError}
+      emptyLabel={emptyLabel}
+      options={options}
+      providerLabel={t("model.provider")}
+      providerDescription={t("model.providerHint")}
+      modelLabel={t("model.model")}
+      modelDescription={t("model.modelHint")}
+      onCommit={onCommit}
+    />
   );
 }
 

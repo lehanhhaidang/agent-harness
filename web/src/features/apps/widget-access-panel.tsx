@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 
 import { type AppResponse, useApiErrorText } from "@/shared/api";
-import { ConfirmButton, FormError, Panel } from "@/shared/ui";
+import { FormError, Panel, TypeToConfirmButton } from "@/shared/ui";
 
 import { useRotateSiteKey } from "./app-queries";
 
@@ -18,16 +18,17 @@ export function WidgetAccessPanel({ app }: { app: AppResponse }) {
       title={t("apps.widgetAccess")}
       description={t("apps.widgetAccessHint")}
       actions={
-        <ConfirmButton
+        <TypeToConfirmButton
+          label={t("apps.rotate")}
           title={t("apps.rotateTitle")}
           description={t("apps.rotateDescription")}
+          expectedText={app.name}
+          promptLabel={t("common.confirmType", { name: app.name })}
           confirmLabel={t("apps.rotate")}
           cancelLabel={t("common.cancel")}
           disabled={rotate.isPending}
           onConfirm={() => rotate.mutate({ path: { app_id: app.id } })}
-        >
-          {t("apps.rotate")}
-        </ConfirmButton>
+        />
       }
     >
       <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_1fr]">

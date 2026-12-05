@@ -5,7 +5,15 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
-import { Button, Field, FieldControl, FormError, formText } from "@/shared/ui";
+import {
+  Button,
+  Field,
+  FieldControl,
+  FieldSkeleton,
+  FormError,
+  formText,
+  Skeleton,
+} from "@/shared/ui";
 
 import { AuthCard } from "./auth-card";
 import { useSetupStatus, useSignIn } from "./session-queries";
@@ -30,18 +38,31 @@ export function SignInPage() {
 
   return (
     <AuthCard title={t("signIn.title")} description={t("signIn.description")}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label={t("fields.email")}>
-          <FieldControl name="email" type="email" autoComplete="email" required />
-        </Field>
-        <Field label={t("fields.password")}>
-          <FieldControl name="password" type="password" autoComplete="current-password" required />
-        </Field>
-        <FormError>{signIn.isError ? errorText(signIn.error) : null}</FormError>
-        <Button type="submit" disabled={signIn.isPending}>
-          {t("signIn.submit")}
-        </Button>
-      </form>
+      {!setup.data && !setup.isError ? (
+        <div role="status" aria-label={t("common.loading")} className="flex flex-col gap-4">
+          <FieldSkeleton label={t("fields.email")} />
+          <FieldSkeleton label={t("fields.password")} />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field label={t("fields.email")}>
+            <FieldControl name="email" type="email" autoComplete="email" required />
+          </Field>
+          <Field label={t("fields.password")}>
+            <FieldControl
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </Field>
+          <FormError>{signIn.isError ? errorText(signIn.error) : null}</FormError>
+          <Button type="submit" disabled={signIn.isPending}>
+            {t("signIn.submit")}
+          </Button>
+        </form>
+      )}
     </AuthCard>
   );
 }

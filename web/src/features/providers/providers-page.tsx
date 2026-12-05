@@ -4,7 +4,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type ProviderResponse, useApiErrorText } from "@/shared/api";
-import { Button, ConfirmButton, FormError, PageHeader, Panel } from "@/shared/ui";
+import {
+  Button,
+  ConfirmButton,
+  FormError,
+  PageHeader,
+  Panel,
+  PanelSkeleton,
+  SkeletonLines,
+} from "@/shared/ui";
 
 import { CredentialsForm } from "./credentials-form";
 import { useCredentials, useDeleteCredentials, useProviders } from "./provider-queries";
@@ -18,6 +26,13 @@ export function ProvidersPage() {
     <>
       <PageHeader title={t("providers.title")} description={t("providers.description")} />
       <FormError>{providers.isError ? errorText(providers.error) : null}</FormError>
+      {!providers.data && !providers.isError ? (
+        <div role="status" aria-label={t("common.loading")} className="flex flex-col gap-6">
+          <PanelSkeleton lines={2} />
+          <PanelSkeleton lines={2} />
+          <PanelSkeleton lines={2} />
+        </div>
+      ) : null}
       {providers.data?.map((provider) => (
         <ProviderPanel key={provider.name} provider={provider} />
       ))}
@@ -41,11 +56,9 @@ function ProviderPanel({ provider }: { provider: ProviderResponse }) {
           <span className="text-sm text-muted">
             {provider.configured ? t("providers.configured") : t("providers.notConfigured")}
           </span>
-          {editing ? null : (
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              {provider.configured ? t("common.edit") : t("providers.configure")}
-            </Button>
-          )}
+          <Button variant="secondary" disabled={editing} onClick={() => setEditing(true)}>
+            {provider.configured ? t("common.edit") : t("providers.configure")}
+          </Button>
           {provider.configured ? (
             <DeleteCredentialsButton provider={provider} onDelete={() => setEditing(false)} />
           ) : null}
@@ -53,6 +66,9 @@ function ProviderPanel({ provider }: { provider: ProviderResponse }) {
       }
     >
       <FormError>{credentials.isError ? errorText(credentials.error) : null}</FormError>
+      {editing && !ready && !credentials.isError ? (
+        <SkeletonLines rows={2} label={t("common.loading")} />
+      ) : null}
       {editing && ready ? (
         <CredentialsForm
           provider={provider}

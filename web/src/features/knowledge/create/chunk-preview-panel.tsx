@@ -9,7 +9,7 @@ import {
   type ReaderKind,
   useApiErrorText,
 } from "@/shared/api";
-import { Button, FormError, Panel, SelectField } from "@/shared/ui";
+import { Button, FormError, Panel, SelectField, SkeletonLines } from "@/shared/ui";
 
 import { type ChunkMode, readChunking } from "../knowledge-settings-fields";
 import { usePreviewChunks } from "../knowledge-queries";
@@ -50,7 +50,7 @@ export function ChunkPreviewPanel({
       title={t("knowledge.wizard.previewTitle")}
       description={t("knowledge.wizard.previewHint")}
       actions={
-        <Button variant="secondary" onClick={run} disabled={preview.isPending}>
+        <Button variant="secondary" className="min-w-24" onClick={run} disabled={preview.isPending}>
           {preview.isPending ? t("common.loading") : t("knowledge.wizard.preview")}
         </Button>
       }
@@ -58,16 +58,12 @@ export function ChunkPreviewPanel({
       <SelectField
         label={t("knowledge.wizard.previewFile")}
         value={fileId}
-        onChange={(e) => setFileId(e.target.value)}
-      >
-        {files.map((file) => (
-          <option key={file.id} value={file.id}>
-            {file.name}
-          </option>
-        ))}
-      </SelectField>
+        onValueChange={setFileId}
+        options={files.map((file) => ({ value: file.id, label: file.name }))}
+      />
       <FormError>{preview.isError ? errorText(preview.error) : null}</FormError>
-      {preview.data ? <PreviewResult preview={preview.data} /> : null}
+      {preview.isPending ? <SkeletonLines rows={4} label={t("common.loading")} /> : null}
+      {!preview.isPending && preview.data ? <PreviewResult preview={preview.data} /> : null}
     </Panel>
   );
 }

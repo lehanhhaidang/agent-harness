@@ -49,38 +49,6 @@ export function TextareaField({ label, description, className, ...props }: Texta
   );
 }
 
-export type SelectFieldProps = LabelledProps & Omit<ComponentProps<"select">, "className">;
-
-/** A labelled native `select`; pass `option` elements as children. */
-export function SelectField({ label, description, className, ...props }: SelectFieldProps) {
-  const id = useId();
-  return (
-    <Labelled id={id} label={label} description={description} className={className}>
-      <select
-        id={id}
-        aria-describedby={description ? `${id}-description` : undefined}
-        className={inputClassName}
-        {...props}
-      />
-    </Labelled>
-  );
-}
-
-export type CheckboxFieldProps = Omit<ComponentProps<"input">, "className" | "type"> & {
-  label: ReactNode;
-  className?: string;
-};
-
-/** A native checkbox with its label beside it. */
-export function CheckboxField({ label, className, ...props }: CheckboxFieldProps) {
-  return (
-    <label className={cx("flex items-center gap-2 text-sm", className)}>
-      <input type="checkbox" className="size-4 accent-primary" {...props} />
-      {label}
-    </label>
-  );
-}
-
 /** A form-level error, announced to screen readers when it appears. */
 export function FormError({ children }: { children: ReactNode }) {
   if (!children) return null;

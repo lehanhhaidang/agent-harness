@@ -1,28 +1,41 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type KnowledgeBaseBody, type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
 import {
-  Button,
-  ConfirmButton,
-  Field,
-  FieldControl,
+  type EmbeddingBody,
+  type KnowledgeBaseBody,
+  type KnowledgeBaseResponse,
+  type ReaderKind,
+  type RetrievalMethod,
+  useApiErrorText,
+} from "@/shared/api";
+import {
   FormError,
-  formText,
   Panel,
-  SelectField,
-  useToast,
+  PanelSkeleton,
+  type SaveIndicatorState,
+  TypeToConfirmButton,
+  TypeToConfirmDialog,
+  useSaveIndicator,
 } from "@/shared/ui";
 
+import { ExternalSourceFields } from "./external-source-fields";
+import { InlineIndexingBanner } from "./inline-indexing-banner";
 import {
   useDeleteKnowledgeBase,
-  useExternalApis,
   useKnowledgeBase,
   useUpdateKnowledgeBase,
 } from "./knowledge-queries";
+import {
+  formatEmbeddingChoice,
+  readExternalSettings,
+  sameChunking,
+  sameEmbedding,
+  sameKnowledgeBody,
+} from "./knowledge-settings-compare";
 import {
   type ChunkMode,
   ChunkingFields,
@@ -33,14 +46,29 @@ import {
 import { RoleAccessPanel } from "./role-access-panel";
 import { EmbeddingFields, ReaderFields } from "./source-fields";
 
-/** A knowledge base's settings, who may read it, and deleting it. */
+type Section = "general" | "chunking" | "embedding" | "retrieval" | "external";
+
+type PendingReindex = {
+  section: "chunking" | "embedding";
+  body: KnowledgeBaseBody;
+  summary: string;
+};
+
+/** A knowledge base's settings, who may read it, live re-indexing status, and deleting it. */
 export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const kb = useKnowledgeBase(kbId);
 
   if (kb.isError) return <FormError>{errorText(kb.error)}</FormError>;
-  if (!kb.data) return <p className="text-sm text-muted">{t("common.loading")}</p>;
+  if (!kb.data) {
+    return (
+      <div role="status" aria-label={t("common.loading")} className="flex flex-col gap-6">
+        <PanelSkeleton lines={3} />
+        <PanelSkeleton lines={4} />
+      </div>
+    );
+  }
   return (
     <>
       <SettingsForm kb={kb.data} />
@@ -50,124 +78,287 @@ export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
   );
 }
 
-function readExternalSettings(form: FormData, kb: KnowledgeBaseResponse): KnowledgeBaseBody {
-  const threshold = formText(form, "score_threshold").trim();
-  return {
-    name: formText(form, "name").trim(),
-    description: formText(form, "description").trim(),
-    external: {
-      api_id: formText(form, "api_id"),
-      knowledge_id: formText(form, "knowledge_id").trim(),
-    },
-    retrieval: {
-      ...kb.retrieval,
-      top_k: Number(formText(form, "top_k")),
-      score_threshold: threshold ? Number(threshold) : null,
-    },
-  };
-}
-
 function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const toast = useToast();
   const update = useUpdateKnowledgeBase();
+  const indicator = useSaveIndicator();
+  const [activeSection, setActiveSection] = useState<Section>("general");
+  const [pendingReindex, setPendingReindex] = useState<PendingReindex | null>(null);
+  const [trackingSection, setTrackingSection] = useState<"chunking" | "embedding" | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const mode: ChunkMode = kb.chunking?.mode ?? "general";
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = kb.external ? readExternalSettings(form, kb) : readKnowledgeSettings(form, mode);
+  function readCurrent(patch?: Partial<KnowledgeBaseBody>): KnowledgeBaseBody | null {
+    const formEl = formRef.current;
+    if (!formEl) return null;
+    if (!formEl.checkValidity()) {
+      formEl.reportValidity();
+      return null;
+    }
+    const base = kb.external
+      ? readExternalSettings(new FormData(formEl), kb)
+      : readKnowledgeSettings(new FormData(formEl), mode);
+    return patch ? { ...base, ...patch } : base;
+  }
+
+  function saveNow(
+    section: Section,
+    body: KnowledgeBaseBody,
+    reindexSection?: "chunking" | "embedding",
+  ) {
+    if ((body.embedding?.provider ?? null) !== null && !(body.embedding?.model ?? "").trim()) {
+      return;
+    }
+    if (sameKnowledgeBody(body, kb)) return;
+    setActiveSection(section);
+    if (!reindexSection) indicator.markSaving();
     update.mutate(
       { path: { kb_id: kb.id }, body },
-      { onSuccess: () => toast.add({ title: t("knowledge.saved") }) },
+      {
+        onSuccess: () => {
+          if (reindexSection) {
+            indicator.markIdle();
+            setPendingReindex(null);
+            setTrackingSection(reindexSection);
+          } else {
+            indicator.markSaved();
+          }
+        },
+        onError: indicator.markIdle,
+      },
     );
   }
 
+  function commitReindexable(
+    section: "chunking" | "embedding",
+    patch?: Partial<KnowledgeBaseBody>,
+  ) {
+    const body = readCurrent(patch);
+    if (!body) return;
+    const changed =
+      section === "embedding"
+        ? !sameEmbedding(body.embedding, kb.embedding)
+        : !sameChunking(body.chunking, kb.chunking);
+    if (!changed) return;
+    if (kb.document_count === 0) {
+      saveNow(section, body);
+      return;
+    }
+    const noneLabel = t("knowledge.noEmbedding");
+    update.reset();
+    setPendingReindex({
+      section,
+      body,
+      summary:
+        section === "embedding"
+          ? t("knowledge.reindexConfirm.embeddingSummary", {
+              from: formatEmbeddingChoice(kb.embedding, noneLabel),
+              to: formatEmbeddingChoice(body.embedding, noneLabel),
+            })
+          : t("knowledge.reindexConfirm.chunkingSummary"),
+    });
+  }
+
+  const stateFor = (section: Section): SaveIndicatorState =>
+    activeSection === section ? indicator.status : "idle";
+
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
-      <Panel title={t("knowledge.general")}>
-        <NameFields name={kb.name} description={kb.description} />
-      </Panel>
-      {kb.external ? (
-        <ExternalSourceFields kb={kb} />
-      ) : (
-        <>
-          <Panel title={t("knowledge.chunking")} description={t("knowledge.reindexHint")}>
-            <ChunkingFields mode={mode} value={kb.chunking} />
-            <ReaderFields reader={kb.reader} fallback={kb.reader_fallback} />
-          </Panel>
-          <Panel title={t("knowledge.embedding")} description={t("knowledge.reindexHint")}>
-            <EmbeddingFields provider={kb.embedding?.provider} model={kb.embedding?.model} />
-          </Panel>
-          <Panel title={t("knowledge.retrieval")} description={t("knowledge.retrievalHint")}>
-            <RetrievalFields value={kb.retrieval} />
-          </Panel>
-        </>
-      )}
-      <FormError>{update.isError ? errorText(update.error) : null}</FormError>
-      <div className="flex justify-end">
-        <Button type="submit" disabled={update.isPending}>
-          {t("common.save")}
-        </Button>
-      </div>
-    </form>
+    <>
+      <form
+        key={resetKey}
+        ref={formRef}
+        onSubmit={(event: FormEvent<HTMLFormElement>) => event.preventDefault()}
+        className="flex flex-col gap-6"
+      >
+        <Panel
+          title={t("knowledge.general")}
+          saveState={stateFor("general")}
+          savingLabel={t("common.saving")}
+          savedLabel={t("common.saved")}
+        >
+          <NameFields
+            name={kb.name}
+            description={kb.description}
+            onBlurField={() => {
+              const body = readCurrent();
+              if (body) saveNow("general", body);
+            }}
+          />
+        </Panel>
+        {kb.external ? (
+          <ExternalSourceFields
+            kb={kb}
+            saveState={stateFor("external")}
+            savingLabel={t("common.saving")}
+            savedLabel={t("common.saved")}
+            onCommit={(apiIdOverride) => {
+              const body = readCurrent();
+              if (!body) return;
+              if (apiIdOverride && body.external) body.external.api_id = apiIdOverride;
+              saveNow("external", body);
+            }}
+          />
+        ) : (
+          <InternalSourcePanels
+            kb={kb}
+            mode={mode}
+            stateFor={stateFor}
+            trackingSection={trackingSection}
+            onDismissTracking={() => setTrackingSection(null)}
+            onChunkingBlur={() => commitReindexable("chunking")}
+            onReaderChange={(next) => {
+              const body = readCurrent(next);
+              if (body) saveNow("chunking", body);
+            }}
+            onEmbeddingCommit={(embedding) => commitReindexable("embedding", { embedding })}
+            onRetrievalCommit={(methodOverride) => {
+              const body = readCurrent();
+              if (!body) return;
+              if (methodOverride && body.retrieval) body.retrieval.method = methodOverride;
+              saveNow("retrieval", body);
+            }}
+          />
+        )}
+        {!pendingReindex ? (
+          <FormError>{update.isError ? errorText(update.error) : null}</FormError>
+        ) : null}
+      </form>
+      <ReindexConfirmModal
+        kb={kb}
+        pending={pendingReindex}
+        saving={update.isPending}
+        error={update.isError ? errorText(update.error) : null}
+        onClose={() => setPendingReindex(null)}
+        onConfirm={() => {
+          if (pendingReindex) {
+            saveNow(pendingReindex.section, pendingReindex.body, pendingReindex.section);
+          }
+        }}
+        onCancel={() => {
+          update.reset();
+          setResetKey((current) => current + 1);
+        }}
+      />
+    </>
   );
 }
 
-function ExternalSourceFields({ kb }: { kb: KnowledgeBaseResponse }) {
+function ReindexConfirmModal({
+  kb,
+  pending,
+  saving,
+  error,
+  onClose,
+  onConfirm,
+  onCancel,
+}: {
+  kb: KnowledgeBaseResponse;
+  pending: PendingReindex | null;
+  saving: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation();
-  const apis = useExternalApis();
-  const current = kb.external?.api_id ?? "";
-  const options = apis.data ?? [{ id: current, name: current }];
   return (
-    <Panel title={t("knowledge.external.source")}>
-      <SelectField
-        name="api_id"
-        label={t("knowledge.external.connection")}
-        defaultValue={current}
-        required
+    <TypeToConfirmDialog
+      open={pending !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("knowledge.reindexConfirm.title", { count: kb.document_count })}
+      description={t("knowledge.reindexConfirm.description")}
+      expectedText={kb.name}
+      promptLabel={t("common.confirmType", { name: kb.name })}
+      confirmLabel={t("knowledge.reindexConfirm.confirm")}
+      cancelLabel={t("common.cancel")}
+      variant="primary"
+      pending={saving}
+      error={error}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    >
+      {pending ? (
+        <p className="rounded-control border border-border bg-background px-3 py-2 font-mono text-xs">
+          {pending.summary}
+        </p>
+      ) : null}
+    </TypeToConfirmDialog>
+  );
+}
+
+function InternalSourcePanels({
+  kb,
+  mode,
+  stateFor,
+  trackingSection,
+  onDismissTracking,
+  onChunkingBlur,
+  onReaderChange,
+  onEmbeddingCommit,
+  onRetrievalCommit,
+}: {
+  kb: KnowledgeBaseResponse;
+  mode: ChunkMode;
+  stateFor: (section: Section) => SaveIndicatorState;
+  trackingSection: "chunking" | "embedding" | null;
+  onDismissTracking: () => void;
+  onChunkingBlur: () => void;
+  onReaderChange: (next: { reader: ReaderKind; reader_fallback: boolean }) => void;
+  onEmbeddingCommit: (embedding: Required<EmbeddingBody>) => void;
+  onRetrievalCommit: (methodOverride?: RetrievalMethod) => void;
+}) {
+  const { t } = useTranslation();
+  const savingLabel = t("common.saving");
+  const savedLabel = t("common.saved");
+  return (
+    <>
+      <Panel
+        title={t("knowledge.chunking")}
+        description={t("knowledge.reindexHint")}
+        saveState={stateFor("chunking")}
+        savingLabel={savingLabel}
+        savedLabel={savedLabel}
       >
-        {options.map((api) => (
-          <option key={api.id} value={api.id}>
-            {api.name}
-          </option>
-        ))}
-      </SelectField>
-      <Field label={t("knowledge.external.knowledgeId")}>
-        <FieldControl
-          name="knowledge_id"
-          required
-          maxLength={512}
-          defaultValue={kb.external?.knowledge_id}
+        <ChunkingFields mode={mode} value={kb.chunking} onBlurGroup={onChunkingBlur} />
+        <ReaderFields reader={kb.reader} fallback={kb.reader_fallback} onChange={onReaderChange} />
+        {trackingSection === "chunking" ? (
+          <InlineIndexingBanner kbId={kb.id} active onDismiss={onDismissTracking} />
+        ) : null}
+      </Panel>
+      <Panel
+        title={t("knowledge.embedding")}
+        description={t("knowledge.reindexHint")}
+        saveState={stateFor("embedding")}
+        savingLabel={savingLabel}
+        savedLabel={savedLabel}
+      >
+        <EmbeddingFields
+          provider={kb.embedding?.provider}
+          model={kb.embedding?.model}
+          onCommit={onEmbeddingCommit}
         />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("knowledge.topK")}>
-          <FieldControl
-            name="top_k"
-            type="number"
-            required
-            min={1}
-            max={20}
-            defaultValue={kb.retrieval?.top_k ?? 4}
+        {trackingSection !== "chunking" ? (
+          <InlineIndexingBanner
+            kbId={kb.id}
+            active={trackingSection === "embedding"}
+            onDismiss={onDismissTracking}
           />
-        </Field>
-        <Field
-          label={t("knowledge.scoreThreshold")}
-          description={t("knowledge.scoreThresholdHint")}
-        >
-          <FieldControl
-            name="score_threshold"
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            defaultValue={kb.retrieval?.score_threshold ?? undefined}
-          />
-        </Field>
-      </div>
-    </Panel>
+        ) : null}
+      </Panel>
+      <Panel
+        title={t("knowledge.retrieval")}
+        description={t("knowledge.retrievalHint")}
+        saveState={stateFor("retrieval")}
+        savingLabel={savingLabel}
+        savedLabel={savedLabel}
+      >
+        <RetrievalFields value={kb.retrieval} onCommit={onRetrievalCommit} />
+      </Panel>
+    </>
   );
 }
 
@@ -176,24 +367,30 @@ function DeletePanel({ kb }: { kb: KnowledgeBaseResponse }) {
   const errorText = useApiErrorText();
   const router = useRouter();
   const remove = useDeleteKnowledgeBase();
+  const description = kb.document_count
+    ? `${t("knowledge.deleteCountHint", { count: kb.document_count })} ${t("knowledge.deleteHint")}`
+    : t("knowledge.deleteHint");
+
   return (
     <Panel title={t("knowledge.deleteTitle")} description={t("knowledge.deleteHint")}>
       <FormError>{remove.isError ? errorText(remove.error) : null}</FormError>
       <div>
-        <ConfirmButton
+        <TypeToConfirmButton
+          label={t("common.delete")}
           title={t("knowledge.deleteConfirm", { name: kb.name })}
-          description={t("knowledge.deleteHint")}
+          description={description}
+          expectedText={kb.name}
+          promptLabel={t("common.confirmType", { name: kb.name })}
           confirmLabel={t("common.delete")}
           cancelLabel={t("common.cancel")}
+          disabled={remove.isPending}
           onConfirm={() =>
             remove.mutate(
               { path: { kb_id: kb.id } },
               { onSuccess: () => router.push("/knowledge") },
             )
           }
-        >
-          {t("common.delete")}
-        </ConfirmButton>
+        />
       </div>
     </Panel>
   );

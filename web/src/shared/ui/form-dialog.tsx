@@ -44,6 +44,9 @@ export function FormDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The dialog is portaled, but React events still bubble through the component tree:
+    // without this, a FormDialog placed inside another form would also submit that form.
+    event.stopPropagation();
     onSubmit(new FormData(event.currentTarget), () => setOpen(false));
   }
 

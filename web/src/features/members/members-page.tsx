@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useCurrentAdmin } from "@/features/session";
 import { type MemberResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { ConfirmButton, FormError, PageHeader, Panel } from "@/shared/ui";
+import { ConfirmButton, FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
 
 import { AddAdminDialog } from "./add-admin-dialog";
 import { useMembers, useRemoveAdmin } from "./members-queries";
@@ -28,24 +28,31 @@ export function MembersPage() {
       />
       <Panel title={t("members.listTitle")}>
         <FormError>{members.isError ? errorText(members.error) : null}</FormError>
-        <table className="w-full text-left text-sm">
-          <thead className="text-muted">
-            <tr>
-              <th className="py-2 font-medium">{t("fields.name")}</th>
-              <th className="py-2 font-medium">{t("fields.email")}</th>
-              <th className="py-2 font-medium">{t("members.role")}</th>
-              <th className="py-2 font-medium">{t("members.joined")}</th>
-              <th className="py-2">
-                <span className="sr-only">{t("common.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.data?.map((member) => (
-              <MemberRow key={member.account_id} member={member} canRemove={isOwner} />
-            ))}
-          </tbody>
-        </table>
+        {!members.data && !members.isError ? (
+          <TableSkeleton rows={2} columns={5} label={t("common.loading")} />
+        ) : null}
+        {members.data ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-muted">
+                <tr>
+                  <th className="py-2 pr-3 font-medium">{t("fields.name")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("fields.email")}</th>
+                  <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("members.role")}</th>
+                  <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("members.joined")}</th>
+                  <th className="w-28 py-2 text-right whitespace-nowrap">
+                    <span className="sr-only">{t("common.actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.data.map((member) => (
+                  <MemberRow key={member.account_id} member={member} canRemove={isOwner} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </Panel>
     </>
   );
@@ -60,11 +67,15 @@ function MemberRow({ member, canRemove }: { member: MemberResponse; canRemove: b
 
   return (
     <tr className="border-t border-border">
-      <td className="py-2">{member.name}</td>
-      <td className="py-2">{member.email}</td>
-      <td className="py-2">{isOwnerRow ? t("members.owner") : t("members.admin")}</td>
-      <td className="py-2">{format.dateTime(member.joined_at)}</td>
-      <td className="py-2 text-right">
+      <td className="py-2 pr-3">{member.name}</td>
+      <td className="py-2 pr-3">{member.email}</td>
+      <td className="py-2 pr-3 whitespace-nowrap">
+        {isOwnerRow ? t("members.owner") : t("members.admin")}
+      </td>
+      <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
+        {format.dateTime(member.joined_at)}
+      </td>
+      <td className="py-2 text-right whitespace-nowrap">
         {canRemove && !isOwnerRow ? (
           <ConfirmButton
             title={t("members.removeTitle", { name: member.name })}

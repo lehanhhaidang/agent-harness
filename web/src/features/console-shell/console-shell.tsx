@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SessionGuard, SignOutButton } from "@/features/session";
-import { cx } from "@/shared/ui";
+import { useIsHydrated, useThemePreference } from "@/shared/theme";
+import { cx, Switch } from "@/shared/ui";
 
 const NAV_ITEMS = [
   { href: "/apps", label: "nav.apps" },
@@ -43,8 +44,8 @@ function TopBar() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cx(
-                  "rounded-control px-3 py-1.5 text-sm",
-                  active ? "bg-background font-medium" : "text-muted hover:text-foreground",
+                  "rounded-control px-3 py-1.5 text-sm font-medium",
+                  active ? "bg-background text-foreground" : "text-muted hover:text-foreground",
                 )}
               >
                 {t(item.label)}
@@ -52,8 +53,43 @@ function TopBar() {
             );
           })}
         </nav>
-        <SignOutButton />
+        <div className="flex shrink-0 items-center gap-3">
+          <ThemeSwitch />
+          <SignOutButton />
+        </div>
       </div>
     </header>
+  );
+}
+
+function ThemeSwitch() {
+  const { t } = useTranslation();
+  const { resolvedTheme, setPreference } = useThemePreference();
+  const hydrated = useIsHydrated();
+  const isDark = hydrated ? resolvedTheme === "dark" : true;
+
+  return (
+    <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted select-none hover:text-foreground">
+      <MoonIcon />
+      <Switch
+        aria-label={t("theme.darkMode")}
+        checked={isDark}
+        onCheckedChange={(checked) => setPreference(checked ? "dark" : "light")}
+      />
+    </label>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

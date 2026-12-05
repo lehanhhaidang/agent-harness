@@ -8,7 +8,10 @@
     "loading": "Đang tải…",
     "remove": "Gỡ",
     "retry": "Thử lại",
-    "save": "Lưu"
+    "save": "Lưu",
+    "saved": "Đã lưu",
+    "saving": "Đang lưu…",
+    "confirmType": "Nhập \"{{name}}\" để xác nhận"
   },
   "fields": {
     "email": "Email",
@@ -62,11 +65,15 @@
   },
   "nav": {
     "label": "Chính",
+    "breadcrumb": "Đường dẫn",
     "apps": "Ứng dụng",
     "knowledge": "Kiến thức",
     "providers": "Nhà cung cấp model",
     "members": "Thành viên",
     "signOut": "Đăng xuất"
+  },
+  "theme": {
+    "darkMode": "Chế độ tối"
   },
   "setup": {
     "title": "Cài đặt Beso Harness",
@@ -137,7 +144,7 @@
     "create": "Tạo ứng dụng",
     "createTitle": "Tạo ứng dụng",
     "createDescription": "Đặt tên; phần còn lại cấu hình ở trang của ứng dụng.",
-    "back": "← Tất cả ứng dụng",
+    "back": "Tất cả ứng dụng",
     "saved": "Đã lưu cài đặt ứng dụng.",
     "general": "Chung",
     "allowedOrigins": "Origin được phép",
@@ -177,7 +184,7 @@
     "add": "Thêm vai trò",
     "deleteTitle": "Xóa vai trò {{name}}?",
     "deleteDescription": "Prompt và lịch sử của vai trò cũng bị xóa.",
-    "back": "← Quay lại ứng dụng",
+    "back": "Quay lại ứng dụng",
     "roleTitle": "Vai trò: {{name}}"
   },
   "prompt": {
@@ -185,6 +192,7 @@
     "description": "Người dùng cuối chỉ nhận phiên bản đã xuất bản.",
     "draft": "Bản nháp",
     "saved": "Đã lưu mọi thay đổi.",
+    "savingDraft": "Đang lưu nháp…",
     "unsaved": "Có thay đổi chưa lưu.",
     "saveDraft": "Lưu nháp",
     "draftSaved": "Đã lưu bản nháp.",
@@ -261,6 +269,10 @@
     "pageDescription": "Tài liệu chatbot dùng để trả lời, và ai được đọc chúng.",
     "create": "Tạo knowledge base",
     "createHint": "Tải file lên, chọn cách cắt và tìm kiếm, rồi lập chỉ mục.",
+    "quickCreate": {
+      "title": "Tạo knowledge base",
+      "hint": "Đặt tên trước; tải tài liệu lên và chỉnh cài đặt ở trang của nó sau."
+    },
     "descriptionField": "Mô tả",
     "documentCount_one": "{{count}} tài liệu",
     "documentCount_other": "{{count}} tài liệu",
@@ -320,7 +332,27 @@
     "noRoleOptions": "Chưa app nào có role. Hãy thêm role cho app trước.",
     "deleteTitle": "Xoá knowledge base",
     "deleteHint": "Tài liệu, các đoạn và chỉ mục tìm kiếm bị xoá. Không thể hoàn tác.",
+    "deleteCountHint_one": "{{count}} tài liệu cùng toàn bộ các đoạn và chỉ mục tìm kiếm sẽ bị xoá vĩnh viễn.",
+    "deleteCountHint_other": "{{count}} tài liệu cùng toàn bộ các đoạn và chỉ mục tìm kiếm sẽ bị xoá vĩnh viễn.",
     "deleteConfirm": "Xoá {{name}}?",
+    "reindexConfirm": {
+      "title_one": "Lập chỉ mục lại {{count}} tài liệu?",
+      "title_other": "Lập chỉ mục lại {{count}} tài liệu?",
+      "description": "Đổi cài đặt embedding hoặc cắt đoạn sẽ đưa toàn bộ tài liệu trong knowledge base này vào hàng đợi lập chỉ mục lại. Vector cũ sẽ được thay thế và có thể phát sinh token embedding mới.",
+      "confirm": "Xác nhận & lập chỉ mục lại",
+      "embeddingSummary": "Embedding: {{from}} → {{to}}",
+      "chunkingSummary": "Đã thay đổi cài đặt cắt đoạn"
+    },
+    "indexingBanner": {
+      "running": "Đang lập chỉ mục tài liệu (xong {{done}}/{{total}})",
+      "finished": "Đã lập chỉ mục xong cả {{total}} tài liệu.",
+      "finishedWithErrors_one": "Lập chỉ mục xong, có {{count}} tài liệu bị lỗi.",
+      "finishedWithErrors_other": "Lập chỉ mục xong, có {{count}} tài liệu bị lỗi.",
+      "hideBackground": "Ẩn (chạy nền)",
+      "showProgress": "Xem tiến độ",
+      "dismiss": "Đóng",
+      "viewDocuments": "Mở danh sách tài liệu"
+    },
     "page": "trang {{page}}",
     "status": {
       "queued": "Đang chờ",
