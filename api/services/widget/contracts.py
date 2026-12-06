@@ -57,6 +57,8 @@ class EmbedSettings:
     allowed_origins: tuple[str, ...]
     anonymous_enabled: bool
     host_sign_in: bool
+    allow_same_origin: bool = False
+    console_sign_in: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +111,10 @@ class HostAuthNotConfiguredError(WidgetError):
 class PublicAppDirectory(Protocol):
     def find_by_code(self, app_code: str) -> PublicApp | None:
         """Return the enabled `widget` deployment with `code == app_code`, or None."""
+        ...
+
+    def find_embed_by_code(self, app_code: str) -> EmbedSettings | None:
+        """Return public framing and sign-in flags for an enabled `widget` or `console` deployment, or None."""
         ...
 
 

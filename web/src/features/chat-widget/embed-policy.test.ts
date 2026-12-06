@@ -18,4 +18,11 @@ describe("widgetContentSecurityPolicy", () => {
       "frame-ancestors 'none'",
     );
   });
+
+  it("allows same-origin framing when enabled for console deployments", () => {
+    expect(widgetContentSecurityPolicy([], true)).toBe("frame-ancestors 'self'");
+    expect(widgetContentSecurityPolicy(["https://shop.example"], true)).toBe(
+      "frame-ancestors 'self' https://shop.example",
+    );
+  });
 });

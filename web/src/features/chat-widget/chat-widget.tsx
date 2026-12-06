@@ -15,12 +15,16 @@ import { useEmbedSettings, useWidgetSession } from "./use-widget-session";
  */
 export function ChatWidget({ appCode }: { appCode: string }) {
   const settings = useEmbedSettings(appCode);
-  const bridge = useHostBridge(settings.data?.allowed_origins);
+  const bridge = useHostBridge(
+    settings.data?.allowed_origins,
+    settings.data?.allow_same_origin ?? false,
+  );
   const session = useWidgetSession({
     appCode,
     host: bridge.host ?? undefined,
     settings: settings.data,
     requestHostToken: bridge.requestHostToken,
+    requestConsoleSession: bridge.requestConsoleSession,
   });
 
   if (settings.isError) return <Notice code={apiErrorCode(settings.error) ?? "unknown"} />;

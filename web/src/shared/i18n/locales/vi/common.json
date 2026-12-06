@@ -61,7 +61,15 @@
     "file_type_not_allowed": "Loại file này không được phép.",
     "file_content_mismatch": "Nội dung file không khớp với loại file.",
     "document_not_found": "Tài liệu không tồn tại.",
-    "segment_not_found": "Đoạn không tồn tại."
+    "segment_not_found": "Đoạn không tồn tại.",
+    "deployment_not_found": "Triển khai này không tồn tại.",
+    "signing_key_not_found": "Khóa ký này không tồn tại.",
+    "invalid_signing_key": "Khóa ký phải là khóa công khai ES256 (EC P-256) hợp lệ.",
+    "signing_key_conflict": "Khóa ký hoặc mã khóa này đã được đăng ký.",
+    "signing_key_limit_reached": "Triển khai này đã đạt giới hạn số lượng khóa ký.",
+    "invalid_role_mapping": "Hãy chọn ít nhất một ánh xạ vai trò hợp lệ.",
+    "invalid_deployment_kind": "Thao tác này không áp dụng cho loại triển khai này.",
+    "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trợ lý trang quản trị."
   },
   "nav": {
     "label": "Chính",
@@ -168,7 +176,15 @@
     "siteKey": "Site key",
     "rotate": "Đổi site key",
     "rotateTitle": "Đổi site key?",
-    "rotateDescription": "Trang dùng key cũ sẽ không nhận khách ẩn danh cho tới khi chuyển sang key mới."
+    "rotateDescription": "Trang dùng key cũ sẽ không nhận khách ẩn danh cho tới khi chuyển sang key mới.",
+    "consoleTitle": "Trợ lý trang quản trị",
+    "consoleHint": "Nhúng ứng dụng này ngay trong trang quản trị Beso Harness cho quản trị viên đã đăng nhập. Khi bật, ứng dụng khác đang nhúng ở trang quản trị sẽ tự tắt.",
+    "consoleEnabled": "Hiện ứng dụng này trong trang quản trị",
+    "consoleOwnerRole": "Vai trò cho Chủ sở hữu",
+    "consoleOwnerRoleHint": "Vai trò ứng dụng được gán khi chủ sở hữu mở khung chat quản trị.",
+    "consoleAdminRole": "Vai trò cho Admin",
+    "consoleAdminRoleHint": "Vai trò ứng dụng được gán khi admin mở khung chat quản trị.",
+    "consoleRoleRequiredHint": "Hãy chọn vai trò ứng dụng cho ít nhất một nhóm quản trị để hoàn tất việc bật."
   },
   "roles": {
     "title": "Vai trò",

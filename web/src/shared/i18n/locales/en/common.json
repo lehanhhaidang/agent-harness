@@ -61,7 +61,15 @@
     "file_type_not_allowed": "This file type is not allowed.",
     "file_content_mismatch": "The file's content does not match its type.",
     "document_not_found": "This document does not exist.",
-    "segment_not_found": "This chunk does not exist."
+    "segment_not_found": "This chunk does not exist.",
+    "deployment_not_found": "This deployment does not exist.",
+    "signing_key_not_found": "This signing key does not exist.",
+    "invalid_signing_key": "The signing key must be a valid ES256 (EC P-256) public key.",
+    "signing_key_conflict": "This signing key or key ID is already registered.",
+    "signing_key_limit_reached": "This deployment has reached the maximum number of signing keys.",
+    "invalid_role_mapping": "Assign at least one valid role mapping.",
+    "invalid_deployment_kind": "This action is not supported for this deployment type.",
+    "console_role_not_mapped": "Your workspace role does not have an app role assigned for the Admin console."
   },
   "nav": {
     "label": "Main",
@@ -168,7 +176,15 @@
     "siteKey": "Site key",
     "rotate": "Rotate site key",
     "rotateTitle": "Rotate the site key?",
-    "rotateDescription": "Pages that use the old key stop admitting anonymous visitors until they use the new one."
+    "rotateDescription": "Pages that use the old key stop admitting anonymous visitors until they use the new one.",
+    "consoleTitle": "Admin console",
+    "consoleHint": "Embed this app inside the Beso Harness Admin UI for signed-in admins. Enabling it switches off any other app's Admin console embed.",
+    "consoleEnabled": "Show this app in the Admin console",
+    "consoleOwnerRole": "Role for workspace owners",
+    "consoleOwnerRoleHint": "App role assigned when the workspace owner opens the console chat.",
+    "consoleAdminRole": "Role for workspace admins",
+    "consoleAdminRoleHint": "App role assigned when a workspace admin opens the console chat.",
+    "consoleRoleRequiredHint": "Choose an app role for at least one workspace role to finish turning this on."
   },
   "roles": {
     "title": "Roles",

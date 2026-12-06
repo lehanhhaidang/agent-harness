@@ -10,6 +10,7 @@ from libs.caller import AnonymousCaller, AppId, ChatCaller, DeploymentId, EndUse
 from services.widget.admission import WidgetAdmissionService
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
+    EmbedSettings,
     HostAuthNotConfiguredError,
     HostClaims,
     NoAllowedRoleError,
@@ -44,6 +45,23 @@ class Directory:
 
     def find_by_code(self, app_code: str) -> PublicApp | None:
         return self.app if app_code == "code" else None
+
+    def find_embed_by_code(self, app_code: str) -> EmbedSettings | None:
+        if app_code == "console-code":
+            return EmbedSettings(
+                allowed_origins=(),
+                anonymous_enabled=False,
+                host_sign_in=False,
+                allow_same_origin=True,
+                console_sign_in=True,
+            )
+        if app_code != "code":
+            return None
+        return EmbedSettings(
+            allowed_origins=self.app.allowed_origins,
+            anonymous_enabled=bool(self.app.anonymous_enabled and self.app.anonymous_role),
+            host_sign_in=self.app.has_host_auth,
+        )
 
 
 class EndUsers:
@@ -137,6 +155,9 @@ def test_embed_settings_tell_the_widget_what_the_app_offers() -> None:
 
     static_key_app = replace(APP, jwks_url=None, signing_keys={"key_1": {"kty": "EC"}})
     assert service(app=static_key_app).embed_settings("code").host_sign_in is True
+
+    console_embed = service().embed_settings("console-code")
+    assert (console_embed.allow_same_origin, console_embed.console_sign_in) == (True, True)
 
 
 def test_explicit_role_mapping_ignores_unmapped_colliding_app_role_names() -> None:

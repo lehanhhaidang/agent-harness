@@ -37,7 +37,7 @@ async function withEmbedPolicy(appCode: string) {
   const response = NextResponse.next();
   response.headers.set(
     "Content-Security-Policy",
-    widgetContentSecurityPolicy(data?.allowed_origins ?? []),
+    widgetContentSecurityPolicy(data?.allowed_origins ?? [], data?.allow_same_origin ?? false),
   );
   return response;
 }

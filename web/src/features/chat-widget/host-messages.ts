@@ -14,6 +14,7 @@ const initMessage = z.object({
   type: z.literal(`${MESSAGE_PREFIX}init`),
   siteKey: z.string().min(1).max(64).nullable(),
   signedIn: z.boolean(),
+  consoleSession: z.boolean().default(false),
   theme: z.record(z.string(), z.string()).default({}),
 });
 
@@ -23,17 +24,31 @@ const tokenMessage = z.object({
   hostToken: z.string().min(1).max(8192).nullable(),
 });
 
-const hostMessage = z.discriminatedUnion("type", [initMessage, tokenMessage]);
+const consoleSessionGrant = z.object({
+  token: z.string().min(1).max(8192),
+  expiresIn: z.number().int().positive(),
+});
+
+const sessionMessage = z.object({
+  type: z.literal(`${MESSAGE_PREFIX}session`),
+  requestId: z.string().min(1).max(64),
+  session: consoleSessionGrant.nullable(),
+});
+
+const hostMessage = z.discriminatedUnion("type", [initMessage, tokenMessage, sessionMessage]);
 
 export type InitMessage = z.infer<typeof initMessage>;
 export type TokenMessage = z.infer<typeof tokenMessage>;
+export type ConsoleSessionGrant = z.infer<typeof consoleSessionGrant>;
+export type SessionMessage = z.infer<typeof sessionMessage>;
 export type HostMessage = z.infer<typeof hostMessage>;
 
 /** What the widget may send to the host page. */
 export type WidgetMessage =
   | { type: `${typeof MESSAGE_PREFIX}ready` }
   | { type: `${typeof MESSAGE_PREFIX}close` }
-  | { type: `${typeof MESSAGE_PREFIX}token-request`; requestId: string };
+  | { type: `${typeof MESSAGE_PREFIX}token-request`; requestId: string }
+  | { type: `${typeof MESSAGE_PREFIX}session-request`; requestId: string };
 
 /**
  * Accepts a message only from the parent window, from an allowed origin, with

@@ -8,7 +8,7 @@ the headless API), with its own admission and origin rules.
 
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, column
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.deployments import DeploymentKind, RoleMatchMode
@@ -62,7 +62,22 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
     """
 
     __tablename__ = "deployments"
-    __table_args__ = (Index("ix_deployments_workspace_app", "workspace_id", "app_id"),)
+    __table_args__ = (
+        Index("ix_deployments_workspace_app", "workspace_id", "app_id"),
+        Index(
+            "uq_deployments_workspace_app_console",
+            "workspace_id",
+            "app_id",
+            unique=True,
+            postgresql_where=column("kind") == "console",
+        ),
+        Index(
+            "uq_deployments_workspace_active_console",
+            "workspace_id",
+            unique=True,
+            postgresql_where=(column("kind") == "console") & column("enabled").is_(True),
+        ),
+    )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))

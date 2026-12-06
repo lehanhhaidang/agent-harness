@@ -103,7 +103,13 @@ def test_embed_settings_are_public(client: TestClient, host: HostIdentity) -> No
     settings = client.get(f"/widget/api/apps/{app['app_code']}")
 
     assert settings.status_code == 200, settings.text
-    assert settings.json() == {"allowed_origins": [HOST_ORIGIN], "anonymous_enabled": True, "host_sign_in": True}
+    assert settings.json() == {
+        "allowed_origins": [HOST_ORIGIN],
+        "allow_same_origin": False,
+        "anonymous_enabled": True,
+        "host_sign_in": True,
+        "console_sign_in": False,
+    }
     assert client.get("/widget/api/apps/nope").json()["code"] == "unknown_app"
 
 

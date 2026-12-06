@@ -10,6 +10,7 @@ import { Breadcrumbs, FormError, PageHeader, PanelSkeleton, Skeleton } from "@/s
 
 import { useApp } from "./app-queries";
 import { AppSettingsForm } from "./app-settings-form";
+import { ConsoleDeploymentPanel } from "./console-deployment-panel";
 import { WidgetAccessPanel } from "./widget-access-panel";
 
 export function AppDetailPage({ appId }: { appId: string }) {
@@ -41,6 +42,7 @@ export function AppDetailPage({ appId }: { appId: string }) {
         <>
           <PageHeader title={app.data.name} />
           <WidgetAccessPanel app={app.data} />
+          <ConsoleDeploymentPanel appId={appId} />
           <RoleList appId={appId} />
           <AppKnowledgePanel appId={appId} />
           <AppSettingsForm app={app.data} />

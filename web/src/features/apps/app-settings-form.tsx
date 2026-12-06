@@ -209,7 +209,7 @@ function HostSignIn({
         <FieldControl
           name="roles_claim"
           required
-          maxLength={64}
+          maxLength={255}
           defaultValue={app.roles_claim}
           onBlur={onBlurField}
         />

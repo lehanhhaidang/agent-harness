@@ -67,12 +67,10 @@ class WidgetAdmissionService:
 
     def embed_settings(self, app_code: str) -> EmbedSettings:
         """Raises `UnknownAppError`."""
-        app = self._app(app_code)
-        return EmbedSettings(
-            allowed_origins=app.allowed_origins,
-            anonymous_enabled=bool(app.anonymous_enabled and app.anonymous_role),
-            host_sign_in=app.has_host_auth,
-        )
+        settings = self.directory.find_embed_by_code(app_code)
+        if settings is None:
+            raise UnknownAppError
+        return settings
 
     def admit_anonymous(self, app_code: str, site_key: str, session_id: str, origin: str) -> WidgetSession:
         """Admit an anonymous visitor. Raises `OriginNotAllowedError` or `AnonymousAccessDeniedError`.

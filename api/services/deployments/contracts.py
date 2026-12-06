@@ -6,8 +6,9 @@ from datetime import datetime
 from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
+from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
-from libs.caller import AppId, DeploymentId, RoleId, WorkspaceId
+from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 
 SigningKeyId = NewType("SigningKeyId", UUID)
 
@@ -51,6 +52,23 @@ class AppRoleSummary:
     id: RoleId
     name: str
     prompt_published: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ConsoleDeploymentInput:
+    enabled: bool
+    owner_role_id: RoleId | None = None
+    admin_role_id: RoleId | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveConsoleDeployment:
+    id: DeploymentId
+    app_id: AppId
+    app_name: str
+    code: str
+    role: str
+    role_id: RoleId
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +183,14 @@ class UnknownDeploymentRolesError(DeploymentsError):
     message = "Every mapped role must belong to this deployment's app."
 
 
+class InvalidDeploymentKindError(DeploymentsError):
+    message = "This operation is not supported for this deployment kind."
+
+
+class ConsoleRoleNotMappedError(DeploymentsError):
+    message = "Your workspace role does not have an app role assigned on the active console deployment."
+
+
 # ---------- ports ----------
 
 
@@ -241,4 +267,40 @@ class DeploymentStore(Protocol):
         every target `role_id` belongs to the deployment's app and replacing the mappings.
         Raises `DeploymentNotFoundError` or `UnknownDeploymentRolesError`.
         """
+        ...
+
+    def upsert_console_deployment(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        *,
+        default_code: str,
+        data: ConsoleDeploymentInput,
+    ) -> DeploymentRecord:
+        """Create or update `app_id`'s single `console` deployment and its `owner`/`admin` role mappings.
+
+        Concurrency: locks the `workspaces` row (`SELECT ... FOR UPDATE`), disables any previously
+        enabled `console` deployment in `workspace_id` when `data.enabled` is true, and relies on
+        PostgreSQL partial unique indexes (`uq_deployments_workspace_app_console` and
+        `uq_deployments_workspace_active_console`) as database-level guards.
+        Raises `AppNotFoundError` or `UnknownDeploymentRolesError`.
+        """
+        ...
+
+    def find_active_console(
+        self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole
+    ) -> ActiveConsoleDeployment | None:
+        """Return the active `console` deployment and the app role mapped to `workspace_role`, or None."""
+        ...
+
+    def has_enabled_console(self, workspace_id: WorkspaceId) -> bool: ...
+
+    def upsert_account_end_user(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        deployment_id: DeploymentId,
+        account_id: AccountId,
+    ) -> EndUserId:
+        """Return the end user for `(workspace_id, deployment_id, "account:<account_id>")`, linked to `account_id`."""
         ...
