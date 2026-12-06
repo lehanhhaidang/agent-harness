@@ -378,6 +378,83 @@ export type DailyUsageResponse = {
 };
 
 /**
+ * DeploymentKind
+ */
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api';
+
+/**
+ * DeploymentResponse
+ */
+export type DeploymentResponse = {
+    /**
+     * Allowed Origins
+     */
+    allowed_origins: Array<string>;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled: boolean;
+    /**
+     * Anonymous Role Id
+     */
+    anonymous_role_id: string | null;
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jwks Url
+     */
+    jwks_url: string | null;
+    /**
+     * Jwt Audience
+     */
+    jwt_audience: string | null;
+    /**
+     * Jwt Issuer
+     */
+    jwt_issuer: string | null;
+    kind: DeploymentKind;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role Mappings
+     */
+    role_mappings: Array<RoleMappingEntryResponse>;
+    role_match_mode: RoleMatchMode;
+    /**
+     * Roles Claim
+     */
+    roles_claim: string;
+    /**
+     * Signing Keys
+     */
+    signing_keys: Array<SigningKeyResponse>;
+    /**
+     * Site Key
+     */
+    site_key: string | null;
+};
+
+/**
  * DocumentResponse
  */
 export type DocumentResponse = {
@@ -716,6 +793,11 @@ export type HostSessionRequest = {
 export type IdentityMode = 'none' | 'id_and_roles' | 'full';
 
 /**
+ * KeySource
+ */
+export type KeySource = 'signing_key' | 'jwks_url';
+
+/**
  * KnowledgeBaseBody
  */
 export type KnowledgeBaseBody = {
@@ -812,6 +894,24 @@ export type MatchedChildResponse = {
      * Segment Id
      */
     segment_id: string;
+};
+
+/**
+ * MatchedRoleResponse
+ */
+export type MatchedRoleResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Prompt Published
+     */
+    prompt_published: boolean;
 };
 
 /**
@@ -939,6 +1039,22 @@ export type NewRoleBody = {
      * Name
      */
     name: string;
+};
+
+/**
+ * NewSigningKeyBody
+ */
+export type NewSigningKeyBody = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Public Jwk
+     */
+    public_jwk: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -1295,6 +1411,54 @@ export type RetrievedSource = {
 };
 
 /**
+ * RoleMappingBody
+ */
+export type RoleMappingBody = {
+    /**
+     * Mappings
+     */
+    mappings?: Array<RoleMappingItemBody>;
+    role_match_mode: RoleMatchMode;
+};
+
+/**
+ * RoleMappingEntryResponse
+ */
+export type RoleMappingEntryResponse = {
+    /**
+     * External Role
+     */
+    external_role: string;
+    /**
+     * Role Id
+     */
+    role_id: string;
+    /**
+     * Role Name
+     */
+    role_name: string;
+};
+
+/**
+ * RoleMappingItemBody
+ */
+export type RoleMappingItemBody = {
+    /**
+     * External Role
+     */
+    external_role: string;
+    /**
+     * Role Id
+     */
+    role_id: string;
+};
+
+/**
+ * RoleMatchMode
+ */
+export type RoleMatchMode = 'direct' | 'explicit';
+
+/**
  * RoleOptionResponse
  */
 export type RoleOptionResponse = {
@@ -1566,6 +1730,38 @@ export type SignInRequest = {
 };
 
 /**
+ * SigningKeyResponse
+ */
+export type SigningKeyResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Jwk Thumbprint
+     */
+    jwk_thumbprint: string;
+    /**
+     * Kid
+     */
+    kid: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Public Jwk
+     */
+    public_jwk: {
+        [key: string]: string;
+    };
+};
+
+/**
  * Stopped
  */
 export type Stopped = {
@@ -1630,6 +1826,25 @@ export type TextDelta = {
      * Type
      */
     type?: 'text_delta';
+};
+
+/**
+ * TokenFailureReason
+ */
+export type TokenFailureReason = 'malformed_token' | 'host_auth_not_configured' | 'wrong_algorithm' | 'missing_kid' | 'unknown_kid' | 'jwks_unreachable' | 'invalid_signature' | 'expired' | 'wrong_issuer' | 'wrong_audience' | 'missing_subject' | 'no_allowed_role';
+
+/**
+ * TokenHeaderResponse
+ */
+export type TokenHeaderResponse = {
+    /**
+     * Alg
+     */
+    alg: string | null;
+    /**
+     * Kid
+     */
+    kid: string | null;
 };
 
 /**
@@ -1716,6 +1931,63 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+/**
+ * VerifyTokenBody
+ */
+export type VerifyTokenBody = {
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
+ * VerifyTokenResponse
+ */
+export type VerifyTokenResponse = {
+    /**
+     * Attributes
+     */
+    attributes: {
+        [key: string]: string;
+    };
+    /**
+     * Audience Ok
+     */
+    audience_ok: boolean | null;
+    /**
+     * Expires In Seconds
+     */
+    expires_in_seconds: number | null;
+    failure_reason: TokenFailureReason | null;
+    header: TokenHeaderResponse | null;
+    /**
+     * Issuer Ok
+     */
+    issuer_ok: boolean | null;
+    key_source: KeySource | null;
+    /**
+     * Matched Roles
+     */
+    matched_roles: Array<MatchedRoleResponse>;
+    /**
+     * Raw Roles
+     */
+    raw_roles: Array<string>;
+    /**
+     * Subject
+     */
+    subject: string | null;
+    /**
+     * Unmatched Roles
+     */
+    unmatched_roles: Array<string>;
+    /**
+     * Valid
+     */
+    valid: boolean;
 };
 
 /**
@@ -2026,6 +2298,38 @@ export type UpdateAppResponses = {
 
 export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
 
+export type ListAppDeploymentsData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/deployments';
+};
+
+export type ListAppDeploymentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAppDeploymentsError = ListAppDeploymentsErrors[keyof ListAppDeploymentsErrors];
+
+export type ListAppDeploymentsResponses = {
+    /**
+     * Response List App Deployments
+     *
+     * Successful Response
+     */
+    200: Array<DeploymentResponse>;
+};
+
+export type ListAppDeploymentsResponse = ListAppDeploymentsResponses[keyof ListAppDeploymentsResponses];
+
 export type GetAppKnowledgeData = {
     body?: never;
     path: {
@@ -2214,6 +2518,130 @@ export type GetAppUsageResponses = {
 };
 
 export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
+
+export type SetDeploymentRoleMappingData = {
+    body: RoleMappingBody;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/role-mapping';
+};
+
+export type SetDeploymentRoleMappingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDeploymentRoleMappingError = SetDeploymentRoleMappingErrors[keyof SetDeploymentRoleMappingErrors];
+
+export type SetDeploymentRoleMappingResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type SetDeploymentRoleMappingResponse = SetDeploymentRoleMappingResponses[keyof SetDeploymentRoleMappingResponses];
+
+export type AddDeploymentSigningKeyData = {
+    body: NewSigningKeyBody;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/signing-keys';
+};
+
+export type AddDeploymentSigningKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddDeploymentSigningKeyError = AddDeploymentSigningKeyErrors[keyof AddDeploymentSigningKeyErrors];
+
+export type AddDeploymentSigningKeyResponses = {
+    /**
+     * Successful Response
+     */
+    201: SigningKeyResponse;
+};
+
+export type AddDeploymentSigningKeyResponse = AddDeploymentSigningKeyResponses[keyof AddDeploymentSigningKeyResponses];
+
+export type DeleteDeploymentSigningKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+        /**
+         * Key Id
+         */
+        key_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/signing-keys/{key_id}';
+};
+
+export type DeleteDeploymentSigningKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteDeploymentSigningKeyError = DeleteDeploymentSigningKeyErrors[keyof DeleteDeploymentSigningKeyErrors];
+
+export type DeleteDeploymentSigningKeyResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteDeploymentSigningKeyResponse = DeleteDeploymentSigningKeyResponses[keyof DeleteDeploymentSigningKeyResponses];
+
+export type VerifyDeploymentTokenData = {
+    body: VerifyTokenBody;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/verify-token';
+};
+
+export type VerifyDeploymentTokenErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type VerifyDeploymentTokenError = VerifyDeploymentTokenErrors[keyof VerifyDeploymentTokenErrors];
+
+export type VerifyDeploymentTokenResponses = {
+    /**
+     * Successful Response
+     */
+    200: VerifyTokenResponse;
+};
+
+export type VerifyDeploymentTokenResponse = VerifyDeploymentTokenResponses[keyof VerifyDeploymentTokenResponses];
 
 export type ListEmbeddingProvidersData = {
     body?: never;

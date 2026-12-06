@@ -132,6 +132,16 @@ export const zDailyUsageResponse = z.object({
 });
 
 /**
+ * DeploymentKind
+ */
+export const zDeploymentKind = z.enum([
+    'widget',
+    'console',
+    'standalone',
+    'api'
+]);
+
+/**
  * DocumentStatus
  *
  * Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change).
@@ -296,12 +306,26 @@ export const zExternalApiResponse = z.object({
 });
 
 /**
+ * KeySource
+ */
+export const zKeySource = z.enum(['signing_key', 'jwks_url']);
+
+/**
  * MatchedChildResponse
  */
 export const zMatchedChildResponse = z.object({
     content: z.string(),
     score: z.number(),
     segment_id: z.uuid()
+});
+
+/**
+ * MatchedRoleResponse
+ */
+export const zMatchedRoleResponse = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    prompt_published: z.boolean()
 });
 
 /**
@@ -379,7 +403,7 @@ export const zAppSettingsBody = z.object({
     jwt_issuer: z.string().max(2048).nullish(),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
-    roles_claim: z.string().max(64).optional().default('roles')
+    roles_claim: z.string().max(255).optional().default('roles')
 });
 
 /**
@@ -397,6 +421,14 @@ export const zNewAdminRequest = z.object({
 export const zNewRoleBody = z.object({
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(64)
+});
+
+/**
+ * NewSigningKeyBody
+ */
+export const zNewSigningKeyBody = z.object({
+    label: z.string().min(1).max(128),
+    public_jwk: z.record(z.string(), z.unknown())
 });
 
 /**
@@ -634,6 +666,36 @@ export const zRetrieval = z.object({
 });
 
 /**
+ * RoleMappingEntryResponse
+ */
+export const zRoleMappingEntryResponse = z.object({
+    external_role: z.string(),
+    role_id: z.uuid(),
+    role_name: z.string()
+});
+
+/**
+ * RoleMappingItemBody
+ */
+export const zRoleMappingItemBody = z.object({
+    external_role: z.string().min(1).max(128),
+    role_id: z.uuid()
+});
+
+/**
+ * RoleMatchMode
+ */
+export const zRoleMatchMode = z.enum(['direct', 'explicit']);
+
+/**
+ * RoleMappingBody
+ */
+export const zRoleMappingBody = z.object({
+    mappings: z.array(zRoleMappingItemBody).max(100).optional(),
+    role_match_mode: zRoleMatchMode
+});
+
+/**
  * RoleOptionResponse
  */
 export const zRoleOptionResponse = z.object({
@@ -804,6 +866,42 @@ export const zSignInRequest = z.object({
 });
 
 /**
+ * SigningKeyResponse
+ */
+export const zSigningKeyResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    jwk_thumbprint: z.string(),
+    kid: z.string(),
+    label: z.string(),
+    public_jwk: z.record(z.string(), z.string())
+});
+
+/**
+ * DeploymentResponse
+ */
+export const zDeploymentResponse = z.object({
+    allowed_origins: z.array(z.string()),
+    anonymous_enabled: z.boolean(),
+    anonymous_role_id: z.uuid().nullable(),
+    app_id: z.uuid(),
+    code: z.string(),
+    created_at: z.iso.datetime(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    jwks_url: z.string().nullable(),
+    jwt_audience: z.string().nullable(),
+    jwt_issuer: z.string().nullable(),
+    kind: zDeploymentKind,
+    name: z.string(),
+    role_mappings: z.array(zRoleMappingEntryResponse),
+    role_match_mode: zRoleMatchMode,
+    roles_claim: z.string(),
+    signing_keys: z.array(zSigningKeyResponse),
+    site_key: z.string().nullable()
+});
+
+/**
  * Stopped
  */
 export const zStopped = z.object({
@@ -822,6 +920,32 @@ export const zTextDelta = z.object({
     run_id: z.uuid(),
     text: z.string(),
     type: z.literal('text_delta').optional().default('text_delta')
+});
+
+/**
+ * TokenFailureReason
+ */
+export const zTokenFailureReason = z.enum([
+    'malformed_token',
+    'host_auth_not_configured',
+    'wrong_algorithm',
+    'missing_kid',
+    'unknown_kid',
+    'jwks_unreachable',
+    'invalid_signature',
+    'expired',
+    'wrong_issuer',
+    'wrong_audience',
+    'missing_subject',
+    'no_allowed_role'
+]);
+
+/**
+ * TokenHeaderResponse
+ */
+export const zTokenHeaderResponse = z.object({
+    alg: z.string().nullable(),
+    kid: z.string().nullable()
 });
 
 /**
@@ -894,6 +1018,31 @@ export const zValidationError = z.object({
  */
 export const zHttpValidationError = z.object({
     detail: z.array(zValidationError).optional()
+});
+
+/**
+ * VerifyTokenBody
+ */
+export const zVerifyTokenBody = z.object({
+    token: z.string().min(1).max(16384)
+});
+
+/**
+ * VerifyTokenResponse
+ */
+export const zVerifyTokenResponse = z.object({
+    attributes: z.record(z.string(), z.string()),
+    audience_ok: z.boolean().nullable(),
+    expires_in_seconds: z.int().nullable(),
+    failure_reason: zTokenFailureReason.nullable(),
+    header: zTokenHeaderResponse.nullable(),
+    issuer_ok: z.boolean().nullable(),
+    key_source: zKeySource.nullable(),
+    matched_roles: z.array(zMatchedRoleResponse),
+    raw_roles: z.array(z.string()),
+    subject: z.string().nullable(),
+    unmatched_roles: z.array(z.string()),
+    valid: z.boolean()
 });
 
 /**
@@ -1006,6 +1155,17 @@ export const zUpdateAppPath = z.object({
  */
 export const zUpdateAppResponse = zAppResponse;
 
+export const zListAppDeploymentsPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Response List App Deployments
+ *
+ * Successful Response
+ */
+export const zListAppDeploymentsResponse = z.array(zDeploymentResponse);
+
 export const zGetAppKnowledgePath = z.object({
     app_id: z.uuid()
 });
@@ -1071,6 +1231,49 @@ export const zGetAppUsageQuery = z.object({
  * Successful Response
  */
 export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
+
+export const zSetDeploymentRoleMappingBody = zRoleMappingBody;
+
+export const zSetDeploymentRoleMappingPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetDeploymentRoleMappingResponse = zDeploymentResponse;
+
+export const zAddDeploymentSigningKeyBody = zNewSigningKeyBody;
+
+export const zAddDeploymentSigningKeyPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddDeploymentSigningKeyResponse = zSigningKeyResponse;
+
+export const zDeleteDeploymentSigningKeyPath = z.object({
+    deployment_id: z.uuid(),
+    key_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteDeploymentSigningKeyResponse = z.void();
+
+export const zVerifyDeploymentTokenBody = zVerifyTokenBody;
+
+export const zVerifyDeploymentTokenPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zVerifyDeploymentTokenResponse = zVerifyTokenResponse;
 
 /**
  * Response List Embedding Providers
