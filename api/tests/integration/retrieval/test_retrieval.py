@@ -60,12 +60,7 @@ def retrieval(world: World) -> RetrievalService:
 
 def make_roles(world: World, *names: str, workspace_id: WorkspaceId | None = None) -> list[RoleId]:
     with world.sessions.begin() as session:
-        app = App(
-            workspace_id=workspace_id or world.workspace_id,
-            name=f"app-{uuid4()}",
-            app_code=str(uuid4())[:12],
-            site_key=str(uuid4()),
-        )
+        app = App(workspace_id=workspace_id or world.workspace_id, name=f"app-{uuid4()}")
         session.add(app)
         session.flush()
         created = [AppRole(workspace_id=app.workspace_id, app_id=app.id, name=n) for n in names]

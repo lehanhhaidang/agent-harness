@@ -106,9 +106,10 @@ class AppService:
         if not name:
             raise InvalidAppSettingsError("The app needs a name.")
         requested_role = optional_text(data.anonymous_role)
-        anonymous_role = check_role_name(requested_role) if requested_role else None
-        if data.anonymous_enabled and anonymous_role not in role_names:
+        checked_role = check_role_name(requested_role) if requested_role else None
+        if data.anonymous_enabled and checked_role not in role_names:
             raise InvalidAppSettingsError("Anonymous access needs an existing role of this app.")
+        anonymous_role = checked_role if data.anonymous_enabled else None
         return AppSettings(
             name=name,
             allowed_origins=normalize_origins(data.allowed_origins),

@@ -9,9 +9,9 @@ from sqlalchemy import CursorResult, case, exists, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus
-from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRetrievalSettings, AppRole, Conversation, Message, PromptVersion
+from models import App, AppRetrievalSettings, AppRole, Conversation, Message, MessageAttachment, PromptVersion
 from services.chat.contracts import (
     ChatConfig,
     ChatNotConfiguredError,
@@ -26,15 +26,17 @@ from services.chat.contracts import (
     Turn,
 )
 from services.chat.usage import DailyUsage
+from services.files.contracts import FileId
 
 
-def _record(message: Message) -> RunRecord:
+def _record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -> RunRecord:
     return RunRecord(
         run_id=RunId(message.id),
         conversation_id=ConversationId(message.conversation_id),
         owner=Owner(
             workspace_id=WorkspaceId(message.workspace_id),
             app_id=AppId(message.app_id),
+            deployment_id=DeploymentId(message.deployment_id),
             end_user_id=EndUserId(message.end_user_id),
         ),
         role=message.role,
@@ -45,6 +47,7 @@ def _record(message: Message) -> RunRecord:
         answer=message.answer,
         error_code=message.error_code,
         sources=tuple(_source(item) for item in message.sources),
+        attachment_file_ids=attachment_file_ids,
     )
 
 
@@ -81,8 +84,18 @@ def _owned(owner: Owner) -> list[Any]:
     return [
         Message.workspace_id == owner.workspace_id,
         Message.app_id == owner.app_id,
+        Message.deployment_id == owner.deployment_id,
         Message.end_user_id == owner.end_user_id,
     ]
+
+
+def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) -> tuple[FileId, ...]:
+    statement = (
+        select(MessageAttachment.file_id)
+        .where(MessageAttachment.workspace_id == workspace_id, MessageAttachment.message_id == message_id)
+        .order_by(MessageAttachment.position)
+    )
+    return tuple(FileId(fid) for fid in session.scalars(statement))
 
 
 class SqlChatStore:
@@ -91,10 +104,15 @@ class SqlChatStore:
 
     # ConversationStore
 
-    def start_conversation(self, owner: Owner, role: str) -> ConversationId:
+    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId:
         with self._sessions.begin() as session:
             row = Conversation(
-                workspace_id=owner.workspace_id, app_id=owner.app_id, end_user_id=owner.end_user_id, role=role
+                workspace_id=owner.workspace_id,
+                app_id=owner.app_id,
+                deployment_id=owner.deployment_id,
+                end_user_id=owner.end_user_id,
+                role=role,
+                title=title,
             )
             session.add(row)
             session.flush()
@@ -106,6 +124,7 @@ class SqlChatStore:
                 Conversation.id == conversation_id,
                 Conversation.workspace_id == owner.workspace_id,
                 Conversation.app_id == owner.app_id,
+                Conversation.deployment_id == owner.deployment_id,
                 Conversation.end_user_id == owner.end_user_id,
             )
         )
@@ -117,6 +136,7 @@ class SqlChatStore:
             row = Message(
                 workspace_id=owner.workspace_id,
                 app_id=owner.app_id,
+                deployment_id=owner.deployment_id,
                 conversation_id=conversation_id,
                 end_user_id=owner.end_user_id,
                 role=run.role,
@@ -126,6 +146,19 @@ class SqlChatStore:
             )
             session.add(row)
             session.flush()
+            if run.attachment_file_ids:
+                session.add_all(
+                    [
+                        MessageAttachment(
+                            workspace_id=owner.workspace_id,
+                            app_id=owner.app_id,
+                            message_id=row.id,
+                            file_id=file_id,
+                            position=index,
+                        )
+                        for index, file_id in enumerate(run.attachment_file_ids)
+                    ]
+                )
             return RunId(row.id)
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
@@ -133,20 +166,25 @@ class SqlChatStore:
             row = session.scalar(select(Message).where(Message.id == run_id, *_owned(owner)))
             if row is None:
                 raise RunNotFoundError
+            attachments = _load_attachments(session, owner.workspace_id, row.id)
             settings = session.scalar(
                 select(AppRetrievalSettings.settings).where(
                     AppRetrievalSettings.workspace_id == owner.workspace_id, AppRetrievalSettings.app_id == owner.app_id
                 )
             )
             shown = bool((settings or {}).get("show_sources", True))
-            return _record(row) if shown else replace(_record(row), sources=())
+            record = _record(row, attachments)
+            return record if shown else replace(record, sources=())
 
     # RunStore
 
     def load(self, run_id: RunId) -> RunRecord | None:
         with self._sessions() as session:
             row = session.get(Message, run_id)
-            return _record(row) if row else None
+            if row is None:
+                return None
+            attachments = _load_attachments(session, row.workspace_id, row.id)
+            return _record(row, attachments)
 
     def claim(self, run_id: RunId) -> bool:
         statement = (

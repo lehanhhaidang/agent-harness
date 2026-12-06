@@ -1,59 +1,50 @@
 """SQL implementation of `AppStore`. Every statement filters by `workspace_id`."""
 
 from typing import Any, cast
+from uuid import UUID
 
-from sqlalchemy import CursorResult, delete, select, update
+from sqlalchemy import CursorResult, delete, exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.deployments import DeploymentKind
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole
+from models import App, AppRole, Deployment
 from services.apps.contracts import (
     AppId,
     AppNameTakenError,
     AppNotFoundError,
     AppRecord,
     AppSettings,
+    InvalidAppSettingsError,
     ModelChoice,
     RoleId,
+    RoleInUseError,
     RoleNameTakenError,
     RoleNotFoundError,
     RoleRecord,
 )
 
-
-def _settings_columns(settings: AppSettings) -> dict[str, Any]:
-    return {
-        "name": settings.name,
-        "allowed_origins": list(settings.allowed_origins),
-        "model_provider": settings.model.provider,
-        "model_name": settings.model.model,
-        "anonymous_enabled": settings.anonymous_enabled,
-        "anonymous_role": settings.anonymous_role,
-        "jwt_issuer": settings.jwt_issuer,
-        "jwt_audience": settings.jwt_audience,
-        "jwks_url": settings.jwks_url,
-        "roles_claim": settings.roles_claim,
-    }
+DEFAULT_WIDGET_NAME = "Web widget"
 
 
-def _app_record(app: App) -> AppRecord:
+def _app_record(app: App, deployment: Deployment, anonymous_role: str | None) -> AppRecord:
     return AppRecord(
         id=AppId(app.id),
-        app_code=app.app_code,
-        site_key=app.site_key,
+        app_code=deployment.code,
+        site_key=deployment.site_key or "",
         created_at=app.created_at,
         settings=AppSettings(
             name=app.name,
-            allowed_origins=tuple(app.allowed_origins),
+            allowed_origins=tuple(deployment.allowed_origins),
             model=ModelChoice(provider=app.model_provider, model=app.model_name),
-            anonymous_enabled=app.anonymous_enabled,
-            anonymous_role=app.anonymous_role,
-            jwt_issuer=app.jwt_issuer,
-            jwt_audience=app.jwt_audience,
-            jwks_url=app.jwks_url,
-            roles_claim=app.roles_claim,
+            anonymous_enabled=deployment.anonymous_enabled,
+            anonymous_role=anonymous_role if deployment.anonymous_enabled else None,
+            jwt_issuer=deployment.jwt_issuer,
+            jwt_audience=deployment.jwt_audience,
+            jwks_url=deployment.jwks_url,
+            roles_claim=deployment.roles_claim,
         ),
     )
 
@@ -76,29 +67,131 @@ class SqlAppStore:
         try:
             with self._sessions.begin() as session:
                 app = App(
-                    workspace_id=workspace_id, app_code=app_code, site_key=site_key, **_settings_columns(settings)
+                    workspace_id=workspace_id,
+                    name=settings.name,
+                    model_provider=settings.model.provider,
+                    model_name=settings.model.model,
                 )
                 session.add(app)
                 session.flush()
-                record = _app_record(app)
+                deployment = Deployment(
+                    workspace_id=workspace_id,
+                    app_id=app.id,
+                    kind=DeploymentKind.WIDGET,
+                    name=DEFAULT_WIDGET_NAME,
+                    code=app_code,
+                    enabled=True,
+                    site_key=site_key,
+                    allowed_origins=list(settings.allowed_origins),
+                    anonymous_enabled=False,
+                    anonymous_role_id=None,
+                    jwt_issuer=settings.jwt_issuer,
+                    jwt_audience=settings.jwt_audience,
+                    jwks_url=settings.jwks_url,
+                    roles_claim=settings.roles_claim,
+                )
+                session.add(deployment)
+                session.flush()
+                record = _app_record(app, deployment, None)
         except IntegrityError as error:
             raise AppNameTakenError from error
         return record
 
     def list_apps(self, workspace_id: WorkspaceId) -> list[AppRecord]:
-        statement = select(App).where(App.workspace_id == workspace_id).order_by(App.created_at)
+        apps_stmt = select(App).where(App.workspace_id == workspace_id).order_by(App.created_at)
+        deps_stmt = (
+            select(Deployment)
+            .where(Deployment.workspace_id == workspace_id, Deployment.kind == DeploymentKind.WIDGET)
+            .order_by(Deployment.created_at)
+        )
         with self._sessions() as session:
-            return [_app_record(app) for app in session.scalars(statement)]
+            apps = list(session.scalars(apps_stmt))
+            if not apps:
+                return []
+            primary_dep: dict[UUID, Deployment] = {}
+            for dep in session.scalars(deps_stmt):
+                primary_dep.setdefault(dep.app_id, dep)
+            role_ids = {dep.anonymous_role_id for dep in primary_dep.values() if dep.anonymous_role_id is not None}
+            role_names: dict[UUID, str] = {}
+            if role_ids:
+                rows = session.execute(
+                    select(AppRole.id, AppRole.name).where(
+                        AppRole.workspace_id == workspace_id, AppRole.id.in_(role_ids)
+                    )
+                ).all()
+                role_names = {row.id: row.name for row in rows}
+            return [
+                _app_record(
+                    app,
+                    primary_dep[app.id],
+                    role_names.get(primary_dep[app.id].anonymous_role_id)  # type: ignore[arg-type]
+                    if primary_dep[app.id].anonymous_role_id
+                    else None,
+                )
+                for app in apps
+                if app.id in primary_dep
+            ]
 
     def get_app(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRecord:
         with self._sessions() as session:
-            return _app_record(self._load_app(session, workspace_id, app_id))
+            app = self._load_app(session, workspace_id, app_id)
+            deployment = self._load_primary_widget(session, workspace_id, app_id)
+            anonymous_role = (
+                session.scalar(
+                    select(AppRole.name).where(
+                        AppRole.workspace_id == workspace_id,
+                        AppRole.app_id == app_id,
+                        AppRole.id == deployment.anonymous_role_id,
+                    )
+                )
+                if deployment.anonymous_role_id
+                else None
+            )
+            return _app_record(app, deployment, anonymous_role)
 
     def update_app(self, workspace_id: WorkspaceId, app_id: AppId, settings: AppSettings) -> AppRecord:
-        return self._update_app(workspace_id, app_id, _settings_columns(settings))
+        now = utcnow()
+        try:
+            with self._sessions.begin() as session:
+                app = self._load_app(session, workspace_id, app_id)
+                deployment = self._load_primary_widget(session, workspace_id, app_id)
+                role_id = self._resolve_role_id(session, workspace_id, app_id, settings.anonymous_role)
+                app.name = settings.name
+                app.model_provider = settings.model.provider
+                app.model_name = settings.model.model
+                app.updated_at = now
+                deployment.allowed_origins = list(settings.allowed_origins)
+                deployment.anonymous_enabled = settings.anonymous_enabled
+                deployment.anonymous_role_id = role_id if settings.anonymous_enabled else None
+                deployment.jwt_issuer = settings.jwt_issuer
+                deployment.jwt_audience = settings.jwt_audience
+                deployment.jwks_url = settings.jwks_url
+                deployment.roles_claim = settings.roles_claim
+                deployment.updated_at = now
+                session.flush()
+                return _app_record(app, deployment, settings.anonymous_role if settings.anonymous_enabled else None)
+        except IntegrityError as error:
+            raise AppNameTakenError from error
 
     def set_site_key(self, workspace_id: WorkspaceId, app_id: AppId, site_key: str) -> AppRecord:
-        return self._update_app(workspace_id, app_id, {"site_key": site_key})
+        with self._sessions.begin() as session:
+            app = self._load_app(session, workspace_id, app_id)
+            deployment = self._load_primary_widget(session, workspace_id, app_id)
+            deployment.site_key = site_key
+            deployment.updated_at = utcnow()
+            session.flush()
+            anonymous_role = (
+                session.scalar(
+                    select(AppRole.name).where(
+                        AppRole.workspace_id == workspace_id,
+                        AppRole.app_id == app_id,
+                        AppRole.id == deployment.anonymous_role_id,
+                    )
+                )
+                if deployment.anonymous_role_id
+                else None
+            )
+            return _app_record(app, deployment, anonymous_role)
 
     def list_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[RoleRecord]:
         statement = (
@@ -136,26 +229,37 @@ class SqlAppStore:
             return _role_record(role)
 
     def delete_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> None:
-        with self._sessions.begin() as session:
-            statement = delete(AppRole).where(AppRole.workspace_id == workspace_id, AppRole.id == role_id)
-            if cast(CursorResult[Any], session.execute(statement)).rowcount == 0:
-                raise RoleNotFoundError
+        in_use = select(
+            exists().where(Deployment.workspace_id == workspace_id, Deployment.anonymous_role_id == role_id)
+        )
+        try:
+            with self._sessions.begin() as session:
+                if bool(session.scalar(in_use)):
+                    raise RoleInUseError
+                statement = delete(AppRole).where(AppRole.workspace_id == workspace_id, AppRole.id == role_id)
+                if cast(CursorResult[Any], session.execute(statement)).rowcount == 0:
+                    raise RoleNotFoundError
+        except IntegrityError as error:
+            raise RoleInUseError from error
 
     def get_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> RoleRecord:
         with self._sessions() as session:
             return _role_record(self._load_role(session, workspace_id, role_id))
 
-    def _update_app(self, workspace_id: WorkspaceId, app_id: AppId, values: dict[str, Any]) -> AppRecord:
-        statement = (
-            update(App).where(App.workspace_id == workspace_id, App.id == app_id).values(**values, updated_at=utcnow())
+    @staticmethod
+    def _resolve_role_id(
+        session: Session, workspace_id: WorkspaceId, app_id: AppId, role_name: str | None
+    ) -> UUID | None:
+        if role_name is None:
+            return None
+        role_id = session.scalar(
+            select(AppRole.id).where(
+                AppRole.workspace_id == workspace_id, AppRole.app_id == app_id, AppRole.name == role_name
+            )
         )
-        try:
-            with self._sessions.begin() as session:
-                if cast(CursorResult[Any], session.execute(statement)).rowcount == 0:
-                    raise AppNotFoundError
-        except IntegrityError as error:
-            raise AppNameTakenError from error
-        return self.get_app(workspace_id, app_id)
+        if role_id is None:
+            raise InvalidAppSettingsError("Anonymous access needs an existing role of this app.")
+        return role_id
 
     @staticmethod
     def _load_app(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> App:
@@ -163,6 +267,22 @@ class SqlAppStore:
         if app is None:
             raise AppNotFoundError
         return app
+
+    @staticmethod
+    def _load_primary_widget(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> Deployment:
+        statement = (
+            select(Deployment)
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.app_id == app_id,
+                Deployment.kind == DeploymentKind.WIDGET,
+            )
+            .order_by(Deployment.created_at)
+        )
+        deployment = session.scalars(statement).first()
+        if deployment is None:
+            raise AppNotFoundError
+        return deployment
 
     @staticmethod
     def _load_role(session: Session, workspace_id: WorkspaceId, role_id: RoleId) -> AppRole:

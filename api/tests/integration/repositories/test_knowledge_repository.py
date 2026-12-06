@@ -44,7 +44,7 @@ def account(session_factory: sessionmaker[Session]) -> AccountId:
 
 def roles(session_factory: sessionmaker[Session], workspace_id: WorkspaceId, *names: str) -> list[RoleId]:
     with session_factory.begin() as session:
-        app = App(workspace_id=workspace_id, name=f"app-{uuid4()}", app_code=str(uuid4())[:12], site_key=str(uuid4()))
+        app = App(workspace_id=workspace_id, name=f"app-{uuid4()}")
         session.add(app)
         session.flush()
         created = [AppRole(workspace_id=workspace_id, app_id=app.id, name=n) for n in names]

@@ -154,7 +154,12 @@ class AppStore(Protocol):
         ...
 
     def delete_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> None:
-        """Deletes the role with its prompt history. Raises `RoleNotFoundError`."""
+        """Deletes the role with its prompt history.
+
+        Concurrency: `deployments.anonymous_role_id` (`ON DELETE RESTRICT`) prevents deleting a role
+        that any deployment uses as its anonymous role, raised as `RoleInUseError`.
+        Raises `RoleNotFoundError` or `RoleInUseError`.
+        """
         ...
 
     def get_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> RoleRecord:

@@ -13,7 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from extensions.dependencies import ServicesDep
-from libs.caller import EndUserCaller, WidgetCaller
+from libs.caller import ChatCaller, EndUserCaller
 from services.widget.contracts import InvalidWidgetTokenError, WidgetSession
 
 router = APIRouter(prefix="/widget/api", tags=["widget"])
@@ -55,7 +55,7 @@ class SessionResponse(BaseModel):
     caller: CallerResponse
 
 
-def _caller(caller: WidgetCaller) -> CallerResponse:
+def _caller(caller: ChatCaller) -> CallerResponse:
     if isinstance(caller, EndUserCaller):
         return CallerResponse(
             kind="user",
@@ -81,14 +81,14 @@ def _session(session: WidgetSession) -> SessionResponse:
 
 def admit_widget_caller(
     services: ServicesDep, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
-) -> WidgetCaller:
+) -> ChatCaller:
     """Raises `InvalidWidgetTokenError` without a valid bearer token."""
     if credentials is None:
         raise InvalidWidgetTokenError
     return services.widget.admit_token(credentials.credentials)
 
 
-WidgetCallerDep = Annotated[WidgetCaller, Depends(admit_widget_caller)]
+WidgetCallerDep = Annotated[ChatCaller, Depends(admit_widget_caller)]
 
 
 @router.post("/session", response_model=SessionResponse)

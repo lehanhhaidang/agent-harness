@@ -1,4 +1,4 @@
-"""End users of an app: people signed in on the host site, and anonymous visitors."""
+"""End users of a deployment: verified users and anonymous visitors, isolated per channel."""
 
 from datetime import datetime
 from uuid import UUID
@@ -13,16 +13,21 @@ SUBJECT_LENGTH = 255
 
 
 class EndUser(IdMixin, TimestampMixin, TypeBase):
-    """Invariant: one row per (app, subject).
+    """Invariant: one row per (workspace, deployment, subject).
 
-    `subject` is the host token's `sub` for signed-in users, or `anonymous:<session id>` for visitors.
+    End users are never merged across deployments unless linked to the same verified
+    workspace account (`account_id`, used by `console` and private `standalone`).
     """
 
     __tablename__ = "end_users"
-    __table_args__ = (UniqueConstraint("app_id", "subject"),)
+    __table_args__ = (UniqueConstraint("workspace_id", "deployment_id", "subject"),)
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
+    deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
     subject: Mapped[str] = mapped_column(String(SUBJECT_LENGTH))
     is_anonymous: Mapped[bool] = mapped_column(Boolean)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    account_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("accounts.id", ondelete="CASCADE"), default=None, index=True
+    )

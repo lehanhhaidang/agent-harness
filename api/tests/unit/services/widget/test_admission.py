@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WidgetCaller, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, ChatCaller, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.widget.admission import WidgetAdmissionService
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
@@ -22,6 +22,7 @@ CUSTOMER, GUEST = RoleId(uuid4()), RoleId(uuid4())
 APP = PublicApp(
     workspace_id=WorkspaceId(uuid4()),
     app_id=AppId(uuid4()),
+    deployment_id=DeploymentId(uuid4()),
     site_key="pk_right",
     role_ids={"customer": CUSTOMER, "guest": GUEST},
     anonymous_enabled=True,
@@ -61,10 +62,10 @@ class HostTokens:
 
 
 class Tokens:
-    def issue(self, caller: WidgetCaller) -> str:
+    def issue(self, caller: ChatCaller) -> str:
         return "widget-token"
 
-    def decode(self, token: str) -> WidgetCaller:
+    def decode(self, token: str) -> ChatCaller:
         raise NotImplementedError
 
 
@@ -83,6 +84,7 @@ def test_host_user_keeps_only_app_roles_in_host_order() -> None:
     session = service(roles=("admin", "guest", "customer")).admit_host_user("code", "t")
 
     assert isinstance(session.caller, EndUserCaller)
+    assert session.caller.deployment_id == APP.deployment_id
     assert session.caller.roles == ("guest", "customer")
     assert session.caller.role_ids == (GUEST, CUSTOMER)
     assert session.caller.attributes == {"id": "user-1", "name": "An"}

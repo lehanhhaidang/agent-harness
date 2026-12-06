@@ -16,7 +16,7 @@ from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.apps.contracts import RoleId
 from services.external_knowledge.contracts import ExternalApiId
-from services.files.contracts import FileKey, StoredFile
+from services.files.contracts import FileId, FileKey, StoredFile
 from services.ingestion.contracts import ReaderStatus
 
 KnowledgeBaseId = NewType("KnowledgeBaseId", UUID)
@@ -191,9 +191,6 @@ class NewDocument:
     file: StoredFile
     name: str
     created_by: AccountId
-
-
-FileId = NewType("FileId", UUID)
 
 
 @dataclass(frozen=True, slots=True)
