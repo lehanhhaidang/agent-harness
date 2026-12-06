@@ -1,9 +1,10 @@
 """Records, ports, and errors of widget admission."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
+from enums.deployments import RoleMatchMode
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, RoleId, WorkspaceId
 
 # ---------- records ----------
@@ -27,6 +28,15 @@ class PublicApp:
     roles_claim: str
     allowed_origins: tuple[str, ...] = ()
     """Host page origins that may embed the widget (`scheme://host[:port]`)."""
+    signing_keys: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    """Active static ES256 public JWKs on this deployment, keyed by `kid`."""
+    role_match_mode: RoleMatchMode = RoleMatchMode.DIRECT
+    role_mappings: Mapping[str, RoleId] = field(default_factory=dict)
+    """Normalized `external_role` to `RoleId` used when `role_match_mode` is `EXPLICIT`."""
+
+    @property
+    def has_host_auth(self) -> bool:
+        return bool(self.signing_keys or self.jwks_url)
 
 
 @dataclass(frozen=True, slots=True)

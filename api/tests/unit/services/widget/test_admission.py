@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from enums.deployments import RoleMatchMode
 from libs.caller import AnonymousCaller, AppId, ChatCaller, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.widget.admission import WidgetAdmissionService
 from services.widget.contracts import (
@@ -133,3 +134,23 @@ def test_embed_settings_tell_the_widget_what_the_app_offers() -> None:
 
     closed = service(app=replace(APP, anonymous_role=None, jwks_url=None)).embed_settings("code")
     assert (closed.anonymous_enabled, closed.host_sign_in) == (False, False)
+
+    static_key_app = replace(APP, jwks_url=None, signing_keys={"key_1": {"kty": "EC"}})
+    assert service(app=static_key_app).embed_settings("code").host_sign_in is True
+
+
+def test_explicit_role_mapping_ignores_unmapped_colliding_app_role_names() -> None:
+    explicit_app = replace(
+        APP,
+        jwks_url=None,
+        signing_keys={"key_1": {"kty": "EC"}},
+        role_match_mode=RoleMatchMode.EXPLICIT,
+        role_mappings={"role_vip": CUSTOMER},
+    )
+
+    with pytest.raises(NoAllowedRoleError):
+        service(app=explicit_app, roles=("guest", "customer")).admit_host_user("code", "t")
+
+    session = service(app=explicit_app, roles=("guest", "role_vip")).admit_host_user("code", "t")
+    assert isinstance(session.caller, EndUserCaller)
+    assert (session.caller.roles, session.caller.role_ids) == (("customer",), (CUSTOMER,))

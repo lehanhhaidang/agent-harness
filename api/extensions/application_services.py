@@ -14,9 +14,10 @@ from redis import Redis
 from sqlalchemy import Engine
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
-from adapters.auth.host_tokens import JwksHostTokenVerifier
+from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
+from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
@@ -44,6 +45,7 @@ from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
+from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
@@ -59,6 +61,7 @@ from services.accounts.setup import SetupService
 from services.apps.service import AppService, PromptService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
+from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
 from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
@@ -115,6 +118,7 @@ class ApplicationServices:
     members: MemberService
     providers: ProviderService
     apps: AppService
+    deployments: DeploymentService
     prompts: PromptService
     widget: WidgetAdmissionService
     chat: ChatService
@@ -143,6 +147,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     outbound = GuardedOutboundHttp(build_outbound_policy(settings), build_resolver(settings))
     catalog = build_plugin_catalog(outbound)
     app_store = SqlAppStore(session_factory)
+    host_tokens = CompositeHostTokenVerifier()
     chat_store = SqlChatStore(session_factory)
     run_events = RedisRunEventStream(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
     stop_flags = RedisStopFlags(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
@@ -204,11 +209,18 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
         apps=AppService(apps=app_store, catalog=catalog),
+        deployments=DeploymentService(
+            store=SqlDeploymentStore(session_factory),
+            key_validator=PyJwkSigningKeyValidator(),
+            inspector=host_tokens,
+            clock=utcnow,
+            max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
+        ),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
             directory=SqlPublicAppDirectory(session_factory),
             end_users=SqlEndUserStore(session_factory),
-            host_tokens=JwksHostTokenVerifier(),
+            host_tokens=host_tokens,
             widget_tokens=JwtWidgetTokenCodec(
                 derive_key(master_key, "widget-session"), settings.WIDGET_TOKEN_TTL_SECONDS, utcnow
             ),

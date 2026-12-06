@@ -38,7 +38,7 @@ class AppSettingsBody(BaseModel):
     jwt_issuer: str | None = Field(default=None, max_length=2048)
     jwt_audience: str | None = Field(default=None, max_length=2048)
     jwks_url: str | None = Field(default=None, max_length=2048)
-    roles_claim: str = Field(default="roles", max_length=64)
+    roles_claim: str = Field(default="roles", max_length=255)
 
 
 class AppResponse(BaseModel):

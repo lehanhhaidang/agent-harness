@@ -99,14 +99,15 @@ def test_deployments_migration_backfills_and_reverts_existing_rows(database_url:
         command.upgrade(config, "head")
         with migrated_engine.connect() as conn:
             dep = conn.execute(
-                sa.text("SELECT id, kind, code, site_key, anonymous_role_id, enabled FROM deployments")
+                sa.text("SELECT id, kind, code, site_key, anonymous_role_id, enabled, role_match_mode FROM deployments")
             ).one()
-            assert (dep.kind, dep.code, dep.site_key, dep.anonymous_role_id, dep.enabled) == (
+            assert (dep.kind, dep.code, dep.site_key, dep.anonymous_role_id, dep.enabled, dep.role_match_mode) == (
                 "widget",
                 "OGSNfIENJTcm",
                 "pk_abc",
                 role_id,
                 True,
+                "direct",
             )
             conv = conn.execute(sa.text("SELECT deployment_id, title FROM conversations")).one()
             assert conv.deployment_id == dep.id
@@ -114,7 +115,17 @@ def test_deployments_migration_backfills_and_reverts_existing_rows(database_url:
             assert conn.execute(sa.text("SELECT deployment_id FROM end_users")).scalar_one() == dep.id
             assert conn.execute(sa.text("SELECT deployment_id FROM messages")).scalar_one() == dep.id
 
-        command.downgrade(config, "-1")
+        with migrated_engine.begin() as conn:
+            conn.execute(
+                sa.text("UPDATE deployments SET roles_claim = :claim WHERE id = :id"),
+                {"claim": f"https://{'a' * 80}.example/roles", "id": dep.id},
+            )
+        command.downgrade(config, "a1d9e4f8c201")
+        with migrated_engine.connect() as conn:
+            truncated_claim = conn.execute(sa.text("SELECT roles_claim FROM deployments")).scalar_one()
+            assert len(truncated_claim) == 64
+
+        command.downgrade(config, "b7e4c2a91d55")
         with migrated_engine.connect() as conn:
             restored = conn.execute(
                 sa.text("SELECT app_code, site_key, anonymous_enabled, anonymous_role FROM apps")

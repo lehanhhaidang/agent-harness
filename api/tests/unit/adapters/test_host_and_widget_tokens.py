@@ -11,8 +11,10 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from jwt.algorithms import ECAlgorithm
 
-from adapters.auth.host_tokens import JwksHostTokenVerifier
+from adapters.auth.host_tokens import CompositeHostTokenVerifier, JwksHostTokenVerifier
+from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.widget.contracts import InvalidHostTokenError, InvalidWidgetTokenError, PublicApp
@@ -94,6 +96,52 @@ def test_token_signed_by_another_key_with_the_same_kid_is_rejected(host: HostIde
 
     with pytest.raises(InvalidHostTokenError):
         JwksHostTokenVerifier().verify(forged.sign({"sub": "u"}), app(host))
+
+
+def test_composite_verifier_checks_static_keys_before_jwks_fallback(host: HostIdentity) -> None:
+    k1_priv = ec.generate_private_key(ec.SECP256R1())
+    k2_priv = ec.generate_private_key(ec.SECP256R1())
+    k1 = PyJwkSigningKeyValidator(lambda: "key_static000001").validate(
+        json.loads(ECAlgorithm.to_jwk(k1_priv.public_key()))
+    )
+    k2 = PyJwkSigningKeyValidator(lambda: "key_static000002").validate(
+        json.loads(ECAlgorithm.to_jwk(k2_priv.public_key()))
+    )
+    static_only_app = app(host, jwks_url=None, signing_keys={k1.kid: k1.public_jwk, k2.kid: k2.public_jwk})
+    hybrid_app = app(host, signing_keys={k1.kid: k1.public_jwk})
+    exp = datetime.now(UTC) + timedelta(minutes=5)
+
+    t1 = jwt.encode(
+        {"sub": "u-k1", "iss": ISSUER, "aud": AUDIENCE, "exp": exp, "roles": ["  CUSTOMER ", 99]},
+        k1_priv,
+        algorithm="ES256",
+        headers={"kid": k1.kid},
+    )
+    t2 = jwt.encode(
+        {"sub": "u-k2", "iss": ISSUER, "aud": AUDIENCE, "exp": exp, "roles": "CUSTOMER"},
+        k2_priv,
+        algorithm="ES256",
+        headers={"kid": k2.kid},
+    )
+    t_oidc = host.sign({"sub": "u-oidc", "roles": ["customer"]})
+
+    verifier = CompositeHostTokenVerifier()
+    assert verifier.verify(t1, static_only_app).roles == ("customer", "99")
+    assert verifier.verify(t2, static_only_app).subject == "u-k2"
+    assert verifier.verify(t_oidc, hybrid_app).subject == "u-oidc"
+
+    # Signing with k2 while claiming k1.kid must fail immediately even when jwks_url is configured.
+    mismatched = jwt.encode(
+        {"sub": "u", "iss": ISSUER, "aud": AUDIENCE, "exp": exp},
+        k2_priv,
+        algorithm="ES256",
+        headers={"kid": k1.kid},
+    )
+    missing_kid = jwt.encode({"sub": "u", "iss": ISSUER, "aud": AUDIENCE, "exp": exp}, k1_priv, algorithm="ES256")
+    with pytest.raises(InvalidHostTokenError):
+        verifier.verify(mismatched, hybrid_app)
+    with pytest.raises(InvalidHostTokenError):
+        verifier.verify(missing_kid, static_only_app)
 
 
 # ---------- widget tokens ----------

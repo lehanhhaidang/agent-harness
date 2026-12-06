@@ -11,11 +11,13 @@ from uuid import UUID
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.deployments import DeploymentKind
+from enums.deployments import DeploymentKind, RoleMatchMode
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
 NAME_LENGTH = 255
+LABEL_LENGTH = 128
+EXTERNAL_ROLE_LENGTH = 128
 CODE_LENGTH = 64
 ROLE_LENGTH = 64
 MODEL_LENGTH = 200
@@ -77,7 +79,43 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
     jwt_issuer: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
     jwt_audience: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
     jwks_url: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
-    roles_claim: Mapped[str] = mapped_column(String(ROLE_LENGTH), default="roles")
+    roles_claim: Mapped[str] = mapped_column(String(NAME_LENGTH), default="roles")
+    role_match_mode: Mapped[RoleMatchMode] = mapped_column(EnumText(RoleMatchMode), default=RoleMatchMode.DIRECT)
+
+
+class DeploymentSigningKey(IdMixin, TimestampMixin, TypeBase):
+    """A public ES256 (P-256) JWK trusted to verify host tokens on one deployment.
+
+    Invariants: `public_jwk` never contains private key material; `kid` and `jwk_thumbprint`
+    (RFC 7638 SHA-256) are each unique within `(workspace_id, deployment_id)`.
+    """
+
+    __tablename__ = "deployment_signing_keys"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "deployment_id", "kid"),
+        UniqueConstraint("workspace_id", "deployment_id", "jwk_thumbprint"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
+    deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
+    kid: Mapped[str] = mapped_column(String(CODE_LENGTH))
+    label: Mapped[str] = mapped_column(String(LABEL_LENGTH))
+    jwk_thumbprint: Mapped[str] = mapped_column(String(CODE_LENGTH))
+    public_jwk: Mapped[dict[str, str]] = mapped_column(JSONColumn)
+
+
+class DeploymentRoleMapping(IdMixin, TimestampMixin, TypeBase):
+    """Explicit translation from a normalized external claim value to an app role on one deployment."""
+
+    __tablename__ = "deployment_role_mappings"
+    __table_args__ = (UniqueConstraint("workspace_id", "deployment_id", "external_role"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
+    deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
+    external_role: Mapped[str] = mapped_column(String(EXTERNAL_ROLE_LENGTH))
+    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
 
 
 class PromptVersion(IdMixin, TimestampMixin, TypeBase):

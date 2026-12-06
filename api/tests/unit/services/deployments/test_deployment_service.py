@@ -1,0 +1,230 @@
+"""Unit tests for `DeploymentService`, including single-pass dry-run token inspection."""
+
+import json
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from jwt.algorithms import ECAlgorithm
+
+from adapters.auth.host_tokens import CompositeHostTokenVerifier
+from adapters.auth.signing_keys import PyJwkSigningKeyValidator
+from enums.accounts import WorkspaceRole
+from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
+from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, RoleId, WorkspaceId
+from services.deployments.contracts import (
+    AppRoleSummary,
+    DeploymentRecord,
+    InvalidRoleMappingError,
+    RoleMappingEntry,
+    RoleMappingInput,
+    SigningKeyId,
+    SigningKeyRecord,
+    ValidatedSigningKey,
+)
+from services.deployments.service import DeploymentService
+
+NOW = datetime(2026, 12, 6, 15, 0, 0, tzinfo=UTC)
+CALLER = AdminCaller(
+    account_id=AccountId(uuid4()),
+    workspace_id=WorkspaceId(uuid4()),
+    role=WorkspaceRole.OWNER,
+)
+
+
+class FakeDeploymentStore:
+    def __init__(self, deployment: DeploymentRecord, roles: Sequence[AppRoleSummary]) -> None:
+        self.deployment = deployment
+        self.roles = list(roles)
+
+    def list_by_app(self, workspace_id: WorkspaceId, app_id: AppId) -> list[DeploymentRecord]:
+        return [self.deployment]
+
+    def get_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> DeploymentRecord:
+        return self.deployment
+
+    def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
+        return self.roles
+
+    def add_signing_key(
+        self,
+        workspace_id: WorkspaceId,
+        deployment_id: DeploymentId,
+        *,
+        label: str,
+        key: ValidatedSigningKey,
+        max_keys: int,
+    ) -> SigningKeyRecord:
+        raise NotImplementedError
+
+    def delete_signing_key(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, key_id: SigningKeyId) -> None:
+        raise NotImplementedError
+
+    def set_role_mapping(
+        self,
+        workspace_id: WorkspaceId,
+        deployment_id: DeploymentId,
+        *,
+        mode: RoleMatchMode,
+        mappings: Sequence[RoleMappingInput],
+    ) -> DeploymentRecord:
+        self.deployment = replace(
+            self.deployment,
+            role_match_mode=mode,
+            role_mappings=tuple(
+                RoleMappingEntry(external_role=m.external_role, role_id=m.role_id, role_name="mapped") for m in mappings
+            ),
+        )
+        return self.deployment
+
+
+def _build_fixture(
+    *,
+    mode: RoleMatchMode = RoleMatchMode.DIRECT,
+    mappings: tuple[RoleMappingEntry, ...] = (),
+) -> tuple[DeploymentService, ec.EllipticCurvePrivateKey, str, AppRoleSummary, AppRoleSummary]:
+    priv = ec.generate_private_key(ec.SECP256R1())
+    validated = PyJwkSigningKeyValidator(lambda: "key_static123456").validate(
+        json.loads(ECAlgorithm.to_jwk(priv.public_key()))
+    )
+    key_record = SigningKeyRecord(
+        id=SigningKeyId(uuid4()),
+        kid=validated.kid,
+        label="Web",
+        jwk_thumbprint=validated.jwk_thumbprint,
+        public_jwk=validated.public_jwk,
+        created_at=NOW,
+    )
+    vip_role = AppRoleSummary(id=RoleId(uuid4()), name="vip", prompt_published=True)
+    draft_role = AppRoleSummary(id=RoleId(uuid4()), name="staff", prompt_published=False)
+    dep = DeploymentRecord(
+        id=DeploymentId(uuid4()),
+        app_id=AppId(uuid4()),
+        kind=DeploymentKind.WIDGET,
+        name="Web widget",
+        code="abc123def456",
+        enabled=True,
+        site_key="pk_1",
+        allowed_origins=("https://host.example",),
+        anonymous_enabled=False,
+        anonymous_role_id=None,
+        jwt_issuer="https://host.example",
+        jwt_audience="beso",
+        jwks_url=None,
+        roles_claim="roles",
+        role_match_mode=mode,
+        signing_keys=(key_record,),
+        role_mappings=mappings,
+        created_at=NOW,
+    )
+    service = DeploymentService(
+        store=FakeDeploymentStore(dep, (vip_role, draft_role)),
+        key_validator=PyJwkSigningKeyValidator(),
+        inspector=CompositeHostTokenVerifier(),
+        clock=lambda: NOW,
+        max_signing_keys=5,
+    )
+    return service, priv, validated.kid, vip_role, draft_role
+
+
+def test_verify_token_reports_valid_token_and_unpublished_prompt_warning() -> None:
+    service, priv, kid, vip_role, draft_role = _build_fixture()
+    token = jwt.encode(
+        {
+            "iss": "https://host.example",
+            "aud": "beso",
+            "sub": "user-9",
+            "exp": int((NOW + timedelta(minutes=10)).timestamp()),
+            "name": "Linh",
+            "roles": ["  STAFF ", "VIP", "unknown"],
+        },
+        priv,
+        algorithm="ES256",
+        headers={"kid": kid},
+    )
+
+    report = service.verify_token(
+        CALLER, service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id, token
+    )
+
+    assert report.valid is True
+    assert report.failure_reason is None
+    assert (report.key_source, report.subject, report.expires_in_seconds) == (KeySource.SIGNING_KEY, "user-9", 600)
+    assert (report.issuer_ok, report.audience_ok, dict(report.attributes)) == (True, True, {"name": "Linh"})
+    assert report.raw_roles == ("staff", "vip", "unknown")
+    assert [(r.id, r.name, r.prompt_published) for r in report.matched_roles] == [
+        (draft_role.id, "staff", False),
+        (vip_role.id, "vip", True),
+    ]
+    assert report.unmatched_roles == ("unknown",)
+
+
+def test_verify_token_still_evaluates_roles_when_sample_token_is_expired() -> None:
+    service, priv, kid, vip_role, _ = _build_fixture()
+    dep_id = service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id
+    expired_token = jwt.encode(
+        {
+            "iss": "https://host.example",
+            "aud": ["other", "beso"],
+            "sub": "user-9",
+            "exp": int((NOW - timedelta(minutes=5)).timestamp()),
+            "roles": ["VIP"],
+        },
+        priv,
+        algorithm="ES256",
+        headers={"kid": kid},
+    )
+
+    report = service.verify_token(CALLER, dep_id, expired_token)
+
+    assert (report.valid, report.failure_reason) == (False, TokenFailureReason.EXPIRED)
+    assert report.expires_in_seconds == -300
+    assert (report.issuer_ok, report.audience_ok) == (True, True)
+    assert [r.id for r in report.matched_roles] == [vip_role.id]
+
+
+def test_verify_token_returns_empty_claims_when_signature_or_header_fails() -> None:
+    service, _, kid, _, _ = _build_fixture()
+    dep_id = service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id
+    wrong_key = ec.generate_private_key(ec.SECP256R1())
+    forged = jwt.encode(
+        {"sub": "attacker", "roles": ["vip"], "exp": int((NOW + timedelta(minutes=5)).timestamp())},
+        wrong_key,
+        algorithm="ES256",
+        headers={"kid": kid},
+    )
+    missing_kid = jwt.encode(
+        {"sub": "u", "exp": int((NOW + timedelta(minutes=5)).timestamp())},
+        wrong_key,
+        algorithm="ES256",
+    )
+
+    bad_sig = service.verify_token(CALLER, dep_id, forged)
+    assert (bad_sig.valid, bad_sig.failure_reason, bad_sig.subject, bad_sig.raw_roles) == (
+        False,
+        TokenFailureReason.INVALID_SIGNATURE,
+        None,
+        (),
+    )
+    no_kid = service.verify_token(CALLER, dep_id, missing_kid)
+    assert (no_kid.valid, no_kid.failure_reason) == (False, TokenFailureReason.MISSING_KID)
+
+
+def test_set_role_mapping_normalizes_and_rejects_duplicates() -> None:
+    service, _, _, vip_role, _ = _build_fixture()
+    dep_id = service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id
+
+    with pytest.raises(InvalidRoleMappingError):
+        service.set_role_mapping(
+            CALLER,
+            dep_id,
+            mode=RoleMatchMode.EXPLICIT,
+            mappings=[
+                RoleMappingInput(external_role="VIP", role_id=vip_role.id),
+                RoleMappingInput(external_role="  vip  ", role_id=vip_role.id),
+            ],
+        )
