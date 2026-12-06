@@ -285,7 +285,7 @@
           },
           "roles_claim": {
             "default": "roles",
-            "maxLength": 64,
+            "maxLength": 255,
             "title": "Roles Claim",
             "type": "string"
           }
@@ -624,6 +624,160 @@
           "cache_write_tokens"
         ],
         "title": "DailyUsageResponse",
+        "type": "object"
+      },
+      "DeploymentKind": {
+        "enum": [
+          "widget",
+          "console",
+          "standalone",
+          "api"
+        ],
+        "title": "DeploymentKind",
+        "type": "string"
+      },
+      "DeploymentResponse": {
+        "properties": {
+          "allowed_origins": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "anonymous_enabled": {
+            "title": "Anonymous Enabled",
+            "type": "boolean"
+          },
+          "anonymous_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Role Id"
+          },
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jwks_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwks Url"
+          },
+          "jwt_audience": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Audience"
+          },
+          "jwt_issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Issuer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DeploymentKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role_mappings": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMappingEntryResponse"
+            },
+            "title": "Role Mappings",
+            "type": "array"
+          },
+          "role_match_mode": {
+            "$ref": "#/components/schemas/RoleMatchMode"
+          },
+          "roles_claim": {
+            "title": "Roles Claim",
+            "type": "string"
+          },
+          "signing_keys": {
+            "items": {
+              "$ref": "#/components/schemas/SigningKeyResponse"
+            },
+            "title": "Signing Keys",
+            "type": "array"
+          },
+          "site_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Key"
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "kind",
+          "name",
+          "code",
+          "enabled",
+          "site_key",
+          "allowed_origins",
+          "anonymous_enabled",
+          "anonymous_role_id",
+          "jwt_issuer",
+          "jwt_audience",
+          "jwks_url",
+          "roles_claim",
+          "role_match_mode",
+          "signing_keys",
+          "role_mappings",
+          "created_at"
+        ],
+        "title": "DeploymentResponse",
         "type": "object"
       },
       "DocumentResponse": {
@@ -1167,6 +1321,14 @@
         "title": "IdentityMode",
         "type": "string"
       },
+      "KeySource": {
+        "enum": [
+          "signing_key",
+          "jwks_url"
+        ],
+        "title": "KeySource",
+        "type": "string"
+      },
       "KnowledgeBaseBody": {
         "properties": {
           "chunking": {
@@ -1361,6 +1523,30 @@
         "title": "MatchedChildResponse",
         "type": "object"
       },
+      "MatchedRoleResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prompt_published": {
+            "title": "Prompt Published",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prompt_published"
+        ],
+        "title": "MatchedRoleResponse",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "account_id": {
@@ -1553,6 +1739,27 @@
           "name"
         ],
         "title": "NewRoleBody",
+        "type": "object"
+      },
+      "NewSigningKeyBody": {
+        "properties": {
+          "label": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "public_jwk": {
+            "additionalProperties": true,
+            "title": "Public Jwk",
+            "type": "object"
+          }
+        },
+        "required": [
+          "label",
+          "public_jwk"
+        ],
+        "title": "NewSigningKeyBody",
         "type": "object"
       },
       "ParentChildChunkingBody": {
@@ -2165,6 +2372,79 @@
         "title": "RetrievedSource",
         "type": "object"
       },
+      "RoleMappingBody": {
+        "properties": {
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/RoleMappingItemBody"
+            },
+            "maxItems": 100,
+            "title": "Mappings",
+            "type": "array"
+          },
+          "role_match_mode": {
+            "$ref": "#/components/schemas/RoleMatchMode"
+          }
+        },
+        "required": [
+          "role_match_mode"
+        ],
+        "title": "RoleMappingBody",
+        "type": "object"
+      },
+      "RoleMappingEntryResponse": {
+        "properties": {
+          "external_role": {
+            "title": "External Role",
+            "type": "string"
+          },
+          "role_id": {
+            "format": "uuid",
+            "title": "Role Id",
+            "type": "string"
+          },
+          "role_name": {
+            "title": "Role Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_role",
+          "role_id",
+          "role_name"
+        ],
+        "title": "RoleMappingEntryResponse",
+        "type": "object"
+      },
+      "RoleMappingItemBody": {
+        "properties": {
+          "external_role": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "External Role",
+            "type": "string"
+          },
+          "role_id": {
+            "format": "uuid",
+            "title": "Role Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_role",
+          "role_id"
+        ],
+        "title": "RoleMappingItemBody",
+        "type": "object"
+      },
+      "RoleMatchMode": {
+        "enum": [
+          "direct",
+          "explicit"
+        ],
+        "title": "RoleMatchMode",
+        "type": "string"
+      },
       "RoleOptionResponse": {
         "properties": {
           "app_id": {
@@ -2580,6 +2860,49 @@
         "title": "SignInRequest",
         "type": "object"
       },
+      "SigningKeyResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "jwk_thumbprint": {
+            "title": "Jwk Thumbprint",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "public_jwk": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Public Jwk",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kid",
+          "label",
+          "jwk_thumbprint",
+          "public_jwk",
+          "created_at"
+        ],
+        "title": "SigningKeyResponse",
+        "type": "object"
+      },
       "Stopped": {
         "properties": {
           "conversation_id": {
@@ -2682,6 +3005,56 @@
           "text"
         ],
         "title": "TextDelta",
+        "type": "object"
+      },
+      "TokenFailureReason": {
+        "enum": [
+          "malformed_token",
+          "host_auth_not_configured",
+          "wrong_algorithm",
+          "missing_kid",
+          "unknown_kid",
+          "jwks_unreachable",
+          "invalid_signature",
+          "expired",
+          "wrong_issuer",
+          "wrong_audience",
+          "missing_subject",
+          "no_allowed_role"
+        ],
+        "title": "TokenFailureReason",
+        "type": "string"
+      },
+      "TokenHeaderResponse": {
+        "properties": {
+          "alg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alg"
+          },
+          "kid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kid"
+          }
+        },
+        "required": [
+          "alg",
+          "kid"
+        ],
+        "title": "TokenHeaderResponse",
         "type": "object"
       },
       "UploadLimitsBody": {
@@ -2806,6 +3179,147 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VerifyTokenBody": {
+        "properties": {
+          "token": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "VerifyTokenBody",
+        "type": "object"
+      },
+      "VerifyTokenResponse": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
+          "audience_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Ok"
+          },
+          "expires_in_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In Seconds"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "header": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenHeaderResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issuer_ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Ok"
+          },
+          "key_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matched_roles": {
+            "items": {
+              "$ref": "#/components/schemas/MatchedRoleResponse"
+            },
+            "title": "Matched Roles",
+            "type": "array"
+          },
+          "raw_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Raw Roles",
+            "type": "array"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "unmatched_roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched Roles",
+            "type": "array"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "failure_reason",
+          "header",
+          "key_source",
+          "subject",
+          "expires_in_seconds",
+          "issuer_ok",
+          "audience_ok",
+          "attributes",
+          "raw_roles",
+          "matched_roles",
+          "unmatched_roles"
+        ],
+        "title": "VerifyTokenResponse",
         "type": "object"
       },
       "controllers__console__auth__SessionResponse": {
@@ -3298,6 +3812,53 @@
         ]
       }
     },
+    "/console/api/apps/{app_id}/deployments": {
+      "get": {
+        "operationId": "list_app_deployments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeploymentResponse"
+                  },
+                  "title": "Response List App Deployments",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List App Deployments",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
     "/console/api/apps/{app_id}/knowledge": {
       "get": {
         "operationId": "get_app_knowledge",
@@ -3592,6 +4153,212 @@
         "summary": "Get App Usage",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/role-mapping": {
+      "put": {
+        "operationId": "set_deployment_role_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleMappingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Deployment Role Mapping",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/signing-keys": {
+      "post": {
+        "operationId": "add_deployment_signing_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSigningKeyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigningKeyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Deployment Signing Key",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/signing-keys/{key_id}": {
+      "delete": {
+        "operationId": "delete_deployment_signing_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Key Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Deployment Signing Key",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/verify-token": {
+      "post": {
+        "description": "Dry-run validate a host JWT in memory without creating end users or issuing sessions.",
+        "operationId": "verify_deployment_token",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Deployment Token",
+        "tags": [
+          "deployments"
         ]
       }
     },

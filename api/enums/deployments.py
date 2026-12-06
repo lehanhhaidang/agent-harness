@@ -1,4 +1,4 @@
-"""Deployment surface kinds."""
+"""Deployment surface kinds, role-matching modes, and token inspection codes."""
 
 from enum import StrEnum
 
@@ -8,3 +8,28 @@ class DeploymentKind(StrEnum):
     CONSOLE = "console"
     STANDALONE = "standalone"
     API = "api"
+
+
+class RoleMatchMode(StrEnum):
+    DIRECT = "direct"
+    EXPLICIT = "explicit"
+
+
+class KeySource(StrEnum):
+    SIGNING_KEY = "signing_key"
+    JWKS_URL = "jwks_url"
+
+
+class TokenFailureReason(StrEnum):
+    MALFORMED_TOKEN = "malformed_token"
+    HOST_AUTH_NOT_CONFIGURED = "host_auth_not_configured"
+    WRONG_ALGORITHM = "wrong_algorithm"
+    MISSING_KID = "missing_kid"
+    UNKNOWN_KID = "unknown_kid"
+    JWKS_UNREACHABLE = "jwks_unreachable"
+    INVALID_SIGNATURE = "invalid_signature"
+    EXPIRED = "expired"
+    WRONG_ISSUER = "wrong_issuer"
+    WRONG_AUDIENCE = "wrong_audience"
+    MISSING_SUBJECT = "missing_subject"
+    NO_ALLOWED_ROLE = "no_allowed_role"

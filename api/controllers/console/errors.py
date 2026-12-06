@@ -26,6 +26,16 @@ from services.apps.contracts import (
     RoleNameTakenError,
     RoleNotFoundError,
 )
+from services.deployments.contracts import (
+    DeploymentNotFoundError,
+    DeploymentsError,
+    InvalidRoleMappingError,
+    InvalidSigningKeyError,
+    SigningKeyConflictError,
+    SigningKeyLimitReachedError,
+    SigningKeyNotFoundError,
+    UnknownDeploymentRolesError,
+)
 from services.external_knowledge.contracts import (
     ExternalApiInUseError,
     ExternalApiNameTakenError,
@@ -63,8 +73,18 @@ from services.providers.contracts import (
     UnknownProviderError,
 )
 
-ConsoleError = AccountsError | ProvidersError | AppsError | KnowledgeError | FilesError | ExternalKnowledgeError
-_CONSOLE_ERRORS = (AccountsError, ProvidersError, AppsError, KnowledgeError, FilesError, ExternalKnowledgeError)
+ConsoleError = (
+    AccountsError | ProvidersError | AppsError | DeploymentsError | KnowledgeError | FilesError | ExternalKnowledgeError
+)
+_CONSOLE_ERRORS = (
+    AccountsError,
+    ProvidersError,
+    AppsError,
+    DeploymentsError,
+    KnowledgeError,
+    FilesError,
+    ExternalKnowledgeError,
+)
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
@@ -87,6 +107,13 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidAppSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_app_settings"),
     EmptyPromptError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "empty_prompt"),
     PromptConflictError: (status.HTTP_409_CONFLICT, "prompt_conflict"),
+    DeploymentNotFoundError: (status.HTTP_404_NOT_FOUND, "deployment_not_found"),
+    SigningKeyNotFoundError: (status.HTTP_404_NOT_FOUND, "signing_key_not_found"),
+    InvalidSigningKeyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_signing_key"),
+    SigningKeyConflictError: (status.HTTP_409_CONFLICT, "signing_key_conflict"),
+    SigningKeyLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "signing_key_limit_reached"),
+    InvalidRoleMappingError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_role_mapping"),
+    UnknownDeploymentRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
     KnowledgeBaseNotFoundError: (status.HTTP_404_NOT_FOUND, "knowledge_base_not_found"),
     DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),
     SegmentNotFoundError: (status.HTTP_404_NOT_FOUND, "segment_not_found"),

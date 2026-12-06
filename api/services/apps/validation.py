@@ -7,7 +7,7 @@ from services.apps.contracts import InvalidAppSettingsError, ModelChoice
 from services.providers.contracts import ModelPluginCatalog, UnknownProviderError
 
 ROLE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-CLAIM_NAME = re.compile(r"^[A-Za-z0-9_.:/-]{1,64}$")
+CLAIM_NAME = re.compile(r"^[A-Za-z0-9_.:/-]{1,255}$")
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 
 

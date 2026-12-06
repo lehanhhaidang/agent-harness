@@ -1,16 +1,29 @@
-"""Verify host-signed JWTs (ES256) against the app's JWKS.
+"""Verify host-signed JWTs (ES256) against static deployment signing keys and optional JWKS URLs.
 
-The algorithm is pinned to ES256 and the token header is used only to pick the
-key by `kid`; it never chooses the algorithm. Issuer and audience are checked
-when the app configures them. JWKS responses are cached per URL.
+The algorithm is pinned to ES256 and the token header's `kid` is required. Static signing keys
+configured on the deployment are checked in memory first; `jwks_url` is queried only when configured
+and `kid` is not among the static keys. The raw `EllipticCurvePublicKey` is passed to `jwt.decode`
+with `algorithms=["ES256"]` (avoiding `PyJWK` algorithm-binding pitfalls such as CVE-2026-48523).
 """
 
+import json
 from collections.abc import Mapping
 from typing import Any
 
 import jwt
+from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
 from jwt import PyJWKClient
+from jwt.algorithms import ECAlgorithm
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 
+from domain.deployments.roles import extract_role_claims
+from enums.deployments import KeySource, TokenFailureReason
+from services.deployments.contracts import (
+    SignatureCheckResult,
+    SignatureFailed,
+    SignatureVerified,
+    TokenHeaderInfo,
+)
 from services.widget.contracts import HostClaims, InvalidHostTokenError, PublicApp
 
 ALGORITHMS = ["ES256"]
@@ -20,30 +33,56 @@ JWKS_TIMEOUT_SECONDS = 5
 ATTRIBUTE_CLAIMS = ("name", "email")
 
 
-def _roles(value: Any) -> tuple[str, ...]:
-    if isinstance(value, str):
-        return tuple(part for part in value.replace(",", " ").split() if part)
-    if isinstance(value, list):
-        return tuple(item for item in value if isinstance(item, str))
-    return ()
-
-
-def _attributes(payload: Mapping[str, Any]) -> dict[str, str]:
+def extract_user_attributes(payload: Mapping[str, Any]) -> dict[str, str]:
     return {name: payload[name] for name in ATTRIBUTE_CLAIMS if isinstance(payload.get(name), str)}
 
 
-class JwksHostTokenVerifier:
+def _str_or_none(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _load_ec_public_key(jwk: Mapping[str, str]) -> EllipticCurvePublicKey:
+    key = ECAlgorithm.from_jwk(json.dumps(dict(jwk)))
+    if not isinstance(key, EllipticCurvePublicKey):
+        raise ValueError("Expected an EC public key.")
+    return key
+
+
+def _parse_header(
+    token: str,
+    *,
+    has_keys: bool,
+) -> TokenHeaderInfo | SignatureFailed:
+    try:
+        raw_header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError:
+        return SignatureFailed(kind="failed", reason=TokenFailureReason.MALFORMED_TOKEN, header=None)
+    header = TokenHeaderInfo(alg=_str_or_none(raw_header.get("alg")), kid=_str_or_none(raw_header.get("kid")))
+    if not has_keys:
+        return SignatureFailed(kind="failed", reason=TokenFailureReason.HOST_AUTH_NOT_CONFIGURED, header=header)
+    if header.alg != "ES256":
+        return SignatureFailed(kind="failed", reason=TokenFailureReason.WRONG_ALGORITHM, header=header)
+    if header.kid is None:
+        return SignatureFailed(kind="failed", reason=TokenFailureReason.MISSING_KID, header=header)
+    return header
+
+
+class CompositeHostTokenVerifier:
     def __init__(self) -> None:
         self._clients: dict[str, PyJWKClient] = {}
 
     def verify(self, token: str, app: PublicApp) -> HostClaims:
-        if not app.jwks_url:
+        header = _parse_header(token, has_keys=app.has_host_auth)
+        if isinstance(header, SignatureFailed):
             raise InvalidHostTokenError
+        resolved = self._lookup_key(token, header, signing_keys=app.signing_keys, jwks_url=app.jwks_url)
+        if isinstance(resolved, SignatureFailed):
+            raise InvalidHostTokenError
+        _, public_key = resolved
         try:
-            signing_key = self._client(app.jwks_url).get_signing_key_from_jwt(token)
             payload = jwt.decode(
                 token,
-                signing_key.key,
+                public_key,
                 algorithms=ALGORITHMS,
                 issuer=app.jwt_issuer,
                 audience=app.jwt_audience,
@@ -55,7 +94,91 @@ class JwksHostTokenVerifier:
         subject = payload.get("sub")
         if not isinstance(subject, str) or not subject:
             raise InvalidHostTokenError
-        return HostClaims(subject=subject, roles=_roles(payload.get(app.roles_claim)), attributes=_attributes(payload))
+        return HostClaims(
+            subject=subject,
+            roles=extract_role_claims(payload, app.roles_claim),
+            attributes=extract_user_attributes(payload),
+        )
+
+    def check_signature(
+        self,
+        token: str,
+        *,
+        signing_keys: Mapping[str, Mapping[str, str]],
+        jwks_url: str | None,
+    ) -> SignatureCheckResult:
+        header = _parse_header(token, has_keys=bool(signing_keys or jwks_url))
+        if isinstance(header, SignatureFailed):
+            return header
+        resolved = self._lookup_key(token, header, signing_keys=signing_keys, jwks_url=jwks_url)
+        if isinstance(resolved, SignatureFailed):
+            return resolved
+        source, public_key = resolved
+        try:
+            payload = jwt.decode(
+                token,
+                public_key,
+                algorithms=ALGORITHMS,
+                options={
+                    "verify_signature": True,
+                    "verify_exp": False,
+                    "verify_nbf": False,
+                    "verify_iat": False,
+                    "verify_aud": False,
+                    "verify_iss": False,
+                },
+            )
+        except jwt.InvalidSignatureError:
+            return SignatureFailed(
+                kind="failed", reason=TokenFailureReason.INVALID_SIGNATURE, header=header, key_source=source
+            )
+        except (jwt.PyJWTError, ValueError):
+            return SignatureFailed(
+                kind="failed", reason=TokenFailureReason.MALFORMED_TOKEN, header=header, key_source=source
+            )
+        return SignatureVerified(kind="verified", header=header, key_source=source, payload=payload)
+
+    def _lookup_key(
+        self,
+        token: str,
+        header: TokenHeaderInfo,
+        *,
+        signing_keys: Mapping[str, Mapping[str, str]],
+        jwks_url: str | None,
+    ) -> tuple[KeySource, EllipticCurvePublicKey] | SignatureFailed:
+        assert header.kid is not None
+        static_jwk = signing_keys.get(header.kid)
+        if static_jwk is not None:
+            try:
+                return (KeySource.SIGNING_KEY, _load_ec_public_key(static_jwk))
+            except (jwt.PyJWTError, ValueError, TypeError):
+                return SignatureFailed(
+                    kind="failed",
+                    reason=TokenFailureReason.INVALID_SIGNATURE,
+                    header=header,
+                    key_source=KeySource.SIGNING_KEY,
+                )
+        if not jwks_url:
+            return SignatureFailed(kind="failed", reason=TokenFailureReason.UNKNOWN_KID, header=header)
+        return self._lookup_remote_key(token, header, jwks_url)
+
+    def _lookup_remote_key(
+        self, token: str, header: TokenHeaderInfo, jwks_url: str
+    ) -> tuple[KeySource, EllipticCurvePublicKey] | SignatureFailed:
+        try:
+            remote = self._client(jwks_url).get_signing_key_from_jwt(token)
+        except PyJWKClientConnectionError:
+            return SignatureFailed(kind="failed", reason=TokenFailureReason.JWKS_UNREACHABLE, header=header)
+        except (PyJWKClientError, jwt.PyJWTError, ValueError):
+            return SignatureFailed(kind="failed", reason=TokenFailureReason.UNKNOWN_KID, header=header)
+        if not isinstance(remote.key, EllipticCurvePublicKey):
+            return SignatureFailed(
+                kind="failed",
+                reason=TokenFailureReason.WRONG_ALGORITHM,
+                header=header,
+                key_source=KeySource.JWKS_URL,
+            )
+        return (KeySource.JWKS_URL, remote.key)
 
     def _client(self, jwks_url: str) -> PyJWKClient:
         client = self._clients.get(jwks_url)
@@ -63,3 +186,6 @@ class JwksHostTokenVerifier:
             client = PyJWKClient(jwks_url, cache_keys=True, lifespan=JWKS_CACHE_SECONDS, timeout=JWKS_TIMEOUT_SECONDS)
             self._clients[jwks_url] = client
         return client
+
+
+JwksHostTokenVerifier = CompositeHostTokenVerifier

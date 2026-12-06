@@ -3,6 +3,7 @@
 import hmac
 from dataclasses import dataclass
 
+from domain.deployments.roles import resolve_roles
 from libs.caller import AnonymousCaller, ChatCaller, EndUserCaller
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
@@ -41,11 +42,16 @@ class WidgetAdmissionService:
     def admit_host_user(self, app_code: str, host_token: str) -> WidgetSession:
         """Raises `UnknownAppError`, `HostAuthNotConfiguredError`, `InvalidHostTokenError`, or `NoAllowedRoleError`."""
         app = self._app(app_code)
-        if not app.jwks_url:
+        if not app.has_host_auth:
             raise HostAuthNotConfiguredError
         claims = self.host_tokens.verify(host_token, app)
-        roles = tuple(dict.fromkeys(role for role in claims.roles if role in app.role_ids))
-        if not roles:
+        resolved = resolve_roles(
+            claims.roles,
+            mode=app.role_match_mode,
+            app_roles=app.role_ids,
+            explicit_mappings=app.role_mappings,
+        )
+        if not resolved.role_ids:
             raise NoAllowedRoleError
         end_user_id = self.end_users.upsert(app, claims.subject, is_anonymous=False)
         caller = EndUserCaller(
@@ -53,8 +59,8 @@ class WidgetAdmissionService:
             app_id=app.app_id,
             deployment_id=app.deployment_id,
             end_user_id=end_user_id,
-            roles=roles,
-            role_ids=tuple(app.role_ids[role] for role in roles),
+            roles=resolved.role_names,
+            role_ids=resolved.role_ids,
             attributes={"id": claims.subject, **claims.attributes},
         )
         return self._session(caller)
@@ -65,7 +71,7 @@ class WidgetAdmissionService:
         return EmbedSettings(
             allowed_origins=app.allowed_origins,
             anonymous_enabled=bool(app.anonymous_enabled and app.anonymous_role),
-            host_sign_in=bool(app.jwks_url),
+            host_sign_in=app.has_host_auth,
         )
 
     def admit_anonymous(self, app_code: str, site_key: str, session_id: str, origin: str) -> WidgetSession:
