@@ -6,8 +6,9 @@ import Script from "next/script";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useApps } from "@/features/apps";
+import { useActiveConsoleDeployment } from "@/features/apps";
 import { SessionGuard, SignOutButton } from "@/features/session";
+import { startConsoleSession } from "@/shared/api";
 import { fallbackLanguage, supportedLanguages, useLanguagePreference } from "@/shared/i18n";
 import { useIsHydrated, useThemePreference } from "@/shared/theme";
 import { cx, Switch } from "@/shared/ui";
@@ -15,7 +16,11 @@ import { cx, Switch } from "@/shared/ui";
 declare global {
   interface Window {
     BesoChat?: {
-      init: (config: { appCode: string; siteKey: string }) => { destroy: () => void };
+      init: (config: {
+        appCode: string;
+        siteKey?: string;
+        getSession?: () => Promise<{ token: string; expiresIn: number }>;
+      }) => { destroy: () => void };
     };
   }
 }
@@ -41,17 +46,24 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 }
 
 function ConsoleWidget() {
-  const { data: apps } = useApps();
+  const { data } = useActiveConsoleDeployment();
   const [ready, setReady] = useState(false);
-  const app = apps?.find((item) => item.anonymous_enabled && Boolean(item.anonymous_role));
-  const appCode = app?.app_code;
-  const siteKey = app?.site_key;
+  const active = data?.deployment ?? null;
+  const deploymentId = active?.id;
+  const appCode = active?.code;
+  const role = active?.role;
 
   useEffect(() => {
-    if (!ready || !appCode || !siteKey || !window.BesoChat) return;
-    const widget = window.BesoChat.init({ appCode, siteKey });
+    if (!ready || !deploymentId || !appCode || !role || !window.BesoChat) return;
+    const widget = window.BesoChat.init({
+      appCode,
+      getSession: async () => {
+        const res = await startConsoleSession({ throwOnError: true });
+        return { token: res.data.token, expiresIn: res.data.expires_in };
+      },
+    });
     return () => widget.destroy();
-  }, [ready, appCode, siteKey]);
+  }, [ready, deploymentId, appCode, role]);
 
   return <Script src="/embed.js" strategy="afterInteractive" onReady={() => setReady(true)} />;
 }

@@ -1,6 +1,60 @@
 {
   "components": {
     "schemas": {
+      "ActiveConsoleDeploymentResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app_id",
+          "app_name",
+          "code",
+          "role"
+        ],
+        "title": "ActiveConsoleDeploymentResponse",
+        "type": "object"
+      },
+      "ActiveConsoleResponse": {
+        "properties": {
+          "deployment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveConsoleDeploymentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deployment"
+        ],
+        "title": "ActiveConsoleResponse",
+        "type": "object"
+      },
       "AddDocumentsBody": {
         "properties": {
           "file_ids": {
@@ -544,6 +598,111 @@
         "title": "ConnectionCheckResponse",
         "type": "object"
       },
+      "ConsoleDeploymentBody": {
+        "properties": {
+          "admin_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Role Id"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "owner_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role Id"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ConsoleDeploymentBody",
+        "type": "object"
+      },
+      "ConsoleSessionCallerResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "attributes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
+          "end_user_id": {
+            "format": "uuid",
+            "title": "End User Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "app_id",
+          "end_user_id",
+          "role",
+          "roles",
+          "attributes"
+        ],
+        "title": "ConsoleSessionCallerResponse",
+        "type": "object"
+      },
+      "ConsoleSessionResponse": {
+        "properties": {
+          "caller": {
+            "$ref": "#/components/schemas/ConsoleSessionCallerResponse"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in",
+          "caller"
+        ],
+        "title": "ConsoleSessionResponse",
+        "type": "object"
+      },
       "CredentialsRequest": {
         "properties": {
           "values": {
@@ -898,6 +1057,11 @@
       },
       "EmbedSettingsResponse": {
         "properties": {
+          "allow_same_origin": {
+            "default": false,
+            "title": "Allow Same Origin",
+            "type": "boolean"
+          },
           "allowed_origins": {
             "items": {
               "type": "string"
@@ -907,6 +1071,11 @@
           },
           "anonymous_enabled": {
             "title": "Anonymous Enabled",
+            "type": "boolean"
+          },
+          "console_sign_in": {
+            "default": false,
+            "title": "Console Sign In",
             "type": "boolean"
           },
           "host_sign_in": {
@@ -3859,6 +4028,60 @@
         ]
       }
     },
+    "/console/api/apps/{app_id}/deployments/console": {
+      "put": {
+        "description": "Create or update the app's Admin UI `console` deployment; enabling it switches off any other.",
+        "operationId": "upsert_console_deployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsoleDeploymentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Console Deployment",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
     "/console/api/apps/{app_id}/knowledge": {
       "get": {
         "operationId": "get_app_knowledge",
@@ -4153,6 +4376,50 @@
         "summary": "Get App Usage",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/deployments/console/active": {
+      "get": {
+        "description": "Return the active `console` deployment visible to the signed-in admin's workspace role, or null.",
+        "operationId": "get_active_console_deployment",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveConsoleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Active Console Deployment",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/console/session": {
+      "post": {
+        "description": "Issue a short-lived chat session bound to the signed-in admin's account and mapped app role.",
+        "operationId": "start_console_session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Start Console Session",
+        "tags": [
+          "deployments"
         ]
       }
     },

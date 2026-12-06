@@ -27,8 +27,10 @@ from services.apps.contracts import (
     RoleNotFoundError,
 )
 from services.deployments.contracts import (
+    ConsoleRoleNotMappedError,
     DeploymentNotFoundError,
     DeploymentsError,
+    InvalidDeploymentKindError,
     InvalidRoleMappingError,
     InvalidSigningKeyError,
     SigningKeyConflictError,
@@ -114,6 +116,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SigningKeyLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "signing_key_limit_reached"),
     InvalidRoleMappingError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_role_mapping"),
     UnknownDeploymentRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
+    InvalidDeploymentKindError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_deployment_kind"),
+    ConsoleRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "console_role_not_mapped"),
     KnowledgeBaseNotFoundError: (status.HTTP_404_NOT_FOUND, "knowledge_base_not_found"),
     DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),
     SegmentNotFoundError: (status.HTTP_404_NOT_FOUND, "segment_not_found"),

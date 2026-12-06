@@ -4,17 +4,20 @@ from collections.abc import Sequence
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, delete, func, select
+from sqlalchemy import CursorResult, delete, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.deployments import RoleMatchMode
-from libs.caller import AppId, DeploymentId, RoleId, WorkspaceId
+from enums.accounts import WorkspaceRole
+from enums.deployments import DeploymentKind, RoleMatchMode
+from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey
+from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey, EndUser, Workspace
 from services.apps.contracts import AppNotFoundError
 from services.deployments.contracts import (
+    ActiveConsoleDeployment,
     AppRoleSummary,
+    ConsoleDeploymentInput,
     DeploymentNotFoundError,
     DeploymentRecord,
     RoleMappingEntry,
@@ -27,6 +30,9 @@ from services.deployments.contracts import (
     UnknownDeploymentRolesError,
     ValidatedSigningKey,
 )
+
+DEFAULT_CONSOLE_NAME = "Admin console"
+ACCOUNT_SUBJECT_PREFIX = "account:"
 
 
 def _key_record(row: DeploymentSigningKey) -> SigningKeyRecord:
@@ -197,6 +203,207 @@ class SqlDeploymentStore:
                 for item in mappings
             ]
             return _deployment_record(dep, keys, entries)
+
+    def upsert_console_deployment(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        *,
+        default_code: str,
+        data: ConsoleDeploymentInput,
+    ) -> DeploymentRecord:
+        requested = [
+            RoleMappingInput(external_role=ws_role.value, role_id=role_id)
+            for ws_role, role_id in (
+                (WorkspaceRole.OWNER, data.owner_role_id),
+                (WorkspaceRole.ADMIN, data.admin_role_id),
+            )
+            if role_id is not None
+        ]
+        now = utcnow()
+        with self._sessions.begin() as session:
+            session.scalar(select(Workspace.id).where(Workspace.id == workspace_id).with_for_update())
+            if session.scalar(select(App.id).where(App.workspace_id == workspace_id, App.id == app_id)) is None:
+                raise AppNotFoundError
+            role_names = self._verify_app_roles(session, workspace_id, app_id, requested)
+            if data.enabled:
+                session.execute(
+                    update(Deployment)
+                    .where(
+                        Deployment.workspace_id == workspace_id,
+                        Deployment.kind == DeploymentKind.CONSOLE,
+                        Deployment.enabled.is_(True),
+                        Deployment.app_id != app_id,
+                    )
+                    .values(enabled=False, updated_at=now)
+                )
+            dep = self._get_or_create_console_row(session, workspace_id, app_id, default_code, data.enabled)
+            session.execute(
+                delete(DeploymentRoleMapping).where(
+                    DeploymentRoleMapping.workspace_id == workspace_id,
+                    DeploymentRoleMapping.deployment_id == dep.id,
+                )
+            )
+            for item in requested:
+                session.add(
+                    DeploymentRoleMapping(
+                        workspace_id=workspace_id,
+                        app_id=app_id,
+                        deployment_id=dep.id,
+                        external_role=item.external_role,
+                        role_id=item.role_id,
+                    )
+                )
+            session.flush()
+            entries = [
+                RoleMappingEntry(
+                    external_role=item.external_role,
+                    role_id=item.role_id,
+                    role_name=role_names[item.role_id],
+                )
+                for item in requested
+            ]
+            return _deployment_record(dep, (), entries)
+
+    def find_active_console(
+        self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole
+    ) -> ActiveConsoleDeployment | None:
+        statement = (
+            select(Deployment.id, Deployment.app_id, App.name, Deployment.code, AppRole.name, AppRole.id)
+            .join(App, (App.id == Deployment.app_id) & (App.workspace_id == Deployment.workspace_id))
+            .join(
+                DeploymentRoleMapping,
+                (DeploymentRoleMapping.deployment_id == Deployment.id)
+                & (DeploymentRoleMapping.workspace_id == Deployment.workspace_id)
+                & (DeploymentRoleMapping.external_role == workspace_role.value),
+            )
+            .join(
+                AppRole,
+                (AppRole.id == DeploymentRoleMapping.role_id) & (AppRole.workspace_id == Deployment.workspace_id),
+            )
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.kind == DeploymentKind.CONSOLE,
+                Deployment.enabled.is_(True),
+            )
+        )
+        with self._sessions() as session:
+            found = session.execute(statement).first()
+            if found is None:
+                return None
+            dep_id, app_id, app_name, code, role_name, role_id = found
+            return ActiveConsoleDeployment(
+                id=DeploymentId(dep_id),
+                app_id=AppId(app_id),
+                app_name=app_name,
+                code=code,
+                role=role_name,
+                role_id=RoleId(role_id),
+            )
+
+    def has_enabled_console(self, workspace_id: WorkspaceId) -> bool:
+        statement = select(
+            exists().where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.kind == DeploymentKind.CONSOLE,
+                Deployment.enabled.is_(True),
+            )
+        )
+        with self._sessions() as session:
+            return bool(session.scalar(statement))
+
+    def upsert_account_end_user(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        deployment_id: DeploymentId,
+        account_id: AccountId,
+    ) -> EndUserId:
+        subject = f"{ACCOUNT_SUBJECT_PREFIX}{account_id}"
+        existing = self._touch_end_user(workspace_id, deployment_id, subject, account_id)
+        if existing is not None:
+            return existing
+        try:
+            with self._sessions.begin() as session:
+                row = EndUser(
+                    workspace_id=workspace_id,
+                    app_id=app_id,
+                    deployment_id=deployment_id,
+                    account_id=account_id,
+                    subject=subject,
+                    is_anonymous=False,
+                    last_seen_at=utcnow(),
+                )
+                session.add(row)
+                session.flush()
+                return EndUserId(row.id)
+        except IntegrityError:
+            winner = self._touch_end_user(workspace_id, deployment_id, subject, account_id)
+            if winner is None:
+                raise
+            return winner
+
+    def _touch_end_user(
+        self,
+        workspace_id: WorkspaceId,
+        deployment_id: DeploymentId,
+        subject: str,
+        account_id: AccountId,
+    ) -> EndUserId | None:
+        lookup = select(EndUser.id).where(
+            EndUser.workspace_id == workspace_id,
+            EndUser.deployment_id == deployment_id,
+            EndUser.subject == subject,
+        )
+        with self._sessions.begin() as session:
+            found = session.scalar(lookup)
+            if found is None:
+                return None
+            session.execute(
+                update(EndUser)
+                .where(EndUser.workspace_id == workspace_id, EndUser.id == found)
+                .values(account_id=account_id, last_seen_at=utcnow())
+            )
+            return EndUserId(found)
+
+    @staticmethod
+    def _get_or_create_console_row(
+        session: Session,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        default_code: str,
+        enabled: bool,
+    ) -> Deployment:
+        existing = session.scalar(
+            select(Deployment)
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.app_id == app_id,
+                Deployment.kind == DeploymentKind.CONSOLE,
+            )
+            .with_for_update()
+        )
+        if existing is not None:
+            existing.enabled = enabled
+            existing.role_match_mode = RoleMatchMode.EXPLICIT
+            existing.updated_at = utcnow()
+            return existing
+        created = Deployment(
+            workspace_id=workspace_id,
+            app_id=app_id,
+            kind=DeploymentKind.CONSOLE,
+            name=DEFAULT_CONSOLE_NAME,
+            code=default_code,
+            enabled=enabled,
+            site_key=None,
+            allowed_origins=[],
+            anonymous_enabled=False,
+            anonymous_role_id=None,
+            role_match_mode=RoleMatchMode.EXPLICIT,
+        )
+        session.add(created)
+        session.flush()
+        return created
 
     @staticmethod
     def _load_deployment(

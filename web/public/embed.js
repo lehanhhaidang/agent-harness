@@ -6,6 +6,8 @@
  *   siteKey       public site key, for visitors who are not signed in
  *   getHostToken  async () => string; a short-lived ES256 token from the host
  *                 backend, for signed-in visitors (asked for again on expiry)
+ *   getSession    async () => { token, expiresIn }; a console-issued widget
+ *                 session from the Admin UI host page
  *   theme         { "--color-primary": "...", ... } CSS variables for the widget
  *   container     element to render into; without it a floating button opens the chat
  *   launcherLabel text of the floating button (default "Chat")
@@ -21,7 +23,7 @@
   var script = document.currentScript;
   var widgetOrigin = script && script.src ? new URL(script.src).origin : window.location.origin;
   var PREFIX = "beso:";
-  var FROM_WIDGET = { ready: true, "token-request": true, close: true };
+  var FROM_WIDGET = { ready: true, "token-request": true, "session-request": true, close: true };
   var HANDSHAKE_INTERVAL_MS = 250;
   var HANDSHAKE_TIMEOUT_MS = 15000;
 
@@ -115,6 +117,7 @@
       send("init", {
         siteKey: typeof config.siteKey === "string" ? config.siteKey : null,
         signedIn: typeof config.getHostToken === "function",
+        consoleSession: typeof config.getSession === "function",
         theme: config.theme && typeof config.theme === "object" ? config.theme : {},
       });
     }, HANDSHAKE_INTERVAL_MS);
@@ -132,6 +135,8 @@
         panel.close();
       } else if (type === "token-request") {
         answerTokenRequest(config, send, data.requestId);
+      } else if (type === "session-request") {
+        answerSessionRequest(config, send, data.requestId);
       }
     }
 
@@ -157,6 +162,31 @@
         },
         function () {
           send("token", { requestId: requestId, hostToken: null });
+        },
+      );
+  }
+
+  function answerSessionRequest(config, send, requestId) {
+    if (typeof requestId !== "string" || typeof config.getSession !== "function") return;
+    Promise.resolve()
+      .then(function () {
+        return config.getSession();
+      })
+      .then(
+        function (result) {
+          var valid =
+            result &&
+            typeof result.token === "string" &&
+            result.token.length > 0 &&
+            typeof result.expiresIn === "number" &&
+            result.expiresIn > 0;
+          send("session", {
+            requestId: requestId,
+            session: valid ? { token: result.token, expiresIn: result.expiresIn } : null,
+          });
+        },
+        function () {
+          send("session", { requestId: requestId, session: null });
         },
       );
   }

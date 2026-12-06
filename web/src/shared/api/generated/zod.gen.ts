@@ -3,6 +3,24 @@
 import * as z from 'zod';
 
 /**
+ * ActiveConsoleDeploymentResponse
+ */
+export const zActiveConsoleDeploymentResponse = z.object({
+    app_id: z.uuid(),
+    app_name: z.string(),
+    code: z.string(),
+    id: z.uuid(),
+    role: z.string()
+});
+
+/**
+ * ActiveConsoleResponse
+ */
+export const zActiveConsoleResponse = z.object({
+    deployment: zActiveConsoleDeploymentResponse.nullable()
+});
+
+/**
  * AddDocumentsBody
  */
 export const zAddDocumentsBody = z.object({
@@ -104,6 +122,36 @@ export const zConnectionCheckResponse = z.object({
 });
 
 /**
+ * ConsoleDeploymentBody
+ */
+export const zConsoleDeploymentBody = z.object({
+    admin_role_id: z.uuid().nullish(),
+    enabled: z.boolean(),
+    owner_role_id: z.uuid().nullish()
+});
+
+/**
+ * ConsoleSessionCallerResponse
+ */
+export const zConsoleSessionCallerResponse = z.object({
+    app_id: z.uuid(),
+    attributes: z.record(z.string(), z.string()),
+    end_user_id: z.uuid(),
+    kind: z.string(),
+    role: z.string(),
+    roles: z.array(z.string())
+});
+
+/**
+ * ConsoleSessionResponse
+ */
+export const zConsoleSessionResponse = z.object({
+    caller: zConsoleSessionCallerResponse,
+    expires_in: z.int(),
+    token: z.string()
+});
+
+/**
  * CredentialsRequest
  */
 export const zCredentialsRequest = z.object({
@@ -185,8 +233,10 @@ export const zDraftBody = z.object({
  * EmbedSettingsResponse
  */
 export const zEmbedSettingsResponse = z.object({
+    allow_same_origin: z.boolean().optional().default(false),
     allowed_origins: z.array(z.string()),
     anonymous_enabled: z.boolean(),
+    console_sign_in: z.boolean().optional().default(false),
     host_sign_in: z.boolean()
 });
 
@@ -1166,6 +1216,17 @@ export const zListAppDeploymentsPath = z.object({
  */
 export const zListAppDeploymentsResponse = z.array(zDeploymentResponse);
 
+export const zUpsertConsoleDeploymentBody = zConsoleDeploymentBody;
+
+export const zUpsertConsoleDeploymentPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpsertConsoleDeploymentResponse = zDeploymentResponse;
+
 export const zGetAppKnowledgePath = z.object({
     app_id: z.uuid()
 });
@@ -1231,6 +1292,16 @@ export const zGetAppUsageQuery = z.object({
  * Successful Response
  */
 export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
+
+/**
+ * Successful Response
+ */
+export const zGetActiveConsoleDeploymentResponse = zActiveConsoleResponse;
+
+/**
+ * Successful Response
+ */
+export const zStartConsoleSessionResponse = zConsoleSessionResponse;
 
 export const zSetDeploymentRoleMappingBody = zRoleMappingBody;
 

@@ -10,8 +10,10 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
 from extensions.dependencies import ServicesDep
-from libs.caller import AppId, DeploymentId, RoleId
+from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller, RoleId
 from services.deployments.contracts import (
+    ActiveConsoleDeployment,
+    ConsoleDeploymentInput,
     DeploymentRecord,
     MatchedRoleInfo,
     RoleMappingEntry,
@@ -21,6 +23,7 @@ from services.deployments.contracts import (
     TokenHeaderInfo,
     TokenInspectionReport,
 )
+from services.widget.contracts import WidgetSession
 
 router = APIRouter(prefix="/console/api", tags=["deployments"])
 
@@ -78,6 +81,39 @@ class DeploymentResponse(BaseModel):
 
 class VerifyTokenBody(BaseModel):
     token: str = Field(min_length=1, max_length=16_384)
+
+
+class ConsoleDeploymentBody(BaseModel):
+    enabled: bool
+    owner_role_id: UUID | None = None
+    admin_role_id: UUID | None = None
+
+
+class ActiveConsoleDeploymentResponse(BaseModel):
+    id: UUID
+    app_id: UUID
+    app_name: str
+    code: str
+    role: str
+
+
+class ActiveConsoleResponse(BaseModel):
+    deployment: ActiveConsoleDeploymentResponse | None
+
+
+class ConsoleSessionCallerResponse(BaseModel):
+    kind: str
+    app_id: UUID
+    end_user_id: UUID
+    role: str
+    roles: list[str]
+    attributes: dict[str, str]
+
+
+class ConsoleSessionResponse(BaseModel):
+    token: str
+    expires_in: int
+    caller: ConsoleSessionCallerResponse
 
 
 class TokenHeaderResponse(BaseModel):
@@ -176,6 +212,63 @@ def _report(report: TokenInspectionReport) -> VerifyTokenResponse:
 @router.get("/apps/{app_id}/deployments", response_model=list[DeploymentResponse])
 def list_app_deployments(app_id: UUID, caller: AdminDep, services: ServicesDep) -> list[DeploymentResponse]:
     return [_deployment(row) for row in services.deployments.list_by_app(caller, AppId(app_id))]
+
+
+@router.put("/apps/{app_id}/deployments/console", response_model=DeploymentResponse)
+def upsert_console_deployment(
+    app_id: UUID,
+    body: ConsoleDeploymentBody,
+    caller: AdminDep,
+    services: ServicesDep,
+) -> DeploymentResponse:
+    """Create or update the app's Admin UI `console` deployment; enabling it switches off any other."""
+    updated = services.deployments.upsert_console(
+        caller,
+        AppId(app_id),
+        ConsoleDeploymentInput(
+            enabled=body.enabled,
+            owner_role_id=RoleId(body.owner_role_id) if body.owner_role_id else None,
+            admin_role_id=RoleId(body.admin_role_id) if body.admin_role_id else None,
+        ),
+    )
+    return _deployment(updated)
+
+
+@router.get("/deployments/console/active", response_model=ActiveConsoleResponse)
+def get_active_console_deployment(caller: AdminDep, services: ServicesDep) -> ActiveConsoleResponse:
+    """Return the active `console` deployment visible to the signed-in admin's workspace role, or null."""
+    active: ActiveConsoleDeployment | None = services.deployments.get_active_console(caller)
+    if active is None:
+        return ActiveConsoleResponse(deployment=None)
+    return ActiveConsoleResponse(
+        deployment=ActiveConsoleDeploymentResponse(
+            id=active.id,
+            app_id=active.app_id,
+            app_name=active.app_name,
+            code=active.code,
+            role=active.role,
+        )
+    )
+
+
+@router.post("/deployments/console/session", response_model=ConsoleSessionResponse)
+def start_console_session(caller: AdminDep, services: ServicesDep) -> ConsoleSessionResponse:
+    """Issue a short-lived chat session bound to the signed-in admin's account and mapped app role."""
+    session: WidgetSession = services.deployments.issue_console_session(caller)
+    session_caller: ChatCaller = session.caller
+    assert isinstance(session_caller, EndUserCaller)
+    return ConsoleSessionResponse(
+        token=session.token,
+        expires_in=session.expires_in,
+        caller=ConsoleSessionCallerResponse(
+            kind="user",
+            app_id=session_caller.app_id,
+            end_user_id=session_caller.end_user_id,
+            role=session_caller.role,
+            roles=list(session_caller.roles),
+            attributes=dict(session_caller.attributes),
+        ),
+    )
 
 
 @router.post(

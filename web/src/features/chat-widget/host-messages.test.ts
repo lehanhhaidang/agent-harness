@@ -43,6 +43,43 @@ describe("readHostMessage", () => {
     ).toBeNull();
     expect(readHostMessage({ data: "beso:init", origin, source }, parent, allowed)).toBeNull();
   });
+
+  it("accepts console session grants and rejects malformed session payloads", () => {
+    const source = parent as MessageEventSource;
+    const valid = readHostMessage(
+      {
+        data: {
+          type: "beso:session",
+          requestId: "req-1",
+          session: { token: "wt_123", expiresIn: 3600 },
+        },
+        origin: ORIGIN,
+        source,
+      },
+      parent,
+      allowed,
+    );
+    expect(valid).toEqual({
+      type: "beso:session",
+      requestId: "req-1",
+      session: { token: "wt_123", expiresIn: 3600 },
+    });
+    expect(
+      readHostMessage(
+        {
+          data: {
+            type: "beso:session",
+            requestId: "req-1",
+            session: { token: "wt_123", expiresIn: 0 },
+          },
+          origin: ORIGIN,
+          source,
+        },
+        parent,
+        allowed,
+      ),
+    ).toBeNull();
+  });
 });
 
 describe("safeTheme", () => {

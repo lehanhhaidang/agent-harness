@@ -13,12 +13,18 @@ from jwt.algorithms import ECAlgorithm
 
 from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
+from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
-from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, RoleId, WorkspaceId
+from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from services.accounts.contracts import NewAccount
 from services.deployments.contracts import (
+    ActiveConsoleDeployment,
     AppRoleSummary,
+    ConsoleDeploymentInput,
+    ConsoleRoleNotMappedError,
     DeploymentRecord,
+    InvalidDeploymentKindError,
     InvalidRoleMappingError,
     RoleMappingEntry,
     RoleMappingInput,
@@ -27,6 +33,7 @@ from services.deployments.contracts import (
     ValidatedSigningKey,
 )
 from services.deployments.service import DeploymentService
+from tests.fakes.accounts import InMemoryAccounts
 
 NOW = datetime(2026, 12, 6, 15, 0, 0, tzinfo=UTC)
 CALLER = AdminCaller(
@@ -81,6 +88,46 @@ class FakeDeploymentStore:
         )
         return self.deployment
 
+    def upsert_console_deployment(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        *,
+        default_code: str,
+        data: ConsoleDeploymentInput,
+    ) -> DeploymentRecord:
+        raise NotImplementedError
+
+    def find_active_console(
+        self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole
+    ) -> ActiveConsoleDeployment | None:
+        if self.deployment.kind is not DeploymentKind.CONSOLE or not self.deployment.enabled:
+            return None
+        by_id = {r.id: r.name for r in self.roles}
+        for m in self.deployment.role_mappings:
+            if m.external_role == workspace_role.value and m.role_id in by_id:
+                return ActiveConsoleDeployment(
+                    id=self.deployment.id,
+                    app_id=self.deployment.app_id,
+                    app_name="App",
+                    code=self.deployment.code,
+                    role=by_id[m.role_id],
+                    role_id=m.role_id,
+                )
+        return None
+
+    def has_enabled_console(self, workspace_id: WorkspaceId) -> bool:
+        return self.deployment.kind is DeploymentKind.CONSOLE and self.deployment.enabled
+
+    def upsert_account_end_user(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        deployment_id: DeploymentId,
+        account_id: AccountId,
+    ) -> EndUserId:
+        return EndUserId(uuid4())
+
 
 def _build_fixture(
     *,
@@ -121,12 +168,17 @@ def _build_fixture(
         role_mappings=mappings,
         created_at=NOW,
     )
+    accounts = InMemoryAccounts()
+    accounts.complete_setup("W", NewAccount("owner@example.com", "Owner", "h"), NOW)
     service = DeploymentService(
         store=FakeDeploymentStore(dep, (vip_role, draft_role)),
+        accounts=accounts,
         key_validator=PyJwkSigningKeyValidator(),
         inspector=CompositeHostTokenVerifier(),
+        widget_tokens=JwtWidgetTokenCodec(b"s" * 32, 3600, lambda: NOW),
         clock=lambda: NOW,
         max_signing_keys=5,
+        widget_token_ttl=3600,
     )
     return service, priv, validated.kid, vip_role, draft_role
 
@@ -228,3 +280,45 @@ def test_set_role_mapping_normalizes_and_rejects_duplicates() -> None:
                 RoleMappingInput(external_role="  vip  ", role_id=vip_role.id),
             ],
         )
+
+
+def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace_role() -> None:
+    service, _, _, vip_role, _ = _build_fixture()
+    store = service.store
+    accounts = service.accounts
+    assert isinstance(store, FakeDeploymentStore)
+    assert isinstance(accounts, InMemoryAccounts)
+    assert accounts.setup_workspace is not None
+    owner_account = accounts.list_members(accounts.setup_workspace)[0].account
+    owner_caller = AdminCaller(
+        account_id=owner_account.id,
+        workspace_id=accounts.setup_workspace,
+        role=WorkspaceRole.OWNER,
+    )
+    store.deployment = replace(
+        store.deployment,
+        kind=DeploymentKind.CONSOLE,
+        enabled=True,
+        signing_keys=(),
+        role_mappings=(RoleMappingEntry(external_role="owner", role_id=vip_role.id, role_name="vip"),),
+    )
+
+    with pytest.raises(InvalidDeploymentKindError):
+        service.verify_token(owner_caller, store.deployment.id, "any-token")
+
+    with pytest.raises(InvalidRoleMappingError):
+        service.upsert_console(owner_caller, store.deployment.app_id, ConsoleDeploymentInput(enabled=True))
+
+    owner_session = service.issue_console_session(owner_caller)
+    assert owner_session.caller.role == "vip"
+
+    admin_member = accounts.add_member(
+        accounts.setup_workspace, NewAccount("admin@example.com", "Admin", "h"), WorkspaceRole.ADMIN
+    )
+    admin_caller = AdminCaller(
+        account_id=admin_member.account.id,
+        workspace_id=accounts.setup_workspace,
+        role=WorkspaceRole.ADMIN,
+    )
+    with pytest.raises(ConsoleRoleNotMappedError):
+        service.issue_console_session(admin_caller)

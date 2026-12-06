@@ -7,7 +7,7 @@ deployment's id, which scope everything after admission.
 
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -16,7 +16,7 @@ from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey
 from models.end_users import EndUser
-from services.widget.contracts import PublicApp
+from services.widget.contracts import EmbedSettings, PublicApp
 
 
 class SqlPublicAppDirectory:
@@ -74,6 +74,54 @@ class SqlPublicAppDirectory:
                 signing_keys={kid: dict(jwk) for kid, jwk in key_rows},
                 role_match_mode=deployment.role_match_mode,
                 role_mappings={ext: RoleId(role_id) for ext, role_id in mapping_rows},
+            )
+
+    def find_embed_by_code(self, app_code: str) -> EmbedSettings | None:
+        statement = select(Deployment).where(
+            Deployment.code == app_code,
+            Deployment.kind.in_((DeploymentKind.WIDGET, DeploymentKind.CONSOLE)),
+            Deployment.enabled.is_(True),
+        )
+        with self._sessions() as session:
+            deployment = session.scalar(statement)
+            if deployment is None:
+                return None
+            if deployment.kind is DeploymentKind.CONSOLE:
+                return EmbedSettings(
+                    allowed_origins=(),
+                    anonymous_enabled=False,
+                    host_sign_in=False,
+                    allow_same_origin=True,
+                    console_sign_in=True,
+                )
+            has_anon_role = bool(
+                deployment.anonymous_role_id
+                and session.scalar(
+                    select(
+                        exists().where(
+                            AppRole.workspace_id == deployment.workspace_id,
+                            AppRole.app_id == deployment.app_id,
+                            AppRole.id == deployment.anonymous_role_id,
+                        )
+                    )
+                )
+            )
+            has_static_key = bool(
+                session.scalar(
+                    select(
+                        exists().where(
+                            DeploymentSigningKey.workspace_id == deployment.workspace_id,
+                            DeploymentSigningKey.deployment_id == deployment.id,
+                        )
+                    )
+                )
+            )
+            return EmbedSettings(
+                allowed_origins=tuple(deployment.allowed_origins),
+                anonymous_enabled=deployment.anonymous_enabled and has_anon_role,
+                host_sign_in=bool(has_static_key or deployment.jwks_url),
+                allow_same_origin=False,
+                console_sign_in=False,
             )
 
 

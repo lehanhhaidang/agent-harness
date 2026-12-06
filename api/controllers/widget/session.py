@@ -36,8 +36,10 @@ class AnonymousSessionRequest(BaseModel):
 
 class EmbedSettingsResponse(BaseModel):
     allowed_origins: list[str]
+    allow_same_origin: bool = False
     anonymous_enabled: bool
     host_sign_in: bool
+    console_sign_in: bool = False
 
 
 class CallerResponse(BaseModel):
@@ -111,8 +113,10 @@ def get_embed_settings(
     settings = services.widget.embed_settings(app_code)
     return EmbedSettingsResponse(
         allowed_origins=list(settings.allowed_origins),
+        allow_same_origin=settings.allow_same_origin,
         anonymous_enabled=settings.anonymous_enabled,
         host_sign_in=settings.host_sign_in,
+        console_sign_in=settings.console_sign_in,
     )
 
 

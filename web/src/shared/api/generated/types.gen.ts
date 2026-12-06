@@ -5,6 +5,39 @@ export type ClientOptions = {
 };
 
 /**
+ * ActiveConsoleDeploymentResponse
+ */
+export type ActiveConsoleDeploymentResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Role
+     */
+    role: string;
+};
+
+/**
+ * ActiveConsoleResponse
+ */
+export type ActiveConsoleResponse = {
+    deployment: ActiveConsoleDeploymentResponse | null;
+};
+
+/**
  * AddDocumentsBody
  */
 export type AddDocumentsBody = {
@@ -314,6 +347,71 @@ export type ConnectionCheckResponse = {
 };
 
 /**
+ * ConsoleDeploymentBody
+ */
+export type ConsoleDeploymentBody = {
+    /**
+     * Admin Role Id
+     */
+    admin_role_id?: string | null;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Owner Role Id
+     */
+    owner_role_id?: string | null;
+};
+
+/**
+ * ConsoleSessionCallerResponse
+ */
+export type ConsoleSessionCallerResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Attributes
+     */
+    attributes: {
+        [key: string]: string;
+    };
+    /**
+     * End User Id
+     */
+    end_user_id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Roles
+     */
+    roles: Array<string>;
+};
+
+/**
+ * ConsoleSessionResponse
+ */
+export type ConsoleSessionResponse = {
+    caller: ConsoleSessionCallerResponse;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    /**
+     * Token
+     */
+    token: string;
+};
+
+/**
  * CredentialsRequest
  */
 export type CredentialsRequest = {
@@ -531,6 +629,10 @@ export type DraftBody = {
  */
 export type EmbedSettingsResponse = {
     /**
+     * Allow Same Origin
+     */
+    allow_same_origin?: boolean;
+    /**
      * Allowed Origins
      */
     allowed_origins: Array<string>;
@@ -538,6 +640,10 @@ export type EmbedSettingsResponse = {
      * Anonymous Enabled
      */
     anonymous_enabled: boolean;
+    /**
+     * Console Sign In
+     */
+    console_sign_in?: boolean;
     /**
      * Host Sign In
      */
@@ -2330,6 +2436,36 @@ export type ListAppDeploymentsResponses = {
 
 export type ListAppDeploymentsResponse = ListAppDeploymentsResponses[keyof ListAppDeploymentsResponses];
 
+export type UpsertConsoleDeploymentData = {
+    body: ConsoleDeploymentBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/deployments/console';
+};
+
+export type UpsertConsoleDeploymentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpsertConsoleDeploymentError = UpsertConsoleDeploymentErrors[keyof UpsertConsoleDeploymentErrors];
+
+export type UpsertConsoleDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type UpsertConsoleDeploymentResponse = UpsertConsoleDeploymentResponses[keyof UpsertConsoleDeploymentResponses];
+
 export type GetAppKnowledgeData = {
     body?: never;
     path: {
@@ -2518,6 +2654,38 @@ export type GetAppUsageResponses = {
 };
 
 export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
+
+export type GetActiveConsoleDeploymentData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/deployments/console/active';
+};
+
+export type GetActiveConsoleDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    200: ActiveConsoleResponse;
+};
+
+export type GetActiveConsoleDeploymentResponse = GetActiveConsoleDeploymentResponses[keyof GetActiveConsoleDeploymentResponses];
+
+export type StartConsoleSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/deployments/console/session';
+};
+
+export type StartConsoleSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsoleSessionResponse;
+};
+
+export type StartConsoleSessionResponse = StartConsoleSessionResponses[keyof StartConsoleSessionResponses];
 
 export type SetDeploymentRoleMappingData = {
     body: RoleMappingBody;

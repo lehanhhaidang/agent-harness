@@ -232,3 +232,104 @@ def test_explicit_role_mapping_cascade_and_dry_run_token_inspector(client: TestC
     assert client.delete(f"/console/api/apps/roles/{role_ids['employee']}", headers=csrf).status_code == 204
     refreshed = client.get(f"/console/api/apps/{app['id']}/deployments").json()[0]
     assert refreshed["role_mappings"] == []
+
+
+def test_console_deployment_switching_role_isolation_and_session_exchange(
+    client: TestClient, migrated_engine: Engine
+) -> None:
+    csrf, app_a, _, role_ids_a = _setup_app(client)
+
+    # Unauthenticated callers cannot read active console deployment or mint console sessions.
+    anon_cookies = dict(client.cookies)
+    client.cookies.clear()
+    assert client.get("/console/api/deployments/console/active").status_code == 401
+    assert client.post("/console/api/deployments/console/session").status_code == 401
+    for k, v in anon_cookies.items():
+        client.cookies.set(k, v)
+
+    # Initially no console deployment is enabled.
+    assert client.get("/console/api/deployments/console/active").json() == {"deployment": None}
+
+    # Enabling without any mapped workspace role fails with 422.
+    invalid = client.put(
+        f"/console/api/apps/{app_a['id']}/deployments/console",
+        json={"enabled": True, "owner_role_id": None, "admin_role_id": None},
+        headers=csrf,
+    )
+    assert (invalid.status_code, invalid.json()["code"]) == (422, "invalid_role_mapping")
+
+    # Configure App A console deployment: owner -> admin role, admin -> employee role.
+    dep_a = client.put(
+        f"/console/api/apps/{app_a['id']}/deployments/console",
+        json={
+            "enabled": True,
+            "owner_role_id": role_ids_a["admin"],
+            "admin_role_id": role_ids_a["employee"],
+        },
+        headers=csrf,
+    )
+    assert dep_a.status_code == 200, dep_a.text
+    dep_a_body = dep_a.json()
+
+    # Public embed settings allow same-origin framing ('self'), while public /widget/api/session* refuses console codes.
+    embed_settings = client.get(f"/widget/api/apps/{dep_a_body['code']}").json()
+    assert (embed_settings["allow_same_origin"], embed_settings["console_sign_in"]) == (True, True)
+    assert (
+        client.post(
+            "/widget/api/session",
+            json={"app_code": dep_a_body["code"], "host_token": "x"},
+        ).status_code
+        == 404
+    )
+
+    # Owner gets `admin` app role and verified `name` / `email` attributes, linked to `accounts.id`.
+    owner_session = client.post("/console/api/deployments/console/session", headers=csrf)
+    assert owner_session.status_code == 200, owner_session.text
+    owner_caller = owner_session.json()["caller"]
+    assert owner_caller["roles"] == ["admin"]
+    assert owner_caller["attributes"]["name"] == "Owner"
+    assert owner_caller["attributes"]["email"] == "owner@example.com"
+
+    with migrated_engine.connect() as conn:
+        linked_account_id = conn.execute(
+            sa.text("SELECT account_id FROM end_users WHERE id = :id"),
+            {"id": owner_caller["end_user_id"]},
+        ).scalar_one()
+        assert str(linked_account_id) == owner_caller["attributes"]["id"]
+
+    # Add a workspace `admin` member and sign in as them -> receives `employee` role on App A.
+    added_admin = client.post(
+        "/console/api/members",
+        json={"email": "staff@example.com", "name": "Staff Admin", "password": "staff-password"},
+        headers=csrf,
+    )
+    assert added_admin.status_code == 201, added_admin.text
+
+    # Create App B and enable its console deployment ONLY for `owner` (`admin_role_id = None`).
+    app_b = client.post("/console/api/apps", json={"name": "Ops Assistant"}, headers=csrf).json()
+    ops_role = client.post(f"/console/api/apps/{app_b['id']}/roles", json={"name": "ops_owner"}, headers=csrf).json()
+    dep_b = client.put(
+        f"/console/api/apps/{app_b['id']}/deployments/console",
+        json={"enabled": True, "owner_role_id": ops_role["id"], "admin_role_id": None},
+        headers=csrf,
+    ).json()
+
+    # App A's console deployment was automatically switched off, and active console switched to App B.
+    app_a_console = [
+        d for d in client.get(f"/console/api/apps/{app_a['id']}/deployments").json() if d["kind"] == "console"
+    ][0]
+    assert app_a_console["enabled"] is False
+    active_owner = client.get("/console/api/deployments/console/active").json()["deployment"]
+    assert (active_owner["id"], active_owner["app_id"], active_owner["role"]) == (
+        dep_b["id"],
+        app_b["id"],
+        "ops_owner",
+    )
+
+    # Sign in as workspace `admin`: active console returns null (unmapped) and session endpoint refuses with 403.
+    client.cookies.clear()
+    client.post("/console/api/login", json={"email": "staff@example.com", "password": "staff-password"})
+    admin_csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
+    assert client.get("/console/api/deployments/console/active").json() == {"deployment": None}
+    denied = client.post("/console/api/deployments/console/session", headers=admin_csrf)
+    assert (denied.status_code, denied.json()["code"]) == (403, "console_role_not_mapped")

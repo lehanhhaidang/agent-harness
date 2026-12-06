@@ -148,6 +148,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     catalog = build_plugin_catalog(outbound)
     app_store = SqlAppStore(session_factory)
     host_tokens = CompositeHostTokenVerifier()
+    widget_tokens = JwtWidgetTokenCodec(
+        derive_key(master_key, "widget-session"), settings.WIDGET_TOKEN_TTL_SECONDS, utcnow
+    )
     chat_store = SqlChatStore(session_factory)
     run_events = RedisRunEventStream(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
     stop_flags = RedisStopFlags(redis, settings.CHAT_STREAM_RETENTION_SECONDS)
@@ -211,19 +214,20 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         apps=AppService(apps=app_store, catalog=catalog),
         deployments=DeploymentService(
             store=SqlDeploymentStore(session_factory),
+            accounts=accounts,
             key_validator=PyJwkSigningKeyValidator(),
             inspector=host_tokens,
+            widget_tokens=widget_tokens,
             clock=utcnow,
             max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
+            widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
         ),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
             directory=SqlPublicAppDirectory(session_factory),
             end_users=SqlEndUserStore(session_factory),
             host_tokens=host_tokens,
-            widget_tokens=JwtWidgetTokenCodec(
-                derive_key(master_key, "widget-session"), settings.WIDGET_TOKEN_TTL_SECONDS, utcnow
-            ),
+            widget_tokens=widget_tokens,
             token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
         ),
         chat=ChatService(

@@ -10,6 +10,7 @@ import {
   widgetClient,
 } from "@/shared/api";
 
+import type { ConsoleSessionGrant } from "./host-messages";
 import type { HostLink } from "./use-host-bridge";
 
 /** Renew the widget token this long before it expires. */
@@ -61,9 +62,22 @@ type Admission = {
   host: HostLink;
   settings: EmbedSettingsResponse;
   requestHostToken: () => Promise<string | null>;
+  requestConsoleSession: () => Promise<ConsoleSessionGrant | null>;
 };
 
-async function admit({ appCode, host, settings, requestHostToken }: Admission) {
+async function admit({
+  appCode,
+  host,
+  settings,
+  requestHostToken,
+  requestConsoleSession,
+}: Admission): Promise<{ token: string; expires_in: number }> {
+  if (host.consoleSession && settings.console_sign_in) {
+    const granted = await requestConsoleSession();
+    if (granted) {
+      return { token: granted.token, expires_in: granted.expiresIn };
+    }
+  }
   if (host.signedIn && settings.host_sign_in) {
     const hostToken = await requestHostToken();
     if (hostToken) {
@@ -93,17 +107,27 @@ async function admit({ appCode, host, settings, requestHostToken }: Admission) {
 
 /**
  * The widget session: a short-lived bearer token for the end-user API, renewed
- * before it expires (signed-in visitors get a fresh host token each time).
+ * before it expires (signed-in visitors get a fresh host/console token each time).
  */
 export function useWidgetSession(admission: Partial<Admission> & { appCode: string }) {
-  const { appCode, host, settings, requestHostToken } = admission;
+  const { appCode, host, settings, requestHostToken, requestConsoleSession } = admission;
   return useQuery({
-    queryKey: ["widget", "session", appCode, host?.origin, host?.signedIn, host?.siteKey],
+    queryKey: [
+      "widget",
+      "session",
+      appCode,
+      host?.origin,
+      host?.signedIn,
+      host?.consoleSession,
+      host?.siteKey,
+    ],
     queryFn: () => {
-      if (!host || !settings || !requestHostToken) throw new Error("not ready");
-      return admit({ appCode, host, settings, requestHostToken });
+      if (!host || !settings || !requestHostToken || !requestConsoleSession) {
+        throw new Error("not ready");
+      }
+      return admit({ appCode, host, settings, requestHostToken, requestConsoleSession });
     },
-    enabled: Boolean(host && settings && requestHostToken),
+    enabled: Boolean(host && settings && requestHostToken && requestConsoleSession),
     staleTime: Number.POSITIVE_INFINITY,
     refetchInterval: (query) => {
       const expiresIn = query.state.data?.expires_in;

@@ -1,19 +1,27 @@
 """Manage deployment signing keys, role mappings, and dry-run token inspection."""
 
 import math
+import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from domain.deployments.roles import extract_role_claims, resolve_roles
-from enums.deployments import RoleMatchMode, TokenFailureReason
-from libs.caller import AdminCaller, AppId, DeploymentId, RoleId
+from enums.accounts import AccountStatus
+from enums.deployments import DeploymentKind, RoleMatchMode, TokenFailureReason
+from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller, RoleId
+from services.accounts.contracts import AccountStore, InvalidSessionError
 from services.deployments.contracts import (
+    ActiveConsoleDeployment,
     AppRoleSummary,
+    ConsoleDeploymentInput,
+    ConsoleRoleNotMappedError,
+    DeploymentNotFoundError,
     DeploymentRecord,
     DeploymentStore,
     HostTokenInspector,
+    InvalidDeploymentKindError,
     InvalidRoleMappingError,
     InvalidSigningKeyError,
     MatchedRoleInfo,
@@ -24,7 +32,9 @@ from services.deployments.contracts import (
     SigningKeyValidator,
     TokenInspectionReport,
 )
+from services.widget.contracts import WidgetSession, WidgetTokenCodec
 
+CONSOLE_CODE_BYTES = 9
 MAX_LABEL_LENGTH = 128
 MAX_EXTERNAL_ROLE_LENGTH = 128
 MAX_ROLE_MAPPINGS = 100
@@ -41,13 +51,63 @@ class DeploymentService:
     """
 
     store: DeploymentStore
+    accounts: AccountStore
     key_validator: SigningKeyValidator
     inspector: HostTokenInspector
+    widget_tokens: WidgetTokenCodec
     clock: Callable[[], datetime]
     max_signing_keys: int
+    widget_token_ttl: int
+    new_token: Callable[[int], str] = secrets.token_urlsafe
 
     def list_by_app(self, caller: AdminCaller, app_id: AppId) -> list[DeploymentRecord]:
         return self.store.list_by_app(caller.workspace_id, app_id)
+
+    def upsert_console(self, caller: AdminCaller, app_id: AppId, data: ConsoleDeploymentInput) -> DeploymentRecord:
+        if data.enabled and data.owner_role_id is None and data.admin_role_id is None:
+            raise InvalidRoleMappingError(
+                "Assign an app role to at least one workspace role before enabling the console deployment."
+            )
+        return self.store.upsert_console_deployment(
+            caller.workspace_id,
+            app_id,
+            default_code=self.new_token(CONSOLE_CODE_BYTES),
+            data=data,
+        )
+
+    def get_active_console(self, caller: AdminCaller) -> ActiveConsoleDeployment | None:
+        return self.store.find_active_console(caller.workspace_id, caller.role)
+
+    def issue_console_session(self, caller: AdminCaller) -> WidgetSession:
+        member = self.accounts.find_membership(caller.account_id, caller.workspace_id)
+        if member is None or member.account.status is not AccountStatus.ACTIVE:
+            raise InvalidSessionError
+        active = self.store.find_active_console(caller.workspace_id, member.role)
+        if active is None:
+            if not self.store.has_enabled_console(caller.workspace_id):
+                raise DeploymentNotFoundError
+            raise ConsoleRoleNotMappedError
+        end_user_id = self.store.upsert_account_end_user(
+            caller.workspace_id, active.app_id, active.id, member.account.id
+        )
+        session_caller = EndUserCaller(
+            workspace_id=caller.workspace_id,
+            app_id=active.app_id,
+            deployment_id=active.id,
+            end_user_id=end_user_id,
+            roles=(active.role,),
+            role_ids=(active.role_id,),
+            attributes={
+                "id": str(member.account.id),
+                "name": member.account.name,
+                "email": member.account.email,
+            },
+        )
+        return WidgetSession(
+            token=self.widget_tokens.issue(session_caller),
+            expires_in=self.widget_token_ttl,
+            caller=session_caller,
+        )
 
     def add_signing_key(
         self,
@@ -57,6 +117,7 @@ class DeploymentService:
         label: str,
         public_jwk: Mapping[str, Any],
     ) -> SigningKeyRecord:
+        self._require_jwt_deployment(caller, deployment_id)
         cleaned_label = label.strip()
         if not (0 < len(cleaned_label) <= MAX_LABEL_LENGTH):
             raise InvalidSigningKeyError(f"Give the signing key a label of 1 to {MAX_LABEL_LENGTH} characters.")
@@ -80,11 +141,12 @@ class DeploymentService:
         mode: RoleMatchMode,
         mappings: Sequence[RoleMappingInput],
     ) -> DeploymentRecord:
+        self._require_jwt_deployment(caller, deployment_id)
         normalized = _normalize_mappings(mappings)
         return self.store.set_role_mapping(caller.workspace_id, deployment_id, mode=mode, mappings=normalized)
 
     def verify_token(self, caller: AdminCaller, deployment_id: DeploymentId, token: str) -> TokenInspectionReport:
-        deployment = self.store.get_deployment(caller.workspace_id, deployment_id)
+        deployment = self._require_jwt_deployment(caller, deployment_id)
         app_roles = self.store.list_app_roles(caller.workspace_id, deployment.app_id)
         sig = self.inspector.check_signature(
             token,
@@ -107,6 +169,12 @@ class DeploymentService:
                 unmatched_roles=(),
             )
         return _evaluate_claims(sig, deployment, app_roles, self.clock())
+
+    def _require_jwt_deployment(self, caller: AdminCaller, deployment_id: DeploymentId) -> DeploymentRecord:
+        deployment = self.store.get_deployment(caller.workspace_id, deployment_id)
+        if deployment.kind is DeploymentKind.CONSOLE:
+            raise InvalidDeploymentKindError
+        return deployment
 
 
 def _normalize_mappings(mappings: Sequence[RoleMappingInput]) -> list[RoleMappingInput]:
