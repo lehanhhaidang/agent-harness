@@ -1,8 +1,8 @@
 """Framework-neutral identity of whoever is calling a use case.
 
 The transport layer admits a caller and passes this value first to every use
-case. Every variant carries `workspace_id`; widget callers also carry the app
-they were admitted to.
+case. Every variant carries `workspace_id`; chat callers also carry the app
+and deployment they were admitted through.
 """
 
 from collections.abc import Mapping
@@ -15,6 +15,7 @@ from enums.accounts import WorkspaceRole
 AccountId = NewType("AccountId", UUID)
 WorkspaceId = NewType("WorkspaceId", UUID)
 AppId = NewType("AppId", UUID)
+DeploymentId = NewType("DeploymentId", UUID)
 EndUserId = NewType("EndUserId", UUID)
 RoleId = NewType("RoleId", UUID)
 """An end-user role defined on an app (`app_roles.id`)."""
@@ -35,15 +36,16 @@ class AdminCaller:
 
 @dataclass(frozen=True, slots=True)
 class EndUserCaller:
-    """An end user admitted through a host-signed JWT.
+    """A verified end user admitted to a deployment.
 
     Invariant: `roles` is non-empty and contains only roles defined on the app, in the order the
-    host listed them; `roles[0]` is the role whose prompt and model apply. `role_ids[i]` is the ID of
-    `roles[i]`, matched at admission; knowledge access is checked by ID.
+    caller's source listed them; `roles[0]` is the role whose prompt and model apply. `role_ids[i]`
+    is the ID of `roles[i]`, matched at admission; knowledge access is checked by ID.
     """
 
     workspace_id: WorkspaceId
     app_id: AppId
+    deployment_id: DeploymentId
     end_user_id: EndUserId
     roles: tuple[str, ...]
     role_ids: tuple[RoleId, ...]
@@ -57,10 +59,11 @@ class EndUserCaller:
 
 @dataclass(frozen=True, slots=True)
 class AnonymousCaller:
-    """A widget visitor admitted with the app's public site key; gets the app's anonymous role."""
+    """An unauthenticated visitor admitted to a deployment; gets that deployment's anonymous role."""
 
     workspace_id: WorkspaceId
     app_id: AppId
+    deployment_id: DeploymentId
     end_user_id: EndUserId
     role: str
     role_id: RoleId
@@ -70,4 +73,5 @@ class AnonymousCaller:
         return (self.role_id,)
 
 
-WidgetCaller = EndUserCaller | AnonymousCaller
+ChatCaller = EndUserCaller | AnonymousCaller
+WidgetCaller = ChatCaller

@@ -8,9 +8,11 @@ it never becomes part of a path.
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import NewType, Protocol
+from uuid import UUID
 
 from libs.caller import WorkspaceId
 
+FileId = NewType("FileId", UUID)
 FileKey = NewType("FileKey", str)
 
 SUPPORTED_EXTENSIONS = frozenset({"txt", "md", "pdf", "docx", "html", "csv", "xlsx"})

@@ -64,12 +64,14 @@ class InMemoryChatStore:
 
     def __init__(self) -> None:
         self.conversations: dict[ConversationId, Owner] = {}
+        self.titles: dict[ConversationId, str | None] = {}
         self.runs: dict[RunId, RunRecord] = {}
         self.outcomes: dict[RunId, RunOutcome] = {}
 
-    def start_conversation(self, owner: Owner, role: str) -> ConversationId:
+    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId:
         conversation_id = ConversationId(uuid4())
         self.conversations[conversation_id] = owner
+        self.titles[conversation_id] = title
         return conversation_id
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool:
@@ -88,6 +90,7 @@ class InMemoryChatStore:
             status=MessageStatus.PENDING,
             answer="",
             error_code=None,
+            attachment_file_ids=run.attachment_file_ids,
         )
         return run_id
 

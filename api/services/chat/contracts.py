@@ -7,8 +7,9 @@ from uuid import UUID
 
 from enums.chat import ChatErrorCode, MessageStatus
 from enums.providers import ProviderErrorKind
-from libs.caller import AppId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from services.chat.events import RunEvent, Usage
+from services.files.contracts import FileId
 from services.retrieval.contracts import AppRetrievalResult, Requester
 
 ConversationId = NewType("ConversationId", UUID)
@@ -24,6 +25,7 @@ class Owner:
 
     workspace_id: WorkspaceId
     app_id: AppId
+    deployment_id: DeploymentId
     end_user_id: EndUserId
 
 
@@ -34,7 +36,7 @@ class RunRecord:
     owner: Owner
     role: str
     role_ids: tuple[RoleId, ...]
-    """The caller's role IDs, captured from the verified widget token when the run started."""
+    """The caller's role IDs, captured from the verified session token when the run started."""
     query: str
     variables: Mapping[str, str]
     status: MessageStatus
@@ -42,6 +44,8 @@ class RunRecord:
     error_code: str | None
     sources: tuple["MessageSource", ...] = ()
     """Knowledge given to the model, as stored. From `get_run`: empty when the app hides sources."""
+    attachment_file_ids: tuple[FileId, ...] = ()
+    """Uploaded files attached to the message, ordered by position (models read them in a later phase)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +54,7 @@ class NewRun:
     role_ids: tuple[RoleId, ...]
     query: str
     variables: Mapping[str, str]
+    attachment_file_ids: tuple[FileId, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,9 +175,9 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
 
 
 class ConversationStore(Protocol):
-    """Every call is scoped by the full owner chain; another owner's ids behave as missing."""
+    """Every call is scoped by the full owner chain; another owner's or deployment's ids behave as missing."""
 
-    def start_conversation(self, owner: Owner, role: str) -> ConversationId: ...
+    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId: ...
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool: ...
 

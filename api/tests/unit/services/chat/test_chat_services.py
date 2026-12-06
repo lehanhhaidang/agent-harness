@@ -7,7 +7,7 @@ import pytest
 
 from enums.chat import ChatErrorCode, MessageStatus
 from enums.providers import ProviderErrorKind
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.chat.contracts import (
     ChatConfig,
     ConversationId,
@@ -33,13 +33,14 @@ from tests.fakes.chat import (
 CONFIG = ChatConfig(
     prompt_template="You help {{user.name}} as {{user.role}}.", prompt_version=3, provider="p", model="m"
 )
-WORKSPACE, APP = WorkspaceId(uuid4()), AppId(uuid4())
+WORKSPACE, APP, DEPLOYMENT = WorkspaceId(uuid4()), AppId(uuid4()), DeploymentId(uuid4())
 
 
-def user(name: str = "An") -> EndUserCaller:
+def user(name: str = "An", deployment_id: DeploymentId = DEPLOYMENT) -> EndUserCaller:
     return EndUserCaller(
         workspace_id=WORKSPACE,
         app_id=APP,
+        deployment_id=deployment_id,
         end_user_id=EndUserId(uuid4()),
         roles=("customer",),
         role_ids=(RoleId(uuid4()),),
@@ -165,20 +166,38 @@ def test_questions_and_conversations_are_checked() -> None:
         harness.chat.start(user(), ConversationId(uuid4()), "Hi")
 
 
-def test_other_users_cannot_continue_read_or_stop_a_run() -> None:
+def test_other_users_or_deployments_cannot_continue_read_or_stop_a_run() -> None:
     harness, owner, stranger = Harness(), user(), user()
-    started = harness.chat.start(owner, None, "Hi")
+    same_user_other_deployment = EndUserCaller(
+        workspace_id=WORKSPACE,
+        app_id=APP,
+        deployment_id=DeploymentId(uuid4()),
+        end_user_id=owner.end_user_id,
+        roles=owner.roles,
+        role_ids=owner.role_ids,
+    )
+    started = harness.chat.start(owner, None, f"  First line {'x' * 150}\nSecond line  ")
 
+    assert harness.store.titles[started.conversation_id] == f"First line {'x' * 109}"
     with pytest.raises(ConversationNotFoundError):
         harness.chat.start(stranger, started.conversation_id, "Me too")
+    with pytest.raises(ConversationNotFoundError):
+        harness.chat.start(same_user_other_deployment, started.conversation_id, "Cross channel")
     with pytest.raises(RunNotFoundError):
         harness.chat.stop(stranger, started.run_id)
+    with pytest.raises(RunNotFoundError):
+        harness.chat.run(same_user_other_deployment, started.run_id)
 
 
 def test_anonymous_callers_get_only_the_role_variable() -> None:
     harness = Harness()
     caller = AnonymousCaller(
-        workspace_id=WORKSPACE, app_id=APP, end_user_id=EndUserId(uuid4()), role="guest", role_id=RoleId(uuid4())
+        workspace_id=WORKSPACE,
+        app_id=APP,
+        deployment_id=DEPLOYMENT,
+        end_user_id=EndUserId(uuid4()),
+        role="guest",
+        role_id=RoleId(uuid4()),
     )
 
     harness.worker.execute(harness.chat.start(caller, None, "Hi").run_id)

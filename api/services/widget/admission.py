@@ -1,9 +1,9 @@
-"""Admit end users (host-signed JWT) and anonymous visitors (public site key) to an app's widget."""
+"""Admit end users (host-signed JWT) and anonymous visitors (public site key) to a widget deployment."""
 
 import hmac
 from dataclasses import dataclass
 
-from libs.caller import AnonymousCaller, EndUserCaller, WidgetCaller
+from libs.caller import AnonymousCaller, ChatCaller, EndUserCaller
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
     EmbedSettings,
@@ -29,7 +29,7 @@ class WidgetAdmissionService:
     - End-user identity and roles come only from a verified host token, never from the request body.
     - An end user gets only roles defined on the app; with none, admission fails.
     - Anonymous visitors need anonymous access on, the current site key, and a host page origin on the
-      app's allowlist, and always get the anonymous role.
+      deployment's allowlist, and always get the deployment's anonymous role.
     """
 
     directory: PublicAppDirectory
@@ -51,6 +51,7 @@ class WidgetAdmissionService:
         caller = EndUserCaller(
             workspace_id=app.workspace_id,
             app_id=app.app_id,
+            deployment_id=app.deployment_id,
             end_user_id=end_user_id,
             roles=roles,
             role_ids=tuple(app.role_ids[role] for role in roles),
@@ -77,7 +78,7 @@ class WidgetAdmissionService:
         app = self._app(app_code)
         if origin not in app.allowed_origins:
             raise OriginNotAllowedError
-        key_ok = hmac.compare_digest(site_key.encode(), app.site_key.encode())
+        key_ok = bool(app.site_key) and hmac.compare_digest(site_key.encode(), app.site_key.encode())
         valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
         role_id = app.role_ids.get(app.anonymous_role) if app.anonymous_role else None
         if not (app.anonymous_enabled and app.anonymous_role and role_id and key_ok and valid_session):
@@ -86,13 +87,14 @@ class WidgetAdmissionService:
         caller = AnonymousCaller(
             workspace_id=app.workspace_id,
             app_id=app.app_id,
+            deployment_id=app.deployment_id,
             end_user_id=end_user_id,
             role=app.anonymous_role,
             role_id=role_id,
         )
         return self._session(caller)
 
-    def admit_token(self, widget_token: str) -> WidgetCaller:
+    def admit_token(self, widget_token: str) -> ChatCaller:
         """Turn a widget token into the caller. Raises `InvalidWidgetTokenError`."""
         return self.widget_tokens.decode(widget_token)
 
@@ -102,5 +104,5 @@ class WidgetAdmissionService:
             raise UnknownAppError
         return app
 
-    def _session(self, caller: WidgetCaller) -> WidgetSession:
+    def _session(self, caller: ChatCaller) -> WidgetSession:
         return WidgetSession(token=self.widget_tokens.issue(caller), expires_in=self.token_ttl, caller=caller)

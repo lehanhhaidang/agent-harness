@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from adapters.auth.host_tokens import JwksHostTokenVerifier
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
-from libs.caller import AnonymousCaller, AppId, EndUserCaller, EndUserId, RoleId, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.widget.contracts import InvalidHostTokenError, InvalidWidgetTokenError, PublicApp
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 
@@ -29,6 +29,7 @@ def app(host: HostIdentity, **overrides: Any) -> PublicApp:
     base = PublicApp(
         workspace_id=WorkspaceId(uuid4()),
         app_id=AppId(uuid4()),
+        deployment_id=DeploymentId(uuid4()),
         site_key="pk_x",
         role_ids={"customer": RoleId(uuid4())},
         anonymous_enabled=False,
@@ -103,7 +104,12 @@ def codec(ttl: int = 60) -> JwtWidgetTokenCodec:
 
 
 def test_widget_tokens_round_trip_both_caller_kinds() -> None:
-    ids = {"workspace_id": WorkspaceId(uuid4()), "app_id": AppId(uuid4()), "end_user_id": EndUserId(uuid4())}
+    ids = {
+        "workspace_id": WorkspaceId(uuid4()),
+        "app_id": AppId(uuid4()),
+        "deployment_id": DeploymentId(uuid4()),
+        "end_user_id": EndUserId(uuid4()),
+    }
     user = EndUserCaller(
         **ids, roles=("customer", "vip"), role_ids=(RoleId(uuid4()), RoleId(uuid4())), attributes={"name": "An"}
     )
@@ -113,18 +119,37 @@ def test_widget_tokens_round_trip_both_caller_kinds() -> None:
     assert codec().decode(codec().issue(anonymous)) == anonymous
 
 
-def test_expired_or_tampered_widget_tokens_are_rejected() -> None:
+def test_expired_tampered_or_pre_deployment_widget_tokens_are_rejected() -> None:
     caller = AnonymousCaller(
         workspace_id=WorkspaceId(uuid4()),
         app_id=AppId(uuid4()),
+        deployment_id=DeploymentId(uuid4()),
         end_user_id=EndUserId(uuid4()),
         role="guest",
         role_id=RoleId(uuid4()),
     )
     token = codec().issue(caller)
     other_key = JwtWidgetTokenCodec(b"o" * 32, 60, lambda: datetime.now(UTC))
+    legacy_without_dep = jwt.encode(
+        {
+            "iss": "agent-harness",
+            "typ": "widget",
+            "sub": str(caller.end_user_id),
+            "wid": str(caller.workspace_id),
+            "app": str(caller.app_id),
+            "iat": datetime.now(UTC),
+            "exp": datetime.now(UTC) + timedelta(minutes=5),
+            "kind": "anonymous",
+            "roles": ["guest"],
+            "rids": [str(caller.role_id)],
+        },
+        b"k" * 32,
+        algorithm="HS256",
+    )
 
     with pytest.raises(InvalidWidgetTokenError):
         codec(ttl=-120).decode(codec(ttl=-120).issue(caller))
     with pytest.raises(InvalidWidgetTokenError):
         other_key.decode(token)
+    with pytest.raises(InvalidWidgetTokenError):
+        codec().decode(legacy_without_dep)

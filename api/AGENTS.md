@@ -86,7 +86,7 @@ The `docs/` guides are authoritative. Use the skills below only for what the gui
 | Sample MCP server (P5) | `mcp-builder` (its bundled evaluator makes billable API calls) |
 | Context assembly for model calls | `context-engineering`, `context-fundamentals` |
 | RAG (P1) | `rag-engineer`, `hybrid-search-implementation`, `embedding-strategies` |
-| Evaluation and tracing (P2) | `llm-evaluation`, `agent-evaluation`, `rag-observability-evals`, `langfuse` |
+| Evaluation and tracing (P3) | `llm-evaluation`, `agent-evaluation`, `rag-observability-evals`, `langfuse` |
 | Injection defense and agent security (P4–P5) | `prompt-injection-defense`, `llm-app-security`, `ai-agent-security` |
 | Prompt caching (P7) | `prompt-caching` |
 

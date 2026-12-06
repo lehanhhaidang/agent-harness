@@ -1,17 +1,19 @@
-"""Chat apps, their end-user roles, and immutable prompt versions.
+"""Chat apps, their deployments, end-user roles, and immutable prompt versions.
 
-An app is one embeddable chatbot. Each app defines the end-user roles its host
-issues in the JWT (plus the role anonymous visitors get), and each role has its
-own prompt: an editable draft and a pointer to the published version.
+An app defines what the assistant is: its roles, prompts, model, and knowledge
+bases. A deployment defines one surface through which callers reach the app
+(for example an embedded widget, the Admin UI console, a standalone page, or
+the headless API), with its own admission and origin rules.
 """
 
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from enums.deployments import DeploymentKind
 from models.base import IdMixin, TimestampMixin, TypeBase
-from models.types import JSONColumn, LongText, StringUUID
+from models.types import EnumText, JSONColumn, LongText, StringUUID
 
 NAME_LENGTH = 255
 CODE_LENGTH = 64
@@ -21,24 +23,15 @@ URL_LENGTH = 2048
 
 
 class App(IdMixin, TimestampMixin, TypeBase):
-    """Invariants: `app_code` and `site_key` are unique and random; `allowed_origins` is a list of origins."""
+    """An assistant configuration owned by a workspace."""
 
     __tablename__ = "apps"
     __table_args__ = (UniqueConstraint("workspace_id", "name"),)
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
-    app_code: Mapped[str] = mapped_column(String(CODE_LENGTH), unique=True)
-    site_key: Mapped[str] = mapped_column(String(CODE_LENGTH), unique=True)
-    allowed_origins: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
     model_provider: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
     model_name: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
-    anonymous_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    anonymous_role: Mapped[str | None] = mapped_column(String(ROLE_LENGTH), default=None)
-    jwt_issuer: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
-    jwt_audience: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
-    jwks_url: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
-    roles_claim: Mapped[str] = mapped_column(String(ROLE_LENGTH), default="roles")
 
 
 class AppRole(IdMixin, TimestampMixin, TypeBase):
@@ -57,6 +50,34 @@ class AppRole(IdMixin, TimestampMixin, TypeBase):
     model_name: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
     draft_prompt: Mapped[str] = mapped_column(LongText, default="")
     published_version: Mapped[int | None] = mapped_column(Integer, default=None)
+
+
+class Deployment(IdMixin, TimestampMixin, TypeBase):
+    """One way callers reach an app.
+
+    Invariants: `code` is globally unique; `site_key` is unique when set (`widget` deployments);
+    `anonymous_role_id` points at an `app_roles` row of the same app.
+    """
+
+    __tablename__ = "deployments"
+    __table_args__ = (Index("ix_deployments_workspace_app", "workspace_id", "app_id"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
+    kind: Mapped[DeploymentKind] = mapped_column(EnumText(DeploymentKind))
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    code: Mapped[str] = mapped_column(String(CODE_LENGTH), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    site_key: Mapped[str | None] = mapped_column(String(CODE_LENGTH), unique=True, default=None)
+    allowed_origins: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
+    anonymous_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    anonymous_role_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("app_roles.id", ondelete="RESTRICT"), default=None, index=True
+    )
+    jwt_issuer: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
+    jwt_audience: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
+    jwks_url: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
+    roles_claim: Mapped[str] = mapped_column(String(ROLE_LENGTH), default="roles")
 
 
 class PromptVersion(IdMixin, TimestampMixin, TypeBase):

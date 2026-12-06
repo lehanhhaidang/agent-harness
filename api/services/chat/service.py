@@ -10,10 +10,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
-from libs.caller import EndUserCaller, WidgetCaller
+from libs.caller import ChatCaller, EndUserCaller
 from services.chat.contracts import (
     ERROR_MAP,
     ChatConfigSource,
@@ -55,36 +56,49 @@ from services.chat.events import (
 from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
+MAX_TITLE_LENGTH = 120
 HISTORY_TURNS = 10
 
 
-def owner_of(caller: WidgetCaller) -> Owner:
-    return Owner(workspace_id=caller.workspace_id, app_id=caller.app_id, end_user_id=caller.end_user_id)
+def owner_of(caller: ChatCaller) -> Owner:
+    return Owner(
+        workspace_id=caller.workspace_id,
+        app_id=caller.app_id,
+        deployment_id=caller.deployment_id,
+        end_user_id=caller.end_user_id,
+    )
 
 
-def prompt_variables(caller: WidgetCaller) -> dict[str, str]:
+def prompt_variables(caller: ChatCaller) -> dict[str, str]:
     """Verified values a prompt template may use, as `user.<name>` and `user.role`."""
     attributes = caller.attributes if isinstance(caller, EndUserCaller) else {}
     return {f"user.{name}": value for name, value in attributes.items()} | {"user.role": caller.role}
 
 
+def conversation_title(question: str) -> str | None:
+    """First non-empty line of the normalized question, truncated to `MAX_TITLE_LENGTH`."""
+    normalized = normalize_text(question)
+    first_line = next((line for line in normalized.split("\n") if line), "")
+    return first_line[:MAX_TITLE_LENGTH] or None
+
+
 @dataclass(frozen=True, slots=True)
 class ChatService:
-    """Invariant: an end user reads and stops only runs of their own conversations (owner chain on every call)."""
+    """Invariant: a caller reads and stops only runs of their own conversations on the same deployment."""
 
     conversations: ConversationStore
     events: RunEventStream
     stop_flags: StopFlags
     queue: RunQueue
 
-    def start(self, caller: WidgetCaller, conversation_id: ConversationId | None, question: str) -> StartedRun:
+    def start(self, caller: ChatCaller, conversation_id: ConversationId | None, question: str) -> StartedRun:
         """Create the run and queue it. Raises `InvalidQuestionError` or `ConversationNotFoundError`."""
         text = question.strip()
         if not text or len(text) > MAX_QUESTION_LENGTH:
             raise InvalidQuestionError
         owner = owner_of(caller)
         if conversation_id is None:
-            conversation_id = self.conversations.start_conversation(owner, caller.role)
+            conversation_id = self.conversations.start_conversation(owner, caller.role, title=conversation_title(text))
         elif not self.conversations.conversation_exists(owner, conversation_id):
             raise ConversationNotFoundError
         run = NewRun(role=caller.role, role_ids=caller.role_ids, query=text, variables=prompt_variables(caller))
@@ -93,15 +107,15 @@ class ChatService:
         self.queue.enqueue(run_id)
         return StartedRun(run_id=run_id, conversation_id=conversation_id, read_from=read_from)
 
-    def run(self, caller: WidgetCaller, run_id: RunId) -> RunRecord:
-        """The run, if it belongs to the caller. Raises `RunNotFoundError`."""
+    def run(self, caller: ChatCaller, run_id: RunId) -> RunRecord:
+        """The run, if it belongs to the caller on this deployment. Raises `RunNotFoundError`."""
         return self.conversations.get_run(owner_of(caller), run_id)
 
     def read(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
         """Events after `after`. Call `run()` first: this does not check ownership on every poll."""
         return self.events.read(run_id, after, block_ms)
 
-    def stop(self, caller: WidgetCaller, run_id: RunId) -> None:
+    def stop(self, caller: ChatCaller, run_id: RunId) -> None:
         self.conversations.get_run(owner_of(caller), run_id)
         self.stop_flags.request_stop(run_id)
 
