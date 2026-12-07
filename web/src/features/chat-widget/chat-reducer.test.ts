@@ -107,4 +107,46 @@ describe("chatReducer", () => {
     expect(state.messages.at(-1)?.sources).toEqual([source]);
     expect(state.messages.at(-1)?.text).toBe("12 days");
   });
+
+  it("loads past turns and marks an in-flight turn as busy for stream resume", () => {
+    const doneState = chatReducer(initialChatState, {
+      type: "loaded",
+      conversationId: CONVERSATION,
+      messages: [
+        {
+          run_id: RUN,
+          query: "What is leave?",
+          answer: "12 days.",
+          status: "succeeded",
+          error_code: null,
+          sources: [],
+          created_at: "2026-12-06T00:00:00Z",
+        },
+      ],
+    });
+    expect(doneState.conversationId).toBe(CONVERSATION);
+    expect(doneState.busy).toBe(false);
+    expect(doneState.messages.map((m) => [m.role, m.text, m.status])).toEqual([
+      ["user", "What is leave?", "done"],
+      ["assistant", "12 days.", "done"],
+    ]);
+
+    const runningState = chatReducer(initialChatState, {
+      type: "loaded",
+      conversationId: CONVERSATION,
+      messages: [
+        {
+          run_id: RUN,
+          query: "Still answering?",
+          answer: "",
+          status: "running",
+          error_code: null,
+          sources: [],
+          created_at: "2026-12-06T00:00:00Z",
+        },
+      ],
+    });
+    expect(runningState.busy).toBe(true);
+    expect(runningState.runId).toBe(RUN);
+  });
 });

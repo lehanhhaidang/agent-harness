@@ -5,17 +5,29 @@ from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, case, exists, func, select, update
+from sqlalchemy import CursorResult, case, delete, exists, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRetrievalSettings, AppRole, Conversation, Message, MessageAttachment, PromptVersion
+from models import (
+    App,
+    AppRetrievalSettings,
+    AppRole,
+    Conversation,
+    Deployment,
+    Message,
+    MessageAttachment,
+    PromptVersion,
+)
 from services.chat.contracts import (
     ChatConfig,
     ChatNotConfiguredError,
+    ConversationHistory,
     ConversationId,
+    ConversationNotFoundError,
+    ConversationSummary,
     MessageSource,
     NewRun,
     Owner,
@@ -23,6 +35,7 @@ from services.chat.contracts import (
     RunNotFoundError,
     RunOutcome,
     RunRecord,
+    StoredMessage,
     Turn,
 )
 from services.chat.usage import DailyUsage
@@ -132,7 +145,19 @@ class SqlChatStore:
             return bool(session.scalar(statement))
 
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
+        now = utcnow()
         with self._sessions.begin() as session:
+            session.execute(
+                update(Conversation)
+                .where(
+                    Conversation.id == conversation_id,
+                    Conversation.workspace_id == owner.workspace_id,
+                    Conversation.app_id == owner.app_id,
+                    Conversation.deployment_id == owner.deployment_id,
+                    Conversation.end_user_id == owner.end_user_id,
+                )
+                .values(updated_at=now)
+            )
             row = Message(
                 workspace_id=owner.workspace_id,
                 app_id=owner.app_id,
@@ -175,6 +200,97 @@ class SqlChatStore:
             shown = bool((settings or {}).get("show_sources", True))
             record = _record(row, attachments)
             return record if shown else replace(record, sources=())
+
+    def is_history_enabled(self, owner: Owner) -> bool:
+        statement = select(Deployment.history_enabled).where(
+            Deployment.workspace_id == owner.workspace_id,
+            Deployment.app_id == owner.app_id,
+            Deployment.id == owner.deployment_id,
+        )
+        with self._sessions() as session:
+            found = session.scalar(statement)
+            return True if found is None else found
+
+    def list_conversations(self, owner: Owner, limit: int) -> list[ConversationSummary]:
+        statement = (
+            select(Conversation)
+            .where(
+                Conversation.workspace_id == owner.workspace_id,
+                Conversation.app_id == owner.app_id,
+                Conversation.deployment_id == owner.deployment_id,
+                Conversation.end_user_id == owner.end_user_id,
+            )
+            .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
+            .limit(limit)
+        )
+        with self._sessions() as session:
+            return [
+                ConversationSummary(
+                    id=ConversationId(row.id),
+                    title=row.title,
+                    created_at=row.created_at,
+                    updated_at=row.updated_at,
+                )
+                for row in session.scalars(statement)
+            ]
+
+    def get_conversation_history(self, owner: Owner, conversation_id: ConversationId) -> ConversationHistory:
+        conv_stmt = select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.workspace_id == owner.workspace_id,
+            Conversation.app_id == owner.app_id,
+            Conversation.deployment_id == owner.deployment_id,
+            Conversation.end_user_id == owner.end_user_id,
+        )
+        msg_stmt = (
+            select(Message)
+            .where(Message.conversation_id == conversation_id, *_owned(owner))
+            .order_by(Message.created_at.asc(), Message.id.asc())
+        )
+        with self._sessions() as session:
+            conv = session.scalar(conv_stmt)
+            if conv is None:
+                raise ConversationNotFoundError
+            settings = session.scalar(
+                select(AppRetrievalSettings.settings).where(
+                    AppRetrievalSettings.workspace_id == owner.workspace_id,
+                    AppRetrievalSettings.app_id == owner.app_id,
+                )
+            )
+            shown = bool((settings or {}).get("show_sources", True))
+            messages = tuple(
+                StoredMessage(
+                    run_id=RunId(row.id),
+                    query=row.query,
+                    answer=row.answer,
+                    status=row.status,
+                    error_code=row.error_code,
+                    sources=tuple(_source(item) for item in row.sources) if shown else (),
+                    created_at=row.created_at,
+                )
+                for row in session.scalars(msg_stmt)
+            )
+            return ConversationHistory(
+                conversation=ConversationSummary(
+                    id=ConversationId(conv.id),
+                    title=conv.title,
+                    created_at=conv.created_at,
+                    updated_at=conv.updated_at,
+                ),
+                messages=messages,
+            )
+
+    def delete_conversation(self, owner: Owner, conversation_id: ConversationId) -> None:
+        statement = delete(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.workspace_id == owner.workspace_id,
+            Conversation.app_id == owner.app_id,
+            Conversation.deployment_id == owner.deployment_id,
+            Conversation.end_user_id == owner.end_user_id,
+        )
+        with self._sessions.begin() as session:
+            if cast(CursorResult[Any], session.execute(statement)).rowcount == 0:
+                raise ConversationNotFoundError
 
     # RunStore
 

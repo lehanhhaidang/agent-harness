@@ -96,6 +96,7 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
     jwks_url: Mapped[str | None] = mapped_column(String(URL_LENGTH), default=None)
     roles_claim: Mapped[str] = mapped_column(String(NAME_LENGTH), default="roles")
     role_match_mode: Mapped[RoleMatchMode] = mapped_column(EnumText(RoleMatchMode), default=RoleMatchMode.DIRECT)
+    history_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class DeploymentSigningKey(IdMixin, TimestampMixin, TypeBase):

@@ -47,6 +47,7 @@ class AppSettingsInput:
     jwt_audience: str | None = None
     jwks_url: str | None = None
     roles_claim: str = "roles"
+    history_enabled: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +121,7 @@ class AppService:
             jwt_audience=optional_text(data.jwt_audience),
             jwks_url=optional_text(data.jwks_url),
             roles_claim=check_claim_name(data.roles_claim),
+            history_enabled=data.history_enabled,
         )
 
 

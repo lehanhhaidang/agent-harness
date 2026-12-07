@@ -1,14 +1,14 @@
 """Deployment authentication keys, role mappings, and dry-run token inspection."""
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Path, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
+from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller, RoleId
 from services.deployments.contracts import (
@@ -20,6 +20,7 @@ from services.deployments.contracts import (
     RoleMappingInput,
     SigningKeyId,
     SigningKeyRecord,
+    StandaloneDeploymentInput,
     TokenHeaderInfo,
     TokenInspectionReport,
 )
@@ -74,6 +75,7 @@ class DeploymentResponse(BaseModel):
     jwks_url: str | None
     roles_claim: str
     role_match_mode: RoleMatchMode
+    history_enabled: bool
     signing_keys: list[SigningKeyResponse]
     role_mappings: list[RoleMappingEntryResponse]
     created_at: datetime
@@ -87,6 +89,15 @@ class ConsoleDeploymentBody(BaseModel):
     enabled: bool
     owner_role_id: UUID | None = None
     admin_role_id: UUID | None = None
+
+
+class StandaloneDeploymentBody(BaseModel):
+    enabled: bool
+    access_mode: StandaloneAccessMode
+    anonymous_role_id: UUID | None = None
+    owner_role_id: UUID | None = None
+    admin_role_id: UUID | None = None
+    history_enabled: bool = True
 
 
 class ActiveConsoleDeploymentResponse(BaseModel):
@@ -178,6 +189,7 @@ def _deployment(record: DeploymentRecord) -> DeploymentResponse:
         jwks_url=record.jwks_url,
         roles_claim=record.roles_claim,
         role_match_mode=record.role_match_mode,
+        history_enabled=record.history_enabled,
         signing_keys=[_signing_key(key) for key in record.signing_keys],
         role_mappings=[_role_mapping(entry) for entry in record.role_mappings],
         created_at=record.created_at,
@@ -254,7 +266,43 @@ def get_active_console_deployment(caller: AdminDep, services: ServicesDep) -> Ac
 @router.post("/deployments/console/session", response_model=ConsoleSessionResponse)
 def start_console_session(caller: AdminDep, services: ServicesDep) -> ConsoleSessionResponse:
     """Issue a short-lived chat session bound to the signed-in admin's account and mapped app role."""
-    session: WidgetSession = services.deployments.issue_console_session(caller)
+    return _console_session(services.deployments.issue_console_session(caller))
+
+
+@router.put("/apps/{app_id}/deployments/standalone", response_model=DeploymentResponse)
+def upsert_standalone_deployment(
+    app_id: UUID,
+    body: StandaloneDeploymentBody,
+    caller: AdminDep,
+    services: ServicesDep,
+) -> DeploymentResponse:
+    """Create or update the app's primary `standalone` chat page (`public` or `private`)."""
+    updated = services.deployments.upsert_standalone(
+        caller,
+        AppId(app_id),
+        StandaloneDeploymentInput(
+            enabled=body.enabled,
+            access_mode=body.access_mode,
+            anonymous_role_id=RoleId(body.anonymous_role_id) if body.anonymous_role_id else None,
+            owner_role_id=RoleId(body.owner_role_id) if body.owner_role_id else None,
+            admin_role_id=RoleId(body.admin_role_id) if body.admin_role_id else None,
+            history_enabled=body.history_enabled,
+        ),
+    )
+    return _deployment(updated)
+
+
+@router.post("/deployments/standalone/{code}/session", response_model=ConsoleSessionResponse)
+def start_private_standalone_session(
+    code: Annotated[str, Path(min_length=1, max_length=64)],
+    caller: AdminDep,
+    services: ServicesDep,
+) -> ConsoleSessionResponse:
+    """Issue a short-lived chat session for a `private` standalone page bound to the signed-in account."""
+    return _console_session(services.deployments.issue_standalone_session(caller, code))
+
+
+def _console_session(session: WidgetSession) -> ConsoleSessionResponse:
     session_caller: ChatCaller = session.caller
     assert isinstance(session_caller, EndUserCaller)
     return ConsoleSessionResponse(

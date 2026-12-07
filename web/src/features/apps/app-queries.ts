@@ -15,6 +15,7 @@ import {
   rotateSiteKeyMutation,
   updateAppMutation,
   upsertConsoleDeploymentMutation,
+  upsertStandaloneDeploymentMutation,
 } from "@/shared/api";
 
 export function useApps() {
@@ -43,6 +44,14 @@ export function useUpsertConsoleDeployment() {
         queryClient.invalidateQueries({ queryKey: getActiveConsoleDeploymentQueryKey() }),
       ]);
     },
+  });
+}
+
+export function useUpsertStandaloneDeployment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...upsertStandaloneDeploymentMutation(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [{ _id: "listAppDeployments" }] }),
   });
 }
 

@@ -31,6 +31,7 @@ class AppSettings:
     jwt_audience: str | None
     jwks_url: str | None
     roles_claim: str
+    history_enabled: bool = True
 
 
 @dataclass(frozen=True, slots=True)

@@ -25,6 +25,11 @@ export async function proxy(request: NextRequest) {
   if (isApiPath(pathname)) {
     return NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()));
   }
+  if (pathname.startsWith("/s/")) {
+    const response = NextResponse.next();
+    response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    return response;
+  }
   return withEmbedPolicy(pathname.split("/")[2] ?? "");
 }
 
@@ -43,5 +48,5 @@ async function withEmbedPolicy(appCode: string) {
 }
 
 export const config = {
-  matcher: ["/console/api/:path*", "/widget/api/:path*", "/health", "/chat/:appCode"],
+  matcher: ["/console/api/:path*", "/widget/api/:path*", "/health", "/chat/:appCode", "/s/:code"],
 };

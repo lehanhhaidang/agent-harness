@@ -69,7 +69,9 @@
     "signing_key_limit_reached": "Triển khai này đã đạt giới hạn số lượng khóa ký.",
     "invalid_role_mapping": "Hãy chọn ít nhất một ánh xạ vai trò hợp lệ.",
     "invalid_deployment_kind": "Thao tác này không áp dụng cho loại triển khai này.",
-    "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trợ lý trang quản trị."
+    "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trợ lý trang quản trị.",
+    "standalone_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trang chat này.",
+    "history_disabled": "Lịch sử hội thoại đang tắt trên khung chat này."
   },
   "nav": {
     "label": "Chính",
@@ -184,7 +186,18 @@
     "consoleOwnerRoleHint": "Vai trò ứng dụng được gán khi chủ sở hữu mở khung chat quản trị.",
     "consoleAdminRole": "Vai trò cho Admin",
     "consoleAdminRoleHint": "Vai trò ứng dụng được gán khi admin mở khung chat quản trị.",
-    "consoleRoleRequiredHint": "Hãy chọn vai trò ứng dụng cho ít nhất một nhóm quản trị để hoàn tất việc bật."
+    "consoleRoleRequiredHint": "Hãy chọn vai trò ứng dụng cho ít nhất một nhóm quản trị để hoàn tất việc bật.",
+    "historyEnabled": "Cho phép người dùng xem và mở lại các cuộc trò chuyện cũ",
+    "standaloneTitle": "Trang chat độc lập",
+    "standaloneHint": "Mở giao diện trò chuyện toàn trang kèm danh sách hội thoại tại đường dẫn riêng /s/{code}.",
+    "standaloneEnabled": "Bật trang chat độc lập",
+    "standaloneOpen": "Mở trang",
+    "standaloneAccessMode": "Ai được mở trang này",
+    "standalonePublic": "Công khai (ai có liên kết đều vào được)",
+    "standalonePrivate": "Riêng tư (tài khoản Beso trong workspace)",
+    "standaloneVisitorRole": "Vai trò cho khách công khai",
+    "standaloneVisitorRoleHint": "Vai trò ứng dụng gán cho khách khi trang ở chế độ công khai.",
+    "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang."
   },
   "roles": {
     "title": "Vai trò",
@@ -245,6 +258,10 @@
     "connecting": "Đang kết nối…",
     "empty": "Đặt câu hỏi để bắt đầu.",
     "newChat": "Cuộc mới",
+    "history": "Lịch sử",
+    "noConversations": "Chưa có cuộc trò chuyện nào.",
+    "untitledChat": "Cuộc trò chuyện mới",
+    "deleteChat": "Xóa {{title}}",
     "close": "Đóng khung chat",
     "question": "Câu hỏi của bạn",
     "placeholder": "Nhập câu hỏi…",
@@ -280,6 +297,10 @@
     "excerpts_one": "{{count}} đoạn trích",
     "excerpts_other": "{{count}} đoạn trích",
     "page": "trang {{page}}"
+  },
+  "standalone": {
+    "notFound": "Trang chat này không tồn tại hoặc đang tắt.",
+    "roleNotMapped": "Tài khoản quản trị của bạn chưa được gán vai trò ứng dụng cho trang chat này."
   },
   "knowledge": {
     "title": "Kiến thức",

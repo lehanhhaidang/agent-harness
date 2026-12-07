@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from pydantic_ai.messages import ModelMessage
@@ -15,7 +16,10 @@ from services.chat.contracts import (
     ChatConfig,
     ChatModelError,
     ChatNotConfiguredError,
+    ConversationHistory,
     ConversationId,
+    ConversationNotFoundError,
+    ConversationSummary,
     ModelRequest,
     ModelResult,
     NewRun,
@@ -25,6 +29,7 @@ from services.chat.contracts import (
     RunOutcome,
     RunRecord,
     StoredEvent,
+    StoredMessage,
     Turn,
 )
 from services.chat.events import RunEvent, Usage
@@ -67,6 +72,7 @@ class InMemoryChatStore:
         self.titles: dict[ConversationId, str | None] = {}
         self.runs: dict[RunId, RunRecord] = {}
         self.outcomes: dict[RunId, RunOutcome] = {}
+        self.history_enabled = True
 
     def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId:
         conversation_id = ConversationId(uuid4())
@@ -99,6 +105,48 @@ class InMemoryChatStore:
         if run is None or run.owner != owner:
             raise RunNotFoundError
         return run
+
+    def is_history_enabled(self, owner: Owner) -> bool:
+        return self.history_enabled
+
+    def list_conversations(self, owner: Owner, limit: int) -> list[ConversationSummary]:
+        now = datetime.now(UTC)
+        items = [
+            ConversationSummary(id=cid, title=self.titles.get(cid), created_at=now, updated_at=now)
+            for cid, c_owner in self.conversations.items()
+            if c_owner == owner
+        ]
+        return list(reversed(items))[:limit]
+
+    def get_conversation_history(self, owner: Owner, conversation_id: ConversationId) -> ConversationHistory:
+        if self.conversations.get(conversation_id) != owner:
+            raise ConversationNotFoundError
+        now = datetime.now(UTC)
+        summary = ConversationSummary(
+            id=conversation_id, title=self.titles.get(conversation_id), created_at=now, updated_at=now
+        )
+        messages = tuple(
+            StoredMessage(
+                run_id=r.run_id,
+                query=r.query,
+                answer=r.answer,
+                status=r.status,
+                error_code=r.error_code,
+                sources=r.sources,
+                created_at=now,
+            )
+            for r in self.runs.values()
+            if r.conversation_id == conversation_id and r.owner == owner
+        )
+        return ConversationHistory(conversation=summary, messages=messages)
+
+    def delete_conversation(self, owner: Owner, conversation_id: ConversationId) -> None:
+        if self.conversations.get(conversation_id) != owner:
+            raise ConversationNotFoundError
+        del self.conversations[conversation_id]
+        self.titles.pop(conversation_id, None)
+        for rid in [rid for rid, r in self.runs.items() if r.conversation_id == conversation_id]:
+            del self.runs[rid]
 
     def load(self, run_id: RunId) -> RunRecord | None:
         return self.runs.get(run_id)

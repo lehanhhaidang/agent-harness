@@ -12,6 +12,7 @@ from services.chat.contracts import (
     ChatConfig,
     ConversationId,
     ConversationNotFoundError,
+    HistoryDisabledError,
     InvalidQuestionError,
     RunNotFoundError,
 )
@@ -268,3 +269,35 @@ def test_an_app_without_knowledge_sends_no_retrieval_event_and_keeps_the_prompt(
 
     assert "retrieval" not in harness.events.types(started.run_id)
     assert harness.runner.requests[0].system_prompt == "You help An as customer."
+
+
+def test_conversation_history_isolates_callers_and_respects_history_toggle() -> None:
+    harness = Harness()
+    alice = user("Alice")
+    bob = user("Bob")
+    alice_other_dep = user("Alice", deployment_id=DeploymentId(uuid4()))
+
+    first = harness.chat.start(alice, None, "Alice question 1")
+    harness.worker.execute(first.run_id)
+    bob_run = harness.chat.start(bob, None, "Bob secret")
+    harness.worker.execute(bob_run.run_id)
+
+    assert [c.id for c in harness.chat.list_conversations(alice)] == [first.conversation_id]
+    assert harness.chat.list_conversations(alice_other_dep) == []
+
+    with pytest.raises(ConversationNotFoundError):
+        harness.chat.conversation_history(bob, first.conversation_id)
+    with pytest.raises(ConversationNotFoundError):
+        harness.chat.delete_conversation(bob, first.conversation_id)
+
+    loaded = harness.chat.conversation_history(alice, first.conversation_id)
+    assert loaded.conversation.title == "Alice question 1"
+    assert [(m.query, m.answer) for m in loaded.messages] == [("Alice question 1", "Hello there")]
+
+    harness.store.history_enabled = False
+    with pytest.raises(HistoryDisabledError):
+        harness.chat.list_conversations(alice)
+
+    harness.store.history_enabled = True
+    harness.chat.delete_conversation(alice, first.conversation_id)
+    assert harness.chat.list_conversations(alice) == []

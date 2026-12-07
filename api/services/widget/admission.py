@@ -4,6 +4,7 @@ import hmac
 from dataclasses import dataclass
 
 from domain.deployments.roles import resolve_roles
+from enums.deployments import StandaloneAccessMode
 from libs.caller import AnonymousCaller, ChatCaller, EndUserCaller
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
@@ -15,6 +16,7 @@ from services.widget.contracts import (
     OriginNotAllowedError,
     PublicApp,
     PublicAppDirectory,
+    StandaloneSettings,
     UnknownAppError,
     WidgetSession,
     WidgetTokenCodec,
@@ -71,6 +73,42 @@ class WidgetAdmissionService:
         if settings is None:
             raise UnknownAppError
         return settings
+
+    def standalone_settings(self, code: str) -> StandaloneSettings:
+        """Public metadata for `/s/{code}`. Raises `UnknownAppError`."""
+        found = self.directory.find_standalone_by_code(code)
+        if found is None:
+            raise UnknownAppError
+        return StandaloneSettings(
+            app_name=found.app_name,
+            deployment_name=found.deployment_name,
+            access_mode=found.access_mode,
+            history_enabled=found.history_enabled,
+        )
+
+    def admit_standalone_public(self, code: str, session_id: str) -> WidgetSession:
+        """Admit a visitor to a `public` standalone page. Raises `UnknownAppError` or `AnonymousAccessDeniedError`."""
+        found = self.directory.find_standalone_by_code(code)
+        if found is None:
+            raise UnknownAppError
+        valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
+        if (
+            found.access_mode is not StandaloneAccessMode.PUBLIC
+            or not found.anonymous_role
+            or found.anonymous_role_id is None
+            or not valid_session
+        ):
+            raise AnonymousAccessDeniedError
+        end_user_id = self.end_users.upsert(found, ANONYMOUS_SUBJECT_PREFIX + session_id, is_anonymous=True)
+        caller = AnonymousCaller(
+            workspace_id=found.workspace_id,
+            app_id=found.app_id,
+            deployment_id=found.deployment_id,
+            end_user_id=end_user_id,
+            role=found.anonymous_role,
+            role_id=found.anonymous_role_id,
+        )
+        return self._session(caller)
 
     def admit_anonymous(self, app_code: str, site_key: str, session_id: str, origin: str) -> WidgetSession:
         """Admit an anonymous visitor. Raises `OriginNotAllowedError` or `AnonymousAccessDeniedError`.

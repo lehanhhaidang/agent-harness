@@ -45,6 +45,7 @@ def _app_record(app: App, deployment: Deployment, anonymous_role: str | None) ->
             jwt_audience=deployment.jwt_audience,
             jwks_url=deployment.jwks_url,
             roles_claim=deployment.roles_claim,
+            history_enabled=deployment.history_enabled,
         ),
     )
 
@@ -89,6 +90,7 @@ class SqlAppStore:
                     jwt_audience=settings.jwt_audience,
                     jwks_url=settings.jwks_url,
                     roles_claim=settings.roles_claim,
+                    history_enabled=settings.history_enabled,
                 )
                 session.add(deployment)
                 session.flush()
@@ -167,6 +169,7 @@ class SqlAppStore:
                 deployment.jwt_audience = settings.jwt_audience
                 deployment.jwks_url = settings.jwks_url
                 deployment.roles_claim = settings.roles_claim
+                deployment.history_enabled = settings.history_enabled
                 deployment.updated_at = now
                 session.flush()
                 return _app_record(app, deployment, settings.anonymous_role if settings.anonymous_enabled else None)

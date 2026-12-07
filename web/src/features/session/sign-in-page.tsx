@@ -16,9 +16,10 @@ import {
 } from "@/shared/ui";
 
 import { AuthCard } from "./auth-card";
+import { safeNextPath } from "./safe-next-path";
 import { useSetupStatus, useSignIn } from "./session-queries";
 
-export function SignInPage() {
+export function SignInPage({ nextPath }: { nextPath?: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const router = useRouter();
@@ -32,7 +33,7 @@ export function SignInPage() {
     const form = new FormData(event.currentTarget);
     signIn.mutate(
       { body: { email: formText(form, "email"), password: formText(form, "password") } },
-      { onSuccess: () => router.replace("/apps") },
+      { onSuccess: () => router.replace(safeNextPath(nextPath)) },
     );
   }
 

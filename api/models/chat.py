@@ -22,7 +22,13 @@ class Conversation(IdMixin, TimestampMixin, TypeBase):
 
     __tablename__ = "conversations"
     __table_args__ = (
-        Index("ix_conversations_workspace_deployment_user", "workspace_id", "deployment_id", "end_user_id"),
+        Index(
+            "ix_conversations_workspace_deployment_user",
+            "workspace_id",
+            "deployment_id",
+            "end_user_id",
+            "updated_at",
+        ),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))

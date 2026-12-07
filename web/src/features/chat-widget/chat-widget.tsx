@@ -36,6 +36,8 @@ export function ChatWidget({ appCode }: { appCode: string }) {
         token: () => session.data?.token,
         renew: async () => (await session.refetch()).data?.token,
       }}
+      scopeKey={appCode}
+      historyEnabled={settings.data?.history_enabled ?? true}
       onClose={bridge.close}
     />
   );

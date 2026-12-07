@@ -152,6 +152,16 @@ export const zConsoleSessionResponse = z.object({
 });
 
 /**
+ * ConversationSummaryResponse
+ */
+export const zConversationSummaryResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    title: z.string().nullable(),
+    updated_at: z.iso.datetime()
+});
+
+/**
  * CredentialsRequest
  */
 export const zCredentialsRequest = z.object({
@@ -237,6 +247,7 @@ export const zEmbedSettingsResponse = z.object({
     allowed_origins: z.array(z.string()),
     anonymous_enabled: z.boolean(),
     console_sign_in: z.boolean().optional().default(false),
+    history_enabled: z.boolean().optional().default(true),
     host_sign_in: z.boolean()
 });
 
@@ -431,6 +442,7 @@ export const zAppResponse = z.object({
     anonymous_role: z.string().nullable(),
     app_code: z.string(),
     created_at: z.iso.datetime(),
+    history_enabled: z.boolean(),
     id: z.uuid(),
     jwks_url: z.string().nullable(),
     jwt_audience: z.string().nullable(),
@@ -448,6 +460,7 @@ export const zAppSettingsBody = z.object({
     allowed_origins: z.array(z.string()).max(50).optional(),
     anonymous_enabled: z.boolean().optional().default(false),
     anonymous_role: z.string().nullish(),
+    history_enabled: z.boolean().optional().default(true),
     jwks_url: z.string().max(2048).nullish(),
     jwt_audience: z.string().max(2048).nullish(),
     jwt_issuer: z.string().max(2048).nullish(),
@@ -938,6 +951,7 @@ export const zDeploymentResponse = z.object({
     code: z.string(),
     created_at: z.iso.datetime(),
     enabled: z.boolean(),
+    history_enabled: z.boolean(),
     id: z.uuid(),
     jwks_url: z.string().nullable(),
     jwt_audience: z.string().nullable(),
@@ -952,6 +966,40 @@ export const zDeploymentResponse = z.object({
 });
 
 /**
+ * StandaloneAccessMode
+ */
+export const zStandaloneAccessMode = z.enum(['public', 'private']);
+
+/**
+ * StandaloneDeploymentBody
+ */
+export const zStandaloneDeploymentBody = z.object({
+    access_mode: zStandaloneAccessMode,
+    admin_role_id: z.uuid().nullish(),
+    anonymous_role_id: z.uuid().nullish(),
+    enabled: z.boolean(),
+    history_enabled: z.boolean().optional().default(true),
+    owner_role_id: z.uuid().nullish()
+});
+
+/**
+ * StandaloneSessionRequest
+ */
+export const zStandaloneSessionRequest = z.object({
+    session_id: z.string().min(1).max(128)
+});
+
+/**
+ * StandaloneSettingsResponse
+ */
+export const zStandaloneSettingsResponse = z.object({
+    access_mode: zStandaloneAccessMode,
+    app_name: z.string(),
+    deployment_name: z.string(),
+    history_enabled: z.boolean()
+});
+
+/**
  * Stopped
  */
 export const zStopped = z.object({
@@ -959,6 +1007,27 @@ export const zStopped = z.object({
     created_at: z.iso.datetime(),
     run_id: z.uuid(),
     type: z.literal('stopped').optional().default('stopped')
+});
+
+/**
+ * StoredMessageResponse
+ */
+export const zStoredMessageResponse = z.object({
+    answer: z.string(),
+    created_at: z.iso.datetime(),
+    error_code: z.string().nullable(),
+    query: z.string(),
+    run_id: z.uuid(),
+    sources: z.array(zRetrievedSource).optional(),
+    status: zMessageStatus
+});
+
+/**
+ * ConversationMessagesResponse
+ */
+export const zConversationMessagesResponse = z.object({
+    conversation: zConversationSummaryResponse,
+    messages: z.array(zStoredMessageResponse)
 });
 
 /**
@@ -1227,6 +1296,17 @@ export const zUpsertConsoleDeploymentPath = z.object({
  */
 export const zUpsertConsoleDeploymentResponse = zDeploymentResponse;
 
+export const zUpsertStandaloneDeploymentBody = zStandaloneDeploymentBody;
+
+export const zUpsertStandaloneDeploymentPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpsertStandaloneDeploymentResponse = zDeploymentResponse;
+
 export const zGetAppKnowledgePath = z.object({
     app_id: z.uuid()
 });
@@ -1302,6 +1382,15 @@ export const zGetActiveConsoleDeploymentResponse = zActiveConsoleResponse;
  * Successful Response
  */
 export const zStartConsoleSessionResponse = zConsoleSessionResponse;
+
+export const zStartPrivateStandaloneSessionPath = z.object({
+    code: z.string().min(1).max(64)
+});
+
+/**
+ * Successful Response
+ */
+export const zStartPrivateStandaloneSessionResponse = zConsoleSessionResponse;
 
 export const zSetDeploymentRoleMappingBody = zRoleMappingBody;
 
@@ -1767,6 +1856,35 @@ export const zChatBody = zChatRequest;
  */
 export const zChatResponse = zStreamedEvent;
 
+export const zListWidgetConversationsQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(50)
+});
+
+/**
+ * Response List Widget Conversations
+ *
+ * Successful Response
+ */
+export const zListWidgetConversationsResponse = z.array(zConversationSummaryResponse);
+
+export const zDeleteWidgetConversationPath = z.object({
+    conversation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteWidgetConversationResponse = z.void();
+
+export const zGetWidgetConversationMessagesPath = z.object({
+    conversation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWidgetConversationMessagesResponse = zConversationMessagesResponse;
+
 /**
  * Successful Response
  */
@@ -1811,3 +1929,23 @@ export const zStartAnonymousSessionBody = zAnonymousSessionRequest;
  * Successful Response
  */
 export const zStartAnonymousSessionResponse = zControllersWidgetSessionSessionResponse;
+
+export const zGetStandaloneSettingsPath = z.object({
+    code: z.string().min(1).max(64)
+});
+
+/**
+ * Successful Response
+ */
+export const zGetStandaloneSettingsResponse = zStandaloneSettingsResponse;
+
+export const zStartPublicStandaloneSessionBody = zStandaloneSessionRequest;
+
+export const zStartPublicStandaloneSessionPath = z.object({
+    code: z.string().min(1).max(64)
+});
+
+/**
+ * Successful Response
+ */
+export const zStartPublicStandaloneSessionResponse = zControllersWidgetSessionSessionResponse;

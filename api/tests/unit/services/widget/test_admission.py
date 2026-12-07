@@ -5,17 +5,19 @@ from uuid import uuid4
 
 import pytest
 
-from enums.deployments import RoleMatchMode
+from enums.deployments import RoleMatchMode, StandaloneAccessMode
 from libs.caller import AnonymousCaller, AppId, ChatCaller, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.widget.admission import WidgetAdmissionService
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
     EmbedSettings,
+    EndUserTarget,
     HostAuthNotConfiguredError,
     HostClaims,
     NoAllowedRoleError,
     OriginNotAllowedError,
     PublicApp,
+    StandaloneInfo,
     UnknownAppError,
 )
 
@@ -63,12 +65,39 @@ class Directory:
             host_sign_in=self.app.has_host_auth,
         )
 
+    def find_standalone_by_code(self, code: str) -> StandaloneInfo | None:
+        if code == "pub-s":
+            return StandaloneInfo(
+                workspace_id=self.app.workspace_id,
+                app_id=self.app.app_id,
+                deployment_id=DeploymentId(uuid4()),
+                app_name="Support",
+                deployment_name="Standalone chat",
+                access_mode=StandaloneAccessMode.PUBLIC,
+                anonymous_role="guest",
+                anonymous_role_id=GUEST,
+                history_enabled=True,
+            )
+        if code == "priv-s":
+            return StandaloneInfo(
+                workspace_id=self.app.workspace_id,
+                app_id=self.app.app_id,
+                deployment_id=DeploymentId(uuid4()),
+                app_name="Support",
+                deployment_name="Standalone chat",
+                access_mode=StandaloneAccessMode.PRIVATE,
+                anonymous_role=None,
+                anonymous_role_id=None,
+                history_enabled=True,
+            )
+        return None
+
 
 class EndUsers:
     def __init__(self) -> None:
         self.ids: dict[str, EndUserId] = {}
 
-    def upsert(self, app: PublicApp, subject: str, is_anonymous: bool) -> EndUserId:
+    def upsert(self, app: EndUserTarget, subject: str, is_anonymous: bool) -> EndUserId:
         return self.ids.setdefault(subject, EndUserId(uuid4()))
 
 
@@ -175,3 +204,17 @@ def test_explicit_role_mapping_ignores_unmapped_colliding_app_role_names() -> No
     session = service(app=explicit_app, roles=("guest", "role_vip")).admit_host_user("code", "t")
     assert isinstance(session.caller, EndUserCaller)
     assert (session.caller.roles, session.caller.role_ids) == (("customer",), (CUSTOMER,))
+
+
+def test_standalone_public_admission_accepts_public_and_rejects_private() -> None:
+    svc = service()
+    assert svc.standalone_settings("pub-s").access_mode is StandaloneAccessMode.PUBLIC
+
+    pub_session = svc.admit_standalone_public("pub-s", "visitor-1")
+    assert isinstance(pub_session.caller, AnonymousCaller)
+    assert pub_session.caller.role == "guest"
+
+    with pytest.raises(AnonymousAccessDeniedError):
+        svc.admit_standalone_public("priv-s", "visitor-1")
+    with pytest.raises(UnknownAppError):
+        svc.admit_standalone_public("missing", "visitor-1")

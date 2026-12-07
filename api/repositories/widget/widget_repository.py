@@ -11,12 +11,12 @@ from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.deployments import DeploymentKind
+from enums.deployments import DeploymentKind, StandaloneAccessMode
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey
 from models.end_users import EndUser
-from services.widget.contracts import EmbedSettings, PublicApp
+from services.widget.contracts import EmbedSettings, EndUserTarget, PublicApp, StandaloneInfo
 
 
 class SqlPublicAppDirectory:
@@ -93,6 +93,7 @@ class SqlPublicAppDirectory:
                     host_sign_in=False,
                     allow_same_origin=True,
                     console_sign_in=True,
+                    history_enabled=deployment.history_enabled,
                 )
             has_anon_role = bool(
                 deployment.anonymous_role_id
@@ -122,6 +123,48 @@ class SqlPublicAppDirectory:
                 host_sign_in=bool(has_static_key or deployment.jwks_url),
                 allow_same_origin=False,
                 console_sign_in=False,
+                history_enabled=deployment.history_enabled,
+            )
+
+    def find_standalone_by_code(self, code: str) -> StandaloneInfo | None:
+        statement = (
+            select(Deployment, App)
+            .join(App, (App.id == Deployment.app_id) & (App.workspace_id == Deployment.workspace_id))
+            .where(
+                Deployment.code == code,
+                Deployment.kind == DeploymentKind.STANDALONE,
+                Deployment.enabled.is_(True),
+            )
+        )
+        with self._sessions() as session:
+            found = session.execute(statement).first()
+            if found is None:
+                return None
+            deployment, app = found
+            anon_role_name = (
+                session.scalar(
+                    select(AppRole.name).where(
+                        AppRole.workspace_id == app.workspace_id,
+                        AppRole.app_id == app.id,
+                        AppRole.id == deployment.anonymous_role_id,
+                    )
+                )
+                if deployment.anonymous_role_id
+                else None
+            )
+            mode = StandaloneAccessMode.PUBLIC if deployment.anonymous_enabled else StandaloneAccessMode.PRIVATE
+            return StandaloneInfo(
+                workspace_id=WorkspaceId(app.workspace_id),
+                app_id=AppId(app.id),
+                deployment_id=DeploymentId(deployment.id),
+                app_name=app.name,
+                deployment_name=deployment.name,
+                access_mode=mode,
+                anonymous_role=anon_role_name,
+                anonymous_role_id=RoleId(deployment.anonymous_role_id)
+                if anon_role_name and deployment.anonymous_role_id
+                else None,
+                history_enabled=deployment.history_enabled,
             )
 
 
@@ -129,7 +172,7 @@ class SqlEndUserStore:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
-    def upsert(self, app: PublicApp, subject: str, is_anonymous: bool) -> EndUserId:
+    def upsert(self, app: EndUserTarget, subject: str, is_anonymous: bool) -> EndUserId:
         existing = self._touch(app, subject)
         if existing is not None:
             return existing
@@ -152,7 +195,7 @@ class SqlEndUserStore:
                 raise
             return winner
 
-    def _touch(self, app: PublicApp, subject: str) -> EndUserId | None:
+    def _touch(self, app: EndUserTarget, subject: str) -> EndUserId | None:
         """Update `last_seen_at` of an existing end user on this deployment and return its id, or None."""
         lookup = select(EndUser.id).where(
             EndUser.workspace_id == app.workspace_id,

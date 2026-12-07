@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from services.chat.contracts import (
     ChatError,
     ConversationNotFoundError,
+    HistoryDisabledError,
     InvalidQuestionError,
     RunNotFoundError,
 )
@@ -31,6 +32,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ConversationNotFoundError: (status.HTTP_404_NOT_FOUND, "conversation_not_found"),
     RunNotFoundError: (status.HTTP_404_NOT_FOUND, "run_not_found"),
     InvalidQuestionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_question"),
+    HistoryDisabledError: (status.HTTP_403_FORBIDDEN, "history_disabled"),
 }
 
 

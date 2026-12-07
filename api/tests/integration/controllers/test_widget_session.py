@@ -109,6 +109,7 @@ def test_embed_settings_are_public(client: TestClient, host: HostIdentity) -> No
         "anonymous_enabled": True,
         "host_sign_in": True,
         "console_sign_in": False,
+        "history_enabled": True,
     }
     assert client.get("/widget/api/apps/nope").json()["code"] == "unknown_app"
 

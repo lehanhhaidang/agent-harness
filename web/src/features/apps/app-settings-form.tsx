@@ -43,6 +43,7 @@ function readSettings(form: FormData, modelOverride?: ModelChoiceBody): AppSetti
     jwt_audience: formOptionalText(form, "jwt_audience"),
     jwks_url: formOptionalText(form, "jwks_url"),
     roles_claim: formText(form, "roles_claim").trim(),
+    history_enabled: formChecked(form, "history_enabled"),
   };
 }
 
@@ -62,7 +63,8 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     (body.jwt_issuer ?? null) === (app.jwt_issuer ?? null) &&
     (body.jwt_audience ?? null) === (app.jwt_audience ?? null) &&
     (body.jwks_url ?? null) === (app.jwks_url ?? null) &&
-    body.roles_claim === app.roles_claim
+    body.roles_claim === app.roles_claim &&
+    (body.history_enabled ?? true) === app.history_enabled
   );
 }
 
@@ -73,7 +75,14 @@ export function AppSettingsForm({ app }: { app: AppResponse }) {
   const update = useUpdateApp();
   const indicator = useSaveIndicator();
   const [activeSection, setActiveSection] = useState<Section>("general");
+  const [historyEnabled, setHistoryEnabled] = useState(app.history_enabled);
+  const [prevHistory, setPrevHistory] = useState(app.history_enabled);
   const formRef = useRef<HTMLFormElement>(null);
+
+  if (prevHistory !== app.history_enabled) {
+    setPrevHistory(app.history_enabled);
+    setHistoryEnabled(app.history_enabled);
+  }
 
   function saveSection(section: Section, overrides?: Partial<AppSettingsBody>) {
     const formEl = formRef.current;
@@ -137,6 +146,15 @@ export function AppSettingsForm({ app }: { app: AppResponse }) {
           value={app.model}
           emptyLabel={t("model.none")}
           onCommit={(choice) => saveSection("general", { model: choice })}
+        />
+        <CheckboxField
+          name="history_enabled"
+          label={t("apps.historyEnabled")}
+          checked={historyEnabled}
+          onCheckedChange={(checked) => {
+            setHistoryEnabled(checked);
+            saveSection("general", { history_enabled: checked });
+          }}
         />
       </Panel>
       <HostSignIn
