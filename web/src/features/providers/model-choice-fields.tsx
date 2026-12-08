@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import type { ModelChoiceBody } from "@/shared/api";
@@ -30,19 +31,30 @@ export function ModelChoiceFields({
       label: item.configured ? item.label : t("model.notConfigured", { provider: item.label }),
     })) ?? (current ? [{ value: current, label: current }] : []);
 
+  const chosen = providers.data?.find((item) => item.name === current);
   return (
-    <PairedModelFields
-      provider={value.provider}
-      model={value.model}
-      loading={!providers.data && !providers.isError}
-      emptyLabel={emptyLabel}
-      options={options}
-      providerLabel={t("model.provider")}
-      providerDescription={t("model.providerHint")}
-      modelLabel={t("model.model")}
-      modelDescription={t("model.modelHint")}
-      onCommit={onCommit}
-    />
+    <div className="flex flex-col gap-1">
+      <PairedModelFields
+        provider={value.provider}
+        model={value.model}
+        loading={!providers.data && !providers.isError}
+        emptyLabel={emptyLabel}
+        options={options}
+        providerLabel={t("model.provider")}
+        providerDescription={t("model.providerHint")}
+        modelLabel={t("model.model")}
+        modelDescription={t("model.modelHint")}
+        onCommit={onCommit}
+      />
+      {chosen && !chosen.configured ? (
+        <p role="status" className="text-xs text-warning">
+          {t("model.providerMissing", { provider: chosen.label })}{" "}
+          <Link href="/providers" className="font-medium text-primary hover:underline">
+            {t("model.connectProvider")}
+          </Link>
+        </p>
+      ) : null}
+    </div>
   );
 }
 

@@ -10,7 +10,7 @@ Paste this snippet into your website's HTML:
 <script src="https://chat.example.com/embed.js"></script>
 <script>
   const chat = BesoChat.init({
-    appCode: "6u71KdafzPrT",                                        // From Admin UI → Widget access
+    appCode: "6u71KdafzPrT",                                        // From the widget deployment → Keys
     siteKey: "pk_...",                                              // Optional: for anonymous visitors
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // Optional: for signed-in users
     theme: { "--color-primary": "#0a7" },                           // Optional: CSS variables
@@ -30,11 +30,11 @@ Paste this snippet into your website's HTML:
 
 Use this mode for public landing pages or help centers where visitors do not sign in.
 
-1. In the Admin UI, open your **App**:
-   - Add your website's exact origin (e.g., `https://www.example.com` or `http://localhost:8080`) to **Allowed origins**.
+1. In the Admin UI, open your **App → Deployments** and **Manage** its widget (or **Add deployment → Widget** for another site):
+   - On **Setup**, add your website's exact origin (e.g., `https://www.example.com` or `http://localhost:8080`) to **Allowed origins**, and turn the deployment on.
    - Create a role (e.g., `guest`) and **publish** a prompt for it.
-   - Turn on **Allow anonymous visitors** and select `guest` as the anonymous role.
-   - Copy the **App code** and **Site key** (`pk_...`).
+   - On **Identity & roles**, turn on **Allow anonymous visitors** and select `guest` as the anonymous role.
+   - On **Connect**, copy the ready-made HTML snippet (the **Keys** tab also shows the code and **Site key** `pk_...`).
 2. Pass `appCode` and `siteKey` to `BesoChat.init(...)` (without `getHostToken`).
 3. **How it stays safe:**
    - The browser refuses to load the widget iframe on any site not listed in **Allowed origins**.
@@ -62,17 +62,21 @@ Your host-signed ES256 JWT should include:
   - Optional: `name` (`{{user.name}}`), `email` (`{{user.email}}`)
 
 ### Admin UI Setup for JWT Mode
-1. Open your **App** in the Admin UI.
-2. Add your website's origin to **Allowed origins**.
-3. Under **Host sign-in (JWT)**:
+1. Open your **App → Deployments** and **Manage** the widget.
+2. On **Setup**, add your website's origin to **Allowed origins**.
+3. On **Keys**, click **Generate key pair**: your browser creates an ES256 key pair, keeps only the public key on Beso Harness, and shows the private key **once** for your server's `BESO_SIGNING_KEY` environment variable, with its `kid`. You can also paste a public key you already have. With a signing key you do not need a JWKS URL.
+4. Or, if your identity provider already serves keys, on **Identity & roles → Host sign-in (JWT)**:
    - **JWKS URL:** The URL where the **API container** can reach your public keys. *(If testing with `devhost` inside Docker Compose, use `http://devhost:8080/.well-known/jwks.json`, not `localhost:8080`.)*
    - **Issuer:** Exact `iss` string in your JWTs.
    - **Audience:** Exact `aud` string in your JWTs.
    - **Roles claim:** Claim name containing the role list (default `roles`).
-4. Under **Roles**, create matching role names (e.g., `hr`, `sales`) and **publish** a prompt for each.
+5. Under **Roles & prompts**, create matching role names (e.g., `hr`, `sales`) and **publish** a prompt for each.
    - Any role name in the JWT that does not exist on the app is ignored.
    - If none of the user's JWT roles match a role on the app, access is denied (`Your account cannot use this chat`).
    - If a user holds multiple matching roles, **all** of them count for reading Knowledge Bases, while the system prompt and model come from their first matching role.
+
+6. On **Identity & roles → Role mapping**, keep **Direct** (role names in the token match app role names) or choose **Explicit** to translate token values to app roles; with Explicit, unmapped values are ignored.
+7. On **Connect**, copy the Node.js or Python snippet that signs tokens, or **Copy prompt for AI** to brief a coding assistant (it contains no secrets). Paste a token into the **Token Inspector** to see how the deployment reads it before going live.
 
 > **Priority rule:** If `BesoChat.init()` is given both `getHostToken` and `siteKey`, the widget always uses `getHostToken` (signed-in JWT mode).
 

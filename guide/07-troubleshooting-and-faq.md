@@ -4,11 +4,13 @@ Quick answers for common issues when setting up the Admin UI, connecting the wid
 
 ## Widget & Connection Errors
 
+Start with the app's **Overview**: its readiness checks name what blocks a working chat and link to the fix. In the Admin UI's own assistant, a `not configured` answer also links there.
+
 | Message Shown in Widget | Cause & How to Fix |
 |---|---|
 | `This chat is not set up yet` | The user's role has no **published** prompt (only a draft exists), or the app/role has no model or provider key configured. Open the role in the Admin UI and click **Publish**. |
 | `The assistant is unavailable right now` | The LLM provider returned an error, ran out of quota, or has a bad API key. Check **Model providers → Test connection**. |
-| `This chat cannot be used on this site` | Your website's origin is missing from the App's **Allowed origins** (check `http` vs `https`, `localhost` vs `127.0.0.1`, and port number). |
+| `This chat cannot be used on this site` | Your website's origin is missing from the widget deployment's **Allowed origins** (**Deployments → Manage → Setup**) (check `http` vs `https`, `localhost` vs `127.0.0.1`, and port number). |
 | `Sign in on this site to use the chat` | **Allow anonymous visitors** is off (or `siteKey` is wrong) and no `getHostToken` function was provided in `BesoChat.init()`. |
 | `Your sign-in has expired` | The host JWT failed verification: expired `exp`, mismatched `iss`/`aud`, bad signature, or the `api` container cannot reach your **JWKS URL**. *(With `devhost` in Docker, use `http://devhost:8080/.well-known/jwks.json`, not `localhost:8080`.)* |
 | `Your account cannot use this chat` | None of the role names in the JWT's `roles` claim match a role created on the App. |

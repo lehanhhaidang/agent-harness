@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { apiErrorCode } from "@/shared/api";
 import { Skeleton } from "@/shared/ui";
 
+import { adminFixHref } from "./admin-fix";
 import { ChatPanel } from "./chat-panel";
 import { useHostBridge } from "./use-host-bridge";
 import { useEmbedSettings, useWidgetSession } from "./use-widget-session";
@@ -38,6 +39,7 @@ export function ChatWidget({ appCode }: { appCode: string }) {
       }}
       scopeKey={appCode}
       historyEnabled={settings.data?.history_enabled ?? true}
+      adminFixHref={settings.data?.console_sign_in ? adminFixHref(session.data.token) : undefined}
       onClose={bridge.close}
     />
   );
