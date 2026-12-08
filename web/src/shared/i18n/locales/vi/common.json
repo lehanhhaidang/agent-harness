@@ -272,6 +272,7 @@
     "assistant": "Trợ lý nói:",
     "refused": {
       "busy": "Trợ lý đang bận. Hãy thử lại sau vài giây.",
+      "rateLimited_one": "Bạn gửi tin hơi nhanh. Hãy thử lại sau {{count}} giây.",
       "rateLimited_other": "Bạn gửi tin hơi nhanh. Hãy thử lại sau {{count}} giây."
     },
     "errors": {
