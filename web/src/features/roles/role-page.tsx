@@ -17,12 +17,11 @@ import {
 
 import { PromptEditor } from "./prompt-editor";
 import { PromptHistory } from "./prompt-history";
-import { usePrompt, useRoleApp, useSetRoleModel } from "./role-queries";
+import { usePrompt, useSetRoleModel } from "./role-queries";
 
 export function RolePage({ appId, roleId }: { appId: string; roleId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const app = useRoleApp(appId);
   const prompt = usePrompt(roleId);
   // A rollback replaces the draft on the server; a new edition remounts the editor with it.
   const [edition, setEdition] = useState(0);
@@ -31,14 +30,10 @@ export function RolePage({ appId, roleId }: { appId: string; roleId: string }) {
     <>
       <Breadcrumbs
         ariaLabel={t("nav.breadcrumb")}
-        backHref={`/apps/${appId}`}
+        backHref={`/apps/${appId}/roles`}
         backLabel={t("roles.back")}
         items={[
-          { label: t("nav.apps"), href: "/apps" },
-          {
-            label: app.data ? app.data.name : <Skeleton className="h-4 w-24" />,
-            href: `/apps/${appId}`,
-          },
+          { label: t("appNav.roles"), href: `/apps/${appId}/roles` },
           { label: prompt.data ? prompt.data.role.name : <Skeleton className="h-4 w-24" /> },
         ]}
       />

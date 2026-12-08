@@ -7,7 +7,8 @@ import { type AppResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
 
-import { useApps } from "./app-queries";
+import { useAppDeployments, useApps } from "./app-queries";
+import { ReadinessBadge } from "./app-readiness";
 import { CreateAppDialog } from "./create-app-dialog";
 
 export function AppsPage() {
@@ -43,6 +44,8 @@ function AppsTable({ apps }: { apps: AppResponse[] }) {
         <thead className="text-muted">
           <tr>
             <th className="w-full py-2 pr-3 font-medium">{t("fields.name")}</th>
+            <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("readiness.column")}</th>
+            <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("apps.deploymentsOn")}</th>
             <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("apps.code")}</th>
             <th className="py-2 font-medium whitespace-nowrap">{t("apps.created")}</th>
           </tr>
@@ -55,6 +58,12 @@ function AppsTable({ apps }: { apps: AppResponse[] }) {
                   {app.name}
                 </Link>
               </td>
+              <td className="py-2 pr-3">
+                <ReadinessBadge appId={app.id} />
+              </td>
+              <td className="py-2 pr-3 tabular-nums">
+                <EnabledDeployments appId={app.id} />
+              </td>
               <td className="py-2 pr-3 font-mono whitespace-nowrap">{app.app_code}</td>
               <td className="py-2 tabular-nums whitespace-nowrap">
                 {format.dateTime(app.created_at)}
@@ -65,4 +74,10 @@ function AppsTable({ apps }: { apps: AppResponse[] }) {
       </table>
     </div>
   );
+}
+
+function EnabledDeployments({ appId }: { appId: string }) {
+  const deployments = useAppDeployments(appId);
+  if (!deployments.data) return null;
+  return <>{deployments.data.filter((deployment) => deployment.enabled).length}</>;
 }

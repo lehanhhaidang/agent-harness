@@ -18,6 +18,8 @@
   --color-primary-foreground: var(--color-primary-foreground);
   --color-danger: var(--color-danger);
   --color-danger-foreground: var(--color-danger-foreground);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
   --color-focus: var(--color-focus);
   --color-backdrop: var(--color-backdrop);
 
@@ -38,6 +40,8 @@
   --color-primary-foreground: oklch(0.99 0 0);
   --color-danger: oklch(0.55 0.2 25);
   --color-danger-foreground: oklch(0.99 0 0);
+  --color-success: oklch(0.55 0.14 150);
+  --color-warning: oklch(0.62 0.15 70);
   --color-focus: oklch(0.62 0.17 260);
   --color-backdrop: oklch(0.2 0.01 260 / 0.35);
 }
@@ -53,6 +57,8 @@
   --color-primary-foreground: oklch(0.99 0 0);
   --color-danger: oklch(0.6 0.19 25);
   --color-danger-foreground: oklch(0.99 0 0);
+  --color-success: oklch(0.7 0.15 150);
+  --color-warning: oklch(0.78 0.15 75);
   --color-focus: oklch(0.68 0.16 260);
   --color-backdrop: oklch(0.08 0.005 260 / 0.6);
 }

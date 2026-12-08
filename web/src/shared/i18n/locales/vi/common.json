@@ -201,7 +201,8 @@
     "standaloneVisitorRoleHint": "Vai trò ứng dụng gán cho khách khi trang ở chế độ công khai.",
     "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang.",
     "standaloneMemberRole": "Role cho thành viên",
-    "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này."
+    "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này.",
+    "deploymentsOn": "Deployment đang bật"
   },
   "roles": {
     "title": "Vai trò",
@@ -558,5 +559,70 @@
     "description": "Các trang chat workspace đã mở cho bạn.",
     "listTitle": "Trang chat",
     "empty": "Chưa có trang chat nào mở cho bạn. Hãy hỏi admin của workspace."
+  },
+  "appNav": {
+    "label": "App",
+    "overview": "Tổng quan",
+    "roles": "Role & prompt",
+    "model": "Model",
+    "knowledge": "Knowledge",
+    "deployments": "Deployments",
+    "usage": "Sử dụng",
+    "settings": "Cài đặt"
+  },
+  "readiness": {
+    "title": "Mức sẵn sàng",
+    "column": "Trạng thái",
+    "ready": "Sẵn sàng",
+    "toFix_other": "{{count}} mục cần sửa",
+    "readyHint": "Mọi thứ cần cho một cuộc chat đã đủ.",
+    "notReadyHint_other": "Còn {{count}} mục khiến chat chưa chạy được.",
+    "fix": "Sửa",
+    "groups": {
+      "model": "Model",
+      "roles": "Role",
+      "knowledge": "Knowledge",
+      "deployments": "Deployments"
+    },
+    "status": {
+      "done": "Xong",
+      "missing": "Thiếu",
+      "blocked": "Bị chặn",
+      "warning": "Cảnh báo"
+    },
+    "checks": {
+      "model_missing": {
+        "done": "{{name}} đã có model",
+        "failing": "{{name}} chưa có model, hoặc provider chưa kết nối"
+      },
+      "role_prompt_unpublished": {
+        "done": "{{name}} đã publish prompt",
+        "failing": "{{name}} chưa publish prompt"
+      },
+      "knowledge_no_reader": {
+        "done": "{{name}} có role của app này đọc được",
+        "failing": "Không role nào của app này đọc được {{name}}"
+      },
+      "knowledge_not_indexed": {
+        "done": "{{name}} đã có tài liệu được index",
+        "failing": "{{name}} chưa có tài liệu nào được index"
+      },
+      "deployment_role_unready": {
+        "done": "{{name}} chỉ gán role đã sẵn sàng",
+        "failing": "{{name}} gán một role chưa sẵn sàng"
+      },
+      "widget_no_entry": {
+        "done": "{{name}} có cửa cho người dùng vào",
+        "failing": "{{name}} không có truy cập ẩn danh kèm origin, cũng không có đăng nhập từ host"
+      },
+      "no_deployment": {
+        "failing": "Chưa bật deployment nào"
+      },
+      "console_replaced": {
+        "failing": "{{name}} đang tắt: trợ lý console của app khác đang hoạt động"
+      }
+    },
+    "toFix_one": "{{count}} mục cần sửa",
+    "notReadyHint_one": "Còn {{count}} mục khiến chat chưa chạy được."
   }
 }

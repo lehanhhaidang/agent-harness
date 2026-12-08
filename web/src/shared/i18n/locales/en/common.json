@@ -201,7 +201,8 @@
     "standaloneVisitorRoleHint": "App role assigned to visitors when the page is public.",
     "standaloneRoleRequiredHint": "Choose the required app role above to finish turning this page on.",
     "standaloneMemberRole": "Role for members",
-    "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page."
+    "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page.",
+    "deploymentsOn": "Deployments on"
   },
   "roles": {
     "title": "Roles",
@@ -558,5 +559,70 @@
     "description": "Chat pages your workspace has opened to you.",
     "listTitle": "Chat pages",
     "empty": "No chat page is open to you yet. Ask an admin of your workspace."
+  },
+  "appNav": {
+    "label": "App",
+    "overview": "Overview",
+    "roles": "Roles & prompts",
+    "model": "Model",
+    "knowledge": "Knowledge",
+    "deployments": "Deployments",
+    "usage": "Usage",
+    "settings": "Settings"
+  },
+  "readiness": {
+    "title": "Readiness",
+    "column": "Status",
+    "ready": "Ready",
+    "toFix_one": "{{count}} to fix",
+    "toFix_other": "{{count}} to fix",
+    "readyHint": "Everything a chat needs is in place.",
+    "notReadyHint_one": "{{count}} item still blocks a working chat.",
+    "notReadyHint_other": "{{count}} items still block a working chat.",
+    "fix": "Fix",
+    "groups": {
+      "model": "Model",
+      "roles": "Roles",
+      "knowledge": "Knowledge",
+      "deployments": "Deployments"
+    },
+    "status": {
+      "done": "Done",
+      "missing": "Missing",
+      "blocked": "Blocked",
+      "warning": "Warning"
+    },
+    "checks": {
+      "model_missing": {
+        "done": "{{name}} has a model",
+        "failing": "{{name}} has no model, or its provider is not connected"
+      },
+      "role_prompt_unpublished": {
+        "done": "{{name}} has a published prompt",
+        "failing": "{{name}} has no published prompt"
+      },
+      "knowledge_no_reader": {
+        "done": "{{name}} is readable by a role of this app",
+        "failing": "No role of this app can read {{name}}"
+      },
+      "knowledge_not_indexed": {
+        "done": "{{name}} has indexed documents",
+        "failing": "{{name}} has no indexed document yet"
+      },
+      "deployment_role_unready": {
+        "done": "{{name}} gives only ready roles",
+        "failing": "{{name}} gives a role that is not ready"
+      },
+      "widget_no_entry": {
+        "done": "{{name}} lets visitors in",
+        "failing": "{{name}} has neither anonymous access with an origin nor host sign-in"
+      },
+      "no_deployment": {
+        "failing": "No deployment is turned on"
+      },
+      "console_replaced": {
+        "failing": "{{name}} is off: another app's console assistant is active"
+      }
+    }
   }
 }
