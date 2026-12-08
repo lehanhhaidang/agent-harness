@@ -82,7 +82,7 @@ def test_anonymous_visitors_need_the_current_site_key(client: TestClient, host: 
     request = {
         "app_code": app["app_code"],
         "site_key": app["site_key"],
-        "session_id": "browser-1",
+        "session_id": "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b",
         "origin": HOST_ORIGIN,
     }
 
@@ -109,6 +109,7 @@ def test_embed_settings_are_public(client: TestClient, host: HostIdentity) -> No
         "anonymous_enabled": True,
         "host_sign_in": True,
         "console_sign_in": False,
+        "history_enabled": True,
     }
     assert client.get("/widget/api/apps/nope").json()["code"] == "unknown_app"
 
@@ -118,7 +119,7 @@ def test_anonymous_access_off_unknown_app_and_missing_token(client: TestClient, 
     request = {
         "app_code": app["app_code"],
         "site_key": app["site_key"],
-        "session_id": "browser-1",
+        "session_id": "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b",
         "origin": HOST_ORIGIN,
     }
 

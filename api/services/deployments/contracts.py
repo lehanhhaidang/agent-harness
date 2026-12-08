@@ -7,7 +7,7 @@ from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
 from enums.accounts import WorkspaceRole
-from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
+from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 
 SigningKeyId = NewType("SigningKeyId", UUID)
@@ -62,6 +62,16 @@ class ConsoleDeploymentInput:
 
 
 @dataclass(frozen=True, slots=True)
+class StandaloneDeploymentInput:
+    enabled: bool
+    access_mode: StandaloneAccessMode
+    anonymous_role_id: RoleId | None = None
+    owner_role_id: RoleId | None = None
+    admin_role_id: RoleId | None = None
+    history_enabled: bool = True
+
+
+@dataclass(frozen=True, slots=True)
 class ActiveConsoleDeployment:
     id: DeploymentId
     app_id: AppId
@@ -69,6 +79,15 @@ class ActiveConsoleDeployment:
     code: str
     role: str
     role_id: RoleId
+
+
+@dataclass(frozen=True, slots=True)
+class PrivateStandaloneTarget:
+    id: DeploymentId
+    app_id: AppId
+    access_mode: StandaloneAccessMode
+    mapped_role: str | None
+    mapped_role_id: RoleId | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +110,7 @@ class DeploymentRecord:
     signing_keys: tuple[SigningKeyRecord, ...]
     role_mappings: tuple[RoleMappingEntry, ...]
     created_at: datetime
+    history_enabled: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,6 +209,10 @@ class InvalidDeploymentKindError(DeploymentsError):
 
 class ConsoleRoleNotMappedError(DeploymentsError):
     message = "Your workspace role does not have an app role assigned on the active console deployment."
+
+
+class StandaloneRoleNotMappedError(DeploymentsError):
+    message = "Your workspace role does not have an app role assigned on this standalone chat page."
 
 
 # ---------- ports ----------
@@ -303,4 +327,24 @@ class DeploymentStore(Protocol):
         account_id: AccountId,
     ) -> EndUserId:
         """Return the end user for `(workspace_id, deployment_id, "account:<account_id>")`, linked to `account_id`."""
+        ...
+
+    def upsert_standalone_deployment(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        *,
+        default_code: str,
+        data: StandaloneDeploymentInput,
+    ) -> DeploymentRecord:
+        """Create or update `app_id`'s primary `standalone` deployment (`public` or `private`)."""
+        ...
+
+    def find_standalone_for_account(
+        self,
+        workspace_id: WorkspaceId,
+        code: str,
+        workspace_role: WorkspaceRole,
+    ) -> PrivateStandaloneTarget | None:
+        """Return the enabled `standalone` deployment with `code` in `workspace_id`, or None."""
         ...

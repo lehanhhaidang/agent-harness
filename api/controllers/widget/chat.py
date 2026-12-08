@@ -7,10 +7,11 @@ in its threadpool and the Redis read blocks only that thread.
 
 import time
 from collections.abc import Iterator
+from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Header, status
+from fastapi import APIRouter, Header, Query, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, RootModel
 
@@ -18,7 +19,7 @@ from controllers.widget.session import WidgetCallerDep
 from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices, ChatTransportSettings
 from extensions.dependencies import ServicesDep
-from services.chat.contracts import ConversationId, RunId, StoredEvent
+from services.chat.contracts import ConversationHistory, ConversationId, ConversationSummary, RunId, StoredEvent
 from services.chat.events import RUN_EVENT, RetrievedSource, RunEvent, is_terminal
 from services.chat.service import shown_source
 
@@ -57,6 +58,37 @@ class RunStateResponse(BaseModel):
     error_code: str | None = Field(description="Set when the run failed; same codes as `error` events.")
     sources: list[RetrievedSource] = Field(
         default_factory=list, description="As in the `retrieval` event; empty when the app hides sources."
+    )
+
+
+class ConversationSummaryResponse(BaseModel):
+    id: UUID
+    title: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class StoredMessageResponse(BaseModel):
+    run_id: UUID
+    query: str
+    answer: str
+    status: MessageStatus
+    error_code: str | None
+    sources: list[RetrievedSource] = Field(default_factory=list)
+    created_at: datetime
+
+
+class ConversationMessagesResponse(BaseModel):
+    conversation: ConversationSummaryResponse
+    messages: list[StoredMessageResponse]
+
+
+def _conversation_summary(record: ConversationSummary) -> ConversationSummaryResponse:
+    return ConversationSummaryResponse(
+        id=record.id,
+        title=record.title,
+        created_at=record.created_at,
+        updated_at=record.updated_at,
     )
 
 
@@ -131,3 +163,48 @@ def get_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> Run
 def stop_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> None:
     """Ask the worker to stop; the stream then ends with a `stopped` event."""
     services.chat.stop(caller, RunId(run_id))
+
+
+@router.get("/conversations", response_model=list[ConversationSummaryResponse])
+def list_widget_conversations(
+    caller: WidgetCallerDep,
+    services: ServicesDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[ConversationSummaryResponse]:
+    """List the caller's past conversations on this deployment, newest activity first."""
+    return [_conversation_summary(row) for row in services.chat.list_conversations(caller, limit)]
+
+
+@router.get("/conversations/{conversation_id}/messages", response_model=ConversationMessagesResponse)
+def get_widget_conversation_messages(
+    conversation_id: UUID,
+    caller: WidgetCallerDep,
+    services: ServicesDep,
+) -> ConversationMessagesResponse:
+    """Load the chronological message history of one conversation owned by the caller on this deployment."""
+    history: ConversationHistory = services.chat.conversation_history(caller, ConversationId(conversation_id))
+    return ConversationMessagesResponse(
+        conversation=_conversation_summary(history.conversation),
+        messages=[
+            StoredMessageResponse(
+                run_id=msg.run_id,
+                query=msg.query,
+                answer=msg.answer,
+                status=msg.status,
+                error_code=msg.error_code,
+                sources=[shown_source(source) for source in msg.sources],
+                created_at=msg.created_at,
+            )
+            for msg in history.messages
+        ],
+    )
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_widget_conversation(
+    conversation_id: UUID,
+    caller: WidgetCallerDep,
+    services: ServicesDep,
+) -> None:
+    """Delete one conversation and its messages owned by the caller on this deployment."""
+    services.chat.delete_conversation(caller, ConversationId(conversation_id))

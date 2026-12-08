@@ -15,7 +15,7 @@ from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from enums.accounts import WorkspaceRole
-from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, TokenFailureReason
+from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from services.accounts.contracts import NewAccount
 from services.deployments.contracts import (
@@ -26,10 +26,13 @@ from services.deployments.contracts import (
     DeploymentRecord,
     InvalidDeploymentKindError,
     InvalidRoleMappingError,
+    PrivateStandaloneTarget,
     RoleMappingEntry,
     RoleMappingInput,
     SigningKeyId,
     SigningKeyRecord,
+    StandaloneDeploymentInput,
+    StandaloneRoleNotMappedError,
     ValidatedSigningKey,
 )
 from services.deployments.service import DeploymentService
@@ -127,6 +130,42 @@ class FakeDeploymentStore:
         account_id: AccountId,
     ) -> EndUserId:
         return EndUserId(uuid4())
+
+    def upsert_standalone_deployment(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        *,
+        default_code: str,
+        data: StandaloneDeploymentInput,
+    ) -> DeploymentRecord:
+        raise NotImplementedError
+
+    def find_standalone_for_account(
+        self,
+        workspace_id: WorkspaceId,
+        code: str,
+        workspace_role: WorkspaceRole,
+    ) -> PrivateStandaloneTarget | None:
+        if self.deployment.kind is not DeploymentKind.STANDALONE or self.deployment.code != code:
+            return None
+        mode = StandaloneAccessMode.PUBLIC if self.deployment.anonymous_enabled else StandaloneAccessMode.PRIVATE
+        by_id = {r.id: r.name for r in self.roles}
+        mapped = next(
+            (
+                (by_id[m.role_id], m.role_id)
+                for m in self.deployment.role_mappings
+                if m.external_role == workspace_role.value and m.role_id in by_id
+            ),
+            (None, None),
+        )
+        return PrivateStandaloneTarget(
+            id=self.deployment.id,
+            app_id=self.deployment.app_id,
+            access_mode=mode,
+            mapped_role=mapped[0],
+            mapped_role_id=mapped[1],
+        )
 
 
 def _build_fixture(
@@ -322,3 +361,14 @@ def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace
     )
     with pytest.raises(ConsoleRoleNotMappedError):
         service.issue_console_session(admin_caller)
+
+    store.deployment = replace(
+        store.deployment,
+        kind=DeploymentKind.STANDALONE,
+        anonymous_enabled=False,
+        code="priv-page",
+        role_mappings=(RoleMappingEntry(external_role="owner", role_id=vip_role.id, role_name="vip"),),
+    )
+    assert service.issue_standalone_session(owner_caller, "priv-page").caller.role == "vip"
+    with pytest.raises(StandaloneRoleNotMappedError):
+        service.issue_standalone_session(admin_caller, "priv-page")

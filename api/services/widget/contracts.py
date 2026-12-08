@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from enums.deployments import RoleMatchMode
+from enums.deployments import RoleMatchMode, StandaloneAccessMode
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, RoleId, WorkspaceId
 
 # ---------- records ----------
@@ -59,6 +59,32 @@ class EmbedSettings:
     host_sign_in: bool
     allow_same_origin: bool = False
     console_sign_in: bool = False
+    history_enabled: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class StandaloneInfo:
+    """An enabled `standalone` deployment looked up by its public code."""
+
+    workspace_id: WorkspaceId
+    app_id: AppId
+    deployment_id: DeploymentId
+    app_name: str
+    deployment_name: str
+    access_mode: StandaloneAccessMode
+    anonymous_role: str | None
+    anonymous_role_id: RoleId | None
+    history_enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class StandaloneSettings:
+    """Public metadata rendered before a standalone session starts."""
+
+    app_name: str
+    deployment_name: str
+    access_mode: StandaloneAccessMode
+    history_enabled: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,9 +143,24 @@ class PublicAppDirectory(Protocol):
         """Return public framing and sign-in flags for an enabled `widget` or `console` deployment, or None."""
         ...
 
+    def find_standalone_by_code(self, code: str) -> StandaloneInfo | None:
+        """Return the enabled `standalone` deployment with `code`, or None."""
+        ...
+
+
+class EndUserTarget(Protocol):
+    @property
+    def workspace_id(self) -> WorkspaceId: ...
+
+    @property
+    def app_id(self) -> AppId: ...
+
+    @property
+    def deployment_id(self) -> DeploymentId: ...
+
 
 class EndUserStore(Protocol):
-    def upsert(self, app: PublicApp, subject: str, is_anonymous: bool) -> EndUserId:
+    def upsert(self, app: EndUserTarget, subject: str, is_anonymous: bool) -> EndUserId:
         """Return the end user for (workspace, deployment, subject), creating it on first sight.
 
         Concurrency: a unique (workspace_id, deployment_id, subject) constraint makes concurrent

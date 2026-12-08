@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddDeploymentSigningKeyData, AddDeploymentSigningKeyErrors, AddDeploymentSigningKeyResponses, AddDocumentsFromFilesData, AddDocumentsFromFilesErrors, AddDocumentsFromFilesResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponse, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CheckEmbeddingModelData, CheckEmbeddingModelErrors, CheckEmbeddingModelResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateExternalApiData, CreateExternalApiErrors, CreateExternalApiResponses, CreateKnowledgeBaseData, CreateKnowledgeBaseErrors, CreateKnowledgeBaseResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteDeploymentSigningKeyData, DeleteDeploymentSigningKeyErrors, DeleteDeploymentSigningKeyResponses, DeleteDocumentData, DeleteDocumentErrors, DeleteDocumentResponses, DeleteExternalApiData, DeleteExternalApiErrors, DeleteExternalApiResponses, DeleteKnowledgeBaseData, DeleteKnowledgeBaseErrors, DeleteKnowledgeBaseResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DiscardKnowledgeFileData, DiscardKnowledgeFileErrors, DiscardKnowledgeFileResponses, GetActiveConsoleDeploymentData, GetActiveConsoleDeploymentResponses, GetAppData, GetAppErrors, GetAppKnowledgeData, GetAppKnowledgeErrors, GetAppKnowledgeResponses, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetDocumentData, GetDocumentErrors, GetDocumentResponses, GetEmbedSettingsData, GetEmbedSettingsErrors, GetEmbedSettingsResponses, GetExternalApiData, GetExternalApiErrors, GetExternalApiResponses, GetHealthData, GetHealthResponses, GetKnowledgeBaseData, GetKnowledgeBaseErrors, GetKnowledgeBaseResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetRunData, GetRunErrors, GetRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetUploadLimitsData, GetUploadLimitsResponses, GetWidgetCallerData, GetWidgetCallerResponses, ListAppDeploymentsData, ListAppDeploymentsErrors, ListAppDeploymentsResponses, ListAppsData, ListAppsResponses, ListDocumentsData, ListDocumentsErrors, ListDocumentsResponses, ListEmbeddingProvidersData, ListEmbeddingProvidersResponses, ListExternalApisData, ListExternalApisResponses, ListKnowledgeBasesData, ListKnowledgeBasesResponses, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListReaderStatusesData, ListReaderStatusesResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListSegmentsData, ListSegmentsErrors, ListSegmentsResponses, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksErrors, PreviewKnowledgeFileChunksResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, ReindexDocumentData, ReindexDocumentErrors, ReindexDocumentResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponse, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetAppKnowledgeData, SetAppKnowledgeErrors, SetAppKnowledgeResponses, SetDeploymentRoleMappingData, SetDeploymentRoleMappingErrors, SetDeploymentRoleMappingResponses, SetDocumentEnabledData, SetDocumentEnabledErrors, SetDocumentEnabledResponses, SetDocumentRolesData, SetDocumentRolesErrors, SetDocumentRolesResponses, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesErrors, SetKnowledgeBaseRolesResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SetSegmentEnabledData, SetSegmentEnabledErrors, SetSegmentEnabledResponses, SetUploadLimitsData, SetUploadLimitsErrors, SetUploadLimitsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartConsoleSessionData, StartConsoleSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StopRunData, StopRunErrors, StopRunResponses, TestRetrievalData, TestRetrievalErrors, TestRetrievalResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateExternalApiData, UpdateExternalApiErrors, UpdateExternalApiResponses, UpdateKnowledgeBaseData, UpdateKnowledgeBaseErrors, UpdateKnowledgeBaseResponses, UploadDocumentData, UploadDocumentErrors, UploadDocumentResponses, UploadKnowledgeFileData, UploadKnowledgeFileErrors, UploadKnowledgeFileResponses, UpsertConsoleDeploymentData, UpsertConsoleDeploymentErrors, UpsertConsoleDeploymentResponses, VerifyDeploymentTokenData, VerifyDeploymentTokenErrors, VerifyDeploymentTokenResponses } from './types.gen';
-import { zAddAdminBody, zAddAdminResponse, zAddDeploymentSigningKeyBody, zAddDeploymentSigningKeyPath, zAddDeploymentSigningKeyResponse, zAddDocumentsFromFilesBody, zAddDocumentsFromFilesPath, zAddDocumentsFromFilesResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zChatResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCheckEmbeddingModelBody, zCheckEmbeddingModelPath, zCheckEmbeddingModelResponse, zCreateAppBody, zCreateAppResponse, zCreateExternalApiBody, zCreateExternalApiResponse, zCreateKnowledgeBaseBody, zCreateKnowledgeBaseResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteDeploymentSigningKeyPath, zDeleteDeploymentSigningKeyResponse, zDeleteDocumentPath, zDeleteDocumentResponse, zDeleteExternalApiPath, zDeleteExternalApiResponse, zDeleteKnowledgeBasePath, zDeleteKnowledgeBaseResponse, zDeleteRolePath, zDeleteRoleResponse, zDiscardKnowledgeFilePath, zDiscardKnowledgeFileResponse, zGetActiveConsoleDeploymentResponse, zGetAppKnowledgePath, zGetAppKnowledgeResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetDocumentPath, zGetDocumentResponse, zGetEmbedSettingsPath, zGetEmbedSettingsResponse, zGetExternalApiPath, zGetExternalApiResponse, zGetHealthResponse, zGetKnowledgeBasePath, zGetKnowledgeBaseResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetRunPath, zGetRunResponse, zGetSetupStatusResponse, zGetUploadLimitsResponse, zGetWidgetCallerResponse, zListAppDeploymentsPath, zListAppDeploymentsResponse, zListAppsResponse, zListDocumentsPath, zListDocumentsResponse, zListEmbeddingProvidersResponse, zListExternalApisResponse, zListKnowledgeBasesResponse, zListKnowledgeRoleOptionsResponse, zListMembersResponse, zListProvidersResponse, zListReaderStatusesResponse, zListRolesPath, zListRolesResponse, zListSegmentsPath, zListSegmentsQuery, zListSegmentsResponse, zPreviewKnowledgeFileChunksBody, zPreviewKnowledgeFileChunksPath, zPreviewKnowledgeFileChunksResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zReindexDocumentPath, zReindexDocumentResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zResumeEventsResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetAppKnowledgeBody, zSetAppKnowledgePath, zSetAppKnowledgeResponse, zSetDeploymentRoleMappingBody, zSetDeploymentRoleMappingPath, zSetDeploymentRoleMappingResponse, zSetDocumentEnabledBody, zSetDocumentEnabledPath, zSetDocumentEnabledResponse, zSetDocumentRolesBody, zSetDocumentRolesPath, zSetDocumentRolesResponse, zSetKnowledgeBaseRolesBody, zSetKnowledgeBaseRolesPath, zSetKnowledgeBaseRolesResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSetSegmentEnabledBody, zSetSegmentEnabledPath, zSetSegmentEnabledResponse, zSetUploadLimitsBody, zSetUploadLimitsResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartConsoleSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStopRunPath, zTestRetrievalBody, zTestRetrievalPath, zTestRetrievalResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse, zUpdateExternalApiBody, zUpdateExternalApiPath, zUpdateExternalApiResponse, zUpdateKnowledgeBaseBody, zUpdateKnowledgeBasePath, zUpdateKnowledgeBaseResponse, zUploadDocumentBody, zUploadDocumentPath, zUploadDocumentResponse, zUploadKnowledgeFileBody, zUploadKnowledgeFileResponse, zUpsertConsoleDeploymentBody, zUpsertConsoleDeploymentPath, zUpsertConsoleDeploymentResponse, zVerifyDeploymentTokenBody, zVerifyDeploymentTokenPath, zVerifyDeploymentTokenResponse } from './zod.gen';
+import type { AddAdminData, AddAdminErrors, AddAdminResponses, AddDeploymentSigningKeyData, AddDeploymentSigningKeyErrors, AddDeploymentSigningKeyResponses, AddDocumentsFromFilesData, AddDocumentsFromFilesErrors, AddDocumentsFromFilesResponses, AddRoleData, AddRoleErrors, AddRoleResponses, ChatData, ChatErrors, ChatResponse, ChatResponses, CheckConnectionData, CheckConnectionErrors, CheckConnectionResponses, CheckEmbeddingModelData, CheckEmbeddingModelErrors, CheckEmbeddingModelResponses, CreateAppData, CreateAppErrors, CreateAppResponses, CreateExternalApiData, CreateExternalApiErrors, CreateExternalApiResponses, CreateKnowledgeBaseData, CreateKnowledgeBaseErrors, CreateKnowledgeBaseResponses, DeleteCredentialsData, DeleteCredentialsErrors, DeleteCredentialsResponses, DeleteDeploymentSigningKeyData, DeleteDeploymentSigningKeyErrors, DeleteDeploymentSigningKeyResponses, DeleteDocumentData, DeleteDocumentErrors, DeleteDocumentResponses, DeleteExternalApiData, DeleteExternalApiErrors, DeleteExternalApiResponses, DeleteKnowledgeBaseData, DeleteKnowledgeBaseErrors, DeleteKnowledgeBaseResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteWidgetConversationData, DeleteWidgetConversationErrors, DeleteWidgetConversationResponses, DiscardKnowledgeFileData, DiscardKnowledgeFileErrors, DiscardKnowledgeFileResponses, GetActiveConsoleDeploymentData, GetActiveConsoleDeploymentResponses, GetAppData, GetAppErrors, GetAppKnowledgeData, GetAppKnowledgeErrors, GetAppKnowledgeResponses, GetAppResponses, GetAppUsageData, GetAppUsageErrors, GetAppUsageResponses, GetCredentialsData, GetCredentialsErrors, GetCredentialsResponses, GetDocumentData, GetDocumentErrors, GetDocumentResponses, GetEmbedSettingsData, GetEmbedSettingsErrors, GetEmbedSettingsResponses, GetExternalApiData, GetExternalApiErrors, GetExternalApiResponses, GetHealthData, GetHealthResponses, GetKnowledgeBaseData, GetKnowledgeBaseErrors, GetKnowledgeBaseResponses, GetMeData, GetMeResponses, GetPromptData, GetPromptErrors, GetPromptResponses, GetRunData, GetRunErrors, GetRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetStandaloneSettingsData, GetStandaloneSettingsErrors, GetStandaloneSettingsResponses, GetUploadLimitsData, GetUploadLimitsResponses, GetWidgetCallerData, GetWidgetCallerResponses, GetWidgetConversationMessagesData, GetWidgetConversationMessagesErrors, GetWidgetConversationMessagesResponses, ListAppDeploymentsData, ListAppDeploymentsErrors, ListAppDeploymentsResponses, ListAppsData, ListAppsResponses, ListDocumentsData, ListDocumentsErrors, ListDocumentsResponses, ListEmbeddingProvidersData, ListEmbeddingProvidersResponses, ListExternalApisData, ListExternalApisResponses, ListKnowledgeBasesData, ListKnowledgeBasesResponses, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponses, ListMembersData, ListMembersResponses, ListProvidersData, ListProvidersResponses, ListReaderStatusesData, ListReaderStatusesResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListSegmentsData, ListSegmentsErrors, ListSegmentsResponses, ListWidgetConversationsData, ListWidgetConversationsErrors, ListWidgetConversationsResponses, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksErrors, PreviewKnowledgeFileChunksResponses, PublishPromptData, PublishPromptErrors, PublishPromptResponses, RefreshData, RefreshResponses, ReindexDocumentData, ReindexDocumentErrors, ReindexDocumentResponses, RemoveAdminData, RemoveAdminErrors, RemoveAdminResponses, ResumeEventsData, ResumeEventsErrors, ResumeEventsResponse, ResumeEventsResponses, RollbackPromptData, RollbackPromptErrors, RollbackPromptResponses, RotateSiteKeyData, RotateSiteKeyErrors, RotateSiteKeyResponses, RunSetupData, RunSetupErrors, RunSetupResponses, SaveCredentialsData, SaveCredentialsErrors, SaveCredentialsResponses, SavePromptDraftData, SavePromptDraftErrors, SavePromptDraftResponses, SetAppKnowledgeData, SetAppKnowledgeErrors, SetAppKnowledgeResponses, SetDeploymentRoleMappingData, SetDeploymentRoleMappingErrors, SetDeploymentRoleMappingResponses, SetDocumentEnabledData, SetDocumentEnabledErrors, SetDocumentEnabledResponses, SetDocumentRolesData, SetDocumentRolesErrors, SetDocumentRolesResponses, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesErrors, SetKnowledgeBaseRolesResponses, SetRoleModelData, SetRoleModelErrors, SetRoleModelResponses, SetSegmentEnabledData, SetSegmentEnabledErrors, SetSegmentEnabledResponses, SetUploadLimitsData, SetUploadLimitsErrors, SetUploadLimitsResponses, SignInData, SignInErrors, SignInResponses, SignOutData, SignOutResponses, StartAnonymousSessionData, StartAnonymousSessionErrors, StartAnonymousSessionResponses, StartConsoleSessionData, StartConsoleSessionResponses, StartHostSessionData, StartHostSessionErrors, StartHostSessionResponses, StartPrivateStandaloneSessionData, StartPrivateStandaloneSessionErrors, StartPrivateStandaloneSessionResponses, StartPublicStandaloneSessionData, StartPublicStandaloneSessionErrors, StartPublicStandaloneSessionResponses, StopRunData, StopRunErrors, StopRunResponses, TestRetrievalData, TestRetrievalErrors, TestRetrievalResponses, UpdateAppData, UpdateAppErrors, UpdateAppResponses, UpdateExternalApiData, UpdateExternalApiErrors, UpdateExternalApiResponses, UpdateKnowledgeBaseData, UpdateKnowledgeBaseErrors, UpdateKnowledgeBaseResponses, UploadDocumentData, UploadDocumentErrors, UploadDocumentResponses, UploadKnowledgeFileData, UploadKnowledgeFileErrors, UploadKnowledgeFileResponses, UpsertConsoleDeploymentData, UpsertConsoleDeploymentErrors, UpsertConsoleDeploymentResponses, UpsertStandaloneDeploymentData, UpsertStandaloneDeploymentErrors, UpsertStandaloneDeploymentResponses, VerifyDeploymentTokenData, VerifyDeploymentTokenErrors, VerifyDeploymentTokenResponses } from './types.gen';
+import { zAddAdminBody, zAddAdminResponse, zAddDeploymentSigningKeyBody, zAddDeploymentSigningKeyPath, zAddDeploymentSigningKeyResponse, zAddDocumentsFromFilesBody, zAddDocumentsFromFilesPath, zAddDocumentsFromFilesResponse, zAddRoleBody, zAddRolePath, zAddRoleResponse, zChatBody, zChatResponse, zCheckConnectionBody, zCheckConnectionPath, zCheckConnectionResponse, zCheckEmbeddingModelBody, zCheckEmbeddingModelPath, zCheckEmbeddingModelResponse, zCreateAppBody, zCreateAppResponse, zCreateExternalApiBody, zCreateExternalApiResponse, zCreateKnowledgeBaseBody, zCreateKnowledgeBaseResponse, zDeleteCredentialsPath, zDeleteCredentialsResponse, zDeleteDeploymentSigningKeyPath, zDeleteDeploymentSigningKeyResponse, zDeleteDocumentPath, zDeleteDocumentResponse, zDeleteExternalApiPath, zDeleteExternalApiResponse, zDeleteKnowledgeBasePath, zDeleteKnowledgeBaseResponse, zDeleteRolePath, zDeleteRoleResponse, zDeleteWidgetConversationPath, zDeleteWidgetConversationResponse, zDiscardKnowledgeFilePath, zDiscardKnowledgeFileResponse, zGetActiveConsoleDeploymentResponse, zGetAppKnowledgePath, zGetAppKnowledgeResponse, zGetAppPath, zGetAppResponse, zGetAppUsagePath, zGetAppUsageQuery, zGetAppUsageResponse, zGetCredentialsPath, zGetCredentialsResponse, zGetDocumentPath, zGetDocumentResponse, zGetEmbedSettingsPath, zGetEmbedSettingsResponse, zGetExternalApiPath, zGetExternalApiResponse, zGetHealthResponse, zGetKnowledgeBasePath, zGetKnowledgeBaseResponse, zGetMeResponse, zGetPromptPath, zGetPromptResponse, zGetRunPath, zGetRunResponse, zGetSetupStatusResponse, zGetStandaloneSettingsPath, zGetStandaloneSettingsResponse, zGetUploadLimitsResponse, zGetWidgetCallerResponse, zGetWidgetConversationMessagesPath, zGetWidgetConversationMessagesResponse, zListAppDeploymentsPath, zListAppDeploymentsResponse, zListAppsResponse, zListDocumentsPath, zListDocumentsResponse, zListEmbeddingProvidersResponse, zListExternalApisResponse, zListKnowledgeBasesResponse, zListKnowledgeRoleOptionsResponse, zListMembersResponse, zListProvidersResponse, zListReaderStatusesResponse, zListRolesPath, zListRolesResponse, zListSegmentsPath, zListSegmentsQuery, zListSegmentsResponse, zListWidgetConversationsQuery, zListWidgetConversationsResponse, zPreviewKnowledgeFileChunksBody, zPreviewKnowledgeFileChunksPath, zPreviewKnowledgeFileChunksResponse, zPublishPromptPath, zPublishPromptResponse, zRefreshResponse, zReindexDocumentPath, zReindexDocumentResponse, zRemoveAdminPath, zRemoveAdminResponse, zResumeEventsHeaders, zResumeEventsPath, zResumeEventsResponse, zRollbackPromptBody, zRollbackPromptPath, zRollbackPromptResponse, zRotateSiteKeyPath, zRotateSiteKeyResponse, zRunSetupBody, zRunSetupResponse, zSaveCredentialsBody, zSaveCredentialsPath, zSaveCredentialsResponse, zSavePromptDraftBody, zSavePromptDraftPath, zSavePromptDraftResponse, zSetAppKnowledgeBody, zSetAppKnowledgePath, zSetAppKnowledgeResponse, zSetDeploymentRoleMappingBody, zSetDeploymentRoleMappingPath, zSetDeploymentRoleMappingResponse, zSetDocumentEnabledBody, zSetDocumentEnabledPath, zSetDocumentEnabledResponse, zSetDocumentRolesBody, zSetDocumentRolesPath, zSetDocumentRolesResponse, zSetKnowledgeBaseRolesBody, zSetKnowledgeBaseRolesPath, zSetKnowledgeBaseRolesResponse, zSetRoleModelBody, zSetRoleModelPath, zSetRoleModelResponse, zSetSegmentEnabledBody, zSetSegmentEnabledPath, zSetSegmentEnabledResponse, zSetUploadLimitsBody, zSetUploadLimitsResponse, zSignInBody, zSignInResponse, zSignOutResponse, zStartAnonymousSessionBody, zStartAnonymousSessionResponse, zStartConsoleSessionResponse, zStartHostSessionBody, zStartHostSessionResponse, zStartPrivateStandaloneSessionPath, zStartPrivateStandaloneSessionResponse, zStartPublicStandaloneSessionBody, zStartPublicStandaloneSessionPath, zStartPublicStandaloneSessionResponse, zStopRunPath, zTestRetrievalBody, zTestRetrievalPath, zTestRetrievalResponse, zUpdateAppBody, zUpdateAppPath, zUpdateAppResponse, zUpdateExternalApiBody, zUpdateExternalApiPath, zUpdateExternalApiResponse, zUpdateKnowledgeBaseBody, zUpdateKnowledgeBasePath, zUpdateKnowledgeBaseResponse, zUploadDocumentBody, zUploadDocumentPath, zUploadDocumentResponse, zUploadKnowledgeFileBody, zUploadKnowledgeFileResponse, zUpsertConsoleDeploymentBody, zUpsertConsoleDeploymentPath, zUpsertConsoleDeploymentResponse, zUpsertStandaloneDeploymentBody, zUpsertStandaloneDeploymentPath, zUpsertStandaloneDeploymentResponse, zVerifyDeploymentTokenBody, zVerifyDeploymentTokenPath, zVerifyDeploymentTokenResponse } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -218,6 +218,26 @@ export const upsertConsoleDeployment = <ThrowOnError extends boolean = false>(op
 });
 
 /**
+ * Upsert Standalone Deployment
+ *
+ * Create or update the app's primary `standalone` chat page (`public` or `private`).
+ */
+export const upsertStandaloneDeployment = <ThrowOnError extends boolean = false>(options: Options<UpsertStandaloneDeploymentData, ThrowOnError>): RequestResult<UpsertStandaloneDeploymentResponses, UpsertStandaloneDeploymentErrors, ThrowOnError> => (options.client ?? client).put<UpsertStandaloneDeploymentResponses, UpsertStandaloneDeploymentErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zUpsertStandaloneDeploymentBody,
+        path: zUpsertStandaloneDeploymentPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zUpsertStandaloneDeploymentResponse.parseAsync(data),
+    url: '/console/api/apps/{app_id}/deployments/standalone',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Get App Knowledge
  */
 export const getAppKnowledge = <ThrowOnError extends boolean = false>(options: Options<GetAppKnowledgeData, ThrowOnError>): RequestResult<GetAppKnowledgeResponses, GetAppKnowledgeErrors, ThrowOnError> => (options.client ?? client).get<GetAppKnowledgeResponses, GetAppKnowledgeErrors, ThrowOnError>({
@@ -344,6 +364,22 @@ export const startConsoleSession = <ThrowOnError extends boolean = false>(option
     }).parseAsync(data),
     responseValidator: async (data) => await zStartConsoleSessionResponse.parseAsync(data),
     url: '/console/api/deployments/console/session',
+    ...options
+});
+
+/**
+ * Start Private Standalone Session
+ *
+ * Issue a short-lived chat session for a `private` standalone page bound to the signed-in account.
+ */
+export const startPrivateStandaloneSession = <ThrowOnError extends boolean = false>(options: Options<StartPrivateStandaloneSessionData, ThrowOnError>): RequestResult<StartPrivateStandaloneSessionResponses, StartPrivateStandaloneSessionErrors, ThrowOnError> => (options.client ?? client).post<StartPrivateStandaloneSessionResponses, StartPrivateStandaloneSessionErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zStartPrivateStandaloneSessionPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zStartPrivateStandaloneSessionResponse.parseAsync(data),
+    url: '/console/api/deployments/standalone/{code}/session',
     ...options
 });
 
@@ -1217,6 +1253,57 @@ export const chat = <ThrowOnError extends boolean = false>(options: Options<Chat
 });
 
 /**
+ * List Widget Conversations
+ *
+ * List the caller's past conversations on this deployment, newest activity first.
+ */
+export const listWidgetConversations = <ThrowOnError extends boolean = false>(options?: Options<ListWidgetConversationsData, ThrowOnError>): RequestResult<ListWidgetConversationsResponses, ListWidgetConversationsErrors, ThrowOnError> => (options?.client ?? client).get<ListWidgetConversationsResponses, ListWidgetConversationsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: z.never().optional(),
+        query: zListWidgetConversationsQuery.optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zListWidgetConversationsResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/conversations',
+    ...options
+});
+
+/**
+ * Delete Widget Conversation
+ *
+ * Delete one conversation and its messages owned by the caller on this deployment.
+ */
+export const deleteWidgetConversation = <ThrowOnError extends boolean = false>(options: Options<DeleteWidgetConversationData, ThrowOnError>): RequestResult<DeleteWidgetConversationResponses, DeleteWidgetConversationErrors, ThrowOnError> => (options.client ?? client).delete<DeleteWidgetConversationResponses, DeleteWidgetConversationErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zDeleteWidgetConversationPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zDeleteWidgetConversationResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/conversations/{conversation_id}',
+    ...options
+});
+
+/**
+ * Get Widget Conversation Messages
+ *
+ * Load the chronological message history of one conversation owned by the caller on this deployment.
+ */
+export const getWidgetConversationMessages = <ThrowOnError extends boolean = false>(options: Options<GetWidgetConversationMessagesData, ThrowOnError>): RequestResult<GetWidgetConversationMessagesResponses, GetWidgetConversationMessagesErrors, ThrowOnError> => (options.client ?? client).get<GetWidgetConversationMessagesResponses, GetWidgetConversationMessagesErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetWidgetConversationMessagesPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetWidgetConversationMessagesResponse.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/widget/api/conversations/{conversation_id}/messages',
+    ...options
+});
+
+/**
  * Get Widget Caller
  */
 export const getWidgetCaller = <ThrowOnError extends boolean = false>(options?: Options<GetWidgetCallerData, ThrowOnError>): RequestResult<GetWidgetCallerResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetWidgetCallerResponses, unknown, ThrowOnError>({
@@ -1315,6 +1402,42 @@ export const startAnonymousSession = <ThrowOnError extends boolean = false>(opti
     }).parseAsync(data),
     responseValidator: async (data) => await zStartAnonymousSessionResponse.parseAsync(data),
     url: '/widget/api/session/anonymous',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Standalone Settings
+ *
+ * Public metadata for `/s/{code}`: app title, access mode (`public` vs `private`), and history flag.
+ */
+export const getStandaloneSettings = <ThrowOnError extends boolean = false>(options: Options<GetStandaloneSettingsData, ThrowOnError>): RequestResult<GetStandaloneSettingsResponses, GetStandaloneSettingsErrors, ThrowOnError> => (options.client ?? client).get<GetStandaloneSettingsResponses, GetStandaloneSettingsErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: z.never().optional(),
+        path: zGetStandaloneSettingsPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zGetStandaloneSettingsResponse.parseAsync(data),
+    url: '/widget/api/standalone/{code}',
+    ...options
+});
+
+/**
+ * Start Public Standalone Session
+ *
+ * Issue a visitor session for a `public` standalone deployment.
+ */
+export const startPublicStandaloneSession = <ThrowOnError extends boolean = false>(options: Options<StartPublicStandaloneSessionData, ThrowOnError>): RequestResult<StartPublicStandaloneSessionResponses, StartPublicStandaloneSessionErrors, ThrowOnError> => (options.client ?? client).post<StartPublicStandaloneSessionResponses, StartPublicStandaloneSessionErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zStartPublicStandaloneSessionBody,
+        path: zStartPublicStandaloneSessionPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zStartPublicStandaloneSessionResponse.parseAsync(data),
+    url: '/widget/api/standalone/{code}/session',
     ...options,
     headers: {
         'Content-Type': 'application/json',

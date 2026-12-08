@@ -21,9 +21,12 @@ from services.chat.contracts import (
     ChatModelError,
     ChatModelRunner,
     ChatNotConfiguredError,
+    ConversationHistory,
     ConversationId,
     ConversationNotFoundError,
     ConversationStore,
+    ConversationSummary,
+    HistoryDisabledError,
     InvalidQuestionError,
     KnowledgeRetriever,
     MessageSource,
@@ -118,6 +121,24 @@ class ChatService:
     def stop(self, caller: ChatCaller, run_id: RunId) -> None:
         self.conversations.get_run(owner_of(caller), run_id)
         self.stop_flags.request_stop(run_id)
+
+    def list_conversations(self, caller: ChatCaller, limit: int = 50) -> list[ConversationSummary]:
+        owner = self._require_history_owner(caller)
+        return self.conversations.list_conversations(owner, max(1, min(limit, 100)))
+
+    def conversation_history(self, caller: ChatCaller, conversation_id: ConversationId) -> ConversationHistory:
+        owner = self._require_history_owner(caller)
+        return self.conversations.get_conversation_history(owner, conversation_id)
+
+    def delete_conversation(self, caller: ChatCaller, conversation_id: ConversationId) -> None:
+        owner = self._require_history_owner(caller)
+        self.conversations.delete_conversation(owner, conversation_id)
+
+    def _require_history_owner(self, caller: ChatCaller) -> Owner:
+        owner = owner_of(caller)
+        if not self.conversations.is_history_enabled(owner):
+            raise HistoryDisabledError
+        return owner
 
 
 @dataclass(frozen=True, slots=True)

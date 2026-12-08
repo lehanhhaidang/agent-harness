@@ -162,6 +162,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "history_enabled": {
+            "title": "History Enabled",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -229,6 +233,7 @@
           "jwt_audience",
           "jwks_url",
           "roles_claim",
+          "history_enabled",
           "created_at"
         ],
         "title": "AppResponse",
@@ -291,6 +296,11 @@
               }
             ],
             "title": "Anonymous Role"
+          },
+          "history_enabled": {
+            "default": true,
+            "title": "History Enabled",
+            "type": "boolean"
           },
           "jwks_url": {
             "anyOf": [
@@ -703,6 +713,64 @@
         "title": "ConsoleSessionResponse",
         "type": "object"
       },
+      "ConversationMessagesResponse": {
+        "properties": {
+          "conversation": {
+            "$ref": "#/components/schemas/ConversationSummaryResponse"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/StoredMessageResponse"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conversation",
+          "messages"
+        ],
+        "title": "ConversationMessagesResponse",
+        "type": "object"
+      },
+      "ConversationSummaryResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConversationSummaryResponse",
+        "type": "object"
+      },
       "CredentialsRequest": {
         "properties": {
           "values": {
@@ -838,6 +906,10 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "history_enabled": {
+            "title": "History Enabled",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -932,6 +1004,7 @@
           "jwks_url",
           "roles_claim",
           "role_match_mode",
+          "history_enabled",
           "signing_keys",
           "role_mappings",
           "created_at"
@@ -1076,6 +1149,11 @@
           "console_sign_in": {
             "default": false,
             "title": "Console Sign In",
+            "type": "boolean"
+          },
+          "history_enabled": {
+            "default": true,
+            "title": "History Enabled",
             "type": "boolean"
           },
           "host_sign_in": {
@@ -3072,6 +3150,114 @@
         "title": "SigningKeyResponse",
         "type": "object"
       },
+      "StandaloneAccessMode": {
+        "enum": [
+          "public",
+          "private"
+        ],
+        "title": "StandaloneAccessMode",
+        "type": "string"
+      },
+      "StandaloneDeploymentBody": {
+        "properties": {
+          "access_mode": {
+            "$ref": "#/components/schemas/StandaloneAccessMode"
+          },
+          "admin_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Role Id"
+          },
+          "anonymous_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Role Id"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "history_enabled": {
+            "default": true,
+            "title": "History Enabled",
+            "type": "boolean"
+          },
+          "owner_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role Id"
+          }
+        },
+        "required": [
+          "enabled",
+          "access_mode"
+        ],
+        "title": "StandaloneDeploymentBody",
+        "type": "object"
+      },
+      "StandaloneSessionRequest": {
+        "properties": {
+          "session_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "StandaloneSessionRequest",
+        "type": "object"
+      },
+      "StandaloneSettingsResponse": {
+        "properties": {
+          "access_mode": {
+            "$ref": "#/components/schemas/StandaloneAccessMode"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "deployment_name": {
+            "title": "Deployment Name",
+            "type": "string"
+          },
+          "history_enabled": {
+            "title": "History Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app_name",
+          "deployment_name",
+          "access_mode",
+          "history_enabled"
+        ],
+        "title": "StandaloneSettingsResponse",
+        "type": "object"
+      },
       "Stopped": {
         "properties": {
           "conversation_id": {
@@ -3102,6 +3288,59 @@
           "created_at"
         ],
         "title": "Stopped",
+        "type": "object"
+      },
+      "StoredMessageResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MessageStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "query",
+          "answer",
+          "status",
+          "error_code",
+          "created_at"
+        ],
+        "title": "StoredMessageResponse",
         "type": "object"
       },
       "StreamedEvent": {
@@ -4082,6 +4321,60 @@
         ]
       }
     },
+    "/console/api/apps/{app_id}/deployments/standalone": {
+      "put": {
+        "description": "Create or update the app's primary `standalone` chat page (`public` or `private`).",
+        "operationId": "upsert_standalone_deployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandaloneDeploymentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upsert Standalone Deployment",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
     "/console/api/apps/{app_id}/knowledge": {
       "get": {
         "operationId": "get_app_knowledge",
@@ -4418,6 +4711,51 @@
           }
         },
         "summary": "Start Console Session",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/standalone/{code}/session": {
+      "post": {
+        "description": "Issue a short-lived chat session for a `private` standalone page bound to the signed-in account.",
+        "operationId": "start_private_standalone_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Private Standalone Session",
         "tags": [
           "deployments"
         ]
@@ -6607,6 +6945,152 @@
         ]
       }
     },
+    "/widget/api/conversations": {
+      "get": {
+        "description": "List the caller's past conversations on this deployment, newest activity first.",
+        "operationId": "list_widget_conversations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationSummaryResponse"
+                  },
+                  "title": "Response List Widget Conversations",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Widget Conversations",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/conversations/{conversation_id}": {
+      "delete": {
+        "description": "Delete one conversation and its messages owned by the caller on this deployment.",
+        "operationId": "delete_widget_conversation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Widget Conversation",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/conversations/{conversation_id}/messages": {
+      "get": {
+        "description": "Load the chronological message history of one conversation owned by the caller on this deployment.",
+        "operationId": "get_widget_conversation_messages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Widget Conversation Messages",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/widget/api/me": {
       "get": {
         "operationId": "get_widget_caller",
@@ -6875,6 +7359,106 @@
           }
         },
         "summary": "Start Anonymous Session",
+        "tags": [
+          "widget"
+        ]
+      }
+    },
+    "/widget/api/standalone/{code}": {
+      "get": {
+        "description": "Public metadata for `/s/{code}`: app title, access mode (`public` vs `private`), and history flag.",
+        "operationId": "get_standalone_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandaloneSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Standalone Settings",
+        "tags": [
+          "widget"
+        ]
+      }
+    },
+    "/widget/api/standalone/{code}/session": {
+      "post": {
+        "description": "Issue a visitor session for a `public` standalone deployment.",
+        "operationId": "start_public_standalone_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandaloneSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/controllers__widget__session__SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Public Standalone Session",
         "tags": [
           "widget"
         ]

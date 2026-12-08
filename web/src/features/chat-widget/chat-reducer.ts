@@ -1,4 +1,9 @@
-import type { RetrievedSource, RunStateResponse, StreamedEvent } from "@/shared/api";
+import type {
+  RetrievedSource,
+  RunStateResponse,
+  StoredMessageResponse,
+  StreamedEvent,
+} from "@/shared/api";
 
 export type MessageStatus = "pending" | "streaming" | "done" | "stopped" | "error";
 
@@ -26,6 +31,7 @@ export type ChatAction =
   | { type: "event"; event: StreamedEvent }
   | { type: "failed"; code: string }
   | { type: "recovered"; run: RunStateResponse }
+  | { type: "loaded"; conversationId: string; messages: StoredMessageResponse[] }
   | { type: "reset" };
 
 export const initialChatState: ChatState = {
@@ -88,6 +94,48 @@ function applyRecovered(state: ChatState, run: RunStateResponse): ChatState {
   }
 }
 
+function applyLoaded(conversationId: string, stored: StoredMessageResponse[]): ChatState {
+  const messages: ChatMessage[] = [];
+  for (const turn of stored) {
+    messages.push({ id: `${turn.run_id}-q`, role: "user", text: turn.query, status: "done" });
+    messages.push(storedAnswerBubble(turn));
+  }
+  const newest = stored.at(-1);
+  const inFlight = newest && (newest.status === "pending" || newest.status === "running");
+  return {
+    conversationId,
+    messages,
+    runId: inFlight ? newest.run_id : null,
+    busy: Boolean(inFlight),
+  };
+}
+
+function storedAnswerBubble(turn: StoredMessageResponse): ChatMessage {
+  const id = `${turn.run_id}-a`;
+  switch (turn.status) {
+    case "succeeded":
+      return { id, role: "assistant", text: turn.answer, status: "done", sources: turn.sources };
+    case "stopped":
+      return { id, role: "assistant", text: turn.answer, status: "stopped", sources: turn.sources };
+    case "failed":
+      return {
+        id,
+        role: "assistant",
+        text: "",
+        status: "error",
+        errorCode: turn.error_code ?? "internal_error",
+      };
+    default:
+      return {
+        id,
+        role: "assistant",
+        text: "",
+        status: turn.status === "running" ? "streaming" : "pending",
+        sources: turn.sources,
+      };
+  }
+}
+
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
     case "asked":
@@ -107,6 +155,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return finish(state, { status: "error", errorCode: action.code });
     case "recovered":
       return applyRecovered(state, action.run);
+    case "loaded":
+      return applyLoaded(action.conversationId, action.messages);
     case "reset":
       return initialChatState;
   }

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import NewType, Protocol
 from uuid import UUID
 
@@ -79,6 +80,31 @@ class Turn:
 
 
 @dataclass(frozen=True, slots=True)
+class ConversationSummary:
+    id: ConversationId
+    title: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class StoredMessage:
+    run_id: RunId
+    query: str
+    answer: str
+    status: MessageStatus
+    error_code: str | None
+    sources: tuple[MessageSource, ...]
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ConversationHistory:
+    conversation: ConversationSummary
+    messages: tuple[StoredMessage, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class ChatConfig:
     """What a run of this role uses: the published prompt and the effective model."""
 
@@ -141,6 +167,10 @@ class InvalidQuestionError(ChatError):
     message = "The question is empty or too long."
 
 
+class HistoryDisabledError(ChatError):
+    message = "Conversation history is turned off for this chat."
+
+
 class ChatNotConfiguredError(ChatError):
     """Raised by the worker when the role has no published prompt or no usable model."""
 
@@ -185,6 +215,18 @@ class ConversationStore(Protocol):
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
         """Raises `RunNotFoundError`. Sources are left out when the app hides them from end users."""
+        ...
+
+    def is_history_enabled(self, owner: Owner) -> bool: ...
+
+    def list_conversations(self, owner: Owner, limit: int) -> list[ConversationSummary]: ...
+
+    def get_conversation_history(self, owner: Owner, conversation_id: ConversationId) -> ConversationHistory:
+        """Raises `ConversationNotFoundError`. Sources are left out when the app hides them."""
+        ...
+
+    def delete_conversation(self, owner: Owner, conversation_id: ConversationId) -> None:
+        """Raises `ConversationNotFoundError`."""
         ...
 
 

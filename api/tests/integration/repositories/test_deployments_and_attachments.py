@@ -196,7 +196,7 @@ def test_disabled_widget_deployment_behaves_as_unknown_app(
         json={
             "app_code": app["app_code"],
             "site_key": app["site_key"],
-            "session_id": "s-1",
+            "session_id": "s-1-2c7a4b1d-4e8a-9c3f-2d6b-8a1e4f705f0e",
             "origin": "https://host.example",
         },
     )

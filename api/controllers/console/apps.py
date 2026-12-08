@@ -39,6 +39,7 @@ class AppSettingsBody(BaseModel):
     jwt_audience: str | None = Field(default=None, max_length=2048)
     jwks_url: str | None = Field(default=None, max_length=2048)
     roles_claim: str = Field(default="roles", max_length=255)
+    history_enabled: bool = True
 
 
 class AppResponse(BaseModel):
@@ -54,6 +55,7 @@ class AppResponse(BaseModel):
     jwt_audience: str | None
     jwks_url: str | None
     roles_claim: str
+    history_enabled: bool
     created_at: datetime
 
 
@@ -111,6 +113,7 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         jwt_audience=body.jwt_audience,
         jwks_url=body.jwks_url,
         roles_claim=body.roles_claim,
+        history_enabled=body.history_enabled,
     )
 
 
@@ -129,6 +132,7 @@ def _app(record: AppRecord) -> AppResponse:
         jwt_audience=settings.jwt_audience,
         jwks_url=settings.jwks_url,
         roles_claim=settings.roles_claim,
+        history_enabled=settings.history_enabled,
         created_at=record.created_at,
     )
 

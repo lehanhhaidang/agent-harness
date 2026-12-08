@@ -107,6 +107,10 @@ export type AppResponse = {
      */
     created_at: string;
     /**
+     * History Enabled
+     */
+    history_enabled: boolean;
+    /**
      * Id
      */
     id: string;
@@ -175,6 +179,10 @@ export type AppSettingsBody = {
      * Anonymous Role
      */
     anonymous_role?: string | null;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean;
     /**
      * Jwks Url
      */
@@ -412,6 +420,39 @@ export type ConsoleSessionResponse = {
 };
 
 /**
+ * ConversationMessagesResponse
+ */
+export type ConversationMessagesResponse = {
+    conversation: ConversationSummaryResponse;
+    /**
+     * Messages
+     */
+    messages: Array<StoredMessageResponse>;
+};
+
+/**
+ * ConversationSummaryResponse
+ */
+export type ConversationSummaryResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
  * CredentialsRequest
  */
 export type CredentialsRequest = {
@@ -512,6 +553,10 @@ export type DeploymentResponse = {
      * Enabled
      */
     enabled: boolean;
+    /**
+     * History Enabled
+     */
+    history_enabled: boolean;
     /**
      * Id
      */
@@ -644,6 +689,10 @@ export type EmbedSettingsResponse = {
      * Console Sign In
      */
     console_sign_in?: boolean;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean;
     /**
      * Host Sign In
      */
@@ -1868,6 +1917,67 @@ export type SigningKeyResponse = {
 };
 
 /**
+ * StandaloneAccessMode
+ */
+export type StandaloneAccessMode = 'public' | 'private';
+
+/**
+ * StandaloneDeploymentBody
+ */
+export type StandaloneDeploymentBody = {
+    access_mode: StandaloneAccessMode;
+    /**
+     * Admin Role Id
+     */
+    admin_role_id?: string | null;
+    /**
+     * Anonymous Role Id
+     */
+    anonymous_role_id?: string | null;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean;
+    /**
+     * Owner Role Id
+     */
+    owner_role_id?: string | null;
+};
+
+/**
+ * StandaloneSessionRequest
+ */
+export type StandaloneSessionRequest = {
+    /**
+     * Session Id
+     */
+    session_id: string;
+};
+
+/**
+ * StandaloneSettingsResponse
+ */
+export type StandaloneSettingsResponse = {
+    access_mode: StandaloneAccessMode;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Deployment Name
+     */
+    deployment_name: string;
+    /**
+     * History Enabled
+     */
+    history_enabled: boolean;
+};
+
+/**
  * Stopped
  */
 export type Stopped = {
@@ -1887,6 +1997,37 @@ export type Stopped = {
      * Type
      */
     type?: 'stopped';
+};
+
+/**
+ * StoredMessageResponse
+ */
+export type StoredMessageResponse = {
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Sources
+     */
+    sources?: Array<RetrievedSource>;
+    status: MessageStatus;
 };
 
 /**
@@ -2466,6 +2607,36 @@ export type UpsertConsoleDeploymentResponses = {
 
 export type UpsertConsoleDeploymentResponse = UpsertConsoleDeploymentResponses[keyof UpsertConsoleDeploymentResponses];
 
+export type UpsertStandaloneDeploymentData = {
+    body: StandaloneDeploymentBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/deployments/standalone';
+};
+
+export type UpsertStandaloneDeploymentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpsertStandaloneDeploymentError = UpsertStandaloneDeploymentErrors[keyof UpsertStandaloneDeploymentErrors];
+
+export type UpsertStandaloneDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type UpsertStandaloneDeploymentResponse = UpsertStandaloneDeploymentResponses[keyof UpsertStandaloneDeploymentResponses];
+
 export type GetAppKnowledgeData = {
     body?: never;
     path: {
@@ -2686,6 +2857,36 @@ export type StartConsoleSessionResponses = {
 };
 
 export type StartConsoleSessionResponse = StartConsoleSessionResponses[keyof StartConsoleSessionResponses];
+
+export type StartPrivateStandaloneSessionData = {
+    body?: never;
+    path: {
+        /**
+         * Code
+         */
+        code: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/standalone/{code}/session';
+};
+
+export type StartPrivateStandaloneSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartPrivateStandaloneSessionError = StartPrivateStandaloneSessionErrors[keyof StartPrivateStandaloneSessionErrors];
+
+export type StartPrivateStandaloneSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConsoleSessionResponse;
+};
+
+export type StartPrivateStandaloneSessionResponse = StartPrivateStandaloneSessionResponses[keyof StartPrivateStandaloneSessionResponses];
 
 export type SetDeploymentRoleMappingData = {
     body: RoleMappingBody;
@@ -4088,6 +4289,98 @@ export type ChatResponses = {
 
 export type ChatResponse = ChatResponses[keyof ChatResponses];
 
+export type ListWidgetConversationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/widget/api/conversations';
+};
+
+export type ListWidgetConversationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWidgetConversationsError = ListWidgetConversationsErrors[keyof ListWidgetConversationsErrors];
+
+export type ListWidgetConversationsResponses = {
+    /**
+     * Response List Widget Conversations
+     *
+     * Successful Response
+     */
+    200: Array<ConversationSummaryResponse>;
+};
+
+export type ListWidgetConversationsResponse = ListWidgetConversationsResponses[keyof ListWidgetConversationsResponses];
+
+export type DeleteWidgetConversationData = {
+    body?: never;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/widget/api/conversations/{conversation_id}';
+};
+
+export type DeleteWidgetConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteWidgetConversationError = DeleteWidgetConversationErrors[keyof DeleteWidgetConversationErrors];
+
+export type DeleteWidgetConversationResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteWidgetConversationResponse = DeleteWidgetConversationResponses[keyof DeleteWidgetConversationResponses];
+
+export type GetWidgetConversationMessagesData = {
+    body?: never;
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/widget/api/conversations/{conversation_id}/messages';
+};
+
+export type GetWidgetConversationMessagesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWidgetConversationMessagesError = GetWidgetConversationMessagesErrors[keyof GetWidgetConversationMessagesErrors];
+
+export type GetWidgetConversationMessagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationMessagesResponse;
+};
+
+export type GetWidgetConversationMessagesResponse = GetWidgetConversationMessagesResponses[keyof GetWidgetConversationMessagesResponses];
+
 export type GetWidgetCallerData = {
     body?: never;
     path?: never;
@@ -4247,3 +4540,63 @@ export type StartAnonymousSessionResponses = {
 };
 
 export type StartAnonymousSessionResponse = StartAnonymousSessionResponses[keyof StartAnonymousSessionResponses];
+
+export type GetStandaloneSettingsData = {
+    body?: never;
+    path: {
+        /**
+         * Code
+         */
+        code: string;
+    };
+    query?: never;
+    url: '/widget/api/standalone/{code}';
+};
+
+export type GetStandaloneSettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetStandaloneSettingsError = GetStandaloneSettingsErrors[keyof GetStandaloneSettingsErrors];
+
+export type GetStandaloneSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: StandaloneSettingsResponse;
+};
+
+export type GetStandaloneSettingsResponse = GetStandaloneSettingsResponses[keyof GetStandaloneSettingsResponses];
+
+export type StartPublicStandaloneSessionData = {
+    body: StandaloneSessionRequest;
+    path: {
+        /**
+         * Code
+         */
+        code: string;
+    };
+    query?: never;
+    url: '/widget/api/standalone/{code}/session';
+};
+
+export type StartPublicStandaloneSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartPublicStandaloneSessionError = StartPublicStandaloneSessionErrors[keyof StartPublicStandaloneSessionErrors];
+
+export type StartPublicStandaloneSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ControllersWidgetSessionSessionResponse;
+};
+
+export type StartPublicStandaloneSessionResponse = StartPublicStandaloneSessionResponses[keyof StartPublicStandaloneSessionResponses];

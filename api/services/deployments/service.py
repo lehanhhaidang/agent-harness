@@ -9,7 +9,7 @@ from typing import Any
 
 from domain.deployments.roles import extract_role_claims, resolve_roles
 from enums.accounts import AccountStatus
-from enums.deployments import DeploymentKind, RoleMatchMode, TokenFailureReason
+from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller, RoleId
 from services.accounts.contracts import AccountStore, InvalidSessionError
 from services.deployments.contracts import (
@@ -30,6 +30,8 @@ from services.deployments.contracts import (
     SigningKeyId,
     SigningKeyRecord,
     SigningKeyValidator,
+    StandaloneDeploymentInput,
+    StandaloneRoleNotMappedError,
     TokenInspectionReport,
 )
 from services.widget.contracts import WidgetSession, WidgetTokenCodec
@@ -77,6 +79,62 @@ class DeploymentService:
 
     def get_active_console(self, caller: AdminCaller) -> ActiveConsoleDeployment | None:
         return self.store.find_active_console(caller.workspace_id, caller.role)
+
+    def upsert_standalone(
+        self, caller: AdminCaller, app_id: AppId, data: StandaloneDeploymentInput
+    ) -> DeploymentRecord:
+        if data.enabled:
+            if data.access_mode is StandaloneAccessMode.PUBLIC and data.anonymous_role_id is None:
+                raise InvalidRoleMappingError(
+                    "Choose an app role for visitors before enabling a public standalone chat page."
+                )
+            if (
+                data.access_mode is StandaloneAccessMode.PRIVATE
+                and data.owner_role_id is None
+                and data.admin_role_id is None
+            ):
+                raise InvalidRoleMappingError(
+                    "Assign an app role to at least one workspace role before enabling a private standalone page."
+                )
+        return self.store.upsert_standalone_deployment(
+            caller.workspace_id,
+            app_id,
+            default_code=self.new_token(CONSOLE_CODE_BYTES),
+            data=data,
+        )
+
+    def issue_standalone_session(self, caller: AdminCaller, code: str) -> WidgetSession:
+        member = self.accounts.find_membership(caller.account_id, caller.workspace_id)
+        if member is None or member.account.status is not AccountStatus.ACTIVE:
+            raise InvalidSessionError
+        target = self.store.find_standalone_for_account(caller.workspace_id, code, member.role)
+        if target is None:
+            raise DeploymentNotFoundError
+        if target.access_mode is not StandaloneAccessMode.PRIVATE:
+            raise InvalidDeploymentKindError
+        if target.mapped_role is None or target.mapped_role_id is None:
+            raise StandaloneRoleNotMappedError
+        end_user_id = self.store.upsert_account_end_user(
+            caller.workspace_id, target.app_id, target.id, member.account.id
+        )
+        session_caller = EndUserCaller(
+            workspace_id=caller.workspace_id,
+            app_id=target.app_id,
+            deployment_id=target.id,
+            end_user_id=end_user_id,
+            roles=(target.mapped_role,),
+            role_ids=(target.mapped_role_id,),
+            attributes={
+                "id": str(member.account.id),
+                "name": member.account.name,
+                "email": member.account.email,
+            },
+        )
+        return WidgetSession(
+            token=self.widget_tokens.issue(session_caller),
+            expires_in=self.widget_token_ttl,
+            caller=session_caller,
+        )
 
     def issue_console_session(self, caller: AdminCaller) -> WidgetSession:
         member = self.accounts.find_membership(caller.account_id, caller.workspace_id)
@@ -172,7 +230,7 @@ class DeploymentService:
 
     def _require_jwt_deployment(self, caller: AdminCaller, deployment_id: DeploymentId) -> DeploymentRecord:
         deployment = self.store.get_deployment(caller.workspace_id, deployment_id)
-        if deployment.kind is DeploymentKind.CONSOLE:
+        if deployment.kind in {DeploymentKind.CONSOLE, DeploymentKind.STANDALONE}:
             raise InvalidDeploymentKindError
         return deployment
 

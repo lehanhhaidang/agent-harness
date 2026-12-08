@@ -53,4 +53,17 @@ describe("ChatMarkdown", () => {
     expect(badLink?.getAttribute("href") ?? "").toBe("");
     expect(container.querySelector("script")).toBeNull();
   });
+
+  it("never auto-loads images and shows them as links instead", () => {
+    const { container } = render(
+      <ChatMarkdown
+        content={"![Sơ đồ](https://evil.example/pixel?q=secret)\n\n![](javascript:alert(1))"}
+      />,
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    const link = screen.getByRole("link", { name: "Sơ đồ" });
+    expect(link.getAttribute("href")).toBe("https://evil.example/pixel?q=secret");
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+  });
 });

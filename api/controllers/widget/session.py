@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from enums.deployments import StandaloneAccessMode
 from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller, EndUserCaller
 from services.widget.contracts import InvalidWidgetTokenError, WidgetSession
@@ -40,6 +41,18 @@ class EmbedSettingsResponse(BaseModel):
     anonymous_enabled: bool
     host_sign_in: bool
     console_sign_in: bool = False
+    history_enabled: bool = True
+
+
+class StandaloneSettingsResponse(BaseModel):
+    app_name: str
+    deployment_name: str
+    access_mode: StandaloneAccessMode
+    history_enabled: bool
+
+
+class StandaloneSessionRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=128)
 
 
 class CallerResponse(BaseModel):
@@ -117,7 +130,32 @@ def get_embed_settings(
         anonymous_enabled=settings.anonymous_enabled,
         host_sign_in=settings.host_sign_in,
         console_sign_in=settings.console_sign_in,
+        history_enabled=settings.history_enabled,
     )
+
+
+@router.get("/standalone/{code}", response_model=StandaloneSettingsResponse)
+def get_standalone_settings(
+    code: Annotated[str, Path(min_length=1, max_length=64)], services: ServicesDep
+) -> StandaloneSettingsResponse:
+    """Public metadata for `/s/{code}`: app title, access mode (`public` vs `private`), and history flag."""
+    settings = services.widget.standalone_settings(code)
+    return StandaloneSettingsResponse(
+        app_name=settings.app_name,
+        deployment_name=settings.deployment_name,
+        access_mode=settings.access_mode,
+        history_enabled=settings.history_enabled,
+    )
+
+
+@router.post("/standalone/{code}/session", response_model=SessionResponse)
+def start_public_standalone_session(
+    code: Annotated[str, Path(min_length=1, max_length=64)],
+    body: StandaloneSessionRequest,
+    services: ServicesDep,
+) -> SessionResponse:
+    """Issue a visitor session for a `public` standalone deployment."""
+    return _session(services.widget.admit_standalone_public(code, body.session_id))
 
 
 @router.get("/me", response_model=CallerResponse)

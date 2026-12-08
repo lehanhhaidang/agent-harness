@@ -7,6 +7,7 @@ import {
   getRun,
   resumeEvents,
   stopRun,
+  type StoredMessageResponse,
   type StreamedEvent,
   widgetClient,
 } from "@/shared/api";
@@ -21,7 +22,7 @@ const UNAUTHORIZED = 401;
 /** Each request opens at most one connection; `streamAnswer` decides on retries. */
 const SINGLE_ATTEMPT = { sseMaxRetryAttempts: 1, sseDefaultRetryDelay: 0 } as const;
 
-type Auth = {
+export type ChatAuth = {
   /** The current widget token. */
   token: () => string | undefined;
   /** A new widget token after the API refused the current one. */
@@ -61,48 +62,69 @@ function answerSource(
   };
 }
 
+function resumeOnlySource(
+  auth: string | undefined,
+  runId: string,
+  signal: AbortSignal,
+): AnswerSource {
+  const base = answerSource(auth, { query: "", conversationId: null }, signal);
+  return { ...base, start: base.resume(runId, undefined) };
+}
+
 /**
- * One conversation with the chat API over SSE: ask, stream the answer
- * (pings, every event type, resume after a dropped connection), and stop.
+ * One conversation with the chat API over SSE: ask, stream the answer,
+ * reload past conversations (resuming any in-flight run), and stop.
  */
-export function useChatStream(auth: Auth) {
+export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  async function ask(query: string) {
+  async function runWithSource(
+    buildSource: (token: string | undefined, signal: AbortSignal) => AnswerSource,
+  ) {
     const controller = new AbortController();
     abort.current = controller;
-    dispatch({ type: "asked", id: crypto.randomUUID(), query });
-    const request = { query, conversationId: state.conversationId };
     const onEvent = (event: StreamedEvent) => dispatch({ type: "event", event });
     const aborted = () => controller.signal.aborted;
 
     try {
       let result = await streamAnswer(
-        answerSource(auth.token(), request, controller.signal),
+        buildSource(auth.token(), controller.signal),
         onEvent,
         aborted,
       );
       if (result.kind === "failed" && result.status === UNAUTHORIZED) {
         const renewed = await auth.renew();
-        result = await streamAnswer(
-          answerSource(renewed, request, controller.signal),
-          onEvent,
-          aborted,
-        );
+        result = await streamAnswer(buildSource(renewed, controller.signal), onEvent, aborted);
       }
       if (result.kind === "recovered") dispatch({ type: "recovered", run: result.run });
       if (result.kind === "failed") dispatch({ type: "failed", code: NETWORK_ERROR });
     } catch {
       if (!aborted()) dispatch({ type: "failed", code: NETWORK_ERROR });
+    } finally {
+      if (!aborted()) onActivity?.();
+    }
+  }
+
+  function ask(query: string) {
+    dispatch({ type: "asked", id: crypto.randomUUID(), query });
+    const request = { query, conversationId: state.conversationId };
+    void runWithSource((token, signal) => answerSource(token, request, signal));
+  }
+
+  function loadConversation(conversationId: string, messages: StoredMessageResponse[]) {
+    abort.current?.abort();
+    dispatch({ type: "loaded", conversationId, messages });
+    const newest = messages.at(-1);
+    if (newest && (newest.status === "pending" || newest.status === "running")) {
+      void runWithSource((token, signal) => resumeOnlySource(token, newest.run_id, signal));
     }
   }
 
   function stop() {
     if (!state.runId) return;
-    // The stream then ends with a `stopped` event.
     void stopRun({ client: widgetClient, auth: auth.token(), path: { run_id: state.runId } });
   }
 
@@ -111,5 +133,5 @@ export function useChatStream(auth: Auth) {
     dispatch({ type: "reset" });
   }
 
-  return { state, ask: (query: string) => void ask(query), stop, reset };
+  return { state, ask, loadConversation, stop, reset };
 }

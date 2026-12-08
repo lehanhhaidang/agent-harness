@@ -15,6 +15,11 @@ class RoleMatchMode(StrEnum):
     EXPLICIT = "explicit"
 
 
+class StandaloneAccessMode(StrEnum):
+    PUBLIC = "public"
+    PRIVATE = "private"
+
+
 class KeySource(StrEnum):
     SIGNING_KEY = "signing_key"
     JWKS_URL = "jwks_url"

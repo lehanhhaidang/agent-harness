@@ -36,6 +36,7 @@ from services.deployments.contracts import (
     SigningKeyConflictError,
     SigningKeyLimitReachedError,
     SigningKeyNotFoundError,
+    StandaloneRoleNotMappedError,
     UnknownDeploymentRolesError,
 )
 from services.external_knowledge.contracts import (
@@ -118,6 +119,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     UnknownDeploymentRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
     InvalidDeploymentKindError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_deployment_kind"),
     ConsoleRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "console_role_not_mapped"),
+    StandaloneRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "standalone_role_not_mapped"),
     KnowledgeBaseNotFoundError: (status.HTTP_404_NOT_FOUND, "knowledge_base_not_found"),
     DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),
     SegmentNotFoundError: (status.HTTP_404_NOT_FOUND, "segment_not_found"),

@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.accounts import WorkspaceRole
-from enums.deployments import DeploymentKind, RoleMatchMode
+from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMode
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey, EndUser, Workspace
@@ -20,6 +20,7 @@ from services.deployments.contracts import (
     ConsoleDeploymentInput,
     DeploymentNotFoundError,
     DeploymentRecord,
+    PrivateStandaloneTarget,
     RoleMappingEntry,
     RoleMappingInput,
     SigningKeyConflictError,
@@ -27,11 +28,13 @@ from services.deployments.contracts import (
     SigningKeyLimitReachedError,
     SigningKeyNotFoundError,
     SigningKeyRecord,
+    StandaloneDeploymentInput,
     UnknownDeploymentRolesError,
     ValidatedSigningKey,
 )
 
 DEFAULT_CONSOLE_NAME = "Admin console"
+DEFAULT_STANDALONE_NAME = "Standalone chat"
 ACCOUNT_SUBJECT_PREFIX = "account:"
 
 
@@ -70,6 +73,7 @@ def _deployment_record(
         signing_keys=tuple(keys),
         role_mappings=tuple(mappings),
         created_at=row.created_at,
+        history_enabled=row.history_enabled,
     )
 
 
@@ -343,6 +347,100 @@ class SqlDeploymentStore:
                 raise
             return winner
 
+    def upsert_standalone_deployment(
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        *,
+        default_code: str,
+        data: StandaloneDeploymentInput,
+    ) -> DeploymentRecord:
+        is_public = data.access_mode is StandaloneAccessMode.PUBLIC
+        mappings = (
+            []
+            if is_public
+            else [
+                RoleMappingInput(external_role=ws_role.value, role_id=role_id)
+                for ws_role, role_id in (
+                    (WorkspaceRole.OWNER, data.owner_role_id),
+                    (WorkspaceRole.ADMIN, data.admin_role_id),
+                )
+                if role_id is not None
+            ]
+        )
+        roles_to_check = list(mappings)
+        if is_public and data.anonymous_role_id is not None:
+            roles_to_check.append(RoleMappingInput(external_role="_public", role_id=data.anonymous_role_id))
+        with self._sessions.begin() as session:
+            if session.scalar(select(App.id).where(App.workspace_id == workspace_id, App.id == app_id)) is None:
+                raise AppNotFoundError
+            role_names = self._verify_app_roles(session, workspace_id, app_id, roles_to_check)
+            dep = self._get_or_create_standalone_row(session, workspace_id, app_id, default_code, data)
+            session.execute(
+                delete(DeploymentRoleMapping).where(
+                    DeploymentRoleMapping.workspace_id == workspace_id,
+                    DeploymentRoleMapping.deployment_id == dep.id,
+                )
+            )
+            for item in mappings:
+                session.add(
+                    DeploymentRoleMapping(
+                        workspace_id=workspace_id,
+                        app_id=app_id,
+                        deployment_id=dep.id,
+                        external_role=item.external_role,
+                        role_id=item.role_id,
+                    )
+                )
+            session.flush()
+            entries = [
+                RoleMappingEntry(
+                    external_role=item.external_role,
+                    role_id=item.role_id,
+                    role_name=role_names[item.role_id],
+                )
+                for item in mappings
+            ]
+            return _deployment_record(dep, (), entries)
+
+    def find_standalone_for_account(
+        self,
+        workspace_id: WorkspaceId,
+        code: str,
+        workspace_role: WorkspaceRole,
+    ) -> PrivateStandaloneTarget | None:
+        dep_stmt = select(Deployment).where(
+            Deployment.workspace_id == workspace_id,
+            Deployment.code == code,
+            Deployment.kind == DeploymentKind.STANDALONE,
+            Deployment.enabled.is_(True),
+        )
+        with self._sessions() as session:
+            dep = session.scalar(dep_stmt)
+            if dep is None:
+                return None
+            mode = StandaloneAccessMode.PUBLIC if dep.anonymous_enabled else StandaloneAccessMode.PRIVATE
+            role_row = session.execute(
+                select(AppRole.name, AppRole.id)
+                .join(
+                    DeploymentRoleMapping,
+                    (DeploymentRoleMapping.role_id == AppRole.id)
+                    & (DeploymentRoleMapping.workspace_id == AppRole.workspace_id),
+                )
+                .where(
+                    DeploymentRoleMapping.workspace_id == workspace_id,
+                    DeploymentRoleMapping.deployment_id == dep.id,
+                    DeploymentRoleMapping.external_role == workspace_role.value,
+                )
+            ).first()
+            return PrivateStandaloneTarget(
+                id=DeploymentId(dep.id),
+                app_id=AppId(dep.app_id),
+                access_mode=mode,
+                mapped_role=role_row[0] if role_row else None,
+                mapped_role_id=RoleId(role_row[1]) if role_row else None,
+            )
+
     def _touch_end_user(
         self,
         workspace_id: WorkspaceId,
@@ -400,6 +498,52 @@ class SqlDeploymentStore:
             anonymous_enabled=False,
             anonymous_role_id=None,
             role_match_mode=RoleMatchMode.EXPLICIT,
+        )
+        session.add(created)
+        session.flush()
+        return created
+
+    @staticmethod
+    def _get_or_create_standalone_row(
+        session: Session,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        default_code: str,
+        data: StandaloneDeploymentInput,
+    ) -> Deployment:
+        is_public = data.access_mode is StandaloneAccessMode.PUBLIC
+        anon_role = data.anonymous_role_id if is_public else None
+        existing = session.scalars(
+            select(Deployment)
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.app_id == app_id,
+                Deployment.kind == DeploymentKind.STANDALONE,
+            )
+            .order_by(Deployment.created_at)
+            .with_for_update()
+        ).first()
+        if existing is not None:
+            existing.enabled = data.enabled
+            existing.anonymous_enabled = is_public
+            existing.anonymous_role_id = anon_role
+            existing.history_enabled = data.history_enabled
+            existing.role_match_mode = RoleMatchMode.EXPLICIT
+            existing.updated_at = utcnow()
+            return existing
+        created = Deployment(
+            workspace_id=workspace_id,
+            app_id=app_id,
+            kind=DeploymentKind.STANDALONE,
+            name=DEFAULT_STANDALONE_NAME,
+            code=default_code,
+            enabled=data.enabled,
+            site_key=None,
+            allowed_origins=[],
+            anonymous_enabled=is_public,
+            anonymous_role_id=anon_role,
+            role_match_mode=RoleMatchMode.EXPLICIT,
+            history_enabled=data.history_enabled,
         )
         session.add(created)
         session.flush()
