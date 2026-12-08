@@ -141,6 +141,10 @@ class SessionStartGate(Protocol):
 
 
 class PublicAppDirectory(Protocol):
+    def find_api_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> PublicApp | None:
+        """The enabled `api` deployment, with its host-token settings, for verified-user API keys."""
+        ...
+
     def find_by_code(self, app_code: str) -> PublicApp | None:
         """Return the enabled `widget` deployment with `code == app_code`, or None."""
         ...

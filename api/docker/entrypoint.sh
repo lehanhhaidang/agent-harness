@@ -7,7 +7,12 @@ MODE="${MODE:-api}"
 case "$MODE" in
   api)
     alembic upgrade head
-    exec uvicorn app:create_app --factory --host 0.0.0.0 --port "${API_PORT:-5001}" --proxy-headers
+    # --proxy-headers trusts X-Forwarded-For only from FORWARDED_ALLOW_IPS (read by uvicorn).
+    set -- --proxy-headers
+    if [ -n "${API_LIMIT_CONCURRENCY:-}" ]; then
+      set -- "$@" --limit-concurrency "$API_LIMIT_CONCURRENCY"
+    fi
+    exec uvicorn app:create_app --factory --host 0.0.0.0 --port "${API_PORT:-5001}" "$@"
     ;;
   worker)
     exec celery -A celery_app worker \

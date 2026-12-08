@@ -129,3 +129,16 @@ def test_message_keys_carry_the_workspace() -> None:
         f"ratelimit:{WORKSPACE}:end_user:{alice.end_user_id}",
         f"ratelimit:{WORKSPACE}:deployment:{DEPLOYMENT}",
     }
+
+
+def test_messages_through_an_api_key_count_against_the_key() -> None:
+    service, _, limiter, _ = build(RateLimitValues(messages_per_api_key_per_minute=1))
+    key = uuid4()
+
+    service.check_message(owner(), api_key_id=key)
+    with pytest.raises(RateLimitedError):
+        service.check_message(owner(), api_key_id=key)  # another end user, same key
+    service.check_message(owner(), api_key_id=uuid4())
+    service.check_message(owner())  # widget messages have no key
+
+    assert f"ratelimit:{WORKSPACE}:api_key:{key}" in limiter.entries

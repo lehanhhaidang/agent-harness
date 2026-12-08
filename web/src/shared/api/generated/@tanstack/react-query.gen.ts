@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAdmin, addDeploymentSigningKey, addDocumentsFromFiles, addRole, checkConnection, checkEmbeddingModel, createApp, createExternalApi, createKnowledgeBase, deleteCredentials, deleteDeploymentSigningKey, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteRole, deleteWidgetConversation, discardKnowledgeFile, getActiveConsoleDeployment, getApp, getAppKnowledge, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMe, getPrompt, getRateLimits, getRun, getSetupStatus, getStandaloneSettings, getUploadLimits, getWidgetCaller, getWidgetConversationMessages, listAppDeployments, listApps, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listReaderStatuses, listRoles, listSegments, listWidgetConversations, type Options, previewKnowledgeFileChunks, publishPrompt, refresh, reindexDocument, removeAdmin, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, setAppKnowledge, setDeploymentRoleMapping, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRateLimits, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startConsoleSession, startHostSession, startPrivateStandaloneSession, startPublicStandaloneSession, stopRun, testRetrieval, updateApp, updateExternalApi, updateKnowledgeBase, uploadDocument, uploadKnowledgeFile, upsertConsoleDeployment, upsertStandaloneDeployment, verifyDeploymentToken } from '../sdk.gen';
-import type { AddAdminData, AddAdminError, AddAdminResponse, AddDeploymentSigningKeyData, AddDeploymentSigningKeyError, AddDeploymentSigningKeyResponse, AddDocumentsFromFilesData, AddDocumentsFromFilesError, AddDocumentsFromFilesResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDeploymentSigningKeyData, DeleteDeploymentSigningKeyError, DeleteDeploymentSigningKeyResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, DeleteWidgetConversationData, DeleteWidgetConversationError, DeleteWidgetConversationResponse, DiscardKnowledgeFileData, DiscardKnowledgeFileError, DiscardKnowledgeFileResponse, GetActiveConsoleDeploymentData, GetActiveConsoleDeploymentResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRateLimitsData, GetRateLimitsError, GetRateLimitsResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetStandaloneSettingsData, GetStandaloneSettingsError, GetStandaloneSettingsResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, GetWidgetConversationMessagesData, GetWidgetConversationMessagesError, GetWidgetConversationMessagesResponse, ListAppDeploymentsData, ListAppDeploymentsError, ListAppDeploymentsResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, ListWidgetConversationsData, ListWidgetConversationsError, ListWidgetConversationsResponse, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksError, PreviewKnowledgeFileChunksResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDeploymentRoleMappingData, SetDeploymentRoleMappingError, SetDeploymentRoleMappingResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRateLimitsData, SetRateLimitsError, SetRateLimitsResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartConsoleSessionData, StartConsoleSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StartPrivateStandaloneSessionData, StartPrivateStandaloneSessionError, StartPrivateStandaloneSessionResponse, StartPublicStandaloneSessionData, StartPublicStandaloneSessionError, StartPublicStandaloneSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse, UploadKnowledgeFileData, UploadKnowledgeFileError, UploadKnowledgeFileResponse, UpsertConsoleDeploymentData, UpsertConsoleDeploymentError, UpsertConsoleDeploymentResponse, UpsertStandaloneDeploymentData, UpsertStandaloneDeploymentError, UpsertStandaloneDeploymentResponse, VerifyDeploymentTokenData, VerifyDeploymentTokenError, VerifyDeploymentTokenResponse } from '../types.gen';
+import { addAdmin, addDeploymentSigningKey, addDocumentsFromFiles, addRole, checkConnection, checkEmbeddingModel, createApiKey, createApp, createExternalApi, createKnowledgeBase, deleteCredentials, deleteDeploymentSigningKey, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteRole, deleteWidgetConversation, discardKnowledgeFile, getActiveConsoleDeployment, getApp, getAppKnowledge, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMe, getPrompt, getRateLimits, getRun, getSetupStatus, getStandaloneSettings, getUploadLimits, getWidgetCaller, getWidgetConversationMessages, listApiKeys, listAppDeployments, listApps, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listProviders, listReaderStatuses, listRoles, listSegments, listWidgetConversations, type Options, previewKnowledgeFileChunks, publishPrompt, refresh, reindexDocument, removeAdmin, revokeApiKey, rollbackPrompt, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, sendChatMessage, setAppKnowledge, setDeploymentRoleMapping, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRateLimits, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startConsoleSession, startHostSession, startPrivateStandaloneSession, startPublicStandaloneSession, stopRun, testRetrieval, updateApp, updateExternalApi, updateKnowledgeBase, uploadDocument, uploadKnowledgeFile, upsertApiDeployment, upsertConsoleDeployment, upsertStandaloneDeployment, v1DeleteConversation, v1GetConversationMessages, v1GetRun, v1ListConversations, v1StopRun, verifyDeploymentToken } from '../sdk.gen';
+import type { AddAdminData, AddAdminError, AddAdminResponse, AddDeploymentSigningKeyData, AddDeploymentSigningKeyError, AddDeploymentSigningKeyResponse, AddDocumentsFromFilesData, AddDocumentsFromFilesError, AddDocumentsFromFilesResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CreateApiKeyData, CreateApiKeyError, CreateApiKeyResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDeploymentSigningKeyData, DeleteDeploymentSigningKeyError, DeleteDeploymentSigningKeyResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, DeleteWidgetConversationData, DeleteWidgetConversationError, DeleteWidgetConversationResponse, DiscardKnowledgeFileData, DiscardKnowledgeFileError, DiscardKnowledgeFileResponse, GetActiveConsoleDeploymentData, GetActiveConsoleDeploymentResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRateLimitsData, GetRateLimitsError, GetRateLimitsResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetStandaloneSettingsData, GetStandaloneSettingsError, GetStandaloneSettingsResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, GetWidgetConversationMessagesData, GetWidgetConversationMessagesError, GetWidgetConversationMessagesResponse, ListApiKeysData, ListApiKeysError, ListApiKeysResponse, ListAppDeploymentsData, ListAppDeploymentsError, ListAppDeploymentsResponse, ListAppsData, ListAppsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, ListWidgetConversationsData, ListWidgetConversationsError, ListWidgetConversationsResponse, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksError, PreviewKnowledgeFileChunksResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveAdminData, RemoveAdminError, RemoveAdminResponse, RevokeApiKeyData, RevokeApiKeyError, RevokeApiKeyResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SendChatMessageData, SendChatMessageError, SendChatMessageResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDeploymentRoleMappingData, SetDeploymentRoleMappingError, SetDeploymentRoleMappingResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRateLimitsData, SetRateLimitsError, SetRateLimitsResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartConsoleSessionData, StartConsoleSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StartPrivateStandaloneSessionData, StartPrivateStandaloneSessionError, StartPrivateStandaloneSessionResponse, StartPublicStandaloneSessionData, StartPublicStandaloneSessionError, StartPublicStandaloneSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse, UploadKnowledgeFileData, UploadKnowledgeFileError, UploadKnowledgeFileResponse, UpsertApiDeploymentData, UpsertApiDeploymentError, UpsertApiDeploymentResponse, UpsertConsoleDeploymentData, UpsertConsoleDeploymentError, UpsertConsoleDeploymentResponse, UpsertStandaloneDeploymentData, UpsertStandaloneDeploymentError, UpsertStandaloneDeploymentResponse, V1DeleteConversationData, V1DeleteConversationError, V1DeleteConversationResponse, V1GetConversationMessagesData, V1GetConversationMessagesError, V1GetConversationMessagesResponse, V1GetRunData, V1GetRunError, V1GetRunResponse, V1ListConversationsData, V1ListConversationsError, V1ListConversationsResponse, V1StopRunData, V1StopRunError, VerifyDeploymentTokenData, VerifyDeploymentTokenError, VerifyDeploymentTokenResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -233,6 +233,25 @@ export const listAppDeploymentsOptions = (options: Options<ListAppDeploymentsDat
 });
 
 /**
+ * Upsert Api Deployment
+ *
+ * Create or update the app's primary `api` deployment for the headless `/v1` API.
+ */
+export const upsertApiDeploymentMutation = (options?: Partial<Options<UpsertApiDeploymentData>>): UseMutationOptions<UpsertApiDeploymentResponse, UpsertApiDeploymentError, Options<UpsertApiDeploymentData>> => {
+    const mutationOptions: UseMutationOptions<UpsertApiDeploymentResponse, UpsertApiDeploymentError, Options<UpsertApiDeploymentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await upsertApiDeployment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
  * Upsert Console Deployment
  *
  * Create or update the app's Admin UI `console` deployment; enabling it switches off any other.
@@ -429,6 +448,64 @@ export const startPrivateStandaloneSessionMutation = (options?: Partial<Options<
     const mutationOptions: UseMutationOptions<StartPrivateStandaloneSessionResponse, StartPrivateStandaloneSessionError, Options<StartPrivateStandaloneSessionData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await startPrivateStandaloneSession({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listApiKeysQueryKey = (options: Options<ListApiKeysData>) => createQueryKey('listApiKeys', options);
+
+/**
+ * List Api Keys
+ *
+ * The deployment's keys, without their secrets.
+ */
+export const listApiKeysOptions = (options: Options<ListApiKeysData>) => queryOptions<ListApiKeysResponse, ListApiKeysError, ListApiKeysResponse, ReturnType<typeof listApiKeysQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listApiKeys({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listApiKeysQueryKey(options)
+});
+
+/**
+ * Create Api Key
+ *
+ * Create a key for an `api` deployment. The secret is returned once and never stored.
+ */
+export const createApiKeyMutation = (options?: Partial<Options<CreateApiKeyData>>): UseMutationOptions<CreateApiKeyResponse, CreateApiKeyError, Options<CreateApiKeyData>> => {
+    const mutationOptions: UseMutationOptions<CreateApiKeyResponse, CreateApiKeyError, Options<CreateApiKeyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createApiKey({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Revoke Api Key
+ *
+ * Revoke a key; requests with it fail from the next one on.
+ */
+export const revokeApiKeyMutation = (options?: Partial<Options<RevokeApiKeyData>>): UseMutationOptions<RevokeApiKeyResponse, RevokeApiKeyError, Options<RevokeApiKeyData>> => {
+    const mutationOptions: UseMutationOptions<RevokeApiKeyResponse, RevokeApiKeyError, Options<RevokeApiKeyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await revokeApiKey({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -1441,6 +1518,123 @@ export const getHealthOptions = (options?: Options<GetHealthData>) => queryOptio
     },
     queryKey: getHealthQueryKey(options)
 });
+
+/**
+ * Send Chat Message
+ *
+ * Ask a question as the key's caller; `blocking` returns JSON, `streaming` the run's event stream.
+ */
+export const sendChatMessageMutation = (options?: Partial<Options<SendChatMessageData>>): UseMutationOptions<SendChatMessageResponse, SendChatMessageError, Options<SendChatMessageData>> => {
+    const mutationOptions: UseMutationOptions<SendChatMessageResponse, SendChatMessageError, Options<SendChatMessageData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await sendChatMessage({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const v1ListConversationsQueryKey = (options?: Options<V1ListConversationsData>) => createQueryKey('v1ListConversations', options);
+
+/**
+ * V1 List Conversations
+ *
+ * The caller's conversations on this deployment, newest activity first.
+ */
+export const v1ListConversationsOptions = (options?: Options<V1ListConversationsData>) => queryOptions<V1ListConversationsResponse, V1ListConversationsError, V1ListConversationsResponse, ReturnType<typeof v1ListConversationsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await v1ListConversations({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: v1ListConversationsQueryKey(options)
+});
+
+/**
+ * V1 Delete Conversation
+ *
+ * Delete one conversation of the caller and its messages.
+ */
+export const v1DeleteConversationMutation = (options?: Partial<Options<V1DeleteConversationData>>): UseMutationOptions<V1DeleteConversationResponse, V1DeleteConversationError, Options<V1DeleteConversationData>> => {
+    const mutationOptions: UseMutationOptions<V1DeleteConversationResponse, V1DeleteConversationError, Options<V1DeleteConversationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await v1DeleteConversation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const v1GetConversationMessagesQueryKey = (options: Options<V1GetConversationMessagesData>) => createQueryKey('v1GetConversationMessages', options);
+
+/**
+ * V1 Get Conversation Messages
+ *
+ * One conversation of the caller, its turns in order.
+ */
+export const v1GetConversationMessagesOptions = (options: Options<V1GetConversationMessagesData>) => queryOptions<V1GetConversationMessagesResponse, V1GetConversationMessagesError, V1GetConversationMessagesResponse, ReturnType<typeof v1GetConversationMessagesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await v1GetConversationMessages({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: v1GetConversationMessagesQueryKey(options)
+});
+
+export const v1GetRunQueryKey = (options: Options<V1GetRunData>) => createQueryKey('v1GetRun', options);
+
+/**
+ * V1 Get Run
+ *
+ * The run's stored state: the final answer once it has finished.
+ */
+export const v1GetRunOptions = (options: Options<V1GetRunData>) => queryOptions<V1GetRunResponse, V1GetRunError, V1GetRunResponse, ReturnType<typeof v1GetRunQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await v1GetRun({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: v1GetRunQueryKey(options)
+});
+
+/**
+ * V1 Stop Run
+ *
+ * Ask the worker to stop; the run then ends as `stopped`.
+ */
+export const v1StopRunMutation = (options?: Partial<Options<V1StopRunData>>): UseMutationOptions<unknown, V1StopRunError, Options<V1StopRunData>> => {
+    const mutationOptions: UseMutationOptions<unknown, V1StopRunError, Options<V1StopRunData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await v1StopRun({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const getEmbedSettingsQueryKey = (options: Options<GetEmbedSettingsData>) => createQueryKey('getEmbedSettings', options);
 

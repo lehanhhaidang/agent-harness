@@ -9,6 +9,7 @@ stream expires `retention_seconds` after its last event.
 from typing import cast
 
 from redis import Redis
+from redis.asyncio import Redis as AsyncRedis
 
 from services.chat.contracts import RunId, StoredEvent
 from services.chat.events import RUN_EVENT, RunEvent
@@ -46,6 +47,25 @@ class RedisRunEventStream:
 
     def read(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
         response = cast(StreamResponse, self._redis.xread({_key(run_id): after}, count=READ_BATCH, block=block_ms))
+        if not response:
+            return []
+        (_, entries), *_ = response
+        return [
+            StoredEvent(event_id=str(entry_id), event=RUN_EVENT.validate_json(fields["data"]))
+            for entry_id, fields in entries
+        ]
+
+
+class AsyncRedisRunEventWaiter:
+    """Reads a run's events with `redis.asyncio`, so a waiting stream holds no thread."""
+
+    def __init__(self, redis: AsyncRedis) -> None:
+        self._redis = redis
+
+    async def wait(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
+        response = cast(
+            StreamResponse, await self._redis.xread({_key(run_id): after}, count=READ_BATCH, block=block_ms)
+        )
         if not response:
             return []
         (_, entries), *_ = response

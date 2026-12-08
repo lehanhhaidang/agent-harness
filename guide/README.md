@@ -16,6 +16,7 @@ These files are also designed as **dogfood documentation for the Beso Harness RA
 | [06-access-control-and-security.md](06-access-control-and-security.md) | Setting Knowledge Base and Document role permissions, multi-role access, origin allowlists, and backing up your secret key |
 | [07-troubleshooting-and-faq.md](07-troubleshooting-and-faq.md) | Solutions for common widget, JWT/JWKS, provider, OCR, and Admin UI errors |
 | [08-whats-next-roadmap.md](08-whats-next-roadmap.md) | What works today (P0 & P1) and upcoming features (Deployments, Headless API, Ragas evaluation, Tools & Approval) |
+| [09-headless-api.md](09-headless-api.md) | Calling an app from a server with API keys: blocking and streaming modes, identity modes, timeouts |
 
 ## Quick Dogfood Setup (Testing the RAG Agent)
 

@@ -11,6 +11,7 @@ import hashlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from libs.caller import DeploymentId, WorkspaceId
 from libs.rate_limits import UNLIMITED, RateLimitedError, RateLimiter, RateRule, TooManyActiveRunsError
@@ -33,7 +34,7 @@ class RateLimitService:
     ceilings: RateLimitCeilings
     clock: Callable[[], datetime]
 
-    def check_message(self, owner: Owner) -> None:
+    def check_message(self, owner: Owner, *, api_key_id: UUID | None = None) -> None:
         """Raises `TooManyActiveRunsError` or `RateLimitedError`; records the message when allowed."""
         limits = effective_rate_limits(
             self.source.deployment_limits(owner.workspace_id, owner.deployment_id), self.ceilings
@@ -57,6 +58,14 @@ class RateLimitService:
                 RateRule(
                     _key(owner.workspace_id, "deployment", owner.deployment_id),
                     limits.messages_per_deployment_per_minute,
+                    WINDOW_SECONDS,
+                )
+            )
+        if api_key_id is not None and limits.messages_per_api_key_per_minute != UNLIMITED:
+            rules.append(
+                RateRule(
+                    _key(owner.workspace_id, "api_key", api_key_id),
+                    limits.messages_per_api_key_per_minute,
                     WINDOW_SECONDS,
                 )
             )

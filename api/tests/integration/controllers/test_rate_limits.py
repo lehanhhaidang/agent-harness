@@ -49,6 +49,7 @@ def test_console_reads_and_saves_rate_limits(client: TestClient) -> None:
         "messages_per_deployment_per_minute": 300,
         "max_active_runs": 20,
         "session_starts_per_ip_per_minute": 30,
+        "messages_per_api_key_per_minute": 60,
     }
 
     saved = client.put(url, json={"messages_per_end_user_per_minute": 10, "max_active_runs": 0}, headers=csrf)
@@ -103,10 +104,11 @@ def test_session_starts_are_limited_per_ip(client: TestClient) -> None:
         "session_id": "browser-9-5f0e2c7a-4b1d-4e8a-9c3f-2d6b",
         "origin": HOST_ORIGIN,
     }
-    first_ip = {"X-Forwarded-For": "203.0.113.7"}
+    first_ip = TestClient(client.app, client=("203.0.113.7", 5000))
+    forged = {"X-Forwarded-For": "198.51.100.9"}
 
-    assert client.post("/widget/api/session/anonymous", json=request, headers=first_ip).status_code == 200
-    refused = client.post("/widget/api/session/anonymous", json=request, headers=first_ip)
+    assert first_ip.post("/widget/api/session/anonymous", json=request).status_code == 200
+    refused = first_ip.post("/widget/api/session/anonymous", json=request, headers=forged)
     assert (refused.status_code, refused.json()["code"]) == (429, "rate_limited")
-    other_ip = {"X-Forwarded-For": "198.51.100.1"}
-    assert client.post("/widget/api/session/anonymous", json=request, headers=other_ip).status_code == 200
+    other_ip = TestClient(client.app, client=("198.51.100.1", 5000))
+    assert other_ip.post("/widget/api/session/anonymous", json=request).status_code == 200

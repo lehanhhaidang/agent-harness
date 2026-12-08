@@ -24,6 +24,7 @@ class RateLimitValues:
     messages_per_deployment_per_minute: int | None = None
     max_active_runs: int | None = None
     session_starts_per_ip_per_minute: int | None = None
+    messages_per_api_key_per_minute: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,7 @@ class RateLimitCeilings:
     messages_per_deployment_per_minute: int = 0
     max_active_runs: int = 0
     session_starts_per_ip_per_minute: int = 0
+    messages_per_api_key_per_minute: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +46,7 @@ class EffectiveRateLimits:
     messages_per_deployment_per_minute: int
     max_active_runs: int
     session_starts_per_ip_per_minute: int
+    messages_per_api_key_per_minute: int
 
 
 RATE_LIMIT_FIELDS = (
@@ -51,12 +54,14 @@ RATE_LIMIT_FIELDS = (
     "messages_per_deployment_per_minute",
     "max_active_runs",
     "session_starts_per_ip_per_minute",
+    "messages_per_api_key_per_minute",
 )
 SUGGESTED_RATE_LIMITS = EffectiveRateLimits(
     messages_per_end_user_per_minute=20,
     messages_per_deployment_per_minute=300,
     max_active_runs=20,
     session_starts_per_ip_per_minute=30,
+    messages_per_api_key_per_minute=60,
 )
 """Suggested defaults, settled with the owner (2026-12-08)."""
 MAX_RATE_LIMIT_VALUE = 100_000
@@ -131,6 +136,13 @@ class StandaloneDeploymentInput:
     anonymous_role_id: RoleId | None = None
     owner_role_id: RoleId | None = None
     admin_role_id: RoleId | None = None
+    history_enabled: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class ApiDeploymentInput:
+    enabled: bool
+    name: str
     history_enabled: bool = True
 
 
@@ -278,6 +290,10 @@ class StandaloneRoleNotMappedError(DeploymentsError):
     message = "Your workspace role does not have an app role assigned on this standalone chat page."
 
 
+class InvalidDeploymentSettingsError(DeploymentsError):
+    message = "Give the deployment a name of 1 to 128 characters."
+
+
 class InvalidRateLimitsError(DeploymentsError):
     message = f"Rate limits must be whole numbers from 0 to {MAX_RATE_LIMIT_VALUE}."
 
@@ -325,6 +341,12 @@ class DeploymentStore(Protocol):
         ...
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]: ...
+
+    def upsert_api_deployment(
+        self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str, data: ApiDeploymentInput
+    ) -> DeploymentRecord:
+        """Create or update the app's primary `api` deployment. Raises `AppNotFoundError`."""
+        ...
 
     def get_rate_limits(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> RateLimitValues:
         """Raises `DeploymentNotFoundError`."""

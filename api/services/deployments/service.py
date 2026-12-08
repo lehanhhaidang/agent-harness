@@ -16,6 +16,7 @@ from services.deployments.contracts import (
     MAX_RATE_LIMIT_VALUE,
     RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
+    ApiDeploymentInput,
     AppRoleSummary,
     ConsoleDeploymentInput,
     ConsoleRoleNotMappedError,
@@ -24,6 +25,7 @@ from services.deployments.contracts import (
     DeploymentStore,
     HostTokenInspector,
     InvalidDeploymentKindError,
+    InvalidDeploymentSettingsError,
     InvalidRateLimitsError,
     InvalidRoleMappingError,
     InvalidSigningKeyError,
@@ -110,6 +112,18 @@ class DeploymentService:
             app_id,
             default_code=self.new_token(CONSOLE_CODE_BYTES),
             data=data,
+        )
+
+    def upsert_api(self, caller: AdminCaller, app_id: AppId, data: ApiDeploymentInput) -> DeploymentRecord:
+        """Raises `InvalidDeploymentSettingsError` for a name outside 1 to 128 characters."""
+        name = data.name.strip()
+        if not 0 < len(name) <= MAX_LABEL_LENGTH:
+            raise InvalidDeploymentSettingsError
+        return self.store.upsert_api_deployment(
+            caller.workspace_id,
+            app_id,
+            default_code=self.new_token(CONSOLE_CODE_BYTES),
+            data=ApiDeploymentInput(enabled=data.enabled, name=name, history_enabled=data.history_enabled),
         )
 
     def issue_standalone_session(self, caller: AdminCaller, code: str) -> WidgetSession:

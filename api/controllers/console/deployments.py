@@ -13,6 +13,7 @@ from extensions.dependencies import ServicesDep
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller, RoleId
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
+    ApiDeploymentInput,
     ConsoleDeploymentInput,
     DeploymentRecord,
     MatchedRoleInfo,
@@ -91,6 +92,12 @@ class ConsoleDeploymentBody(BaseModel):
     enabled: bool
     owner_role_id: UUID | None = None
     admin_role_id: UUID | None = None
+
+
+class ApiDeploymentBody(BaseModel):
+    enabled: bool
+    name: str = Field(default="API", min_length=1, max_length=128)
+    history_enabled: bool = True
 
 
 class StandaloneDeploymentBody(BaseModel):
@@ -294,6 +301,19 @@ def upsert_standalone_deployment(
     return _deployment(updated)
 
 
+@router.put("/apps/{app_id}/deployments/api", response_model=DeploymentResponse)
+def upsert_api_deployment(
+    app_id: UUID, body: ApiDeploymentBody, caller: AdminDep, services: ServicesDep
+) -> DeploymentResponse:
+    """Create or update the app's primary `api` deployment for the headless `/v1` API."""
+    updated = services.deployments.upsert_api(
+        caller,
+        AppId(app_id),
+        ApiDeploymentInput(enabled=body.enabled, name=body.name, history_enabled=body.history_enabled),
+    )
+    return _deployment(updated)
+
+
 @router.post("/deployments/standalone/{code}/session", response_model=ConsoleSessionResponse)
 def start_private_standalone_session(
     code: Annotated[str, Path(min_length=1, max_length=64)],
@@ -388,6 +408,7 @@ class RateLimitFields(BaseModel):
     messages_per_deployment_per_minute: int | None = None
     max_active_runs: int | None = None
     session_starts_per_ip_per_minute: int | None = None
+    messages_per_api_key_per_minute: int | None = None
 
 
 class RateLimitNumbers(BaseModel):
@@ -395,6 +416,7 @@ class RateLimitNumbers(BaseModel):
     messages_per_deployment_per_minute: int
     max_active_runs: int
     session_starts_per_ip_per_minute: int
+    messages_per_api_key_per_minute: int
 
 
 class RateLimitsResponse(BaseModel):

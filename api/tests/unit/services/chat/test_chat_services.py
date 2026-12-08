@@ -67,7 +67,12 @@ class Harness:
         self.knowledge = knowledge or FixedKnowledge()
         self.gate = OpenGate()
         self.chat = ChatService(
-            conversations=self.store, events=self.events, stop_flags=self.flags, queue=self.queue, gate=self.gate
+            conversations=self.store,
+            events=self.events,
+            stop_flags=self.flags,
+            queue=self.queue,
+            gate=self.gate,
+            waiter=self.events,
         )
         self.worker = ChatRunService(
             runs=self.store,
@@ -305,3 +310,23 @@ def test_conversation_history_isolates_callers_and_respects_history_toggle() -> 
     harness.store.history_enabled = True
     harness.chat.delete_conversation(alice, first.conversation_id)
     assert harness.chat.list_conversations(alice) == []
+
+
+def test_latest_continues_the_newest_conversation_or_starts_one() -> None:
+    harness, alice = Harness(), user()
+
+    first = harness.chat.start(alice, "latest", "Hi")
+    again = harness.chat.start(alice, "latest", "Again")
+    other = harness.chat.start(user(), "latest", "Hello")
+
+    assert again.conversation_id == first.conversation_id
+    assert other.conversation_id != first.conversation_id
+
+
+def test_a_refused_conversation_never_reaches_the_rate_limiter() -> None:
+    harness = Harness()
+
+    with pytest.raises(ConversationNotFoundError):
+        harness.chat.start(user(), ConversationId(uuid4()), "Hi")
+
+    assert harness.gate.messages == []

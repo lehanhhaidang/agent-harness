@@ -7,6 +7,7 @@ database and edited in the Admin UI.
 
 from pydantic_settings import SettingsConfigDict
 
+from configs.api import ApiSettings
 from configs.auth import AuthSettings
 from configs.chat import ChatSettings
 from configs.database import DatabaseSettings, DatabaseType
@@ -26,6 +27,7 @@ class HarnessSettings(
     SecuritySettings,
     AuthSettings,
     ChatSettings,
+    ApiSettings,
     RateLimitSettings,
     OutboundSettings,
     StorageSettings,

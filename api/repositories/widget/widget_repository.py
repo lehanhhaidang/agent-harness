@@ -38,43 +38,25 @@ class SqlPublicAppDirectory:
             if found is None:
                 return None
             deployment, app = found
-            role_rows = session.execute(
-                select(AppRole.name, AppRole.id)
-                .where(AppRole.workspace_id == app.workspace_id, AppRole.app_id == app.id)
-                .order_by(AppRole.created_at)
-            ).all()
-            role_ids = {name: RoleId(role_id) for name, role_id in role_rows}
-            names_by_id: dict[UUID, str] = {role_id: name for name, role_id in role_rows}
-            anonymous_role = names_by_id.get(deployment.anonymous_role_id) if deployment.anonymous_role_id else None
-            key_rows = session.execute(
-                select(DeploymentSigningKey.kid, DeploymentSigningKey.public_jwk).where(
-                    DeploymentSigningKey.workspace_id == app.workspace_id,
-                    DeploymentSigningKey.deployment_id == deployment.id,
-                )
-            ).all()
-            mapping_rows = session.execute(
-                select(DeploymentRoleMapping.external_role, DeploymentRoleMapping.role_id).where(
-                    DeploymentRoleMapping.workspace_id == app.workspace_id,
-                    DeploymentRoleMapping.deployment_id == deployment.id,
-                )
-            ).all()
-            return PublicApp(
-                workspace_id=WorkspaceId(app.workspace_id),
-                app_id=AppId(app.id),
-                deployment_id=DeploymentId(deployment.id),
-                site_key=deployment.site_key or "",
-                role_ids=role_ids,
-                anonymous_enabled=deployment.anonymous_enabled,
-                anonymous_role=anonymous_role,
-                jwt_issuer=deployment.jwt_issuer,
-                jwt_audience=deployment.jwt_audience,
-                jwks_url=deployment.jwks_url,
-                roles_claim=deployment.roles_claim,
-                allowed_origins=tuple(deployment.allowed_origins),
-                signing_keys={kid: dict(jwk) for kid, jwk in key_rows},
-                role_match_mode=deployment.role_match_mode,
-                role_mappings={ext: RoleId(role_id) for ext, role_id in mapping_rows},
+            return _public_app(session, deployment, app)
+
+    def find_api_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> PublicApp | None:
+        statement = (
+            select(Deployment, App)
+            .join(App, (App.id == Deployment.app_id) & (App.workspace_id == Deployment.workspace_id))
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.id == deployment_id,
+                Deployment.kind == DeploymentKind.API,
+                Deployment.enabled.is_(True),
             )
+        )
+        with self._sessions() as session:
+            found = session.execute(statement).first()
+            if found is None:
+                return None
+            deployment, app = found
+            return _public_app(session, deployment, app)
 
     def find_embed_by_code(self, app_code: str) -> EmbedSettings | None:
         statement = select(Deployment).where(
@@ -212,3 +194,43 @@ class SqlEndUserStore:
                 .values(last_seen_at=utcnow())
             )
         return EndUserId(found)
+
+
+def _public_app(session: Session, deployment: Deployment, app: App) -> PublicApp:
+    role_rows = session.execute(
+        select(AppRole.name, AppRole.id)
+        .where(AppRole.workspace_id == app.workspace_id, AppRole.app_id == app.id)
+        .order_by(AppRole.created_at)
+    ).all()
+    role_ids = {name: RoleId(role_id) for name, role_id in role_rows}
+    names_by_id: dict[UUID, str] = {role_id: name for name, role_id in role_rows}
+    anonymous_role = names_by_id.get(deployment.anonymous_role_id) if deployment.anonymous_role_id else None
+    key_rows = session.execute(
+        select(DeploymentSigningKey.kid, DeploymentSigningKey.public_jwk).where(
+            DeploymentSigningKey.workspace_id == app.workspace_id,
+            DeploymentSigningKey.deployment_id == deployment.id,
+        )
+    ).all()
+    mapping_rows = session.execute(
+        select(DeploymentRoleMapping.external_role, DeploymentRoleMapping.role_id).where(
+            DeploymentRoleMapping.workspace_id == app.workspace_id,
+            DeploymentRoleMapping.deployment_id == deployment.id,
+        )
+    ).all()
+    return PublicApp(
+        workspace_id=WorkspaceId(app.workspace_id),
+        app_id=AppId(app.id),
+        deployment_id=DeploymentId(deployment.id),
+        site_key=deployment.site_key or "",
+        role_ids=role_ids,
+        anonymous_enabled=deployment.anonymous_enabled,
+        anonymous_role=anonymous_role,
+        jwt_issuer=deployment.jwt_issuer,
+        jwt_audience=deployment.jwt_audience,
+        jwks_url=deployment.jwks_url,
+        roles_claim=deployment.roles_claim,
+        allowed_origins=tuple(deployment.allowed_origins),
+        signing_keys={kid: dict(jwk) for kid, jwk in key_rows},
+        role_match_mode=deployment.role_match_mode,
+        role_mappings={ext: RoleId(role_id) for ext, role_id in mapping_rows},
+    )
