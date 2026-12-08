@@ -21,8 +21,12 @@ from services.deployments.contracts import (
     AppRoleSummary,
     ChatPage,
     ConsoleDeploymentInput,
+    DeploymentLimitReachedError,
     DeploymentNotFoundError,
     DeploymentRecord,
+    InvalidDeploymentKindError,
+    NewDeployment,
+    PrimaryDeploymentError,
     PrivateStandaloneTarget,
     RateLimitValues,
     RoleMappingEntry,
@@ -35,6 +39,7 @@ from services.deployments.contracts import (
     StandaloneDeploymentInput,
     UnknownDeploymentRolesError,
     ValidatedSigningKey,
+    WidgetSettingsInput,
 )
 
 DEFAULT_CONSOLE_NAME = "Admin console"
@@ -374,19 +379,7 @@ class SqlDeploymentStore:
         data: StandaloneDeploymentInput,
     ) -> DeploymentRecord:
         is_public = data.access_mode is StandaloneAccessMode.PUBLIC
-        mappings = (
-            []
-            if is_public
-            else [
-                RoleMappingInput(external_role=ws_role.value, role_id=role_id)
-                for ws_role, role_id in (
-                    (WorkspaceRole.OWNER, data.owner_role_id),
-                    (WorkspaceRole.ADMIN, data.admin_role_id),
-                    (WorkspaceRole.MEMBER, data.member_role_id),
-                )
-                if role_id is not None
-            ]
-        )
+        mappings = [] if is_public else _workspace_role_mappings(data)
         roles_to_check = list(mappings)
         if is_public and data.anonymous_role_id is not None:
             roles_to_check.append(RoleMappingInput(external_role="_public", role_id=data.anonymous_role_id))
@@ -421,6 +414,157 @@ class SqlDeploymentStore:
                 for item in mappings
             ]
             return _deployment_record(dep, (), entries)
+
+    def create_deployment(
+        self, workspace_id: WorkspaceId, app_id: AppId, new: NewDeployment, *, max_per_app: int
+    ) -> DeploymentRecord:
+        with self._sessions.begin() as session:
+            app = session.scalar(
+                select(App).where(App.workspace_id == workspace_id, App.id == app_id).with_for_update()
+            )
+            if app is None:
+                raise AppNotFoundError
+            count = session.scalar(
+                select(func.count()).where(Deployment.workspace_id == workspace_id, Deployment.app_id == app_id)
+            )
+            if (count or 0) >= max_per_app:
+                raise DeploymentLimitReachedError
+            dep = Deployment(
+                workspace_id=workspace_id,
+                app_id=app_id,
+                kind=new.kind,
+                name=new.name,
+                code=new.code,
+                enabled=False,
+                site_key=new.site_key,
+                allowed_origins=[],
+                anonymous_enabled=False,
+                anonymous_role_id=None,
+                role_match_mode=RoleMatchMode.EXPLICIT
+                if new.kind is DeploymentKind.STANDALONE
+                else RoleMatchMode.DIRECT,
+            )
+            session.add(dep)
+            session.flush()
+            return _deployment_record(dep, (), ())
+
+    def save_widget(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: WidgetSettingsInput
+    ) -> DeploymentRecord:
+        with self._sessions.begin() as session:
+            dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.WIDGET)
+            if data.anonymous_role_id is not None:
+                self._verify_app_roles(
+                    session,
+                    workspace_id,
+                    AppId(dep.app_id),
+                    [RoleMappingInput(external_role="_anonymous", role_id=data.anonymous_role_id)],
+                )
+            dep.name = data.name
+            dep.enabled = data.enabled
+            dep.history_enabled = data.history_enabled
+            dep.allowed_origins = list(data.allowed_origins)
+            dep.anonymous_enabled = data.anonymous_enabled
+            dep.anonymous_role_id = data.anonymous_role_id
+            dep.jwt_issuer = data.jwt_issuer
+            dep.jwt_audience = data.jwt_audience
+            dep.jwks_url = data.jwks_url
+            dep.roles_claim = data.roles_claim
+            dep.updated_at = utcnow()
+            session.flush()
+            return self._record(session, workspace_id, dep)
+
+    def save_standalone(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, name: str, data: StandaloneDeploymentInput
+    ) -> DeploymentRecord:
+        is_public = data.access_mode is StandaloneAccessMode.PUBLIC
+        mappings = [] if is_public else _workspace_role_mappings(data)
+        roles_to_check = list(mappings)
+        if is_public and data.anonymous_role_id is not None:
+            roles_to_check.append(RoleMappingInput(external_role="_public", role_id=data.anonymous_role_id))
+        with self._sessions.begin() as session:
+            dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.STANDALONE)
+            self._verify_app_roles(session, workspace_id, AppId(dep.app_id), roles_to_check)
+            dep.name = name
+            dep.enabled = data.enabled
+            dep.anonymous_enabled = is_public
+            dep.anonymous_role_id = data.anonymous_role_id if is_public else None
+            dep.history_enabled = data.history_enabled
+            dep.role_match_mode = RoleMatchMode.EXPLICIT
+            dep.updated_at = utcnow()
+            session.execute(
+                delete(DeploymentRoleMapping).where(
+                    DeploymentRoleMapping.workspace_id == workspace_id,
+                    DeploymentRoleMapping.deployment_id == dep.id,
+                )
+            )
+            for item in mappings:
+                session.add(
+                    DeploymentRoleMapping(
+                        workspace_id=workspace_id,
+                        app_id=dep.app_id,
+                        deployment_id=dep.id,
+                        external_role=item.external_role,
+                        role_id=item.role_id,
+                    )
+                )
+            session.flush()
+            return self._record(session, workspace_id, dep)
+
+    def save_api(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ApiDeploymentInput
+    ) -> DeploymentRecord:
+        with self._sessions.begin() as session:
+            dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.API)
+            dep.name = data.name
+            dep.enabled = data.enabled
+            dep.history_enabled = data.history_enabled
+            dep.updated_at = utcnow()
+            session.flush()
+            return self._record(session, workspace_id, dep)
+
+    def rotate_site_key(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, site_key: str
+    ) -> DeploymentRecord:
+        with self._sessions.begin() as session:
+            dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.WIDGET)
+            dep.site_key = site_key
+            dep.updated_at = utcnow()
+            session.flush()
+            return self._record(session, workspace_id, dep)
+
+    def delete_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> None:
+        with self._sessions.begin() as session:
+            dep = self._load_deployment(session, workspace_id, deployment_id, for_update=True)
+            if dep.kind is DeploymentKind.CONSOLE:
+                raise InvalidDeploymentKindError
+            if dep.kind is DeploymentKind.WIDGET:
+                primary = session.scalar(
+                    select(Deployment.id)
+                    .where(
+                        Deployment.workspace_id == workspace_id,
+                        Deployment.app_id == dep.app_id,
+                        Deployment.kind == DeploymentKind.WIDGET,
+                    )
+                    .order_by(Deployment.created_at, Deployment.id)
+                    .limit(1)
+                )
+                if primary == dep.id:
+                    raise PrimaryDeploymentError
+            session.delete(dep)
+
+    def _load_kind(
+        self, session: Session, workspace_id: WorkspaceId, deployment_id: DeploymentId, kind: DeploymentKind
+    ) -> Deployment:
+        dep = self._load_deployment(session, workspace_id, deployment_id, for_update=True)
+        if dep.kind is not kind:
+            raise InvalidDeploymentKindError
+        return dep
+
+    def _record(self, session: Session, workspace_id: WorkspaceId, dep: Deployment) -> DeploymentRecord:
+        keys = self._load_keys(session, workspace_id, [dep.id]).get(dep.id, ())
+        mappings = self._load_mappings(session, workspace_id, [dep.id]).get(dep.id, ())
+        return _deployment_record(dep, keys, mappings)
 
     def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
         statement = (
@@ -721,3 +865,15 @@ class SqlDeploymentStore:
 
 def rate_limit_values(saved: dict[str, int]) -> RateLimitValues:
     return RateLimitValues(**{name: int(saved[name]) for name in RATE_LIMIT_FIELDS if name in saved})
+
+
+def _workspace_role_mappings(data: StandaloneDeploymentInput) -> list[RoleMappingInput]:
+    return [
+        RoleMappingInput(external_role=ws_role.value, role_id=role_id)
+        for ws_role, role_id in (
+            (WorkspaceRole.OWNER, data.owner_role_id),
+            (WorkspaceRole.ADMIN, data.admin_role_id),
+            (WorkspaceRole.MEMBER, data.member_role_id),
+        )
+        if role_id is not None
+    ]

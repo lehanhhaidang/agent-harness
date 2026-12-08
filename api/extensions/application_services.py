@@ -57,6 +57,7 @@ from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
+from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
@@ -77,6 +78,7 @@ from services.knowledge.preview import ChunkPreviewService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
 from services.rate_limits.service import RateLimitService
+from services.readiness.service import ReadinessService
 from services.retrieval.service import RetrievalService
 from services.system.health import HealthService
 from services.widget.admission import WidgetAdmissionService
@@ -140,6 +142,7 @@ class ApplicationServices:
     chat: ChatService
     chat_runs: ChatRunService
     chat_transport: ChatTransportSettings
+    readiness: ReadinessService
     api_keys: ApiKeyService
     api_admission: ApiAdmissionService
     api_transport: ApiTransportSettings
@@ -258,6 +261,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
             widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
             rate_limit_ceilings=rate_limit_ceilings,
+            max_per_app=settings.DEPLOYMENT_MAX_PER_APP,
         ),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
@@ -290,6 +294,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             ping_seconds=settings.CHAT_SSE_PING_SECONDS,
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
         ),
+        readiness=ReadinessService(source=SqlReadinessSource(session_factory)),
         api_keys=ApiKeyService(store=api_key_store, max_keys=settings.API_MAX_KEYS_PER_DEPLOYMENT),
         api_admission=ApiAdmissionService(
             store=api_key_store,

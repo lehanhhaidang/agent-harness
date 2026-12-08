@@ -165,6 +165,20 @@ export const zChatRequest = z.object({
 });
 
 /**
+ * CheckSubjectResponse
+ */
+export const zCheckSubjectResponse = z.object({
+    id: z.string(),
+    kind: z.enum([
+        'app',
+        'role',
+        'knowledge_base',
+        'deployment'
+    ]),
+    name: z.string()
+});
+
+/**
  * ConnectionCheckRequest
  */
 export const zConnectionCheckRequest = z.object({
@@ -544,6 +558,18 @@ export const zAppSettingsBody = z.object({
 });
 
 /**
+ * NewDeploymentBody
+ */
+export const zNewDeploymentBody = z.object({
+    kind: z.enum([
+        'widget',
+        'standalone',
+        'api'
+    ]),
+    name: z.string().min(1).max(128)
+});
+
+/**
  * NewMemberRequest
  */
 export const zNewMemberRequest = z.object({
@@ -722,6 +748,29 @@ export const zReaderStatusResponse = z.object({
     configured: z.boolean(),
     kind: zReaderKind,
     reachable: z.boolean()
+});
+
+/**
+ * ReadinessCheckResponse
+ */
+export const zReadinessCheckResponse = z.object({
+    code: z.string(),
+    fix: z.string(),
+    status: z.enum([
+        'done',
+        'missing',
+        'blocked',
+        'warning'
+    ]),
+    subject: zCheckSubjectResponse
+});
+
+/**
+ * ReadinessResponse
+ */
+export const zReadinessResponse = z.object({
+    checks: z.array(zReadinessCheckResponse),
+    ready: z.boolean()
 });
 
 /**
@@ -1087,6 +1136,28 @@ export const zDeploymentResponse = z.object({
 export const zStandaloneAccessMode = z.enum(['public', 'private']);
 
 /**
+ * DeploymentPatchBody
+ *
+ * Only the sent fields change. Fields that do not belong to the deployment's kind are refused.
+ */
+export const zDeploymentPatchBody = z.object({
+    access_mode: zStandaloneAccessMode.nullish(),
+    admin_role_id: z.uuid().nullish(),
+    allowed_origins: z.array(z.string()).nullish(),
+    anonymous_enabled: z.boolean().nullish(),
+    anonymous_role_id: z.uuid().nullish(),
+    enabled: z.boolean().nullish(),
+    history_enabled: z.boolean().nullish(),
+    jwks_url: z.string().max(2048).nullish(),
+    jwt_audience: z.string().max(2048).nullish(),
+    jwt_issuer: z.string().max(2048).nullish(),
+    member_role_id: z.uuid().nullish(),
+    name: z.string().min(1).max(128).nullish(),
+    owner_role_id: z.uuid().nullish(),
+    roles_claim: z.string().max(255).nullish()
+});
+
+/**
  * StandaloneDeploymentBody
  */
 export const zStandaloneDeploymentBody = z.object({
@@ -1415,6 +1486,17 @@ export const zListAppDeploymentsPath = z.object({
  */
 export const zListAppDeploymentsResponse = z.array(zDeploymentResponse);
 
+export const zCreateDeploymentBody = zNewDeploymentBody;
+
+export const zCreateDeploymentPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreateDeploymentResponse = zDeploymentResponse;
+
 export const zUpsertApiDeploymentBody = zApiDeploymentBody;
 
 export const zUpsertApiDeploymentPath = z.object({
@@ -1467,6 +1549,15 @@ export const zSetAppKnowledgePath = z.object({
  * Successful Response
  */
 export const zSetAppKnowledgeResponse = zAppKnowledgeBody;
+
+export const zGetAppReadinessPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAppReadinessResponse = zReadinessResponse;
 
 export const zListRolesPath = z.object({
     app_id: z.uuid()
@@ -1532,6 +1623,26 @@ export const zStartPrivateStandaloneSessionPath = z.object({
  * Successful Response
  */
 export const zStartPrivateStandaloneSessionResponse = zConsoleSessionResponse;
+
+export const zDeleteDeploymentPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteDeploymentResponse = z.void();
+
+export const zUpdateDeploymentBody = zDeploymentPatchBody;
+
+export const zUpdateDeploymentPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateDeploymentResponse = zDeploymentResponse;
 
 export const zListApiKeysPath = z.object({
     deployment_id: z.uuid()
@@ -1616,6 +1727,15 @@ export const zDeleteDeploymentSigningKeyPath = z.object({
  * Successful Response
  */
 export const zDeleteDeploymentSigningKeyResponse = z.void();
+
+export const zRotateDeploymentSiteKeyPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRotateDeploymentSiteKeyResponse = zDeploymentResponse;
 
 export const zVerifyDeploymentTokenBody = zVerifyTokenBody;
 

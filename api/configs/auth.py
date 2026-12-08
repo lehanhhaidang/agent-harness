@@ -10,6 +10,7 @@ class AuthSettings(BaseSettings):
     LOGIN_MAX_FAILURES: int = Field(default=5, gt=0, description="Failed sign-ins per email before a lockout.")
     LOGIN_LOCKOUT_SECONDS: int = Field(default=900, gt=0, description="How long a locked email must wait.")
     WIDGET_TOKEN_TTL_SECONDS: int = Field(default=3600, gt=0, description="Lifetime of a widget session token.")
+    DEPLOYMENT_MAX_PER_APP: int = Field(default=20, gt=0, description="Maximum deployments one app may have.")
     DEPLOYMENT_MAX_SIGNING_KEYS: int = Field(
         default=5, gt=0, description="Maximum active ES256 signing keys per deployment."
     )
