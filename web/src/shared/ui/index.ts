@@ -44,6 +44,7 @@ export {
   type SkeletonProps,
 } from "./skeleton";
 export { Switch, type SwitchProps } from "./switch";
+export { Tabs, type TabItem } from "./tabs";
 export { ToastProvider, useToast } from "./toast";
 export {
   TypeToConfirmButton,

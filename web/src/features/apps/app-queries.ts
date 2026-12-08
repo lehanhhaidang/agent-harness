@@ -12,10 +12,8 @@ import {
   listAppDeploymentsOptions,
   listAppsOptions,
   listAppsQueryKey,
-  rotateSiteKeyMutation,
   updateAppMutation,
   upsertConsoleDeploymentMutation,
-  upsertStandaloneDeploymentMutation,
 } from "@/shared/api";
 
 export function useApps() {
@@ -47,14 +45,6 @@ export function useUpsertConsoleDeployment() {
   });
 }
 
-export function useUpsertStandaloneDeployment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    ...upsertStandaloneDeploymentMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [{ _id: "listAppDeployments" }] }),
-  });
-}
-
 /** Every write returns the whole app: store it, and refresh the list (names, codes). */
 function useStoreApp() {
   const queryClient = useQueryClient();
@@ -72,9 +62,4 @@ export function useCreateApp() {
 export function useUpdateApp() {
   const storeApp = useStoreApp();
   return useMutation({ ...updateAppMutation(), onSuccess: storeApp });
-}
-
-export function useRotateSiteKey() {
-  const storeApp = useStoreApp();
-  return useMutation({ ...rotateSiteKeyMutation(), onSuccess: storeApp });
 }
