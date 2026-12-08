@@ -19,6 +19,7 @@ from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
     AppRoleSummary,
+    ChatPage,
     ConsoleDeploymentInput,
     DeploymentNotFoundError,
     DeploymentRecord,
@@ -381,6 +382,7 @@ class SqlDeploymentStore:
                 for ws_role, role_id in (
                     (WorkspaceRole.OWNER, data.owner_role_id),
                     (WorkspaceRole.ADMIN, data.admin_role_id),
+                    (WorkspaceRole.MEMBER, data.member_role_id),
                 )
                 if role_id is not None
             ]
@@ -419,6 +421,30 @@ class SqlDeploymentStore:
                 for item in mappings
             ]
             return _deployment_record(dep, (), entries)
+
+    def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
+        statement = (
+            select(App.name, Deployment.name, Deployment.code)
+            .join(App, (App.id == Deployment.app_id) & (App.workspace_id == Deployment.workspace_id))
+            .join(
+                DeploymentRoleMapping,
+                (DeploymentRoleMapping.deployment_id == Deployment.id)
+                & (DeploymentRoleMapping.workspace_id == Deployment.workspace_id),
+            )
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.kind == DeploymentKind.STANDALONE,
+                Deployment.enabled.is_(True),
+                Deployment.anonymous_enabled.is_(False),
+                DeploymentRoleMapping.external_role == workspace_role.value,
+            )
+            .order_by(App.name, Deployment.created_at)
+        )
+        with self._sessions() as session:
+            return [
+                ChatPage(app_name=app_name, deployment_name=name, code=code)
+                for app_name, name, code in session.execute(statement).all()
+            ]
 
     def upsert_api_deployment(
         self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str, data: ApiDeploymentInput

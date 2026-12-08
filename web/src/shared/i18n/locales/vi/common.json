@@ -101,18 +101,20 @@
   },
   "members": {
     "title": "Thành viên",
-    "description": "Admin cấu hình được mọi thứ; chỉ chủ sở hữu thêm hoặc gỡ admin.",
-    "ownerOnly": "Chỉ chủ sở hữu mới thêm hoặc gỡ được admin.",
-    "listTitle": "Admin",
+    "description": "Admin cấu hình mọi thứ. Owner thêm hoặc xoá admin; owner và admin thêm hoặc xoá thành viên (chỉ được chat trên các trang riêng tư).",
+    "listTitle": "Thành viên",
     "role": "Vai trò",
     "owner": "Chủ sở hữu",
     "admin": "Admin",
     "joined": "Tham gia",
-    "add": "Thêm admin",
-    "addTitle": "Thêm một admin",
+    "add": "Thêm thành viên",
+    "addTitle": "Thêm thành viên",
     "addDescription": "Gửi mật khẩu đầu tiên cho họ qua kênh an toàn.",
     "removeTitle": "Gỡ {{name}}?",
-    "removeDescription": "Họ mất quyền vào trang quản trị ngay lập tức."
+    "removeDescription": "Họ mất quyền vào trang quản trị ngay lập tức.",
+    "adminDescription": "Bạn có thể thêm hoặc xoá thành viên (chỉ được chat trên các trang riêng tư). Chỉ owner quản lý admin.",
+    "member": "Thành viên",
+    "roleHint": "Admin cấu hình workspace. Thành viên chỉ chat được trên các trang chat riêng tư có gán role cho họ."
   },
   "providers": {
     "title": "Nhà cung cấp model",
@@ -197,7 +199,9 @@
     "standalonePrivate": "Riêng tư (tài khoản Beso trong workspace)",
     "standaloneVisitorRole": "Vai trò cho khách công khai",
     "standaloneVisitorRoleHint": "Vai trò ứng dụng gán cho khách khi trang ở chế độ công khai.",
-    "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang."
+    "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang.",
+    "standaloneMemberRole": "Role cho thành viên",
+    "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này."
   },
   "roles": {
     "title": "Vai trò",
@@ -548,5 +552,11 @@
         "external_failed": "Không kết nối được dịch vụ ngoài."
       }
     }
+  },
+  "myChats": {
+    "title": "Trang chat của bạn",
+    "description": "Các trang chat workspace đã mở cho bạn.",
+    "listTitle": "Trang chat",
+    "empty": "Chưa có trang chat nào mở cho bạn. Hãy hỏi admin của workspace."
   }
 }

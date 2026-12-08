@@ -3,15 +3,21 @@
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
-import { Field, FieldControl, FormDialog, formText } from "@/shared/ui";
+import { Field, FieldControl, FormDialog, formText, SelectField } from "@/shared/ui";
 
-import { useAddAdmin } from "./members-queries";
+import { useAddMember } from "./members-queries";
 
-/** Owner-only: creates an admin account with a first password. */
-export function AddAdminDialog() {
+type AddableRole = "admin" | "member";
+
+/** Creates an account with a first password. The owner adds admins or members; admins add members. */
+export function AddMemberDialog({ canAddAdmins }: { canAddAdmins: boolean }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const addAdmin = useAddAdmin();
+  const addMember = useAddMember();
+  const roles: { value: AddableRole; label: string }[] = [
+    ...(canAddAdmins ? [{ value: "admin" as const, label: t("members.admin") }] : []),
+    { value: "member", label: t("members.member") },
+  ];
 
   return (
     <FormDialog
@@ -19,16 +25,17 @@ export function AddAdminDialog() {
       title={t("members.addTitle")}
       description={t("members.addDescription")}
       cancelLabel={t("common.cancel")}
-      error={addAdmin.isError ? errorText(addAdmin.error) : null}
-      pending={addAdmin.isPending}
-      onOpen={addAdmin.reset}
+      error={addMember.isError ? errorText(addMember.error) : null}
+      pending={addMember.isPending}
+      onOpen={addMember.reset}
       onSubmit={(form, close) =>
-        addAdmin.mutate(
+        addMember.mutate(
           {
             body: {
               name: formText(form, "name"),
               email: formText(form, "email"),
               password: formText(form, "password"),
+              role: formText(form, "role") === "admin" ? "admin" : "member",
             },
           },
           { onSuccess: close },
@@ -41,6 +48,14 @@ export function AddAdminDialog() {
       <Field label={t("fields.email")}>
         <FieldControl name="email" type="email" required />
       </Field>
+      <SelectField
+        name="role"
+        label={t("members.role")}
+        description={t("members.roleHint")}
+        defaultValue={canAddAdmins ? "admin" : "member"}
+        options={roles}
+        required
+      />
       <Field label={t("fields.password")} description={t("fields.passwordHint")}>
         <FieldControl
           name="password"

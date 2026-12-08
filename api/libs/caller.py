@@ -33,6 +33,11 @@ class AdminCaller:
     def is_owner(self) -> bool:
         return self.role is WorkspaceRole.OWNER
 
+    @property
+    def administers(self) -> bool:
+        """Owners and admins administer the workspace; members only chat."""
+        return self.role in (WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
+
 
 @dataclass(frozen=True, slots=True)
 class EndUserCaller:

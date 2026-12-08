@@ -3,28 +3,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
-  addAdminMutation,
+  addMemberMutation,
   listMembersOptions,
   listMembersQueryKey,
-  removeAdminMutation,
+  removeMemberMutation,
 } from "@/shared/api";
 
 export function useMembers() {
   return useQuery(listMembersOptions());
 }
 
-export function useAddAdmin() {
+export function useAddMember() {
   const queryClient = useQueryClient();
   return useMutation({
-    ...addAdminMutation(),
+    ...addMemberMutation(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: listMembersQueryKey() }),
   });
 }
 
-export function useRemoveAdmin() {
+export function useRemoveMember() {
   const queryClient = useQueryClient();
   return useMutation({
-    ...removeAdminMutation(),
+    ...removeMemberMutation(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: listMembersQueryKey() }),
   });
 }

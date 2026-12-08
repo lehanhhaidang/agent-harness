@@ -148,6 +148,15 @@ export const zChatMessageRequest = z.object({
 });
 
 /**
+ * ChatPageResponse
+ */
+export const zChatPageResponse = z.object({
+    app_name: z.string(),
+    code: z.string(),
+    deployment_name: z.string()
+});
+
+/**
  * ChatRequest
  */
 export const zChatRequest = z.object({
@@ -535,12 +544,13 @@ export const zAppSettingsBody = z.object({
 });
 
 /**
- * NewAdminRequest
+ * NewMemberRequest
  */
-export const zNewAdminRequest = z.object({
+export const zNewMemberRequest = z.object({
     email: z.email(),
     name: z.string().min(1).max(255),
-    password: z.string().min(8).max(128)
+    password: z.string().min(8).max(128),
+    role: z.enum(['admin', 'member']).optional().default('admin')
 });
 
 /**
@@ -1085,6 +1095,7 @@ export const zStandaloneDeploymentBody = z.object({
     anonymous_role_id: z.uuid().nullish(),
     enabled: z.boolean(),
     history_enabled: z.boolean().optional().default(true),
+    member_role_id: z.uuid().nullish(),
     owner_role_id: z.uuid().nullish()
 });
 
@@ -1912,27 +1923,34 @@ export const zSignOutResponse = z.void();
 export const zGetMeResponse = zMeResponse;
 
 /**
+ * Response List My Chat Pages
+ *
+ * Successful Response
+ */
+export const zListMyChatPagesResponse = z.array(zChatPageResponse);
+
+/**
  * Response List Members
  *
  * Successful Response
  */
 export const zListMembersResponse = z.array(zMemberResponse);
 
-export const zAddAdminBody = zNewAdminRequest;
+export const zAddMemberBody = zNewMemberRequest;
 
 /**
  * Successful Response
  */
-export const zAddAdminResponse = zMemberResponse;
+export const zAddMemberResponse = zMemberResponse;
 
-export const zRemoveAdminPath = z.object({
+export const zRemoveMemberPath = z.object({
     account_id: z.uuid()
 });
 
 /**
  * Successful Response
  */
-export const zRemoveAdminResponse = z.void();
+export const zRemoveMemberResponse = z.void();
 
 /**
  * Response List Providers

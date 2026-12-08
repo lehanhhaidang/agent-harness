@@ -101,18 +101,20 @@
   },
   "members": {
     "title": "Members",
-    "description": "Admins can configure everything; only the owner adds or removes admins.",
-    "ownerOnly": "Only the owner can add or remove admins.",
-    "listTitle": "Admins",
+    "description": "Admins configure everything. The owner adds or removes admins; the owner and admins add or remove members, who can only chat on private pages.",
+    "listTitle": "Members",
     "role": "Role",
     "owner": "Owner",
     "admin": "Admin",
     "joined": "Joined",
-    "add": "Add admin",
-    "addTitle": "Add an admin",
+    "add": "Add member",
+    "addTitle": "Add a member",
     "addDescription": "Share the first password with them through a safe channel.",
     "removeTitle": "Remove {{name}}?",
-    "removeDescription": "They lose access to the console right away."
+    "removeDescription": "They lose access to the console right away.",
+    "adminDescription": "You can add or remove members, who can only chat on private pages. Only the owner manages admins.",
+    "member": "Member",
+    "roleHint": "Admins configure the workspace. Members can only chat on private standalone pages that give them a role."
   },
   "providers": {
     "title": "Model providers",
@@ -197,7 +199,9 @@
     "standalonePrivate": "Private (Beso workspace accounts)",
     "standaloneVisitorRole": "Role for public visitors",
     "standaloneVisitorRoleHint": "App role assigned to visitors when the page is public.",
-    "standaloneRoleRequiredHint": "Choose the required app role above to finish turning this page on."
+    "standaloneRoleRequiredHint": "Choose the required app role above to finish turning this page on.",
+    "standaloneMemberRole": "Role for members",
+    "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page."
   },
   "roles": {
     "title": "Roles",
@@ -548,5 +552,11 @@
         "external_failed": "The external service could not be reached."
       }
     }
+  },
+  "myChats": {
+    "title": "Your chats",
+    "description": "Chat pages your workspace has opened to you.",
+    "listTitle": "Chat pages",
+    "empty": "No chat page is open to you yet. Ask an admin of your workspace."
   }
 }
