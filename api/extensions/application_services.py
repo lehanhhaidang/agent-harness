@@ -27,6 +27,7 @@ from adapters.locks.redis_document_lock import RedisDocumentLock
 from adapters.provider_credentials import ProviderEmbeddingCredentials, ProviderServiceCredentials
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
+from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
 from adapters.readers.catalog import OptionalReaders, build_reader_registry
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
@@ -53,6 +54,7 @@ from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.providers.credential_repository import SqlCredentialStore
+from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
@@ -61,6 +63,7 @@ from services.accounts.setup import SetupService
 from services.apps.service import AppService, PromptService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
+from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
 from services.external_knowledge.service import ExternalKnowledgeService
@@ -70,6 +73,7 @@ from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.preview import ChunkPreviewService
 from services.knowledge.service import KnowledgeService
 from services.providers.service import ProviderService
+from services.rate_limits.service import RateLimitService
 from services.retrieval.service import RetrievalService
 from services.system.health import HealthService
 from services.widget.admission import WidgetAdmissionService
@@ -93,6 +97,8 @@ class ChatTransportSettings:
 
     ping_seconds: int
     idle_timeout_seconds: int
+    trusted_proxy_hops: int
+    """Proxies in front of the API whose `X-Forwarded-For` entries name the client."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +194,18 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         embedder=embeddings,
         external=external_knowledge,
     )
+    rate_limit_ceilings = RateLimitCeilings(
+        messages_per_end_user_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_END_USER_PER_MINUTE,
+        messages_per_deployment_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_DEPLOYMENT_PER_MINUTE,
+        max_active_runs=settings.RATE_LIMIT_CEILING_MAX_ACTIVE_RUNS,
+        session_starts_per_ip_per_minute=settings.RATE_LIMIT_CEILING_SESSION_STARTS_PER_IP_PER_MINUTE,
+    )
+    rate_limits = RateLimitService(
+        source=SqlRateLimitSource(session_factory),
+        limiter=RedisSlidingWindowLimiter(redis),
+        ceilings=rate_limit_ceilings,
+        clock=utcnow,
+    )
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
     return ApplicationServices(
@@ -221,6 +239,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             clock=utcnow,
             max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
             widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
+            rate_limit_ceilings=rate_limit_ceilings,
         ),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
@@ -229,12 +248,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             host_tokens=host_tokens,
             widget_tokens=widget_tokens,
             token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
+            gate=rate_limits,
         ),
         chat=ChatService(
             conversations=chat_store,
             events=run_events,
             stop_flags=stop_flags,
             queue=CeleryRunQueue(settings.REDIS_URL),
+            gate=rate_limits,
         ),
         chat_runs=ChatRunService(
             runs=chat_store,
@@ -249,6 +270,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         chat_transport=ChatTransportSettings(
             ping_seconds=settings.CHAT_SSE_PING_SECONDS,
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
+            trusted_proxy_hops=settings.TRUSTED_PROXY_HOPS,
         ),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,

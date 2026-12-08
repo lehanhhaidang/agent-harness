@@ -15,12 +15,14 @@ from libs.clock import utcnow
 from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey, EndUser, Workspace
 from services.apps.contracts import AppNotFoundError
 from services.deployments.contracts import (
+    RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
     AppRoleSummary,
     ConsoleDeploymentInput,
     DeploymentNotFoundError,
     DeploymentRecord,
     PrivateStandaloneTarget,
+    RateLimitValues,
     RoleMappingEntry,
     RoleMappingInput,
     SigningKeyConflictError,
@@ -108,6 +110,20 @@ class SqlDeploymentStore:
             keys = self._load_keys(session, workspace_id, [dep.id]).get(dep.id, ())
             mappings = self._load_mappings(session, workspace_id, [dep.id]).get(dep.id, ())
             return _deployment_record(dep, keys, mappings)
+
+    def get_rate_limits(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> RateLimitValues:
+        with self._sessions() as session:
+            return rate_limit_values(self._load_deployment(session, workspace_id, deployment_id).rate_limits)
+
+    def set_rate_limits(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, values: RateLimitValues
+    ) -> RateLimitValues:
+        with self._sessions.begin() as session:
+            dep = self._load_deployment(session, workspace_id, deployment_id, for_update=True)
+            dep.rate_limits = {
+                name: value for name in RATE_LIMIT_FIELDS if (value := getattr(values, name)) is not None
+            }
+            return rate_limit_values(dep.rate_limits)
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
         statement = (
@@ -635,3 +651,7 @@ class SqlDeploymentStore:
                 RoleMappingEntry(external_role=ext_role, role_id=RoleId(role_id), role_name=role_name)
             )
         return grouped
+
+
+def rate_limit_values(saved: dict[str, int]) -> RateLimitValues:
+    return RateLimitValues(**{name: int(saved[name]) for name in RATE_LIMIT_FIELDS if name in saved})

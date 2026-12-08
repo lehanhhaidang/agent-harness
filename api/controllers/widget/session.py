@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from controllers.widget.client_ip import ClientIpDep
 from enums.deployments import StandaloneAccessMode
 from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller, EndUserCaller
@@ -107,15 +108,17 @@ WidgetCallerDep = Annotated[ChatCaller, Depends(admit_widget_caller)]
 
 
 @router.post("/session", response_model=SessionResponse)
-def start_host_session(body: HostSessionRequest, services: ServicesDep) -> SessionResponse:
+def start_host_session(body: HostSessionRequest, services: ServicesDep, ip: ClientIpDep) -> SessionResponse:
     """For visitors signed in on the host site: the host backend signed `host_token` (ES256)."""
-    return _session(services.widget.admit_host_user(body.app_code, body.host_token))
+    return _session(services.widget.admit_host_user(body.app_code, body.host_token, client_ip=ip))
 
 
 @router.post("/session/anonymous", response_model=SessionResponse)
-def start_anonymous_session(body: AnonymousSessionRequest, services: ServicesDep) -> SessionResponse:
+def start_anonymous_session(body: AnonymousSessionRequest, services: ServicesDep, ip: ClientIpDep) -> SessionResponse:
     """For anonymous visitors, when the app allows it."""
-    return _session(services.widget.admit_anonymous(body.app_code, body.site_key, body.session_id, body.origin))
+    return _session(
+        services.widget.admit_anonymous(body.app_code, body.site_key, body.session_id, body.origin, client_ip=ip)
+    )
 
 
 @router.get("/apps/{app_code}", response_model=EmbedSettingsResponse)
@@ -153,9 +156,10 @@ def start_public_standalone_session(
     code: Annotated[str, Path(min_length=1, max_length=64)],
     body: StandaloneSessionRequest,
     services: ServicesDep,
+    ip: ClientIpDep,
 ) -> SessionResponse:
     """Issue a visitor session for a `public` standalone deployment."""
-    return _session(services.widget.admit_standalone_public(code, body.session_id))
+    return _session(services.widget.admit_standalone_public(code, body.session_id, client_ip=ip))
 
 
 @router.get("/me", response_model=CallerResponse)

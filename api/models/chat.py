@@ -47,6 +47,9 @@ class Message(IdMixin, TimestampMixin, TypeBase):
     """
 
     __tablename__ = "messages"
+    __table_args__ = (
+        Index("ix_messages_deployment_status_created", "workspace_id", "deployment_id", "status", "created_at"),
+    )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"), index=True)

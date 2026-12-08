@@ -97,6 +97,8 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
     roles_claim: Mapped[str] = mapped_column(String(NAME_LENGTH), default="roles")
     role_match_mode: Mapped[RoleMatchMode] = mapped_column(EnumText(RoleMatchMode), default=RoleMatchMode.DIRECT)
     history_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    rate_limits: Mapped[dict[str, int]] = mapped_column(JSONColumn, default_factory=dict)
+    """Saved per-deployment rate limits by name; a missing name means the suggested default."""
 
 
 class DeploymentSigningKey(IdMixin, TimestampMixin, TypeBase):

@@ -29,6 +29,7 @@ from services.chat.contracts import (
     HistoryDisabledError,
     InvalidQuestionError,
     KnowledgeRetriever,
+    MessageGate,
     MessageSource,
     ModelCredentials,
     ModelRequest,
@@ -93,17 +94,22 @@ class ChatService:
     events: RunEventStream
     stop_flags: StopFlags
     queue: RunQueue
+    gate: MessageGate
 
     def start(self, caller: ChatCaller, conversation_id: ConversationId | None, question: str) -> StartedRun:
-        """Create the run and queue it. Raises `InvalidQuestionError` or `ConversationNotFoundError`."""
+        """Create the run and queue it.
+
+        Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, or `TooManyActiveRunsError`.
+        """
         text = question.strip()
         if not text or len(text) > MAX_QUESTION_LENGTH:
             raise InvalidQuestionError
         owner = owner_of(caller)
+        if conversation_id is not None and not self.conversations.conversation_exists(owner, conversation_id):
+            raise ConversationNotFoundError
+        self.gate.check_message(owner)
         if conversation_id is None:
             conversation_id = self.conversations.start_conversation(owner, caller.role, title=conversation_title(text))
-        elif not self.conversations.conversation_exists(owner, conversation_id):
-            raise ConversationNotFoundError
         run = NewRun(role=caller.role, role_ids=caller.role_ids, query=text, variables=prompt_variables(caller))
         run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)

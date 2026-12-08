@@ -3,6 +3,7 @@
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
+from libs.rate_limits import RateLimitedError, TooManyActiveRunsError
 from services.chat.contracts import (
     ChatError,
     ConversationNotFoundError,
@@ -43,6 +44,19 @@ async def _handle_widget_error(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse(status_code=status_code, content={"code": code, "message": error.message})
 
 
+async def _handle_rate_limit(_: Request, error: Exception) -> JSONResponse:
+    if not isinstance(error, RateLimitedError | TooManyActiveRunsError):
+        raise error
+    code = "rate_limited" if isinstance(error, RateLimitedError) else "too_many_active_runs"
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={"code": code, "message": error.message, "retry_after": error.retry_after_seconds},
+        headers={"Retry-After": str(error.retry_after_seconds)},
+    )
+
+
 def register_widget_error_handlers(app: FastAPI) -> None:
     for error_type in (WidgetError, ChatError):
         app.add_exception_handler(error_type, _handle_widget_error)
+    for error_type in (RateLimitedError, TooManyActiveRunsError):
+        app.add_exception_handler(error_type, _handle_rate_limit)

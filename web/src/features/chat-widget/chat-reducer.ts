@@ -18,18 +18,29 @@ export type ChatMessage = {
   sources?: RetrievedSource[];
 };
 
+/** The API refused a question before answering it (HTTP 429); the question goes back to the composer. */
+export type ChatRefusal = {
+  id: string;
+  /** `rate_limited` or `too_many_active_runs`. */
+  code: string;
+  retryAfterSeconds: number;
+  query: string;
+};
+
 export type ChatState = {
   conversationId: string | null;
   messages: ChatMessage[];
   /** The run being answered, once its `run_started` event arrived. */
   runId: string | null;
   busy: boolean;
+  refusal: ChatRefusal | null;
 };
 
 export type ChatAction =
   | { type: "asked"; id: string; query: string }
   | { type: "event"; event: StreamedEvent }
   | { type: "failed"; code: string }
+  | { type: "refused"; code: string; retryAfterSeconds: number }
   | { type: "recovered"; run: RunStateResponse }
   | { type: "loaded"; conversationId: string; messages: StoredMessageResponse[] }
   | { type: "reset" };
@@ -39,7 +50,26 @@ export const initialChatState: ChatState = {
   messages: [],
   runId: null,
   busy: false,
+  refusal: null,
 };
+
+/** Drops the question and its empty answer, and keeps the question for the composer. */
+function applyRefused(state: ChatState, code: string, retryAfterSeconds: number): ChatState {
+  const question = state.messages.at(-2);
+  const kept = question?.role === "user" ? state.messages.slice(0, -2) : state.messages;
+  return {
+    ...state,
+    messages: kept,
+    runId: null,
+    busy: false,
+    refusal: {
+      id: question?.id ?? `${Date.now()}`,
+      code,
+      retryAfterSeconds,
+      query: question?.role === "user" ? question.text : "",
+    },
+  };
+}
 
 /** Replaces the last message, which is the answer being streamed. */
 function updateAnswer(state: ChatState, change: Partial<ChatMessage>): ChatMessage[] {
@@ -107,6 +137,7 @@ function applyLoaded(conversationId: string, stored: StoredMessageResponse[]): C
     messages,
     runId: inFlight ? newest.run_id : null,
     busy: Boolean(inFlight),
+    refusal: null,
   };
 }
 
@@ -143,6 +174,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         ...state,
         busy: true,
         runId: null,
+        refusal: null,
         messages: [
           ...state.messages,
           { id: `${action.id}-q`, role: "user", text: action.query, status: "done" },
@@ -153,6 +185,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return applyEvent(state, action.event);
     case "failed":
       return finish(state, { status: "error", errorCode: action.code });
+    case "refused":
+      return applyRefused(state, action.code, action.retryAfterSeconds);
     case "recovered":
       return applyRecovered(state, action.run);
     case "loaded":

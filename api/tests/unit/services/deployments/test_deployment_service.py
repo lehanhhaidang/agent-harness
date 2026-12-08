@@ -25,8 +25,12 @@ from services.deployments.contracts import (
     ConsoleRoleNotMappedError,
     DeploymentRecord,
     InvalidDeploymentKindError,
+    InvalidRateLimitsError,
     InvalidRoleMappingError,
+    LimitAboveCeilingError,
     PrivateStandaloneTarget,
+    RateLimitCeilings,
+    RateLimitValues,
     RoleMappingEntry,
     RoleMappingInput,
     SigningKeyId,
@@ -50,6 +54,7 @@ class FakeDeploymentStore:
     def __init__(self, deployment: DeploymentRecord, roles: Sequence[AppRoleSummary]) -> None:
         self.deployment = deployment
         self.roles = list(roles)
+        self.rate_limits = RateLimitValues()
 
     def list_by_app(self, workspace_id: WorkspaceId, app_id: AppId) -> list[DeploymentRecord]:
         return [self.deployment]
@@ -59,6 +64,15 @@ class FakeDeploymentStore:
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
         return self.roles
+
+    def get_rate_limits(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> RateLimitValues:
+        return self.rate_limits
+
+    def set_rate_limits(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, values: RateLimitValues
+    ) -> RateLimitValues:
+        self.rate_limits = values
+        return values
 
     def add_signing_key(
         self,
@@ -218,6 +232,7 @@ def _build_fixture(
         clock=lambda: NOW,
         max_signing_keys=5,
         widget_token_ttl=3600,
+        rate_limit_ceilings=RateLimitCeilings(),
     )
     return service, priv, validated.kid, vip_role, draft_role
 
@@ -372,3 +387,53 @@ def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace
     assert service.issue_standalone_session(owner_caller, "priv-page").caller.role == "vip"
     with pytest.raises(StandaloneRoleNotMappedError):
         service.issue_standalone_session(admin_caller, "priv-page")
+
+
+def _admin() -> AdminCaller:
+    return AdminCaller(workspace_id=WorkspaceId(uuid4()), account_id=AccountId(uuid4()), role=WorkspaceRole.OWNER)
+
+
+def test_rate_limits_report_saved_values_ceilings_and_effective_limits() -> None:
+    service, *_ = _build_fixture()
+    service = replace(service, rate_limit_ceilings=RateLimitCeilings(messages_per_end_user_per_minute=60))
+    deployment_id = DeploymentId(uuid4())
+
+    unsaved = service.get_rate_limits(_admin(), deployment_id)
+    assert (unsaved.effective.messages_per_end_user_per_minute, unsaved.effective.max_active_runs) == (20, 20)
+
+    report = service.set_rate_limits(
+        _admin(),
+        deployment_id,
+        RateLimitValues(
+            messages_per_end_user_per_minute=10,
+            messages_per_deployment_per_minute=0,
+            max_active_runs=None,
+            session_starts_per_ip_per_minute=50,
+        ),
+    )
+    assert report.values.messages_per_end_user_per_minute == 10
+    assert report.ceilings.messages_per_end_user_per_minute == 60
+    assert (
+        report.effective.messages_per_end_user_per_minute,
+        report.effective.messages_per_deployment_per_minute,
+        report.effective.max_active_runs,
+        report.effective.session_starts_per_ip_per_minute,
+    ) == (10, 0, 20, 50)
+
+
+@pytest.mark.parametrize(
+    ("values", "error"),
+    [
+        (RateLimitValues(messages_per_end_user_per_minute=100), LimitAboveCeilingError),
+        (RateLimitValues(max_active_runs=-1), InvalidRateLimitsError),
+        (RateLimitValues(session_starts_per_ip_per_minute=100_001), InvalidRateLimitsError),
+    ],
+)
+def test_rate_limits_outside_bounds_are_refused(values: RateLimitValues, error: type[Exception]) -> None:
+    service, *_ = _build_fixture()
+    service = replace(service, rate_limit_ceilings=RateLimitCeilings(messages_per_end_user_per_minute=60))
+
+    with pytest.raises(error):
+        service.set_rate_limits(_admin(), DeploymentId(uuid4()), values)
+
+    assert service.get_rate_limits(_admin(), DeploymentId(uuid4())).values == RateLimitValues()

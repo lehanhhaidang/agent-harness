@@ -109,7 +109,13 @@ export function ChatPanel({ auth, scopeKey, historyEnabled = true, onClose }: Pa
         </aside>
       ) : null}
       <MessageList messages={state.messages} />
-      <ChatComposer busy={state.busy} canStop={state.runId !== null} onAsk={ask} onStop={stop} />
+      <ChatComposer
+        busy={state.busy}
+        canStop={state.runId !== null}
+        onAsk={ask}
+        onStop={stop}
+        refusal={state.refusal}
+      />
     </div>
   );
 }

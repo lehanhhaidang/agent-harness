@@ -16,6 +16,8 @@ from services.deployments.contracts import (
     ConsoleDeploymentInput,
     DeploymentRecord,
     MatchedRoleInfo,
+    RateLimitReport,
+    RateLimitValues,
     RoleMappingEntry,
     RoleMappingInput,
     SigningKeyId,
@@ -379,3 +381,48 @@ def verify_deployment_token(
 ) -> VerifyTokenResponse:
     """Dry-run validate a host JWT in memory without creating end users or issuing sessions."""
     return _report(services.deployments.verify_token(caller, DeploymentId(deployment_id), body.token))
+
+
+class RateLimitFields(BaseModel):
+    messages_per_end_user_per_minute: int | None = None
+    messages_per_deployment_per_minute: int | None = None
+    max_active_runs: int | None = None
+    session_starts_per_ip_per_minute: int | None = None
+
+
+class RateLimitNumbers(BaseModel):
+    messages_per_end_user_per_minute: int
+    messages_per_deployment_per_minute: int
+    max_active_runs: int
+    session_starts_per_ip_per_minute: int
+
+
+class RateLimitsResponse(BaseModel):
+    values: RateLimitFields = Field(description="As saved; null means the suggested default, 0 no own limit.")
+    ceilings: RateLimitNumbers = Field(description="Operator ceilings; 0 means no ceiling.")
+    effective: RateLimitNumbers = Field(description="The limits in force; 0 means unlimited.")
+
+
+def _rate_limits(report: RateLimitReport) -> RateLimitsResponse:
+    return RateLimitsResponse(
+        values=RateLimitFields.model_validate(report.values, from_attributes=True),
+        ceilings=RateLimitNumbers.model_validate(report.ceilings, from_attributes=True),
+        effective=RateLimitNumbers.model_validate(report.effective, from_attributes=True),
+    )
+
+
+@router.get("/deployments/{deployment_id}/rate-limits", response_model=RateLimitsResponse)
+def get_rate_limits(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> RateLimitsResponse:
+    """The deployment's saved rate limits, the operator ceilings, and the limits in force."""
+    return _rate_limits(services.deployments.get_rate_limits(caller, DeploymentId(deployment_id)))
+
+
+@router.put("/deployments/{deployment_id}/rate-limits", response_model=RateLimitsResponse)
+def set_rate_limits(
+    deployment_id: UUID, body: RateLimitFields, caller: AdminDep, services: ServicesDep
+) -> RateLimitsResponse:
+    """Replace the deployment's rate limits; each must be within the operator ceiling."""
+    report = services.deployments.set_rate_limits(
+        caller, DeploymentId(deployment_id), RateLimitValues(**body.model_dump())
+    )
+    return _rate_limits(report)

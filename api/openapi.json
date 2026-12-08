@@ -2259,6 +2259,107 @@
         "title": "ProviderResponse",
         "type": "object"
       },
+      "RateLimitFields": {
+        "properties": {
+          "max_active_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Active Runs"
+          },
+          "messages_per_deployment_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages Per Deployment Per Minute"
+          },
+          "messages_per_end_user_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages Per End User Per Minute"
+          },
+          "session_starts_per_ip_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Starts Per Ip Per Minute"
+          }
+        },
+        "title": "RateLimitFields",
+        "type": "object"
+      },
+      "RateLimitNumbers": {
+        "properties": {
+          "max_active_runs": {
+            "title": "Max Active Runs",
+            "type": "integer"
+          },
+          "messages_per_deployment_per_minute": {
+            "title": "Messages Per Deployment Per Minute",
+            "type": "integer"
+          },
+          "messages_per_end_user_per_minute": {
+            "title": "Messages Per End User Per Minute",
+            "type": "integer"
+          },
+          "session_starts_per_ip_per_minute": {
+            "title": "Session Starts Per Ip Per Minute",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages_per_end_user_per_minute",
+          "messages_per_deployment_per_minute",
+          "max_active_runs",
+          "session_starts_per_ip_per_minute"
+        ],
+        "title": "RateLimitNumbers",
+        "type": "object"
+      },
+      "RateLimitsResponse": {
+        "properties": {
+          "ceilings": {
+            "$ref": "#/components/schemas/RateLimitNumbers",
+            "description": "Operator ceilings; 0 means no ceiling."
+          },
+          "effective": {
+            "$ref": "#/components/schemas/RateLimitNumbers",
+            "description": "The limits in force; 0 means unlimited."
+          },
+          "values": {
+            "$ref": "#/components/schemas/RateLimitFields",
+            "description": "As saved; null means the suggested default, 0 no own limit."
+          }
+        },
+        "required": [
+          "values",
+          "ceilings",
+          "effective"
+        ],
+        "title": "RateLimitsResponse",
+        "type": "object"
+      },
       "ReaderKind": {
         "description": "Which reader extracts text: built in, or an optional container the operator runs.",
         "enum": [
@@ -4756,6 +4857,102 @@
           }
         },
         "summary": "Start Private Standalone Session",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/rate-limits": {
+      "get": {
+        "description": "The deployment's saved rate limits, the operator ceilings, and the limits in force.",
+        "operationId": "get_rate_limits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Rate Limits",
+        "tags": [
+          "deployments"
+        ]
+      },
+      "put": {
+        "description": "Replace the deployment's rate limits; each must be within the operator ceiling.",
+        "operationId": "set_rate_limits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateLimitFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Rate Limits",
         "tags": [
           "deployments"
         ]

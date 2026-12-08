@@ -134,6 +134,12 @@ class HostAuthNotConfiguredError(WidgetError):
 # ---------- ports ----------
 
 
+class SessionStartGate(Protocol):
+    def check_session_start(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, client_ip: str) -> None:
+        """Admit one more public session start from `client_ip`, or raise `RateLimitedError`."""
+        ...
+
+
 class PublicAppDirectory(Protocol):
     def find_by_code(self, app_code: str) -> PublicApp | None:
         """Return the enabled `widget` deployment with `code == app_code`, or None."""

@@ -16,6 +16,7 @@ from services.widget.contracts import (
     OriginNotAllowedError,
     PublicApp,
     PublicAppDirectory,
+    SessionStartGate,
     StandaloneSettings,
     UnknownAppError,
     WidgetSession,
@@ -43,10 +44,13 @@ class WidgetAdmissionService:
     host_tokens: HostTokenVerifier
     widget_tokens: WidgetTokenCodec
     token_ttl: int
+    gate: SessionStartGate
 
-    def admit_host_user(self, app_code: str, host_token: str) -> WidgetSession:
-        """Raises `UnknownAppError`, `HostAuthNotConfiguredError`, `InvalidHostTokenError`, or `NoAllowedRoleError`."""
+    def admit_host_user(self, app_code: str, host_token: str, *, client_ip: str) -> WidgetSession:
+        """Raises `UnknownAppError`, `RateLimitedError`, `HostAuthNotConfiguredError`, `InvalidHostTokenError`,
+        or `NoAllowedRoleError`."""
         app = self._app(app_code)
+        self.gate.check_session_start(app.workspace_id, app.deployment_id, client_ip)
         if not app.has_host_auth:
             raise HostAuthNotConfiguredError
         claims = self.host_tokens.verify(host_token, app)
@@ -89,11 +93,12 @@ class WidgetAdmissionService:
             history_enabled=found.history_enabled,
         )
 
-    def admit_standalone_public(self, code: str, session_id: str) -> WidgetSession:
+    def admit_standalone_public(self, code: str, session_id: str, *, client_ip: str) -> WidgetSession:
         """Admit a visitor to a `public` standalone page. Raises `UnknownAppError` or `AnonymousAccessDeniedError`."""
         found = self.directory.find_standalone_by_code(code)
         if found is None:
             raise UnknownAppError
+        self.gate.check_session_start(found.workspace_id, found.deployment_id, client_ip)
         valid_session = MIN_SESSION_ID_LENGTH <= len(session_id) <= MAX_SESSION_ID_LENGTH
         if (
             found.access_mode is not StandaloneAccessMode.PUBLIC
@@ -113,7 +118,9 @@ class WidgetAdmissionService:
         )
         return self._session(caller)
 
-    def admit_anonymous(self, app_code: str, site_key: str, session_id: str, origin: str) -> WidgetSession:
+    def admit_anonymous(
+        self, app_code: str, site_key: str, session_id: str, origin: str, *, client_ip: str
+    ) -> WidgetSession:
         """Admit an anonymous visitor. Raises `OriginNotAllowedError` or `AnonymousAccessDeniedError`.
 
         `session_id` is a random id the widget keeps in the visitor's browser. `origin` is the host
@@ -121,6 +128,7 @@ class WidgetAdmissionService:
         policy it keeps the public site key from working on other sites' embeds.
         """
         app = self._app(app_code)
+        self.gate.check_session_start(app.workspace_id, app.deployment_id, client_ip)
         if origin not in app.allowed_origins:
             raise OriginNotAllowedError
         key_ok = bool(app.site_key) and hmac.compare_digest(site_key.encode(), app.site_key.encode())
