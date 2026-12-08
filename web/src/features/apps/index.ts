@@ -1,7 +1,6 @@
 export { useActiveConsoleDeployment, useApps } from "./app-queries";
 export { ReadinessBadge } from "./app-readiness";
 export {
-  AppDeploymentsPage,
   AppKnowledgePage,
   AppModelPage,
   AppOverviewPage,
