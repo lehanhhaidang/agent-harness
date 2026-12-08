@@ -1,0 +1,65 @@
+{
+  "name": "Telegram to Beso Harness",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "id": "6f0c1c52-6c1e-4a8e-9c0f-7c4a3e2b1a01",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "webhookId": "beso-telegram-example"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://your-beso-address/v1/chat/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": {{ JSON.stringify($json.message.text) }},\n  \"external_user_id\": \"tg-{{ $json.message.chat.id }}\",\n  \"conversation_id\": \"latest\",\n  \"response_mode\": \"blocking\"\n}",
+        "options": {
+          "timeout": 150000
+        }
+      },
+      "id": "6f0c1c52-6c1e-4a8e-9c0f-7c4a3e2b1a02",
+      "name": "Ask Beso Harness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.answer }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6f0c1c52-6c1e-4a8e-9c0f-7c4a3e2b1a03",
+      "name": "Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [520, 0]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{ "node": "Ask Beso Harness", "type": "main", "index": 0 }]]
+    },
+    "Ask Beso Harness": {
+      "main": [[{ "node": "Reply", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
