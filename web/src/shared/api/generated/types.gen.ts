@@ -427,6 +427,24 @@ export type ChatRequest = {
 };
 
 /**
+ * CheckSubjectResponse
+ */
+export type CheckSubjectResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'app' | 'role' | 'knowledge_base' | 'deployment';
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ChunkPreviewBody
  */
 export type ChunkPreviewBody = {
@@ -702,6 +720,67 @@ export type DailyUsageResponse = {
  * DeploymentKind
  */
 export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api';
+
+/**
+ * DeploymentPatchBody
+ *
+ * Only the sent fields change. Fields that do not belong to the deployment's kind are refused.
+ */
+export type DeploymentPatchBody = {
+    access_mode?: StandaloneAccessMode | null;
+    /**
+     * Admin Role Id
+     */
+    admin_role_id?: string | null;
+    /**
+     * Allowed Origins
+     */
+    allowed_origins?: Array<string> | null;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled?: boolean | null;
+    /**
+     * Anonymous Role Id
+     */
+    anonymous_role_id?: string | null;
+    /**
+     * Enabled
+     */
+    enabled?: boolean | null;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean | null;
+    /**
+     * Jwks Url
+     */
+    jwks_url?: string | null;
+    /**
+     * Jwt Audience
+     */
+    jwt_audience?: string | null;
+    /**
+     * Jwt Issuer
+     */
+    jwt_issuer?: string | null;
+    /**
+     * Member Role Id
+     */
+    member_role_id?: string | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Owner Role Id
+     */
+    owner_role_id?: string | null;
+    /**
+     * Roles Claim
+     */
+    roles_claim?: string | null;
+};
 
 /**
  * DeploymentResponse
@@ -1350,6 +1429,20 @@ export type ModelChoiceBody = {
 };
 
 /**
+ * NewDeploymentBody
+ */
+export type NewDeploymentBody = {
+    /**
+     * Kind
+     */
+    kind: 'widget' | 'standalone' | 'api';
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * NewMemberRequest
  */
 export type NewMemberRequest = {
@@ -1644,6 +1737,43 @@ export type ReaderStatusResponse = {
      * Reachable
      */
     reachable: boolean;
+};
+
+/**
+ * ReadinessCheckResponse
+ */
+export type ReadinessCheckResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Fix
+     *
+     * Admin UI route where the admin fixes it.
+     */
+    fix: string;
+    /**
+     * Status
+     */
+    status: 'done' | 'missing' | 'blocked' | 'warning';
+    subject: CheckSubjectResponse;
+};
+
+/**
+ * ReadinessResponse
+ */
+export type ReadinessResponse = {
+    /**
+     * Checks
+     */
+    checks: Array<ReadinessCheckResponse>;
+    /**
+     * Ready
+     *
+     * False when any check is `missing` or `blocked`.
+     */
+    ready: boolean;
 };
 
 /**
@@ -2861,6 +2991,36 @@ export type ListAppDeploymentsResponses = {
 
 export type ListAppDeploymentsResponse = ListAppDeploymentsResponses[keyof ListAppDeploymentsResponses];
 
+export type CreateDeploymentData = {
+    body: NewDeploymentBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/deployments';
+};
+
+export type CreateDeploymentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateDeploymentError = CreateDeploymentErrors[keyof CreateDeploymentErrors];
+
+export type CreateDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    201: DeploymentResponse;
+};
+
+export type CreateDeploymentResponse = CreateDeploymentResponses[keyof CreateDeploymentResponses];
+
 export type UpsertApiDeploymentData = {
     body: ApiDeploymentBody;
     path: {
@@ -3010,6 +3170,36 @@ export type SetAppKnowledgeResponses = {
 };
 
 export type SetAppKnowledgeResponse = SetAppKnowledgeResponses[keyof SetAppKnowledgeResponses];
+
+export type GetAppReadinessData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/readiness';
+};
+
+export type GetAppReadinessErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppReadinessError = GetAppReadinessErrors[keyof GetAppReadinessErrors];
+
+export type GetAppReadinessResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReadinessResponse;
+};
+
+export type GetAppReadinessResponse = GetAppReadinessResponses[keyof GetAppReadinessResponses];
 
 export type ListRolesData = {
     body?: never;
@@ -3201,6 +3391,66 @@ export type StartPrivateStandaloneSessionResponses = {
 };
 
 export type StartPrivateStandaloneSessionResponse = StartPrivateStandaloneSessionResponses[keyof StartPrivateStandaloneSessionResponses];
+
+export type DeleteDeploymentData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}';
+};
+
+export type DeleteDeploymentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteDeploymentError = DeleteDeploymentErrors[keyof DeleteDeploymentErrors];
+
+export type DeleteDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteDeploymentResponse = DeleteDeploymentResponses[keyof DeleteDeploymentResponses];
+
+export type UpdateDeploymentData = {
+    body: DeploymentPatchBody;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}';
+};
+
+export type UpdateDeploymentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateDeploymentError = UpdateDeploymentErrors[keyof UpdateDeploymentErrors];
+
+export type UpdateDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type UpdateDeploymentResponse = UpdateDeploymentResponses[keyof UpdateDeploymentResponses];
 
 export type ListApiKeysData = {
     body?: never;
@@ -3451,6 +3701,36 @@ export type DeleteDeploymentSigningKeyResponses = {
 };
 
 export type DeleteDeploymentSigningKeyResponse = DeleteDeploymentSigningKeyResponses[keyof DeleteDeploymentSigningKeyResponses];
+
+export type RotateDeploymentSiteKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/site-key';
+};
+
+export type RotateDeploymentSiteKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RotateDeploymentSiteKeyError = RotateDeploymentSiteKeyErrors[keyof RotateDeploymentSiteKeyErrors];
+
+export type RotateDeploymentSiteKeyResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type RotateDeploymentSiteKeyResponse = RotateDeploymentSiteKeyResponses[keyof RotateDeploymentSiteKeyResponses];
 
 export type VerifyDeploymentTokenData = {
     body: VerifyTokenBody;

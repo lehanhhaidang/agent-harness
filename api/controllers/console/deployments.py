@@ -1,7 +1,7 @@
 """Deployment authentication keys, role mappings, and dry-run token inspection."""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Path, status
@@ -15,6 +15,7 @@ from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
     ConsoleDeploymentInput,
+    DeploymentPatch,
     DeploymentRecord,
     MatchedRoleInfo,
     RateLimitReport,
@@ -467,3 +468,112 @@ def list_my_chat_pages(caller: AccountDep, services: ServicesDep) -> list[ChatPa
         ChatPageResponse(app_name=page.app_name, deployment_name=page.deployment_name, code=page.code)
         for page in services.deployments.list_chat_pages(caller)
     ]
+
+
+class NewDeploymentBody(BaseModel):
+    kind: Literal["widget", "standalone", "api"]
+    name: str = Field(min_length=1, max_length=128)
+
+
+class DeploymentPatchBody(BaseModel):
+    """Only the sent fields change. Fields that do not belong to the deployment's kind are refused."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    enabled: bool | None = None
+    history_enabled: bool | None = None
+    allowed_origins: list[str] | None = None
+    anonymous_enabled: bool | None = None
+    anonymous_role_id: UUID | None = None
+    jwt_issuer: str | None = Field(default=None, max_length=2048)
+    jwt_audience: str | None = Field(default=None, max_length=2048)
+    jwks_url: str | None = Field(default=None, max_length=2048)
+    roles_claim: str | None = Field(default=None, max_length=255)
+    access_mode: StandaloneAccessMode | None = None
+    owner_role_id: UUID | None = None
+    admin_role_id: UUID | None = None
+    member_role_id: UUID | None = None
+
+
+def _role(value: UUID | None) -> RoleId | None:
+    return RoleId(value) if value else None
+
+
+@router.post("/apps/{app_id}/deployments", response_model=DeploymentResponse, status_code=status.HTTP_201_CREATED)
+def create_deployment(
+    app_id: UUID, body: NewDeploymentBody, caller: AdminDep, services: ServicesDep
+) -> DeploymentResponse:
+    """Add a disabled widget, standalone, or api deployment to the app."""
+    return _deployment(services.deployments.create(caller, AppId(app_id), DeploymentKind(body.kind), body.name))
+
+
+@router.patch("/deployments/{deployment_id}", response_model=DeploymentResponse)
+def update_deployment(
+    deployment_id: UUID, body: DeploymentPatchBody, caller: AdminDep, services: ServicesDep
+) -> DeploymentResponse:
+    """Change the sent settings of a widget, standalone, or api deployment."""
+    patch = DeploymentPatch(
+        fields=frozenset(body.model_fields_set),
+        name=body.name,
+        enabled=body.enabled,
+        history_enabled=body.history_enabled,
+        allowed_origins=tuple(body.allowed_origins) if body.allowed_origins is not None else None,
+        anonymous_enabled=body.anonymous_enabled,
+        anonymous_role_id=_role(body.anonymous_role_id),
+        jwt_issuer=body.jwt_issuer,
+        jwt_audience=body.jwt_audience,
+        jwks_url=body.jwks_url,
+        roles_claim=body.roles_claim,
+        access_mode=body.access_mode,
+        owner_role_id=_role(body.owner_role_id),
+        admin_role_id=_role(body.admin_role_id),
+        member_role_id=_role(body.member_role_id),
+    )
+    return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))
+
+
+@router.post("/deployments/{deployment_id}/site-key", response_model=DeploymentResponse)
+def rotate_deployment_site_key(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> DeploymentResponse:
+    """Replace a widget's public site key."""
+    return _deployment(services.deployments.rotate_site_key(caller, DeploymentId(deployment_id)))
+
+
+@router.delete("/deployments/{deployment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_deployment(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
+    """Delete a deployment with its conversations, keys, and mappings (not the app's first widget)."""
+    services.deployments.delete(caller, DeploymentId(deployment_id))
+
+
+class CheckSubjectResponse(BaseModel):
+    kind: Literal["app", "role", "knowledge_base", "deployment"]
+    id: str
+    name: str
+
+
+class ReadinessCheckResponse(BaseModel):
+    code: str
+    status: Literal["done", "missing", "blocked", "warning"]
+    subject: CheckSubjectResponse
+    fix: str = Field(description="Admin UI route where the admin fixes it.")
+
+
+class ReadinessResponse(BaseModel):
+    ready: bool = Field(description="False when any check is `missing` or `blocked`.")
+    checks: list[ReadinessCheckResponse]
+
+
+@router.get("/apps/{app_id}/readiness", response_model=ReadinessResponse)
+def get_app_readiness(app_id: UUID, caller: AdminDep, services: ServicesDep) -> ReadinessResponse:
+    """What still blocks a working chat on the app, check by check."""
+    result = services.readiness.check(caller, AppId(app_id))
+    return ReadinessResponse(
+        ready=result.ready,
+        checks=[
+            ReadinessCheckResponse(
+                code=check.code,
+                status=check.status,
+                subject=CheckSubjectResponse(kind=check.subject.kind, id=check.subject.id, name=check.subject.name),
+                fix=check.fix,
+            )
+            for check in result.checks
+        ],
+    )

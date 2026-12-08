@@ -28,6 +28,7 @@ from services.apps.contracts import (
 )
 from services.deployments.contracts import (
     ConsoleRoleNotMappedError,
+    DeploymentLimitReachedError,
     DeploymentNotFoundError,
     DeploymentsError,
     InvalidDeploymentKindError,
@@ -36,6 +37,7 @@ from services.deployments.contracts import (
     InvalidRoleMappingError,
     InvalidSigningKeyError,
     LimitAboveCeilingError,
+    PrimaryDeploymentError,
     SigningKeyConflictError,
     SigningKeyLimitReachedError,
     SigningKeyNotFoundError,
@@ -125,6 +127,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     StandaloneRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "standalone_role_not_mapped"),
     InvalidRateLimitsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_rate_limits"),
     InvalidDeploymentSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_deployment_settings"),
+    PrimaryDeploymentError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "primary_deployment"),
+    DeploymentLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "deployment_limit_reached"),
     LimitAboveCeilingError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "limit_above_ceiling"),
     KnowledgeBaseNotFoundError: (status.HTTP_404_NOT_FOUND, "knowledge_base_not_found"),
     DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),

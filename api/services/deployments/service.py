@@ -8,11 +8,16 @@ from datetime import datetime
 from typing import Any
 
 from domain.deployments.roles import extract_role_claims, resolve_roles
-from enums.accounts import AccountStatus
+from enums.accounts import AccountStatus, WorkspaceRole
 from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller, RoleId
 from services.accounts.contracts import AccountStore, InvalidSessionError
+from services.apps.contracts import InvalidAppSettingsError
+from services.apps.service import SITE_KEY_BYTES, SITE_KEY_PREFIX
+from services.apps.validation import check_claim_name, normalize_origins, optional_text
 from services.deployments.contracts import (
+    CREATABLE_KINDS,
+    FIELDS_BY_KIND,
     MAX_RATE_LIMIT_VALUE,
     RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
@@ -22,6 +27,7 @@ from services.deployments.contracts import (
     ConsoleDeploymentInput,
     ConsoleRoleNotMappedError,
     DeploymentNotFoundError,
+    DeploymentPatch,
     DeploymentRecord,
     DeploymentStore,
     HostTokenInspector,
@@ -32,6 +38,7 @@ from services.deployments.contracts import (
     InvalidSigningKeyError,
     LimitAboveCeilingError,
     MatchedRoleInfo,
+    NewDeployment,
     RateLimitCeilings,
     RateLimitReport,
     RateLimitValues,
@@ -43,6 +50,7 @@ from services.deployments.contracts import (
     StandaloneDeploymentInput,
     StandaloneRoleNotMappedError,
     TokenInspectionReport,
+    WidgetSettingsInput,
     effective_rate_limits,
 )
 from services.widget.contracts import WidgetSession, WidgetTokenCodec
@@ -73,6 +81,7 @@ class DeploymentService:
     widget_token_ttl: int
     rate_limit_ceilings: RateLimitCeilings
     new_token: Callable[[int], str] = secrets.token_urlsafe
+    max_per_app: int = 20
 
     def list_by_app(self, caller: AdminCaller, app_id: AppId) -> list[DeploymentRecord]:
         return self.store.list_by_app(caller.workspace_id, app_id)
@@ -95,26 +104,83 @@ class DeploymentService:
     def upsert_standalone(
         self, caller: AdminCaller, app_id: AppId, data: StandaloneDeploymentInput
     ) -> DeploymentRecord:
-        if data.enabled:
-            if data.access_mode is StandaloneAccessMode.PUBLIC and data.anonymous_role_id is None:
-                raise InvalidRoleMappingError(
-                    "Choose an app role for visitors before enabling a public standalone chat page."
-                )
-            if (
-                data.access_mode is StandaloneAccessMode.PRIVATE
-                and data.owner_role_id is None
-                and data.admin_role_id is None
-                and data.member_role_id is None
-            ):
-                raise InvalidRoleMappingError(
-                    "Assign an app role to at least one workspace role before enabling a private standalone page."
-                )
+        _check_standalone(data)
         return self.store.upsert_standalone_deployment(
             caller.workspace_id,
             app_id,
             default_code=self.new_token(CONSOLE_CODE_BYTES),
             data=data,
         )
+
+    def create(self, caller: AdminCaller, app_id: AppId, kind: DeploymentKind, name: str) -> DeploymentRecord:
+        """A new, disabled deployment of `kind`. Raises `InvalidDeploymentKindError` for `console`,
+        `InvalidDeploymentSettingsError`, `AppNotFoundError`, or `DeploymentLimitReachedError`."""
+        if kind not in CREATABLE_KINDS:
+            raise InvalidDeploymentKindError
+        site_key = SITE_KEY_PREFIX + self.new_token(SITE_KEY_BYTES) if kind is DeploymentKind.WIDGET else None
+        return self.store.create_deployment(
+            caller.workspace_id,
+            app_id,
+            NewDeployment(
+                kind=kind, name=_check_name(name), code=self.new_token(CONSOLE_CODE_BYTES), site_key=site_key
+            ),
+            max_per_app=self.max_per_app,
+        )
+
+    def update(self, caller: AdminCaller, deployment_id: DeploymentId, patch: DeploymentPatch) -> DeploymentRecord:
+        """Change the sent fields of a widget, standalone, or api deployment; the others keep their value.
+
+        Raises `InvalidDeploymentKindError` for `console`, `InvalidDeploymentSettingsError` for fields of another
+        kind or invalid values, `InvalidRoleMappingError`, or `UnknownDeploymentRolesError`."""
+        current = self.store.get_deployment(caller.workspace_id, deployment_id)
+        allowed = FIELDS_BY_KIND.get(current.kind)
+        if allowed is None:
+            raise InvalidDeploymentKindError
+        extra = patch.fields - allowed
+        if extra:
+            raise InvalidDeploymentSettingsError(
+                f"A {current.kind.value} deployment has no setting {', '.join(sorted(extra))}."
+            )
+
+        def pick[T](name: str, value: T) -> T:
+            return getattr(patch, name) if name in patch.fields else value
+
+        name = _check_name(pick("name", current.name))
+        enabled = bool(pick("enabled", current.enabled))
+        history = bool(pick("history_enabled", current.history_enabled))
+        if current.kind is DeploymentKind.WIDGET:
+            return self.store.save_widget(
+                caller.workspace_id, deployment_id, _widget_settings(current, patch, name, enabled, history)
+            )
+        if current.kind is DeploymentKind.STANDALONE:
+            mapped = {entry.external_role: entry.role_id for entry in current.role_mappings}
+            data = StandaloneDeploymentInput(
+                enabled=enabled,
+                access_mode=pick(
+                    "access_mode",
+                    StandaloneAccessMode.PUBLIC if current.anonymous_enabled else StandaloneAccessMode.PRIVATE,
+                ),
+                anonymous_role_id=pick("anonymous_role_id", current.anonymous_role_id),
+                owner_role_id=pick("owner_role_id", mapped.get(WorkspaceRole.OWNER.value)),
+                admin_role_id=pick("admin_role_id", mapped.get(WorkspaceRole.ADMIN.value)),
+                member_role_id=pick("member_role_id", mapped.get(WorkspaceRole.MEMBER.value)),
+                history_enabled=history,
+            )
+            _check_standalone(data)
+            return self.store.save_standalone(caller.workspace_id, deployment_id, name, data)
+        return self.store.save_api(
+            caller.workspace_id, deployment_id, ApiDeploymentInput(enabled=enabled, name=name, history_enabled=history)
+        )
+
+    def rotate_site_key(self, caller: AdminCaller, deployment_id: DeploymentId) -> DeploymentRecord:
+        """A new public site key for a widget; embeds using the old one stop admitting anonymous visitors."""
+        return self.store.rotate_site_key(
+            caller.workspace_id, deployment_id, SITE_KEY_PREFIX + self.new_token(SITE_KEY_BYTES)
+        )
+
+    def delete(self, caller: AdminCaller, deployment_id: DeploymentId) -> None:
+        """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (console), or `PrimaryDeploymentError`."""
+        self.store.delete_deployment(caller.workspace_id, deployment_id)
 
     def list_chat_pages(self, caller: AdminCaller) -> list[ChatPage]:
         """The private standalone pages the caller's workspace role may open (the landing page of members)."""
@@ -400,3 +466,55 @@ def _first_claim_failure(
         if not passed:
             return reason
     return None
+
+
+def _check_name(name: str) -> str:
+    cleaned = name.strip()
+    if not 0 < len(cleaned) <= MAX_LABEL_LENGTH:
+        raise InvalidDeploymentSettingsError
+    return cleaned
+
+
+def _check_standalone(data: StandaloneDeploymentInput) -> None:
+    if not data.enabled:
+        return
+    if data.access_mode is StandaloneAccessMode.PUBLIC and data.anonymous_role_id is None:
+        raise InvalidRoleMappingError("Choose an app role for visitors before enabling a public standalone chat page.")
+    if (
+        data.access_mode is StandaloneAccessMode.PRIVATE
+        and data.owner_role_id is None
+        and data.admin_role_id is None
+        and data.member_role_id is None
+    ):
+        raise InvalidRoleMappingError(
+            "Assign an app role to at least one workspace role before enabling a private standalone page."
+        )
+
+
+def _widget_settings(
+    current: DeploymentRecord, patch: DeploymentPatch, name: str, enabled: bool, history: bool
+) -> WidgetSettingsInput:
+    def pick[T](field: str, value: T) -> T:
+        return getattr(patch, field) if field in patch.fields else value
+
+    anonymous_enabled = bool(pick("anonymous_enabled", current.anonymous_enabled))
+    anonymous_role_id = pick("anonymous_role_id", current.anonymous_role_id)
+    if anonymous_enabled and anonymous_role_id is None:
+        raise InvalidDeploymentSettingsError("Anonymous access needs a role of this app.")
+    try:
+        origins = normalize_origins(list(pick("allowed_origins", current.allowed_origins)))
+        roles_claim = check_claim_name(pick("roles_claim", current.roles_claim) or "")
+    except InvalidAppSettingsError as error:
+        raise InvalidDeploymentSettingsError(error.message) from error
+    return WidgetSettingsInput(
+        name=name,
+        enabled=enabled,
+        history_enabled=history,
+        allowed_origins=origins,
+        anonymous_enabled=anonymous_enabled,
+        anonymous_role_id=anonymous_role_id,
+        jwt_issuer=optional_text(pick("jwt_issuer", current.jwt_issuer)),
+        jwt_audience=optional_text(pick("jwt_audience", current.jwt_audience)),
+        jwks_url=optional_text(pick("jwks_url", current.jwks_url)),
+        roles_claim=roles_claim,
+    )

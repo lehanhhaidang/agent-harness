@@ -728,6 +728,35 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "CheckSubjectResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "app",
+              "role",
+              "knowledge_base",
+              "deployment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "CheckSubjectResponse",
+        "type": "object"
+      },
       "ChunkPreviewBody": {
         "properties": {
           "chunking": {
@@ -1176,6 +1205,179 @@
         ],
         "title": "DeploymentKind",
         "type": "string"
+      },
+      "DeploymentPatchBody": {
+        "description": "Only the sent fields change. Fields that do not belong to the deployment's kind are refused.",
+        "properties": {
+          "access_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StandaloneAccessMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "admin_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Role Id"
+          },
+          "allowed_origins": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Origins"
+          },
+          "anonymous_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Enabled"
+          },
+          "anonymous_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Role Id"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "history_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Enabled"
+          },
+          "jwks_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwks Url"
+          },
+          "jwt_audience": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Audience"
+          },
+          "jwt_issuer": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Issuer"
+          },
+          "member_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Role Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Role Id"
+          },
+          "roles_claim": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roles Claim"
+          }
+        },
+        "title": "DeploymentPatchBody",
+        "type": "object"
       },
       "DeploymentResponse": {
         "properties": {
@@ -2256,6 +2458,31 @@
         "title": "ModelChoiceBody",
         "type": "object"
       },
+      "NewDeploymentBody": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "widget",
+              "standalone",
+              "api"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "NewDeploymentBody",
+        "type": "object"
+      },
       "NewMemberRequest": {
         "properties": {
           "email": {
@@ -2730,6 +2957,62 @@
           "reachable"
         ],
         "title": "ReaderStatusResponse",
+        "type": "object"
+      },
+      "ReadinessCheckResponse": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "fix": {
+            "description": "Admin UI route where the admin fixes it.",
+            "title": "Fix",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "missing",
+              "blocked",
+              "warning"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/CheckSubjectResponse"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "subject",
+          "fix"
+        ],
+        "title": "ReadinessCheckResponse",
+        "type": "object"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessCheckResponse"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "ready": {
+            "description": "False when any check is `missing` or `blocked`.",
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "checks"
+        ],
+        "title": "ReadinessResponse",
         "type": "object"
       },
       "Retrieval": {
@@ -4749,6 +5032,58 @@
         "tags": [
           "deployments"
         ]
+      },
+      "post": {
+        "description": "Add a disabled widget, standalone, or api deployment to the app.",
+        "operationId": "create_deployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDeploymentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Deployment",
+        "tags": [
+          "deployments"
+        ]
       }
     },
     "/console/api/apps/{app_id}/deployments/api": {
@@ -5005,6 +5340,50 @@
         "summary": "Set App Knowledge",
         "tags": [
           "retrieval"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/readiness": {
+      "get": {
+        "description": "What still blocks a working chat on the app, check by check.",
+        "operationId": "get_app_readiness",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get App Readiness",
+        "tags": [
+          "deployments"
         ]
       }
     },
@@ -5294,6 +5673,95 @@
           }
         },
         "summary": "Start Private Standalone Session",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}": {
+      "delete": {
+        "description": "Delete a deployment with its conversations, keys, and mappings (not the app's first widget).",
+        "operationId": "delete_deployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Deployment",
+        "tags": [
+          "deployments"
+        ]
+      },
+      "patch": {
+        "description": "Change the sent settings of a widget, standalone, or api deployment.",
+        "operationId": "update_deployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeploymentPatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Deployment",
         "tags": [
           "deployments"
         ]
@@ -5689,6 +6157,50 @@
           }
         },
         "summary": "Delete Deployment Signing Key",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/site-key": {
+      "post": {
+        "description": "Replace a widget's public site key.",
+        "operationId": "rotate_deployment_site_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Deployment Site Key",
         "tags": [
           "deployments"
         ]

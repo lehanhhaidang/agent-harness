@@ -150,6 +150,70 @@ class ChatPage:
 
 
 @dataclass(frozen=True, slots=True)
+class NewDeployment:
+    kind: DeploymentKind
+    name: str
+    code: str
+    site_key: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class WidgetSettingsInput:
+    """The full settings of a widget deployment, already normalized."""
+
+    name: str
+    enabled: bool
+    history_enabled: bool
+    allowed_origins: tuple[str, ...]
+    anonymous_enabled: bool
+    anonymous_role_id: RoleId | None
+    jwt_issuer: str | None
+    jwt_audience: str | None
+    jwks_url: str | None
+    roles_claim: str
+
+
+@dataclass(frozen=True, slots=True)
+class DeploymentPatch:
+    """Fields to change on one deployment; `fields` names the ones the caller sent (others keep their value)."""
+
+    fields: frozenset[str]
+    name: str | None = None
+    enabled: bool | None = None
+    history_enabled: bool | None = None
+    allowed_origins: tuple[str, ...] | None = None
+    anonymous_enabled: bool | None = None
+    anonymous_role_id: RoleId | None = None
+    jwt_issuer: str | None = None
+    jwt_audience: str | None = None
+    jwks_url: str | None = None
+    roles_claim: str | None = None
+    access_mode: StandaloneAccessMode | None = None
+    owner_role_id: RoleId | None = None
+    admin_role_id: RoleId | None = None
+    member_role_id: RoleId | None = None
+
+
+COMMON_FIELDS = frozenset({"name", "enabled", "history_enabled"})
+FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
+    DeploymentKind.WIDGET: COMMON_FIELDS
+    | {
+        "allowed_origins",
+        "anonymous_enabled",
+        "anonymous_role_id",
+        "jwt_issuer",
+        "jwt_audience",
+        "jwks_url",
+        "roles_claim",
+    },
+    DeploymentKind.STANDALONE: COMMON_FIELDS
+    | {"access_mode", "anonymous_role_id", "owner_role_id", "admin_role_id", "member_role_id"},
+    DeploymentKind.API: COMMON_FIELDS,
+}
+CREATABLE_KINDS = frozenset(FIELDS_BY_KIND)
+
+
+@dataclass(frozen=True, slots=True)
 class ApiDeploymentInput:
     enabled: bool
     name: str
@@ -304,6 +368,14 @@ class InvalidDeploymentSettingsError(DeploymentsError):
     message = "Give the deployment a name of 1 to 128 characters."
 
 
+class PrimaryDeploymentError(DeploymentsError):
+    message = "The app's first widget deployment cannot be deleted; turn it off instead."
+
+
+class DeploymentLimitReachedError(DeploymentsError):
+    message = "This app has reached the maximum number of deployments."
+
+
 class InvalidRateLimitsError(DeploymentsError):
     message = f"Rate limits must be whole numbers from 0 to {MAX_RATE_LIMIT_VALUE}."
 
@@ -351,6 +423,38 @@ class DeploymentStore(Protocol):
         ...
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]: ...
+
+    def create_deployment(
+        self, workspace_id: WorkspaceId, app_id: AppId, new: NewDeployment, *, max_per_app: int
+    ) -> DeploymentRecord:
+        """Create a disabled deployment. Raises `AppNotFoundError` or `DeploymentLimitReachedError`."""
+        ...
+
+    def save_widget(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: WidgetSettingsInput
+    ) -> DeploymentRecord:
+        """Replace a widget's settings. Raises `DeploymentNotFoundError` or `UnknownDeploymentRolesError`."""
+        ...
+
+    def save_standalone(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, name: str, data: StandaloneDeploymentInput
+    ) -> DeploymentRecord:
+        """Replace a standalone page's settings and role mappings."""
+        ...
+
+    def save_api(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ApiDeploymentInput
+    ) -> DeploymentRecord: ...
+
+    def rotate_site_key(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, site_key: str
+    ) -> DeploymentRecord:
+        """Raises `DeploymentNotFoundError` or `InvalidDeploymentKindError` (not a widget)."""
+        ...
+
+    def delete_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> None:
+        """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (console), or `PrimaryDeploymentError`."""
+        ...
 
     def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
         """Enabled private standalone pages of the workspace that map `workspace_role` to an app role."""

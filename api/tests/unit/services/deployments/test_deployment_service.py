@@ -30,6 +30,7 @@ from services.deployments.contracts import (
     InvalidRateLimitsError,
     InvalidRoleMappingError,
     LimitAboveCeilingError,
+    NewDeployment,
     PrivateStandaloneTarget,
     RateLimitCeilings,
     RateLimitValues,
@@ -40,6 +41,7 @@ from services.deployments.contracts import (
     StandaloneDeploymentInput,
     StandaloneRoleNotMappedError,
     ValidatedSigningKey,
+    WidgetSettingsInput,
 )
 from services.deployments.service import DeploymentService
 from tests.fakes.accounts import InMemoryAccounts
@@ -66,6 +68,28 @@ class FakeDeploymentStore:
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
         return self.roles
+
+    def create_deployment(
+        self, workspace_id: WorkspaceId, app_id: AppId, new: NewDeployment, *, max_per_app: int
+    ) -> DeploymentRecord:
+        raise NotImplementedError
+
+    def save_widget(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: WidgetSettingsInput):
+        raise NotImplementedError
+
+    def save_standalone(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, name: str, data: StandaloneDeploymentInput
+    ) -> DeploymentRecord:
+        raise NotImplementedError
+
+    def save_api(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ApiDeploymentInput):
+        raise NotImplementedError
+
+    def rotate_site_key(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, site_key: str):
+        raise NotImplementedError
+
+    def delete_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> None:
+        raise NotImplementedError
 
     def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
         return []
