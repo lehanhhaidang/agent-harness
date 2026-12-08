@@ -1,6 +1,6 @@
-import { AppDetailPage } from "@/features/apps";
+import { AppOverviewPage } from "@/features/apps";
 
-export default async function AppDetail({ params }: { params: Promise<{ appId: string }> }) {
+export default async function AppOverview({ params }: { params: Promise<{ appId: string }> }) {
   const { appId } = await params;
-  return <AppDetailPage appId={appId} />;
+  return <AppOverviewPage appId={appId} />;
 }

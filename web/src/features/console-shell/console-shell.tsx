@@ -32,13 +32,15 @@ const NAV_ITEMS = [
   { href: "/members", label: "nav.members" },
 ] as const;
 
-/** Frame of every signed-in page: navigation on top, the page below. */
+/** Frame of every signed-in page: the workspace sidebar on the left, the page on the right (spec P2-08). */
 export function ConsoleShell({ children }: { children: ReactNode }) {
   return (
     <SessionGuard>
-      <div className="flex min-h-screen flex-col">
-        <TopBar />
-        <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">{children}</main>
+      <div className="flex min-h-screen flex-col md:flex-row">
+        <Sidebar />
+        <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 p-6">
+          {children}
+        </main>
       </div>
       <ConsoleWidget />
     </SessionGuard>
@@ -68,38 +70,39 @@ function ConsoleWidget() {
   return <Script src="/embed.js" strategy="afterInteractive" onReady={() => setReady(true)} />;
 }
 
-function TopBar() {
+function Sidebar() {
   const { t } = useTranslation();
   const pathname = usePathname();
   return (
-    <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-6 px-6 py-3">
-        <span className="font-semibold">{t("appName")}</span>
-        <nav aria-label={t("nav.label")} className="flex flex-1 flex-wrap gap-1">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cx(
-                  "rounded-control px-3 py-1.5 text-sm font-medium",
-                  active ? "bg-background text-foreground" : "text-muted hover:text-foreground",
-                )}
-              >
-                {t(item.label)}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="flex shrink-0 items-center gap-3">
-          <LanguageSwitch />
-          <ThemeSwitch />
-          <SignOutButton />
-        </div>
+    <aside className="flex shrink-0 flex-col gap-4 border-b border-border bg-surface p-4 md:sticky md:top-0 md:h-screen md:w-56 md:border-r md:border-b-0">
+      <span className="px-2 font-semibold">{t("appName")}</span>
+      <nav
+        aria-label={t("nav.label")}
+        className="flex flex-row flex-wrap gap-1 md:flex-1 md:flex-col"
+      >
+        {NAV_ITEMS.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cx(
+                "rounded-control px-3 py-1.5 text-sm font-medium",
+                active ? "bg-background text-foreground" : "text-muted hover:text-foreground",
+              )}
+            >
+              {t(item.label)}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-start">
+        <LanguageSwitch />
+        <ThemeSwitch />
+        <SignOutButton />
       </div>
-    </header>
+    </aside>
   );
 }
 
