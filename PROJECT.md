@@ -29,7 +29,7 @@ The harness is built for the author's own work first: whenever a project needs a
 | Roadmap (P0–P8) | Decided (reordered 2026-12-06) | [design/roadmap.md](design/roadmap.md) |
 | P0: running skeleton | Done (2026-12-03) | [design/phases/P0.md](design/phases/P0.md) |
 | P1: RAG and permissions | Done (2026-12-05) | [design/phases/P1.md](design/phases/P1.md) |
-| P2: deployments and API | Planned | [design/phases/P2.md](design/phases/P2.md) |
+| P2: deployments and API | Built; manual acceptance pending | [design/phases/P2.md](design/phases/P2.md) |
 | P3: measurement | Planned | [design/phases/P3.md](design/phases/P3.md) |
 | Chat streaming contract | Decided | [docs/CHAT_STREAMING.md](docs/CHAT_STREAMING.md) |
 | Widget embedding and origin checks | Decided | [docs/WIDGET_EMBED.md](docs/WIDGET_EMBED.md) |

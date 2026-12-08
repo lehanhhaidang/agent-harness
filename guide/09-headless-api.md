@@ -10,3 +10,5 @@ Servers (for example an n8n workflow relaying Telegram) chat with an app through
 - Rotating a key keeps each user's history; a revoked key fails on its next request.
 - A blocking request waits up to `API_BLOCKING_TIMEOUT_SECONDS` (default 120), then returns `504` with the `run_id` to read later at `GET /v1/runs/{run_id}`. Model errors return their HTTP status with a `code`.
 - Keys are for servers only; `/v1` sends no CORS headers. Each key is limited to 60 messages per minute by default (`messages_per_api_key_per_minute` in the deployment's rate limits).
+
+An importable n8n workflow that relays Telegram messages through `/v1` is in [docs/examples/n8n-telegram](../docs/examples/n8n-telegram/README.md).
