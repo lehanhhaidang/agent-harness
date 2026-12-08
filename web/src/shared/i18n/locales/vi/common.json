@@ -145,7 +145,9 @@
     "model": "Model",
     "modelHint": "Tên model của nhà cung cấp.",
     "none": "Chưa đặt",
-    "notConfigured": "{{provider}} (chưa cấu hình)"
+    "notConfigured": "{{provider}} (chưa cấu hình)",
+    "providerMissing": "{{provider}} chưa được kết nối nên model này không trả lời được.",
+    "connectProvider": "Kết nối provider →"
   },
   "apps": {
     "title": "Ứng dụng",
@@ -220,7 +222,13 @@
     "deleteTitle": "Xóa vai trò {{name}}?",
     "deleteDescription": "Prompt và lịch sử của vai trò cũng bị xóa.",
     "back": "Quay lại ứng dụng",
-    "roleTitle": "Vai trò: {{name}}"
+    "roleTitle": "Vai trò: {{name}}",
+    "effectiveModel": "Model đang dùng",
+    "usedBy": "Deployment dùng",
+    "noModel": "Chưa có model: đặt ở đây hoặc ở app",
+    "appModelValue": "Model của app: {{model}}",
+    "providerMissing": "provider chưa kết nối",
+    "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}."
   },
   "prompt": {
     "title": "Prompt",
@@ -306,7 +314,8 @@
     "untitledSource": "Nguồn không tên",
     "excerpts_one": "{{count}} đoạn trích",
     "excerpts_other": "{{count}} đoạn trích",
-    "page": "trang {{page}}"
+    "page": "trang {{page}}",
+    "openReadiness": "Mở mức sẵn sàng của app →"
   },
   "standalone": {
     "notFound": "Trang chat này không tồn tại hoặc đang tắt.",
@@ -528,7 +537,10 @@
       "noBases": "Chưa có knowledge base.",
       "topKHint": "Số đoạn đưa cho model mỗi câu hỏi (1 đến 20).",
       "showSources": "Hiện nguồn dưới câu trả lời trong widget",
-      "saved": "Đã lưu cài đặt kiến thức."
+      "saved": "Đã lưu cài đặt kiến thức.",
+      "readableBy": "Đọc được bởi: {{roles}}",
+      "noReader": "Không role nào của app này đọc được.",
+      "grantAccess": "Cấp quyền →"
     },
     "test": {
       "title": "Thử truy xuất",

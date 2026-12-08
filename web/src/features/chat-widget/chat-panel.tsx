@@ -21,11 +21,19 @@ type PanelProps = {
   auth: ChatAuth;
   scopeKey: string;
   historyEnabled?: boolean;
+  /** Console only: where the admin fixes an app that is not ready. */
+  adminFixHref?: string;
   onClose?: () => void;
 };
 
 /** Header, slide-over history drawer, conversation, and composer of an admitted widget visitor. */
-export function ChatPanel({ auth, scopeKey, historyEnabled = true, onClose }: PanelProps) {
+export function ChatPanel({
+  auth,
+  scopeKey,
+  historyEnabled = true,
+  adminFixHref,
+  onClose,
+}: PanelProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -108,7 +116,7 @@ export function ChatPanel({ auth, scopeKey, historyEnabled = true, onClose }: Pa
           />
         </aside>
       ) : null}
-      <MessageList messages={state.messages} />
+      <MessageList messages={state.messages} adminFixHref={adminFixHref} />
       <ChatComposer
         busy={state.busy}
         canStop={state.runId !== null}

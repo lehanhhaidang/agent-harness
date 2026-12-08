@@ -10,7 +10,13 @@ import { ChatMarkdown } from "./chat-markdown";
 import { MessageSources } from "./message-sources";
 
 /** The conversation, newest at the bottom; new text is announced politely. */
-export function MessageList({ messages }: { messages: ChatMessage[] }) {
+export function MessageList({
+  messages,
+  adminFixHref,
+}: {
+  messages: ChatMessage[];
+  adminFixHref?: string;
+}) {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
   const lastText = messages.at(-1)?.text;
@@ -28,7 +34,7 @@ export function MessageList({ messages }: { messages: ChatMessage[] }) {
       ) : (
         <ol className="flex flex-col gap-3">
           {messages.map((message) => (
-            <MessageBubble key={message.id} message={message} />
+            <MessageBubble key={message.id} message={message} adminFixHref={adminFixHref} />
           ))}
         </ol>
       )}
@@ -36,7 +42,7 @@ export function MessageList({ messages }: { messages: ChatMessage[] }) {
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ message, adminFixHref }: { message: ChatMessage; adminFixHref?: string }) {
   const { t } = useTranslation();
   const mine = message.role === "user";
   const waiting = message.status === "pending" || message.status === "streaming";
@@ -56,12 +62,12 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         </div>
       ) : null}
       {message.sources && !waiting ? <MessageSources sources={message.sources} /> : null}
-      <AnswerStatus message={message} />
+      <AnswerStatus message={message} adminFixHref={adminFixHref} />
     </li>
   );
 }
 
-function AnswerStatus({ message }: { message: ChatMessage }) {
+function AnswerStatus({ message, adminFixHref }: { message: ChatMessage; adminFixHref?: string }) {
   const { t, i18n } = useTranslation();
   if (message.status === "stopped") {
     return <span className="text-xs text-muted">{t("widget.stopped")}</span>;
@@ -73,6 +79,14 @@ function AnswerStatus({ message }: { message: ChatMessage }) {
   return (
     <span role="alert" className="text-xs text-danger">
       {text}
+      {adminFixHref && message.errorCode === "not_configured" ? (
+        <>
+          {" "}
+          <a href={adminFixHref} target="_top" className="font-medium underline">
+            {t("widget.openReadiness")}
+          </a>
+        </>
+      ) : null}
     </span>
   );
 }

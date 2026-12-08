@@ -145,7 +145,9 @@
     "model": "Model",
     "modelHint": "The provider's model name.",
     "none": "Not set",
-    "notConfigured": "{{provider}} (not configured)"
+    "notConfigured": "{{provider}} (not configured)",
+    "providerMissing": "{{provider}} is not connected, so this model cannot answer.",
+    "connectProvider": "Connect provider →"
   },
   "apps": {
     "title": "Apps",
@@ -220,7 +222,13 @@
     "deleteTitle": "Delete the role {{name}}?",
     "deleteDescription": "Its prompt and history are deleted too.",
     "back": "Back to app",
-    "roleTitle": "Role: {{name}}"
+    "roleTitle": "Role: {{name}}",
+    "effectiveModel": "Effective model",
+    "usedBy": "Used by",
+    "noModel": "No model: set one here or on the app",
+    "appModelValue": "App model: {{model}}",
+    "providerMissing": "provider not connected",
+    "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}."
   },
   "prompt": {
     "title": "Prompt",
@@ -306,7 +314,8 @@
     "untitledSource": "Untitled source",
     "excerpts_one": "{{count}} excerpt",
     "excerpts_other": "{{count}} excerpts",
-    "page": "page {{page}}"
+    "page": "page {{page}}",
+    "openReadiness": "Open the app's readiness →"
   },
   "standalone": {
     "notFound": "This chat page does not exist or is turned off.",
@@ -528,7 +537,10 @@
       "noBases": "No knowledge bases yet.",
       "topKHint": "Chunks given to the model per question (1 to 20).",
       "showSources": "Show the sources under answers in the widget",
-      "saved": "Knowledge settings saved."
+      "saved": "Knowledge settings saved.",
+      "readableBy": "Readable by: {{roles}}",
+      "noReader": "No role of this app can read it.",
+      "grantAccess": "Grant access →"
     },
     "test": {
       "title": "Retrieval test",

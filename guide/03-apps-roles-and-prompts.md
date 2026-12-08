@@ -4,17 +4,15 @@ In Beso Harness, each **App** is an independent chatbot with its own embed code,
 
 ## 1. Creating and Configuring an App
 
-1. Go to **Apps → Create app** and enter a name.
-2. On the app's settings page, you will see:
-   - **Widget access:**
-     - **App code:** The unique identifier used when embedding the widget (e.g., `6u71KdafzPrT`).
-     - **Site key (`pk_...`):** The public key used for **anonymous** visitors. You can click **Rotate site key** (with type-to-confirm) to generate a new key; any website still using the old key will immediately lose anonymous access.
-   - **General:**
-     - **Allowed origins:** List one origin per line (for example, `http://localhost:8080` or `https://app.example.com`). Only pages on these origins can embed the widget.
-     - **Provider & Model:** The default LLM for this app (for example, `OpenAI` + `gpt-4o-mini`).
-   - **Host sign-in (JWT):** Configure `JWKS URL`, `Issuer`, `Audience`, and `Roles claim` (default `roles`) for signed-in users. See [04-connecting-the-widget.md](04-connecting-the-widget.md) for details.
-   - **Anonymous visitors:** Toggle **Allow anonymous visitors** and choose which app role anonymous visitors receive.
-3. Click **Save** (or blur auto-saving cards where enabled).
+1. Go to **Apps → Create app** and enter a name. The app opens on its **Overview**.
+2. Each app has its own navigation:
+   - **Overview:** the app's **readiness**: every check a working chat needs (a model for each role, published prompts, knowledge a role can read, deployments that let people in), each with a **Fix** link. The badge "Ready" or "N to fix" also appears on every app page and in the app list.
+   - **Roles & prompts:** roles, with the model each one really uses and the deployments that give it (see below).
+   - **Model:** the app's default provider and model (for example, `OpenAI` + `gpt-4o-mini`). Choosing a provider that is not connected shows **Connect provider →**.
+   - **Knowledge:** the knowledge bases the app searches, each showing which of its roles can read it.
+   - **Deployments:** how people reach the app: widgets, standalone pages, the headless API, and the Admin UI assistant. Widget settings (allowed origins, anonymous visitors, host sign-in, site key) live on each widget deployment. See [04-connecting-the-widget.md](04-connecting-the-widget.md).
+   - **Usage** and **Settings** (the app's name).
+3. Settings save on their own when you leave a field or change a choice.
 
 ## 2. Managing Roles
 
@@ -51,6 +49,6 @@ If a variable is missing (for example, `{{user.name}}` for an anonymous visitor)
 
 ## 4. Usage Statistics
 
-At the bottom of the app page, the **Usage** panel shows daily metrics (in UTC) over the last **7**, **30**, or **90** days, including totals for:
+The app's **Usage** page shows daily metrics (in UTC) over the last **7**, **30**, or **90** days, including totals for:
 - Total messages and failed messages
 - Input tokens, output tokens, and cache read/write tokens
