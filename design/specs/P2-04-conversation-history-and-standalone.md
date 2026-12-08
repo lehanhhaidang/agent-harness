@@ -58,7 +58,7 @@ Sources: conversation list (`ORDER BY updated_at DESC, id DESC`), message histor
 ## 3. Access and limits
 
 - **Conversation endpoints (`/widget/api/conversations*`):** Require `WidgetCallerDep` (`ChatCaller`), scoped by `(workspace_id, app_id, deployment_id, end_user_id)`, and check `deployment.history_enabled == true`. `limit` defaults to `50` (`1..100`).
-- **Standalone public endpoints (`/widget/api/standalone/{code}*`):** Only match enabled `kind == "standalone"` deployments; public session exchange additionally requires `anonymous_enabled == true` and `0 < len(session_id) <= 128`.
+- **Standalone public endpoints (`/widget/api/standalone/{code}*`):** Only match enabled `kind == "standalone"` deployments; public session exchange additionally requires `anonymous_enabled == true` and `32 <= len(session_id) <= 128` (the session id unlocks the visitor's history, so it must be unguessable; the browser sends `crypto.randomUUID()`).
 - **Standalone private & config endpoints (`/console/api/apps/{app_id}/deployments/standalone`, `/console/api/deployments/standalone/{code}/session`):** Require `AdminCaller` (`owner` or `admin`) scoped to `caller.workspace_id`.
 
 ## 4. Not in this step

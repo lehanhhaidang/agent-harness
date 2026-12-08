@@ -148,7 +148,7 @@ def test_host_user_without_app_role_or_host_auth_is_refused() -> None:
 
 
 def test_anonymous_visitor_gets_the_anonymous_role() -> None:
-    session = service().admit_anonymous("code", "pk_right", "browser-1", HOST)
+    session = service().admit_anonymous("code", "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", HOST)
 
     assert isinstance(session.caller, AnonymousCaller)
     assert session.caller.role == "guest"
@@ -158,10 +158,11 @@ def test_anonymous_visitor_gets_the_anonymous_role() -> None:
 @pytest.mark.parametrize(
     ("app", "site_key", "session_id"),
     [
-        (APP, "pk_wrong", "browser-1"),
+        (APP, "pk_wrong", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b"),
         (APP, "pk_right", ""),
+        (APP, "pk_right", "x" * 31),
         (APP, "pk_right", "x" * 129),
-        (replace(APP, anonymous_enabled=False), "pk_right", "browser-1"),
+        (replace(APP, anonymous_enabled=False), "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b"),
     ],
 )
 def test_anonymous_visitor_is_refused(app: PublicApp, site_key: str, session_id: str) -> None:
@@ -172,7 +173,7 @@ def test_anonymous_visitor_is_refused(app: PublicApp, site_key: str, session_id:
 @pytest.mark.parametrize("origin", ["https://evil.example", "https://host.example:8443", "null"])
 def test_anonymous_visitor_from_another_site_is_refused(origin: str) -> None:
     with pytest.raises(OriginNotAllowedError):
-        service().admit_anonymous("code", "pk_right", "browser-1", origin)
+        service().admit_anonymous("code", "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", origin)
 
 
 def test_embed_settings_tell_the_widget_what_the_app_offers() -> None:
@@ -210,11 +211,11 @@ def test_standalone_public_admission_accepts_public_and_rejects_private() -> Non
     svc = service()
     assert svc.standalone_settings("pub-s").access_mode is StandaloneAccessMode.PUBLIC
 
-    pub_session = svc.admit_standalone_public("pub-s", "visitor-1")
+    pub_session = svc.admit_standalone_public("pub-s", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b")
     assert isinstance(pub_session.caller, AnonymousCaller)
     assert pub_session.caller.role == "guest"
 
     with pytest.raises(AnonymousAccessDeniedError):
-        svc.admit_standalone_public("priv-s", "visitor-1")
+        svc.admit_standalone_public("priv-s", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b")
     with pytest.raises(UnknownAppError):
-        svc.admit_standalone_public("missing", "visitor-1")
+        svc.admit_standalone_public("missing", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b")

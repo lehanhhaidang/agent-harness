@@ -16,4 +16,11 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/\\evil.example")).toBe("/apps");
     expect(safeNextPath("javascript:alert(1)")).toBe("/apps");
   });
+
+  it("falls back on control characters that browsers strip from URLs", () => {
+    expect(safeNextPath("/\t/evil.example")).toBe("/apps");
+    expect(safeNextPath("/\n/evil.example")).toBe("/apps");
+    expect(safeNextPath("/\r/evil.example")).toBe("/apps");
+    expect(safeNextPath("/\u0000/evil.example")).toBe("/apps");
+  });
 });

@@ -68,7 +68,7 @@ def widget_token(client: TestClient, app: dict) -> dict[str, str]:
     request = {
         "app_code": app["app_code"],
         "site_key": app["site_key"],
-        "session_id": "browser-1",
+        "session_id": "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b",
         "origin": HOST_ORIGIN,
     }
     token = client.post("/widget/api/session/anonymous", json=request).json()["token"]
@@ -142,7 +142,7 @@ def test_runs_of_other_visitors_are_not_readable(client: TestClient) -> None:
     request = {
         "app_code": app["app_code"],
         "site_key": app["site_key"],
-        "session_id": "browser-2",
+        "session_id": "browser-2-8a1e4f70-2c7a-4b1d-9c3f-5f0e",
         "origin": HOST_ORIGIN,
     }
     stranger = {"Authorization": f"Bearer {client.post('/widget/api/session/anonymous', json=request).json()['token']}"}

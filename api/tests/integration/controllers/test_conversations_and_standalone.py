@@ -187,10 +187,29 @@ def test_standalone_public_and_private_modes_end_to_end(client: TestClient) -> N
     meta = client.get(f"/widget/api/standalone/{code}").json()
     assert (meta["app_name"], meta["access_mode"], meta["history_enabled"]) == ("Docs Bot", "public", True)
 
-    s1 = client.post(f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz"}).json()
-    s1_again = client.post(f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz"}).json()
+    s1 = client.post(
+        f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz-4e8a9c3f-2d6b-8a1e-4f70-5f0e"}
+    ).json()
+    s1_again = client.post(
+        f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz-4e8a9c3f-2d6b-8a1e-4f70-5f0e"}
+    ).json()
     assert s1["caller"]["role"] == "visitor"
     assert s1["caller"]["end_user_id"] == s1_again["caller"]["end_user_id"]
+    visitor = {"Authorization": f"Bearer {s1['token']}"}
+    assert client.get("/widget/api/conversations", headers=visitor).status_code == 200
+
+    # Too short a session id is refused: it unlocks the visitor's history, so it must be unguessable.
+    short = client.post(f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz"})
+    assert (short.status_code, short.json()["code"]) == (403, "anonymous_access_denied")
+
+    # Disabling the page stops history for tokens issued before, without waiting for them to expire.
+    client.put(
+        f"/console/api/apps/{app['id']}/deployments/standalone",
+        json={"enabled": False, "access_mode": "public", "anonymous_role_id": public_role["id"]},
+        headers=csrf,
+    )
+    stale = client.get("/widget/api/conversations", headers=visitor)
+    assert (stale.status_code, stale.json()["code"]) == (403, "history_disabled")
 
     # 2. Switch standalone page to Private mode (owner mapped, admin unmapped)
     priv_dep = client.put(
@@ -208,7 +227,9 @@ def test_standalone_public_and_private_modes_end_to_end(client: TestClient) -> N
     assert client.get(f"/widget/api/standalone/{code}").json()["access_mode"] == "private"
 
     # Public session endpoint refuses private standalone pages with 403.
-    pub_attempt = client.post(f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz"})
+    pub_attempt = client.post(
+        f"/widget/api/standalone/{code}/session", json={"session_id": "browser-xyz-4e8a9c3f-2d6b-8a1e-4f70-5f0e"}
+    )
     assert (pub_attempt.status_code, pub_attempt.json()["code"]) == (403, "anonymous_access_denied")
 
     # Signed-in owner receives mapped `internal` role and verified account attributes.

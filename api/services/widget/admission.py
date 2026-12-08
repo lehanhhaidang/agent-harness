@@ -23,6 +23,9 @@ from services.widget.contracts import (
 )
 
 ANONYMOUS_SUBJECT_PREFIX = "anonymous:"
+# A visitor's session id unlocks their past conversations, so it must be long enough to be unguessable.
+# The widget and the standalone page send `crypto.randomUUID()` (36 characters).
+MIN_SESSION_ID_LENGTH = 32
 MAX_SESSION_ID_LENGTH = 128
 
 
@@ -91,7 +94,7 @@ class WidgetAdmissionService:
         found = self.directory.find_standalone_by_code(code)
         if found is None:
             raise UnknownAppError
-        valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
+        valid_session = MIN_SESSION_ID_LENGTH <= len(session_id) <= MAX_SESSION_ID_LENGTH
         if (
             found.access_mode is not StandaloneAccessMode.PUBLIC
             or not found.anonymous_role
@@ -121,7 +124,7 @@ class WidgetAdmissionService:
         if origin not in app.allowed_origins:
             raise OriginNotAllowedError
         key_ok = bool(app.site_key) and hmac.compare_digest(site_key.encode(), app.site_key.encode())
-        valid_session = 0 < len(session_id) <= MAX_SESSION_ID_LENGTH
+        valid_session = MIN_SESSION_ID_LENGTH <= len(session_id) <= MAX_SESSION_ID_LENGTH
         role_id = app.role_ids.get(app.anonymous_role) if app.anonymous_role else None
         if not (app.anonymous_enabled and app.anonymous_role and role_id and key_ok and valid_session):
             raise AnonymousAccessDeniedError

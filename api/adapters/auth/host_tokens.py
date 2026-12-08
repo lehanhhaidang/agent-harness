@@ -7,7 +7,9 @@ with `algorithms=["ES256"]` (avoiding `PyJWK` algorithm-binding pitfalls such as
 """
 
 import json
-from collections.abc import Mapping
+import threading
+import time
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import jwt
@@ -30,6 +32,10 @@ ALGORITHMS = ["ES256"]
 LEEWAY_SECONDS = 30
 JWKS_CACHE_SECONDS = 300
 JWKS_TIMEOUT_SECONDS = 5
+# After the JWKS URL fails to answer, skip it for this long. PyJWKClient already limits refetches on an
+# unknown `kid` while the URL answers, but retries a failing URL on every request, each holding its lock
+# for up to the timeout, so anonymous traffic could tie up the API's threads.
+JWKS_FAILURE_BACKOFF_SECONDS = 30
 ATTRIBUTE_CLAIMS = ("name", "email")
 
 
@@ -68,8 +74,11 @@ def _parse_header(
 
 
 class CompositeHostTokenVerifier:
-    def __init__(self) -> None:
+    def __init__(self, monotonic: Callable[[], float] = time.monotonic) -> None:
         self._clients: dict[str, PyJWKClient] = {}
+        self._failed_at: dict[str, float] = {}
+        self._lock = threading.Lock()
+        self._monotonic = monotonic
 
     def verify(self, token: str, app: PublicApp) -> HostClaims:
         header = _parse_header(token, has_keys=app.has_host_auth)
@@ -165,12 +174,18 @@ class CompositeHostTokenVerifier:
     def _lookup_remote_key(
         self, token: str, header: TokenHeaderInfo, jwks_url: str
     ) -> tuple[KeySource, EllipticCurvePublicKey] | SignatureFailed:
+        unreachable = SignatureFailed(kind="failed", reason=TokenFailureReason.JWKS_UNREACHABLE, header=header)
+        failed_at = self._failed_at.get(jwks_url)
+        if failed_at is not None and self._monotonic() - failed_at < JWKS_FAILURE_BACKOFF_SECONDS:
+            return unreachable
         try:
             remote = self._client(jwks_url).get_signing_key_from_jwt(token)
         except PyJWKClientConnectionError:
-            return SignatureFailed(kind="failed", reason=TokenFailureReason.JWKS_UNREACHABLE, header=header)
+            self._failed_at[jwks_url] = self._monotonic()
+            return unreachable
         except (PyJWKClientError, jwt.PyJWTError, ValueError):
             return SignatureFailed(kind="failed", reason=TokenFailureReason.UNKNOWN_KID, header=header)
+        self._failed_at.pop(jwks_url, None)
         if not isinstance(remote.key, EllipticCurvePublicKey):
             return SignatureFailed(
                 kind="failed",
@@ -181,11 +196,14 @@ class CompositeHostTokenVerifier:
         return (KeySource.JWKS_URL, remote.key)
 
     def _client(self, jwks_url: str) -> PyJWKClient:
-        client = self._clients.get(jwks_url)
-        if client is None:
-            client = PyJWKClient(jwks_url, cache_keys=True, lifespan=JWKS_CACHE_SECONDS, timeout=JWKS_TIMEOUT_SECONDS)
-            self._clients[jwks_url] = client
-        return client
+        with self._lock:
+            client = self._clients.get(jwks_url)
+            if client is None:
+                client = PyJWKClient(
+                    jwks_url, cache_keys=True, lifespan=JWKS_CACHE_SECONDS, timeout=JWKS_TIMEOUT_SECONDS
+                )
+                self._clients[jwks_url] = client
+            return client
 
 
 JwksHostTokenVerifier = CompositeHostTokenVerifier
