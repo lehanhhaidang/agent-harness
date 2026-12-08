@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pydantic import SecretStr
 from redis import Redis
+from redis.asyncio import Redis as AsyncRedis
 from sqlalchemy import Engine
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
@@ -30,11 +31,11 @@ from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
 from adapters.readers.catalog import OptionalReaders, build_reader_registry
 from adapters.storage.local_file_store import LocalFileStore
-from adapters.streams.run_events import RedisRunEventStream, RedisStopFlags
+from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
-from extensions.redis_setup import build_redis
+from extensions.redis_setup import build_async_redis, build_redis
 from extensions.secret_key import resolve_secret_key
 from libs.clock import utcnow
 from libs.ids import new_id
@@ -43,6 +44,7 @@ from libs.outbound_http import GuardedOutboundHttp
 from providers.registry import build_embedding_registry, build_plugin_catalog
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
+from repositories.api_keys.api_key_repository import SqlApiKeyStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
@@ -60,6 +62,7 @@ from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppD
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
+from services.api_keys.service import ApiAdmissionService, ApiKeyService
 from services.apps.service import AppService, PromptService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
@@ -97,8 +100,13 @@ class ChatTransportSettings:
 
     ping_seconds: int
     idle_timeout_seconds: int
-    trusted_proxy_hops: int
-    """Proxies in front of the API whose `X-Forwarded-For` entries name the client."""
+
+
+@dataclass(frozen=True, slots=True)
+class ApiTransportSettings:
+    """Values the `/v1` transport needs; handlers never read settings directly."""
+
+    blocking_timeout_seconds: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,10 +115,12 @@ class Resources:
 
     engine: Engine
     redis: Redis
+    async_redis: AsyncRedis
 
-    def close(self) -> None:
+    async def aclose(self) -> None:
         self.engine.dispose()
         self.redis.close()
+        await self.async_redis.aclose()
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +140,9 @@ class ApplicationServices:
     chat: ChatService
     chat_runs: ChatRunService
     chat_transport: ChatTransportSettings
+    api_keys: ApiKeyService
+    api_admission: ApiAdmissionService
+    api_transport: ApiTransportSettings
     usage: UsageService
     files: FileService
     embeddings: EmbeddingService
@@ -148,6 +161,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     engine = build_engine(settings.SQLALCHEMY_DATABASE_URI)
     session_factory = build_session_factory(engine)
     redis = build_redis(settings.REDIS_URL)
+    async_redis = build_async_redis(settings.REDIS_URL)
 
     hasher = Argon2PasswordHasher()
     outbound = GuardedOutboundHttp(build_outbound_policy(settings), build_resolver(settings))
@@ -199,6 +213,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         messages_per_deployment_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_DEPLOYMENT_PER_MINUTE,
         max_active_runs=settings.RATE_LIMIT_CEILING_MAX_ACTIVE_RUNS,
         session_starts_per_ip_per_minute=settings.RATE_LIMIT_CEILING_SESSION_STARTS_PER_IP_PER_MINUTE,
+        messages_per_api_key_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_API_KEY_PER_MINUTE,
     )
     rate_limits = RateLimitService(
         source=SqlRateLimitSource(session_factory),
@@ -206,10 +221,13 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ceilings=rate_limit_ceilings,
         clock=utcnow,
     )
+    public_apps = SqlPublicAppDirectory(session_factory)
+    end_users = SqlEndUserStore(session_factory)
+    api_key_store = SqlApiKeyStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
     return ApplicationServices(
-        resources=Resources(engine=engine, redis=redis),
+        resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
         setup=SetupService(
             store=SqlSetupStore(session_factory), hasher=hasher, clock=utcnow, init_password=init_password
@@ -243,8 +261,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
-            directory=SqlPublicAppDirectory(session_factory),
-            end_users=SqlEndUserStore(session_factory),
+            directory=public_apps,
+            end_users=end_users,
             host_tokens=host_tokens,
             widget_tokens=widget_tokens,
             token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
@@ -256,6 +274,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             stop_flags=stop_flags,
             queue=CeleryRunQueue(settings.REDIS_URL),
             gate=rate_limits,
+            waiter=AsyncRedisRunEventWaiter(async_redis),
         ),
         chat_runs=ChatRunService(
             runs=chat_store,
@@ -270,8 +289,16 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         chat_transport=ChatTransportSettings(
             ping_seconds=settings.CHAT_SSE_PING_SECONDS,
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
-            trusted_proxy_hops=settings.TRUSTED_PROXY_HOPS,
         ),
+        api_keys=ApiKeyService(store=api_key_store, max_keys=settings.API_MAX_KEYS_PER_DEPLOYMENT),
+        api_admission=ApiAdmissionService(
+            store=api_key_store,
+            directory=public_apps,
+            end_users=end_users,
+            host_tokens=host_tokens,
+            clock=utcnow,
+        ),
+        api_transport=ApiTransportSettings(blocking_timeout_seconds=settings.API_BLOCKING_TIMEOUT_SECONDS),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,
         embeddings=embeddings,

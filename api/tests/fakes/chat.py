@@ -83,6 +83,10 @@ class InMemoryChatStore:
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool:
         return self.conversations.get(conversation_id) == owner
 
+    def latest_conversation(self, owner: Owner) -> ConversationId | None:
+        owned = [cid for cid, c_owner in self.conversations.items() if c_owner == owner]
+        return owned[-1] if owned else None
+
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
         run_id = RunId(uuid4())
         self.runs[run_id] = RunRecord(
@@ -208,6 +212,9 @@ class InMemoryEvents:
         events = self.streams.get(run_id, [])
         index = next((i + 1 for i, e in enumerate(events) if e.event_id == after), 0)
         return events[index:]
+
+    async def wait(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
+        return self.read(run_id, after, block_ms)
 
     def types(self, run_id: RunId) -> list[str]:
         return [stored.event.type for stored in self.streams.get(run_id, [])]

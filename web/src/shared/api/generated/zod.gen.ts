@@ -38,6 +38,44 @@ export const zAnonymousSessionRequest = z.object({
 });
 
 /**
+ * ApiDeploymentBody
+ */
+export const zApiDeploymentBody = z.object({
+    enabled: z.boolean(),
+    history_enabled: z.boolean().optional().default(true),
+    name: z.string().min(1).max(128).optional().default('API')
+});
+
+/**
+ * ApiKeyIdentityMode
+ *
+ * How an API key's caller gets their roles: bound on the key, or from a verified user token.
+ */
+export const zApiKeyIdentityMode = z.enum(['fixed_roles', 'verified_user']);
+
+/**
+ * ApiKeyBody
+ */
+export const zApiKeyBody = z.object({
+    identity_mode: zApiKeyIdentityMode,
+    name: z.string().min(1).max(128),
+    role_ids: z.array(z.uuid()).optional()
+});
+
+/**
+ * ApiKeyResponse
+ */
+export const zApiKeyResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    identity_mode: zApiKeyIdentityMode,
+    key_prefix: z.string(),
+    last_used_at: z.iso.datetime().nullable(),
+    name: z.string(),
+    role_ids: z.array(z.uuid())
+});
+
+/**
  * AppRetrievalBody
  */
 export const zAppRetrievalBody = z.object({
@@ -95,6 +133,19 @@ export const zChatErrorCode = z.enum([
     'not_configured',
     'internal_error'
 ]);
+
+/**
+ * ChatMessageRequest
+ */
+export const zChatMessageRequest = z.object({
+    conversation_id: z.union([
+        z.uuid(),
+        z.literal('latest')
+    ]).nullish(),
+    external_user_id: z.string().max(128).nullish(),
+    query: z.string().min(1).max(8000),
+    response_mode: z.enum(['blocking', 'streaming']).optional().default('blocking')
+});
 
 /**
  * ChatRequest
@@ -159,6 +210,20 @@ export const zConversationSummaryResponse = z.object({
     id: z.uuid(),
     title: z.string().nullable(),
     updated_at: z.iso.datetime()
+});
+
+/**
+ * CreatedApiKeyResponse
+ */
+export const zCreatedApiKeyResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    identity_mode: zApiKeyIdentityMode,
+    key_prefix: z.string(),
+    last_used_at: z.iso.datetime().nullable(),
+    name: z.string(),
+    role_ids: z.array(z.uuid()),
+    secret: z.string()
 });
 
 /**
@@ -592,6 +657,7 @@ export const zProviderResponse = z.object({
  */
 export const zRateLimitFields = z.object({
     max_active_runs: z.int().nullish(),
+    messages_per_api_key_per_minute: z.int().nullish(),
     messages_per_deployment_per_minute: z.int().nullish(),
     messages_per_end_user_per_minute: z.int().nullish(),
     session_starts_per_ip_per_minute: z.int().nullish()
@@ -602,6 +668,7 @@ export const zRateLimitFields = z.object({
  */
 export const zRateLimitNumbers = z.object({
     max_active_runs: z.int(),
+    messages_per_api_key_per_minute: z.int(),
     messages_per_deployment_per_minute: z.int(),
     messages_per_end_user_per_minute: z.int(),
     session_starts_per_ip_per_minute: z.int()
@@ -843,6 +910,16 @@ export const zRunError = z.object({
     run_id: z.uuid(),
     status: z.int(),
     type: z.literal('error').optional().default('error')
+});
+
+/**
+ * RunFailureResponse
+ */
+export const zRunFailureResponse = z.object({
+    code: z.string(),
+    conversation_id: z.uuid(),
+    message: z.string(),
+    run_id: z.uuid()
 });
 
 /**
@@ -1125,6 +1202,19 @@ export const zUsage = z.object({
 });
 
 /**
+ * ChatMessageResponse
+ */
+export const zChatMessageResponse = z.object({
+    answer: z.string(),
+    conversation_id: z.uuid(),
+    latency_ms: z.int().nullish(),
+    run_id: z.uuid(),
+    sources: z.array(zRetrievedSource).optional(),
+    status: zMessageStatus,
+    usage: zUsage.nullish()
+});
+
+/**
  * MessageEnd
  */
 export const zMessageEnd = z.object({
@@ -1314,6 +1404,17 @@ export const zListAppDeploymentsPath = z.object({
  */
 export const zListAppDeploymentsResponse = z.array(zDeploymentResponse);
 
+export const zUpsertApiDeploymentBody = zApiDeploymentBody;
+
+export const zUpsertApiDeploymentPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpsertApiDeploymentResponse = zDeploymentResponse;
+
 export const zUpsertConsoleDeploymentBody = zConsoleDeploymentBody;
 
 export const zUpsertConsoleDeploymentPath = z.object({
@@ -1420,6 +1521,38 @@ export const zStartPrivateStandaloneSessionPath = z.object({
  * Successful Response
  */
 export const zStartPrivateStandaloneSessionResponse = zConsoleSessionResponse;
+
+export const zListApiKeysPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Response List Api Keys
+ *
+ * Successful Response
+ */
+export const zListApiKeysResponse = z.array(zApiKeyResponse);
+
+export const zCreateApiKeyBody = zApiKeyBody;
+
+export const zCreateApiKeyPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreateApiKeyResponse = zCreatedApiKeyResponse;
+
+export const zRevokeApiKeyPath = z.object({
+    deployment_id: z.uuid(),
+    key_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRevokeApiKeyResponse = z.void();
 
 export const zGetRateLimitsPath = z.object({
     deployment_id: z.uuid()
@@ -1888,6 +2021,114 @@ export const zSetUploadLimitsResponse = zUploadLimitsResponse;
  * Successful Response
  */
 export const zGetHealthResponse = zHealthResponse;
+
+export const zSendChatMessageBody = zChatMessageRequest;
+
+export const zSendChatMessageHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+/**
+ * The run's events (docs/CHAT_STREAMING.md).
+ */
+export const zSendChatMessageResponse = zStreamedEvent;
+
+export const zV1ListConversationsHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1ListConversationsQuery = z.object({
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Response V1 List Conversations
+ *
+ * Successful Response
+ */
+export const zV1ListConversationsResponse = z.array(zConversationSummaryResponse);
+
+export const zV1DeleteConversationHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1DeleteConversationPath = z.object({
+    conversation_id: z.uuid()
+});
+
+export const zV1DeleteConversationQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1DeleteConversationResponse = z.void();
+
+export const zV1GetConversationMessagesHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetConversationMessagesPath = z.object({
+    conversation_id: z.uuid()
+});
+
+export const zV1GetConversationMessagesQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1GetConversationMessagesResponse = zConversationMessagesResponse;
+
+export const zV1GetRunHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetRunPath = z.object({
+    run_id: z.uuid()
+});
+
+export const zV1GetRunQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1GetRunResponse = zRunStateResponse;
+
+export const zV1ResumeEventsHeaders = z.object({
+    'Last-Event-ID': z.string().max(64).nullish(),
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1ResumeEventsPath = z.object({
+    run_id: z.uuid()
+});
+
+export const zV1ResumeEventsQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * The run's events (docs/CHAT_STREAMING.md).
+ */
+export const zV1ResumeEventsResponse = zStreamedEvent;
+
+export const zV1StopRunHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1StopRunPath = z.object({
+    run_id: z.uuid()
+});
+
+export const zV1StopRunQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
 
 export const zGetEmbedSettingsPath = z.object({
     app_code: z.string().min(1).max(64)

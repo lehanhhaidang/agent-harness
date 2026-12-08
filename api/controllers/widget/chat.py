@@ -1,48 +1,28 @@
 """Chat over Server-Sent Events (contract: docs/CHAT_STREAMING.md).
 
-The handler only relays: the run executes in a worker and its events arrive
-through the run's Redis stream. The generator is synchronous, so FastAPI runs it
-in its threadpool and the Redis read blocks only that thread.
+The handler only relays: the run executes in a worker and its events arrive through the run's Redis stream.
+The relay is `async` (see `controllers/chat_stream.py`), so a waiting stream holds no thread.
 """
 
-import time
-from collections.abc import Iterator
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, status
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, RootModel
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
 
+from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream
 from controllers.widget.session import WidgetCallerDep
 from enums.chat import MessageStatus
-from extensions.application_services import ApplicationServices, ChatTransportSettings
 from extensions.dependencies import ServicesDep
-from services.chat.contracts import ConversationHistory, ConversationId, ConversationSummary, RunId, StoredEvent
-from services.chat.events import RUN_EVENT, RetrievedSource, RunEvent, is_terminal
+from services.chat.contracts import ConversationHistory, ConversationId, ConversationSummary, RunId
+from services.chat.events import RetrievedSource
 from services.chat.service import shown_source
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
 READ_BLOCK_MS = 1000
-
-
-class EventStreamResponse(StreamingResponse):
-    """A `text/event-stream` response; the media type also tells OpenAPI how these routes respond."""
-
-    media_type = "text/event-stream"
-
-
-class StreamedEvent(RootModel[RunEvent]):
-    """The `data` of each stored event in the stream. `ping` frames carry `{}` and are not part of it."""
-
-
-# Documents the `data` of each frame, so the generated client types the events.
-SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
-    200: {"model": StreamedEvent, "description": "The run's events (docs/CHAT_STREAMING.md)."}
-}
-SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}
 
 
 class ChatRequest(BaseModel):
@@ -92,57 +72,24 @@ def _conversation_summary(record: ConversationSummary) -> ConversationSummaryRes
     )
 
 
-def _frame(event: StoredEvent) -> str:
-    payload = RUN_EVENT.dump_json(event.event).decode()
-    return f"id: {event.event_id}\nevent: {event.event.type}\ndata: {payload}\n\n"
-
-
-PING = "event: ping\ndata: {}\n\n"
-
-
-def _relay(services: ApplicationServices, run_id: RunId, after: str) -> Iterator[str]:
-    """Ping at once, relay events after `after`, ping when quiet, stop at a terminal event or idle timeout."""
-    settings: ChatTransportSettings = services.chat_transport
-    yield PING
-    last_event = last_ping = time.monotonic()
-    position = after
-    while time.monotonic() - last_event < settings.idle_timeout_seconds:
-        events = services.chat.read(run_id, position, READ_BLOCK_MS)
-        now = time.monotonic()
-        for stored in events:
-            position = stored.event_id
-            yield _frame(stored)
-            if is_terminal(stored.event):
-                return
-        if events:
-            last_event = last_ping = now
-        elif now - last_ping >= settings.ping_seconds:
-            last_ping = now
-            yield PING
-
-
-def _stream(services: ApplicationServices, run_id: RunId, after: str) -> EventStreamResponse:
-    return EventStreamResponse(_relay(services, run_id, after), headers=SSE_HEADERS)
-
-
 @router.post("/chat", response_class=EventStreamResponse, responses=SSE_RESPONSE)
-def chat(body: ChatRequest, caller: WidgetCallerDep, services: ServicesDep) -> EventStreamResponse:
+async def chat(body: ChatRequest, caller: WidgetCallerDep, services: ServicesDep) -> EventStreamResponse:
     """Ask a question; the response is the run's event stream."""
     conversation = ConversationId(body.conversation_id) if body.conversation_id else None
-    started = services.chat.start(caller, conversation, body.query)
-    return _stream(services, started.run_id, started.read_from)
+    started = await run_in_threadpool(services.chat.start, caller, conversation, body.query)
+    return stream(services, started.run_id, started.read_from)
 
 
 @router.get("/runs/{run_id}/events", response_class=EventStreamResponse, responses=SSE_RESPONSE)
-def resume_events(
+async def resume_events(
     run_id: UUID,
     caller: WidgetCallerDep,
     services: ServicesDep,
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID", max_length=64)] = None,
 ) -> EventStreamResponse:
     """Reconnect to a run's events after `Last-Event-ID` (or from the start)."""
-    run = services.chat.run(caller, RunId(run_id))
-    return _stream(services, run.run_id, last_event_id or "0-0")
+    run = await run_in_threadpool(services.chat.run, caller, RunId(run_id))
+    return stream(services, run.run_id, last_event_id or START_POSITION)
 
 
 @router.get("/runs/{run_id}", response_model=RunStateResponse)

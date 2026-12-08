@@ -4,7 +4,7 @@ import { widgetContentSecurityPolicy } from "@/features/chat-widget/embed-policy
 import { getEmbedSettings } from "@/shared/api";
 import { apiOrigin } from "@/shared/api/api-origin";
 
-const API_PATHS = ["/console/api/", "/widget/api/"];
+const API_PATHS = ["/console/api/", "/widget/api/", "/v1/"];
 
 function isApiPath(pathname: string): boolean {
   return pathname === "/health" || API_PATHS.some((prefix) => pathname.startsWith(prefix));
@@ -48,5 +48,12 @@ async function withEmbedPolicy(appCode: string) {
 }
 
 export const config = {
-  matcher: ["/console/api/:path*", "/widget/api/:path*", "/health", "/chat/:appCode", "/s/:code"],
+  matcher: [
+    "/console/api/:path*",
+    "/widget/api/:path*",
+    "/v1/:path*",
+    "/health",
+    "/chat/:appCode",
+    "/s/:code",
+  ],
 };

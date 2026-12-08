@@ -3,6 +3,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from uuid import UUID
 
 from libs.caller import DeploymentId, WorkspaceId
 from libs.rate_limits import RateDecision, RateRule, retry_after_seconds
@@ -17,7 +18,7 @@ class OpenGate:
     messages: list[Owner] = field(default_factory=list)
     session_starts: list[tuple[WorkspaceId, DeploymentId, str]] = field(default_factory=list)
 
-    def check_message(self, owner: Owner) -> None:
+    def check_message(self, owner: Owner, *, api_key_id: UUID | None = None) -> None:
         self.messages.append(owner)
 
     def check_session_start(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, client_ip: str) -> None:

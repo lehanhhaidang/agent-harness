@@ -59,7 +59,7 @@ Sources:
    - *Input:* Redis does not answer while a message is posted.
    - *Result:* the request is allowed and a warning is logged. Rate limits protect capacity; refusing every chat because Redis is down would be worse than letting it through. The active-run cap still applies, because it counts runs in PostgreSQL.
 
-10. **Client IP behind the Admin UI proxy**
+10. **Client IP behind the Admin UI proxy** (superseded by [P2-06 example 17](P2-06-headless-api.md): uvicorn's `FORWARDED_ALLOW_IPS` replaces `TRUSTED_PROXY_HOPS`)
     - *Input:* The browser reaches the API through the Next.js server (the default compose setup), so the API sees the proxy's address.
     - *Result:* the client IP is the address `TRUSTED_PROXY_HOPS` entries from the right of `X-Forwarded-For` (default 1), falling back to the connection's address when the header is missing. With `TRUSTED_PROXY_HOPS=0` the header is ignored.
     - *Found during implementation:* Next.js 16 sets `X-Forwarded-For` to the socket address only when the request has none (`??=` in `base-server.js`), and passes a client-sent header through unchanged; `proxy.ts` cannot read the socket address. So the default of 1 is right when a reverse proxy in front of the web container appends the client address (the usual HTTPS setup) and the API port is not published to the internet. Without such a proxy, a client can forge the header to dodge the per-IP limit; the per-end-user, per-deployment, and active-run limits still hold. `docker/.env.example` and the guide say so.

@@ -1,6 +1,6 @@
 # Chat streaming contract
 
-How a chat run reaches the widget. The run executes in a worker; the API only relays events.
+How a chat run reaches the widget and the headless `/v1` API. The run executes in a worker; the API only relays events.
 
 ## Flow
 
@@ -9,6 +9,10 @@ How a chat run reaches the widget. The run executes in a worker; the API only re
 3. The API records the current tail of `stream:run:{run_id}` (`XREVRANGE … COUNT 1`, or `0-0` when empty) as the read position.
 4. The API starts reading from that position, then enqueues the `chat_run` Celery task. The enqueue is idempotent per run id. Reading starts before the task, so no early event is lost.
 5. The response is an SSE stream that relays every event from the Redis stream until a terminal event.
+
+The same flow serves `POST /v1/chat/messages`. With `response_mode: "streaming"` it returns the same SSE stream. With `"blocking"` (the default) the API waits for the terminal event, up to `API_BLOCKING_TIMEOUT_SECONDS`, and answers with JSON instead.
+
+Waiting is `async`: the relay and the blocking wait read Redis through `redis.asyncio`, so a waiting caller holds no thread (FastAPI runs plain `def` handlers in a threadpool: https://fastapi.tiangolo.com/async/). Database work, such as admission and creating the run, runs in that threadpool through `run_in_threadpool`. The shared code is `api/controllers/chat_stream.py`.
 
 ## Redis stream
 

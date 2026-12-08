@@ -6,12 +6,13 @@ bases. A deployment defines one surface through which callers reach the app
 the headless API), with its own admission and origin rules.
 """
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, column
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, column
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.deployments import DeploymentKind, RoleMatchMode
+from enums.deployments import ApiKeyIdentityMode, DeploymentKind, RoleMatchMode
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
@@ -22,6 +23,8 @@ CODE_LENGTH = 64
 ROLE_LENGTH = 64
 MODEL_LENGTH = 200
 URL_LENGTH = 2048
+API_KEY_PREFIX_LENGTH = 16
+SHA256_HEX_LENGTH = 64
 
 
 class App(IdMixin, TimestampMixin, TypeBase):
@@ -133,6 +136,38 @@ class DeploymentRoleMapping(IdMixin, TimestampMixin, TypeBase):
     app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
     deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
     external_role: Mapped[str] = mapped_column(String(EXTERNAL_ROLE_LENGTH))
+    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
+
+
+class DeploymentApiKey(IdMixin, TimestampMixin, TypeBase):
+    """A secret key for the headless `/v1` API of one `api` deployment.
+
+    Invariants: the secret itself is never stored, only `key_prefix` (shown to the admin) and the SHA-256 hex
+    digest `key_hash`; revoking a key deletes its row, so it fails on the next request.
+    """
+
+    __tablename__ = "deployment_api_keys"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
+    deployment_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(LABEL_LENGTH))
+    identity_mode: Mapped[ApiKeyIdentityMode] = mapped_column(EnumText(ApiKeyIdentityMode))
+    key_prefix: Mapped[str] = mapped_column(String(API_KEY_PREFIX_LENGTH))
+    key_hash: Mapped[str] = mapped_column(String(SHA256_HEX_LENGTH), unique=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+class DeploymentApiKeyRole(IdMixin, TimestampMixin, TypeBase):
+    """An app role bound to a `fixed_roles` API key."""
+
+    __tablename__ = "deployment_api_key_roles"
+    __table_args__ = (UniqueConstraint("api_key_id", "role_id"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    api_key_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployment_api_keys.id", ondelete="CASCADE"))
     role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
 
 

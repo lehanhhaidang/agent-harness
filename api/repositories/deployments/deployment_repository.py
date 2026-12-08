@@ -17,6 +17,7 @@ from services.apps.contracts import AppNotFoundError
 from services.deployments.contracts import (
     RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
+    ApiDeploymentInput,
     AppRoleSummary,
     ConsoleDeploymentInput,
     DeploymentNotFoundError,
@@ -418,6 +419,45 @@ class SqlDeploymentStore:
                 for item in mappings
             ]
             return _deployment_record(dep, (), entries)
+
+    def upsert_api_deployment(
+        self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str, data: ApiDeploymentInput
+    ) -> DeploymentRecord:
+        with self._sessions.begin() as session:
+            if session.scalar(select(App.id).where(App.workspace_id == workspace_id, App.id == app_id)) is None:
+                raise AppNotFoundError
+            dep = session.scalars(
+                select(Deployment)
+                .where(
+                    Deployment.workspace_id == workspace_id,
+                    Deployment.app_id == app_id,
+                    Deployment.kind == DeploymentKind.API,
+                )
+                .order_by(Deployment.created_at)
+                .with_for_update()
+            ).first()
+            if dep is None:
+                dep = Deployment(
+                    workspace_id=workspace_id,
+                    app_id=app_id,
+                    kind=DeploymentKind.API,
+                    name=data.name,
+                    code=default_code,
+                    enabled=data.enabled,
+                    site_key=None,
+                    allowed_origins=[],
+                    history_enabled=data.history_enabled,
+                )
+                session.add(dep)
+            else:
+                dep.name = data.name
+                dep.enabled = data.enabled
+                dep.history_enabled = data.history_enabled
+                dep.updated_at = utcnow()
+            session.flush()
+            keys = self._load_keys(session, workspace_id, [dep.id]).get(dep.id, ())
+            mappings = self._load_mappings(session, workspace_id, [dep.id]).get(dep.id, ())
+            return _deployment_record(dep, keys, mappings)
 
     def find_standalone_for_account(
         self,

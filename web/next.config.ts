@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // A self-contained server for the Docker image (`node server.js`).
   output: "standalone",
+  experimental: {
+    // Proxied API requests are cut after 30 s of silence by default. A blocking `/v1` request waits up to
+    // API_BLOCKING_TIMEOUT_SECONDS (default 120) with no bytes, so allow more (milliseconds).
+    proxyTimeout: 150_000,
+  },
 };
 
 export default nextConfig;

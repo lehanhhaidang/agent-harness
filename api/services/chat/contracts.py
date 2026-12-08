@@ -211,6 +211,10 @@ class ConversationStore(Protocol):
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool: ...
 
+    def latest_conversation(self, owner: Owner) -> ConversationId | None:
+        """The owner's most recently updated conversation, if any."""
+        ...
+
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
@@ -301,6 +305,12 @@ class RunEventStream(Protocol):
     def read(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]: ...
 
 
+class RunEventWaiter(Protocol):
+    async def wait(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
+        """Events after `after`, waiting up to `block_ms` for the first one without holding a thread."""
+        ...
+
+
 class StopFlags(Protocol):
     def request_stop(self, run_id: RunId) -> None: ...
 
@@ -308,7 +318,7 @@ class StopFlags(Protocol):
 
 
 class MessageGate(Protocol):
-    def check_message(self, owner: Owner) -> None:
+    def check_message(self, owner: Owner, *, api_key_id: UUID | None = None) -> None:
         """Admit one more message from `owner`, or raise `RateLimitedError` / `TooManyActiveRunsError`."""
         ...
 

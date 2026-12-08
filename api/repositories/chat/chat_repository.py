@@ -144,6 +144,22 @@ class SqlChatStore:
         with self._sessions() as session:
             return bool(session.scalar(statement))
 
+    def latest_conversation(self, owner: Owner) -> ConversationId | None:
+        statement = (
+            select(Conversation.id)
+            .where(
+                Conversation.workspace_id == owner.workspace_id,
+                Conversation.app_id == owner.app_id,
+                Conversation.deployment_id == owner.deployment_id,
+                Conversation.end_user_id == owner.end_user_id,
+            )
+            .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
+            .limit(1)
+        )
+        with self._sessions() as session:
+            found = session.scalar(statement)
+            return ConversationId(found) if found is not None else None
+
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
         now = utcnow()
         with self._sessions.begin() as session:

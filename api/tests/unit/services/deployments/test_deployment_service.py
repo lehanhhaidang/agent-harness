@@ -20,6 +20,7 @@ from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, 
 from services.accounts.contracts import NewAccount
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
+    ApiDeploymentInput,
     AppRoleSummary,
     ConsoleDeploymentInput,
     ConsoleRoleNotMappedError,
@@ -64,6 +65,11 @@ class FakeDeploymentStore:
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
         return self.roles
+
+    def upsert_api_deployment(
+        self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str, data: ApiDeploymentInput
+    ) -> DeploymentRecord:
+        raise NotImplementedError
 
     def get_rate_limits(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> RateLimitValues:
         return self.rate_limits

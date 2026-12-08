@@ -8,7 +8,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID
 
 from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
@@ -36,6 +37,7 @@ from services.chat.contracts import (
     NewRun,
     Owner,
     RunEventStream,
+    RunEventWaiter,
     RunId,
     RunOutcome,
     RunQueue,
@@ -60,6 +62,7 @@ from services.chat.events import (
 from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
+LATEST_CONVERSATION = "latest"
 MAX_TITLE_LENGTH = 120
 HISTORY_TURNS = 10
 
@@ -95,9 +98,18 @@ class ChatService:
     stop_flags: StopFlags
     queue: RunQueue
     gate: MessageGate
+    waiter: RunEventWaiter
 
-    def start(self, caller: ChatCaller, conversation_id: ConversationId | None, question: str) -> StartedRun:
-        """Create the run and queue it.
+    def start(
+        self,
+        caller: ChatCaller,
+        conversation_id: ConversationId | Literal["latest"] | None,
+        question: str,
+        *,
+        api_key_id: UUID | None = None,
+    ) -> StartedRun:
+        """Create the run and queue it. `"latest"` continues the caller's most recently updated conversation,
+        or starts one when there is none.
 
         Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, or `TooManyActiveRunsError`.
         """
@@ -105,9 +117,11 @@ class ChatService:
         if not text or len(text) > MAX_QUESTION_LENGTH:
             raise InvalidQuestionError
         owner = owner_of(caller)
-        if conversation_id is not None and not self.conversations.conversation_exists(owner, conversation_id):
+        if conversation_id == LATEST_CONVERSATION:
+            conversation_id = self.conversations.latest_conversation(owner)
+        elif conversation_id is not None and not self.conversations.conversation_exists(owner, conversation_id):
             raise ConversationNotFoundError
-        self.gate.check_message(owner)
+        self.gate.check_message(owner, api_key_id=api_key_id)
         if conversation_id is None:
             conversation_id = self.conversations.start_conversation(owner, caller.role, title=conversation_title(text))
         run = NewRun(role=caller.role, role_ids=caller.role_ids, query=text, variables=prompt_variables(caller))
@@ -120,9 +134,12 @@ class ChatService:
         """The run, if it belongs to the caller on this deployment. Raises `RunNotFoundError`."""
         return self.conversations.get_run(owner_of(caller), run_id)
 
-    def read(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
-        """Events after `after`. Call `run()` first: this does not check ownership on every poll."""
-        return self.events.read(run_id, after, block_ms)
+    async def wait_for_events(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
+        """Events after `after`, awaited without holding a thread.
+
+        Call `run()` first: this does not check ownership on every poll.
+        """
+        return await self.waiter.wait(run_id, after, block_ms)
 
     def stop(self, caller: ChatCaller, run_id: RunId) -> None:
         self.conversations.get_run(owner_of(caller), run_id)

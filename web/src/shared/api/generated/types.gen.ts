@@ -72,6 +72,79 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * ApiDeploymentBody
+ */
+export type ApiDeploymentBody = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean;
+    /**
+     * Name
+     */
+    name?: string;
+};
+
+/**
+ * ApiKeyBody
+ */
+export type ApiKeyBody = {
+    identity_mode: ApiKeyIdentityMode;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role Ids
+     *
+     * Required for `fixed_roles`; empty otherwise.
+     */
+    role_ids?: Array<string>;
+};
+
+/**
+ * ApiKeyIdentityMode
+ *
+ * How an API key's caller gets their roles: bound on the key, or from a verified user token.
+ */
+export type ApiKeyIdentityMode = 'fixed_roles' | 'verified_user';
+
+/**
+ * ApiKeyResponse
+ */
+export type ApiKeyResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    identity_mode: ApiKeyIdentityMode;
+    /**
+     * Key Prefix
+     */
+    key_prefix: string;
+    /**
+     * Last Used At
+     */
+    last_used_at: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role Ids
+     */
+    role_ids: Array<string>;
+};
+
+/**
  * AppKnowledgeBody
  */
 export type AppKnowledgeBody = {
@@ -266,6 +339,60 @@ export type CallerResponse = {
 export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'internal_error';
 
 /**
+ * ChatMessageRequest
+ */
+export type ChatMessageRequest = {
+    /**
+     * Conversation Id
+     *
+     * Continue this conversation; `"latest"` continues the most recent one; omit to start one.
+     */
+    conversation_id?: string | 'latest' | null;
+    /**
+     * External User Id
+     *
+     * Fixed-roles keys only: who is asking (for example a Telegram chat id).
+     */
+    external_user_id?: string | null;
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Response Mode
+     */
+    response_mode?: 'blocking' | 'streaming';
+};
+
+/**
+ * ChatMessageResponse
+ */
+export type ChatMessageResponse = {
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Latency Ms
+     */
+    latency_ms?: number | null;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Sources
+     */
+    sources?: Array<RetrievedSource>;
+    status: MessageStatus;
+    usage?: Usage | null;
+};
+
+/**
  * ChatRequest
  */
 export type ChatRequest = {
@@ -450,6 +577,43 @@ export type ConversationSummaryResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * CreatedApiKeyResponse
+ */
+export type CreatedApiKeyResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    identity_mode: ApiKeyIdentityMode;
+    /**
+     * Key Prefix
+     */
+    key_prefix: string;
+    /**
+     * Last Used At
+     */
+    last_used_at: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Role Ids
+     */
+    role_ids: Array<string>;
+    /**
+     * Secret
+     *
+     * The full key. Shown only in this response; store it now.
+     */
+    secret: string;
 };
 
 /**
@@ -1375,6 +1539,10 @@ export type RateLimitFields = {
      */
     max_active_runs?: number | null;
     /**
+     * Messages Per Api Key Per Minute
+     */
+    messages_per_api_key_per_minute?: number | null;
+    /**
      * Messages Per Deployment Per Minute
      */
     messages_per_deployment_per_minute?: number | null;
@@ -1396,6 +1564,10 @@ export type RateLimitNumbers = {
      * Max Active Runs
      */
     max_active_runs: number;
+    /**
+     * Messages Per Api Key Per Minute
+     */
+    messages_per_api_key_per_minute: number;
     /**
      * Messages Per Deployment Per Minute
      */
@@ -1769,6 +1941,28 @@ export type RunError = {
      * Type
      */
     type?: 'error';
+};
+
+/**
+ * RunFailureResponse
+ */
+export type RunFailureResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
 };
 
 /**
@@ -2639,6 +2833,36 @@ export type ListAppDeploymentsResponses = {
 
 export type ListAppDeploymentsResponse = ListAppDeploymentsResponses[keyof ListAppDeploymentsResponses];
 
+export type UpsertApiDeploymentData = {
+    body: ApiDeploymentBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/deployments/api';
+};
+
+export type UpsertApiDeploymentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpsertApiDeploymentError = UpsertApiDeploymentErrors[keyof UpsertApiDeploymentErrors];
+
+export type UpsertApiDeploymentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type UpsertApiDeploymentResponse = UpsertApiDeploymentResponses[keyof UpsertApiDeploymentResponses];
+
 export type UpsertConsoleDeploymentData = {
     body: ConsoleDeploymentBody;
     path: {
@@ -2949,6 +3173,102 @@ export type StartPrivateStandaloneSessionResponses = {
 };
 
 export type StartPrivateStandaloneSessionResponse = StartPrivateStandaloneSessionResponses[keyof StartPrivateStandaloneSessionResponses];
+
+export type ListApiKeysData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/api-keys';
+};
+
+export type ListApiKeysErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListApiKeysError = ListApiKeysErrors[keyof ListApiKeysErrors];
+
+export type ListApiKeysResponses = {
+    /**
+     * Response List Api Keys
+     *
+     * Successful Response
+     */
+    200: Array<ApiKeyResponse>;
+};
+
+export type ListApiKeysResponse = ListApiKeysResponses[keyof ListApiKeysResponses];
+
+export type CreateApiKeyData = {
+    body: ApiKeyBody;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/api-keys';
+};
+
+export type CreateApiKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateApiKeyError = CreateApiKeyErrors[keyof CreateApiKeyErrors];
+
+export type CreateApiKeyResponses = {
+    /**
+     * Successful Response
+     */
+    201: CreatedApiKeyResponse;
+};
+
+export type CreateApiKeyResponse = CreateApiKeyResponses[keyof CreateApiKeyResponses];
+
+export type RevokeApiKeyData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+        /**
+         * Key Id
+         */
+        key_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/api-keys/{key_id}';
+};
+
+export type RevokeApiKeyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RevokeApiKeyError = RevokeApiKeyErrors[keyof RevokeApiKeyErrors];
+
+export type RevokeApiKeyResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
 
 export type GetRateLimitsData = {
     body?: never;
@@ -4355,6 +4675,294 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type SendChatMessageData = {
+    body: ChatMessageRequest;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/chat/messages';
+};
+
+export type SendChatMessageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * Bad Gateway
+     */
+    502: RunFailureResponse;
+    /**
+     * Gateway Timeout
+     */
+    504: RunFailureResponse;
+};
+
+export type SendChatMessageError = SendChatMessageErrors[keyof SendChatMessageErrors];
+
+export type SendChatMessageResponses = {
+    /**
+     * The run's events (docs/CHAT_STREAMING.md).
+     */
+    200: StreamedEvent;
+};
+
+export type SendChatMessageResponse = SendChatMessageResponses[keyof SendChatMessageResponses];
+
+export type V1ListConversationsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/conversations';
+};
+
+export type V1ListConversationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1ListConversationsError = V1ListConversationsErrors[keyof V1ListConversationsErrors];
+
+export type V1ListConversationsResponses = {
+    /**
+     * Response V1 List Conversations
+     *
+     * Successful Response
+     */
+    200: Array<ConversationSummaryResponse>;
+};
+
+export type V1ListConversationsResponse = V1ListConversationsResponses[keyof V1ListConversationsResponses];
+
+export type V1DeleteConversationData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/conversations/{conversation_id}';
+};
+
+export type V1DeleteConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1DeleteConversationError = V1DeleteConversationErrors[keyof V1DeleteConversationErrors];
+
+export type V1DeleteConversationResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type V1DeleteConversationResponse = V1DeleteConversationResponses[keyof V1DeleteConversationResponses];
+
+export type V1GetConversationMessagesData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/conversations/{conversation_id}/messages';
+};
+
+export type V1GetConversationMessagesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetConversationMessagesError = V1GetConversationMessagesErrors[keyof V1GetConversationMessagesErrors];
+
+export type V1GetConversationMessagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationMessagesResponse;
+};
+
+export type V1GetConversationMessagesResponse = V1GetConversationMessagesResponses[keyof V1GetConversationMessagesResponses];
+
+export type V1GetRunData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/runs/{run_id}';
+};
+
+export type V1GetRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetRunError = V1GetRunErrors[keyof V1GetRunErrors];
+
+export type V1GetRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: RunStateResponse;
+};
+
+export type V1GetRunResponse = V1GetRunResponses[keyof V1GetRunResponses];
+
+export type V1ResumeEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'Last-Event-ID'?: string | null;
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/runs/{run_id}/events';
+};
+
+export type V1ResumeEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1ResumeEventsError = V1ResumeEventsErrors[keyof V1ResumeEventsErrors];
+
+export type V1ResumeEventsResponses = {
+    /**
+     * The run's events (docs/CHAT_STREAMING.md).
+     */
+    200: StreamedEvent;
+};
+
+export type V1ResumeEventsResponse = V1ResumeEventsResponses[keyof V1ResumeEventsResponses];
+
+export type V1StopRunData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/runs/{run_id}/stop';
+};
+
+export type V1StopRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1StopRunError = V1StopRunErrors[keyof V1StopRunErrors];
+
+export type V1StopRunResponses = {
+    /**
+     * Successful Response
+     */
+    202: unknown;
+};
 
 export type GetEmbedSettingsData = {
     body?: never;

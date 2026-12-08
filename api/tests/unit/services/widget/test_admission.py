@@ -47,6 +47,9 @@ class Directory:
     def __init__(self, app: PublicApp) -> None:
         self.app = app
 
+    def find_api_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> PublicApp | None:
+        return None
+
     def find_by_code(self, app_code: str) -> PublicApp | None:
         return self.app if app_code == "code" else None
 

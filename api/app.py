@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
+from controllers.console.api_keys import router as console_api_keys_router
 from controllers.console.apps import router as console_apps_router
 from controllers.console.auth import router as console_auth_router
 from controllers.console.deployments import router as console_deployments_router
@@ -24,6 +25,8 @@ from controllers.console.providers import router as console_providers_router
 from controllers.console.retrieval import router as console_retrieval_router
 from controllers.console.setup import router as console_setup_router
 from controllers.health import router as health_router
+from controllers.v1.chat import router as v1_chat_router
+from controllers.v1.errors import register_api_error_handlers
 from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
 from controllers.widget.session import router as widget_session_router
@@ -48,7 +51,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         yield
-        services.resources.close()
+        await services.resources.aclose()
 
     app = FastAPI(
         title=resolved.APP_NAME,
@@ -59,6 +62,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     app.state.services = services
     register_console_error_handlers(app)
     register_widget_error_handlers(app)
+    register_api_error_handlers(app)
     routers = (
         health_router,
         console_setup_router,
@@ -67,6 +71,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_providers_router,
         console_apps_router,
         console_deployments_router,
+        console_api_keys_router,
         console_knowledge_router,
         console_knowledge_files_router,
         console_external_knowledge_router,
@@ -74,6 +79,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_embeddings_router,
         widget_session_router,
         widget_chat_router,
+        v1_chat_router,
     )
     for router in routers:
         app.include_router(router)

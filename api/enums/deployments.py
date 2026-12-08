@@ -20,6 +20,13 @@ class StandaloneAccessMode(StrEnum):
     PRIVATE = "private"
 
 
+class ApiKeyIdentityMode(StrEnum):
+    """How an API key's caller gets their roles: bound on the key, or from a verified user token."""
+
+    FIXED_ROLES = "fixed_roles"
+    VERIFIED_USER = "verified_user"
+
+
 class KeySource(StrEnum):
     SIGNING_KEY = "signing_key"
     JWKS_URL = "jwks_url"
