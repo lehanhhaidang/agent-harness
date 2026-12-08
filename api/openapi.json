@@ -677,6 +677,29 @@
         "title": "ChatMessageResponse",
         "type": "object"
       },
+      "ChatPageResponse": {
+        "properties": {
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "deployment_name": {
+            "title": "Deployment Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_name",
+          "deployment_name",
+          "code"
+        ],
+        "title": "ChatPageResponse",
+        "type": "object"
+      },
       "ChatRequest": {
         "properties": {
           "conversation_id": {
@@ -2233,7 +2256,7 @@
         "title": "ModelChoiceBody",
         "type": "object"
       },
-      "NewAdminRequest": {
+      "NewMemberRequest": {
         "properties": {
           "email": {
             "format": "email",
@@ -2251,6 +2274,16 @@
             "minLength": 8,
             "title": "Password",
             "type": "string"
+          },
+          "role": {
+            "default": "admin",
+            "description": "`member` may only chat on private standalone pages.",
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
           }
         },
         "required": [
@@ -2258,7 +2291,7 @@
           "name",
           "password"
         ],
-        "title": "NewAdminRequest",
+        "title": "NewMemberRequest",
         "type": "object"
       },
       "NewRoleBody": {
@@ -3633,6 +3666,18 @@
             "default": true,
             "title": "History Enabled",
             "type": "boolean"
+          },
+          "member_role_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Role Id"
           },
           "owner_role_id": {
             "anyOf": [
@@ -5211,7 +5256,7 @@
     },
     "/console/api/deployments/standalone/{code}/session": {
       "post": {
-        "description": "Issue a short-lived chat session for a `private` standalone page bound to the signed-in account.",
+        "description": "Issue a short-lived chat session for a `private` standalone page bound to the signed-in account.\n\nOpen to `member` accounts (spec P2-07).",
         "operationId": "start_private_standalone_session",
         "parameters": [
           {
@@ -7095,6 +7140,32 @@
         ]
       }
     },
+    "/console/api/me/chat-pages": {
+      "get": {
+        "description": "Private standalone pages the signed-in account may open; the landing page of `member` accounts.",
+        "operationId": "list_my_chat_pages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatPageResponse"
+                  },
+                  "title": "Response List My Chat Pages",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List My Chat Pages",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
     "/console/api/members": {
       "get": {
         "operationId": "list_members",
@@ -7120,12 +7191,12 @@
         ]
       },
       "post": {
-        "operationId": "add_admin",
+        "operationId": "add_member",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewAdminRequest"
+                "$ref": "#/components/schemas/NewMemberRequest"
               }
             }
           },
@@ -7153,7 +7224,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Add Admin",
+        "summary": "Add Member",
         "tags": [
           "members"
         ]
@@ -7161,7 +7232,7 @@
     },
     "/console/api/members/{account_id}": {
       "delete": {
-        "operationId": "remove_admin",
+        "operationId": "remove_member",
         "parameters": [
           {
             "in": "path",
@@ -7189,7 +7260,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Remove Admin",
+        "summary": "Remove Member",
         "tags": [
           "members"
         ]

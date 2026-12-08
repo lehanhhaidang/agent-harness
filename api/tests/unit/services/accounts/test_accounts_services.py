@@ -16,7 +16,7 @@ from services.accounts.contracts import (
     MemberNotFoundError,
     SetupAlreadyDoneError,
 )
-from services.accounts.members import MemberService, NewAdminInput
+from services.accounts.members import MemberService, NewMemberInput
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupInput, SetupService
 from tests.fakes.accounts import (
@@ -180,30 +180,63 @@ def owner_caller(accounts: InMemoryAccounts) -> AdminCaller:
 def test_owner_adds_and_removes_an_admin(sessions, accounts, hasher) -> None:
     members, owner = MemberService(accounts=accounts, hasher=hasher), owner_caller(accounts)
 
-    added = members.add_admin(owner, NewAdminInput(email="Admin@Example.com", name="Admin", password="admin-pass"))
+    added = members.add(owner, NewMemberInput(email="Admin@Example.com", name="Admin", password="admin-pass"))
     assert (added.account.email, added.role) == ("admin@example.com", WorkspaceRole.ADMIN)
 
-    members.remove_admin(owner, added.account.id)
+    members.remove(owner, added.account.id)
     assert [m.role for m in members.list(owner)] == [WorkspaceRole.OWNER]
 
 
-def test_admin_cannot_change_members(sessions, accounts, hasher) -> None:
+def test_admin_cannot_add_admins_or_remove_the_owner(sessions, accounts, hasher) -> None:
     owner = owner_caller(accounts)
     admin = AdminCaller(account_id=AccountId(uuid4()), workspace_id=owner.workspace_id, role=WorkspaceRole.ADMIN)
     members = MemberService(accounts=accounts, hasher=hasher)
 
     with pytest.raises(ForbiddenError):
-        members.add_admin(admin, NewAdminInput(email="x@example.com", name="X", password="password1"))
+        members.add(admin, NewMemberInput(email="x@example.com", name="X", password="password1"))
     with pytest.raises(ForbiddenError):
-        members.remove_admin(admin, owner.account_id)
+        members.remove(admin, owner.account_id)
 
 
 def test_owner_cannot_remove_themselves_or_reuse_an_email(sessions, accounts, hasher) -> None:
     members, owner = MemberService(accounts=accounts, hasher=hasher), owner_caller(accounts)
 
     with pytest.raises(ForbiddenError):
-        members.remove_admin(owner, owner.account_id)
+        members.remove(owner, owner.account_id)
     with pytest.raises(EmailTakenError):
-        members.add_admin(owner, NewAdminInput(email=OWNER_EMAIL, name="Dup", password="password1"))
+        members.add(owner, NewMemberInput(email=OWNER_EMAIL, name="Dup", password="password1"))
     with pytest.raises(MemberNotFoundError):
-        members.remove_admin(owner, AccountId(uuid4()))
+        members.remove(owner, AccountId(uuid4()))
+
+
+def test_owner_and_admins_manage_members_but_admins_not_admins(sessions, accounts, hasher) -> None:
+    members, owner = MemberService(accounts=accounts, hasher=hasher), owner_caller(accounts)
+    other_admin = members.add(owner, NewMemberInput(email="a2@example.com", name="A2", password="password1"))
+    admin = AdminCaller(account_id=AccountId(uuid4()), workspace_id=owner.workspace_id, role=WorkspaceRole.ADMIN)
+    staff = NewMemberInput(email="staff@example.com", name="Staff", password="password1", role=WorkspaceRole.MEMBER)
+
+    added = members.add(admin, staff)
+    assert added.role is WorkspaceRole.MEMBER
+    with pytest.raises(ForbiddenError):
+        members.remove(admin, other_admin.account.id)
+    members.remove(admin, added.account.id)
+
+    by_owner = members.add(owner, staff)
+    members.remove(owner, by_owner.account.id)
+
+
+def test_members_manage_nobody(sessions, accounts, hasher) -> None:
+    members, owner = MemberService(accounts=accounts, hasher=hasher), owner_caller(accounts)
+    staff = members.add(
+        owner, NewMemberInput(email="staff@example.com", name="Staff", password="password1", role=WorkspaceRole.MEMBER)
+    )
+    member = AdminCaller(account_id=staff.account.id, workspace_id=owner.workspace_id, role=WorkspaceRole.MEMBER)
+
+    with pytest.raises(ForbiddenError):
+        members.add(
+            member, NewMemberInput(email="x@example.com", name="X", password="password1", role=WorkspaceRole.MEMBER)
+        )
+    with pytest.raises(ForbiddenError):
+        members.add(
+            owner, NewMemberInput(email="y@example.com", name="Y", password="password1", role=WorkspaceRole.OWNER)
+        )

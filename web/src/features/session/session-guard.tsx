@@ -16,6 +16,8 @@ import { Button, PanelSkeleton, Skeleton } from "@/shared/ui";
 
 import { useMe, useSetupStatus } from "./session-queries";
 
+const MEMBER = "member";
+
 const CurrentAdmin = createContext<MeResponse | null>(null);
 
 /** The signed-in admin. Only valid below `SessionGuard`. */
@@ -38,6 +40,8 @@ export function SessionGuard({ children }: { children: ReactNode }) {
   if (me.isError && apiErrorCode(me.error) === INVALID_SESSION) redirect("/sign-in");
   if (me.isError) return <GuardError error={me.error} onRetry={() => void me.refetch()} />;
   if (!me.data) return <GuardLoading />;
+  // Members only chat on private standalone pages; the Admin UI is not theirs (spec P2-07).
+  if (me.data.role === MEMBER) redirect("/my-chats");
   return <CurrentAdmin value={me.data}>{children}</CurrentAdmin>;
 }
 

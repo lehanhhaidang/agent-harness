@@ -24,6 +24,7 @@ type StandaloneValues = {
   anonymousRoleId: string;
   ownerRoleId: string;
   adminRoleId: string;
+  memberRoleId: string;
   historyEnabled: boolean;
 };
 
@@ -33,6 +34,7 @@ function readStandaloneValues(
   const dep = deployments?.find((item) => item.kind === "standalone");
   const ownerMap = dep?.role_mappings.find((item) => item.external_role === "owner");
   const adminMap = dep?.role_mappings.find((item) => item.external_role === "admin");
+  const memberMap = dep?.role_mappings.find((item) => item.external_role === "member");
   const accessMode: StandaloneAccessMode = dep?.anonymous_enabled === false ? "private" : "public";
   return {
     code: dep?.code ?? null,
@@ -41,6 +43,7 @@ function readStandaloneValues(
     anonymousRoleId: dep?.anonymous_role_id ?? "",
     ownerRoleId: ownerMap?.role_id ?? "",
     adminRoleId: adminMap?.role_id ?? "",
+    memberRoleId: memberMap?.role_id ?? "",
     historyEnabled: dep?.history_enabled ?? true,
   };
 }
@@ -61,6 +64,7 @@ export function StandaloneDeploymentPanel({ appId }: { appId: string }) {
     server.anonymousRoleId,
     server.ownerRoleId,
     server.adminRoleId,
+    server.memberRoleId,
     server.historyEnabled,
   ].join(":");
   const [syncedKey, setSyncedKey] = useState(serverKey);
@@ -74,7 +78,7 @@ export function StandaloneDeploymentPanel({ appId }: { appId: string }) {
   function hasRequiredRoles(next: StandaloneValues): boolean {
     if (!next.enabled) return true;
     if (next.accessMode === "public") return Boolean(next.anonymousRoleId);
-    return Boolean(next.ownerRoleId || next.adminRoleId);
+    return Boolean(next.ownerRoleId || next.adminRoleId || next.memberRoleId);
   }
 
   function commit(next: StandaloneValues) {
@@ -90,6 +94,7 @@ export function StandaloneDeploymentPanel({ appId }: { appId: string }) {
           anonymous_role_id: next.accessMode === "public" ? next.anonymousRoleId || null : null,
           owner_role_id: next.accessMode === "private" ? next.ownerRoleId || null : null,
           admin_role_id: next.accessMode === "private" ? next.adminRoleId || null : null,
+          member_role_id: next.accessMode === "private" ? next.memberRoleId || null : null,
           history_enabled: next.historyEnabled,
         },
       },
@@ -201,6 +206,14 @@ function StandaloneRoleFields({
         label={t("apps.consoleAdminRole")}
         value={draft.adminRoleId}
         onValueChange={(adminRoleId) => onCommit({ ...draft, adminRoleId })}
+        options={roleOptions}
+      />
+      <SelectField
+        name="standalone_member_role"
+        label={t("apps.standaloneMemberRole")}
+        description={t("apps.standaloneMemberRoleHint")}
+        value={draft.memberRoleId}
+        onValueChange={(memberRoleId) => onCommit({ ...draft, memberRoleId })}
         options={roleOptions}
       />
     </div>

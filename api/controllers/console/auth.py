@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 
-from controllers.console.admission import AdminDep
+from controllers.console.admission import AccountDep
 from controllers.console.cookies import REFRESH_COOKIE, clear_session_cookies, read_cookie, set_session_cookies
 from controllers.console.errors import console_error_response
 from extensions.dependencies import ServicesDep
@@ -55,11 +55,11 @@ def refresh(request: Request, response: Response, services: ServicesDep) -> Sess
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def sign_out(_: AdminDep, request: Request, response: Response, services: ServicesDep) -> None:
+def sign_out(_: AccountDep, request: Request, response: Response, services: ServicesDep) -> None:
     services.sessions.sign_out(read_cookie(request, REFRESH_COOKIE, services.console))
     clear_session_cookies(response, services.console)
 
 
 @router.get("/me", response_model=MeResponse)
-def get_me(caller: AdminDep) -> MeResponse:
+def get_me(caller: AccountDep) -> MeResponse:
     return MeResponse(account_id=caller.account_id, workspace_id=caller.workspace_id, role=caller.role.value)

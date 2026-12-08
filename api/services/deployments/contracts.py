@@ -137,6 +137,16 @@ class StandaloneDeploymentInput:
     owner_role_id: RoleId | None = None
     admin_role_id: RoleId | None = None
     history_enabled: bool = True
+    member_role_id: RoleId | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChatPage:
+    """A private standalone page the signed-in account may open."""
+
+    app_name: str
+    deployment_name: str
+    code: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -341,6 +351,10 @@ class DeploymentStore(Protocol):
         ...
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]: ...
+
+    def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
+        """Enabled private standalone pages of the workspace that map `workspace_role` to an app role."""
+        ...
 
     def upsert_api_deployment(
         self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str, data: ApiDeploymentInput

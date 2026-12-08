@@ -22,6 +22,7 @@ from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
     AppRoleSummary,
+    ChatPage,
     ConsoleDeploymentInput,
     ConsoleRoleNotMappedError,
     DeploymentRecord,
@@ -65,6 +66,9 @@ class FakeDeploymentStore:
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
         return self.roles
+
+    def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
+        return []
 
     def upsert_api_deployment(
         self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str, data: ApiDeploymentInput

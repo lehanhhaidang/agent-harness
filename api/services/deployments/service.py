@@ -18,6 +18,7 @@ from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
     AppRoleSummary,
+    ChatPage,
     ConsoleDeploymentInput,
     ConsoleRoleNotMappedError,
     DeploymentNotFoundError,
@@ -103,6 +104,7 @@ class DeploymentService:
                 data.access_mode is StandaloneAccessMode.PRIVATE
                 and data.owner_role_id is None
                 and data.admin_role_id is None
+                and data.member_role_id is None
             ):
                 raise InvalidRoleMappingError(
                     "Assign an app role to at least one workspace role before enabling a private standalone page."
@@ -113,6 +115,10 @@ class DeploymentService:
             default_code=self.new_token(CONSOLE_CODE_BYTES),
             data=data,
         )
+
+    def list_chat_pages(self, caller: AdminCaller) -> list[ChatPage]:
+        """The private standalone pages the caller's workspace role may open (the landing page of members)."""
+        return self.store.list_chat_pages(caller.workspace_id, caller.role)
 
     def upsert_api(self, caller: AdminCaller, app_id: AppId, data: ApiDeploymentInput) -> DeploymentRecord:
         """Raises `InvalidDeploymentSettingsError` for a name outside 1 to 128 characters."""

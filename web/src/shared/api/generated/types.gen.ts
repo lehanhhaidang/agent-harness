@@ -393,6 +393,24 @@ export type ChatMessageResponse = {
 };
 
 /**
+ * ChatPageResponse
+ */
+export type ChatPageResponse = {
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Deployment Name
+     */
+    deployment_name: string;
+};
+
+/**
  * ChatRequest
  */
 export type ChatRequest = {
@@ -1332,9 +1350,9 @@ export type ModelChoiceBody = {
 };
 
 /**
- * NewAdminRequest
+ * NewMemberRequest
  */
-export type NewAdminRequest = {
+export type NewMemberRequest = {
     /**
      * Email
      */
@@ -1347,6 +1365,12 @@ export type NewAdminRequest = {
      * Password
      */
     password: string;
+    /**
+     * Role
+     *
+     * `member` may only chat on private standalone pages.
+     */
+    role?: 'admin' | 'member';
 };
 
 /**
@@ -2198,6 +2222,10 @@ export type StandaloneDeploymentBody = {
      * History Enabled
      */
     history_enabled?: boolean;
+    /**
+     * Member Role Id
+     */
+    member_role_id?: string | null;
     /**
      * Owner Role Id
      */
@@ -4333,6 +4361,24 @@ export type GetMeResponses = {
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
 
+export type ListMyChatPagesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/me/chat-pages';
+};
+
+export type ListMyChatPagesResponses = {
+    /**
+     * Response List My Chat Pages
+     *
+     * Successful Response
+     */
+    200: Array<ChatPageResponse>;
+};
+
+export type ListMyChatPagesResponse = ListMyChatPagesResponses[keyof ListMyChatPagesResponses];
+
 export type ListMembersData = {
     body?: never;
     path?: never;
@@ -4351,32 +4397,32 @@ export type ListMembersResponses = {
 
 export type ListMembersResponse = ListMembersResponses[keyof ListMembersResponses];
 
-export type AddAdminData = {
-    body: NewAdminRequest;
+export type AddMemberData = {
+    body: NewMemberRequest;
     path?: never;
     query?: never;
     url: '/console/api/members';
 };
 
-export type AddAdminErrors = {
+export type AddMemberErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type AddAdminError = AddAdminErrors[keyof AddAdminErrors];
+export type AddMemberError = AddMemberErrors[keyof AddMemberErrors];
 
-export type AddAdminResponses = {
+export type AddMemberResponses = {
     /**
      * Successful Response
      */
     201: MemberResponse;
 };
 
-export type AddAdminResponse = AddAdminResponses[keyof AddAdminResponses];
+export type AddMemberResponse = AddMemberResponses[keyof AddMemberResponses];
 
-export type RemoveAdminData = {
+export type RemoveMemberData = {
     body?: never;
     path: {
         /**
@@ -4388,23 +4434,23 @@ export type RemoveAdminData = {
     url: '/console/api/members/{account_id}';
 };
 
-export type RemoveAdminErrors = {
+export type RemoveMemberErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type RemoveAdminError = RemoveAdminErrors[keyof RemoveAdminErrors];
+export type RemoveMemberError = RemoveMemberErrors[keyof RemoveMemberErrors];
 
-export type RemoveAdminResponses = {
+export type RemoveMemberResponses = {
     /**
      * Successful Response
      */
     204: void;
 };
 
-export type RemoveAdminResponse = RemoveAdminResponses[keyof RemoveAdminResponses];
+export type RemoveMemberResponse = RemoveMemberResponses[keyof RemoveMemberResponses];
 
 export type ListProvidersData = {
     body?: never;

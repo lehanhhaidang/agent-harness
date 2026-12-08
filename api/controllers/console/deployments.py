@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Path, status
 from pydantic import BaseModel, Field
 
-from controllers.console.admission import AdminDep
+from controllers.console.admission import AccountDep, AdminDep
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller, RoleId
@@ -106,6 +106,7 @@ class StandaloneDeploymentBody(BaseModel):
     anonymous_role_id: UUID | None = None
     owner_role_id: UUID | None = None
     admin_role_id: UUID | None = None
+    member_role_id: UUID | None = None
     history_enabled: bool = True
 
 
@@ -295,6 +296,7 @@ def upsert_standalone_deployment(
             anonymous_role_id=RoleId(body.anonymous_role_id) if body.anonymous_role_id else None,
             owner_role_id=RoleId(body.owner_role_id) if body.owner_role_id else None,
             admin_role_id=RoleId(body.admin_role_id) if body.admin_role_id else None,
+            member_role_id=RoleId(body.member_role_id) if body.member_role_id else None,
             history_enabled=body.history_enabled,
         ),
     )
@@ -317,10 +319,12 @@ def upsert_api_deployment(
 @router.post("/deployments/standalone/{code}/session", response_model=ConsoleSessionResponse)
 def start_private_standalone_session(
     code: Annotated[str, Path(min_length=1, max_length=64)],
-    caller: AdminDep,
+    caller: AccountDep,
     services: ServicesDep,
 ) -> ConsoleSessionResponse:
-    """Issue a short-lived chat session for a `private` standalone page bound to the signed-in account."""
+    """Issue a short-lived chat session for a `private` standalone page bound to the signed-in account.
+
+    Open to `member` accounts (spec P2-07)."""
     return _console_session(services.deployments.issue_standalone_session(caller, code))
 
 
@@ -448,3 +452,18 @@ def set_rate_limits(
         caller, DeploymentId(deployment_id), RateLimitValues(**body.model_dump())
     )
     return _rate_limits(report)
+
+
+class ChatPageResponse(BaseModel):
+    app_name: str
+    deployment_name: str
+    code: str
+
+
+@router.get("/me/chat-pages", response_model=list[ChatPageResponse])
+def list_my_chat_pages(caller: AccountDep, services: ServicesDep) -> list[ChatPageResponse]:
+    """Private standalone pages the signed-in account may open; the landing page of `member` accounts."""
+    return [
+        ChatPageResponse(app_name=page.app_name, deployment_name=page.deployment_name, code=page.code)
+        for page in services.deployments.list_chat_pages(caller)
+    ]

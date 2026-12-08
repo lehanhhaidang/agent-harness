@@ -17,14 +17,26 @@ from services.accounts.contracts import ForbiddenError, InvalidSessionError
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
-def admit_admin(request: Request, services: ServicesDep) -> AdminCaller:
-    """Raises `InvalidSessionError` without a valid session, `ForbiddenError` on a failed CSRF check."""
+def admit_account(request: Request, services: ServicesDep) -> AdminCaller:
+    """Any signed-in account of the workspace, `member` included (spec P2-07).
+
+    Raises `InvalidSessionError` without a valid session, `ForbiddenError` on a failed CSRF check.
+    Only sign-out, the caller's own account, their chat pages, and private standalone sessions use it.
+    """
     token = read_cookie(request, ACCESS_COOKIE, services.console)
     if not token:
         raise InvalidSessionError
     caller = services.sessions.admit(token)
     if request.method not in SAFE_METHODS:
         _check_csrf(request, services, caller)
+    return caller
+
+
+def admit_admin(request: Request, services: ServicesDep) -> AdminCaller:
+    """An owner or admin. Raises as `admit_account`, and `ForbiddenError` for a `member`."""
+    caller = admit_account(request, services)
+    if not caller.administers:
+        raise ForbiddenError
     return caller
 
 
@@ -35,4 +47,5 @@ def _check_csrf(request: Request, services: ServicesDep, caller: AdminCaller) ->
         raise ForbiddenError
 
 
+AccountDep = Annotated[AdminCaller, Depends(admit_account)]
 AdminDep = Annotated[AdminCaller, Depends(admit_admin)]

@@ -67,7 +67,9 @@ The top navigation bar gives you access to:
 - **Language switcher (`EN | VI`):** Switches the Admin UI between English and Vietnamese (and syncs with same-origin embedded widgets).
 - **Theme:** Dark mode is enabled by default and saved in your browser.
 
-### Adding or Removing Admins
-- **Owner** accounts can add or remove **Admin** accounts under **Members** (entering name, email, and an initial password).
+### Adding or Removing Admins and Members
+- Under **Members**, enter a name, email, initial password, and a role.
+- **Owner** accounts add or remove **Admins**. The owner and admins add or remove **Members**.
 - **Admins** can configure providers, apps, roles, prompts, and knowledge bases.
+- **Members** are chat-only accounts, for example employees using an internal bot. They never see the Admin UI. After signing in they land on **Your chats** (`/my-chats`), which lists the private standalone pages whose **Role for members** gives them an app role.
 - Workspace **Owner/Admin** accounts are strictly for configuring Beso Harness—they are separate from the **end-user roles** used inside your embedded chat widget.

@@ -7,10 +7,11 @@ import { type MemberResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ConfirmButton, FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
 
-import { AddAdminDialog } from "./add-admin-dialog";
-import { useMembers, useRemoveAdmin } from "./members-queries";
+import { AddMemberDialog } from "./add-member-dialog";
+import { useMembers, useRemoveMember } from "./members-queries";
 
 const OWNER = "owner";
+const ADMIN = "admin";
 
 export function MembersPage() {
   const { t } = useTranslation();
@@ -18,13 +19,16 @@ export function MembersPage() {
   const admin = useCurrentAdmin();
   const members = useMembers();
   const isOwner = admin.role === OWNER;
+  /** The owner manages admins and members; admins manage members (spec P2-07). */
+  const canRemove = (member: MemberResponse) =>
+    member.role !== OWNER && (isOwner || member.role !== ADMIN);
 
   return (
     <>
       <PageHeader
         title={t("members.title")}
-        description={isOwner ? t("members.description") : t("members.ownerOnly")}
-        actions={isOwner ? <AddAdminDialog /> : null}
+        description={isOwner ? t("members.description") : t("members.adminDescription")}
+        actions={<AddMemberDialog canAddAdmins={isOwner} />}
       />
       <Panel title={t("members.listTitle")}>
         <FormError>{members.isError ? errorText(members.error) : null}</FormError>
@@ -47,7 +51,11 @@ export function MembersPage() {
               </thead>
               <tbody>
                 {members.data.map((member) => (
-                  <MemberRow key={member.account_id} member={member} canRemove={isOwner} />
+                  <MemberRow
+                    key={member.account_id}
+                    member={member}
+                    canRemove={canRemove(member)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -62,21 +70,22 @@ function MemberRow({ member, canRemove }: { member: MemberResponse; canRemove: b
   const { t } = useTranslation();
   const format = useFormat();
   const errorText = useApiErrorText();
-  const remove = useRemoveAdmin();
-  const isOwnerRow = member.role === OWNER;
+  const remove = useRemoveMember();
 
   return (
     <tr className="border-t border-border">
       <td className="py-2 pr-3">{member.name}</td>
       <td className="py-2 pr-3">{member.email}</td>
       <td className="py-2 pr-3 whitespace-nowrap">
-        {isOwnerRow ? t("members.owner") : t("members.admin")}
+        {t(
+          `members.${member.role === OWNER ? "owner" : member.role === ADMIN ? "admin" : "member"}`,
+        )}
       </td>
       <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
         {format.dateTime(member.joined_at)}
       </td>
       <td className="py-2 text-right whitespace-nowrap">
-        {canRemove && !isOwnerRow ? (
+        {canRemove ? (
           <ConfirmButton
             title={t("members.removeTitle", { name: member.name })}
             description={t("members.removeDescription")}

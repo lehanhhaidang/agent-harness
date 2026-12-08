@@ -1,4 +1,7 @@
-"""Workspace members: the owner adds and removes admins."""
+"""Workspace members.
+
+The owner adds and removes admins; the owner and admins add and remove members (spec P2-07).
+"""
 
 from dataclasses import dataclass
 
@@ -7,23 +10,27 @@ from libs.caller import AccountId, AdminCaller
 from services.accounts.contracts import (
     AccountStore,
     ForbiddenError,
+    MemberNotFoundError,
     MemberRecord,
     NewAccount,
     PasswordHasher,
     normalize_email,
 )
 
+ADDABLE_ROLES = (WorkspaceRole.ADMIN, WorkspaceRole.MEMBER)
+
 
 @dataclass(frozen=True, slots=True)
-class NewAdminInput:
+class NewMemberInput:
     email: str
     name: str
     password: str
+    role: WorkspaceRole = WorkspaceRole.ADMIN
 
 
 @dataclass(frozen=True, slots=True)
 class MemberService:
-    """Invariant: only the owner changes membership, and the owner can never be removed."""
+    """Invariants: only the owner manages admins; owners and admins manage members; the owner is never removed."""
 
     accounts: AccountStore
     hasher: PasswordHasher
@@ -31,24 +38,33 @@ class MemberService:
     def list(self, caller: AdminCaller) -> list[MemberRecord]:
         return self.accounts.list_members(caller.workspace_id)
 
-    def add_admin(self, caller: AdminCaller, data: NewAdminInput) -> MemberRecord:
-        """Raises `ForbiddenError` unless the caller is the owner, and `EmailTakenError` for a used email."""
-        self._require_owner(caller)
+    def add(self, caller: AdminCaller, data: NewMemberInput) -> MemberRecord:
+        """Raises `ForbiddenError` when the caller may not add this role, and `EmailTakenError` for a used email."""
+        if data.role not in ADDABLE_ROLES or not _may_manage(caller, data.role):
+            raise ForbiddenError
         account = NewAccount(
             email=normalize_email(data.email),
             name=data.name.strip(),
             password_hash=self.hasher.hash(data.password),
         )
-        return self.accounts.add_member(caller.workspace_id, account, WorkspaceRole.ADMIN)
+        return self.accounts.add_member(caller.workspace_id, account, data.role)
 
-    def remove_admin(self, caller: AdminCaller, account_id: AccountId) -> None:
-        """Raises `ForbiddenError` unless the caller is the owner; `MemberNotFoundError` if no such admin exists."""
-        self._require_owner(caller)
+    def remove(self, caller: AdminCaller, account_id: AccountId) -> None:
+        """Raises `ForbiddenError` when the caller may not remove this account (themselves or the owner included),
+        and `MemberNotFoundError` when it is not a member of the workspace."""
         if account_id == caller.account_id:
+            raise ForbiddenError
+        target = self.accounts.find_membership(account_id, caller.workspace_id)
+        if target is None:
+            raise MemberNotFoundError
+        if not _may_manage(caller, target.role):
             raise ForbiddenError
         self.accounts.remove_member(caller.workspace_id, account_id)
 
-    @staticmethod
-    def _require_owner(caller: AdminCaller) -> None:
-        if not caller.is_owner:
-            raise ForbiddenError
+
+def _may_manage(caller: AdminCaller, role: WorkspaceRole) -> bool:
+    if role is WorkspaceRole.OWNER:
+        return False
+    if role is WorkspaceRole.ADMIN:
+        return caller.is_owner
+    return caller.administers
