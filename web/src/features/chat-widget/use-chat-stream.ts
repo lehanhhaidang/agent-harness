@@ -18,6 +18,31 @@ import { type AnswerSource, type SseHandlers, streamAnswer } from "./run-stream"
 /** Client-side error codes, next to the server's `error` event codes. */
 export const NETWORK_ERROR = "network";
 const UNAUTHORIZED = 401;
+const TOO_MANY_REQUESTS = 429;
+
+type Refusal = { code: string; retryAfterSeconds: number };
+
+/**
+ * The generated SSE client reports only the status of a refused request, so this `fetch` reads the
+ * code and `Retry-After` of a `429` before the client discards the response.
+ */
+function fetchNotingRefusal(onRefused: (refusal: Refusal) => void): typeof fetch {
+  return async (input, init) => {
+    const response = await globalThis.fetch(input, init);
+    if (response.status === TOO_MANY_REQUESTS) {
+      const body = (await response
+        .clone()
+        .json()
+        .catch(() => ({}))) as { code?: unknown };
+      const retryAfter = Number(response.headers.get("Retry-After"));
+      onRefused({
+        code: typeof body.code === "string" ? body.code : "rate_limited",
+        retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 1,
+      });
+    }
+    return response;
+  };
+}
 
 /** Each request opens at most one connection; `streamAnswer` decides on retries. */
 const SINGLE_ATTEMPT = { sseMaxRetryAttempts: 1, sseDefaultRetryDelay: 0 } as const;
@@ -33,6 +58,7 @@ function answerSource(
   auth: string | undefined,
   request: { query: string; conversationId: string | null },
   signal: AbortSignal,
+  onRefused: (refusal: Refusal) => void = () => {},
 ): AnswerSource {
   // Events are validated per frame in `readEvents`, which skips pings and unknown types;
   // the generated whole-response validator would reject them instead.
@@ -48,6 +74,7 @@ function answerSource(
       chat({
         ...common,
         ...handlers,
+        fetch: fetchNotingRefusal(onRefused),
         body: { query: request.query, conversation_id: request.conversationId },
       }),
     resume: (runId, lastEventId) => (handlers: SseHandlers) =>
@@ -83,6 +110,7 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
 
   async function runWithSource(
     buildSource: (token: string | undefined, signal: AbortSignal) => AnswerSource,
+    refused: () => Refusal | undefined = () => undefined,
   ) {
     const controller = new AbortController();
     abort.current = controller;
@@ -99,8 +127,11 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
         const renewed = await auth.renew();
         result = await streamAnswer(buildSource(renewed, controller.signal), onEvent, aborted);
       }
+      const refusal = refused();
       if (result.kind === "recovered") dispatch({ type: "recovered", run: result.run });
-      if (result.kind === "failed") dispatch({ type: "failed", code: NETWORK_ERROR });
+      else if (result.kind === "failed" && result.status === TOO_MANY_REQUESTS && refusal) {
+        dispatch({ type: "refused", ...refusal });
+      } else if (result.kind === "failed") dispatch({ type: "failed", code: NETWORK_ERROR });
     } catch {
       if (!aborted()) dispatch({ type: "failed", code: NETWORK_ERROR });
     } finally {
@@ -111,7 +142,14 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   function ask(query: string) {
     dispatch({ type: "asked", id: crypto.randomUUID(), query });
     const request = { query, conversationId: state.conversationId };
-    void runWithSource((token, signal) => answerSource(token, request, signal));
+    let refusal: Refusal | undefined;
+    void runWithSource(
+      (token, signal) =>
+        answerSource(token, request, signal, (noted) => {
+          refusal = noted;
+        }),
+      () => refusal,
+    );
   }
 
   function loadConversation(conversationId: string, messages: StoredMessageResponse[]) {

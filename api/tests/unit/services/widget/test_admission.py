@@ -20,6 +20,7 @@ from services.widget.contracts import (
     StandaloneInfo,
     UnknownAppError,
 )
+from tests.fakes.rate_limits import OpenGate
 
 CUSTOMER, GUEST = RoleId(uuid4()), RoleId(uuid4())
 
@@ -39,6 +40,7 @@ APP = PublicApp(
 )
 
 HOST = "https://host.example"
+IP = "203.0.113.7"
 
 
 class Directory:
@@ -125,11 +127,12 @@ def service(app: PublicApp = APP, roles: tuple[str, ...] = ("customer",)) -> Wid
         host_tokens=HostTokens(claims),
         widget_tokens=Tokens(),
         token_ttl=60,
+        gate=OpenGate(),
     )
 
 
 def test_host_user_keeps_only_app_roles_in_host_order() -> None:
-    session = service(roles=("admin", "guest", "customer")).admit_host_user("code", "t")
+    session = service(roles=("admin", "guest", "customer")).admit_host_user("code", "t", client_ip=IP)
 
     assert isinstance(session.caller, EndUserCaller)
     assert session.caller.deployment_id == APP.deployment_id
@@ -140,15 +143,17 @@ def test_host_user_keeps_only_app_roles_in_host_order() -> None:
 
 def test_host_user_without_app_role_or_host_auth_is_refused() -> None:
     with pytest.raises(NoAllowedRoleError):
-        service(roles=("admin",)).admit_host_user("code", "t")
+        service(roles=("admin",)).admit_host_user("code", "t", client_ip=IP)
     with pytest.raises(HostAuthNotConfiguredError):
-        service(app=replace(APP, jwks_url=None)).admit_host_user("code", "t")
+        service(app=replace(APP, jwks_url=None)).admit_host_user("code", "t", client_ip=IP)
     with pytest.raises(UnknownAppError):
-        service().admit_host_user("other", "t")
+        service().admit_host_user("other", "t", client_ip=IP)
 
 
 def test_anonymous_visitor_gets_the_anonymous_role() -> None:
-    session = service().admit_anonymous("code", "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", HOST)
+    session = service().admit_anonymous(
+        "code", "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", HOST, client_ip=IP
+    )
 
     assert isinstance(session.caller, AnonymousCaller)
     assert session.caller.role == "guest"
@@ -167,13 +172,13 @@ def test_anonymous_visitor_gets_the_anonymous_role() -> None:
 )
 def test_anonymous_visitor_is_refused(app: PublicApp, site_key: str, session_id: str) -> None:
     with pytest.raises(AnonymousAccessDeniedError):
-        service(app=app).admit_anonymous("code", site_key, session_id, HOST)
+        service(app=app).admit_anonymous("code", site_key, session_id, HOST, client_ip=IP)
 
 
 @pytest.mark.parametrize("origin", ["https://evil.example", "https://host.example:8443", "null"])
 def test_anonymous_visitor_from_another_site_is_refused(origin: str) -> None:
     with pytest.raises(OriginNotAllowedError):
-        service().admit_anonymous("code", "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", origin)
+        service().admit_anonymous("code", "pk_right", "browser-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", origin, client_ip=IP)
 
 
 def test_embed_settings_tell_the_widget_what_the_app_offers() -> None:
@@ -200,9 +205,9 @@ def test_explicit_role_mapping_ignores_unmapped_colliding_app_role_names() -> No
     )
 
     with pytest.raises(NoAllowedRoleError):
-        service(app=explicit_app, roles=("guest", "customer")).admit_host_user("code", "t")
+        service(app=explicit_app, roles=("guest", "customer")).admit_host_user("code", "t", client_ip=IP)
 
-    session = service(app=explicit_app, roles=("guest", "role_vip")).admit_host_user("code", "t")
+    session = service(app=explicit_app, roles=("guest", "role_vip")).admit_host_user("code", "t", client_ip=IP)
     assert isinstance(session.caller, EndUserCaller)
     assert (session.caller.roles, session.caller.role_ids) == (("customer",), (CUSTOMER,))
 
@@ -211,11 +216,11 @@ def test_standalone_public_admission_accepts_public_and_rejects_private() -> Non
     svc = service()
     assert svc.standalone_settings("pub-s").access_mode is StandaloneAccessMode.PUBLIC
 
-    pub_session = svc.admit_standalone_public("pub-s", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b")
+    pub_session = svc.admit_standalone_public("pub-s", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", client_ip=IP)
     assert isinstance(pub_session.caller, AnonymousCaller)
     assert pub_session.caller.role == "guest"
 
     with pytest.raises(AnonymousAccessDeniedError):
-        svc.admit_standalone_public("priv-s", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b")
+        svc.admit_standalone_public("priv-s", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", client_ip=IP)
     with pytest.raises(UnknownAppError):
-        svc.admit_standalone_public("missing", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b")
+        svc.admit_standalone_public("missing", "visitor-1-5f0e2c7a-4b1d-4e8a-9c3f-2d6b", client_ip=IP)

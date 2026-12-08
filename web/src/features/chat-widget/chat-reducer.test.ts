@@ -14,6 +14,25 @@ function play(...events: StreamedEvent[]): ChatState {
 }
 
 describe("chatReducer", () => {
+  it("drops a refused question, keeps it for the composer, and clears the notice on the next ask", () => {
+    const refused = chatReducer(play(), {
+      type: "refused",
+      code: "rate_limited",
+      retryAfterSeconds: 42,
+    });
+
+    expect(refused.busy).toBe(false);
+    expect(refused.messages).toEqual([]);
+    expect(refused.refusal).toMatchObject({
+      code: "rate_limited",
+      retryAfterSeconds: 42,
+      query: "Hi",
+    });
+
+    const next = chatReducer(refused, { type: "asked", id: "2", query: "Hi" });
+    expect(next.refusal).toBeNull();
+  });
+
   it("adds the question and an empty answer while busy", () => {
     const state = play();
 

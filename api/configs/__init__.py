@@ -12,6 +12,7 @@ from configs.chat import ChatSettings
 from configs.database import DatabaseSettings, DatabaseType
 from configs.deployment import DeploymentEnvironment, DeploymentSettings
 from configs.outbound import OutboundSettings
+from configs.rate_limits import RateLimitSettings
 from configs.readers import ReaderSettings
 from configs.redis import RedisSettings
 from configs.security import SecuritySettings
@@ -25,6 +26,7 @@ class HarnessSettings(
     SecuritySettings,
     AuthSettings,
     ChatSettings,
+    RateLimitSettings,
     OutboundSettings,
     StorageSettings,
     ReaderSettings,

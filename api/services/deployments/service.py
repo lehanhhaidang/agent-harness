@@ -13,6 +13,8 @@ from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMod
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller, RoleId
 from services.accounts.contracts import AccountStore, InvalidSessionError
 from services.deployments.contracts import (
+    MAX_RATE_LIMIT_VALUE,
+    RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
     AppRoleSummary,
     ConsoleDeploymentInput,
@@ -22,9 +24,14 @@ from services.deployments.contracts import (
     DeploymentStore,
     HostTokenInspector,
     InvalidDeploymentKindError,
+    InvalidRateLimitsError,
     InvalidRoleMappingError,
     InvalidSigningKeyError,
+    LimitAboveCeilingError,
     MatchedRoleInfo,
+    RateLimitCeilings,
+    RateLimitReport,
+    RateLimitValues,
     RoleMappingInput,
     SignatureVerified,
     SigningKeyId,
@@ -33,6 +40,7 @@ from services.deployments.contracts import (
     StandaloneDeploymentInput,
     StandaloneRoleNotMappedError,
     TokenInspectionReport,
+    effective_rate_limits,
 )
 from services.widget.contracts import WidgetSession, WidgetTokenCodec
 
@@ -60,6 +68,7 @@ class DeploymentService:
     clock: Callable[[], datetime]
     max_signing_keys: int
     widget_token_ttl: int
+    rate_limit_ceilings: RateLimitCeilings
     new_token: Callable[[int], str] = secrets.token_urlsafe
 
     def list_by_app(self, caller: AdminCaller, app_id: AppId) -> list[DeploymentRecord]:
@@ -227,6 +236,35 @@ class DeploymentService:
                 unmatched_roles=(),
             )
         return _evaluate_claims(sig, deployment, app_roles, self.clock())
+
+    def get_rate_limits(self, caller: AdminCaller, deployment_id: DeploymentId) -> RateLimitReport:
+        values = self.store.get_rate_limits(caller.workspace_id, deployment_id)
+        return self._rate_limit_report(values)
+
+    def set_rate_limits(
+        self, caller: AdminCaller, deployment_id: DeploymentId, values: RateLimitValues
+    ) -> RateLimitReport:
+        """Raises `InvalidRateLimitsError`, `LimitAboveCeilingError`, or `DeploymentNotFoundError`."""
+        for name in RATE_LIMIT_FIELDS:
+            value = getattr(values, name)
+            if value is None:
+                continue
+            if not 0 <= value <= MAX_RATE_LIMIT_VALUE:
+                raise InvalidRateLimitsError
+            ceiling = getattr(self.rate_limit_ceilings, name)
+            if ceiling and value > ceiling:
+                raise LimitAboveCeilingError(
+                    f"{name.replace('_', ' ').capitalize()} may be at most {ceiling} on this install."
+                )
+        saved = self.store.set_rate_limits(caller.workspace_id, deployment_id, values)
+        return self._rate_limit_report(saved)
+
+    def _rate_limit_report(self, values: RateLimitValues) -> RateLimitReport:
+        return RateLimitReport(
+            values=values,
+            ceilings=self.rate_limit_ceilings,
+            effective=effective_rate_limits(values, self.rate_limit_ceilings),
+        )
 
     def _require_jwt_deployment(self, caller: AdminCaller, deployment_id: DeploymentId) -> DeploymentRecord:
         deployment = self.store.get_deployment(caller.workspace_id, deployment_id)

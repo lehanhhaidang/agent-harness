@@ -180,6 +180,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
             canStop={state.runId !== null}
             onAsk={ask}
             onStop={stop}
+            refusal={state.refusal}
           />
         </div>
       </main>

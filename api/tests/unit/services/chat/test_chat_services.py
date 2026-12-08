@@ -30,6 +30,7 @@ from tests.fakes.chat import (
     RecordingQueue,
     ScriptedRunner,
 )
+from tests.fakes.rate_limits import OpenGate
 
 CONFIG = ChatConfig(
     prompt_template="You help {{user.name}} as {{user.role}}.", prompt_version=3, provider="p", model="m"
@@ -64,7 +65,10 @@ class Harness:
         )
         self.runner = runner or ScriptedRunner()
         self.knowledge = knowledge or FixedKnowledge()
-        self.chat = ChatService(conversations=self.store, events=self.events, stop_flags=self.flags, queue=self.queue)
+        self.gate = OpenGate()
+        self.chat = ChatService(
+            conversations=self.store, events=self.events, stop_flags=self.flags, queue=self.queue, gate=self.gate
+        )
         self.worker = ChatRunService(
             runs=self.store,
             configs=FixedConfig(config),

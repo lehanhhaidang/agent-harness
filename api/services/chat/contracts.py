@@ -307,6 +307,12 @@ class StopFlags(Protocol):
     def is_stop_requested(self, run_id: RunId) -> bool: ...
 
 
+class MessageGate(Protocol):
+    def check_message(self, owner: Owner) -> None:
+        """Admit one more message from `owner`, or raise `RateLimitedError` / `TooManyActiveRunsError`."""
+        ...
+
+
 class RunQueue(Protocol):
     def enqueue(self, run_id: RunId) -> None:
         """Queue the run for a worker. Duplicate deliveries are harmless: workers claim runs."""

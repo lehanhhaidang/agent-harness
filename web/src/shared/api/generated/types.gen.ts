@@ -1367,6 +1367,68 @@ export type ProviderResponse = {
 };
 
 /**
+ * RateLimitFields
+ */
+export type RateLimitFields = {
+    /**
+     * Max Active Runs
+     */
+    max_active_runs?: number | null;
+    /**
+     * Messages Per Deployment Per Minute
+     */
+    messages_per_deployment_per_minute?: number | null;
+    /**
+     * Messages Per End User Per Minute
+     */
+    messages_per_end_user_per_minute?: number | null;
+    /**
+     * Session Starts Per Ip Per Minute
+     */
+    session_starts_per_ip_per_minute?: number | null;
+};
+
+/**
+ * RateLimitNumbers
+ */
+export type RateLimitNumbers = {
+    /**
+     * Max Active Runs
+     */
+    max_active_runs: number;
+    /**
+     * Messages Per Deployment Per Minute
+     */
+    messages_per_deployment_per_minute: number;
+    /**
+     * Messages Per End User Per Minute
+     */
+    messages_per_end_user_per_minute: number;
+    /**
+     * Session Starts Per Ip Per Minute
+     */
+    session_starts_per_ip_per_minute: number;
+};
+
+/**
+ * RateLimitsResponse
+ */
+export type RateLimitsResponse = {
+    /**
+     * Operator ceilings; 0 means no ceiling.
+     */
+    ceilings: RateLimitNumbers;
+    /**
+     * The limits in force; 0 means unlimited.
+     */
+    effective: RateLimitNumbers;
+    /**
+     * As saved; null means the suggested default, 0 no own limit.
+     */
+    values: RateLimitFields;
+};
+
+/**
  * ReaderKind
  *
  * Which reader extracts text: built in, or an optional container the operator runs.
@@ -2887,6 +2949,66 @@ export type StartPrivateStandaloneSessionResponses = {
 };
 
 export type StartPrivateStandaloneSessionResponse = StartPrivateStandaloneSessionResponses[keyof StartPrivateStandaloneSessionResponses];
+
+export type GetRateLimitsData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/rate-limits';
+};
+
+export type GetRateLimitsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRateLimitsError = GetRateLimitsErrors[keyof GetRateLimitsErrors];
+
+export type GetRateLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RateLimitsResponse;
+};
+
+export type GetRateLimitsResponse = GetRateLimitsResponses[keyof GetRateLimitsResponses];
+
+export type SetRateLimitsData = {
+    body: RateLimitFields;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/rate-limits';
+};
+
+export type SetRateLimitsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetRateLimitsError = SetRateLimitsErrors[keyof SetRateLimitsErrors];
+
+export type SetRateLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: RateLimitsResponse;
+};
+
+export type SetRateLimitsResponse = SetRateLimitsResponses[keyof SetRateLimitsResponses];
 
 export type SetDeploymentRoleMappingData = {
     body: RoleMappingBody;

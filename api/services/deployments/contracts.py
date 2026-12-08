@@ -9,10 +9,73 @@ from uuid import UUID
 from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.rate_limits import effective_limit
 
 SigningKeyId = NewType("SigningKeyId", UUID)
 
 # ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class RateLimitValues:
+    """Per-deployment rate limits as saved. None: the suggested default; 0: no limit of the deployment's own."""
+
+    messages_per_end_user_per_minute: int | None = None
+    messages_per_deployment_per_minute: int | None = None
+    max_active_runs: int | None = None
+    session_starts_per_ip_per_minute: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RateLimitCeilings:
+    """Operator ceilings from the environment. 0: no ceiling."""
+
+    messages_per_end_user_per_minute: int = 0
+    messages_per_deployment_per_minute: int = 0
+    max_active_runs: int = 0
+    session_starts_per_ip_per_minute: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class EffectiveRateLimits:
+    """The limits in force. 0: unlimited."""
+
+    messages_per_end_user_per_minute: int
+    messages_per_deployment_per_minute: int
+    max_active_runs: int
+    session_starts_per_ip_per_minute: int
+
+
+RATE_LIMIT_FIELDS = (
+    "messages_per_end_user_per_minute",
+    "messages_per_deployment_per_minute",
+    "max_active_runs",
+    "session_starts_per_ip_per_minute",
+)
+SUGGESTED_RATE_LIMITS = EffectiveRateLimits(
+    messages_per_end_user_per_minute=20,
+    messages_per_deployment_per_minute=300,
+    max_active_runs=20,
+    session_starts_per_ip_per_minute=30,
+)
+"""Suggested defaults, settled with the owner (2026-12-08)."""
+MAX_RATE_LIMIT_VALUE = 100_000
+
+
+def effective_rate_limits(values: RateLimitValues, ceilings: RateLimitCeilings) -> EffectiveRateLimits:
+    return EffectiveRateLimits(
+        **{
+            name: effective_limit(getattr(values, name), getattr(SUGGESTED_RATE_LIMITS, name), getattr(ceilings, name))
+            for name in RATE_LIMIT_FIELDS
+        }
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class RateLimitReport:
+    values: RateLimitValues
+    ceilings: RateLimitCeilings
+    effective: EffectiveRateLimits
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +278,14 @@ class StandaloneRoleNotMappedError(DeploymentsError):
     message = "Your workspace role does not have an app role assigned on this standalone chat page."
 
 
+class InvalidRateLimitsError(DeploymentsError):
+    message = f"Rate limits must be whole numbers from 0 to {MAX_RATE_LIMIT_VALUE}."
+
+
+class LimitAboveCeilingError(DeploymentsError):
+    message = "A rate limit is above the ceiling the operator set for this install."
+
+
 # ---------- ports ----------
 
 
@@ -254,6 +325,16 @@ class DeploymentStore(Protocol):
         ...
 
     def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]: ...
+
+    def get_rate_limits(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> RateLimitValues:
+        """Raises `DeploymentNotFoundError`."""
+        ...
+
+    def set_rate_limits(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, values: RateLimitValues
+    ) -> RateLimitValues:
+        """Replace the deployment's saved limits. Raises `DeploymentNotFoundError`."""
+        ...
 
     def add_signing_key(
         self,

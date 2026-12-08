@@ -44,3 +44,19 @@ Retrieved Knowledge Base chunks are wrapped in explicit `<knowledge>` and `<sour
 - Provider API keys and External Knowledge API keys are encrypted in PostgreSQL using `BESO_SECRET_KEY`.
 - If you did not set `BESO_SECRET_KEY` in `docker/.env`, Beso Harness generated it inside the `harness-storage` Docker volume.
 - **Always back up `harness-storage` alongside your PostgreSQL database**, and never delete or change `BESO_SECRET_KEY` once keys are saved.
+
+## 6. Rate Limits
+
+Each deployment limits how fast people can chat, with suggested defaults:
+
+| Limit | Default |
+|---|---|
+| Messages per person per minute | 20 |
+| Messages per deployment per minute | 300 |
+| Answers generated at once per deployment | 20 |
+| Chat sessions started per IP address per minute | 30 |
+
+- Change them per deployment with `GET`/`PUT /console/api/deployments/{deployment_id}/rate-limits` (fields in the Admin UI come later in P2). `null` uses the default; `0` sets no limit of the deployment's own.
+- The operator can cap what any deployment may set with the `RATE_LIMIT_CEILING_*` variables in `docker/.env`.
+- A refused message returns `429` with a `Retry-After` header; the widget shows "try again in N seconds" and keeps the question in the box.
+- The per-IP limit trusts the `X-Forwarded-For` header from the proxies counted by `TRUSTED_PROXY_HOPS` (default 1). Put Beso Harness behind a reverse proxy that appends the client address (the usual HTTPS setup) and do not publish the API port to the internet; otherwise a client can forge the header to get around the per-IP limit. The other limits still apply.

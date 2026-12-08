@@ -588,6 +588,35 @@ export const zProviderResponse = z.object({
 });
 
 /**
+ * RateLimitFields
+ */
+export const zRateLimitFields = z.object({
+    max_active_runs: z.int().nullish(),
+    messages_per_deployment_per_minute: z.int().nullish(),
+    messages_per_end_user_per_minute: z.int().nullish(),
+    session_starts_per_ip_per_minute: z.int().nullish()
+});
+
+/**
+ * RateLimitNumbers
+ */
+export const zRateLimitNumbers = z.object({
+    max_active_runs: z.int(),
+    messages_per_deployment_per_minute: z.int(),
+    messages_per_end_user_per_minute: z.int(),
+    session_starts_per_ip_per_minute: z.int()
+});
+
+/**
+ * RateLimitsResponse
+ */
+export const zRateLimitsResponse = z.object({
+    ceilings: zRateLimitNumbers,
+    effective: zRateLimitNumbers,
+    values: zRateLimitFields
+});
+
+/**
  * ReaderKind
  *
  * Which reader extracts text: built in, or an optional container the operator runs.
@@ -1391,6 +1420,26 @@ export const zStartPrivateStandaloneSessionPath = z.object({
  * Successful Response
  */
 export const zStartPrivateStandaloneSessionResponse = zConsoleSessionResponse;
+
+export const zGetRateLimitsPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetRateLimitsResponse = zRateLimitsResponse;
+
+export const zSetRateLimitsBody = zRateLimitFields;
+
+export const zSetRateLimitsPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetRateLimitsResponse = zRateLimitsResponse;
 
 export const zSetDeploymentRoleMappingBody = zRoleMappingBody;
 
