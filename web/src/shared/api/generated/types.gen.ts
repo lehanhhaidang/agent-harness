@@ -396,6 +396,26 @@ export type AppToolResponse = {
 };
 
 /**
+ * AppToolsResponse
+ */
+export type AppToolsResponse = {
+    /**
+     * The operator's ceilings.
+     */
+    limits: PolicyLimitsResponse;
+    /**
+     * Max Tool Calls
+     *
+     * In force for one run.
+     */
+    max_tool_calls: number;
+    /**
+     * Tools
+     */
+    tools: Array<AttachedToolResponse>;
+};
+
+/**
  * ApproveMcpToolsRequest
  */
 export type ApproveMcpToolsRequest = {
@@ -421,6 +441,129 @@ export type ApprovedToolRequest = {
      * Name
      */
     name: string;
+};
+
+/**
+ * AttachToolRequest
+ */
+export type AttachToolRequest = {
+    approver?: ToolApprover;
+    /**
+     * Calls Per Minute
+     *
+     * Per end user. Null: no limit of its own.
+     */
+    calls_per_minute?: number | null;
+    /**
+     * Display Label
+     *
+     * Shown in the chat for this tool.
+     */
+    display_label?: string | null;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Modes
+     *
+     * By role id; roles left out keep their mode (or get the suggested one).
+     */
+    modes?: {
+        [key: string]: RoleModeModel;
+    };
+    /**
+     * Settings
+     *
+     * Send a masked value back to keep it.
+     */
+    settings?: {
+        [key: string]: string;
+    };
+    /**
+     * Timeout Seconds
+     *
+     * Null: the tool's own timeout.
+     */
+    timeout_seconds?: number | null;
+    /**
+     * Tool
+     */
+    tool: string;
+};
+
+/**
+ * AttachedToolResponse
+ */
+export type AttachedToolResponse = {
+    approver: ToolApprover;
+    /**
+     * Calls Per Minute
+     */
+    calls_per_minute: number | null;
+    /**
+     * Changed
+     *
+     * Its definition changed since this was last saved. Saving accepts the change.
+     */
+    changed: boolean;
+    /**
+     * Description
+     *
+     * What the model reads; null when the tool is not available.
+     */
+    description: string | null;
+    /**
+     * Display Label
+     */
+    display_label: string | null;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Modes
+     *
+     * By role id; a role that is missing is blocked.
+     */
+    modes: {
+        [key: string]: RoleModeModel;
+    };
+    /**
+     * Parameters
+     */
+    parameters: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Settings
+     *
+     * Secret values are masked.
+     */
+    settings: {
+        [key: string]: string;
+    };
+    /**
+     * Settings Schema
+     */
+    settings_schema: Array<FormFieldResponse>;
+    source: ToolSource;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number | null;
+    /**
+     * Tool
+     */
+    tool: string;
+    /**
+     * Why runs leave the tool out; null when it can run.
+     */
+    unavailable: Unavailable | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<'nested_approval_refused'>;
 };
 
 /**
@@ -472,6 +615,42 @@ export type AuthResponse = {
      * Masked.
      */
     value: string;
+};
+
+/**
+ * AvailableToolResponse
+ */
+export type AvailableToolResponse = {
+    /**
+     * Attached
+     */
+    attached: boolean;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Parameters
+     */
+    parameters: {
+        [key: string]: unknown;
+    };
+    /**
+     * Settings Schema
+     */
+    settings_schema: Array<FormFieldResponse>;
+    source: ToolSource;
+    /**
+     * Suggested Modes
+     */
+    suggested_modes: {
+        [key: string]: RoleModeModel;
+    };
+    /**
+     * Tool
+     */
+    tool: string;
+    unavailable: Unavailable | null;
 };
 
 /**
@@ -650,7 +829,7 @@ export type CheckSubjectResponse = {
     /**
      * Kind
      */
-    kind: 'app' | 'role' | 'knowledge_base' | 'deployment';
+    kind: 'app' | 'role' | 'knowledge_base' | 'deployment' | 'tool';
     /**
      * Name
      */
@@ -715,6 +894,17 @@ export type CodeSandboxResponse = {
      * Providers
      */
     providers: Array<SandboxProviderResponse>;
+};
+
+/**
+ * ConditionModel
+ */
+export type ConditionModel = {
+    match?: RuleMatch;
+    /**
+     * Rules
+     */
+    rules: Array<RuleModel>;
 };
 
 /**
@@ -2149,6 +2339,38 @@ export type PendingFileResponse = {
 };
 
 /**
+ * PolicyLimitsResponse
+ */
+export type PolicyLimitsResponse = {
+    /**
+     * App Tool Timeout Seconds
+     */
+    app_tool_timeout_seconds: number;
+    /**
+     * Calls Per Minute
+     *
+     * 0: no ceiling.
+     */
+    calls_per_minute: number;
+    /**
+     * Max Tool Calls
+     */
+    max_tool_calls: number;
+    /**
+     * Max Tools
+     */
+    max_tools: number;
+    /**
+     * Tool Timeout Seconds
+     */
+    tool_timeout_seconds: number;
+    /**
+     * Warn Above Tools
+     */
+    warn_above_tools: number;
+};
+
+/**
  * PreviewChunkResponse
  */
 export type PreviewChunkResponse = {
@@ -2607,6 +2829,17 @@ export type RoleMappingItemBody = {
 export type RoleMatchMode = 'direct' | 'explicit';
 
 /**
+ * RoleModeModel
+ */
+export type RoleModeModel = {
+    /**
+     * Only for `approval`: calls that do not match run at once. Omit to ask every time.
+     */
+    condition?: ConditionModel | null;
+    mode: ToolMode;
+};
+
+/**
  * RoleOptionResponse
  */
 export type RoleOptionResponse = {
@@ -2670,6 +2903,35 @@ export type RollbackBody = {
      */
     version: number;
 };
+
+/**
+ * RuleMatch
+ */
+export type RuleMatch = 'all' | 'any';
+
+/**
+ * RuleModel
+ */
+export type RuleModel = {
+    /**
+     * Argument
+     *
+     * An argument name, or a path like body.amount.
+     */
+    argument: string;
+    operator: RuleOperator;
+    /**
+     * Value
+     *
+     * A list for `in` and `not_in`; unused for `is_empty`.
+     */
+    value?: unknown;
+};
+
+/**
+ * RuleOperator
+ */
+export type RuleOperator = '=' | '!=' | '>' | '>=' | '<' | '<=' | 'in' | 'not_in' | 'contains' | 'not_contains' | 'starts_with' | 'ends_with' | 'not_ends_with' | 'is_empty' | 'is_not_empty';
 
 /**
  * RunError
@@ -3265,6 +3527,11 @@ export type TokenHeaderResponse = {
 };
 
 /**
+ * ToolApprover
+ */
+export type ToolApprover = 'admin' | 'end_user';
+
+/**
  * ToolCallFinished
  *
  * A tool call ended. Its result is not sent: it is stored on the message for admins.
@@ -3481,6 +3748,25 @@ export type ToolImportResponse = {
 };
 
 /**
+ * ToolLimitsRequest
+ */
+export type ToolLimitsRequest = {
+    /**
+     * Max Tool Calls
+     *
+     * Per run. Null: the operator's ceiling.
+     */
+    max_tool_calls: number | null;
+};
+
+/**
+ * ToolMode
+ *
+ * What a role may do with a tool attached to its app. A role without a saved mode is `blocked`.
+ */
+export type ToolMode = 'allow' | 'approval' | 'blocked';
+
+/**
  * ToolPluginResponse
  */
 export type ToolPluginResponse = {
@@ -3510,6 +3796,53 @@ export type ToolPluginResponse = {
      * Tools
      */
     tools: Array<ToolResponse>;
+};
+
+/**
+ * ToolPolicyFields
+ *
+ * Only the sent fields change.
+ */
+export type ToolPolicyFields = {
+    approver?: ToolApprover;
+    /**
+     * Calls Per Minute
+     *
+     * Per end user. Null: no limit of its own.
+     */
+    calls_per_minute?: number | null;
+    /**
+     * Display Label
+     *
+     * Shown in the chat for this tool.
+     */
+    display_label?: string | null;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Modes
+     *
+     * By role id; roles left out keep their mode (or get the suggested one).
+     */
+    modes?: {
+        [key: string]: RoleModeModel;
+    };
+    /**
+     * Settings
+     *
+     * Send a masked value back to keep it.
+     */
+    settings?: {
+        [key: string]: string;
+    };
+    /**
+     * Timeout Seconds
+     *
+     * Null: the tool's own timeout.
+     */
+    timeout_seconds?: number | null;
 };
 
 /**
@@ -3544,6 +3877,15 @@ export type ToolResponse = {
      */
     settings_schema: Array<FormFieldResponse>;
 };
+
+/**
+ * ToolSource
+ *
+ * Where a tool comes from.
+ */
+export type ToolSource = 'native' | 'openapi' | 'http' | 'app' | 'mcp';
+
+export type Unavailable = 'missing_credentials' | 'not_approved' | 'removed';
 
 /**
  * UploadLimitsBody
@@ -4462,6 +4804,196 @@ export type RotateSiteKeyResponses = {
 };
 
 export type RotateSiteKeyResponse = RotateSiteKeyResponses[keyof RotateSiteKeyResponses];
+
+export type ListAttachedToolsData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/tools';
+};
+
+export type ListAttachedToolsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAttachedToolsError = ListAttachedToolsErrors[keyof ListAttachedToolsErrors];
+
+export type ListAttachedToolsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppToolsResponse;
+};
+
+export type ListAttachedToolsResponse = ListAttachedToolsResponses[keyof ListAttachedToolsResponses];
+
+export type AttachToolData = {
+    body: AttachToolRequest;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/tools';
+};
+
+export type AttachToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AttachToolError = AttachToolErrors[keyof AttachToolErrors];
+
+export type AttachToolResponses = {
+    /**
+     * Successful Response
+     */
+    201: AttachedToolResponse;
+};
+
+export type AttachToolResponse = AttachToolResponses[keyof AttachToolResponses];
+
+export type ListAvailableToolsData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/tools/available';
+};
+
+export type ListAvailableToolsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAvailableToolsError = ListAvailableToolsErrors[keyof ListAvailableToolsErrors];
+
+export type ListAvailableToolsResponses = {
+    /**
+     * Response List Available Tools
+     *
+     * Successful Response
+     */
+    200: Array<AvailableToolResponse>;
+};
+
+export type ListAvailableToolsResponse = ListAvailableToolsResponses[keyof ListAvailableToolsResponses];
+
+export type SetToolLimitsData = {
+    body: ToolLimitsRequest;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/tools/limits';
+};
+
+export type SetToolLimitsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetToolLimitsError = SetToolLimitsErrors[keyof SetToolLimitsErrors];
+
+export type SetToolLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppToolsResponse;
+};
+
+export type SetToolLimitsResponse = SetToolLimitsResponses[keyof SetToolLimitsResponses];
+
+export type DetachToolData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+        /**
+         * Tool
+         */
+        tool: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/tools/{tool}';
+};
+
+export type DetachToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DetachToolError = DetachToolErrors[keyof DetachToolErrors];
+
+export type DetachToolResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DetachToolResponse = DetachToolResponses[keyof DetachToolResponses];
+
+export type EditAttachedToolData = {
+    body: ToolPolicyFields;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+        /**
+         * Tool
+         */
+        tool: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/tools/{tool}';
+};
+
+export type EditAttachedToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EditAttachedToolError = EditAttachedToolErrors[keyof EditAttachedToolErrors];
+
+export type EditAttachedToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: AttachedToolResponse;
+};
+
+export type EditAttachedToolResponse = EditAttachedToolResponses[keyof EditAttachedToolResponses];
 
 export type GetAppUsageData = {
     body?: never;

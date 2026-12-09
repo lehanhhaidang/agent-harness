@@ -595,6 +595,7 @@
       "model": "Model",
       "roles": "Role",
       "knowledge": "Knowledge",
+      "tools": "Tool",
       "deployments": "Deployments"
     },
     "status": {
@@ -619,6 +620,22 @@
       "knowledge_not_indexed": {
         "done": "{{name}} đã có tài liệu được index",
         "failing": "{{name}} chưa có tài liệu nào được index"
+      },
+      "tool_unavailable": {
+        "done": "{{name}} dùng được",
+        "failing": "{{name}} không chạy được: thiếu thông tin kết nối, chưa được duyệt, hoặc không còn tồn tại"
+      },
+      "tool_blocked_for_all_roles": {
+        "failing": "Không role nào được dùng {{name}}"
+      },
+      "tool_changed": {
+        "failing": "{{name}} đã thay đổi từ lần lưu gần nhất"
+      },
+      "tool_nested_approval": {
+        "failing": "{{name}} có tool cần phê duyệt; các lượt gọi đó bị từ chối khi nó được dùng như tool"
+      },
+      "many_tools": {
+        "failing": "Đang bật {{name}} tool; model chọn kém hơn khi có nhiều tool"
       },
       "deployment_role_unready": {
         "done": "{{name}} chỉ gán role đã sẵn sàng",

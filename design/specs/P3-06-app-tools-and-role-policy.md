@@ -122,6 +122,20 @@ Sources (read 2026-12-09):
     - *Result:* At most 30 tools attached per app (owner, 2026-12-09; an operator ceiling). Readiness warns above 20 because accuracy drops with many tools. Model APIs also cap the number of tools per request; OpenAI's cap is 128, as remembered, not verified.
     - The per-run tool call limit from P3-01 becomes a per-app setting under the operator ceiling.
 
+### Implementation notes
+
+- **Until step 7, a call that needs approval is refused** with `approval_not_available`, and the model tells the user. The rule already reaches the runtime (`RunTool.needs_approval`); step 7 replaces the refusal with a pause.
+- **An attachment means one source, not just a name.** It stores which plugin, import, server, or app tool it was attached from. Another tool that later takes the same name is not used; the attachment shows as `removed`.
+- **Deleting** an import, HTTP tool, MCP server, or app tool also removes its attachments. Renaming an HTTP tool or app tool changes the tool's name, so it has to be attached again.
+- **Conditions on lists:** for a list argument, such as the recipients of `send_email`, a rule holds when any element fits it. `contains` looks for an equal element. So `to not_ends_with @example.com` asks for approval when one recipient is outside.
+- **A forged call** is recorded with `tool_not_allowed` but not announced in the stream, which would show the chat a name the model made up. The run no longer fails when the model repeats it.
+- **Rate limits in nested runs:** an app called as a tool runs as one technical end user, so `calls_per_minute` on its tools is shared by everyone who reaches it that way.
+- **`mcp_unavailable` and the other reasons** a tool was left out of a run are stored on the message (`tool_notices`), for admins.
+- **API:** `GET …/tools/available` lists what can be attached with the suggested modes; `PUT …/tools/limits` sets the app's tool calls per run.
+- **Readiness** codes: `tool_unavailable`, `tool_blocked_for_all_roles`, `tool_changed`, `tool_nested_approval`, and `many_tools`. Their link goes to the app's page until step 9 adds the Tools section.
+- **Operator settings:** `APP_MAX_TOOLS` (30), `APP_WARN_ABOVE_TOOLS` (20), and `TOOL_CALLS_PER_MINUTE_CEILING` (none).
+- **More error codes:** `tool_not_attached` (404), `invalid_tool_settings`, and `invalid_tool_policy`.
+
 ## 3. Access and limits
 
 - Only owners and admins attach tools, set modes, conditions, approvers, and limits.

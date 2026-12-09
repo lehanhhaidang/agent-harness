@@ -1,6 +1,7 @@
 """Records, ports, and errors of the chat slice."""
 
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, NewType, Protocol
@@ -154,7 +155,9 @@ class RunTool:
     """JSON Schema of the arguments (an object schema)."""
     invoke: Callable[["ToolCall"], ToolOutcome]
     timeout_seconds: float | None = None
-    """Overrides the per-call timeout, for a tool that runs a whole nested run; the run timeout still applies."""
+    """Overrides the per-call timeout; the run timeout still applies."""
+    needs_approval: Callable[[Mapping[str, Any]], bool] | None = None
+    """Whether a call with these arguments must be approved first; None for a tool that never asks."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +191,27 @@ class ModelRequest:
     history: list[Turn]
     question: str
     tools: tuple[RunTool, ...] = ()
+    max_tool_calls: int | None = None
+    """The app's own limit; the runner never goes past the operator's."""
+
+
+@dataclass(frozen=True, slots=True)
+class ToolNotice:
+    """Why an attached tool was left out of a run, for admins."""
+
+    code: str
+    """`mcp_unavailable`, `missing_credentials`, `not_approved`, `removed`, or `invalid_settings`."""
+    subject: str
+    """The tool's name; for `mcp_unavailable`, the server's identifier."""
+
+
+@dataclass(frozen=True, slots=True)
+class RunToolset:
+    """The tools one run may use."""
+
+    tools: tuple[RunTool, ...] = ()
+    notices: tuple[ToolNotice, ...] = ()
+    max_tool_calls: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -397,6 +421,16 @@ class RunOutcome:
     prompt_version: int | None = None
     sources: tuple[MessageSource, ...] = ()
     tool_calls: tuple[ToolCallRecord, ...] = ()
+    tool_notices: tuple[ToolNotice, ...] = ()
+
+
+class RunToolsets(Protocol):
+    def open(self, run: RunRecord, requester: Requester) -> AbstractContextManager[RunToolset]:
+        """The tools the run's app offers to the caller's roles, usable until the context closes.
+
+        Never raises for a tool that cannot run: it is left out and named in `notices`.
+        """
+        ...
 
 
 class ChatConfigSource(Protocol):

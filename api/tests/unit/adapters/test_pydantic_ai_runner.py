@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
@@ -214,3 +215,42 @@ def test_passes_the_sources_a_tool_found_to_the_sink() -> None:
 
     [ended] = [e for e in events if isinstance(e, ToolCallEnded)]
     assert ended.sources == (found,)
+
+
+def test_a_call_that_needs_approval_is_not_made() -> None:
+    made: list[ToolCall] = []
+
+    def lookup(call: ToolCall) -> ToolOutcome:
+        made.append(call)
+        return ToolOutcome.ok("done")
+
+    asks = replace(tool(lookup), needs_approval=lambda arguments: arguments["order_id"] == "A1")
+    result, _ = run(PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND), replace(REQUEST, tools=(asks,)))
+
+    assert made == []
+    assert [c.error_code for c in result.tool_calls] == ["approval_not_available"]
+    assert result.completed
+
+
+def test_a_tool_that_was_not_offered_is_refused_recorded_and_not_announced() -> None:
+    other = tool(lambda _call: ToolOutcome.ok("x"), name="other")
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(calls=3), OUTBOUND)
+
+    result, events = run(runner, replace(REQUEST, tools=(other,)))
+
+    assert result.completed
+    assert {(c.tool, c.status, c.error_code) for c in result.tool_calls} == {
+        ("lookup_order", ToolCallStatus.FAILED, "tool_not_allowed")
+    }
+    assert not [e for e in events if isinstance(e, ToolCallEnded)]
+
+
+def test_the_apps_own_limit_of_tool_calls_is_kept_under_the_operators() -> None:
+    def calls_made(wanted: int) -> int:
+        runner = PydanticAIChatRunner(lambda *_: tool_then_answer(calls=9), OUTBOUND, ToolLimits(max_tool_calls=3))
+        request = replace(_with_tools(lambda _call: ToolOutcome.ok("ok")), max_tool_calls=wanted)
+        with pytest.raises(ToolLimitReachedError) as caught:
+            run(runner, request)
+        return len(caught.value.tool_calls)
+
+    assert (calls_made(2), calls_made(50)) == (2, 3)

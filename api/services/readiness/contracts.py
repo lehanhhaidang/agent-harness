@@ -8,7 +8,7 @@ from libs.caller import AppId, WorkspaceId
 
 CheckStatus = Literal["done", "missing", "blocked", "warning"]
 """Statuses of Stripe's TaskList pattern; `missing` and `blocked` make an app not ready."""
-SubjectKind = Literal["app", "role", "knowledge_base", "deployment"]
+SubjectKind = Literal["app", "role", "knowledge_base", "deployment", "tool"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +43,28 @@ class DeploymentState:
     """A signing key or JWKS URL is configured."""
     replaced: bool = False
     """Console only: another app's console deployment is the active one."""
+
+
+@dataclass(frozen=True, slots=True)
+class ToolState:
+    """An attached tool that is enabled."""
+
+    name: str
+    usable: bool
+    """False: no credentials, waiting for approval, or gone."""
+    blocked_for_all: bool
+    changed: bool
+    nested_approval: bool
+    """An app called as a tool has tools that need approval, which are refused inside it."""
+
+
+class ToolStates(Protocol):
+    def of_app(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[ToolState, ...]: ...
+
+    @property
+    def warn_above(self) -> int:
+        """More enabled tools than this make models choose worse."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)

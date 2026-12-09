@@ -108,6 +108,27 @@ class NestedChat(Protocol):
     def run_nested(self, request: NestedRun) -> NestedAnswer: ...
 
 
+class LateNestedChat:
+    """A `NestedChat` given its target once, at startup: the chat runs tools, and an app tool runs the chat."""
+
+    def __init__(self) -> None:
+        self._target: NestedChat | None = None
+
+    def use(self, target: NestedChat) -> None:
+        self._target = target
+
+    def app_chain(self, run_id: RunId) -> tuple[AppId, ...]:
+        return self._chat().app_chain(run_id)
+
+    def run_nested(self, request: NestedRun) -> NestedAnswer:
+        return self._chat().run_nested(request)
+
+    def _chat(self) -> NestedChat:
+        if self._target is None:
+            raise RuntimeError("the nested chat was used before startup finished")
+        return self._target
+
+
 @dataclass(frozen=True, slots=True)
 class AppToolLimits:
     max_depth: int = 2

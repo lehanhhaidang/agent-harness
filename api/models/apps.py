@@ -37,6 +37,8 @@ class App(IdMixin, TimestampMixin, TypeBase):
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     model_provider: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
     model_name: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
+    max_tool_calls: Mapped[int | None] = mapped_column(Integer, default=None)
+    """Tool calls one run may make; None uses the operator's ceiling."""
 
 
 class AppRole(IdMixin, TimestampMixin, TypeBase):

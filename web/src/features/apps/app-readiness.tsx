@@ -15,19 +15,24 @@ import {
 import { cx, FormError, Panel, PanelSkeleton } from "@/shared/ui";
 
 type Status = ReadinessCheckResponse["status"];
-type Group = "model" | "roles" | "knowledge" | "deployments";
+type Group = "model" | "roles" | "knowledge" | "tools" | "deployments";
 
 const GROUP_OF: Record<string, Group> = {
   model_missing: "model",
   role_prompt_unpublished: "roles",
   knowledge_no_reader: "knowledge",
   knowledge_not_indexed: "knowledge",
+  tool_unavailable: "tools",
+  tool_blocked_for_all_roles: "tools",
+  tool_changed: "tools",
+  tool_nested_approval: "tools",
+  many_tools: "tools",
   deployment_role_unready: "deployments",
   widget_no_entry: "deployments",
   no_deployment: "deployments",
   console_replaced: "deployments",
 };
-const GROUPS: readonly Group[] = ["model", "roles", "knowledge", "deployments"];
+const GROUPS: readonly Group[] = ["model", "roles", "knowledge", "tools", "deployments"];
 const STATUS_MARK: Record<Status, string> = { done: "✓", missing: "○", blocked: "✕", warning: "!" };
 const STATUS_TONE: Record<Status, string> = {
   done: "text-success",

@@ -11,6 +11,7 @@ from enums.tools import BodyKind, ParameterLocation, ToolSource
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import ToolImport
+from repositories.tool_policy.attachment_repository import detach_source
 from repositories.tools.identifiers import claim_identifier
 from services.tools.contracts import ToolHints
 from services.tools.custom_contracts import (
@@ -124,6 +125,8 @@ class SqlToolImportStore:
 
     def delete(self, workspace_id: WorkspaceId, import_id: ToolImportId) -> None:
         with self._sessions.begin() as session:
+            for source in (ToolSource.OPENAPI, ToolSource.HTTP):
+                detach_source(session, workspace_id, source, import_id)
             session.execute(
                 delete(ToolImport).where(ToolImport.workspace_id == workspace_id, ToolImport.id == UUID(str(import_id)))
             )

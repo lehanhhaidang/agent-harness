@@ -640,6 +640,33 @@
         "title": "AppToolResponse",
         "type": "object"
       },
+      "AppToolsResponse": {
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/PolicyLimitsResponse",
+            "description": "The operator's ceilings."
+          },
+          "max_tool_calls": {
+            "description": "In force for one run.",
+            "title": "Max Tool Calls",
+            "type": "integer"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/AttachedToolResponse"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools",
+          "max_tool_calls",
+          "limits"
+        ],
+        "title": "AppToolsResponse",
+        "type": "object"
+      },
       "ApproveMcpToolsRequest": {
         "properties": {
           "tools": {
@@ -674,6 +701,232 @@
           "definition_hash"
         ],
         "title": "ApprovedToolRequest",
+        "type": "object"
+      },
+      "AttachToolRequest": {
+        "properties": {
+          "approver": {
+            "$ref": "#/components/schemas/ToolApprover",
+            "default": "admin"
+          },
+          "calls_per_minute": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per end user. Null: no limit of its own.",
+            "title": "Calls Per Minute"
+          },
+          "display_label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown in the chat for this tool.",
+            "title": "Display Label"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "modes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoleModeModel"
+            },
+            "description": "By role id; roles left out keep their mode (or get the suggested one).",
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Modes",
+            "type": "object"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Send a masked value back to keep it.",
+            "title": "Settings",
+            "type": "object"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the tool's own timeout.",
+            "title": "Timeout Seconds"
+          },
+          "tool": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "title": "AttachToolRequest",
+        "type": "object"
+      },
+      "AttachedToolResponse": {
+        "properties": {
+          "approver": {
+            "$ref": "#/components/schemas/ToolApprover"
+          },
+          "calls_per_minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls Per Minute"
+          },
+          "changed": {
+            "description": "Its definition changed since this was last saved. Saving accepts the change.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the model reads; null when the tool is not available.",
+            "title": "Description"
+          },
+          "display_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Label"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "modes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoleModeModel"
+            },
+            "description": "By role id; a role that is missing is blocked.",
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Modes",
+            "type": "object"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameters"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Secret values are masked.",
+            "title": "Settings",
+            "type": "object"
+          },
+          "settings_schema": {
+            "items": {
+              "$ref": "#/components/schemas/FormFieldResponse"
+            },
+            "title": "Settings Schema",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ToolSource"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unavailable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why runs leave the tool out; null when it can run."
+          },
+          "warnings": {
+            "items": {
+              "const": "nested_approval_refused",
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tool",
+          "source",
+          "description",
+          "parameters",
+          "enabled",
+          "settings",
+          "settings_schema",
+          "modes",
+          "approver",
+          "display_label",
+          "timeout_seconds",
+          "calls_per_minute",
+          "unavailable",
+          "changed",
+          "warnings"
+        ],
+        "title": "AttachedToolResponse",
         "type": "object"
       },
       "AuthRequest": {
@@ -755,6 +1008,69 @@
           "username"
         ],
         "title": "AuthResponse",
+        "type": "object"
+      },
+      "AvailableToolResponse": {
+        "properties": {
+          "attached": {
+            "title": "Attached",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "settings_schema": {
+            "items": {
+              "$ref": "#/components/schemas/FormFieldResponse"
+            },
+            "title": "Settings Schema",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ToolSource"
+          },
+          "suggested_modes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoleModeModel"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Suggested Modes",
+            "type": "object"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unavailable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tool",
+          "source",
+          "description",
+          "parameters",
+          "settings_schema",
+          "attached",
+          "unavailable",
+          "suggested_modes"
+        ],
+        "title": "AvailableToolResponse",
         "type": "object"
       },
       "Body_upload_document": {
@@ -1048,7 +1364,8 @@
               "app",
               "role",
               "knowledge_base",
-              "deployment"
+              "deployment",
+              "tool"
             ],
             "title": "Kind",
             "type": "string"
@@ -1164,6 +1481,28 @@
           "providers"
         ],
         "title": "CodeSandboxResponse",
+        "type": "object"
+      },
+      "ConditionModel": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/RuleMatch",
+            "default": "any"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleModel"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "ConditionModel",
         "type": "object"
       },
       "ConnectionCheckRequest": {
@@ -3616,6 +3955,45 @@
         "title": "PendingFileResponse",
         "type": "object"
       },
+      "PolicyLimitsResponse": {
+        "properties": {
+          "app_tool_timeout_seconds": {
+            "title": "App Tool Timeout Seconds",
+            "type": "integer"
+          },
+          "calls_per_minute": {
+            "description": "0: no ceiling.",
+            "title": "Calls Per Minute",
+            "type": "integer"
+          },
+          "max_tool_calls": {
+            "title": "Max Tool Calls",
+            "type": "integer"
+          },
+          "max_tools": {
+            "title": "Max Tools",
+            "type": "integer"
+          },
+          "tool_timeout_seconds": {
+            "title": "Tool Timeout Seconds",
+            "type": "integer"
+          },
+          "warn_above_tools": {
+            "title": "Warn Above Tools",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_tools",
+          "warn_above_tools",
+          "tool_timeout_seconds",
+          "app_tool_timeout_seconds",
+          "max_tool_calls",
+          "calls_per_minute"
+        ],
+        "title": "PolicyLimitsResponse",
+        "type": "object"
+      },
       "PreviewChunkResponse": {
         "properties": {
           "children": {
@@ -4403,6 +4781,29 @@
         "title": "RoleMatchMode",
         "type": "string"
       },
+      "RoleModeModel": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for `approval`: calls that do not match run at once. Omit to ask every time."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ToolMode"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "RoleModeModel",
+        "type": "object"
+      },
       "RoleOptionResponse": {
         "properties": {
           "app_id": {
@@ -4505,6 +4906,59 @@
         ],
         "title": "RollbackBody",
         "type": "object"
+      },
+      "RuleMatch": {
+        "enum": [
+          "all",
+          "any"
+        ],
+        "title": "RuleMatch",
+        "type": "string"
+      },
+      "RuleModel": {
+        "properties": {
+          "argument": {
+            "description": "An argument name, or a path like body.amount.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Argument",
+            "type": "string"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/RuleOperator"
+          },
+          "value": {
+            "description": "A list for `in` and `not_in`; unused for `is_empty`.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "argument",
+          "operator"
+        ],
+        "title": "RuleModel",
+        "type": "object"
+      },
+      "RuleOperator": {
+        "enum": [
+          "=",
+          "!=",
+          ">",
+          ">=",
+          "<",
+          "<=",
+          "in",
+          "not_in",
+          "contains",
+          "not_contains",
+          "starts_with",
+          "ends_with",
+          "not_ends_with",
+          "is_empty",
+          "is_not_empty"
+        ],
+        "title": "RuleOperator",
+        "type": "string"
       },
       "RunError": {
         "properties": {
@@ -5446,6 +5900,14 @@
         "title": "TokenHeaderResponse",
         "type": "object"
       },
+      "ToolApprover": {
+        "enum": [
+          "admin",
+          "end_user"
+        ],
+        "title": "ToolApprover",
+        "type": "string"
+      },
       "ToolCallFinished": {
         "description": "A tool call ended. Its result is not sent: it is stored on the message for admins.",
         "properties": {
@@ -5766,6 +6228,38 @@
         "title": "ToolImportResponse",
         "type": "object"
       },
+      "ToolLimitsRequest": {
+        "properties": {
+          "max_tool_calls": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per run. Null: the operator's ceiling.",
+            "title": "Max Tool Calls"
+          }
+        },
+        "required": [
+          "max_tool_calls"
+        ],
+        "title": "ToolLimitsRequest",
+        "type": "object"
+      },
+      "ToolMode": {
+        "description": "What a role may do with a tool attached to its app. A role without a saved mode is `blocked`.",
+        "enum": [
+          "allow",
+          "approval",
+          "blocked"
+        ],
+        "title": "ToolMode",
+        "type": "string"
+      },
       "ToolPluginResponse": {
         "properties": {
           "configured": {
@@ -5811,6 +6305,80 @@
         "title": "ToolPluginResponse",
         "type": "object"
       },
+      "ToolPolicyFields": {
+        "description": "Only the sent fields change.",
+        "properties": {
+          "approver": {
+            "$ref": "#/components/schemas/ToolApprover",
+            "default": "admin"
+          },
+          "calls_per_minute": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per end user. Null: no limit of its own.",
+            "title": "Calls Per Minute"
+          },
+          "display_label": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown in the chat for this tool.",
+            "title": "Display Label"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "modes": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RoleModeModel"
+            },
+            "description": "By role id; roles left out keep their mode (or get the suggested one).",
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Modes",
+            "type": "object"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Send a masked value back to keep it.",
+            "title": "Settings",
+            "type": "object"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the tool's own timeout.",
+            "title": "Timeout Seconds"
+          }
+        },
+        "title": "ToolPolicyFields",
+        "type": "object"
+      },
       "ToolResponse": {
         "properties": {
           "description": {
@@ -5853,6 +6421,26 @@
         ],
         "title": "ToolResponse",
         "type": "object"
+      },
+      "ToolSource": {
+        "description": "Where a tool comes from.",
+        "enum": [
+          "native",
+          "openapi",
+          "http",
+          "app",
+          "mcp"
+        ],
+        "title": "ToolSource",
+        "type": "string"
+      },
+      "Unavailable": {
+        "enum": [
+          "missing_credentials",
+          "not_approved",
+          "removed"
+        ],
+        "type": "string"
       },
       "UploadLimitsBody": {
         "properties": {
@@ -7342,6 +7930,307 @@
         "summary": "Rotate Site Key",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/tools": {
+      "get": {
+        "operationId": "list_attached_tools",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Attached Tools",
+        "tags": [
+          "app-tool-policies"
+        ]
+      },
+      "post": {
+        "description": "Roles without a mode in the request get the suggested one.",
+        "operationId": "attach_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachedToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Tool",
+        "tags": [
+          "app-tool-policies"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/tools/available": {
+      "get": {
+        "description": "Every tool of the workspace that can be attached, with the modes suggested for this app's roles.",
+        "operationId": "list_available_tools",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AvailableToolResponse"
+                  },
+                  "title": "Response List Available Tools",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Available Tools",
+        "tags": [
+          "app-tool-policies"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/tools/limits": {
+      "put": {
+        "operationId": "set_tool_limits",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolLimitsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Tool Limits",
+        "tags": [
+          "app-tool-policies"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/tools/{tool}": {
+      "delete": {
+        "operationId": "detach_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detach Tool",
+        "tags": [
+          "app-tool-policies"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_attached_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolPolicyFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachedToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Attached Tool",
+        "tags": [
+          "app-tool-policies"
         ]
       }
     },

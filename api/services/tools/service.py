@@ -12,6 +12,7 @@ from services.providers.contracts import (
     CredentialCipher,
     CredentialStore,
     CredentialValues,
+    FormField,
     InvalidCredentialsInputError,
     MaskedCredentials,
 )
@@ -65,6 +66,20 @@ class ToolService:
         if workspace_id is None:
             return native
         return [*native, *(d for source in self.custom for d in source.definitions(workspace_id))]
+
+    def settings_schema(self, tool: str) -> tuple[FormField, ...]:
+        """The values an admin sets per app for a native tool; tools the workspace defined itself have none."""
+        try:
+            plugin = self.catalog.plugin_of(tool)
+        except UnknownToolError:
+            return ()
+        return next(s.settings_schema for s in plugin.manifest.tools if s.name == tool)
+
+    def unconfigured_plugins(self, workspace_id: WorkspaceId) -> frozenset[str]:
+        """Names of native plugins whose tools cannot run because the workspace saved no credentials for them."""
+        configured = self.store.configured_providers(workspace_id)
+        needing = (p.manifest for p in self.catalog.all() if p.manifest.credential_schema)
+        return frozenset(m.name for m in needing if m.name not in configured)
 
     def get_credentials(self, caller: AdminCaller, plugin: str) -> MaskedCredentials:
         """Raises `UnknownToolPluginError` or `ToolCredentialsNotConfiguredError`."""

@@ -10,6 +10,8 @@ may do. `ToolContext.requester` carries the caller's verified roles, and tools t
 knowledge search with exactly those roles.
 """
 
+import hashlib
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -89,7 +91,14 @@ class ToolDefinition:
     parameters: Mapping[str, Any]
     source: ToolSource
     plugin: str
+    """What provides it: a native plugin's name, or the id of the import, MCP server, or app tool."""
     hints: ToolHints
+
+    @property
+    def fingerprint(self) -> str:
+        """Changes when what the model reads about the tool changes."""
+        content = json.dumps([self.description, self.parameters], sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(content.encode()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)

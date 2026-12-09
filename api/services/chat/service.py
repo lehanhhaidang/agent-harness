@@ -6,6 +6,7 @@
 
 import time
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal
@@ -48,6 +49,8 @@ from services.chat.contracts import (
     RunQueue,
     RunRecord,
     RunStore,
+    RunToolset,
+    RunToolsets,
     StartedRun,
     StopFlags,
     StoredEvent,
@@ -56,6 +59,7 @@ from services.chat.contracts import (
     ToolCallEnded,
     ToolCallRecord,
     ToolLimitReachedError,
+    ToolNotice,
 )
 from services.chat.events import (
     EXCERPT_CHARS,
@@ -199,6 +203,8 @@ class ChatRunService:
     clock: Callable[[], datetime]
     nested: NestedRunStore | None = None
     """Needed only to call other apps as tools (spec P3-04)."""
+    toolsets: RunToolsets | None = None
+    """What tools a run gets (spec P3-06); None gives every run none."""
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -262,6 +268,9 @@ class ChatRunService:
             return
         self._fail(run, time.monotonic(), ChatErrorCode.INTERNAL_ERROR, 500, "Something went wrong. Try again.")
 
+    def _toolset(self, run: RunRecord) -> AbstractContextManager[RunToolset]:
+        return nullcontext(RunToolset()) if self.toolsets is None else self.toolsets.open(run, _requester(run))
+
     def _answer(self, run: RunRecord, started: float) -> None:
         config = self.configs.resolve(run.owner.workspace_id, run.owner.app_id, run.role)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
@@ -289,8 +298,12 @@ class ChatRunService:
                 self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
             return not self.stop_flags.is_stop_requested(run.run_id)
 
+        notices: tuple[ToolNotice, ...] = ()
         try:
-            result = self.model.run(request, on_event)
+            with self._toolset(run) as toolset:
+                notices = toolset.notices
+                offered = replace(request, tools=toolset.tools, max_tool_calls=toolset.max_tool_calls)
+                result = self.model.run(offered, on_event)
         except ToolLimitReachedError as error:
             self._fail(
                 run,
@@ -300,6 +313,7 @@ class ChatRunService:
                 TOOL_LIMIT_MESSAGE,
                 answer="".join(chunks),
                 tool_calls=error.tool_calls,
+                tool_notices=notices,
             )
             return
         outcome = RunOutcome(
@@ -310,6 +324,7 @@ class ChatRunService:
             prompt_version=config.prompt_version,
             sources=sources,
             tool_calls=result.tool_calls,
+            tool_notices=notices,
         )
         status = MessageStatus.SUCCEEDED if result.completed else MessageStatus.STOPPED
         self.runs.finish(run.run_id, status, "".join(chunks), outcome)
@@ -354,9 +369,14 @@ class ChatRunService:
         *,
         answer: str = "",
         tool_calls: tuple[ToolCallRecord, ...] = (),
+        tool_notices: tuple[ToolNotice, ...] = (),
     ) -> None:
         outcome = RunOutcome(
-            usage=Usage(), latency_ms=_elapsed_ms(started), error_code=code.value, tool_calls=tool_calls
+            usage=Usage(),
+            latency_ms=_elapsed_ms(started),
+            error_code=code.value,
+            tool_calls=tool_calls,
+            tool_notices=tool_notices,
         )
         self.runs.finish(run.run_id, MessageStatus.FAILED, answer, outcome)
         self.events.publish(run.run_id, RunError(**self._meta(run), code=code, status=status, message=message))

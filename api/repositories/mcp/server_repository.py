@@ -12,9 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.mcp import McpServerStatus, McpToolStatus
+from enums.tools import ToolSource
 from libs.caller import AccountId, WorkspaceId
 from libs.clock import utcnow
 from models import McpServer, McpTool
+from repositories.tool_policy.attachment_repository import detach_source
 from repositories.tools.identifiers import claim_identifier
 from services.mcp.contracts import (
     McpApproval,
@@ -130,6 +132,7 @@ class SqlMcpServerStore:
 
     def delete(self, workspace_id: WorkspaceId, server_id: McpServerId) -> None:
         with self._sessions.begin() as session:
+            detach_source(session, workspace_id, ToolSource.MCP, server_id)
             session.execute(delete(McpServer).where(McpServer.workspace_id == workspace_id, McpServer.id == server_id))
 
 

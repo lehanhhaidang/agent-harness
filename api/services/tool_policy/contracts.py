@@ -1,0 +1,178 @@
+"""Records, ports, and errors of the tool policy slice (spec P3-06).
+
+Invariant (the harness's central one, for tools): a run is given only tools an admin attached to its app and
+allowed for at least one of the caller's roles; a role nobody decided about gets nothing.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Literal, NewType, Protocol
+from uuid import UUID
+
+from domain.tools.policy import RoleMode
+from enums.tool_policy import ToolApprover
+from enums.tools import ToolSource
+from libs.caller import AppId, RoleId, WorkspaceId
+from services.tools.contracts import ToolDefinition, ToolsError
+
+AttachmentId = NewType("AttachmentId", UUID)
+
+UnavailableReason = Literal["missing_credentials", "not_approved", "removed"]
+"""Why an attached tool cannot run: its plugin has no credentials, its MCP tool waits for (another) approval,
+or nothing provides it any more."""
+
+
+class Unset(Enum):
+    """Marks a field the admin did not send, where None means "clear it"."""
+
+    UNSET = "unset"
+
+
+UNSET = Unset.UNSET
+
+
+@dataclass(frozen=True, slots=True)
+class AppRoleInfo:
+    id: RoleId
+    name: str
+    anonymous: bool
+    """Some deployment of the app gives this role to visitors who did not sign in."""
+
+
+@dataclass(frozen=True, slots=True)
+class AttachedTool:
+    id: AttachmentId
+    workspace_id: WorkspaceId
+    app_id: AppId
+    tool: str
+    source: ToolSource
+    source_id: str
+    """What provided the tool when it was attached (`ToolDefinition.plugin`)."""
+    fingerprint: str
+    """The definition's hash when an admin last saved this attachment."""
+    modes: Mapping[RoleId, RoleMode] = field(default_factory=dict)
+    enabled: bool = True
+    approver: ToolApprover = ToolApprover.ADMIN
+    encrypted_settings: str | None = None
+    display_label: str | None = None
+    timeout_seconds: int | None = None
+    """None uses the tool's own or the suggested timeout."""
+    calls_per_minute: int | None = None
+    """Per end user; None sets no limit of its own."""
+
+
+@dataclass(frozen=True, slots=True)
+class AttachmentInput:
+    """What an admin sends when attaching or editing; `UNSET` fields keep their value or take the suggestion."""
+
+    enabled: bool | Unset = UNSET
+    settings: Mapping[str, str] | Unset = UNSET
+    """Secret values sent back masked keep the stored ones."""
+    modes: Mapping[RoleId, RoleMode] | Unset = UNSET
+    """Only the roles named here change."""
+    approver: ToolApprover | Unset = UNSET
+    display_label: str | None | Unset = UNSET
+    timeout_seconds: int | None | Unset = UNSET
+    calls_per_minute: int | None | Unset = UNSET
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyLimits:
+    """Operator ceilings."""
+
+    max_tools_per_app: int = 30
+    warn_above_tools: int = 20
+    tool_timeout_seconds: int = 30
+    run_timeout_seconds: int = 300
+    """Ceiling for an app called as a tool, which runs a whole chat run."""
+    max_tool_calls: int = 10
+    calls_per_minute: int = 0
+    """0: no ceiling."""
+
+
+@dataclass(frozen=True, slots=True)
+class AttachedToolView:
+    attached: AttachedTool
+    settings: Mapping[str, str]
+    """Masked."""
+    definition: ToolDefinition | None
+    """The tool as it is now; None when it is not available."""
+    unavailable: UnavailableReason | None
+    changed: bool
+    """An imported tool's definition changed since an admin last saved this attachment."""
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class AvailableTool:
+    definition: ToolDefinition
+    attached: bool
+    unavailable: UnavailableReason | None
+    suggested_modes: Mapping[RoleId, RoleMode]
+
+
+@dataclass(frozen=True, slots=True)
+class AppToolsView:
+    tools: tuple[AttachedToolView, ...]
+    max_tool_calls: int
+    """In force for one run of the app."""
+    limits: PolicyLimits
+
+
+class ToolPolicyStore(Protocol):
+    """Every method is scoped to one workspace."""
+
+    def roles(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AppRoleInfo, ...]:
+        """Raises `AppNotFoundError`."""
+        ...
+
+    def list(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AttachedTool, ...]: ...
+
+    def get(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> AttachedTool:
+        """Raises `ToolNotAttachedError`."""
+        ...
+
+    def create(self, attached: AttachedTool, max_tools: int) -> None:
+        """Raises `ToolAlreadyAttachedError` or `AppToolLimitError`."""
+        ...
+
+    def save(self, attached: AttachedTool) -> None:
+        """Replace the attachment and its modes. Raises `ToolNotAttachedError`."""
+        ...
+
+    def delete(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> None: ...
+
+    def max_tool_calls(self, workspace_id: WorkspaceId, app_id: AppId) -> int | None:
+        """None when the app sets no limit of its own."""
+        ...
+
+    def set_max_tool_calls(self, workspace_id: WorkspaceId, app_id: AppId, value: int | None) -> None: ...
+
+
+class ToolNotAvailableError(ToolsError):
+    message = "This tool does not exist or is not approved."
+
+
+class ToolAlreadyAttachedError(ToolsError):
+    message = "This tool is already attached to the app."
+
+
+class ToolNotAttachedError(ToolsError):
+    message = "This tool is not attached to the app."
+
+
+class AppToolLimitError(ToolsError):
+    message = "The app has reached its limit of tools."
+
+
+class InvalidConditionError(ToolsError):
+    message = "The approval condition is not valid."
+
+
+class InvalidToolPolicyError(ToolsError):
+    message = "The tool's policy is not valid."
+
+
+class EndUserApprovalNeedsIdentityError(ToolsError):
+    message = "A role for visitors who did not sign in cannot confirm calls itself. Choose an admin as approver."

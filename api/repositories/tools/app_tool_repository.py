@@ -12,9 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.deployments import DeploymentKind
+from enums.tools import ToolSource
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, AppTool, Deployment, EndUser
+from repositories.tool_policy.attachment_repository import detach_source
 from services.tools.app_tools import (
     AppToolId,
     AppToolInput,
@@ -104,6 +106,7 @@ class SqlAppToolStore:
             row = session.scalar(select(AppTool).where(AppTool.workspace_id == workspace_id, AppTool.id == tool_id))
             if row is None:
                 return
+            detach_source(session, workspace_id, ToolSource.APP, tool_id)
             session.execute(
                 delete(Deployment).where(Deployment.workspace_id == workspace_id, Deployment.id == row.deployment_id)
             )

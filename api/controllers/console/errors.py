@@ -97,6 +97,15 @@ from services.providers.contracts import (
     UnknownProviderError,
 )
 from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
+from services.tool_policy.contracts import (
+    AppToolLimitError,
+    EndUserApprovalNeedsIdentityError,
+    InvalidConditionError,
+    InvalidToolPolicyError,
+    ToolAlreadyAttachedError,
+    ToolNotAttachedError,
+    ToolNotAvailableError,
+)
 from services.tools.app_tools import AppToolInvalidError, AppToolNotFoundError
 from services.tools.contracts import (
     InvalidToolSettingsError,
@@ -166,6 +175,16 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ToolImportNotFoundError: (status.HTTP_404_NOT_FOUND, "tool_import_not_found"),
     ToolNameTakenError: (status.HTTP_409_CONFLICT, "tool_name_taken"),
     AppToolNotFoundError: (status.HTTP_404_NOT_FOUND, "app_tool_not_found"),
+    ToolNotAvailableError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "tool_not_available"),
+    ToolAlreadyAttachedError: (status.HTTP_409_CONFLICT, "tool_already_attached"),
+    ToolNotAttachedError: (status.HTTP_404_NOT_FOUND, "tool_not_attached"),
+    AppToolLimitError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "app_tool_limit"),
+    InvalidConditionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_condition"),
+    InvalidToolPolicyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_tool_policy"),
+    EndUserApprovalNeedsIdentityError: (
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "end_user_approval_needs_identity",
+    ),
     UnknownSandboxProviderError: (status.HTTP_404_NOT_FOUND, "sandbox_provider_not_found"),
     InvalidSandboxSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_sandbox_settings"),
     McpServerNotFoundError: (status.HTTP_404_NOT_FOUND, "mcp_server_not_found"),
