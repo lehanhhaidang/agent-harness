@@ -130,6 +130,21 @@ export const zAppToolResponse = z.object({
 });
 
 /**
+ * ApprovedToolRequest
+ */
+export const zApprovedToolRequest = z.object({
+    definition_hash: z.string(),
+    name: z.string()
+});
+
+/**
+ * ApproveMcpToolsRequest
+ */
+export const zApproveMcpToolsRequest = z.object({
+    tools: z.array(zApprovedToolRequest)
+});
+
+/**
  * Body_upload_document
  */
 export const zBodyUploadDocument = z.object({
@@ -447,6 +462,22 @@ export const zGeneralChunkingBody = z.object({
     overlap_chars: z.int().optional().default(50)
 });
 
+export const zHeaderMap = z.record(z.string(), z.string().max(4000));
+
+/**
+ * EditMcpServerRequest
+ *
+ * Only the sent fields change. Changing the URL drops the approvals, stored headers, and sign-in.
+ */
+export const zEditMcpServerRequest = z.object({
+    client_id: z.string().max(2000).nullish(),
+    client_secret: z.string().max(4000).nullish(),
+    headers: zHeaderMap.nullish(),
+    name: z.string().min(1).max(100).nullish(),
+    timeout_seconds: z.int().gte(1).nullish(),
+    url: z.string().min(1).max(2000).nullish()
+});
+
 /**
  * HealthResponse
  */
@@ -559,6 +590,96 @@ export const zMatchedRoleResponse = z.object({
     id: z.uuid(),
     name: z.string(),
     prompt_published: z.boolean()
+});
+
+/**
+ * McpAuthKind
+ */
+export const zMcpAuthKind = z.enum([
+    'none',
+    'headers',
+    'oauth'
+]);
+
+/**
+ * McpGrant
+ *
+ * How an `oauth` server's tokens are obtained.
+ */
+export const zMcpGrant = z.enum(['authorization_code', 'client_credentials']);
+
+/**
+ * AddMcpServerRequest
+ */
+export const zAddMcpServerRequest = z.object({
+    auth: zMcpAuthKind.optional().default('none'),
+    client_id: z.string().max(2000).optional().default(''),
+    client_secret: z.string().max(4000).optional().default(''),
+    grant: zMcpGrant.optional().default('authorization_code'),
+    headers: zHeaderMap.optional(),
+    name: z.string().min(1).max(100),
+    timeout_seconds: z.int().gte(1).nullish(),
+    url: z.string().min(1).max(2000)
+});
+
+/**
+ * McpHintsResponse
+ */
+export const zMcpHintsResponse = z.object({
+    destructive: z.boolean(),
+    read_only: z.boolean()
+});
+
+/**
+ * McpServerStatus
+ */
+export const zMcpServerStatus = z.enum([
+    'pending_review',
+    'active',
+    'needs_auth',
+    'unreachable'
+]);
+
+/**
+ * McpToolStatus
+ */
+export const zMcpToolStatus = z.enum([
+    'pending',
+    'approved',
+    'disabled',
+    'changed',
+    'removed'
+]);
+
+/**
+ * McpToolResponse
+ */
+export const zMcpToolResponse = z.object({
+    approved_at: z.iso.datetime().nullable(),
+    approved_by: z.uuid().nullable(),
+    approved_definition: z.record(z.string(), z.unknown()).nullable(),
+    definition: z.record(z.string(), z.unknown()),
+    definition_hash: z.string(),
+    hints: zMcpHintsResponse,
+    name: z.string(),
+    status: zMcpToolStatus
+});
+
+/**
+ * McpServerResponse
+ */
+export const zMcpServerResponse = z.object({
+    auth: zMcpAuthKind,
+    client_id: z.string(),
+    grant: zMcpGrant,
+    headers: z.record(z.string(), z.string()),
+    id: z.uuid(),
+    identifier: z.string(),
+    name: z.string(),
+    status: zMcpServerStatus,
+    timeout_seconds: z.int(),
+    tools: z.array(zMcpToolResponse),
+    url: z.string()
 });
 
 /**
@@ -1355,6 +1476,13 @@ export const zStandaloneSettingsResponse = z.object({
     app_name: z.string(),
     deployment_name: z.string(),
     history_enabled: z.boolean()
+});
+
+/**
+ * StartSignInResponse
+ */
+export const zStartSignInResponse = z.object({
+    authorization_url: z.string()
 });
 
 /**
@@ -2405,6 +2533,93 @@ export const zSignInResponse = zControllersConsoleAuthSessionResponse;
  * Successful Response
  */
 export const zSignOutResponse = z.void();
+
+/**
+ * Response List Mcp Servers
+ *
+ * Successful Response
+ */
+export const zListMcpServersResponse = z.array(zMcpServerResponse);
+
+export const zAddMcpServerBody = zAddMcpServerRequest;
+
+/**
+ * Successful Response
+ */
+export const zAddMcpServerResponse = zMcpServerResponse;
+
+export const zFinishMcpSignInQuery = z.object({
+    state: z.string().optional().default(''),
+    code: z.string().optional().default(''),
+    iss: z.string().nullish(),
+    error: z.string().optional().default(''),
+    error_description: z.string().max(2000).optional().default('')
+});
+
+export const zDeleteMcpServerPath = z.object({
+    server_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteMcpServerResponse = z.void();
+
+export const zGetMcpServerPath = z.object({
+    server_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetMcpServerResponse = zMcpServerResponse;
+
+export const zEditMcpServerBody = zEditMcpServerRequest;
+
+export const zEditMcpServerPath = z.object({
+    server_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zEditMcpServerResponse = zMcpServerResponse;
+
+export const zApproveMcpToolsBody = zApproveMcpToolsRequest;
+
+export const zApproveMcpToolsPath = z.object({
+    server_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zApproveMcpToolsResponse = zMcpServerResponse;
+
+export const zStartMcpSignInPath = z.object({
+    server_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStartMcpSignInResponse = zStartSignInResponse;
+
+export const zRefreshMcpServerPath = z.object({
+    server_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRefreshMcpServerResponse = zMcpServerResponse;
+
+/**
+ * Response Get Mcp Client Metadata
+ *
+ * Successful Response
+ */
+export const zGetMcpClientMetadataResponse = z.record(z.string(), z.unknown());
 
 /**
  * Successful Response

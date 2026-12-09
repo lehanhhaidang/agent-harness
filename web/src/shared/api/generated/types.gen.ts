@@ -48,6 +48,47 @@ export type AddDocumentsBody = {
 };
 
 /**
+ * AddMcpServerRequest
+ */
+export type AddMcpServerRequest = {
+    auth?: McpAuthKind;
+    /**
+     * Client Id
+     *
+     * For `oauth`: a client registered by hand.
+     */
+    client_id?: string;
+    /**
+     * Client Secret
+     */
+    client_secret?: string;
+    /**
+     * For `oauth`.
+     */
+    grant?: McpGrant;
+    /**
+     * For `headers`: sent with every request; stored encrypted.
+     */
+    headers?: HeaderMap;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Timeout Seconds
+     *
+     * Per call; omit for the suggested default.
+     */
+    timeout_seconds?: number | null;
+    /**
+     * Url
+     *
+     * https, or http only in a network the operator allowed.
+     */
+    url: string;
+};
+
+/**
  * AnonymousSessionRequest
  */
 export type AnonymousSessionRequest = {
@@ -352,6 +393,34 @@ export type AppToolResponse = {
      * Tool Name
      */
     tool_name: string;
+};
+
+/**
+ * ApproveMcpToolsRequest
+ */
+export type ApproveMcpToolsRequest = {
+    /**
+     * Tools
+     *
+     * Every tool to enable; the others become disabled.
+     */
+    tools: Array<ApprovedToolRequest>;
+};
+
+/**
+ * ApprovedToolRequest
+ */
+export type ApprovedToolRequest = {
+    /**
+     * Definition Hash
+     *
+     * The hash of the definition the admin reviewed.
+     */
+    definition_hash: string;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -1075,6 +1144,38 @@ export type DraftBody = {
 };
 
 /**
+ * EditMcpServerRequest
+ *
+ * Only the sent fields change. Changing the URL drops the approvals, stored headers, and sign-in.
+ */
+export type EditMcpServerRequest = {
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+    /**
+     * Client Secret
+     */
+    client_secret?: string | null;
+    /**
+     * Replaces all headers; a masked value keeps the stored one.
+     */
+    headers?: HeaderMap | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds?: number | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
  * EmbedSettingsResponse
  */
 export type EmbedSettingsResponse = {
@@ -1311,6 +1412,10 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+export type HeaderMap = {
+    [key: string]: string;
 };
 
 /**
@@ -1603,6 +1708,129 @@ export type MatchedRoleResponse = {
      */
     prompt_published: boolean;
 };
+
+/**
+ * McpAuthKind
+ */
+export type McpAuthKind = 'none' | 'headers' | 'oauth';
+
+/**
+ * McpGrant
+ *
+ * How an `oauth` server's tokens are obtained.
+ */
+export type McpGrant = 'authorization_code' | 'client_credentials';
+
+/**
+ * McpHintsResponse
+ */
+export type McpHintsResponse = {
+    /**
+     * Destructive
+     */
+    destructive: boolean;
+    /**
+     * Read Only
+     */
+    read_only: boolean;
+};
+
+/**
+ * McpServerResponse
+ */
+export type McpServerResponse = {
+    auth: McpAuthKind;
+    /**
+     * Client Id
+     */
+    client_id: string;
+    grant: McpGrant;
+    /**
+     * Headers
+     *
+     * Masked.
+     */
+    headers: {
+        [key: string]: string;
+    };
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Identifier
+     */
+    identifier: string;
+    /**
+     * Name
+     */
+    name: string;
+    status: McpServerStatus;
+    /**
+     * Timeout Seconds
+     */
+    timeout_seconds: number;
+    /**
+     * Tools
+     */
+    tools: Array<McpToolResponse>;
+    /**
+     * Url
+     *
+     * Query values are masked.
+     */
+    url: string;
+};
+
+/**
+ * McpServerStatus
+ */
+export type McpServerStatus = 'pending_review' | 'active' | 'needs_auth' | 'unreachable';
+
+/**
+ * McpToolResponse
+ */
+export type McpToolResponse = {
+    /**
+     * Approved At
+     */
+    approved_at: string | null;
+    /**
+     * Approved By
+     */
+    approved_by: string | null;
+    /**
+     * Approved Definition
+     *
+     * What was approved, to compare a changed tool.
+     */
+    approved_definition: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Definition
+     *
+     * As the server sends it now. Untrusted text.
+     */
+    definition: {
+        [key: string]: unknown;
+    };
+    /**
+     * Definition Hash
+     */
+    definition_hash: string;
+    hints: McpHintsResponse;
+    /**
+     * Name
+     */
+    name: string;
+    status: McpToolStatus;
+};
+
+/**
+ * McpToolStatus
+ */
+export type McpToolStatus = 'pending' | 'approved' | 'disabled' | 'changed' | 'removed';
 
 /**
  * MeResponse
@@ -2767,6 +2995,16 @@ export type StandaloneSettingsResponse = {
      * History Enabled
      */
     history_enabled: boolean;
+};
+
+/**
+ * StartSignInResponse
+ */
+export type StartSignInResponse = {
+    /**
+     * Authorization Url
+     */
+    authorization_url: string;
 };
 
 /**
@@ -5479,6 +5717,286 @@ export type SignOutResponses = {
 };
 
 export type SignOutResponse = SignOutResponses[keyof SignOutResponses];
+
+export type ListMcpServersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/mcp-servers';
+};
+
+export type ListMcpServersResponses = {
+    /**
+     * Response List Mcp Servers
+     *
+     * Successful Response
+     */
+    200: Array<McpServerResponse>;
+};
+
+export type ListMcpServersResponse = ListMcpServersResponses[keyof ListMcpServersResponses];
+
+export type AddMcpServerData = {
+    body: AddMcpServerRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/mcp-servers';
+};
+
+export type AddMcpServerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddMcpServerError = AddMcpServerErrors[keyof AddMcpServerErrors];
+
+export type AddMcpServerResponses = {
+    /**
+     * Successful Response
+     */
+    201: McpServerResponse;
+};
+
+export type AddMcpServerResponse = AddMcpServerResponses[keyof AddMcpServerResponses];
+
+export type FinishMcpSignInData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * State
+         */
+        state?: string;
+        /**
+         * Code
+         */
+        code?: string;
+        /**
+         * Iss
+         */
+        iss?: string | null;
+        /**
+         * Error
+         */
+        error?: string;
+        /**
+         * Error Description
+         */
+        error_description?: string;
+    };
+    url: '/console/api/mcp-servers/oauth/callback';
+};
+
+export type FinishMcpSignInErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FinishMcpSignInError = FinishMcpSignInErrors[keyof FinishMcpSignInErrors];
+
+export type DeleteMcpServerData = {
+    body?: never;
+    path: {
+        /**
+         * Server Id
+         */
+        server_id: string;
+    };
+    query?: never;
+    url: '/console/api/mcp-servers/{server_id}';
+};
+
+export type DeleteMcpServerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteMcpServerError = DeleteMcpServerErrors[keyof DeleteMcpServerErrors];
+
+export type DeleteMcpServerResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteMcpServerResponse = DeleteMcpServerResponses[keyof DeleteMcpServerResponses];
+
+export type GetMcpServerData = {
+    body?: never;
+    path: {
+        /**
+         * Server Id
+         */
+        server_id: string;
+    };
+    query?: never;
+    url: '/console/api/mcp-servers/{server_id}';
+};
+
+export type GetMcpServerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMcpServerError = GetMcpServerErrors[keyof GetMcpServerErrors];
+
+export type GetMcpServerResponses = {
+    /**
+     * Successful Response
+     */
+    200: McpServerResponse;
+};
+
+export type GetMcpServerResponse = GetMcpServerResponses[keyof GetMcpServerResponses];
+
+export type EditMcpServerData = {
+    body: EditMcpServerRequest;
+    path: {
+        /**
+         * Server Id
+         */
+        server_id: string;
+    };
+    query?: never;
+    url: '/console/api/mcp-servers/{server_id}';
+};
+
+export type EditMcpServerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EditMcpServerError = EditMcpServerErrors[keyof EditMcpServerErrors];
+
+export type EditMcpServerResponses = {
+    /**
+     * Successful Response
+     */
+    200: McpServerResponse;
+};
+
+export type EditMcpServerResponse = EditMcpServerResponses[keyof EditMcpServerResponses];
+
+export type ApproveMcpToolsData = {
+    body: ApproveMcpToolsRequest;
+    path: {
+        /**
+         * Server Id
+         */
+        server_id: string;
+    };
+    query?: never;
+    url: '/console/api/mcp-servers/{server_id}/approve';
+};
+
+export type ApproveMcpToolsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApproveMcpToolsError = ApproveMcpToolsErrors[keyof ApproveMcpToolsErrors];
+
+export type ApproveMcpToolsResponses = {
+    /**
+     * Successful Response
+     */
+    200: McpServerResponse;
+};
+
+export type ApproveMcpToolsResponse = ApproveMcpToolsResponses[keyof ApproveMcpToolsResponses];
+
+export type StartMcpSignInData = {
+    body?: never;
+    path: {
+        /**
+         * Server Id
+         */
+        server_id: string;
+    };
+    query?: never;
+    url: '/console/api/mcp-servers/{server_id}/oauth/start';
+};
+
+export type StartMcpSignInErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartMcpSignInError = StartMcpSignInErrors[keyof StartMcpSignInErrors];
+
+export type StartMcpSignInResponses = {
+    /**
+     * Successful Response
+     */
+    200: StartSignInResponse;
+};
+
+export type StartMcpSignInResponse = StartMcpSignInResponses[keyof StartMcpSignInResponses];
+
+export type RefreshMcpServerData = {
+    body?: never;
+    path: {
+        /**
+         * Server Id
+         */
+        server_id: string;
+    };
+    query?: never;
+    url: '/console/api/mcp-servers/{server_id}/refresh';
+};
+
+export type RefreshMcpServerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RefreshMcpServerError = RefreshMcpServerErrors[keyof RefreshMcpServerErrors];
+
+export type RefreshMcpServerResponses = {
+    /**
+     * Successful Response
+     */
+    200: McpServerResponse;
+};
+
+export type RefreshMcpServerResponse = RefreshMcpServerResponses[keyof RefreshMcpServerResponses];
+
+export type GetMcpClientMetadataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/mcp/oauth/client-metadata.json';
+};
+
+export type GetMcpClientMetadataResponses = {
+    /**
+     * Response Get Mcp Client Metadata
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type GetMcpClientMetadataResponse = GetMcpClientMetadataResponses[keyof GetMcpClientMetadataResponses];
 
 export type GetMeData = {
     body?: never;

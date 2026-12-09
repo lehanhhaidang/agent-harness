@@ -31,6 +31,7 @@ from models.knowledge import (
     UploadedFile,
     WorkspaceUploadLimits,
 )
+from models.mcp import McpServer, McpTool
 from models.providers import ProviderCredential
 from models.tools import AppTool, ToolCredential, ToolImport
 
@@ -55,6 +56,8 @@ __all__ = [
     "ExternalKnowledgeApi",
     "KnowledgeBase",
     "KnowledgeBaseRole",
+    "McpServer",
+    "McpTool",
     "Message",
     "MessageAttachment",
     "PromptVersion",

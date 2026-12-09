@@ -6,6 +6,7 @@ built container; nothing else constructs services or adapters.
 """
 
 import secrets
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,10 @@ from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.locks.redis_document_lock import RedisDocumentLock
+from adapters.mcp.addresses import McpAddressChecker
+from adapters.mcp.connector import SdkMcpConnector
+from adapters.mcp.oauth import HttpMcpOAuthGateway
+from adapters.mcp.redis_stores import RedisSignInStore, RedisTokenLock
 from adapters.openapi.outbound import GuardedAddressChecker, GuardedDocumentFetcher
 from adapters.openapi.reader import SpecValidatorReader
 from adapters.provider_credentials import (
@@ -64,6 +69,7 @@ from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
+from repositories.mcp.server_repository import SqlMcpServerStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
@@ -89,6 +95,11 @@ from services.ingestion.indexing import IndexingService
 from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.preview import ChunkPreviewService
 from services.knowledge.service import KnowledgeService
+from services.mcp.connections import McpConnections
+from services.mcp.contracts import McpLimits
+from services.mcp.oauth import McpOAuthService
+from services.mcp.run import McpToolService
+from services.mcp.service import McpServerService
 from services.providers.service import ProviderService
 from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
@@ -154,6 +165,9 @@ class ApplicationServices:
     tools: ToolService
     custom_tools: CustomToolService
     app_tools: AppToolService
+    mcp_servers: McpServerService
+    mcp_oauth: McpOAuthService
+    mcp_tools: McpToolService
     apps: AppService
     deployments: DeploymentService
     prompts: PromptService
@@ -264,6 +278,22 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         clock=utcnow,
         nested=chat_store,
     )
+    mcp_connections = McpConnections(
+        store=SqlMcpServerStore(session_factory),
+        connector=SdkMcpConnector(outbound, settings.MCP_MAX_RESPONSE_BYTES),
+        gateway=HttpMcpOAuthGateway(outbound, McpAddressChecker(outbound)),
+        lock=RedisTokenLock(redis),
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "mcp-connections")),
+        now=time.time,
+        limits=McpLimits(
+            max_servers=settings.MCP_MAX_SERVERS_PER_WORKSPACE,
+            max_tools=settings.MCP_MAX_TOOLS_PER_SERVER,
+            default_timeout_seconds=settings.MCP_TIMEOUT_SECONDS,
+            max_timeout_seconds=settings.MCP_MAX_TIMEOUT_SECONDS,
+            failed_runs_before_unreachable=settings.MCP_FAILED_RUNS_BEFORE_UNREACHABLE,
+        ),
+    )
+    mcp_tools = McpToolService(mcp_connections)
     app_tools = AppToolService(
         store=SqlAppToolStore(session_factory),
         chat=chat_runs,
@@ -313,10 +343,18 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             catalog=build_tool_catalog(outbound, retrieval, settings.TOOL_DOWNLOAD_MAX_BYTES),
             store=SqlToolCredentialStore(session_factory),
             cipher=AesGcmCredentialCipher(derive_key(master_key, "tool-credentials")),
-            custom=(custom_tools, app_tools),
+            custom=(custom_tools, app_tools, mcp_tools),
         ),
         custom_tools=custom_tools,
         app_tools=app_tools,
+        mcp_servers=McpServerService(connections=mcp_connections, addresses=McpAddressChecker(outbound), new_id=new_id),
+        mcp_oauth=McpOAuthService(
+            connections=mcp_connections,
+            sign_ins=RedisSignInStore(redis),
+            new_secret=lambda: secrets.token_urlsafe(48),
+            public_url=settings.PUBLIC_URL,
+        ),
+        mcp_tools=mcp_tools,
         apps=AppService(apps=app_store, catalog=catalog),
         deployments=DeploymentService(
             store=SqlDeploymentStore(session_factory),

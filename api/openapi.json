@@ -74,6 +74,68 @@
         "title": "AddDocumentsBody",
         "type": "object"
       },
+      "AddMcpServerRequest": {
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/McpAuthKind",
+            "default": "none"
+          },
+          "client_id": {
+            "default": "",
+            "description": "For `oauth`: a client registered by hand.",
+            "maxLength": 2000,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Client Secret",
+            "type": "string"
+          },
+          "grant": {
+            "$ref": "#/components/schemas/McpGrant",
+            "default": "authorization_code",
+            "description": "For `oauth`."
+          },
+          "headers": {
+            "$ref": "#/components/schemas/HeaderMap",
+            "description": "For `headers`: sent with every request; stored encrypted."
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Per call; omit for the suggested default.",
+            "title": "Timeout Seconds"
+          },
+          "url": {
+            "description": "https, or http only in a network the operator allowed.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "AddMcpServerRequest",
+        "type": "object"
+      },
       "AnonymousSessionRequest": {
         "properties": {
           "app_code": {
@@ -576,6 +638,42 @@
           "run_as_role"
         ],
         "title": "AppToolResponse",
+        "type": "object"
+      },
+      "ApproveMcpToolsRequest": {
+        "properties": {
+          "tools": {
+            "description": "Every tool to enable; the others become disabled.",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedToolRequest"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "title": "ApproveMcpToolsRequest",
+        "type": "object"
+      },
+      "ApprovedToolRequest": {
+        "properties": {
+          "definition_hash": {
+            "description": "The hash of the definition the admin reviewed.",
+            "title": "Definition Hash",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "definition_hash"
+        ],
+        "title": "ApprovedToolRequest",
         "type": "object"
       },
       "AuthRequest": {
@@ -1859,6 +1957,86 @@
         "title": "DraftBody",
         "type": "object"
       },
+      "EditMcpServerRequest": {
+        "description": "Only the sent fields change. Changing the URL drops the approvals, stored headers, and sign-in.",
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret"
+          },
+          "headers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeaderMap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replaces all headers; a masked value keeps the stored one."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Seconds"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "EditMcpServerRequest",
+        "type": "object"
+      },
       "EmbedSettingsResponse": {
         "properties": {
           "allow_same_origin": {
@@ -2242,6 +2420,14 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HeaderMap": {
+        "additionalProperties": {
+          "maxLength": 4000,
+          "type": "string"
+        },
+        "maxProperties": 20,
         "type": "object"
       },
       "HealthResponse": {
@@ -2747,6 +2933,205 @@
         ],
         "title": "MatchedRoleResponse",
         "type": "object"
+      },
+      "McpAuthKind": {
+        "enum": [
+          "none",
+          "headers",
+          "oauth"
+        ],
+        "title": "McpAuthKind",
+        "type": "string"
+      },
+      "McpGrant": {
+        "description": "How an `oauth` server's tokens are obtained.",
+        "enum": [
+          "authorization_code",
+          "client_credentials"
+        ],
+        "title": "McpGrant",
+        "type": "string"
+      },
+      "McpHintsResponse": {
+        "properties": {
+          "destructive": {
+            "title": "Destructive",
+            "type": "boolean"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read_only",
+          "destructive"
+        ],
+        "title": "McpHintsResponse",
+        "type": "object"
+      },
+      "McpServerResponse": {
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/McpAuthKind"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "grant": {
+            "$ref": "#/components/schemas/McpGrant"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Masked.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/McpServerStatus"
+          },
+          "timeout_seconds": {
+            "title": "Timeout Seconds",
+            "type": "integer"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/McpToolResponse"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "url": {
+            "description": "Query values are masked.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "identifier",
+          "url",
+          "auth",
+          "grant",
+          "headers",
+          "client_id",
+          "timeout_seconds",
+          "status",
+          "tools"
+        ],
+        "title": "McpServerResponse",
+        "type": "object"
+      },
+      "McpServerStatus": {
+        "enum": [
+          "pending_review",
+          "active",
+          "needs_auth",
+          "unreachable"
+        ],
+        "title": "McpServerStatus",
+        "type": "string"
+      },
+      "McpToolResponse": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was approved, to compare a changed tool.",
+            "title": "Approved Definition"
+          },
+          "definition": {
+            "additionalProperties": true,
+            "description": "As the server sends it now. Untrusted text.",
+            "title": "Definition",
+            "type": "object"
+          },
+          "definition_hash": {
+            "title": "Definition Hash",
+            "type": "string"
+          },
+          "hints": {
+            "$ref": "#/components/schemas/McpHintsResponse"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/McpToolStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "definition",
+          "definition_hash",
+          "approved_definition",
+          "approved_at",
+          "approved_by",
+          "hints"
+        ],
+        "title": "McpToolResponse",
+        "type": "object"
+      },
+      "McpToolStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "disabled",
+          "changed",
+          "removed"
+        ],
+        "title": "McpToolStatus",
+        "type": "string"
       },
       "MeResponse": {
         "properties": {
@@ -4637,6 +5022,19 @@
           "history_enabled"
         ],
         "title": "StandaloneSettingsResponse",
+        "type": "object"
+      },
+      "StartSignInResponse": {
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "StartSignInResponse",
         "type": "object"
       },
       "Stopped": {
@@ -8953,6 +9351,446 @@
         "summary": "Sign Out",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/console/api/mcp-servers": {
+      "get": {
+        "operationId": "list_mcp_servers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/McpServerResponse"
+                  },
+                  "title": "Response List Mcp Servers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Mcp Servers",
+        "tags": [
+          "mcp-servers"
+        ]
+      },
+      "post": {
+        "description": "Connects once and lists the server's tools for review. No tool is usable until approved.",
+        "operationId": "add_mcp_server",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMcpServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Mcp Server",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp-servers/oauth/callback": {
+      "get": {
+        "description": "The authorization server sends the browser here; it continues to the server's page in the Admin UI.",
+        "operationId": "finish_mcp_sign_in",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "iss",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Iss"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Error",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error_description",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 2000,
+              "title": "Error Description",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Mcp Sign In",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp-servers/{server_id}": {
+      "delete": {
+        "operationId": "delete_mcp_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Server Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Mcp Server",
+        "tags": [
+          "mcp-servers"
+        ]
+      },
+      "get": {
+        "operationId": "get_mcp_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Server Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Mcp Server",
+        "tags": [
+          "mcp-servers"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_mcp_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Server Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditMcpServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Mcp Server",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp-servers/{server_id}/approve": {
+      "post": {
+        "operationId": "approve_mcp_tools",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Server Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveMcpToolsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Mcp Tools",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp-servers/{server_id}/oauth/start": {
+      "post": {
+        "operationId": "start_mcp_sign_in",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Server Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartSignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Mcp Sign In",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp-servers/{server_id}/refresh": {
+      "post": {
+        "operationId": "refresh_mcp_server",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Server Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Mcp Server",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp/oauth/client-metadata.json": {
+      "get": {
+        "description": "The Client ID Metadata Document that authorization servers fetch. Public; it holds no secret.",
+        "operationId": "get_mcp_client_metadata",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Mcp Client Metadata",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Mcp Client Metadata",
+        "tags": [
+          "mcp-servers"
         ]
       }
     },
