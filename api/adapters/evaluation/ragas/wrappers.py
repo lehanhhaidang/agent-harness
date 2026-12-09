@@ -1,7 +1,7 @@
 """Ragas-facing wrappers: our judge model and embedder in the shapes Ragas 0.4 expects.
 
 Importing this module loads Ragas and LangChain. Only `scorer` imports it, lazily, inside worker code;
-the API process never does (spec P3-01, enforced by import rules and a test).
+the API process never does (spec P7-01, enforced by import rules and a test).
 """
 
 import asyncio

@@ -39,7 +39,7 @@ dev = [
     "testcontainers[postgres]>=4.15.0",
     "types-openpyxl>=3.1.5.20261122",
 ]
-# Scoring with Ragas (spec P3-01). Installed in the shared API/worker image, imported only in worker code
+# Scoring with Ragas (spec P7-01). Installed in the shared API/worker image, imported only in worker code
 # (`adapters/evaluation/ragas`), so the API process never loads LangChain.
 evaluation = [
     "ragas==0.4.4",

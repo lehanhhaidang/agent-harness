@@ -120,12 +120,12 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 |---|---|---|
 | P0 | Running skeleton: chat, widget, JWT, Admin UI | Done |
 | P1 | Knowledge bases, hybrid search, per-role access, citations | Done |
-| P2 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Planned |
-| P3 | Deployments and API: headless API, standalone chat page, rate limits | Next after P2 |
-| P4 | Content defense: moderation and prompt-injection checks | |
-| P5 | Tools, agent, and human approval (MCP over HTTP) | |
-| P6 | Agents everywhere: a setup agent, scheduled agents, Telegram | |
-| P7 | Model operations: fallbacks, key rotation, caching statistics | |
-| P8 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
+| P2 | Deployments and API: headless API, standalone chat page, rate limits | Done |
+| P3 | Tools, agent, and human approval (MCP over HTTP) | Next |
+| P4 | Agents everywhere: a setup agent, scheduled agents, Telegram | |
+| P5 | Model operations: fallbacks, key rotation, caching statistics | |
+| P6 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
+| P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Step 1 done, paused |
+| P8 | Content defense: moderation and prompt-injection checks | |
 
 Details and "done when" criteria: [design/roadmap.md](design/roadmap.md).

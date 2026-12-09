@@ -1,4 +1,4 @@
-"""Evaluation scoring settings (spec P3-01). Values are suggested defaults."""
+"""Evaluation scoring settings (spec P7-01). Values are suggested defaults."""
 
 from pydantic import Field
 from pydantic_settings import BaseSettings

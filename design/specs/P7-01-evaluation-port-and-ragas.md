@@ -1,8 +1,8 @@
-# P3-01: Evaluation port and Ragas adapter
+# P7-01: Evaluation port and Ragas adapter
 
 ## 1. Goal
 
-Add an evaluation port that scores rows on canonical metric names, and a Ragas adapter behind it ([P3 step 1](../phases/P3.md#1-evaluation-port-and-ragas-adapter)). The adapter judges with a provider and model the admin chooses from the workspace's configured providers, and embeds with the workspace's embedding plugins. Runs, datasets, and targets come in later steps. This step delivers scoring only, called from worker code.
+Add an evaluation port that scores rows on canonical metric names, and a Ragas adapter behind it ([P7 step 1](../phases/P7.md#1-evaluation-port-and-ragas-adapter)). The adapter judges with a provider and model the admin chooses from the workspace's configured providers, and embeds with the workspace's embedding plugins. Runs, datasets, and targets come in later steps. This step delivers scoring only, called from worker code.
 
 ## 2. Behavior
 
@@ -20,7 +20,7 @@ Sources:
   - `Faithfulness(llm, name)` scores with `ascore(user_input, response, retrieved_contexts)` and returns `MetricResult.value`.
   - No way to adapt or translate the collections metrics' prompts was found.
 - **Settled with the owner on 2026-12-09:**
-  - Package as the reference platform does: one image, with Ragas imported only in worker code. This replaces "installed only in the worker image" in P3's decisions.
+  - Package as the reference platform does: one image, with Ragas imported only in worker code. This replaces "installed only in the worker image" in P7's decisions.
   - Keep Ragas' English judge prompts, and check them for real on Vietnamese, Chinese, and Japanese rows.
 - **Judge calls go through our model plugins:** Pydantic AI's structured output (`output_type`) through `PluginCatalog.build_model` and the SSRF-safe outbound client. This is the same path chat uses.
 
@@ -55,8 +55,8 @@ Sources:
      - The embedding is a `RagasEmbedding(BaseRagasEmbedding)` that calls `EmbeddingService.embed_query` for every text, so evaluation texts never enter the knowledge document cache. Its usage is recorded as embeddings already are. An embedding failure gets the problem `embedding_failed`, handled like a judge failure.
 
 4. **Live check on three languages**
-   - *Input:* A handful of rows each in Vietnamese, Chinese, and Japanese, with English as a control, scored with the owner's OpenAI key. Each language has a faithful answer, an unfaithful one, and an off-topic one, run once by hand in the worker image. The script and its rows are not kept in the repository; the lasting evaluation set is built from the user guide (see P3 step 8).
-   - *Result:* recorded in the PR and in `design/phases/P3.md`: the scores per row, and whether faithful answers score clearly above unfaithful ones in each language. If a language fails that check, it is noted and a prompt-translation step is proposed. Nothing in the code changes for it in this step.
+   - *Input:* A handful of rows each in Vietnamese, Chinese, and Japanese, with English as a control, scored with the owner's OpenAI key. Each language has a faithful answer, an unfaithful one, and an off-topic one, run once by hand in the worker image. The script and its rows are not kept in the repository; the lasting evaluation set is built from the user guide (see P7 step 8).
+   - *Result:* recorded in the PR and in `design/phases/P7.md`: the scores per row, and whether faithful answers score clearly above unfaithful ones in each language. If a language fails that check, it is noted and a prompt-translation step is proposed. Nothing in the code changes for it in this step.
 
 ### Edge cases and errors
 

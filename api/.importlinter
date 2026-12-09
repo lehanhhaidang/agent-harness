@@ -100,7 +100,7 @@ forbidden_modules =
     tasks
 
 [importlinter:contract:scoring-library-boundary]
-name = Only the Ragas wrappers import Ragas and LangChain, so the API process never loads them (spec P3-01)
+name = Only the Ragas wrappers import Ragas and LangChain, so the API process never loads them (spec P7-01)
 type = forbidden
 source_modules =
     adapters

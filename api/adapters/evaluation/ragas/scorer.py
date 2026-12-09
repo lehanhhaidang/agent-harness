@@ -1,4 +1,4 @@
-"""The `Scorer` port on Ragas (spec P3-01).
+"""The `Scorer` port on Ragas (spec P7-01).
 
 Safe to import anywhere: Ragas loads only when `score` runs, which happens in worker code. A fresh
 guarded HTTP client is opened for each call and closed with it, as the chat runner does.

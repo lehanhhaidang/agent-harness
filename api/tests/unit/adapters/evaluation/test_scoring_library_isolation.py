@@ -1,4 +1,4 @@
-"""The API process never loads Ragas or LangChain (spec P3-01). Checked in a fresh interpreter."""
+"""The API process never loads Ragas or LangChain (spec P7-01). Checked in a fresh interpreter."""
 
 import subprocess
 import sys

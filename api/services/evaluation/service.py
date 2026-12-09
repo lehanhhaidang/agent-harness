@@ -1,4 +1,4 @@
-"""Score rows on canonical metrics with the workspace's chosen judge and embedding models (spec P3-01).
+"""Score rows on canonical metrics with the workspace's chosen judge and embedding models (spec P7-01).
 
 The service checks the request before any provider call, then hands the rows to the `Scorer` port with
 a judge built from the workspace's credentials and an embedder bound to the workspace's embedding model.
