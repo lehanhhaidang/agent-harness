@@ -1,4 +1,4 @@
-# One image for every backend process. MODE selects the process: api, worker, or migrate.
+# One image for every backend process. MODE selects the process: api, worker, sandbox, or migrate.
 
 FROM python:3.13-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -18,7 +18,8 @@ RUN groupadd --system harness && useradd --system --gid harness --home /app harn
 COPY --from=deps /app/.venv /app/.venv
 COPY . .
 # /app/storage holds the generated master key; mount a volume there.
-RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage && chown -R harness:harness /app
+# /app/sandbox-key holds the key the sandbox process shares with api and worker.
+RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage /app/sandbox-key && chown -R harness:harness /app
 USER harness
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5001

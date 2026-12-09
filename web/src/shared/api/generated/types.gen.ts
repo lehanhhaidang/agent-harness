@@ -622,6 +622,24 @@ export type ChatRequest = {
 };
 
 /**
+ * CheckCodeSandboxRequest
+ */
+export type CheckCodeSandboxRequest = {
+    /**
+     * Credentials
+     *
+     * Unsaved values; omit to check saved ones.
+     */
+    credentials?: {
+        [key: string]: string;
+    } | null;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
  * CheckSubjectResponse
  */
 export type CheckSubjectResponse = {
@@ -674,6 +692,29 @@ export type ChunkPreviewResponse = {
      * Warnings
      */
     warnings: Array<string>;
+};
+
+/**
+ * CodeSandboxResponse
+ */
+export type CodeSandboxResponse = {
+    /**
+     * The operator's highest allowed limits.
+     */
+    ceilings: SandboxLimitsModel;
+    /**
+     * Internet Access
+     */
+    internet_access: boolean;
+    limits: SandboxLimitsModel;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Providers
+     */
+    providers: Array<SandboxProviderResponse>;
 };
 
 /**
@@ -2743,6 +2784,97 @@ export type RunStateResponse = {
 };
 
 /**
+ * SandboxLimitsModel
+ */
+export type SandboxLimitsModel = {
+    /**
+     * Memory Mb
+     */
+    memory_mb: number;
+    /**
+     * Output Chars
+     *
+     * Printed text of one run, stdout and stderr together.
+     */
+    output_chars: number;
+    /**
+     * Timeout Seconds
+     *
+     * Wall time of one run.
+     */
+    timeout_seconds: number;
+};
+
+/**
+ * SandboxProviderResponse
+ */
+export type SandboxProviderResponse = {
+    /**
+     * Configured
+     *
+     * Credentials are saved, or the provider needs none.
+     */
+    configured: boolean;
+    /**
+     * Credential Schema
+     */
+    credential_schema: Array<FormFieldResponse>;
+    /**
+     * Credentials
+     *
+     * Masked. Send a masked value back to keep it.
+     */
+    credentials: {
+        [key: string]: string;
+    };
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Limits Memory
+     *
+     * False: the provider fixes the memory itself and ignores `memory_mb`.
+     */
+    limits_memory: boolean;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Supports Internet
+     */
+    supports_internet: boolean;
+};
+
+/**
+ * SaveCodeSandboxRequest
+ */
+export type SaveCodeSandboxRequest = {
+    /**
+     * Credentials
+     *
+     * Omit to keep the saved ones.
+     */
+    credentials?: {
+        [key: string]: string;
+    } | null;
+    /**
+     * Internet Access
+     */
+    internet_access?: boolean;
+    limits: SandboxLimitsModel;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
  * SaveImportRequest
  */
 export type SaveImportRequest = {
@@ -4367,6 +4499,72 @@ export type GetAppUsageResponses = {
 };
 
 export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
+
+export type GetCodeSandboxData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/code-sandbox';
+};
+
+export type GetCodeSandboxResponses = {
+    /**
+     * Successful Response
+     */
+    200: CodeSandboxResponse;
+};
+
+export type GetCodeSandboxResponse = GetCodeSandboxResponses[keyof GetCodeSandboxResponses];
+
+export type SaveCodeSandboxData = {
+    body: SaveCodeSandboxRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/code-sandbox';
+};
+
+export type SaveCodeSandboxErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveCodeSandboxError = SaveCodeSandboxErrors[keyof SaveCodeSandboxErrors];
+
+export type SaveCodeSandboxResponses = {
+    /**
+     * Successful Response
+     */
+    200: CodeSandboxResponse;
+};
+
+export type SaveCodeSandboxResponse = SaveCodeSandboxResponses[keyof SaveCodeSandboxResponses];
+
+export type CheckCodeSandboxData = {
+    body: CheckCodeSandboxRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/code-sandbox/check';
+};
+
+export type CheckCodeSandboxErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckCodeSandboxError = CheckCodeSandboxErrors[keyof CheckCodeSandboxErrors];
+
+export type CheckCodeSandboxResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionCheckResponse;
+};
+
+export type CheckCodeSandboxResponse = CheckCodeSandboxResponses[keyof CheckCodeSandboxResponses];
 
 export type GetActiveConsoleDeploymentData = {
     body?: never;

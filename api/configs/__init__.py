@@ -18,6 +18,7 @@ from configs.outbound import OutboundSettings
 from configs.rate_limits import RateLimitSettings
 from configs.readers import ReaderSettings
 from configs.redis import RedisSettings
+from configs.sandbox import SandboxSettings
 from configs.security import SecuritySettings
 from configs.storage import StorageSettings
 
@@ -30,6 +31,7 @@ class HarnessSettings(
     AuthSettings,
     ChatSettings,
     McpSettings,
+    SandboxSettings,
     EvaluationSettings,
     ApiSettings,
     RateLimitSettings,

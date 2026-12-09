@@ -54,7 +54,14 @@ from libs.clock import utcnow
 from libs.ids import new_id
 from libs.keys import derive_key
 from libs.outbound_http import GuardedOutboundHttp
-from providers.registry import build_embedding_registry, build_plugin_catalog, build_tool_catalog
+from providers.registry import (
+    ToolPorts,
+    build_embedding_registry,
+    build_plugin_catalog,
+    build_sandbox_catalog,
+    build_tool_catalog,
+)
+from providers.sandbox.monty import MontySandbox
 from providers.tool.openapi_caller import OpenApiOperationCaller
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
@@ -74,6 +81,7 @@ from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
+from repositories.sandbox.settings_repository import SqlSandboxSettingsStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
@@ -104,6 +112,8 @@ from services.providers.service import ProviderService
 from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
 from services.retrieval.service import RetrievalService
+from services.sandbox.contracts import SandboxLimits
+from services.sandbox.service import CodeSandboxService
 from services.system.health import HealthService
 from services.tools.app_tools import AppToolLimits, AppToolService
 from services.tools.custom import CustomToolLimits, CustomToolService
@@ -165,6 +175,7 @@ class ApplicationServices:
     tools: ToolService
     custom_tools: CustomToolService
     app_tools: AppToolService
+    code_sandbox: CodeSandboxService
     mcp_servers: McpServerService
     mcp_oauth: McpOAuthService
     mcp_tools: McpToolService
@@ -278,6 +289,23 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         clock=utcnow,
         nested=chat_store,
     )
+    tool_credentials = SqlToolCredentialStore(session_factory)
+    tool_cipher = AesGcmCredentialCipher(derive_key(master_key, "tool-credentials"))
+    sandbox_key = settings.SANDBOX_API_KEY.get_secret_value() if settings.SANDBOX_API_KEY else None
+    code_sandbox = CodeSandboxService(
+        catalog=build_sandbox_catalog(
+            MontySandbox(settings.SANDBOX_URL, sandbox_key, Path(settings.SANDBOX_KEY_FILE)),
+            build_outbound_policy(settings).proxy_url,
+        ),
+        store=SqlSandboxSettingsStore(session_factory),
+        credentials=tool_credentials,
+        cipher=tool_cipher,
+        ceilings=SandboxLimits(
+            timeout_seconds=settings.SANDBOX_MAX_TIMEOUT_SECONDS,
+            memory_mb=settings.SANDBOX_MAX_MEMORY_MB,
+            output_chars=settings.SANDBOX_MAX_OUTPUT_CHARS,
+        ),
+    )
     mcp_connections = McpConnections(
         store=SqlMcpServerStore(session_factory),
         connector=SdkMcpConnector(outbound, settings.MCP_MAX_RESPONSE_BYTES),
@@ -340,13 +368,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
         tools=ToolService(
-            catalog=build_tool_catalog(outbound, retrieval, settings.TOOL_DOWNLOAD_MAX_BYTES),
-            store=SqlToolCredentialStore(session_factory),
-            cipher=AesGcmCredentialCipher(derive_key(master_key, "tool-credentials")),
+            catalog=build_tool_catalog(ToolPorts(outbound, retrieval, code_sandbox, settings.TOOL_DOWNLOAD_MAX_BYTES)),
+            store=tool_credentials,
+            cipher=tool_cipher,
             custom=(custom_tools, app_tools, mcp_tools),
         ),
         custom_tools=custom_tools,
         app_tools=app_tools,
+        code_sandbox=code_sandbox,
         mcp_servers=McpServerService(connections=mcp_connections, addresses=McpAddressChecker(outbound), new_id=new_id),
         mcp_oauth=McpOAuthService(
             connections=mcp_connections,

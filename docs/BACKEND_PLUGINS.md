@@ -14,6 +14,7 @@ Every pluggable capability is a **port** owned by the application layer and impl
 | `data_source` | List and fetch documents from an external system | later |
 | `moderation` | Check inputs, outputs, RAG chunks, or tool results; return a verdict | keywords, OpenAI Moderation, API extension, injection classifier |
 | `tool` | Native tools callable by the agent | host-specific tools |
+| `code_sandbox` | Run model-written Python apart from the harness, with limits | Monty (built-in `sandbox` service), E2B |
 | `tracing` | Export traces | Langfuse, LangSmith, Opik, Phoenix |
 
 MCP servers are not plugins. They are a second tool source that the Tool Registry adapts to the same tool port.

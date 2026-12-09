@@ -10,6 +10,7 @@ root_packages =
     models
     providers
     repositories
+    sandbox_service
     services
     tasks
 include_external_packages = True
@@ -124,3 +125,42 @@ forbidden_modules =
     instructor
 ignore_imports =
     adapters.evaluation.ragas.wrappers -> ragas
+
+[importlinter:contract:sandbox-process-boundary]
+name = The sandbox process shares no code with the harness, so it never loads its settings or secrets (spec P3-05)
+type = forbidden
+source_modules =
+    sandbox_service
+forbidden_modules =
+    adapters
+    configs
+    controllers
+    domain
+    enums
+    extensions
+    libs
+    models
+    providers
+    repositories
+    services
+    tasks
+
+[importlinter:contract:interpreter-boundary]
+name = Model-written code runs only in the sandbox process: nothing else imports it or the interpreter (spec P3-05)
+type = forbidden
+source_modules =
+    adapters
+    configs
+    controllers
+    domain
+    enums
+    extensions
+    libs
+    models
+    providers
+    repositories
+    services
+    tasks
+forbidden_modules =
+    sandbox_service
+    pydantic_monty

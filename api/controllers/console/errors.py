@@ -96,6 +96,7 @@ from services.providers.contracts import (
     ProvidersError,
     UnknownProviderError,
 )
+from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
 from services.tools.app_tools import AppToolInvalidError, AppToolNotFoundError
 from services.tools.contracts import (
     InvalidToolSettingsError,
@@ -165,6 +166,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ToolImportNotFoundError: (status.HTTP_404_NOT_FOUND, "tool_import_not_found"),
     ToolNameTakenError: (status.HTTP_409_CONFLICT, "tool_name_taken"),
     AppToolNotFoundError: (status.HTTP_404_NOT_FOUND, "app_tool_not_found"),
+    UnknownSandboxProviderError: (status.HTTP_404_NOT_FOUND, "sandbox_provider_not_found"),
+    InvalidSandboxSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_sandbox_settings"),
     McpServerNotFoundError: (status.HTTP_404_NOT_FOUND, "mcp_server_not_found"),
     McpServerExistsError: (status.HTTP_409_CONFLICT, "mcp_server_exists"),
     McpServerLimitError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "mcp_server_limit"),
