@@ -10,14 +10,14 @@ may do. `ToolContext.requester` carries the caller's verified roles, and tools t
 knowledge search with exactly those roles.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 from uuid import UUID
 
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
-from services.chat.contracts import ToolCall, ToolOutcome
+from services.chat.contracts import RunTool, ToolCall, ToolOutcome
 from services.providers.contracts import ConnectionCheck, CredentialValues, FormField
 from services.retrieval.contracts import Requester
 
@@ -162,4 +162,14 @@ class ToolPluginCatalog(Protocol):
 
     def plugin_of(self, tool: str) -> ToolPlugin:
         """The plugin that owns `tool`. Raises `UnknownToolError`."""
+        ...
+
+
+class CustomTools(Protocol):
+    """Tools the workspace defined itself: OpenAPI imports and HTTP tools (spec P3-04)."""
+
+    def definitions(self, workspace_id: WorkspaceId) -> Sequence[ToolDefinition]: ...
+
+    def run_tool(self, tool: str, context: ToolContext) -> RunTool | None:
+        """The named tool for one run, or None when the workspace has no such tool."""
         ...

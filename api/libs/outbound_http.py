@@ -66,6 +66,17 @@ class OutboundHttp(Protocol):
         ...
 
 
+class OutboundUrlCheck(Protocol):
+    """Checks a URL ahead of time, for a URL that is stored to be called later (a tool's server)."""
+
+    def check_url(self, url: str) -> None:
+        """Raises `OutboundRefusedError` when the URL, its port, or every address its host resolves to is refused.
+
+        A later request is checked again; this only refuses an address early, when the admin saves it.
+        """
+        ...
+
+
 class OutboundSockets(Protocol):
     """Guarded TCP connections for protocols other than HTTP. `GuardedOutboundHttp` implements it too."""
 
@@ -115,6 +126,9 @@ class GuardedOutboundHttp:
 
     def async_client(self) -> httpx.AsyncClient:
         return GuardedAsyncClient(policy=self._guard, resolver=self._resolver, **self._options)
+
+    def check_url(self, url: str) -> None:
+        resolve(self._guard.check_url(url), policy=self._guard, resolver=self._resolver)
 
     def open_socket(self, host: str, port: int, timeout: float) -> socket.socket:
         target = self._socket_guard.check_url(f"tcp://{_authority(host)}:{port}")

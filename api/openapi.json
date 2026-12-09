@@ -111,6 +111,17 @@
         "title": "AnonymousSessionRequest",
         "type": "object"
       },
+      "ApiAuthType": {
+        "description": "How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6).",
+        "enum": [
+          "none",
+          "api_key",
+          "bearer",
+          "basic"
+        ],
+        "title": "ApiAuthType",
+        "type": "string"
+      },
       "ApiDeploymentBody": {
         "properties": {
           "enabled": {
@@ -476,6 +487,176 @@
           "name"
         ],
         "title": "AppSettingsBody",
+        "type": "object"
+      },
+      "AppToolRequest": {
+        "properties": {
+          "app_id": {
+            "description": "The app to call. It cannot change later.",
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "description": {
+            "description": "When the model should ask this app.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "The tool becomes app__<name>.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "run_as_role_id": {
+            "description": "The called app's role the call runs as.",
+            "format": "uuid",
+            "title": "Run As Role Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "run_as_role_id",
+          "name",
+          "description"
+        ],
+        "title": "AppToolRequest",
+        "type": "object"
+      },
+      "AppToolResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "run_as_role": {
+            "title": "Run As Role",
+            "type": "string"
+          },
+          "run_as_role_id": {
+            "format": "uuid",
+            "title": "Run As Role Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool_name",
+          "name",
+          "description",
+          "app_id",
+          "app_name",
+          "run_as_role_id",
+          "run_as_role"
+        ],
+        "title": "AppToolResponse",
+        "type": "object"
+      },
+      "AuthRequest": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParameterLocation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For api_key: header or query."
+          },
+          "name": {
+            "default": "",
+            "description": "For api_key: the header or query parameter name.",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ApiAuthType",
+            "default": "none"
+          },
+          "username": {
+            "default": "",
+            "description": "For basic.",
+            "maxLength": 200,
+            "title": "Username",
+            "type": "string"
+          },
+          "value": {
+            "default": "",
+            "description": "Key, token, or password. Send the masked value back to keep it.",
+            "maxLength": 4000,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "AuthRequest",
+        "type": "object"
+      },
+      "AuthResponse": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ParameterLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ApiAuthType"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "value": {
+            "description": "Masked.",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "location",
+          "name",
+          "value",
+          "username"
+        ],
+        "title": "AuthResponse",
         "type": "object"
       },
       "Body_upload_document": {
@@ -1202,7 +1383,8 @@
           "widget",
           "console",
           "standalone",
-          "api"
+          "api",
+          "app_tool"
         ],
         "title": "DeploymentKind",
         "type": "string"
@@ -1527,6 +1709,38 @@
           "created_at"
         ],
         "title": "DeploymentResponse",
+        "type": "object"
+      },
+      "DocumentRequest": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "maxLength": 5242880,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON or YAML text.",
+            "title": "Document"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fetched through the guarded client.",
+            "title": "Url"
+          }
+        },
+        "title": "DocumentRequest",
         "type": "object"
       },
       "DocumentResponse": {
@@ -2053,6 +2267,24 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "HintsResponse": {
+        "properties": {
+          "destructive": {
+            "title": "Destructive",
+            "type": "boolean"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read_only",
+          "destructive"
+        ],
+        "title": "HintsResponse",
+        "type": "object"
+      },
       "HostSessionRequest": {
         "properties": {
           "app_code": {
@@ -2075,6 +2307,124 @@
         "title": "HostSessionRequest",
         "type": "object"
       },
+      "HttpToolParameterRequest": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "location": {
+            "default": "query",
+            "enum": [
+              "path",
+              "query",
+              "header",
+              "body"
+            ],
+            "title": "Location",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "default": "string",
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "boolean"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "HttpToolParameterRequest",
+        "type": "object"
+      },
+      "HttpToolRequest": {
+        "properties": {
+          "auth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the stored auth (or none)."
+          },
+          "description": {
+            "description": "What the model reads.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Fixed headers; stored encrypted, shown masked.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "method": {
+            "default": "GET",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/HttpToolParameterRequest"
+            },
+            "maxItems": 50,
+            "title": "Parameters",
+            "type": "array"
+          },
+          "url": {
+            "description": "{param} placeholders allowed in the path and query.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "url"
+        ],
+        "title": "HttpToolRequest",
+        "type": "object"
+      },
       "IdentityMode": {
         "description": "What an external knowledge service is told about who is asking. Chosen per connection by the admin.",
         "enum": [
@@ -2084,6 +2434,93 @@
         ],
         "title": "IdentityMode",
         "type": "string"
+      },
+      "ImportPreviewRequest": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "maxLength": 5242880,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON or YAML text.",
+            "title": "Document"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fetched through the guarded client.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ImportPreviewRequest",
+        "type": "object"
+      },
+      "ImportPreviewResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "server_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "server_url",
+          "operations",
+          "warnings"
+        ],
+        "title": "ImportPreviewResponse",
+        "type": "object"
       },
       "KeySource": {
         "enum": [
@@ -2560,6 +2997,106 @@
         ],
         "title": "NewSigningKeyBody",
         "type": "object"
+      },
+      "OperationDiffResponse": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "changed": {
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "unchanged": {
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            },
+            "title": "Unchanged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "changed",
+          "removed",
+          "unchanged"
+        ],
+        "title": "OperationDiffResponse",
+        "type": "object"
+      },
+      "OperationResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "hints": {
+            "$ref": "#/components/schemas/HintsResponse"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "operation_id": {
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "title": "Parameters",
+            "type": "object"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "tool_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Name"
+          }
+        },
+        "required": [
+          "operation_id",
+          "tool_name",
+          "method",
+          "path",
+          "description",
+          "parameters",
+          "hints"
+        ],
+        "title": "OperationResponse",
+        "type": "object"
+      },
+      "ParameterLocation": {
+        "description": "Where an OpenAPI parameter goes in the request (cookie parameters are not supported).",
+        "enum": [
+          "path",
+          "query",
+          "header"
+        ],
+        "title": "ParameterLocation",
+        "type": "string"
       },
       "ParentChildChunkingBody": {
         "properties": {
@@ -3686,6 +4223,75 @@
         "title": "RunStateResponse",
         "type": "object"
       },
+      "SaveImportRequest": {
+        "properties": {
+          "auth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the stored auth (or none)."
+          },
+          "document": {
+            "anyOf": [
+              {
+                "maxLength": 5242880,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON or YAML text.",
+            "title": "Document"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "operations": {
+            "description": "Operation ids to keep as tools.",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          },
+          "server_url": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Server Url",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fetched through the guarded client.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name",
+          "server_url",
+          "operations"
+        ],
+        "title": "SaveImportRequest",
+        "type": "object"
+      },
       "SearchMode": {
         "description": "How a knowledge base can be searched: by an external service, or locally depending on whether\nit has an embedding model.",
         "enum": [
@@ -4444,6 +5050,137 @@
         "title": "ToolHintsResponse",
         "type": "object"
       },
+      "ToolImportDetailResponse": {
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/AuthResponse"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "An HTTP tool's fixed headers, masked.",
+            "title": "Headers",
+            "type": "object"
+          },
+          "http_form": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Form"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "server_url": {
+            "title": "Server Url",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "openapi",
+              "http"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "name",
+          "identifier",
+          "server_url",
+          "operations",
+          "http_form",
+          "auth",
+          "headers"
+        ],
+        "title": "ToolImportDetailResponse",
+        "type": "object"
+      },
+      "ToolImportResponse": {
+        "properties": {
+          "http_form": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Form"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationResponse"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "server_url": {
+            "title": "Server Url",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "openapi",
+              "http"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "name",
+          "identifier",
+          "server_url",
+          "operations",
+          "http_form"
+        ],
+        "title": "ToolImportResponse",
+        "type": "object"
+      },
       "ToolPluginResponse": {
         "properties": {
           "configured": {
@@ -4848,6 +5585,199 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/console/api/app-tools": {
+      "get": {
+        "operationId": "list_app_tools",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AppToolResponse"
+                  },
+                  "title": "Response List App Tools",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List App Tools",
+        "tags": [
+          "tools"
+        ]
+      },
+      "post": {
+        "operationId": "create_app_tool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create App Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/app-tools/{tool_id}": {
+      "delete": {
+        "description": "Also deletes the runs stored for its calls.",
+        "operationId": "delete_app_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete App Tool",
+        "tags": [
+          "tools"
+        ]
+      },
+      "get": {
+        "operationId": "get_app_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get App Tool",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "operationId": "update_app_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update App Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/console/api/apps": {
       "get": {
         "operationId": "list_apps",
@@ -6833,6 +7763,100 @@
         ]
       }
     },
+    "/console/api/http-tools": {
+      "post": {
+        "operationId": "create_http_tool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolImportDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Http Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/http-tools/{import_id}": {
+      "put": {
+        "operationId": "update_http_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolImportDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Http Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/console/api/knowledge-bases": {
       "get": {
         "operationId": "list_knowledge_bases",
@@ -8387,6 +9411,295 @@
         "summary": "Run Setup",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/console/api/tool-imports": {
+      "get": {
+        "operationId": "list_tool_imports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolImportResponse"
+                  },
+                  "title": "Response List Tool Imports",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tool Imports",
+        "tags": [
+          "tools"
+        ]
+      },
+      "post": {
+        "operationId": "create_tool_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolImportDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tool Import",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/tool-imports/preview": {
+      "post": {
+        "description": "Parse a document and list the tools it would offer. Saves nothing.",
+        "operationId": "preview_tool_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Tool Import",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/tool-imports/{import_id}": {
+      "delete": {
+        "description": "Deletes an import or an HTTP tool.",
+        "operationId": "delete_tool_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tool Import",
+        "tags": [
+          "tools"
+        ]
+      },
+      "get": {
+        "operationId": "get_tool_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolImportDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tool Import",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "operationId": "update_tool_import",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolImportDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Tool Import",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/tool-imports/{import_id}/preview": {
+      "put": {
+        "description": "What saving a new document would add, change, and remove. Saves nothing.",
+        "operationId": "preview_tool_import_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationDiffResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Tool Import Update",
+        "tags": [
+          "tools"
         ]
       }
     },

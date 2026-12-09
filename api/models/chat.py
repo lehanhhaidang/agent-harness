@@ -81,6 +81,10 @@ class Message(IdMixin, TimestampMixin, TypeBase):
     cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
     latency_ms: Mapped[int | None] = mapped_column(Integer, default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    parent_run_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("messages.id", ondelete="SET NULL"), default=None, index=True
+    )
+    """The run that called this app as a tool (spec P3-04); None for a run started by an end user."""
 
 
 class MessageAttachment(IdMixin, TimestampMixin, TypeBase):

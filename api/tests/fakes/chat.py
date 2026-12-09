@@ -87,6 +87,7 @@ class InMemoryChatStore:
         self.runs: dict[RunId, RunRecord] = {}
         self.outcomes: dict[RunId, RunOutcome] = {}
         self.history_enabled = True
+        self.parents: dict[RunId, RunId | None] = {}
 
     def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId:
         conversation_id = ConversationId(uuid4())
@@ -116,6 +117,7 @@ class InMemoryChatStore:
             error_code=None,
             attachment_file_ids=run.attachment_file_ids,
         )
+        self.parents[run_id] = run.parent_run_id
         return run_id
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
@@ -169,6 +171,14 @@ class InMemoryChatStore:
     def load(self, run_id: RunId) -> RunRecord | None:
         return self.runs.get(run_id)
 
+    def app_chain(self, run_id: RunId) -> tuple[AppId, ...]:
+        chain: list[AppId] = []
+        current: RunId | None = run_id
+        while current is not None and current in self.runs:
+            chain.append(self.runs[current].owner.app_id)
+            current = self.parents.get(current)
+        return tuple(chain)
+
     def claim(self, run_id: RunId) -> bool:
         run = self.runs[run_id]
         if run.status is not MessageStatus.PENDING:
@@ -189,7 +199,9 @@ class InMemoryChatStore:
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
         run = self.runs[run_id]
         if run.status is MessageStatus.RUNNING:
-            self.runs[run_id] = replace(run, status=status, answer=answer, error_code=result.error_code)
+            self.runs[run_id] = replace(
+                run, status=status, answer=answer, error_code=result.error_code, sources=result.sources
+            )
             self.outcomes[run_id] = result
 
 

@@ -1,7 +1,7 @@
 """Tool use cases: list plugins, manage encrypted tool credentials, and build runnable tools."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from enums.tools import ToolErrorCode, ToolSource
@@ -17,6 +17,7 @@ from services.providers.contracts import (
 )
 from services.providers.credentials import mask_values, merge_and_validate
 from services.tools.contracts import (
+    CustomTools,
     InvalidToolSettingsError,
     ToolContext,
     ToolCredentialsNotConfiguredError,
@@ -26,6 +27,7 @@ from services.tools.contracts import (
     ToolPluginCatalog,
     ToolPluginSummary,
     ToolSpec,
+    UnknownToolError,
 )
 
 CREDENTIALS_MISSING_TEXT = "This tool is not set up: its credentials are missing. Tell the user it is unavailable."
@@ -44,6 +46,8 @@ class ToolService:
     catalog: ToolPluginCatalog
     store: CredentialStore
     cipher: CredentialCipher
+    custom: Sequence[CustomTools] = ()
+    """Workspace-defined tools (imports, HTTP tools, apps); their names contain `__`, native ones never do."""
 
     def list_plugins(self, caller: AdminCaller) -> list[ToolPluginSummary]:
         configured = self.store.configured_providers(caller.workspace_id)
@@ -55,9 +59,12 @@ class ToolService:
             for p in self.catalog.all()
         ]
 
-    def definitions(self) -> list[ToolDefinition]:
-        """Every tool of every installed plugin, described the same way."""
-        return [_definition(p, spec) for p in self.catalog.all() for spec in p.manifest.tools]
+    def definitions(self, workspace_id: WorkspaceId | None = None) -> list[ToolDefinition]:
+        """Every tool of every installed plugin, then the workspace's own tools when `workspace_id` is given."""
+        native = [_definition(p, spec) for p in self.catalog.all() for spec in p.manifest.tools]
+        if workspace_id is None:
+            return native
+        return [*native, *(d for source in self.custom for d in source.definitions(workspace_id))]
 
     def get_credentials(self, caller: AdminCaller, plugin: str) -> MaskedCredentials:
         """Raises `UnknownToolPluginError` or `ToolCredentialsNotConfiguredError`."""
@@ -106,9 +113,16 @@ class ToolService:
 
         Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
         credentials that are not saved is still built; each call returns `credentials_missing`.
-        Raises `UnknownToolError` or `InvalidToolSettingsError`.
+        Custom tools take no settings. Raises `UnknownToolError` or `InvalidToolSettingsError`.
         """
-        plugin = self.catalog.plugin_of(tool)
+        try:
+            plugin = self.catalog.plugin_of(tool)
+        except UnknownToolError:
+            for source in self.custom:
+                custom = source.run_tool(tool, context)
+                if custom is not None:
+                    return custom
+            raise
         spec = next(s for s in plugin.manifest.tools if s.name == tool)
         try:
             checked = merge_and_validate(spec.settings_schema, settings, None)

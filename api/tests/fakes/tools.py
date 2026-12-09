@@ -19,6 +19,12 @@ from services.tools.contracts import (
     ToolPluginManifest,
     ToolSpec,
 )
+from services.tools.custom_contracts import (
+    ToolImportNotFoundError,
+    ToolImportRecord,
+    ToolNameTakenError,
+    ToolUrlBlockedError,
+)
 
 VALID_KEY = "tool-key-1234567890"
 
@@ -125,3 +131,85 @@ class MockOutbound:
 
     def async_client(self) -> httpx.AsyncClient:
         raise NotImplementedError
+
+
+class InMemoryToolImportStore:
+    """`ToolImportStore` fake; enforces the unique identifier per workspace like the database."""
+
+    def __init__(self) -> None:
+        self.rows: dict[Any, Any] = {}
+
+    def list(self, workspace_id: WorkspaceId) -> list[Any]:
+        return sorted((r for r in self.rows.values() if r.workspace_id == workspace_id), key=lambda r: r.identifier)
+
+    def get(self, workspace_id: WorkspaceId, import_id: Any) -> Any:
+        row = self.rows.get(import_id)
+        if row is None or row.workspace_id != workspace_id:
+            raise ToolImportNotFoundError
+        return row
+
+    def create(self, workspace_id: WorkspaceId, new: Any) -> Any:
+        self._check(workspace_id, new.identifier, new.id)
+        self.rows[new.id] = _record(workspace_id, new)
+        return self.rows[new.id]
+
+    def replace(self, workspace_id: WorkspaceId, import_id: Any, new: Any) -> Any:
+        self.get(workspace_id, import_id)
+        self._check(workspace_id, new.identifier, import_id)
+        self.rows[import_id] = _record(workspace_id, new)
+        return self.rows[import_id]
+
+    def delete(self, workspace_id: WorkspaceId, import_id: Any) -> None:
+        if import_id in self.rows and self.rows[import_id].workspace_id == workspace_id:
+            del self.rows[import_id]
+
+    def _check(self, workspace_id: WorkspaceId, identifier: str, own: Any) -> None:
+        if any(r.identifier == identifier and r.id != own for r in self.list(workspace_id)):
+            raise ToolNameTakenError
+
+
+def _record(workspace_id: WorkspaceId, new: Any) -> ToolImportRecord:
+    return ToolImportRecord(
+        id=new.id,
+        workspace_id=workspace_id,
+        source=new.source,
+        name=new.name,
+        identifier=new.identifier,
+        document=new.document,
+        server_url=new.server_url,
+        operations=new.operations,
+        encrypted_auth=new.encrypted_auth,
+        http_form=new.http_form,
+    )
+
+
+class AllowAll:
+    """`AddressChecker` that refuses only hosts listed in `blocked`."""
+
+    def __init__(self, *blocked: str) -> None:
+        self.blocked = blocked
+        self.checked: list[str] = []
+
+    def check(self, url: str) -> None:
+        self.checked.append(url)
+        if any(host in url for host in self.blocked):
+            raise ToolUrlBlockedError
+
+
+class FixedFetcher:
+    def __init__(self, text: str = "") -> None:
+        self.text = text
+        self.fetched: list[str] = []
+
+    def fetch(self, url: str, max_bytes: int) -> str:
+        self.fetched.append(url)
+        return self.text
+
+
+@dataclass
+class RecordingCaller:
+    calls: list[tuple[Any, ToolCall]] = field(default_factory=list)
+
+    def call(self, target: Any, call: ToolCall) -> ToolOutcome:
+        self.calls.append((target, call))
+        return ToolOutcome.ok("called")

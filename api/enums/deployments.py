@@ -8,6 +8,8 @@ class DeploymentKind(StrEnum):
     CONSOLE = "console"
     STANDALONE = "standalone"
     API = "api"
+    APP_TOOL = "app_tool"
+    """Hidden channel through which another app calls this one as a tool (spec P3-04); never listed or edited."""
 
 
 class RoleMatchMode(StrEnum):

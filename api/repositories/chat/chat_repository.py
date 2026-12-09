@@ -137,6 +137,9 @@ def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) ->
     return tuple(FileId(fid) for fid in session.scalars(statement))
 
 
+MAX_CHAIN = 20
+
+
 class SqlChatStore:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
@@ -210,6 +213,7 @@ class SqlChatStore:
                 role_ids=[str(role_id) for role_id in run.role_ids],
                 query=run.query,
                 variables=dict(run.variables),
+                parent_run_id=run.parent_run_id,
             )
             session.add(row)
             session.flush()
@@ -337,6 +341,21 @@ class SqlChatStore:
                 raise ConversationNotFoundError
 
     # RunStore
+
+    def app_chain(self, run_id: RunId) -> tuple[AppId, ...]:
+        """Walks `parent_run_id` links; stops after `MAX_CHAIN` runs, which no allowed depth reaches."""
+        chain: list[AppId] = []
+        current: UUID | None = run_id
+        with self._sessions() as session:
+            while current is not None and len(chain) < MAX_CHAIN:
+                row = session.execute(
+                    select(Message.app_id, Message.parent_run_id).where(Message.id == current)
+                ).first()
+                if row is None:
+                    break
+                chain.append(AppId(row.app_id))
+                current = row.parent_run_id
+        return tuple(chain)
 
     def load(self, run_id: RunId) -> RunRecord | None:
         with self._sessions() as session:

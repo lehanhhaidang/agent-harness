@@ -38,6 +38,18 @@ export const zAnonymousSessionRequest = z.object({
 });
 
 /**
+ * ApiAuthType
+ *
+ * How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6).
+ */
+export const zApiAuthType = z.enum([
+    'none',
+    'api_key',
+    'bearer',
+    'basic'
+]);
+
+/**
  * ApiDeploymentBody
  */
 export const zApiDeploymentBody = z.object({
@@ -91,6 +103,30 @@ export const zAppRetrievalBody = z.object({
 export const zAppKnowledgeBody = z.object({
     knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
     retrieval: zAppRetrievalBody.optional()
+});
+
+/**
+ * AppToolRequest
+ */
+export const zAppToolRequest = z.object({
+    app_id: z.uuid(),
+    description: z.string().min(1).max(2000),
+    name: z.string().min(1).max(60),
+    run_as_role_id: z.uuid()
+});
+
+/**
+ * AppToolResponse
+ */
+export const zAppToolResponse = z.object({
+    app_id: z.uuid(),
+    app_name: z.string(),
+    description: z.string(),
+    id: z.uuid(),
+    name: z.string(),
+    run_as_role: z.string(),
+    run_as_role_id: z.uuid(),
+    tool_name: z.string()
 });
 
 /**
@@ -285,8 +321,17 @@ export const zDeploymentKind = z.enum([
     'widget',
     'console',
     'standalone',
-    'api'
+    'api',
+    'app_tool'
 ]);
+
+/**
+ * DocumentRequest
+ */
+export const zDocumentRequest = z.object({
+    document: z.string().max(5242880).nullish(),
+    url: z.string().max(2000).nullish()
+});
 
 /**
  * DocumentStatus
@@ -412,11 +457,40 @@ export const zHealthResponse = z.object({
 });
 
 /**
+ * HintsResponse
+ */
+export const zHintsResponse = z.object({
+    destructive: z.boolean(),
+    read_only: z.boolean()
+});
+
+/**
  * HostSessionRequest
  */
 export const zHostSessionRequest = z.object({
     app_code: z.string().min(1).max(64),
     host_token: z.string().min(1).max(8192)
+});
+
+/**
+ * HttpToolParameterRequest
+ */
+export const zHttpToolParameterRequest = z.object({
+    description: z.string().max(1000).optional().default(''),
+    location: z.enum([
+        'path',
+        'query',
+        'header',
+        'body'
+    ]).optional().default('query'),
+    name: z.string().min(1).max(64),
+    required: z.boolean().optional().default(false),
+    type: z.enum([
+        'string',
+        'number',
+        'integer',
+        'boolean'
+    ]).optional().default('string')
 });
 
 /**
@@ -453,6 +527,15 @@ export const zExternalApiResponse = z.object({
     knowledge_base_count: z.int(),
     name: z.string(),
     timeout_seconds: z.int()
+});
+
+/**
+ * ImportPreviewRequest
+ */
+export const zImportPreviewRequest = z.object({
+    document: z.string().max(5242880).nullish(),
+    name: z.string().min(1).max(100),
+    url: z.string().max(2000).nullish()
 });
 
 /**
@@ -594,6 +677,92 @@ export const zNewRoleBody = z.object({
 export const zNewSigningKeyBody = z.object({
     label: z.string().min(1).max(128),
     public_jwk: z.record(z.string(), z.unknown())
+});
+
+/**
+ * OperationResponse
+ */
+export const zOperationResponse = z.object({
+    description: z.string(),
+    hints: zHintsResponse,
+    method: z.string(),
+    operation_id: z.string(),
+    parameters: z.record(z.string(), z.unknown()),
+    path: z.string(),
+    tool_name: z.string().nullable()
+});
+
+/**
+ * ImportPreviewResponse
+ */
+export const zImportPreviewResponse = z.object({
+    description: z.string(),
+    operations: z.array(zOperationResponse),
+    server_url: z.string().nullable(),
+    title: z.string(),
+    warnings: z.array(z.string())
+});
+
+/**
+ * OperationDiffResponse
+ */
+export const zOperationDiffResponse = z.object({
+    added: z.array(zOperationResponse),
+    changed: z.array(zOperationResponse),
+    removed: z.array(z.string()),
+    unchanged: z.array(zOperationResponse)
+});
+
+/**
+ * ParameterLocation
+ *
+ * Where an OpenAPI parameter goes in the request (cookie parameters are not supported).
+ */
+export const zParameterLocation = z.enum([
+    'path',
+    'query',
+    'header'
+]);
+
+/**
+ * AuthRequest
+ */
+export const zAuthRequest = z.object({
+    location: zParameterLocation.nullish(),
+    name: z.string().max(200).optional().default(''),
+    type: zApiAuthType.optional().default('none'),
+    username: z.string().max(200).optional().default(''),
+    value: z.string().max(4000).optional().default('')
+});
+
+/**
+ * AuthResponse
+ */
+export const zAuthResponse = z.object({
+    location: zParameterLocation.nullable(),
+    name: z.string(),
+    type: zApiAuthType,
+    username: z.string(),
+    value: z.string()
+});
+
+/**
+ * HttpToolRequest
+ */
+export const zHttpToolRequest = z.object({
+    auth: zAuthRequest.nullish(),
+    description: z.string().min(1).max(2000),
+    headers: z.record(z.string(), z.string()).optional(),
+    method: z.enum([
+        'GET',
+        'POST',
+        'PUT',
+        'PATCH',
+        'DELETE'
+    ]).optional().default('GET'),
+    name: z.string().min(1).max(60),
+    parameters: z.array(zHttpToolParameterRequest).max(50).optional(),
+    url: z.string().min(1).max(2000)
 });
 
 /**
@@ -993,6 +1162,18 @@ export const zRunStarted = z.object({
 });
 
 /**
+ * SaveImportRequest
+ */
+export const zSaveImportRequest = z.object({
+    auth: zAuthRequest.nullish(),
+    document: z.string().max(5242880).nullish(),
+    name: z.string().min(1).max(100),
+    operations: z.array(z.string()).min(1),
+    server_url: z.string().min(1).max(2000),
+    url: z.string().max(2000).nullish()
+});
+
+/**
  * SearchMode
  *
  * How a knowledge base can be searched: by an external service, or locally depending on whether
@@ -1329,6 +1510,34 @@ export const zToolHintsResponse = z.object({
 });
 
 /**
+ * ToolImportDetailResponse
+ */
+export const zToolImportDetailResponse = z.object({
+    auth: zAuthResponse,
+    headers: z.record(z.string(), z.string()),
+    http_form: z.record(z.string(), z.unknown()).nullable(),
+    id: z.uuid(),
+    identifier: z.string(),
+    name: z.string(),
+    operations: z.array(zOperationResponse),
+    server_url: z.string(),
+    source: z.enum(['openapi', 'http'])
+});
+
+/**
+ * ToolImportResponse
+ */
+export const zToolImportResponse = z.object({
+    http_form: z.record(z.string(), z.unknown()).nullable(),
+    id: z.uuid(),
+    identifier: z.string(),
+    name: z.string(),
+    operations: z.array(zOperationResponse),
+    server_url: z.string(),
+    source: z.enum(['openapi', 'http'])
+});
+
+/**
  * ToolResponse
  */
 export const zToolResponse = z.object({
@@ -1479,6 +1688,49 @@ export const zControllersWidgetSessionSessionResponse = z.object({
     expires_in: z.int(),
     token: z.string()
 });
+
+/**
+ * Response List App Tools
+ *
+ * Successful Response
+ */
+export const zListAppToolsResponse = z.array(zAppToolResponse);
+
+export const zCreateAppToolBody = zAppToolRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateAppToolResponse = zAppToolResponse;
+
+export const zDeleteAppToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteAppToolResponse = z.void();
+
+export const zGetAppToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAppToolResponse = zAppToolResponse;
+
+export const zUpdateAppToolBody = zAppToolRequest;
+
+export const zUpdateAppToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateAppToolResponse = zAppToolResponse;
 
 /**
  * Response List Apps
@@ -1908,6 +2160,24 @@ export const zUpdateExternalApiPath = z.object({
  */
 export const zUpdateExternalApiResponse = zExternalApiResponse;
 
+export const zCreateHttpToolBody = zHttpToolRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateHttpToolResponse = zToolImportDetailResponse;
+
+export const zUpdateHttpToolBody = zHttpToolRequest;
+
+export const zUpdateHttpToolPath = z.object({
+    import_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateHttpToolResponse = zToolImportDetailResponse;
+
 /**
  * Response List Knowledge Bases
  *
@@ -2241,6 +2511,67 @@ export const zRunSetupBody = zSetupRequest;
  * Successful Response
  */
 export const zRunSetupResponse = zSetupResponse;
+
+/**
+ * Response List Tool Imports
+ *
+ * Successful Response
+ */
+export const zListToolImportsResponse = z.array(zToolImportResponse);
+
+export const zCreateToolImportBody = zSaveImportRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateToolImportResponse = zToolImportDetailResponse;
+
+export const zPreviewToolImportBody = zImportPreviewRequest;
+
+/**
+ * Successful Response
+ */
+export const zPreviewToolImportResponse = zImportPreviewResponse;
+
+export const zDeleteToolImportPath = z.object({
+    import_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteToolImportResponse = z.void();
+
+export const zGetToolImportPath = z.object({
+    import_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetToolImportResponse = zToolImportDetailResponse;
+
+export const zUpdateToolImportBody = zSaveImportRequest;
+
+export const zUpdateToolImportPath = z.object({
+    import_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateToolImportResponse = zToolImportDetailResponse;
+
+export const zPreviewToolImportUpdateBody = zDocumentRequest;
+
+export const zPreviewToolImportUpdatePath = z.object({
+    import_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPreviewToolImportUpdateResponse = zOperationDiffResponse;
 
 /**
  * Response List Tool Plugins

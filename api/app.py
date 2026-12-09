@@ -12,6 +12,7 @@ from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
 from controllers.console.api_keys import router as console_api_keys_router
+from controllers.console.app_tools import router as console_app_tools_router
 from controllers.console.apps import router as console_apps_router
 from controllers.console.auth import router as console_auth_router
 from controllers.console.deployments import router as console_deployments_router
@@ -24,6 +25,7 @@ from controllers.console.members import router as console_members_router
 from controllers.console.providers import router as console_providers_router
 from controllers.console.retrieval import router as console_retrieval_router
 from controllers.console.setup import router as console_setup_router
+from controllers.console.tool_imports import router as console_tool_imports_router
 from controllers.console.tools import router as console_tools_router
 from controllers.health import router as health_router
 from controllers.v1.chat import router as v1_chat_router
@@ -71,6 +73,8 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_members_router,
         console_providers_router,
         console_tools_router,
+        console_tool_imports_router,
+        console_app_tools_router,
         console_apps_router,
         console_deployments_router,
         console_api_keys_router,

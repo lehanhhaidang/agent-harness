@@ -657,7 +657,8 @@
       "widget": "Widget",
       "standalone": "Standalone page",
       "api": "API",
-      "console": "Admin console"
+      "console": "Admin console",
+      "app_tool": "Called as a tool"
     },
     "kindHints": {
       "widget": "embed the chat on a website",

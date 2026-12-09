@@ -15,7 +15,7 @@ from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
-from libs.caller import ChatCaller, EndUserCaller
+from libs.caller import AppId, ChatCaller, EndUserCaller
 from services.chat.contracts import (
     ERROR_MAP,
     ChatConfigSource,
@@ -34,12 +34,16 @@ from services.chat.contracts import (
     MessageSource,
     ModelCredentials,
     ModelRequest,
+    NestedAnswer,
+    NestedRun,
+    NestedRunStore,
     NewRun,
     Owner,
     RunEventStream,
     RunEventWaiter,
     RunId,
     RunnerEvent,
+    RunNotFoundError,
     RunOutcome,
     RunQueue,
     RunRecord,
@@ -193,6 +197,8 @@ class ChatRunService:
     events: RunEventStream
     stop_flags: StopFlags
     clock: Callable[[], datetime]
+    nested: NestedRunStore | None = None
+    """Needed only to call other apps as tools (spec P3-04)."""
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -207,6 +213,44 @@ class ChatRunService:
         except ChatModelError as error:
             code, status, message = ERROR_MAP[error.kind]
             self._fail(run, started, code, status, message)
+
+    def run_nested(self, request: NestedRun) -> NestedAnswer:
+        """Run another app as a tool: a fresh conversation on its hidden `app_tool` deployment, executed here,
+        in the calling run's worker, not through the queue (spec P3-04, item 10).
+
+        The called app sees only `request.question`, answers with its own prompt, model, and knowledge, as
+        `request.role_ids`, and stores its run linked to `request.parent_run_id`. The run always ends: an
+        unexpected error fails it before the error propagates to the calling tool.
+        """
+        if self.nested is None:
+            raise ChatNotConfiguredError
+        owner = request.owner
+        conversation_id = self.nested.start_conversation(owner, request.role, conversation_title(request.question))
+        run_id = self.nested.create_run(
+            owner,
+            conversation_id,
+            NewRun(
+                role=request.role,
+                role_ids=request.role_ids,
+                query=request.question,
+                variables={"user.role": request.role},
+                parent_run_id=request.parent_run_id,
+            ),
+        )
+        try:
+            self.execute(run_id)
+        finally:
+            self.fail_unexpectedly(run_id)
+        run = self.runs.load(run_id)
+        if run is None:
+            raise RunNotFoundError
+        return NestedAnswer(
+            run_id=run_id, status=run.status, answer=run.answer, error_code=run.error_code, sources=run.sources
+        )
+
+    def app_chain(self, run_id: RunId) -> tuple[AppId, ...]:
+        """The apps from `run_id` up to the run an end user started; empty without nested-run support."""
+        return self.nested.app_chain(run_id) if self.nested is not None else ()
 
     def fail_unexpectedly(self, run_id: RunId) -> None:
         """Called by the task adapter when `execute` raised an unexpected error: end the run as failed.

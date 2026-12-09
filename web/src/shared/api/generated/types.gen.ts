@@ -72,6 +72,13 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * ApiAuthType
+ *
+ * How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6).
+ */
+export type ApiAuthType = 'none' | 'api_key' | 'bearer' | 'basic';
+
+/**
  * ApiDeploymentBody
  */
 export type ApiDeploymentBody = {
@@ -277,6 +284,125 @@ export type AppSettingsBody = {
      * Roles Claim
      */
     roles_claim?: string;
+};
+
+/**
+ * AppToolRequest
+ */
+export type AppToolRequest = {
+    /**
+     * App Id
+     *
+     * The app to call. It cannot change later.
+     */
+    app_id: string;
+    /**
+     * Description
+     *
+     * When the model should ask this app.
+     */
+    description: string;
+    /**
+     * Name
+     *
+     * The tool becomes app__<name>.
+     */
+    name: string;
+    /**
+     * Run As Role Id
+     *
+     * The called app's role the call runs as.
+     */
+    run_as_role_id: string;
+};
+
+/**
+ * AppToolResponse
+ */
+export type AppToolResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Run As Role
+     */
+    run_as_role: string;
+    /**
+     * Run As Role Id
+     */
+    run_as_role_id: string;
+    /**
+     * Tool Name
+     */
+    tool_name: string;
+};
+
+/**
+ * AuthRequest
+ */
+export type AuthRequest = {
+    /**
+     * For api_key: header or query.
+     */
+    location?: ParameterLocation | null;
+    /**
+     * Name
+     *
+     * For api_key: the header or query parameter name.
+     */
+    name?: string;
+    type?: ApiAuthType;
+    /**
+     * Username
+     *
+     * For basic.
+     */
+    username?: string;
+    /**
+     * Value
+     *
+     * Key, token, or password. Send the masked value back to keep it.
+     */
+    value?: string;
+};
+
+/**
+ * AuthResponse
+ */
+export type AuthResponse = {
+    location: ParameterLocation | null;
+    /**
+     * Name
+     */
+    name: string;
+    type: ApiAuthType;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Value
+     *
+     * Masked.
+     */
+    value: string;
 };
 
 /**
@@ -719,7 +845,7 @@ export type DailyUsageResponse = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool';
 
 /**
  * DeploymentPatchBody
@@ -856,6 +982,24 @@ export type DeploymentResponse = {
      * Site Key
      */
     site_key: string | null;
+};
+
+/**
+ * DocumentRequest
+ */
+export type DocumentRequest = {
+    /**
+     * Document
+     *
+     * JSON or YAML text.
+     */
+    document?: string | null;
+    /**
+     * Url
+     *
+     * Fetched through the guarded client.
+     */
+    url?: string | null;
 };
 
 /**
@@ -1188,6 +1332,20 @@ export type HealthResponse = {
 };
 
 /**
+ * HintsResponse
+ */
+export type HintsResponse = {
+    /**
+     * Destructive
+     */
+    destructive: boolean;
+    /**
+     * Read Only
+     */
+    read_only: boolean;
+};
+
+/**
  * HostSessionRequest
  */
 export type HostSessionRequest = {
@@ -1202,11 +1360,127 @@ export type HostSessionRequest = {
 };
 
 /**
+ * HttpToolParameterRequest
+ */
+export type HttpToolParameterRequest = {
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Location
+     */
+    location?: 'path' | 'query' | 'header' | 'body';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Required
+     */
+    required?: boolean;
+    /**
+     * Type
+     */
+    type?: 'string' | 'number' | 'integer' | 'boolean';
+};
+
+/**
+ * HttpToolRequest
+ */
+export type HttpToolRequest = {
+    /**
+     * Omit to keep the stored auth (or none).
+     */
+    auth?: AuthRequest | null;
+    /**
+     * Description
+     *
+     * What the model reads.
+     */
+    description: string;
+    /**
+     * Headers
+     *
+     * Fixed headers; stored encrypted, shown masked.
+     */
+    headers?: {
+        [key: string]: string;
+    };
+    /**
+     * Method
+     */
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Parameters
+     */
+    parameters?: Array<HttpToolParameterRequest>;
+    /**
+     * Url
+     *
+     * {param} placeholders allowed in the path and query.
+     */
+    url: string;
+};
+
+/**
  * IdentityMode
  *
  * What an external knowledge service is told about who is asking. Chosen per connection by the admin.
  */
 export type IdentityMode = 'none' | 'id_and_roles' | 'full';
+
+/**
+ * ImportPreviewRequest
+ */
+export type ImportPreviewRequest = {
+    /**
+     * Document
+     *
+     * JSON or YAML text.
+     */
+    document?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Url
+     *
+     * Fetched through the guarded client.
+     */
+    url?: string | null;
+};
+
+/**
+ * ImportPreviewResponse
+ */
+export type ImportPreviewResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Operations
+     */
+    operations: Array<OperationResponse>;
+    /**
+     * Server Url
+     */
+    server_url: string | null;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
 
 /**
  * KeySource
@@ -1492,6 +1766,68 @@ export type NewSigningKeyBody = {
         [key: string]: unknown;
     };
 };
+
+/**
+ * OperationDiffResponse
+ */
+export type OperationDiffResponse = {
+    /**
+     * Added
+     */
+    added: Array<OperationResponse>;
+    /**
+     * Changed
+     */
+    changed: Array<OperationResponse>;
+    /**
+     * Removed
+     */
+    removed: Array<string>;
+    /**
+     * Unchanged
+     */
+    unchanged: Array<OperationResponse>;
+};
+
+/**
+ * OperationResponse
+ */
+export type OperationResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    hints: HintsResponse;
+    /**
+     * Method
+     */
+    method: string;
+    /**
+     * Operation Id
+     */
+    operation_id: string;
+    /**
+     * Parameters
+     */
+    parameters: {
+        [key: string]: unknown;
+    };
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Tool Name
+     */
+    tool_name: string | null;
+};
+
+/**
+ * ParameterLocation
+ *
+ * Where an OpenAPI parameter goes in the request (cookie parameters are not supported).
+ */
+export type ParameterLocation = 'path' | 'query' | 'header';
 
 /**
  * ParentChildChunkingBody
@@ -2179,6 +2515,42 @@ export type RunStateResponse = {
 };
 
 /**
+ * SaveImportRequest
+ */
+export type SaveImportRequest = {
+    /**
+     * Omit to keep the stored auth (or none).
+     */
+    auth?: AuthRequest | null;
+    /**
+     * Document
+     *
+     * JSON or YAML text.
+     */
+    document?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Operations
+     *
+     * Operation ids to keep as tools.
+     */
+    operations: Array<string>;
+    /**
+     * Server Url
+     */
+    server_url: string;
+    /**
+     * Url
+     *
+     * Fetched through the guarded client.
+     */
+    url?: string | null;
+};
+
+/**
  * SearchMode
  *
  * How a knowledge base can be searched: by an external service, or locally depending on whether
@@ -2658,6 +3030,87 @@ export type ToolHintsResponse = {
 };
 
 /**
+ * ToolImportDetailResponse
+ */
+export type ToolImportDetailResponse = {
+    auth: AuthResponse;
+    /**
+     * Headers
+     *
+     * An HTTP tool's fixed headers, masked.
+     */
+    headers: {
+        [key: string]: string;
+    };
+    /**
+     * Http Form
+     */
+    http_form: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Identifier
+     */
+    identifier: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Operations
+     */
+    operations: Array<OperationResponse>;
+    /**
+     * Server Url
+     */
+    server_url: string;
+    /**
+     * Source
+     */
+    source: 'openapi' | 'http';
+};
+
+/**
+ * ToolImportResponse
+ */
+export type ToolImportResponse = {
+    /**
+     * Http Form
+     */
+    http_form: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Identifier
+     */
+    identifier: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Operations
+     */
+    operations: Array<OperationResponse>;
+    /**
+     * Server Url
+     */
+    server_url: string;
+    /**
+     * Source
+     */
+    source: 'openapi' | 'http';
+};
+
+/**
  * ToolPluginResponse
  */
 export type ToolPluginResponse = {
@@ -2889,6 +3342,139 @@ export type ControllersWidgetSessionSessionResponse = {
      */
     token: string;
 };
+
+export type ListAppToolsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/app-tools';
+};
+
+export type ListAppToolsResponses = {
+    /**
+     * Response List App Tools
+     *
+     * Successful Response
+     */
+    200: Array<AppToolResponse>;
+};
+
+export type ListAppToolsResponse = ListAppToolsResponses[keyof ListAppToolsResponses];
+
+export type CreateAppToolData = {
+    body: AppToolRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/app-tools';
+};
+
+export type CreateAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAppToolError = CreateAppToolErrors[keyof CreateAppToolErrors];
+
+export type CreateAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    201: AppToolResponse;
+};
+
+export type CreateAppToolResponse = CreateAppToolResponses[keyof CreateAppToolResponses];
+
+export type DeleteAppToolData = {
+    body?: never;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/app-tools/{tool_id}';
+};
+
+export type DeleteAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteAppToolError = DeleteAppToolErrors[keyof DeleteAppToolErrors];
+
+export type DeleteAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAppToolResponse = DeleteAppToolResponses[keyof DeleteAppToolResponses];
+
+export type GetAppToolData = {
+    body?: never;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/app-tools/{tool_id}';
+};
+
+export type GetAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppToolError = GetAppToolErrors[keyof GetAppToolErrors];
+
+export type GetAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppToolResponse;
+};
+
+export type GetAppToolResponse = GetAppToolResponses[keyof GetAppToolResponses];
+
+export type UpdateAppToolData = {
+    body: AppToolRequest;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/app-tools/{tool_id}';
+};
+
+export type UpdateAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateAppToolError = UpdateAppToolErrors[keyof UpdateAppToolErrors];
+
+export type UpdateAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppToolResponse;
+};
+
+export type UpdateAppToolResponse = UpdateAppToolResponses[keyof UpdateAppToolResponses];
 
 export type ListAppsData = {
     body?: never;
@@ -4157,6 +4743,61 @@ export type UpdateExternalApiResponses = {
 
 export type UpdateExternalApiResponse = UpdateExternalApiResponses[keyof UpdateExternalApiResponses];
 
+export type CreateHttpToolData = {
+    body: HttpToolRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/http-tools';
+};
+
+export type CreateHttpToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateHttpToolError = CreateHttpToolErrors[keyof CreateHttpToolErrors];
+
+export type CreateHttpToolResponses = {
+    /**
+     * Successful Response
+     */
+    201: ToolImportDetailResponse;
+};
+
+export type CreateHttpToolResponse = CreateHttpToolResponses[keyof CreateHttpToolResponses];
+
+export type UpdateHttpToolData = {
+    body: HttpToolRequest;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/console/api/http-tools/{import_id}';
+};
+
+export type UpdateHttpToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateHttpToolError = UpdateHttpToolErrors[keyof UpdateHttpToolErrors];
+
+export type UpdateHttpToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: ToolImportDetailResponse;
+};
+
+export type UpdateHttpToolResponse = UpdateHttpToolResponses[keyof UpdateHttpToolResponses];
+
 export type ListKnowledgeBasesData = {
     body?: never;
     path?: never;
@@ -5158,6 +5799,194 @@ export type RunSetupResponses = {
 };
 
 export type RunSetupResponse = RunSetupResponses[keyof RunSetupResponses];
+
+export type ListToolImportsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/tool-imports';
+};
+
+export type ListToolImportsResponses = {
+    /**
+     * Response List Tool Imports
+     *
+     * Successful Response
+     */
+    200: Array<ToolImportResponse>;
+};
+
+export type ListToolImportsResponse = ListToolImportsResponses[keyof ListToolImportsResponses];
+
+export type CreateToolImportData = {
+    body: SaveImportRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/tool-imports';
+};
+
+export type CreateToolImportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateToolImportError = CreateToolImportErrors[keyof CreateToolImportErrors];
+
+export type CreateToolImportResponses = {
+    /**
+     * Successful Response
+     */
+    201: ToolImportDetailResponse;
+};
+
+export type CreateToolImportResponse = CreateToolImportResponses[keyof CreateToolImportResponses];
+
+export type PreviewToolImportData = {
+    body: ImportPreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/tool-imports/preview';
+};
+
+export type PreviewToolImportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewToolImportError = PreviewToolImportErrors[keyof PreviewToolImportErrors];
+
+export type PreviewToolImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportPreviewResponse;
+};
+
+export type PreviewToolImportResponse = PreviewToolImportResponses[keyof PreviewToolImportResponses];
+
+export type DeleteToolImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/console/api/tool-imports/{import_id}';
+};
+
+export type DeleteToolImportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteToolImportError = DeleteToolImportErrors[keyof DeleteToolImportErrors];
+
+export type DeleteToolImportResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteToolImportResponse = DeleteToolImportResponses[keyof DeleteToolImportResponses];
+
+export type GetToolImportData = {
+    body?: never;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/console/api/tool-imports/{import_id}';
+};
+
+export type GetToolImportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetToolImportError = GetToolImportErrors[keyof GetToolImportErrors];
+
+export type GetToolImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ToolImportDetailResponse;
+};
+
+export type GetToolImportResponse = GetToolImportResponses[keyof GetToolImportResponses];
+
+export type UpdateToolImportData = {
+    body: SaveImportRequest;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/console/api/tool-imports/{import_id}';
+};
+
+export type UpdateToolImportErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateToolImportError = UpdateToolImportErrors[keyof UpdateToolImportErrors];
+
+export type UpdateToolImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ToolImportDetailResponse;
+};
+
+export type UpdateToolImportResponse = UpdateToolImportResponses[keyof UpdateToolImportResponses];
+
+export type PreviewToolImportUpdateData = {
+    body: DocumentRequest;
+    path: {
+        /**
+         * Import Id
+         */
+        import_id: string;
+    };
+    query?: never;
+    url: '/console/api/tool-imports/{import_id}/preview';
+};
+
+export type PreviewToolImportUpdateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewToolImportUpdateError = PreviewToolImportUpdateErrors[keyof PreviewToolImportUpdateErrors];
+
+export type PreviewToolImportUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: OperationDiffResponse;
+};
+
+export type PreviewToolImportUpdateResponse = PreviewToolImportUpdateResponses[keyof PreviewToolImportUpdateResponses];
 
 export type ListToolPluginsData = {
     body?: never;

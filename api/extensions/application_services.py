@@ -27,6 +27,8 @@ from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.locks.redis_document_lock import RedisDocumentLock
+from adapters.openapi.outbound import GuardedAddressChecker, GuardedDocumentFetcher
+from adapters.openapi.reader import SpecValidatorReader
 from adapters.provider_credentials import (
     ProviderEmbeddingCredentials,
     ProviderJudgeCredentials,
@@ -48,6 +50,7 @@ from libs.ids import new_id
 from libs.keys import derive_key
 from libs.outbound_http import GuardedOutboundHttp
 from providers.registry import build_embedding_registry, build_plugin_catalog, build_tool_catalog
+from providers.tool.openapi_caller import OpenApiOperationCaller
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.api_keys.api_key_repository import SqlApiKeyStore
@@ -65,7 +68,9 @@ from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
+from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
+from repositories.tools.import_repository import SqlToolImportStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
@@ -89,6 +94,8 @@ from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
 from services.retrieval.service import RetrievalService
 from services.system.health import HealthService
+from services.tools.app_tools import AppToolLimits, AppToolService
+from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.widget.admission import WidgetAdmissionService
 
@@ -145,6 +152,8 @@ class ApplicationServices:
     members: MemberService
     providers: ProviderService
     tools: ToolService
+    custom_tools: CustomToolService
+    app_tools: AppToolService
     apps: AppService
     deployments: DeploymentService
     prompts: PromptService
@@ -235,6 +244,45 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ceilings=rate_limit_ceilings,
         clock=utcnow,
     )
+    chat_runs = ChatRunService(
+        runs=chat_store,
+        configs=SqlChatConfigSource(session_factory),
+        credentials=ProviderServiceCredentials(providers),
+        model=PydanticAIChatRunner(
+            catalog.build_model,
+            outbound,
+            ToolLimits(
+                run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
+                tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
+                max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
+                result_max_chars=settings.TOOL_RESULT_MAX_CHARS,
+            ),
+        ),
+        knowledge=retrieval,
+        events=run_events,
+        stop_flags=stop_flags,
+        clock=utcnow,
+        nested=chat_store,
+    )
+    app_tools = AppToolService(
+        store=SqlAppToolStore(session_factory),
+        chat=chat_runs,
+        new_code=lambda: secrets.token_urlsafe(9),
+        limits=AppToolLimits(max_depth=settings.APP_TOOL_MAX_DEPTH, timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS),
+    )
+    custom_tools = CustomToolService(
+        store=SqlToolImportStore(session_factory),
+        reader=SpecValidatorReader(),
+        fetcher=GuardedDocumentFetcher(outbound),
+        addresses=GuardedAddressChecker(outbound),
+        caller=OpenApiOperationCaller(outbound, settings.TOOL_DOWNLOAD_MAX_BYTES),
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "tool-import-auth")),
+        new_id=new_id,
+        limits=CustomToolLimits(
+            max_document_bytes=settings.TOOL_IMPORT_MAX_DOCUMENT_BYTES,
+            max_operations=settings.TOOL_IMPORT_MAX_OPERATIONS,
+        ),
+    )
     public_apps = SqlPublicAppDirectory(session_factory)
     end_users = SqlEndUserStore(session_factory)
     api_key_store = SqlApiKeyStore(session_factory)
@@ -265,7 +313,10 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             catalog=build_tool_catalog(outbound, retrieval, settings.TOOL_DOWNLOAD_MAX_BYTES),
             store=SqlToolCredentialStore(session_factory),
             cipher=AesGcmCredentialCipher(derive_key(master_key, "tool-credentials")),
+            custom=(custom_tools, app_tools),
         ),
+        custom_tools=custom_tools,
+        app_tools=app_tools,
         apps=AppService(apps=app_store, catalog=catalog),
         deployments=DeploymentService(
             store=SqlDeploymentStore(session_factory),
@@ -296,25 +347,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             gate=rate_limits,
             waiter=AsyncRedisRunEventWaiter(async_redis),
         ),
-        chat_runs=ChatRunService(
-            runs=chat_store,
-            configs=SqlChatConfigSource(session_factory),
-            credentials=ProviderServiceCredentials(providers),
-            model=PydanticAIChatRunner(
-                catalog.build_model,
-                outbound,
-                ToolLimits(
-                    run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
-                    tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
-                    max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
-                    result_max_chars=settings.TOOL_RESULT_MAX_CHARS,
-                ),
-            ),
-            knowledge=retrieval,
-            events=run_events,
-            stop_flags=stop_flags,
-            clock=utcnow,
-        ),
+        chat_runs=chat_runs,
         chat_transport=ChatTransportSettings(
             ping_seconds=settings.CHAT_SSE_PING_SECONDS,
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
