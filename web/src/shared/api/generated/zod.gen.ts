@@ -131,6 +131,7 @@ export const zChatErrorCode = z.enum([
     'model_unavailable',
     'model_quota_exceeded',
     'not_configured',
+    'tool_limit_reached',
     'internal_error'
 ]);
 
@@ -992,18 +993,6 @@ export const zRunStarted = z.object({
 });
 
 /**
- * RunStateResponse
- */
-export const zRunStateResponse = z.object({
-    answer: z.string(),
-    conversation_id: z.uuid(),
-    error_code: z.string().nullable(),
-    run_id: z.uuid(),
-    sources: z.array(zRetrievedSource).optional(),
-    status: zMessageStatus
-});
-
-/**
  * SearchMode
  *
  * How a knowledge base can be searched: by an external service, or locally depending on whether
@@ -1198,27 +1187,6 @@ export const zStopped = z.object({
 });
 
 /**
- * StoredMessageResponse
- */
-export const zStoredMessageResponse = z.object({
-    answer: z.string(),
-    created_at: z.iso.datetime(),
-    error_code: z.string().nullable(),
-    query: z.string(),
-    run_id: z.uuid(),
-    sources: z.array(zRetrievedSource).optional(),
-    status: zMessageStatus
-});
-
-/**
- * ConversationMessagesResponse
- */
-export const zConversationMessagesResponse = z.object({
-    conversation: zConversationSummaryResponse,
-    messages: z.array(zStoredMessageResponse)
-});
-
-/**
  * TextDelta
  */
 export const zTextDelta = z.object({
@@ -1253,6 +1221,88 @@ export const zTokenFailureReason = z.enum([
 export const zTokenHeaderResponse = z.object({
     alg: z.string().nullable(),
     kid: z.string().nullable()
+});
+
+/**
+ * ToolCallStarted
+ *
+ * The model called a tool. Arguments are not sent: they are stored on the message for admins.
+ */
+export const zToolCallStarted = z.object({
+    call_id: z.string(),
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    run_id: z.uuid(),
+    tool: z.string(),
+    type: z.literal('tool_call_started').optional().default('tool_call_started')
+});
+
+/**
+ * ToolCallStatus
+ *
+ * How one tool call inside a run ended.
+ */
+export const zToolCallStatus = z.enum(['succeeded', 'failed']);
+
+/**
+ * ToolCallFinished
+ *
+ * A tool call ended. Its result is not sent: it is stored on the message for admins.
+ */
+export const zToolCallFinished = z.object({
+    call_id: z.string(),
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    error_code: z.string().nullish(),
+    run_id: z.uuid(),
+    status: zToolCallStatus,
+    tool: z.string(),
+    type: z.literal('tool_call_finished').optional().default('tool_call_finished')
+});
+
+/**
+ * ToolCallSummaryResponse
+ *
+ * A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins.
+ */
+export const zToolCallSummaryResponse = z.object({
+    status: zToolCallStatus,
+    tool: z.string()
+});
+
+/**
+ * RunStateResponse
+ */
+export const zRunStateResponse = z.object({
+    answer: z.string(),
+    conversation_id: z.uuid(),
+    error_code: z.string().nullable(),
+    run_id: z.uuid(),
+    sources: z.array(zRetrievedSource).optional(),
+    status: zMessageStatus,
+    tool_calls: z.array(zToolCallSummaryResponse).optional()
+});
+
+/**
+ * StoredMessageResponse
+ */
+export const zStoredMessageResponse = z.object({
+    answer: z.string(),
+    created_at: z.iso.datetime(),
+    error_code: z.string().nullable(),
+    query: z.string(),
+    run_id: z.uuid(),
+    sources: z.array(zRetrievedSource).optional(),
+    status: zMessageStatus,
+    tool_calls: z.array(zToolCallSummaryResponse).optional()
+});
+
+/**
+ * ConversationMessagesResponse
+ */
+export const zConversationMessagesResponse = z.object({
+    conversation: zConversationSummaryResponse,
+    messages: z.array(zStoredMessageResponse)
 });
 
 /**
@@ -1317,6 +1367,8 @@ export const zStreamedEvent = z.discriminatedUnion('type', [
     zRunStarted,
     zRetrieval,
     zTextDelta,
+    zToolCallStarted,
+    zToolCallFinished,
     zMessageEnd,
     zRunError,
     zStopped

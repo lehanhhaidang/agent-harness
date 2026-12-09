@@ -1,10 +1,10 @@
-# P3-08: Acceptance
+# P3-10: Acceptance
 
 **Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
 
 ## 1. Goal
 
-Show P3 is done with the refund scenario, automated and manual, and update the records. ([P3 step 8](../phases/P3.md#8-acceptance)).
+Show P3 is done with the refund scenario, automated and manual, and update the records. ([P3 step 10](../phases/P3.md#10-acceptance)).
 
 ## 2. Behavior (outline)
 

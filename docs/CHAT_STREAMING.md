@@ -43,27 +43,31 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 | `run_started` | — | no |
 | `retrieval` | `sources`: `position`, `knowledge_base_id`, `document_id`, `document_name`, `segment_id`, `page`, `score`, `excerpt` (first 300 characters) | no |
 | `text_delta` | `text` | no |
+| `tool_call_started` | `call_id`, `tool` | no |
+| `tool_call_finished` | `call_id`, `tool`, `status` (`succeeded` or `failed`), `error_code` (when failed) | no |
 | `message_end` | `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`), `latency_ms` | yes |
 | `error` | `code`, `status`, `message` | yes |
 | `stopped` | — | yes |
 
 `retrieval` comes before the first `text_delta` when the app has knowledge bases, and only then. Its `sources` are the chunks given to the model, numbered as in the prompt, and only ever chunks the caller's roles may read; the list is empty when nothing matched or when the app hides sources. The full chunks are stored on the message either way. `GET /widget/api/runs/{run_id}` returns the same `sources` with the final state, so a widget that lost the stream can still show them; they are left out while the app hides sources.
 
-Later phases add variants (tool calls, approval requests). Clients must ignore unknown event types instead of failing.
+Tool events carry the tool's name and how the call ended, never its arguments or result: those are stored on the message for admins. Text may arrive before and after tool calls; the stored answer is all text deltas in order. `GET …/runs/{run_id}` and conversation history return `tool_calls` as `{tool, status}` only.
+
+Later phases add variants (approval and input requests). Clients must ignore unknown event types instead of failing.
 
 ### Error codes
 
-`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Initial codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `internal_error` (500).
+`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `not_configured` (503), `tool_limit_reached` (422: the model called tools past `CHAT_MAX_TOOL_CALLS_PER_RUN`; the message keeps the text and tool calls so far), `internal_error` (500).
 
 ## Guarantees
 
-- **Exactly one terminal event per run.** If the worker crashes or the task fails, the failure handler publishes `error` with `internal_error`. Model calls time out after 120 s, which also ends the run with an error event.
+- **Exactly one terminal event per run.** If the worker crashes or the task fails, the failure handler publishes `error` with `internal_error`. A whole run, model requests and tool calls together, times out after `CHAT_RUN_TIMEOUT_SECONDS` (default 300), which also ends the run with an error event. One tool call times out after `CHAT_TOOL_TIMEOUT_SECONDS` (default 30); the call fails and the model continues.
 - **The message row is the source of truth.** The final answer, status, usage, and latency are written to the database before the terminal event is published.
 
 ## Stop
 
 - `POST /widget/api/runs/{run_id}/stop` checks that the caller owns the run, then sets `run:stop:{run_id}` with a TTL.
-- The worker checks the flag between model chunks and ends the run with `stopped`.
+- The worker checks the flag between model chunks and tool events, and ends the run with `stopped`. A tool call already running finishes or times out first.
 
 ## Reconnect
 

@@ -7,11 +7,12 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
+from enums.chat import ToolCallStatus
 from extensions.application_services import ApplicationServices
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
-from services.chat.contracts import RunId
+from services.chat.contracts import RunId, RunnerEvent, TextChunk, ToolCallBegan, ToolCallEnded, ToolCallRecord
 from services.chat.service import ChatRunService
-from tests.fakes.chat import scripted_model
+from tests.fakes.chat import ScriptedRunner, scripted_model
 
 HOST_ORIGIN = "https://host.example"
 
@@ -164,3 +165,51 @@ def test_usage_statistics_count_finished_runs(client: TestClient) -> None:
 
     assert day["messages"] == 1
     assert day["output_tokens"] > 0
+
+
+def test_tool_calls_are_stored_and_returned_without_arguments(client: TestClient) -> None:
+    app = ready_app(client)
+    call = ToolCallRecord(
+        call_id="c1",
+        tool="lookup_order",
+        arguments={"order_id": "A1"},
+        status=ToolCallStatus.SUCCEEDED,
+        result="Order A1 shipped.",
+        error_code=None,
+        latency_ms=7,
+    )
+    script: list[RunnerEvent] = [
+        TextChunk(text="Checking. "),
+        ToolCallBegan(call_id="c1", tool="lookup_order"),
+        ToolCallEnded(call_id="c1", tool="lookup_order", status=ToolCallStatus.SUCCEEDED, error_code=None),
+        TextChunk(text="It shipped."),
+    ]
+    services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
+    worker = replace(services.chat_runs, model=ScriptedRunner(script=script, tool_calls=(call,)))
+    chat = replace(services.chat, queue=InlineQueue(worker))
+    client.app.state.services = replace(services, chat=chat, chat_runs=worker)  # pyrefly: ignore[missing-attribute]
+    auth = widget_token(client, app)
+
+    frames = sse(client.post("/widget/api/chat", json={"query": "Where is A1?"}, headers=auth).text)
+
+    events = [event for _, event, _ in frames]
+    assert events[1:] == [
+        "run_started",
+        "text_delta",
+        "tool_call_started",
+        "tool_call_finished",
+        "text_delta",
+        "message_end",
+    ]
+    started = next(data for _, event, data in frames if event == "tool_call_started")
+    assert "arguments" not in started
+    run_id = frames[1][2]["run_id"]
+    state = client.get(f"/widget/api/runs/{run_id}", headers=auth).json()
+    assert state["answer"] == "Checking. It shipped."
+    assert state["tool_calls"] == [{"tool": "lookup_order", "status": "succeeded"}]
+    conversation_id = frames[1][2]["conversation_id"]
+    history = client.get(f"/widget/api/conversations/{conversation_id}/messages", headers=auth).json()
+    assert history["messages"][0]["tool_calls"] == [{"tool": "lookup_order", "status": "succeeded"}]
+    record = services.chat_runs.runs.load(RunId(UUID(run_id)))
+    assert record is not None
+    assert record.tool_calls == (call,)

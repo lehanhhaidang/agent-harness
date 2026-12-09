@@ -21,6 +21,7 @@ from controllers.widget.chat import (
     ConversationSummaryResponse,
     RunStateResponse,
     StoredMessageResponse,
+    tool_call_summaries,
 )
 from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices
@@ -174,6 +175,7 @@ def v1_get_run(run_id: UUID, api: ApiCallerDep, services: ServicesDep) -> RunSta
         answer=run.answer,
         error_code=run.error_code,
         sources=[shown_source(source) for source in run.sources],
+        tool_calls=tool_call_summaries(run.tool_calls),
     )
 
 
@@ -225,6 +227,7 @@ def v1_get_conversation_messages(
                 status=msg.status,
                 error_code=msg.error_code,
                 sources=[shown_source(source) for source in msg.sources],
+                tool_calls=tool_call_summaries(msg.tool_calls),
                 created_at=msg.created_at,
             )
             for msg in history.messages

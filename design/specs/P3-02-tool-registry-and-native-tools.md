@@ -15,7 +15,8 @@ Sources: the phase plan's decisions and their basis; check the current Pydantic 
 - `http_request`: method GET or POST, URL limited to the hosts the admin allows for this tool; goes through the guarded client; private addresses refused (`blocked_address`); response cut to a size limit.
 - Time tools: `current_time`, `convert_timezone`, `weekday`, `timestamp_to_local`, `local_to_timestamp` (IANA time zones).
 - `fetch_page`: reads a web page as text (main content), through the guarded client, size-limited.
-- `web_search`: Tavily or Brave Search, each a native plugin with its own API key; returns titles, URLs, snippets.
+- `web_search`: Tavily or Brave Search (each with its own API key), or SearXNG (self-hosted, the admin enters its URL); returns titles, URLs, snippets.
+- `wikipedia`: searches and reads Wikipedia articles in a chosen language, no key.
 - `search_knowledge`: searches the app's knowledge bases with the caller's roles (same filter as chat retrieval); results spotlighted like retrieved chunks.
 - `calculate`: evaluates arithmetic expressions with a safe parser (no `eval`, no names besides math functions).
 - `send_email`: sends through the SMTP server the admin configures (host, port, TLS, user, password encrypted, from address); recipients may be limited to allowed domains.
@@ -32,4 +33,4 @@ Sources: the phase plan's decisions and their basis; check the current Pydantic 
 
 ## 5. Open questions
 
-- None on the list (settled 2026-12-09). Check before coding: Tavily and Brave Search API terms and response shapes; which HTML-to-text library to reuse for `fetch_page`.
+- None on the list (settled 2026-12-09). Check before coding: Tavily, Brave Search, SearXNG, and Wikipedia API terms and response shapes; which HTML-to-text library to reuse for `fetch_page`.

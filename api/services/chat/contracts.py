@@ -3,10 +3,10 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import NewType, Protocol
+from typing import Any, NewType, Protocol
 from uuid import UUID
 
-from enums.chat import ChatErrorCode, MessageStatus
+from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from services.chat.events import RunEvent, Usage
@@ -45,6 +45,8 @@ class RunRecord:
     error_code: str | None
     sources: tuple["MessageSource", ...] = ()
     """Knowledge given to the model, as stored. From `get_run`: empty when the app hides sources."""
+    tool_calls: tuple["ToolCallRecord", ...] = ()
+    """Tools the model called for this answer, in call order."""
     attachment_file_ids: tuple[FileId, ...] = ()
     """Uploaded files attached to the message, ordered by position (models read them in a later phase)."""
 
@@ -96,6 +98,7 @@ class StoredMessage:
     error_code: str | None
     sources: tuple[MessageSource, ...]
     created_at: datetime
+    tool_calls: tuple["ToolCallRecord", ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +118,51 @@ class ChatConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class ToolOutcome:
+    """What a tool returns: text for the model, or a stable error code (with optional text for the model)."""
+
+    text: str = ""
+    error_code: str | None = None
+
+    @classmethod
+    def ok(cls, text: str) -> "ToolOutcome":
+        return cls(text=text)
+
+    @classmethod
+    def error(cls, code: str, text: str = "") -> "ToolOutcome":
+        return cls(text=text, error_code=code)
+
+
+@dataclass(frozen=True, slots=True)
+class RunTool:
+    """A tool offered to the model for one run, defined by our registry, not by the agent library.
+
+    `invoke` receives the validated arguments and must not raise for expected failures: it returns
+    `ToolOutcome.error`. An exception is treated as `tool_error`.
+    """
+
+    name: str
+    description: str
+    parameters: Mapping[str, Any]
+    """JSON Schema of the arguments (an object schema)."""
+    invoke: Callable[[Mapping[str, Any]], ToolOutcome]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallRecord:
+    """One tool call of a run, stored on the message (arguments and result are for admins only)."""
+
+    call_id: str
+    tool: str
+    arguments: Mapping[str, Any]
+    status: ToolCallStatus
+    result: str
+    """What the model received, already cut to the result size limit."""
+    error_code: str | None
+    latency_ms: int
+
+
+@dataclass(frozen=True, slots=True)
 class ModelRequest:
     provider: str
     model: str
@@ -122,13 +170,39 @@ class ModelRequest:
     system_prompt: str
     history: list[Turn]
     question: str
+    tools: tuple[RunTool, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class ModelResult:
     usage: Usage
+    """Summed over every model request of the run."""
     completed: bool
     """False when the run was stopped before the model finished."""
+    tool_calls: tuple[ToolCallRecord, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class TextChunk:
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallBegan:
+    call_id: str
+    tool: str
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallEnded:
+    call_id: str
+    tool: str
+    status: ToolCallStatus
+    error_code: str | None
+
+
+RunnerEvent = TextChunk | ToolCallBegan | ToolCallEnded
+"""What the runner reports while a run goes on; the run service turns them into stream events."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +255,15 @@ class ChatModelError(ChatError):
     def __init__(self, kind: ProviderErrorKind) -> None:
         super().__init__(kind.value)
         self.kind = kind
+
+
+class ToolLimitReachedError(ChatError):
+    """The model kept calling tools past the run's limit. Carries what happened before the limit."""
+
+    def __init__(self, tool_calls: tuple[ToolCallRecord, ...], usage: Usage) -> None:
+        super().__init__("tool_limit_reached")
+        self.tool_calls = tool_calls
+        self.usage = usage
 
 
 ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
@@ -261,6 +344,7 @@ class RunOutcome:
     model: str | None = None
     prompt_version: int | None = None
     sources: tuple[MessageSource, ...] = ()
+    tool_calls: tuple[ToolCallRecord, ...] = ()
 
 
 class ChatConfigSource(Protocol):
@@ -287,10 +371,14 @@ class ModelCredentials(Protocol):
 
 
 class ChatModelRunner(Protocol):
-    def stream(self, request: ModelRequest, on_delta: Callable[[str], bool]) -> ModelResult:
-        """Stream the answer. `on_delta` gets each text chunk and returns False to stop early.
+    def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
+        """Run the agent loop: stream text, call `request.tools` when the model asks, answer.
 
-        Raises `ChatModelError` for provider failures.
+        `sink` gets every text chunk and tool call start and end, in order, and returns False to stop
+        early. Tool results reach the model spotlighted and cut to the result size limit; a failing
+        tool is reported to the model, never raised.
+
+        Raises `ChatModelError` for provider failures and `ToolLimitReachedError` past the tool limit.
         """
         ...
 

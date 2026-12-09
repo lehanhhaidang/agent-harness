@@ -1,10 +1,10 @@
-# P3-06: Chat UI for tools
+# P3-08: Chat UI for tools
 
 **Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
 
 ## 1. Goal
 
-Show tool activity and input requests in every chat surface, and let end users confirm when a tool's approver is the end user. ([P3 step 6](../phases/P3.md#6-chat-ui-for-tools)).
+Show tool activity and input requests in every chat surface, and let end users confirm when a tool's approver is the end user. ([P3 step 8](../phases/P3.md#8-chat-ui-for-tools)).
 
 ## 2. Behavior (outline)
 

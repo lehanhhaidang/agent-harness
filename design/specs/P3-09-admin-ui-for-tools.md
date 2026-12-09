@@ -1,10 +1,10 @@
-# P3-07: Admin UI for tools
+# P3-09: Admin UI for tools
 
 **Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
 
 ## 1. Goal
 
-Give admins pages for tools: native tool credentials, MCP servers and tool approval, the app's Tools section with per-tool policy, the approval inbox, and the audit log. ([P3 step 7](../phases/P3.md#7-admin-ui-for-tools)).
+Give admins pages for tools: native tool credentials, MCP servers and tool approval, the app's Tools section with per-tool policy, the approval inbox, and the audit log. ([P3 step 9](../phases/P3.md#9-admin-ui-for-tools)).
 
 ## 2. Behavior (outline)
 

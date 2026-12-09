@@ -298,6 +298,7 @@
       "model_unavailable": "Trợ lý tạm thời không khả dụng. Hãy thử lại sau.",
       "model_quota_exceeded": "Trợ lý tạm thời không khả dụng. Hãy thử lại sau.",
       "not_configured": "Khung chat này chưa được cài đặt.",
+      "tool_limit_reached": "Trợ lý cần quá nhiều bước cho câu hỏi này. Hãy thử hỏi đơn giản hơn.",
       "internal_error": "Đã có lỗi. Hãy thử lại."
     },
     "unavailable": {

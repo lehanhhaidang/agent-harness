@@ -65,6 +65,10 @@ class Message(IdMixin, TimestampMixin, TypeBase):
     """IDs of the caller's roles from the verified session token; knowledge access is checked with them."""
     sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
     """Knowledge chunks given to the model for this answer, in the order they were given."""
+    tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, default_factory=list, server_default=text("'[]'")
+    )
+    """Tool calls made for this answer, in call order, with arguments and results (for admins only)."""
     status: Mapped[MessageStatus] = mapped_column(EnumText(MessageStatus), default=MessageStatus.PENDING)
     answer: Mapped[str] = mapped_column(LongText, default="")
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)

@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import CursorResult, case, delete, exists, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.chat import TERMINAL_STATUSES, MessageStatus
+from enums.chat import TERMINAL_STATUSES, MessageStatus, ToolCallStatus
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import (
@@ -36,6 +36,7 @@ from services.chat.contracts import (
     RunOutcome,
     RunRecord,
     StoredMessage,
+    ToolCallRecord,
     Turn,
 )
 from services.chat.usage import DailyUsage
@@ -60,6 +61,7 @@ def _record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -> R
         answer=message.answer,
         error_code=message.error_code,
         sources=tuple(_source(item) for item in message.sources),
+        tool_calls=tuple(_tool_call(item) for item in message.tool_calls),
         attachment_file_ids=attachment_file_ids,
     )
 
@@ -91,6 +93,30 @@ def _source_json(source: MessageSource) -> dict[str, Any]:
         "score": source.score,
         "content": source.content,
     }
+
+
+def _tool_call_json(call: ToolCallRecord) -> dict[str, Any]:
+    return {
+        "call_id": call.call_id,
+        "tool": call.tool,
+        "arguments": dict(call.arguments),
+        "status": call.status.value,
+        "result": call.result,
+        "error_code": call.error_code,
+        "latency_ms": call.latency_ms,
+    }
+
+
+def _tool_call(item: dict[str, Any]) -> ToolCallRecord:
+    return ToolCallRecord(
+        call_id=str(item["call_id"]),
+        tool=str(item["tool"]),
+        arguments=dict(item.get("arguments") or {}),
+        status=ToolCallStatus(item["status"]),
+        result=str(item.get("result", "")),
+        error_code=item.get("error_code"),
+        latency_ms=int(item.get("latency_ms", 0)),
+    )
 
 
 def _owned(owner: Owner) -> list[Any]:
@@ -284,6 +310,7 @@ class SqlChatStore:
                     error_code=row.error_code,
                     sources=tuple(_source(item) for item in row.sources) if shown else (),
                     created_at=row.created_at,
+                    tool_calls=tuple(_tool_call(item) for item in row.tool_calls),
                 )
                 for row in session.scalars(msg_stmt)
             )
@@ -361,6 +388,7 @@ class SqlChatStore:
                 cache_write_tokens=result.usage.cache_write_tokens,
                 latency_ms=result.latency_ms,
                 sources=[_source_json(source) for source in result.sources],
+                tool_calls=[_tool_call_json(call) for call in result.tool_calls],
                 finished_at=utcnow(),
                 updated_at=utcnow(),
             )

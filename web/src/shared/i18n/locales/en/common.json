@@ -298,6 +298,7 @@
       "model_unavailable": "The assistant is unavailable right now. Try again later.",
       "model_quota_exceeded": "The assistant is unavailable right now. Try again later.",
       "not_configured": "This chat is not set up yet.",
+      "tool_limit_reached": "The assistant needed too many steps for this question. Try asking something simpler.",
       "internal_error": "Something went wrong. Try again."
     },
     "unavailable": {

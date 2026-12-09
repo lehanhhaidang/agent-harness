@@ -39,6 +39,7 @@ from services.chat.contracts import (
     RunEventStream,
     RunEventWaiter,
     RunId,
+    RunnerEvent,
     RunOutcome,
     RunQueue,
     RunRecord,
@@ -46,6 +47,11 @@ from services.chat.contracts import (
     StartedRun,
     StopFlags,
     StoredEvent,
+    TextChunk,
+    ToolCallBegan,
+    ToolCallEnded,
+    ToolCallRecord,
+    ToolLimitReachedError,
 )
 from services.chat.events import (
     EXCERPT_CHARS,
@@ -57,11 +63,14 @@ from services.chat.events import (
     RunStarted,
     Stopped,
     TextDelta,
+    ToolCallFinished,
+    ToolCallStarted,
     Usage,
 )
 from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
+TOOL_LIMIT_MESSAGE = "The assistant needed too many steps for this question. Try asking something simpler."
 LATEST_CONVERSATION = "latest"
 MAX_TITLE_LENGTH = 120
 HISTORY_TURNS = 10
@@ -225,12 +234,25 @@ class ChatRunService:
         )
         chunks: list[str] = []
 
-        def on_delta(text: str) -> bool:
-            chunks.append(text)
-            self.events.publish(run.run_id, TextDelta(**self._meta(run), text=text))
+        def on_event(event: RunnerEvent) -> bool:
+            self.events.publish(run.run_id, self._stream_event(run, event))
+            if isinstance(event, TextChunk):
+                chunks.append(event.text)
             return not self.stop_flags.is_stop_requested(run.run_id)
 
-        result = self.model.stream(request, on_delta)
+        try:
+            result = self.model.run(request, on_event)
+        except ToolLimitReachedError as error:
+            self._fail(
+                run,
+                started,
+                ChatErrorCode.TOOL_LIMIT_REACHED,
+                422,
+                TOOL_LIMIT_MESSAGE,
+                answer="".join(chunks),
+                tool_calls=error.tool_calls,
+            )
+            return
         outcome = RunOutcome(
             usage=result.usage,
             latency_ms=_elapsed_ms(started),
@@ -238,6 +260,7 @@ class ChatRunService:
             model=config.model,
             prompt_version=config.prompt_version,
             sources=sources,
+            tool_calls=result.tool_calls,
         )
         status = MessageStatus.SUCCEEDED if result.completed else MessageStatus.STOPPED
         self.runs.finish(run.run_id, status, "".join(chunks), outcome)
@@ -270,10 +293,32 @@ class ChatRunService:
             self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
         return sources
 
-    def _fail(self, run: RunRecord, started: float, code: ChatErrorCode, status: int, message: str) -> None:
-        outcome = RunOutcome(usage=Usage(), latency_ms=_elapsed_ms(started), error_code=code.value)
-        self.runs.finish(run.run_id, MessageStatus.FAILED, "", outcome)
+    def _fail(  # noqa: PLR0913 - the failure's code, status, and message, plus what the run produced before it
+        self,
+        run: RunRecord,
+        started: float,
+        code: ChatErrorCode,
+        status: int,
+        message: str,
+        *,
+        answer: str = "",
+        tool_calls: tuple[ToolCallRecord, ...] = (),
+    ) -> None:
+        outcome = RunOutcome(
+            usage=Usage(), latency_ms=_elapsed_ms(started), error_code=code.value, tool_calls=tool_calls
+        )
+        self.runs.finish(run.run_id, MessageStatus.FAILED, answer, outcome)
         self.events.publish(run.run_id, RunError(**self._meta(run), code=code, status=status, message=message))
+
+    def _stream_event(self, run: RunRecord, event: RunnerEvent) -> RunEvent:
+        meta = self._meta(run)
+        match event:
+            case TextChunk(text=text):
+                return TextDelta(**meta, text=text)
+            case ToolCallBegan(call_id=call_id, tool=tool):
+                return ToolCallStarted(**meta, call_id=call_id, tool=tool)
+            case ToolCallEnded(call_id=call_id, tool=tool, status=status, error_code=error_code):
+                return ToolCallFinished(**meta, call_id=call_id, tool=tool, status=status, error_code=error_code)
 
     def _meta(self, run: RunRecord) -> dict[str, Any]:
         return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
