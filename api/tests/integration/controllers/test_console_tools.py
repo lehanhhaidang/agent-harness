@@ -29,6 +29,7 @@ def test_lists_native_tool_plugins_with_their_tools(client: TestClient) -> None:
         "searxng",
         "wikipedia",
         "knowledge",
+        "code",
         "math",
         "email",
     }

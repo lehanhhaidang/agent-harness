@@ -12,6 +12,8 @@ x-backend: &backend
   # api and worker must share it. Back this volume up with the database.
   volumes:
     - harness-storage:/app/storage
+    - sandbox-key:/app/sandbox-key:ro
+  networks: [default, sandbox]
   environment:
     DB_HOST: postgres
     DB_PORT: "5432"
@@ -61,6 +63,8 @@ services:
       DB_PORT: "5432"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      SANDBOX_URL: http://sandbox:8090
+      SANDBOX_KEY_FILE: /app/sandbox-key/key
       MODE: api
       # Trust X-Forwarded-For only from this compose network (the Admin UI proxy).
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${BESO_NETWORK_SUBNET:-172.30.0.0/24}}
@@ -80,6 +84,8 @@ services:
       DB_PORT: "5432"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      SANDBOX_URL: http://sandbox:8090
+      SANDBOX_KEY_FILE: /app/sandbox-key/key
       MODE: worker
     depends_on:
       api:
@@ -90,6 +96,33 @@ services:
       timeout: 10s
       retries: 10
       start_period: 20s
+
+  # Runs Python that the model writes (the `run_code` tool). It gets none of the settings in .env, sits on a
+  # network without a way out, and writes only the key it shares with api and worker.
+  sandbox:
+    image: beso-api:local
+    build:
+      context: ../api
+    restart: unless-stopped
+    environment:
+      MODE: sandbox
+      SANDBOX_KEY_FILE: /app/sandbox-key/key
+      SANDBOX_PROCESSES: ${SANDBOX_PROCESSES:-2}
+    volumes:
+      - sandbox-key:/app/sandbox-key
+    networks: [sandbox]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SANDBOX_MEMORY_LIMIT:-1536m}
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   # Admin UI and chat widget. The browser talks only to this service: it forwards
   # the API paths to `api`, so admin cookies stay first-party.
@@ -157,9 +190,12 @@ volumes:
     name: agent-harness_postgres-data
   redis-data:
     name: agent-harness_redis-data
+  sandbox-key:
 
 networks:
   default:
     ipam:
       config:
         - subnet: ${BESO_NETWORK_SUBNET:-172.30.0.0/24}
+  sandbox:
+    internal: true

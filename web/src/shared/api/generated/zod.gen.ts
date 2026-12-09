@@ -217,6 +217,14 @@ export const zChatRequest = z.object({
 });
 
 /**
+ * CheckCodeSandboxRequest
+ */
+export const zCheckCodeSandboxRequest = z.object({
+    credentials: z.record(z.string(), z.string()).nullish(),
+    provider: z.string().max(32)
+});
+
+/**
  * CheckSubjectResponse
  */
 export const zCheckSubjectResponse = z.object({
@@ -1283,6 +1291,50 @@ export const zRunStarted = z.object({
 });
 
 /**
+ * SandboxLimitsModel
+ */
+export const zSandboxLimitsModel = z.object({
+    memory_mb: z.int().gte(1),
+    output_chars: z.int().gte(1),
+    timeout_seconds: z.int().gte(1)
+});
+
+/**
+ * SandboxProviderResponse
+ */
+export const zSandboxProviderResponse = z.object({
+    configured: z.boolean(),
+    credential_schema: z.array(zFormFieldResponse),
+    credentials: z.record(z.string(), z.string()),
+    description: z.string(),
+    label: z.string(),
+    limits_memory: z.boolean(),
+    name: z.string(),
+    supports_internet: z.boolean()
+});
+
+/**
+ * CodeSandboxResponse
+ */
+export const zCodeSandboxResponse = z.object({
+    ceilings: zSandboxLimitsModel,
+    internet_access: z.boolean(),
+    limits: zSandboxLimitsModel,
+    provider: z.string(),
+    providers: z.array(zSandboxProviderResponse)
+});
+
+/**
+ * SaveCodeSandboxRequest
+ */
+export const zSaveCodeSandboxRequest = z.object({
+    credentials: z.record(z.string(), z.string()).nullish(),
+    internet_access: z.boolean().optional().default(false),
+    limits: zSandboxLimitsModel,
+    provider: z.string().max(32)
+});
+
+/**
  * SaveImportRequest
  */
 export const zSaveImportRequest = z.object({
@@ -2083,6 +2135,25 @@ export const zGetAppUsageQuery = z.object({
  * Successful Response
  */
 export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
+
+/**
+ * Successful Response
+ */
+export const zGetCodeSandboxResponse = zCodeSandboxResponse;
+
+export const zSaveCodeSandboxBody = zSaveCodeSandboxRequest;
+
+/**
+ * Successful Response
+ */
+export const zSaveCodeSandboxResponse = zCodeSandboxResponse;
+
+export const zCheckCodeSandboxBody = zCheckCodeSandboxRequest;
+
+/**
+ * Successful Response
+ */
+export const zCheckCodeSandboxResponse = zConnectionCheckResponse;
 
 /**
  * Successful Response

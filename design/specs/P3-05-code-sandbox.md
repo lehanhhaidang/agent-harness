@@ -29,7 +29,7 @@ Sources (read 2026-12-09):
   - the reference platform's own sandbox (Apache-2.0, Go, seccomp and chroot, Python and Node.js) is a lighter container service.
 - **The reference platform** runs code in that separate sandbox service, which it reaches over the internal network with an API key (`CODE_EXECUTION_ENDPOINT`).
 - **n8n** ([task runners](https://docs.n8n.io/hosting/configuration/task-runners), [hardening](https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/harden-task-runners/)): code runs in task runners; external mode, a sidecar container from a separate image, is recommended for production, and in queue mode each worker needs its own runners sidecar.
-- **Celery** ([issue 1709](https://www.github.com/celery/celery/issues/1709)): since 3.1 the prefork pool runs tasks in daemon processes, and Python does not let a daemon process start children, so a process pool cannot be created inside a task. Our worker uses the prefork pool.
+- **Celery** ([issue 1709](https://www.github.com/celery/celery/issues/1709)): since 3.1 the prefork pool runs tasks in daemon processes, and Python does not let a daemon process start children, so a `multiprocessing` pool cannot be created inside a task. Monty starts its own workers without `multiprocessing`, so this alone does not rule out running it in our worker (checked when coding); isolation is the reason it runs apart.
 
 ### The port
 
@@ -41,11 +41,11 @@ Sources (read 2026-12-09):
      - `docs/BACKEND_PLUGINS.md` gains the `code_sandbox` kind in its table of plugin kinds.
      - Providers in this step (owner, 2026-12-09):
        - **Monty** (built-in, the default): runs in a small `sandbox` service of our own in compose, reached by the worker over the internal network with a key, as the reference platform and n8n run code apart from their workers.
-       - **E2B**: full CPython with packages in a microVM, using E2B's cloud with the admin's key, or a self-hosted E2B URL.
+       - **E2B**: full CPython with packages in a microVM of E2B's cloud, with the admin's key. Self-hosted E2B is left out: its SDK brings its own HTTP stack and cannot take our guarded client.
      - A self-hosted container sandbox is left for later.
 
 2. **Choose a provider**
-   - *Input:* `PUT /console/api/code-sandbox` with the provider and its credentials. E2B needs an API key and, optionally, a base URL for self-hosted E2B; the URL goes through the guarded client.
+   - *Input:* `PUT /console/api/code-sandbox` with the provider and its credentials. E2B needs an API key.
    - *Result:*
      - Credentials are stored encrypted and masked on read, like providers.
      - `POST /console/api/code-sandbox/check` runs `print(1+1)` and reports `ok` or an error kind.
@@ -75,10 +75,22 @@ Sources (read 2026-12-09):
 7. **Provider unavailable**
    - *Result:* E2B unreachable or the key refused → `sandbox_unavailable` with the error kind. The run continues, as for any failed tool.
 
+### Implementation notes
+
+- **The `sandbox` service** (`api/sandbox_service/`) runs from the same image with `MODE=sandbox`:
+  - Pydantic's own `monty-server` is closed source, so ours is a small FastAPI app around Monty's worker pool. Import contracts keep it apart from the rest of the code, both ways.
+  - In compose it gets none of the `.env` settings. It has a read-only file system, no capabilities, a memory limit, and a network without a way out.
+  - It generates its key into a volume that the API and worker mount read-only, as the master key is generated. `SANDBOX_API_KEY` replaces it.
+- **A fresh process per run:** each run gets a new interpreter process, and the last value is turned into text and cut inside the interpreter, so a huge value never reaches the service.
+- **E2B's memory** is fixed by E2B's template, so `memory_mb` applies to Monty only (`limits_memory: false`).
+- **Limits:** the ceilings are the operator settings `SANDBOX_MAX_TIMEOUT_SECONDS` (25, below the 30 s of any tool call), `SANDBOX_MAX_MEMORY_MB` (512), and `SANDBOX_MAX_OUTPUT_CHARS` (100,000). A lowered ceiling also applies to saved settings.
+- **No hint:** `run_code` carries neither hint, so step 6 suggests approval; with E2B and internet access it can reach the outside.
+- **E2B was tested with a fake SDK only.** A run with a real key is still to be done.
+
 ## 3. Access and limits
 
 - Only owners and admins choose the provider and its limits. End users reach `run_code` only through an app's policy (step 6).
-- Monty runs in the `sandbox` service, never in the API or the chat worker, so a crash or runaway allocation cannot take the worker down, and the worker's prefork pool never has to start child processes. The service has no access to the database, Redis, or the master key, and its own process count is an operator setting with a suggested default of 2.
+- Monty runs in the `sandbox` service, never in the API or the chat worker, so a crash or runaway allocation cannot take the worker down. The service has no access to the database, Redis, or the master key, and its own process count is an operator setting with a suggested default of 2.
 
 ## 4. Not in this step
 
@@ -94,6 +106,3 @@ Sources (read 2026-12-09):
   - Monty as the built-in default and E2B for full Python;
   - E2B internet off by default, with an admin switch;
   - a fresh state for every call.
-- Check when coding:
-  - which `pydantic-monty` API sets the time and memory limits;
-  - whether E2B's Python SDK accepts our guarded HTTP client for a self-hosted URL. If it does not, only E2B's own cloud endpoint is allowed, as the plugin rules require.

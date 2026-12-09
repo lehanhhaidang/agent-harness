@@ -1,12 +1,13 @@
-"""Plugin catalogs: built-in model, embedding, and tool plugins plus any installed through entry points.
+"""Plugin catalogs: built-in model, embedding, tool, and code sandbox plugins plus any installed through entry points.
 
 A third-party package registers a plugin under the entry-point group `beso.plugins.model`,
-`beso.plugins.embedding`, or `beso.plugins.tool`; the entry point must resolve to a
+`beso.plugins.embedding`, `beso.plugins.tool`, or `beso.plugins.code_sandbox`; the entry point must resolve to a
 zero-argument callable (usually the plugin class) that returns the plugin. Third-party plugins are not handed the
 guarded outbound client, so they must only call fixed endpoints.
 """
 
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from importlib.metadata import entry_points
 
 import httpx
@@ -19,6 +20,9 @@ from providers.model.anthropic import AnthropicModelPlugin
 from providers.model.base import PydanticAIModelPlugin
 from providers.model.openai import OpenAIModelPlugin
 from providers.model.openrouter import OpenRouterModelPlugin
+from providers.sandbox.e2b import E2BSandbox
+from providers.sandbox.monty import MontySandbox
+from providers.tool.code import CodeRunner, CodeToolPlugin
 from providers.tool.email import EmailToolPlugin, guarded_connect
 from providers.tool.knowledge import AppKnowledgeSearch, KnowledgeToolPlugin
 from providers.tool.math import MathToolPlugin
@@ -28,11 +32,13 @@ from providers.tool.web import WebToolPlugin
 from providers.tool.wikipedia import WikipediaToolPlugin
 from services.embeddings.contracts import EmbeddingPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
+from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
 from services.tools.contracts import ToolPlugin, UnknownToolError, UnknownToolPluginError
 
 MODEL_ENTRY_POINT_GROUP = "beso.plugins.model"
 EMBEDDING_ENTRY_POINT_GROUP = "beso.plugins.embedding"
 TOOL_ENTRY_POINT_GROUP = "beso.plugins.tool"
+CODE_SANDBOX_ENTRY_POINT_GROUP = "beso.plugins.code_sandbox"
 
 
 class PluginCatalog:
@@ -140,23 +146,61 @@ class ToolCatalog:
         return plugin
 
 
-def builtin_tool_plugins(
-    outbound: GuardedOutboundHttp, knowledge: AppKnowledgeSearch, max_bytes: int
-) -> list[ToolPlugin]:
-    """The native tools of spec P3-02. `max_bytes` caps what web tools download."""
+@dataclass(frozen=True, slots=True)
+class ToolPorts:
+    """What the native tools are built on."""
+
+    outbound: GuardedOutboundHttp
+    knowledge: AppKnowledgeSearch
+    code: CodeRunner
+    download_max_bytes: int
+
+
+def builtin_tool_plugins(ports: ToolPorts) -> list[ToolPlugin]:
+    """The native tools of specs P3-02 and P3-05."""
+    outbound = ports.outbound
     return [
         TimeToolPlugin(),
-        WebToolPlugin(outbound, max_bytes),
+        WebToolPlugin(outbound, ports.download_max_bytes),
         tavily_plugin(outbound),
         brave_plugin(outbound),
         searxng_plugin(outbound),
         WikipediaToolPlugin(outbound),
-        KnowledgeToolPlugin(knowledge),
+        KnowledgeToolPlugin(ports.knowledge),
         MathToolPlugin(),
+        CodeToolPlugin(ports.code),
         EmailToolPlugin(guarded_connect(outbound)),
     ]
 
 
-def build_tool_catalog(outbound: GuardedOutboundHttp, knowledge: AppKnowledgeSearch, max_bytes: int) -> ToolCatalog:
+def build_tool_catalog(ports: ToolPorts) -> ToolCatalog:
     factories: list[Callable[[], ToolPlugin]] = [ep.load() for ep in entry_points(group=TOOL_ENTRY_POINT_GROUP)]
-    return ToolCatalog([*builtin_tool_plugins(outbound, knowledge, max_bytes), *(f() for f in factories)])
+    return ToolCatalog([*builtin_tool_plugins(ports), *(f() for f in factories)])
+
+
+class SandboxCatalog:
+    """Invariant: plugin names are unique; a duplicate fails at startup instead of shadowing silently."""
+
+    def __init__(self, plugins: Iterable[CodeSandbox]) -> None:
+        self._plugins: dict[str, CodeSandbox] = {}
+        for plugin in plugins:
+            name = plugin.manifest.name
+            if name in self._plugins:
+                raise ValueError(f"duplicate code sandbox plugin name: {name}")
+            self._plugins[name] = plugin
+
+    def all(self) -> list[CodeSandbox]:
+        return list(self._plugins.values())
+
+    def get(self, name: str) -> CodeSandbox:
+        plugin = self._plugins.get(name)
+        if plugin is None:
+            raise UnknownSandboxProviderError
+        return plugin
+
+
+def build_sandbox_catalog(monty: MontySandbox, proxy_url: str | None) -> SandboxCatalog:
+    factories: list[Callable[[], CodeSandbox]] = [
+        ep.load() for ep in entry_points(group=CODE_SANDBOX_ENTRY_POINT_GROUP)
+    ]
+    return SandboxCatalog([monty, E2BSandbox(proxy_url), *(f() for f in factories)])

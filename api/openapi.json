@@ -1008,6 +1008,35 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "CheckCodeSandboxRequest": {
+        "properties": {
+          "credentials": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unsaved values; omit to check saved ones.",
+            "title": "Credentials"
+          },
+          "provider": {
+            "maxLength": 32,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "title": "CheckCodeSandboxRequest",
+        "type": "object"
+      },
       "CheckSubjectResponse": {
         "properties": {
           "id": {
@@ -1100,6 +1129,41 @@
           "warnings"
         ],
         "title": "ChunkPreviewResponse",
+        "type": "object"
+      },
+      "CodeSandboxResponse": {
+        "properties": {
+          "ceilings": {
+            "$ref": "#/components/schemas/SandboxLimitsModel",
+            "description": "The operator's highest allowed limits."
+          },
+          "internet_access": {
+            "title": "Internet Access",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SandboxLimitsModel"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/SandboxProviderResponse"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "limits",
+          "ceilings",
+          "internet_access",
+          "providers"
+        ],
+        "title": "CodeSandboxResponse",
         "type": "object"
       },
       "ConnectionCheckRequest": {
@@ -4608,6 +4672,129 @@
         "title": "RunStateResponse",
         "type": "object"
       },
+      "SandboxLimitsModel": {
+        "properties": {
+          "memory_mb": {
+            "minimum": 1.0,
+            "title": "Memory Mb",
+            "type": "integer"
+          },
+          "output_chars": {
+            "description": "Printed text of one run, stdout and stderr together.",
+            "minimum": 1.0,
+            "title": "Output Chars",
+            "type": "integer"
+          },
+          "timeout_seconds": {
+            "description": "Wall time of one run.",
+            "minimum": 1.0,
+            "title": "Timeout Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "timeout_seconds",
+          "memory_mb",
+          "output_chars"
+        ],
+        "title": "SandboxLimitsModel",
+        "type": "object"
+      },
+      "SandboxProviderResponse": {
+        "properties": {
+          "configured": {
+            "description": "Credentials are saved, or the provider needs none.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "credential_schema": {
+            "items": {
+              "$ref": "#/components/schemas/FormFieldResponse"
+            },
+            "title": "Credential Schema",
+            "type": "array"
+          },
+          "credentials": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Masked. Send a masked value back to keep it.",
+            "title": "Credentials",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limits_memory": {
+            "description": "False: the provider fixes the memory itself and ignores `memory_mb`.",
+            "title": "Limits Memory",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "supports_internet": {
+            "title": "Supports Internet",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "configured",
+          "credential_schema",
+          "credentials",
+          "supports_internet",
+          "limits_memory"
+        ],
+        "title": "SandboxProviderResponse",
+        "type": "object"
+      },
+      "SaveCodeSandboxRequest": {
+        "properties": {
+          "credentials": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to keep the saved ones.",
+            "title": "Credentials"
+          },
+          "internet_access": {
+            "default": false,
+            "title": "Internet Access",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SandboxLimitsModel"
+          },
+          "provider": {
+            "maxLength": 32,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "limits"
+        ],
+        "title": "SaveCodeSandboxRequest",
+        "type": "object"
+      },
       "SaveImportRequest": {
         "properties": {
           "auth": {
@@ -7215,6 +7402,108 @@
         "summary": "Get App Usage",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/code-sandbox": {
+      "get": {
+        "operationId": "get_code_sandbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSandboxResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Code Sandbox",
+        "tags": [
+          "code-sandbox"
+        ]
+      },
+      "put": {
+        "operationId": "save_code_sandbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCodeSandboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSandboxResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Code Sandbox",
+        "tags": [
+          "code-sandbox"
+        ]
+      }
+    },
+    "/console/api/code-sandbox/check": {
+      "post": {
+        "description": "Runs `print(1 + 1)` in the sandbox.",
+        "operationId": "check_code_sandbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckCodeSandboxRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Code Sandbox",
+        "tags": [
+          "code-sandbox"
         ]
       }
     },

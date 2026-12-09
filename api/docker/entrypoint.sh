@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts one backend process. MODE: api (default), worker, or migrate.
+# Starts one backend process. MODE: api (default), worker, sandbox, or migrate.
 set -eu
 
 MODE="${MODE:-api}"
@@ -20,11 +20,15 @@ case "$MODE" in
       --queues "${CELERY_QUEUES:-default}" \
       --concurrency "${CELERY_CONCURRENCY:-2}"
     ;;
+  sandbox)
+    # Runs model-written code (spec P3-05). It must not get the database, Redis, or the master key.
+    exec uvicorn sandbox_service.app:create_app --factory --host 0.0.0.0 --port "${SANDBOX_PORT:-8090}"
+    ;;
   migrate)
     exec alembic upgrade head
     ;;
   *)
-    echo "unknown MODE: $MODE (expected api, worker, or migrate)" >&2
+    echo "unknown MODE: $MODE (expected api, worker, sandbox, or migrate)" >&2
     exit 64
     ;;
 esac
