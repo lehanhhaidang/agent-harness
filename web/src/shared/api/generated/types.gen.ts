@@ -287,6 +287,74 @@ export type AppSettingsBody = {
 };
 
 /**
+ * AppToolRequest
+ */
+export type AppToolRequest = {
+    /**
+     * App Id
+     *
+     * The app to call. It cannot change later.
+     */
+    app_id: string;
+    /**
+     * Description
+     *
+     * When the model should ask this app.
+     */
+    description: string;
+    /**
+     * Name
+     *
+     * The tool becomes app__<name>.
+     */
+    name: string;
+    /**
+     * Run As Role Id
+     *
+     * The called app's role the call runs as.
+     */
+    run_as_role_id: string;
+};
+
+/**
+ * AppToolResponse
+ */
+export type AppToolResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Run As Role
+     */
+    run_as_role: string;
+    /**
+     * Run As Role Id
+     */
+    run_as_role_id: string;
+    /**
+     * Tool Name
+     */
+    tool_name: string;
+};
+
+/**
  * AuthRequest
  */
 export type AuthRequest = {
@@ -777,7 +845,7 @@ export type DailyUsageResponse = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool';
 
 /**
  * DeploymentPatchBody
@@ -3274,6 +3342,139 @@ export type ControllersWidgetSessionSessionResponse = {
      */
     token: string;
 };
+
+export type ListAppToolsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/app-tools';
+};
+
+export type ListAppToolsResponses = {
+    /**
+     * Response List App Tools
+     *
+     * Successful Response
+     */
+    200: Array<AppToolResponse>;
+};
+
+export type ListAppToolsResponse = ListAppToolsResponses[keyof ListAppToolsResponses];
+
+export type CreateAppToolData = {
+    body: AppToolRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/app-tools';
+};
+
+export type CreateAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAppToolError = CreateAppToolErrors[keyof CreateAppToolErrors];
+
+export type CreateAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    201: AppToolResponse;
+};
+
+export type CreateAppToolResponse = CreateAppToolResponses[keyof CreateAppToolResponses];
+
+export type DeleteAppToolData = {
+    body?: never;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/app-tools/{tool_id}';
+};
+
+export type DeleteAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteAppToolError = DeleteAppToolErrors[keyof DeleteAppToolErrors];
+
+export type DeleteAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAppToolResponse = DeleteAppToolResponses[keyof DeleteAppToolResponses];
+
+export type GetAppToolData = {
+    body?: never;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/app-tools/{tool_id}';
+};
+
+export type GetAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppToolError = GetAppToolErrors[keyof GetAppToolErrors];
+
+export type GetAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppToolResponse;
+};
+
+export type GetAppToolResponse = GetAppToolResponses[keyof GetAppToolResponses];
+
+export type UpdateAppToolData = {
+    body: AppToolRequest;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/app-tools/{tool_id}';
+};
+
+export type UpdateAppToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateAppToolError = UpdateAppToolErrors[keyof UpdateAppToolErrors];
+
+export type UpdateAppToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppToolResponse;
+};
+
+export type UpdateAppToolResponse = UpdateAppToolResponses[keyof UpdateAppToolResponses];
 
 export type ListAppsData = {
     body?: never;

@@ -117,7 +117,11 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
         call_id = ctx.tool_call_id or f"call-{len(state.calls) + 1}"
         state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
         started = time.monotonic()
-        outcome = await _invoke(spec, ToolCall(call_id=call_id, arguments=dict(arguments)), limits.tool_timeout_seconds)
+        outcome = await _invoke(
+            spec,
+            ToolCall(call_id=call_id, arguments=dict(arguments)),
+            spec.timeout_seconds or limits.tool_timeout_seconds,
+        )
         result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
         status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
         state.calls.append(

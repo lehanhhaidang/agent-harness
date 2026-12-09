@@ -11,6 +11,7 @@ outputs with overwhelming probability, because a cut name keeps a hash of the or
 
 import hashlib
 import re
+import unicodedata
 
 MAX_TOOL_NAME = 64
 MAX_IDENTIFIER = 24
@@ -23,10 +24,16 @@ _UNSAFE = re.compile(r"[^a-zA-Z0-9_-]")
 
 
 def identifier_from(name: str) -> str:
-    """A short identifier from a display name: `[a-z0-9_]`, single underscores, at most 24 characters."""
-    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    """A short identifier from a display name: `[a-z0-9_]`, single underscores, at most 24 characters.
+
+    Accents are dropped first (`Hỏi đáp` → `hoi_dap`). A name with no Latin letters or digits left (Chinese,
+    Japanese) becomes `t_` and 6 characters of its hash, so different names stay different.
+    """
+    plain = unicodedata.normalize("NFKD", name.replace("đ", "d").replace("Đ", "D"))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    slug = re.sub(r"[^a-z0-9]+", "_", plain.lower()).strip("_")
     slug = re.sub(r"_+", "_", slug)[:MAX_IDENTIFIER].strip("_")
-    return slug or "api"
+    return slug or f"t_{hashlib.sha256(name.encode()).hexdigest()[:HASH_CHARS]}"
 
 
 def model_safe_name(name: str) -> str:

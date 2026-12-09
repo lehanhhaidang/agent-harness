@@ -80,6 +80,7 @@ from services.providers.contracts import (
     ProvidersError,
     UnknownProviderError,
 )
+from services.tools.app_tools import AppToolInvalidError, AppToolNotFoundError
 from services.tools.contracts import (
     InvalidToolSettingsError,
     ToolCredentialsNotConfiguredError,
@@ -147,6 +148,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidAuthError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_auth"),
     ToolImportNotFoundError: (status.HTTP_404_NOT_FOUND, "tool_import_not_found"),
     ToolNameTakenError: (status.HTTP_409_CONFLICT, "tool_name_taken"),
+    AppToolNotFoundError: (status.HTTP_404_NOT_FOUND, "app_tool_not_found"),
+    AppToolInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "app_tool_invalid"),
     AppNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),

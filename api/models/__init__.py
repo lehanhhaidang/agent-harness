@@ -32,7 +32,7 @@ from models.knowledge import (
     WorkspaceUploadLimits,
 )
 from models.providers import ProviderCredential
-from models.tools import ToolCredential, ToolImport
+from models.tools import AppTool, ToolCredential, ToolImport
 
 __all__ = [
     "Account",
@@ -40,6 +40,7 @@ __all__ = [
     "AppKnowledgeBase",
     "AppRetrievalSettings",
     "AppRole",
+    "AppTool",
     "Conversation",
     "Deployment",
     "DeploymentApiKey",

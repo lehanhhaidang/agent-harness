@@ -164,7 +164,7 @@ Sources:
 
 ### Implementation notes (OpenAPI imports and HTTP tools, items 1-8)
 
-Items 1-8 ship in one pull request; apps as tools (items 9-12) follow in the next, since they run a nested chat pipeline. Choices made while coding:
+Choices made while coding:
 
 - **References:** local `$ref`s are resolved by a small function of ours (depth limit 10). `jsonschema-path` still comes in through openapi-spec-validator. External `$ref`s are refused before validation, because the validator would otherwise try to fetch them.
 - **Reserved identifiers:** `http`, `app`, and `mcp` cannot be an import's identifier. Identifiers never contain `__`, so `<identifier>__<tool>` names from different sources cannot collide.
@@ -181,6 +181,21 @@ Items 1-8 ship in one pull request; apps as tools (items 9-12) follow in the nex
   - `invalid_auth` (a missing key, token, or user);
   - `tool_import_not_found` (404);
   - `tool_name_taken` (409).
+
+### Implementation notes (apps as tools, items 9-12)
+
+- **Where nested runs live** (owner, 2026-12-10):
+  - Offering an app as a tool creates a hidden deployment of a new kind, `app_tool`, on the called app, with one technical end user.
+  - Nested runs are stored there, so the owner chain, usage per channel, and history work unchanged. Each message stores `parent_run_id`.
+  - The deployment is never listed or editable through the deployment endpoints. Deleting the app tool deletes it, with its runs.
+- **Depth and loops:**
+  - Both are checked from the stored chain of `parent_run_id` links, not from memory.
+  - The depth limit is the operator setting `APP_TOOL_MAX_DEPTH` (2) for now; values per workspace come with step 9, like the import limits.
+- **Timeout:** an app tool call gets the run timeout (`CHAT_RUN_TIMEOUT_SECONDS`) instead of the per-tool 30 s, because it runs a whole chat run.
+- **Fixed app:** the app of an app tool cannot change. Create a new tool instead, so earlier runs stay with their app.
+- **Names:** accents are dropped from names (`Hỏi đáp nhân sự` → `app__hoi_dap_nhan_su`). A name with no Latin letters gets a short hash.
+- **Approvals:** the refusal of approvals inside an app called as a tool (item 11) lands with approvals in step 7. Until step 6, no app has tools to approve.
+- **More error codes:** `app_tool_failed` (the called app could not answer), `app_tool_invalid` (422), and `app_tool_not_found` (404).
 
 ## 3. Access and limits
 

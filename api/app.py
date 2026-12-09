@@ -12,6 +12,7 @@ from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
 from controllers.console.api_keys import router as console_api_keys_router
+from controllers.console.app_tools import router as console_app_tools_router
 from controllers.console.apps import router as console_apps_router
 from controllers.console.auth import router as console_auth_router
 from controllers.console.deployments import router as console_deployments_router
@@ -73,6 +74,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_providers_router,
         console_tools_router,
         console_tool_imports_router,
+        console_app_tools_router,
         console_apps_router,
         console_deployments_router,
         console_api_keys_router,

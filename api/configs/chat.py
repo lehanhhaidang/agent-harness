@@ -28,6 +28,9 @@ class ChatSettings(BaseSettings):
     TOOL_IMPORT_MAX_OPERATIONS: int = Field(
         default=100, gt=0, description="Most operations one OpenAPI import may keep as tools (spec P3-04)."
     )
+    APP_TOOL_MAX_DEPTH: int = Field(
+        default=2, ge=0, description="How deep apps called as tools may nest below the run a user started (P3-04)."
+    )
     TOOL_DOWNLOAD_MAX_BYTES: int = Field(
         default=2 * 1024 * 1024,
         gt=0,

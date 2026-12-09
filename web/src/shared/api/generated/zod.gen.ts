@@ -106,6 +106,30 @@ export const zAppKnowledgeBody = z.object({
 });
 
 /**
+ * AppToolRequest
+ */
+export const zAppToolRequest = z.object({
+    app_id: z.uuid(),
+    description: z.string().min(1).max(2000),
+    name: z.string().min(1).max(60),
+    run_as_role_id: z.uuid()
+});
+
+/**
+ * AppToolResponse
+ */
+export const zAppToolResponse = z.object({
+    app_id: z.uuid(),
+    app_name: z.string(),
+    description: z.string(),
+    id: z.uuid(),
+    name: z.string(),
+    run_as_role: z.string(),
+    run_as_role_id: z.uuid(),
+    tool_name: z.string()
+});
+
+/**
  * Body_upload_document
  */
 export const zBodyUploadDocument = z.object({
@@ -297,7 +321,8 @@ export const zDeploymentKind = z.enum([
     'widget',
     'console',
     'standalone',
-    'api'
+    'api',
+    'app_tool'
 ]);
 
 /**
@@ -1663,6 +1688,49 @@ export const zControllersWidgetSessionSessionResponse = z.object({
     expires_in: z.int(),
     token: z.string()
 });
+
+/**
+ * Response List App Tools
+ *
+ * Successful Response
+ */
+export const zListAppToolsResponse = z.array(zAppToolResponse);
+
+export const zCreateAppToolBody = zAppToolRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateAppToolResponse = zAppToolResponse;
+
+export const zDeleteAppToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteAppToolResponse = z.void();
+
+export const zGetAppToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAppToolResponse = zAppToolResponse;
+
+export const zUpdateAppToolBody = zAppToolRequest;
+
+export const zUpdateAppToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateAppToolResponse = zAppToolResponse;
 
 /**
  * Response List Apps

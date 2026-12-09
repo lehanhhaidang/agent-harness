@@ -15,6 +15,8 @@ from services.chat.contracts import (
     HistoryDisabledError,
     InvalidQuestionError,
     MessageSource,
+    NestedRun,
+    Owner,
     RunnerEvent,
     RunNotFoundError,
     TextChunk,
@@ -89,6 +91,7 @@ class Harness:
             events=self.events,
             stop_flags=self.flags,
             clock=lambda: datetime(2026, 1, 1, tzinfo=UTC),
+            nested=self.store,
         )
 
 
@@ -454,3 +457,47 @@ def test_sources_found_by_a_tool_stay_hidden_when_the_app_hides_sources() -> Non
     retrievals = [s.event for s in harness.events.streams[started.run_id] if isinstance(s.event, Retrieval)]
     assert all(r.sources == [] for r in retrievals)
     assert len(harness.store.outcomes[started.run_id].sources) == 1
+
+
+def test_a_nested_run_is_a_fresh_linked_run_of_the_called_app_with_its_role() -> None:
+    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9),), searched=True)
+    harness = Harness(knowledge=FixedKnowledge(found))
+    parent = harness.chat.start(user(), None, "How many leave days?")
+    hr_app, role_id = AppId(uuid4()), RoleId(uuid4())
+    owner = Owner(WORKSPACE, hr_app, DeploymentId(uuid4()), EndUserId(uuid4()))
+
+    answer = harness.worker.run_nested(
+        NestedRun(
+            owner=owner,
+            role="staff",
+            role_ids=(role_id,),
+            question="Leave days for staff?",
+            parent_run_id=parent.run_id,
+        )
+    )
+
+    assert (answer.status, answer.answer) == (MessageStatus.SUCCEEDED, "Hello there")
+    assert [s.content for s in answer.sources] == ["Leave is 12 days."]
+    nested = harness.store.runs[answer.run_id]
+    assert (nested.owner, nested.role, nested.role_ids, nested.query) == (
+        owner,
+        "staff",
+        (role_id,),
+        "Leave days for staff?",
+    )
+    assert harness.knowledge.asked[-1].role_ids == (role_id,)
+    assert harness.store.parents[answer.run_id] == parent.run_id
+    assert harness.worker.app_chain(answer.run_id) == (hr_app, APP)
+    assert harness.queue.queued == [parent.run_id]
+
+
+def test_a_failed_nested_run_reports_its_error() -> None:
+    harness = Harness(config=None)
+    parent = harness.chat.start(user(), None, "Q")
+    owner = Owner(WORKSPACE, AppId(uuid4()), DeploymentId(uuid4()), EndUserId(uuid4()))
+
+    answer = harness.worker.run_nested(
+        NestedRun(owner=owner, role="staff", role_ids=(), question="Q", parent_run_id=parent.run_id)
+    )
+
+    assert (answer.status, answer.error_code) == (MessageStatus.FAILED, "not_configured")

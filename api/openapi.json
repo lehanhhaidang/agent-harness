@@ -489,6 +489,95 @@
         "title": "AppSettingsBody",
         "type": "object"
       },
+      "AppToolRequest": {
+        "properties": {
+          "app_id": {
+            "description": "The app to call. It cannot change later.",
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "description": {
+            "description": "When the model should ask this app.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "The tool becomes app__<name>.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "run_as_role_id": {
+            "description": "The called app's role the call runs as.",
+            "format": "uuid",
+            "title": "Run As Role Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "run_as_role_id",
+          "name",
+          "description"
+        ],
+        "title": "AppToolRequest",
+        "type": "object"
+      },
+      "AppToolResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "run_as_role": {
+            "title": "Run As Role",
+            "type": "string"
+          },
+          "run_as_role_id": {
+            "format": "uuid",
+            "title": "Run As Role Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool_name",
+          "name",
+          "description",
+          "app_id",
+          "app_name",
+          "run_as_role_id",
+          "run_as_role"
+        ],
+        "title": "AppToolResponse",
+        "type": "object"
+      },
       "AuthRequest": {
         "properties": {
           "location": {
@@ -1294,7 +1383,8 @@
           "widget",
           "console",
           "standalone",
-          "api"
+          "api",
+          "app_tool"
         ],
         "title": "DeploymentKind",
         "type": "string"
@@ -5495,6 +5585,199 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/console/api/app-tools": {
+      "get": {
+        "operationId": "list_app_tools",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AppToolResponse"
+                  },
+                  "title": "Response List App Tools",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List App Tools",
+        "tags": [
+          "tools"
+        ]
+      },
+      "post": {
+        "operationId": "create_app_tool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create App Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/app-tools/{tool_id}": {
+      "delete": {
+        "description": "Also deletes the runs stored for its calls.",
+        "operationId": "delete_app_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete App Tool",
+        "tags": [
+          "tools"
+        ]
+      },
+      "get": {
+        "operationId": "get_app_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get App Tool",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "operationId": "update_app_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update App Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/console/api/apps": {
       "get": {
         "operationId": "list_apps",

@@ -109,7 +109,11 @@ def _deployments(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> 
     rows = list(
         session.scalars(
             select(Deployment)
-            .where(Deployment.workspace_id == workspace_id, Deployment.app_id == app_id)
+            .where(
+                Deployment.workspace_id == workspace_id,
+                Deployment.app_id == app_id,
+                Deployment.kind != DeploymentKind.APP_TOOL,
+            )
             .order_by(Deployment.created_at)
         )
     )

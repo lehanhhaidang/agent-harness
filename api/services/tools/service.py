@@ -1,7 +1,7 @@
 """Tool use cases: list plugins, manage encrypted tool credentials, and build runnable tools."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from enums.tools import ToolErrorCode, ToolSource
@@ -46,8 +46,8 @@ class ToolService:
     catalog: ToolPluginCatalog
     store: CredentialStore
     cipher: CredentialCipher
-    custom: CustomTools | None = None
-    """Workspace-defined tools; their names never clash with native ones, which contain no `__`."""
+    custom: Sequence[CustomTools] = ()
+    """Workspace-defined tools (imports, HTTP tools, apps); their names contain `__`, native ones never do."""
 
     def list_plugins(self, caller: AdminCaller) -> list[ToolPluginSummary]:
         configured = self.store.configured_providers(caller.workspace_id)
@@ -62,9 +62,9 @@ class ToolService:
     def definitions(self, workspace_id: WorkspaceId | None = None) -> list[ToolDefinition]:
         """Every tool of every installed plugin, then the workspace's own tools when `workspace_id` is given."""
         native = [_definition(p, spec) for p in self.catalog.all() for spec in p.manifest.tools]
-        if workspace_id is None or self.custom is None:
+        if workspace_id is None:
             return native
-        return [*native, *self.custom.definitions(workspace_id)]
+        return [*native, *(d for source in self.custom for d in source.definitions(workspace_id))]
 
     def get_credentials(self, caller: AdminCaller, plugin: str) -> MaskedCredentials:
         """Raises `UnknownToolPluginError` or `ToolCredentialsNotConfiguredError`."""
@@ -118,10 +118,11 @@ class ToolService:
         try:
             plugin = self.catalog.plugin_of(tool)
         except UnknownToolError:
-            custom = self.custom.run_tool(tool, context) if self.custom is not None else None
-            if custom is None:
-                raise
-            return custom
+            for source in self.custom:
+                custom = source.run_tool(tool, context)
+                if custom is not None:
+                    return custom
+            raise
         spec = next(s for s in plugin.manifest.tools if s.name == tool)
         try:
             checked = merge_and_validate(spec.settings_schema, settings, None)

@@ -97,7 +97,11 @@ class SqlDeploymentStore:
             deployments = list(
                 session.scalars(
                     select(Deployment)
-                    .where(Deployment.workspace_id == workspace_id, Deployment.app_id == app_id)
+                    .where(
+                        Deployment.workspace_id == workspace_id,
+                        Deployment.app_id == app_id,
+                        Deployment.kind != DeploymentKind.APP_TOOL,
+                    )
                     .order_by(Deployment.created_at)
                 )
             )
@@ -786,6 +790,7 @@ class SqlDeploymentStore:
         statement = select(Deployment).where(
             Deployment.workspace_id == workspace_id,
             Deployment.id == deployment_id,
+            Deployment.kind != DeploymentKind.APP_TOOL,
         )
         if for_update:
             statement = statement.with_for_update()

@@ -58,6 +58,8 @@ class NewRun:
     query: str
     variables: Mapping[str, str]
     attachment_file_ids: tuple[FileId, ...] = ()
+    parent_run_id: "RunId | None" = None
+    """The run that called this app as a tool; None for a run an end user started."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +153,8 @@ class RunTool:
     parameters: Mapping[str, Any]
     """JSON Schema of the arguments (an object schema)."""
     invoke: Callable[["ToolCall"], ToolOutcome]
+    timeout_seconds: float | None = None
+    """Overrides the per-call timeout, for a tool that runs a whole nested run; the run timeout still applies."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,6 +334,39 @@ class ConversationStore(Protocol):
     def delete_conversation(self, owner: Owner, conversation_id: ConversationId) -> None:
         """Raises `ConversationNotFoundError`."""
         ...
+
+
+class NestedRunStore(Protocol):
+    """What a run needs to call another app as a tool (spec P3-04): start its run, and know the chain."""
+
+    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId: ...
+
+    def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
+
+    def app_chain(self, run_id: RunId) -> tuple[AppId, ...]:
+        """The run's app, then the app of the run that called it, and so on up to the run an end user started."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class NestedRun:
+    """A run of another app, called as a tool from a running run."""
+
+    owner: Owner
+    """The called app's hidden `app_tool` deployment and its technical end user."""
+    role: str
+    role_ids: tuple[RoleId, ...]
+    question: str
+    parent_run_id: RunId
+
+
+@dataclass(frozen=True, slots=True)
+class NestedAnswer:
+    run_id: RunId
+    status: MessageStatus
+    answer: str
+    error_code: str | None
+    sources: tuple[MessageSource, ...]
 
 
 class RunStore(Protocol):

@@ -657,7 +657,8 @@
       "widget": "Widget",
       "standalone": "Trang chat riêng",
       "api": "API",
-      "console": "Trợ lý console"
+      "console": "Trợ lý console",
+      "app_tool": "Được gọi như tool"
     },
     "kindHints": {
       "widget": "nhúng chat vào website",

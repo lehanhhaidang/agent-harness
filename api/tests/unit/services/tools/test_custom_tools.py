@@ -315,7 +315,7 @@ def test_the_registry_falls_back_to_custom_tools(service) -> None:
         catalog=ToolCatalog([]),
         store=InMemoryCredentialStore(),
         cipher=AesGcmCredentialCipher(b"t" * 32),
-        custom=service,
+        custom=(service,),
     )
     ctx = context(workspace_id=caller.workspace_id)
 
