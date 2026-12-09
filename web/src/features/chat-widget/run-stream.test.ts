@@ -67,6 +67,16 @@ describe("streamAnswer", () => {
     expect(types).toEqual(["run_started", "text_delta", "message_end"]);
   });
 
+  it("does not reconnect while the run waits for a decision", async () => {
+    const waiting: Frame = { id: "3-0", data: { ...META, type: "input_required", requests: [] } };
+    const resume = vi.fn<() => OpenStream>(() => fakeStream([]));
+
+    const { result } = await collect(source({ start: fakeStream([started, waiting]), resume }));
+
+    expect(result).toEqual({ kind: "streamed" });
+    expect(resume).not.toHaveBeenCalled();
+  });
+
   it("resumes a dropped stream after the last event id", async () => {
     const resume = vi.fn<AnswerSource["resume"]>(() => fakeStream([ping, delta("3-0", "!"), end]));
 

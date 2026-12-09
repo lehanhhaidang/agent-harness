@@ -124,7 +124,7 @@ Sources (read 2026-12-09):
 
 ### Implementation notes
 
-- **Until step 7, a call that needs approval is refused** with `approval_not_available`, and the model tells the user. The rule already reaches the runtime (`RunTool.needs_approval`); step 7 replaces the refusal with a pause.
+- **A call that needs approval** was refused until step 7 replaced the refusal with a pause ([P3-07](P3-07-approval-idempotency-audit.md)).
 - **An attachment means one source, not just a name.** It stores which plugin, import, server, or app tool it was attached from. Another tool that later takes the same name is not used; the attachment shows as `removed`.
 - **Deleting** an import, HTTP tool, MCP server, or app tool also removes its attachments. Renaming an HTTP tool or app tool changes the tool's name, so it has to be attached again.
 - **Conditions on lists:** for a list argument, such as the recipients of `send_email`, a rule holds when any element fits it. `contains` looks for an equal element. So `to not_ends_with @example.com` asks for approval when one recipient is outside.

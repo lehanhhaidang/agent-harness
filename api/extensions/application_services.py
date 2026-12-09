@@ -28,6 +28,7 @@ from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.locks.redis_document_lock import RedisDocumentLock
+from adapters.locks.redis_run_lock import RedisRunLock
 from adapters.mcp.addresses import McpAddressChecker
 from adapters.mcp.connector import SdkMcpConnector
 from adapters.mcp.oauth import HttpMcpOAuthGateway
@@ -66,8 +67,10 @@ from providers.tool.openapi_caller import OpenApiOperationCaller
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.api_keys.api_key_repository import SqlApiKeyStore
+from repositories.approvals.approval_repository import SqlApprovalStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
+from repositories.audit.audit_repository import SqlAuditLog
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
@@ -82,6 +85,7 @@ from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.sandbox.settings_repository import SqlSandboxSettingsStore
+from repositories.tool_calls.execution_repository import SqlExecutionStore
 from repositories.tool_policy.attachment_repository import SqlToolPolicyStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
@@ -91,7 +95,9 @@ from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
 from services.api_keys.service import ApiAdmissionService, ApiKeyService
+from services.approvals.service import ApprovalService
 from services.apps.service import AppService, PromptService
+from services.audit.service import AuditService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
@@ -116,6 +122,7 @@ from services.retrieval.service import RetrievalService
 from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
 from services.system.health import HealthService
+from services.tool_calls.ledger import ToolLedger
 from services.tool_policy.contracts import PolicyLimits
 from services.tool_policy.run import RunToolsetService
 from services.tool_policy.service import AppToolStates, ToolPolicyService
@@ -124,6 +131,7 @@ from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.widget.admission import WidgetAdmissionService
 
+RESUME_LOCK_MARGIN_SECONDS = 60
 INDEXING_LOCK_SECONDS = 30 * 60
 """Longer than any indexing run; a crashed worker frees its document after this."""
 
@@ -190,6 +198,8 @@ class ApplicationServices:
     widget: WidgetAdmissionService
     chat: ChatService
     chat_runs: ChatRunService
+    approvals: ApprovalService
+    audit: AuditService
     chat_transport: ChatTransportSettings
     readiness: ReadinessService
     api_keys: ApiKeyService
@@ -307,6 +317,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     mcp_tools = McpToolService(mcp_connections)
+    audit_log = SqlAuditLog(session_factory)
+    audit = AuditService(log=audit_log, reader=audit_log)
     nested_chat = LateNestedChat()
     app_tool_store = SqlAppToolStore(session_factory)
     app_tools = AppToolService(
@@ -339,6 +351,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         tools=tools,
         app_tools=app_tool_store,
         cipher=AesGcmCredentialCipher(derive_key(master_key, "app-tool-settings")),
+        audit=audit_log,
         new_id=new_id,
         limits=PolicyLimits(
             max_tools_per_app=settings.APP_MAX_TOOLS,
@@ -347,9 +360,18 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
             max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
             calls_per_minute=settings.TOOL_CALLS_PER_MINUTE_CEILING,
+            admin_approval_timeout_seconds=settings.APPROVAL_ADMIN_TIMEOUT_SECONDS,
+            end_user_approval_timeout_seconds=settings.APPROVAL_END_USER_TIMEOUT_SECONDS,
+            max_approval_timeout_seconds=settings.APPROVAL_MAX_TIMEOUT_SECONDS,
         ),
     )
-    toolsets = RunToolsetService(tool_policies, mcp_tools, RedisSlidingWindowLimiter(redis))
+    toolsets = RunToolsetService(
+        tool_policies, mcp_tools, RedisSlidingWindowLimiter(redis), ToolLedger(SqlExecutionStore(session_factory))
+    )
+    run_queue = CeleryRunQueue(settings.REDIS_URL)
+    approvals = ApprovalService(
+        store=SqlApprovalStore(session_factory), queue=run_queue, events=run_events, clock=utcnow, new_id=new_id
+    )
     chat_runs = ChatRunService(
         runs=chat_store,
         configs=SqlChatConfigSource(session_factory),
@@ -362,6 +384,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
                 tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
                 max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
                 result_max_chars=settings.TOOL_RESULT_MAX_CHARS,
+                max_pending_approvals=settings.APPROVAL_MAX_PENDING_PER_RUN,
             ),
         ),
         knowledge=retrieval,
@@ -370,6 +393,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         clock=utcnow,
         nested=chat_store,
         toolsets=toolsets,
+        pauses=approvals,
+        lock=RedisRunLock(
+            redis,
+            timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS
+            + settings.CHAT_TOOL_TIMEOUT_SECONDS
+            + RESUME_LOCK_MARGIN_SECONDS,
+        ),
+        refusals=audit,
     )
     nested_chat.use(chat_runs)
     public_apps = SqlPublicAppDirectory(session_factory)
@@ -403,7 +434,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         custom_tools=custom_tools,
         app_tools=app_tools,
         code_sandbox=code_sandbox,
-        mcp_servers=McpServerService(connections=mcp_connections, addresses=McpAddressChecker(outbound), new_id=new_id),
+        mcp_servers=McpServerService(
+            connections=mcp_connections, addresses=McpAddressChecker(outbound), new_id=new_id, audit=audit_log
+        ),
         mcp_oauth=McpOAuthService(
             connections=mcp_connections,
             sign_ins=RedisSignInStore(redis),
@@ -437,11 +470,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             conversations=chat_store,
             events=run_events,
             stop_flags=stop_flags,
-            queue=CeleryRunQueue(settings.REDIS_URL),
+            queue=run_queue,
             gate=rate_limits,
             waiter=AsyncRedisRunEventWaiter(async_redis),
+            pauses=approvals,
         ),
         chat_runs=chat_runs,
+        approvals=approvals,
+        audit=audit,
         chat_transport=ChatTransportSettings(
             ping_seconds=settings.CHAT_SSE_PING_SECONDS,
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,

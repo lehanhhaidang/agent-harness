@@ -11,6 +11,9 @@ Invariants:
 - Every tool call reported to the sink as begun is also reported as ended, in call order.
 - A tool never raises into the agent: failures and timeouts become an error result for the model.
 - Tool results reach the model spotlighted and cut to `ToolLimits.result_max_chars`.
+- A call that needs approval never runs in the part of the run that asked for it: the loop stops with the call
+  pending (Pydantic AI's deferred tools), and `ModelRequest.resume` continues from the returned state. Whether a
+  call was approved comes from that resume only, never from a call id the model chose.
 """
 
 import asyncio
@@ -21,11 +24,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from pydantic_ai import Agent, AgentRunResultEvent, RunContext, Tool
-from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UsageLimitExceeded
+from pydantic_ai import Agent, AgentRunResultEvent, DeferredToolRequests, DeferredToolResults, RunContext, Tool
+from pydantic_ai.exceptions import AgentRunError, ApprovalRequired, ModelAPIError, UsageLimitExceeded
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     ModelMessage,
+    ModelMessagesTypeAdapter,
     ModelResponse,
     PartDeltaEvent,
     PartStartEvent,
@@ -35,17 +39,23 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.messages import ModelRequest as AgentRequest
 from pydantic_ai.models import Model
+from pydantic_ai.run import AgentRunResult
+from pydantic_ai.tools import ToolApproved, ToolDenied
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from domain.prompts.tool_results import cut, tool_result_block
+from domain.tools.calls import arguments_hash
 from enums.chat import ToolCallStatus
 from enums.tools import ToolErrorCode
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from providers.model.base import classify_model_error
 from services.chat.contracts import (
+    AgentResume,
     ChatModelError,
+    DecidedCall,
     ModelRequest,
     ModelResult,
+    PendingCall,
     RunnerEvent,
     RunTool,
     TextChunk,
@@ -53,6 +63,7 @@ from services.chat.contracts import (
     ToolCallBegan,
     ToolCallEnded,
     ToolCallRecord,
+    ToolCallRefused,
     ToolLimitReachedError,
     ToolOutcome,
     Turn,
@@ -67,7 +78,15 @@ ModelFactory = Callable[[str, str, dict[str, str], httpx.AsyncClient], Model]
 TOOL_ERROR = "tool_error"
 TOOL_TIMEOUT = "tool_timeout"
 MAX_RECORDED_NAME = 128
-APPROVAL_TEXT = "This action needs approval, which cannot be asked for yet. It was not done; tell the user."
+USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "requests", "tool_calls")
+NO_PAUSE = ToolOutcome.error(
+    ToolErrorCode.APPROVAL_NOT_SUPPORTED_IN_APP_TOOL,
+    "This action needs approval, which cannot be asked for here. It was not done; say so in your answer.",
+)
+TOO_MANY = ToolOutcome.error(
+    ToolErrorCode.TOO_MANY_APPROVALS, "Too many actions already wait for approval. This one was not done."
+)
+CHANGED = ToolOutcome.error(ToolErrorCode.TOOL_NOT_ALLOWED, "The approved action changed. It was not done.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +95,7 @@ class ToolLimits:
     tool_timeout_seconds: float = 30.0
     max_tool_calls: int = 10
     result_max_chars: int = 20_000
+    max_pending_approvals: int = 10
 
 
 def _history(turns: list[Turn]) -> list[ModelMessage]:
@@ -124,29 +144,56 @@ def _text_of(event: object) -> str:
 class _RunState:
     """What one run collects while the agent goes on: the sink's stop request and the tool calls made."""
 
-    def __init__(self, sink: Callable[[RunnerEvent], bool]) -> None:
+    def __init__(self, sink: Callable[[RunnerEvent], bool], request: ModelRequest) -> None:
         self.sink = sink
         self.stop_requested = False
         self.calls: list[ToolCallRecord] = []
+        self.can_pause = request.can_pause
+        self.asked = 0
+        """Calls that wait for approval in this part of the run."""
+        decisions = request.resume.decisions if request.resume else ()
+        self.approved = {d.call_id: d for d in decisions if d.refusal is None}
 
     def emit(self, event: RunnerEvent) -> None:
         if not self.sink(event):
             self.stop_requested = True
 
+    def refusal(
+        self, spec: RunTool, ctx: RunContext[None], arguments: dict[str, Any], limits: ToolLimits
+    ) -> ToolOutcome | None:
+        """Why a call must not be made now, or None. Raises `ApprovalRequired` when it has to wait."""
+        if ctx.tool_call_approved:
+            decision = self.approved.get(ctx.tool_call_id or "")
+            same = decision is not None and decision.arguments_hash == arguments_hash(arguments)
+            return None if same else CHANGED
+        if spec.needs_approval is None or not spec.needs_approval(arguments):
+            return None
+        if not self.can_pause:
+            return NO_PAUSE
+        if self.asked >= limits.max_pending_approvals:
+            return TOO_MANY
+        self.asked += 1
+        raise ApprovalRequired
+
+    def deny(self, call: DecidedCall, refusal: ToolOutcome) -> None:
+        """Report a call that was not approved, as a call that failed."""
+        code, failed = refusal.error_code, ToolCallStatus.FAILED
+        self.emit(ToolCallBegan(call_id=call.call_id, tool=call.tool))
+        self.calls.append(ToolCallRecord(call.call_id, call.tool, call.arguments, failed, refusal.text, code, 0))
+        self.emit(ToolCallEnded(call_id=call.call_id, tool=call.tool, status=failed, error_code=code))
+
 
 def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[None]:
     async def call(ctx: RunContext[None], **arguments: Any) -> str:
+        refusal = state.refusal(spec, ctx, arguments, limits)
         call_id = ctx.tool_call_id or f"call-{len(state.calls) + 1}"
         state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
         started = time.monotonic()
-        if spec.needs_approval is not None and spec.needs_approval(arguments):
-            outcome = ToolOutcome.error(ToolErrorCode.APPROVAL_NOT_AVAILABLE, APPROVAL_TEXT)
-        else:
-            outcome = await _invoke(
-                spec,
-                ToolCall(call_id=call_id, arguments=dict(arguments)),
-                spec.timeout_seconds or limits.tool_timeout_seconds,
-            )
+        outcome = refusal or await _invoke(
+            spec,
+            ToolCall(call_id=call_id, arguments=dict(arguments)),
+            spec.timeout_seconds or limits.tool_timeout_seconds,
+        )
         result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
         status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
         state.calls.append(
@@ -182,6 +229,53 @@ async def _invoke(spec: RunTool, call: ToolCall, timeout: float) -> ToolOutcome:
         return ToolOutcome.error(TOOL_ERROR)
 
 
+def _paused(result: AgentRunResult[Any], max_calls: int) -> tuple[tuple[PendingCall, ...], dict[str, Any] | None]:
+    """The calls the loop stopped at and the state to continue from; nothing when the model answered."""
+    output = result.output
+    if not isinstance(output, DeferredToolRequests):
+        return (), None
+    calls = tuple(
+        PendingCall(c.tool_call_id, c.tool_name, output.validated_args.get(c.tool_call_id) or c.args_as_dict())
+        for c in output.approvals
+    )
+    state = {
+        "messages": ModelMessagesTypeAdapter.dump_python(result.all_messages(), mode="json"),
+        "usage": {name: getattr(result.usage, name) for name in USAGE_FIELDS},
+        "max_tool_calls": max_calls,
+    }
+    return calls, state
+
+
+@dataclass(frozen=True, slots=True)
+class _Start:
+    """What one part of a run begins with: a question, or the state of a pause and the decisions."""
+
+    prompt: str | None
+    history: list[ModelMessage]
+    max_calls: int
+    usage: RunUsage | None = None
+    results: DeferredToolResults | None = None
+
+
+def _start(request: ModelRequest, limits: ToolLimits) -> _Start:
+    if request.resume is None:
+        wanted = limits.max_tool_calls if request.max_tool_calls is None else request.max_tool_calls
+        return _Start(request.question, _history(request.history), min(wanted, limits.max_tool_calls))
+    return _resumed(request.resume)
+
+
+def _resumed(resume: AgentResume) -> _Start:
+    """Usage goes on from the pause, so the limit on tool calls covers the whole run."""
+    answers = {d.call_id: ToolApproved() if d.refusal is None else ToolDenied(d.refusal.text) for d in resume.decisions}
+    return _Start(
+        prompt=None,
+        history=ModelMessagesTypeAdapter.validate_python(resume.state["messages"]),
+        max_calls=resume.state["max_tool_calls"],
+        usage=RunUsage(**resume.state["usage"]),
+        results=DeferredToolResults(approvals=dict(answers)),
+    )
+
+
 class PydanticAIChatRunner:
     def __init__(self, model_factory: ModelFactory, outbound: OutboundHttp, limits: ToolLimits | None = None) -> None:
         self._model_factory = model_factory
@@ -189,7 +283,7 @@ class PydanticAIChatRunner:
         self._limits = limits or ToolLimits()
 
     def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
-        state = _RunState(sink)
+        state = _RunState(sink, request)
         try:
             return asyncio.run(self._run(request, state))
         except UsageLimitExceeded as error:
@@ -201,31 +295,40 @@ class PydanticAIChatRunner:
         limits = self._limits
         async with self._outbound.async_client() as http_client:
             model = self._model_factory(request.provider, request.model, dict(request.credentials), http_client)
-            wanted = limits.max_tool_calls if request.max_tool_calls is None else request.max_tool_calls
-            max_calls = min(wanted, limits.max_tool_calls)
+            start = _start(request, limits)
+            max_calls = start.max_calls
             tools = [_agent_tool(spec, state, limits) for spec in request.tools] if max_calls else []
             agent = Agent(
                 model,
                 instructions=request.system_prompt,
                 tools=tools,
-                output_type=str,
+                output_type=[str, DeferredToolRequests] if tools and request.can_pause else str,
                 deps_type=type(None),
                 retries={"tools": max_calls},  # a refused call is answered, not fatal; the call limits still end a loop
             )
             usage_limits = UsageLimits(request_limit=max_calls + 1, tool_calls_limit=max_calls)
+            for decision in request.resume.decisions if request.resume else ():
+                if decision.refusal is not None:
+                    state.deny(decision, decision.refusal)
+            pending, agent_state = (), None
             async with agent.run_stream_events(
-                request.question,
-                message_history=_history(request.history),
+                start.prompt,
+                message_history=start.history,
+                deferred_tool_results=start.results,
+                usage=start.usage,
                 usage_limits=usage_limits,
                 timeout=limits.run_timeout_seconds,
             ) as events:
                 completed = False
                 async for event in events:
                     if isinstance(event, AgentRunResultEvent):
-                        completed = True
+                        pending, agent_state = _paused(event.result, max_calls)
+                        completed = not pending
                         break
                     if isinstance(event, FunctionToolCallEvent) and event.args_valid is False:
-                        state.calls.append(_refused(event, {tool.name for tool in tools}))
+                        record = _refused(event, {tool.name for tool in tools})
+                        state.calls.append(record)
+                        state.emit(ToolCallRefused(record))
                     text = _text_of(event)
                     if text:
                         state.emit(TextChunk(text=text))
@@ -233,4 +336,6 @@ class PydanticAIChatRunner:
                         events.cancel()
                         break
                 usage = _usage(events.usage)
-        return ModelResult(usage=usage, completed=completed, tool_calls=tuple(state.calls))
+        return ModelResult(
+            usage=usage, completed=completed, tool_calls=tuple(state.calls), pending=pending, state=agent_state
+        )

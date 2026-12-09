@@ -5,6 +5,7 @@ Alembic uses for autogeneration.
 """
 
 from models.accounts import Account, SetupState, Workspace, WorkspaceMember
+from models.approvals import ApprovalRequest, RunState, ToolExecution
 from models.apps import (
     App,
     AppRole,
@@ -15,6 +16,7 @@ from models.apps import (
     DeploymentSigningKey,
     PromptVersion,
 )
+from models.audit import AuditEvent
 from models.base import TypeBase
 from models.chat import Conversation, Message, MessageAttachment
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
@@ -46,6 +48,8 @@ __all__ = [
     "AppTool",
     "AppToolAttachment",
     "AppToolRoleMode",
+    "ApprovalRequest",
+    "AuditEvent",
     "CodeSandboxSetting",
     "Conversation",
     "Deployment",
@@ -67,9 +71,11 @@ __all__ = [
     "MessageAttachment",
     "PromptVersion",
     "ProviderCredential",
+    "RunState",
     "Segment",
     "SetupState",
     "ToolCredential",
+    "ToolExecution",
     "ToolImport",
     "TypeBase",
     "UploadedFile",

@@ -16,9 +16,12 @@ from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
+from enums.tools import ToolErrorCode
 from libs.caller import AppId, ChatCaller, EndUserCaller
 from services.chat.contracts import (
     ERROR_MAP,
+    AgentResume,
+    ApprovalTerms,
     ChatConfigSource,
     ChatModelError,
     ChatModelRunner,
@@ -28,6 +31,7 @@ from services.chat.contracts import (
     ConversationNotFoundError,
     ConversationStore,
     ConversationSummary,
+    DecidedCall,
     HistoryDisabledError,
     InvalidQuestionError,
     KnowledgeRetriever,
@@ -35,17 +39,24 @@ from services.chat.contracts import (
     MessageSource,
     ModelCredentials,
     ModelRequest,
+    ModelResult,
     NestedAnswer,
     NestedRun,
     NestedRunStore,
+    NewPause,
     NewRun,
     Owner,
+    PausedRun,
+    PendingCall,
+    RefusalLog,
     RunEventStream,
     RunEventWaiter,
     RunId,
+    RunLock,
     RunnerEvent,
     RunNotFoundError,
     RunOutcome,
+    RunPauses,
     RunQueue,
     RunRecord,
     RunStore,
@@ -58,11 +69,14 @@ from services.chat.contracts import (
     ToolCallBegan,
     ToolCallEnded,
     ToolCallRecord,
+    ToolCallRefused,
     ToolLimitReachedError,
     ToolNotice,
+    ToolOutcome,
 )
 from services.chat.events import (
     EXCERPT_CHARS,
+    InputRequired,
     MessageEnd,
     Retrieval,
     RetrievedSource,
@@ -73,15 +87,23 @@ from services.chat.events import (
     TextDelta,
     ToolCallFinished,
     ToolCallStarted,
-    Usage,
 )
 from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
 TOOL_LIMIT_MESSAGE = "The assistant needed too many steps for this question. Try asking something simpler."
+UNEXPECTED_MESSAGE = "Something went wrong. Try again."
 LATEST_CONVERSATION = "latest"
 MAX_TITLE_LENGTH = 120
 HISTORY_TURNS = 10
+MAX_RESUME_ATTEMPTS = 3
+"""Workers that may die while continuing one pause before the run fails."""
+NO_LONGER_ALLOWED = ToolOutcome.error(
+    ToolErrorCode.TOOL_NOT_ALLOWED, "This action was approved, but it is no longer allowed. It was not done."
+)
+NO_LONGER_AVAILABLE = ToolOutcome.error(
+    ToolErrorCode.TOOL_UNAVAILABLE, "This action was approved, but the tool cannot run right now. It was not done."
+)
 
 
 def owner_of(caller: ChatCaller) -> Owner:
@@ -116,6 +138,8 @@ class ChatService:
     queue: RunQueue
     gate: MessageGate
     waiter: RunEventWaiter
+    pauses: RunPauses | None = None
+    """Needed only to stop runs that wait for approval (spec P3-07)."""
 
     def start(
         self,
@@ -159,8 +183,11 @@ class ChatService:
         return await self.waiter.wait(run_id, after, block_ms)
 
     def stop(self, caller: ChatCaller, run_id: RunId) -> None:
+        """A running run stops at its worker's next check; a waiting one, which has no worker, stops now."""
         self.conversations.get_run(owner_of(caller), run_id)
         self.stop_flags.request_stop(run_id)
+        if self.pauses is not None:
+            self.pauses.cancel(run_id)
 
     def list_conversations(self, caller: ChatCaller, limit: int = 50) -> list[ConversationSummary]:
         owner = self._require_history_owner(caller)
@@ -172,6 +199,8 @@ class ChatService:
 
     def delete_conversation(self, caller: ChatCaller, conversation_id: ConversationId) -> None:
         owner = self._require_history_owner(caller)
+        if self.pauses is not None and self.conversations.conversation_exists(owner, conversation_id):
+            self.pauses.cancel_conversation(conversation_id)
         self.conversations.delete_conversation(owner, conversation_id)
 
     def _require_history_owner(self, caller: ChatCaller) -> Owner:
@@ -187,6 +216,8 @@ class ChatRunService:
 
     Invariants:
     - A run executes at most once: the worker must claim it (PENDING → RUNNING) first.
+    - A run that waits for approval continues as the same run, with the prompt and model it began with. One worker
+      at a time continues it, under the run's lock; a call that was already made is not made again (`ToolLedger`).
     - Every claimed run ends with exactly one terminal event and a terminal status, even on failure.
     - The message row is written before the terminal event is published.
     - Knowledge is searched only with the role IDs stored on the message row, so an end user's answer
@@ -205,6 +236,11 @@ class ChatRunService:
     """Needed only to call other apps as tools (spec P3-04)."""
     toolsets: RunToolsets | None = None
     """What tools a run gets (spec P3-06); None gives every run none."""
+    pauses: RunPauses | None = None
+    """Waiting for approval (spec P3-07); None refuses every call that needs it."""
+    lock: RunLock | None = None
+    """Set together with `pauses`."""
+    refusals: RefusalLog | None = None
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -212,8 +248,36 @@ class ChatRunService:
             return
         started = time.monotonic()
         self.events.publish(run.run_id, RunStarted(**self._meta(run)))
+        self._guarded(run, started, lambda: self._answer(run, started))
+
+    def resume(self, run_id: RunId) -> bool:
+        """Continue a waiting run whose requests are all decided; does nothing when there is none.
+
+        False when another worker holds the run: it may have died, so the task should try again later.
+        """
+        if self.pauses is None or self.lock is None:
+            return True
+        with self.lock.hold(run_id) as held:
+            if not held:
+                return False
+            paused = self.pauses.claim(run_id)
+            if paused is None:
+                return True
+            run, started = paused.run, time.monotonic()
+            if paused.attempts > MAX_RESUME_ATTEMPTS:
+                self._fail(run, started, ChatErrorCode.INTERNAL_ERROR, 500, UNEXPECTED_MESSAGE)
+                return True
+            try:
+                self._guarded(run, started, lambda: self._continue(paused, started))
+            except Exception:
+                self.fail_unexpectedly(run_id)
+                raise
+            return True
+
+    def _guarded(self, run: RunRecord, started: float, action: Callable[[], None]) -> None:
+        """Expected failures end the run with their own error event."""
         try:
-            self._answer(run, started)
+            action()
         except ChatNotConfiguredError:
             self._fail(run, started, ChatErrorCode.NOT_CONFIGURED, 503, ChatNotConfiguredError.message)
         except ChatModelError as error:
@@ -266,7 +330,7 @@ class ChatRunService:
         run = self.runs.load(run_id)
         if run is None or run.status is not MessageStatus.RUNNING:
             return
-        self._fail(run, time.monotonic(), ChatErrorCode.INTERNAL_ERROR, 500, "Something went wrong. Try again.")
+        self._fail(run, time.monotonic(), ChatErrorCode.INTERNAL_ERROR, 500, UNEXPECTED_MESSAGE)
 
     def _toolset(self, run: RunRecord) -> AbstractContextManager[RunToolset]:
         return nullcontext(RunToolset()) if self.toolsets is None else self.toolsets.open(run, _requester(run))
@@ -285,11 +349,36 @@ class ChatRunService:
             history=self.runs.history(run, HISTORY_TURNS),
             question=run.query,
         )
-        chunks: list[str] = []
+        self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)
+
+    def _continue(self, paused: PausedRun, started: float) -> None:
+        run = paused.run
+        request = ModelRequest(
+            provider=paused.provider,
+            model=paused.model,
+            credentials=self.credentials.get(run.owner.workspace_id, paused.provider),
+            system_prompt=paused.system_prompt,
+            history=[],
+            question="",
+            resume=AgentResume(paused.agent_state, paused.decisions),
+        )
+        self._converse(run, request, paused.prompt_version, paused.show_sources, started)
+
+    def _converse(
+        self, run: RunRecord, request: ModelRequest, prompt_version: int, show_sources: bool, started: float
+    ) -> None:
+        """Run the agent loop until it answers, stops, or waits. What `run` already holds (text, sources, and tool
+        calls from before a pause) is kept, and the rest is added to it."""
+        sources = run.sources
+        chunks = [run.answer]
 
         def on_event(event: RunnerEvent) -> bool:
             nonlocal sources
-            self.events.publish(run.run_id, self._stream_event(run, event))
+            if isinstance(event, ToolCallRefused):
+                if self.refusals is not None:
+                    self.refusals.call_refused(run, event.record)
+            else:
+                self.events.publish(run.run_id, self._stream_event(run, event))
             if isinstance(event, TextChunk):
                 chunks.append(event.text)
             if isinstance(event, ToolCallEnded) and event.sources:
@@ -298,11 +387,16 @@ class ChatRunService:
                 self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
             return not self.stop_flags.is_stop_requested(run.run_id)
 
-        notices: tuple[ToolNotice, ...] = ()
+        toolset = RunToolset()
         try:
             with self._toolset(run) as toolset:
-                notices = toolset.notices
-                offered = replace(request, tools=toolset.tools, max_tool_calls=toolset.max_tool_calls)
+                offered = replace(
+                    request,
+                    tools=toolset.tools,
+                    max_tool_calls=toolset.max_tool_calls,
+                    can_pause=self.pauses is not None and run.parent_run_id is None,
+                    resume=_still_allowed(request.resume, toolset),
+                )
                 result = self.model.run(offered, on_event)
         except ToolLimitReachedError as error:
             self._fail(
@@ -313,27 +407,53 @@ class ChatRunService:
                 TOOL_LIMIT_MESSAGE,
                 answer="".join(chunks),
                 tool_calls=error.tool_calls,
-                tool_notices=notices,
+                tool_notices=toolset.notices,
             )
             return
         outcome = RunOutcome(
             usage=result.usage,
-            latency_ms=_elapsed_ms(started),
-            provider=config.provider,
-            model=config.model,
-            prompt_version=config.prompt_version,
+            latency_ms=run.latency_ms + _elapsed_ms(started),
+            provider=request.provider,
+            model=request.model,
+            prompt_version=prompt_version,
             sources=sources,
-            tool_calls=result.tool_calls,
-            tool_notices=notices,
+            tool_calls=(*run.tool_calls, *result.tool_calls),
+            tool_notices=toolset.notices,
         )
+        answer = "".join(chunks)
+        if result.pending and not self.stop_flags.is_stop_requested(run.run_id):
+            self._wait(
+                NewPause(
+                    run=run,
+                    answer=answer,
+                    outcome=outcome,
+                    agent_state=result.state or {},
+                    system_prompt=request.system_prompt,
+                    show_sources=show_sources,
+                    calls=_with_terms(result, toolset),
+                )
+            )
+            return
         status = MessageStatus.SUCCEEDED if result.completed else MessageStatus.STOPPED
-        self.runs.finish(run.run_id, status, "".join(chunks), outcome)
+        self.runs.finish(run.run_id, status, answer, outcome)
         end: RunEvent = (
             MessageEnd(**self._meta(run), usage=result.usage, latency_ms=outcome.latency_ms)
             if result.completed
             else Stopped(**self._meta(run))
         )
         self.events.publish(run.run_id, end)
+
+    def _wait(self, pause: NewPause) -> None:
+        """Store the run as waiting, then say so. The worker's task ends here."""
+        if self.pauses is None:
+            raise RuntimeError("the model runner paused a run that cannot wait")
+        run = pause.run
+        requests = self.pauses.pause(pause)
+        if not requests:
+            return
+        self.events.publish(run.run_id, InputRequired(**self._meta(run), requests=list(requests)))
+        if self.stop_flags.is_stop_requested(run.run_id):  # asked between the last check and the pause
+            self.pauses.cancel(run.run_id)
 
     def _retrieve(self, run: RunRecord) -> tuple[tuple[MessageSource, ...], bool]:
         """Search the app's knowledge bases with the run's role IDs (read back from the message row)
@@ -367,21 +487,23 @@ class ChatRunService:
         status: int,
         message: str,
         *,
-        answer: str = "",
+        answer: str | None = None,
         tool_calls: tuple[ToolCallRecord, ...] = (),
         tool_notices: tuple[ToolNotice, ...] = (),
     ) -> None:
+        """What a resumed run stored before its pause stays on the message."""
         outcome = RunOutcome(
-            usage=Usage(),
-            latency_ms=_elapsed_ms(started),
+            usage=run.usage,
+            latency_ms=run.latency_ms + _elapsed_ms(started),
             error_code=code.value,
-            tool_calls=tool_calls,
+            sources=run.sources,
+            tool_calls=(*run.tool_calls, *tool_calls),
             tool_notices=tool_notices,
         )
-        self.runs.finish(run.run_id, MessageStatus.FAILED, answer, outcome)
+        self.runs.finish(run.run_id, MessageStatus.FAILED, run.answer if answer is None else answer, outcome)
         self.events.publish(run.run_id, RunError(**self._meta(run), code=code, status=status, message=message))
 
-    def _stream_event(self, run: RunRecord, event: RunnerEvent) -> RunEvent:
+    def _stream_event(self, run: RunRecord, event: TextChunk | ToolCallBegan | ToolCallEnded) -> RunEvent:
         meta = self._meta(run)
         match event:
             case TextChunk(text=text):
@@ -393,6 +515,31 @@ class ChatRunService:
 
     def _meta(self, run: RunRecord) -> dict[str, Any]:
         return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
+
+
+def _with_terms(result: ModelResult, toolset: RunToolset) -> tuple[tuple[PendingCall, ApprovalTerms], ...]:
+    terms = {tool.name: tool.approval for tool in toolset.tools}
+    calls = tuple((call, found) for call in result.pending if (found := terms.get(call.tool)) is not None)
+    if len(calls) != len(result.pending):
+        raise RuntimeError("a pending call has no approval terms")
+    return calls
+
+
+def _still_allowed(resume: AgentResume | None, toolset: RunToolset) -> AgentResume | None:
+    """Policies may have changed while the run waited: an approved call of a tool the run is no longer offered is
+    refused (spec P3-07, item 6)."""
+    if resume is None:
+        return None
+    offered = {tool.name for tool in toolset.tools}
+    broken = tuple(notice.subject for notice in toolset.notices)
+
+    def judged(call: DecidedCall) -> DecidedCall:
+        if call.refusal is not None or call.tool in offered:
+            return call
+        unavailable = any(call.tool == subject or call.tool.startswith(f"{subject}__") for subject in broken)
+        return replace(call, refusal=NO_LONGER_AVAILABLE if unavailable else NO_LONGER_ALLOWED)
+
+    return replace(resume, decisions=tuple(judged(call) for call in resume.decisions))
 
 
 def _requester(run: RunRecord) -> Requester:

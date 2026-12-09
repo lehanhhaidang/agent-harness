@@ -48,6 +48,7 @@ from services.tools.custom_contracts import (
     ToolImportRecord,
     ToolImportStore,
     ToolNameTakenError,
+    model_parameters,
 )
 from services.tools.http_tool_form import http_tool_document
 
@@ -185,7 +186,7 @@ class CustomToolService:
             ToolDefinition(
                 name=tool.name,
                 description=tool.operation.description,
-                parameters=tool.operation.parameters,
+                parameters=model_parameters(tool.operation),
                 source=tool.source,
                 plugin=str(tool.import_id),
                 hints=tool.operation.hints,
@@ -220,7 +221,7 @@ class CustomToolService:
             return self.caller.call(target, call)
 
         description = f"{operation.description}\n\n{operation.method} {operation.path}"
-        return RunTool(name=tool, description=description, parameters=operation.parameters, invoke=invoke)
+        return RunTool(name=tool, description=description, parameters=model_parameters(operation), invoke=invoke)
 
     def _text(self, source: DocumentSource) -> str:
         if source.url:

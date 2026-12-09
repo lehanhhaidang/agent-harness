@@ -15,7 +15,7 @@ from pydantic import RootModel
 
 from extensions.application_services import ApplicationServices, ChatTransportSettings
 from services.chat.contracts import RunId, StoredEvent
-from services.chat.events import RUN_EVENT, RunEvent, is_terminal
+from services.chat.events import RUN_EVENT, RunEvent, ends_stream
 
 READ_BLOCK_MS = 1000
 START_POSITION = "0-0"
@@ -45,7 +45,7 @@ def frame(event: StoredEvent) -> str:
 
 
 async def relay(services: ApplicationServices, run_id: RunId, after: str) -> AsyncIterator[str]:
-    """Ping at once, relay events after `after`, ping when quiet, stop at a terminal event or idle timeout."""
+    """Ping at once, relay events after `after`, ping when quiet; stop when the run ends or waits, or when idle."""
     settings: ChatTransportSettings = services.chat_transport
     yield PING
     last_event = last_ping = time.monotonic()
@@ -56,7 +56,7 @@ async def relay(services: ApplicationServices, run_id: RunId, after: str) -> Asy
         for stored in events:
             position = stored.event_id
             yield frame(stored)
-            if is_terminal(stored.event):
+            if ends_stream(stored.event):
                 return
         if events:
             last_event = last_ping = now
@@ -72,13 +72,13 @@ def stream(services: ApplicationServices, run_id: RunId, after: str) -> EventStr
 async def wait_for_end(
     services: ApplicationServices, run_id: RunId, after: str, timeout_seconds: float
 ) -> RunEvent | None:
-    """The run's terminal event, or None when it does not arrive within `timeout_seconds`."""
+    """The event that ended the run or made it wait, or None when it does not arrive within `timeout_seconds`."""
     deadline = time.monotonic() + timeout_seconds
     position = after
     while (remaining := deadline - time.monotonic()) > 0:
         block_ms = max(1, min(READ_BLOCK_MS, int(remaining * 1000)))
         for stored in await services.chat.wait_for_events(run_id, position, block_ms):
             position = stored.event_id
-            if is_terminal(stored.event):
+            if ends_stream(stored.event):
                 return stored.event
     return None

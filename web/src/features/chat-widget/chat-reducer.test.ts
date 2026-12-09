@@ -103,6 +103,17 @@ describe("chatReducer", () => {
     });
   });
 
+  it("keeps the text and frees the composer when the run waits for approval", () => {
+    const state = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "text_delta", text: "Let me check." },
+      { ...META, type: "input_required", requests: [] },
+    );
+
+    expect(state.busy).toBe(false);
+    expect(state.messages.at(-1)).toMatchObject({ status: "done", text: "Let me check." });
+  });
+
   it("ignores event types it does not know", () => {
     const unknown = { ...META, type: "tool_call" } as unknown as StreamedEvent;
 

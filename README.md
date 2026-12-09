@@ -82,6 +82,8 @@ host page ──script──▶ web (Next.js: Admin UI + widget) ──▶ api (
                                                               │      ▲
                                                               ▼      │ SSE via Redis Streams
                                                             Redis ◀── worker (Celery: chat runs, indexing)
+                                                              ▲
+                                                              └──── beat (one only: approval timeouts)
 ```
 
 - `api/`: Python 3.13, FastAPI, SQLAlchemy, Alembic, Celery, Pydantic AI. Ports and adapters: use cases in `services/`, infrastructure in `adapters/` and `repositories/`, wiring in `extensions/application_services.py`. See [docs/BACKEND_ARCHITECTURE.md](docs/BACKEND_ARCHITECTURE.md).

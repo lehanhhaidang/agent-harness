@@ -11,6 +11,7 @@ from typing import Literal, NewType, Protocol
 from uuid import UUID
 
 from domain.tools.policy import RoleMode
+from enums.approvals import ApprovalDecision
 from enums.tool_policy import ToolApprover
 from enums.tools import ToolSource
 from libs.caller import AppId, RoleId, WorkspaceId
@@ -60,6 +61,9 @@ class AttachedTool:
     """None uses the tool's own or the suggested timeout."""
     calls_per_minute: int | None = None
     """Per end user; None sets no limit of its own."""
+    approval_timeout_seconds: int | None = None
+    """None uses the suggested time for the approver."""
+    on_approval_timeout: ApprovalDecision = ApprovalDecision.REJECT
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +79,8 @@ class AttachmentInput:
     display_label: str | None | Unset = UNSET
     timeout_seconds: int | None | Unset = UNSET
     calls_per_minute: int | None | Unset = UNSET
+    approval_timeout_seconds: int | None | Unset = UNSET
+    on_approval_timeout: ApprovalDecision | Unset = UNSET
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +95,11 @@ class PolicyLimits:
     max_tool_calls: int = 10
     calls_per_minute: int = 0
     """0: no ceiling."""
+    admin_approval_timeout_seconds: int = 24 * 3600
+    """Suggested time for an admin to decide."""
+    end_user_approval_timeout_seconds: int = 30 * 60
+    """Suggested time for the end user, who is in the chat."""
+    max_approval_timeout_seconds: int = 7 * 24 * 3600
 
 
 @dataclass(frozen=True, slots=True)

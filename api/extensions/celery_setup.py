@@ -13,7 +13,16 @@ from extensions.application_services import ApplicationServices, build_applicati
 
 DEFAULT_QUEUE = "default"
 QUEUES = (DEFAULT_QUEUE,)
-TASK_MODULES = ["tasks.system", "tasks.chat", "tasks.ingestion"]
+TASK_MODULES = ["tasks.system", "tasks.chat", "tasks.ingestion", "tasks.approvals"]
+EXPIRE_APPROVALS_SECONDS = 60
+BEAT_SCHEDULE = {
+    "expire-approvals": {
+        "task": "approvals.expire",
+        "schedule": EXPIRE_APPROVALS_SECONDS,
+        # A message no worker picked up before the next one is dropped, so they do not pile up.
+        "options": {"queue": DEFAULT_QUEUE, "expires": EXPIRE_APPROVALS_SECONDS},
+    }
+}
 
 
 class _ServiceHolder:
@@ -50,6 +59,7 @@ def build_celery(settings: HarnessSettings) -> Celery:
         result_expires=3600,
         broker_connection_retry_on_startup=True,
         timezone="UTC",
+        beat_schedule=BEAT_SCHEDULE,
     )
 
     @worker_process_init.connect(weak=False)

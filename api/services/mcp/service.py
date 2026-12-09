@@ -9,8 +9,10 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
 from domain.tools.naming import RESERVED_IDENTIFIERS, identifier_from
+from enums.audit import AuditAction, AuditActor
 from enums.mcp import McpAuthKind, McpFailure, McpGrant, McpServerStatus
 from libs.caller import AdminCaller
+from services.audit.contracts import AuditLog, NewAuditEvent
 from services.mcp.connections import McpConnections, with_tokens
 from services.mcp.contracts import (
     InvalidMcpServerError,
@@ -83,6 +85,7 @@ class McpServerService:
     connections: McpConnections
     addresses: AddressChecker
     new_id: Callable[[], UUID]
+    audit: AuditLog
 
     def list_servers(self, caller: AdminCaller) -> list[McpServerView]:
         return [self._view(r) for r in self.connections.store.list(caller.workspace_id)]
@@ -188,7 +191,17 @@ class McpServerService:
 
         Raises `McpServerNotFoundError` or `McpToolChangedError`.
         """
-        return self._view(self.connections.store.approve(caller.workspace_id, server_id, approvals, caller.account_id))
+        record = self.connections.store.approve(caller.workspace_id, server_id, approvals, caller.account_id)
+        self.audit.record(
+            NewAuditEvent(
+                workspace_id=caller.workspace_id,
+                actor=AuditActor.ACCOUNT,
+                actor_id=str(caller.account_id),
+                action=AuditAction.MCP_TOOLS_APPROVED,
+                details={"server": record.identifier, "tools": {a.name: a.definition_hash for a in approvals}},
+            )
+        )
+        return self._view(record)
 
     def delete(self, caller: AdminCaller, server_id: McpServerId) -> None:
         self.connections.store.delete(caller.workspace_id, server_id)

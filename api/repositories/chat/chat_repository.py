@@ -20,6 +20,7 @@ from models import (
     Message,
     MessageAttachment,
     PromptVersion,
+    RunState,
 )
 from services.chat.contracts import (
     ChatConfig,
@@ -39,11 +40,12 @@ from services.chat.contracts import (
     ToolCallRecord,
     Turn,
 )
+from services.chat.events import Usage
 from services.chat.usage import DailyUsage
 from services.files.contracts import FileId
 
 
-def _record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -> RunRecord:
+def run_record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -> RunRecord:
     return RunRecord(
         run_id=RunId(message.id),
         conversation_id=ConversationId(message.conversation_id),
@@ -60,13 +62,40 @@ def _record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -> R
         status=message.status,
         answer=message.answer,
         error_code=message.error_code,
-        sources=tuple(_source(item) for item in message.sources),
+        sources=tuple(source_record(item) for item in message.sources),
         tool_calls=tuple(_tool_call(item) for item in message.tool_calls),
         attachment_file_ids=attachment_file_ids,
+        parent_run_id=RunId(message.parent_run_id) if message.parent_run_id else None,
+        usage=Usage(
+            input_tokens=message.input_tokens,
+            output_tokens=message.output_tokens,
+            cache_read_tokens=message.cache_read_tokens,
+            cache_write_tokens=message.cache_write_tokens,
+        ),
+        latency_ms=message.latency_ms or 0,
     )
 
 
-def _source(item: dict[str, Any]) -> MessageSource:
+def outcome_values(result: RunOutcome) -> dict[str, Any]:
+    """The message columns that hold what a run did so far, written when it waits and when it ends."""
+    return {
+        "error_code": result.error_code,
+        "model_provider": result.provider,
+        "model_name": result.model,
+        "prompt_version": result.prompt_version,
+        "input_tokens": result.usage.input_tokens,
+        "output_tokens": result.usage.output_tokens,
+        "cache_read_tokens": result.usage.cache_read_tokens,
+        "cache_write_tokens": result.usage.cache_write_tokens,
+        "latency_ms": result.latency_ms,
+        "sources": [source_json(source) for source in result.sources],
+        "tool_calls": [_tool_call_json(call) for call in result.tool_calls],
+        "tool_notices": [{"code": n.code, "subject": n.subject} for n in result.tool_notices],
+        "updated_at": utcnow(),
+    }
+
+
+def source_record(item: dict[str, Any]) -> MessageSource:
     def uuid_or_none(value: object) -> UUID | None:
         return UUID(str(value)) if value else None
 
@@ -82,7 +111,7 @@ def _source(item: dict[str, Any]) -> MessageSource:
     )
 
 
-def _source_json(source: MessageSource) -> dict[str, Any]:
+def source_json(source: MessageSource) -> dict[str, Any]:
     return {
         "position": source.position,
         "knowledge_base_id": str(source.knowledge_base_id),
@@ -244,7 +273,7 @@ class SqlChatStore:
                 )
             )
             shown = bool((settings or {}).get("show_sources", True))
-            record = _record(row, attachments)
+            record = run_record(row, attachments)
             return record if shown else replace(record, sources=())
 
     def is_history_enabled(self, owner: Owner) -> bool:
@@ -312,7 +341,7 @@ class SqlChatStore:
                     answer=row.answer,
                     status=row.status,
                     error_code=row.error_code,
-                    sources=tuple(_source(item) for item in row.sources) if shown else (),
+                    sources=tuple(source_record(item) for item in row.sources) if shown else (),
                     created_at=row.created_at,
                     tool_calls=tuple(_tool_call(item) for item in row.tool_calls),
                 )
@@ -363,7 +392,7 @@ class SqlChatStore:
             if row is None:
                 return None
             attachments = _load_attachments(session, row.workspace_id, row.id)
-            return _record(row, attachments)
+            return run_record(row, attachments)
 
     def claim(self, run_id: RunId) -> bool:
         statement = (
@@ -394,27 +423,13 @@ class SqlChatStore:
         statement = (
             update(Message)
             .where(Message.id == run_id, Message.status == MessageStatus.RUNNING)
-            .values(
-                status=status,
-                answer=answer,
-                error_code=result.error_code,
-                model_provider=result.provider,
-                model_name=result.model,
-                prompt_version=result.prompt_version,
-                input_tokens=result.usage.input_tokens,
-                output_tokens=result.usage.output_tokens,
-                cache_read_tokens=result.usage.cache_read_tokens,
-                cache_write_tokens=result.usage.cache_write_tokens,
-                latency_ms=result.latency_ms,
-                sources=[_source_json(source) for source in result.sources],
-                tool_calls=[_tool_call_json(call) for call in result.tool_calls],
-                tool_notices=[{"code": n.code, "subject": n.subject} for n in result.tool_notices],
-                finished_at=utcnow(),
-                updated_at=utcnow(),
-            )
+            .values(status=status, answer=answer, finished_at=utcnow(), **outcome_values(result))
         )
         with self._sessions.begin() as session:
-            session.execute(statement)
+            # The state row is locked before the message, as everywhere else (see `SqlApprovalStore`).
+            state = session.scalar(select(RunState).where(RunState.run_id == run_id).with_for_update())
+            if cast(CursorResult[Any], session.execute(statement)).rowcount == 1 and state is not None:
+                session.delete(state)
 
 
 class SqlChatConfigSource:

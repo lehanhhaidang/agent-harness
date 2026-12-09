@@ -7,10 +7,12 @@ from datetime import datetime
 from typing import Any, NewType, Protocol
 from uuid import UUID
 
+from enums.approvals import ApprovalDecision
 from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
+from enums.tool_policy import ToolApprover
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
-from services.chat.events import RunEvent, Usage
+from services.chat.events import InputRequest, RunEvent, Usage
 from services.files.contracts import FileId
 from services.retrieval.contracts import AppRetrievalResult, Requester
 
@@ -50,6 +52,12 @@ class RunRecord:
     """Tools the model called for this answer, in call order."""
     attachment_file_ids: tuple[FileId, ...] = ()
     """Uploaded files attached to the message, ordered by position (models read them in a later phase)."""
+    parent_run_id: RunId | None = None
+    """The run that called this app as a tool; None for a run an end user started."""
+    usage: Usage = Usage()
+    """What the run used so far: zero until it pauses or ends."""
+    latency_ms: int = 0
+    """Time spent working so far, without the time spent waiting for approval."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +150,15 @@ class ToolOutcome:
 
 
 @dataclass(frozen=True, slots=True)
+class ApprovalTerms:
+    """Who decides about a call that needs approval, and what happens when nobody does."""
+
+    approver: ToolApprover
+    timeout_seconds: int
+    on_timeout: ApprovalDecision = ApprovalDecision.REJECT
+
+
+@dataclass(frozen=True, slots=True)
 class RunTool:
     """A tool offered to the model for one run, defined by our registry, not by the agent library.
 
@@ -158,6 +175,8 @@ class RunTool:
     """Overrides the per-call timeout; the run timeout still applies."""
     needs_approval: Callable[[Mapping[str, Any]], bool] | None = None
     """Whether a call with these arguments must be approved first; None for a tool that never asks."""
+    approval: ApprovalTerms | None = None
+    """Set when `needs_approval` is."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +185,40 @@ class ToolCall:
 
     call_id: str
     arguments: Mapping[str, Any]
+    idempotency_key: str | None = None
+    """The same when this call is made again after a crash; for tools whose service accepts one. None outside a run."""
+
+
+@dataclass(frozen=True, slots=True)
+class PendingCall:
+    """A call the agent loop stopped at because it needs approval."""
+
+    call_id: str
+    tool: str
+    arguments: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class DecidedCall:
+    """What became of a pending call."""
+
+    call_id: str
+    tool: str
+    arguments: Mapping[str, Any]
+    arguments_hash: str
+    """Of the arguments that were shown to the approver; a resumed call with others is refused."""
+    refusal: ToolOutcome | None = None
+    """Why the call must not be made, with the text for the model; None when it was approved."""
+
+
+@dataclass(frozen=True, slots=True)
+class AgentResume:
+    """Continues a paused agent loop instead of starting one."""
+
+    state: Mapping[str, Any]
+    """`ModelResult.state` of the pause, as the runner returned it."""
+    decisions: tuple[DecidedCall, ...]
+    """One per pending call of that pause."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +246,10 @@ class ModelRequest:
     tools: tuple[RunTool, ...] = ()
     max_tool_calls: int | None = None
     """The app's own limit; the runner never goes past the operator's."""
+    can_pause: bool = False
+    """Whether the run may wait for approval. When it may not, a call that needs approval is refused."""
+    resume: AgentResume | None = None
+    """When set, `history` and `question` are ignored: they are part of the paused state."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,8 +276,13 @@ class ModelResult:
     usage: Usage
     """Summed over every model request of the run."""
     completed: bool
-    """False when the run was stopped before the model finished."""
+    """False when the run was stopped before the model finished, or waits for approval."""
     tool_calls: tuple[ToolCallRecord, ...] = ()
+    """Calls of this part of the run only: a resumed run does not repeat the earlier ones."""
+    pending: tuple[PendingCall, ...] = ()
+    """Calls that need approval; when not empty, the run is paused."""
+    state: Mapping[str, Any] | None = None
+    """JSON the runner needs to continue a paused run; opaque to everyone else."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -244,7 +306,14 @@ class ToolCallEnded:
     """Knowledge chunks the call found, for the message's sources."""
 
 
-RunnerEvent = TextChunk | ToolCallBegan | ToolCallEnded
+@dataclass(frozen=True, slots=True)
+class ToolCallRefused:
+    """The model called a tool it was not offered, or sent arguments nobody can read. Never shown in the chat."""
+
+    record: ToolCallRecord
+
+
+RunnerEvent = TextChunk | ToolCallBegan | ToolCallEnded | ToolCallRefused
 """What the runner reports while a run goes on; the run service turns them into stream events."""
 
 
@@ -407,7 +476,7 @@ class RunStore(Protocol):
         ...
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: "RunOutcome") -> None:
-        """Write the terminal state. Only a RUNNING run can finish (conditional write)."""
+        """Write the terminal state and drop the run's paused state. Only a RUNNING run can finish."""
         ...
 
 
@@ -422,6 +491,79 @@ class RunOutcome:
     sources: tuple[MessageSource, ...] = ()
     tool_calls: tuple[ToolCallRecord, ...] = ()
     tool_notices: tuple[ToolNotice, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class NewPause:
+    """Everything stored when a run starts to wait."""
+
+    run: RunRecord
+    answer: str
+    """The text so far."""
+    outcome: RunOutcome
+    """The run so far: usage, sources, tool calls, and what it runs with."""
+    agent_state: Mapping[str, Any]
+    system_prompt: str
+    show_sources: bool
+    calls: tuple[tuple[PendingCall, ApprovalTerms], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PausedRun:
+    """A waiting run whose requests are all decided, claimed by this worker."""
+
+    run: RunRecord
+    """As stored at the pause, now `running`."""
+    agent_state: Mapping[str, Any]
+    system_prompt: str
+    provider: str
+    model: str
+    prompt_version: int
+    show_sources: bool
+    decisions: tuple[DecidedCall, ...]
+    attempts: int
+    """1 for the first worker that continues this pause; more when earlier ones died."""
+
+
+class RunPauses(Protocol):
+    """Waiting for approval, seen from a run (spec P3-07)."""
+
+    def pause(self, pause: NewPause) -> tuple[InputRequest, ...]:
+        """In one transaction: store the state and one request per call, and move RUNNING → WAITING.
+
+        Empty when the run is not running any more; nothing is stored then.
+        """
+        ...
+
+    def claim(self, run_id: RunId) -> PausedRun | None:
+        """Move WAITING → RUNNING when every request is decided; also takes over from a worker that died.
+
+        None when there is nothing to continue. The caller holds the run's `RunLock`.
+        """
+        ...
+
+    def cancel(self, run_id: RunId) -> bool:
+        """End a waiting run as stopped: cancel its requests, drop its state, publish `stopped`.
+
+        False when the run is not waiting.
+        """
+        ...
+
+    def cancel_conversation(self, conversation_id: ConversationId) -> None:
+        """`cancel` every waiting run of a conversation that is about to be deleted."""
+        ...
+
+
+class RunLock(Protocol):
+    def hold(self, run_id: RunId) -> AbstractContextManager[bool]:
+        """Whether this worker now holds the run. The lock expires on its own after its worker died."""
+        ...
+
+
+class RefusalLog(Protocol):
+    def call_refused(self, run: RunRecord, call: ToolCallRecord) -> None:
+        """Record in the audit log a call the agent loop refused on its own."""
+        ...
 
 
 class RunToolsets(Protocol):
@@ -500,4 +642,10 @@ class MessageGate(Protocol):
 class RunQueue(Protocol):
     def enqueue(self, run_id: RunId) -> None:
         """Queue the run for a worker. Duplicate deliveries are harmless: workers claim runs."""
+        ...
+
+
+class ResumeQueue(Protocol):
+    def enqueue_resume(self, run_id: RunId) -> None:
+        """Queue a waiting run whose requests are decided. Duplicate deliveries are harmless."""
         ...

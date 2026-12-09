@@ -79,8 +79,9 @@ def test_a_role_gets_a_tool_only_when_an_admin_allows_it(client: TestClient, mig
     condition = {"match": "any", "rules": [{"argument": "expression", "operator": "contains", "value": "*"}]}
     waits = {"modes": {guest: {"mode": "approval", "condition": condition}}}
     assert client.patch(f"{path}/calculate", json=waits, headers=csrf).json()["modes"][guest]["condition"] == condition
-    ask()
-    assert [c["error_code"] for c in last_calls(migrated_engine)] == ["approval_not_available"]
+    events_of_a_waiting_run = ask()
+    assert last_calls(migrated_engine) == []
+    assert events_of_a_waiting_run[-1] == "input_required"
 
     client.put(f"{path}/limits", json={"max_tool_calls": 0}, headers=csrf)
     ask()

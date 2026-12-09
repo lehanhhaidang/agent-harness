@@ -1,6 +1,7 @@
 """Knowledge search (spec P3-02, item 10) and email (item 12)."""
 
 import smtplib
+from dataclasses import replace
 from email.message import EmailMessage
 from uuid import uuid4
 
@@ -127,6 +128,18 @@ def test_send_email_sends_plain_text_from_the_admin_address() -> None:
     assert smtp.quit_called
     assert outcome.text.startswith("Sent to an@example.com. Message id: <")
     assert "smtp-password-123" not in outcome.text
+
+
+def test_the_same_call_always_gets_the_same_message_id() -> None:
+    smtp = FakeSmtp()
+    made = invocation("send_email", {"to": ["an@example.com"], "subject": "s", "body": "b"}, credentials=CREDENTIALS)
+
+    for key in ("run:c1", "run:c1", "run:c2"):
+        plugin(smtp).invoke(replace(made, call=replace(made.call, idempotency_key=key)))
+
+    first, again, other = (message["Message-ID"] for message in smtp.sent)
+    assert first == again != other
+    assert first.endswith("@example.com>")
 
 
 def test_recipients_outside_the_allowed_domains_or_over_the_limit_are_refused() -> None:

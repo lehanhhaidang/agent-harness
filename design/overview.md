@@ -9,9 +9,10 @@
 - **Services:**
   - `api`: FastAPI. Chat API, SSE relay, Admin API.
   - `worker`: Celery. Ingestion, chat runs, approvals, evaluation, scheduled jobs.
+  - `beat`: Celery beat, exactly one. Sends periodic work to the workers, such as expiring approval requests (P3-07).
   - `web`: Next.js. Admin UI and the chat widget.
   - `postgres` (with pgvector) and `redis` (broker, cache, rate limits, event streams).
-  - `api` and `worker` share one image.
+  - `api`, `worker`, and `beat` share one image.
 - **Backend in Python**, frontend in React and Next.js.
 - **Everything pluggable is a provider plugin:** models, embeddings, rerankers, vector stores, document parsers, moderation, native tools, tracing. Each capability can run built-in, through an external API, or through MCP where that fits. Stage 1 loads plugins in-process through Python entry points; a separate plugin runtime is optional later.
 - **Configuration:** environment variables hold only the master key and infrastructure connections. Everything else lives in the database (the source of truth), is edited in the Admin UI, and can be exported and imported as versioned YAML. Provider credentials are encrypted with the master key.

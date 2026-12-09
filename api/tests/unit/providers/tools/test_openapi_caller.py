@@ -12,7 +12,7 @@ from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from providers.tool.openapi_caller import OpenApiOperationCaller
 from services.chat.contracts import ToolCall
 from services.tools.contracts import ToolHints
-from services.tools.custom_contracts import ApiAuth, CallTarget, Operation
+from services.tools.custom_contracts import ApiAuth, CallTarget, Operation, model_parameters
 from tests.fakes.tools import MockOutbound
 
 GET_ORDER = Operation(
@@ -177,3 +177,19 @@ def test_an_internal_server_is_blocked() -> None:
     result = OpenApiOperationCaller(GuardedOutboundHttp(OutboundPolicy())).call(internal, call({"id": "A"}))
 
     assert result.error_code == ToolErrorCode.BLOCKED_ADDRESS
+
+
+def test_a_declared_idempotency_header_is_filled_by_us_and_hidden_from_the_model() -> None:
+    schema = {
+        "type": "object",
+        "properties": {"body": {"type": "object"}, "Idempotency-Key": {"type": "string"}},
+        "required": ["body", "Idempotency-Key"],
+    }
+    pay = replace(CREATE, parameters=schema, locations={"Idempotency-Key": ParameterLocation.HEADER})
+    outbound = ok()
+
+    OpenApiOperationCaller(outbound).call(target(pay), replace(call({"body": {}}), idempotency_key="run:c1"))
+
+    assert outbound.requests[0].headers["idempotency-key"] == "run:c1"
+    assert model_parameters(pay) == {**schema, "properties": {"body": {"type": "object"}}, "required": ["body"]}
+    assert model_parameters(CREATE) == CREATE.parameters

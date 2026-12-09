@@ -667,6 +667,176 @@
         "title": "AppToolsResponse",
         "type": "object"
       },
+      "ApprovalDecision": {
+        "enum": [
+          "approve",
+          "reject"
+        ],
+        "title": "ApprovalDecision",
+        "type": "string"
+      },
+      "ApprovalListResponse": {
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalResponse"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "pending": {
+            "description": "Requests that wait for an admin in the whole workspace.",
+            "title": "Pending",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "approvals",
+          "pending"
+        ],
+        "title": "ApprovalListResponse",
+        "type": "object"
+      },
+      "ApprovalResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "description": "Exactly what the tool receives when the call is approved.",
+            "title": "Arguments",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`account:<id>`, `end_user:<id>`, or `system:timeout`.",
+            "title": "Decided By"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recent": {
+            "description": "The conversation's last turns, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/TurnResponse"
+            },
+            "title": "Recent",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The verified `name` claim, when the host sends one.",
+            "title": "User Name"
+          },
+          "user_subject": {
+            "title": "User Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "app_id",
+          "app_name",
+          "tool",
+          "arguments",
+          "run_id",
+          "role",
+          "user_name",
+          "user_subject",
+          "created_at",
+          "expires_at",
+          "decided_by",
+          "decided_at",
+          "reason",
+          "recent"
+        ],
+        "title": "ApprovalResponse",
+        "type": "object"
+      },
+      "ApprovalStatus": {
+        "description": "`PENDING` → one of the others. Decided states never change.",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "cancelled"
+        ],
+        "title": "ApprovalStatus",
+        "type": "string"
+      },
       "ApproveMcpToolsRequest": {
         "properties": {
           "tools": {
@@ -705,6 +875,19 @@
       },
       "AttachToolRequest": {
         "properties": {
+          "approval_timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long a call waits for its approver. Null: the suggested time.",
+            "title": "Approval Timeout Seconds"
+          },
           "approver": {
             "$ref": "#/components/schemas/ToolApprover",
             "default": "admin"
@@ -751,6 +934,11 @@
             "title": "Modes",
             "type": "object"
           },
+          "on_approval_timeout": {
+            "$ref": "#/components/schemas/ApprovalDecision",
+            "default": "reject",
+            "description": "What happens to a call nobody decides about in time."
+          },
           "settings": {
             "additionalProperties": {
               "type": "string"
@@ -787,6 +975,17 @@
       },
       "AttachedToolResponse": {
         "properties": {
+          "approval_timeout_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Timeout Seconds"
+          },
           "approver": {
             "$ref": "#/components/schemas/ToolApprover"
           },
@@ -843,6 +1042,9 @@
             },
             "title": "Modes",
             "type": "object"
+          },
+          "on_approval_timeout": {
+            "$ref": "#/components/schemas/ApprovalDecision"
           },
           "parameters": {
             "anyOf": [
@@ -922,11 +1124,165 @@
           "display_label",
           "timeout_seconds",
           "calls_per_minute",
+          "approval_timeout_seconds",
+          "on_approval_timeout",
           "unavailable",
           "changed",
           "warnings"
         ],
         "title": "AttachedToolResponse",
+        "type": "object"
+      },
+      "AuditAction": {
+        "enum": [
+          "tool_call.allowed",
+          "tool_call.refused",
+          "tool_call.succeeded",
+          "tool_call.failed",
+          "tool_call.outcome_unknown",
+          "approval.requested",
+          "approval.approved",
+          "approval.rejected",
+          "approval.expired",
+          "approval.cancelled",
+          "config.tool_attached",
+          "config.tool_detached",
+          "config.tool_policy_changed",
+          "config.mcp_tools_approved"
+        ],
+        "title": "AuditAction",
+        "type": "string"
+      },
+      "AuditActor": {
+        "description": "Who did it. `MODEL` calls tools for a run; `SYSTEM` applies a timeout.",
+        "enum": [
+          "account",
+          "end_user",
+          "model",
+          "system"
+        ],
+        "title": "AuditActor",
+        "type": "string"
+      },
+      "AuditEventResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AuditAction"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActor"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "app_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "arguments": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arguments"
+          },
+          "arguments_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arguments Hash"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "actor",
+          "actor_id",
+          "action",
+          "app_id",
+          "run_id",
+          "tool",
+          "arguments",
+          "arguments_hash",
+          "error_code",
+          "details"
+        ],
+        "title": "AuditEventResponse",
         "type": "object"
       },
       "AuthRequest": {
@@ -1227,6 +1583,14 @@
             "title": "Conversation Id",
             "type": "string"
           },
+          "input_required": {
+            "description": "Set when `status` is `waiting`: the tool calls that need approval. The run continues afterwards.",
+            "items": {
+              "$ref": "#/components/schemas/InputRequest"
+            },
+            "title": "Input Required",
+            "type": "array"
+          },
           "latency_ms": {
             "anyOf": [
               {
@@ -1503,6 +1867,36 @@
           "rules"
         ],
         "title": "ConditionModel",
+        "type": "object"
+      },
+      "ConfirmationRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/ApprovalDecision"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ConfirmationRequest",
+        "type": "object"
+      },
+      "ConfirmationResponse": {
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          }
+        },
+        "required": [
+          "request_id",
+          "status"
+        ],
+        "title": "ConfirmationResponse",
         "type": "object"
       },
       "ConnectionCheckRequest": {
@@ -1877,6 +2271,49 @@
           "cache_write_tokens"
         ],
         "title": "DailyUsageResponse",
+        "type": "object"
+      },
+      "DecisionRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/ApprovalDecision"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Told to the model when rejecting.",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionRequest",
+        "type": "object"
+      },
+      "DecisionResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "DecisionResponse",
         "type": "object"
       },
       "DeploymentKind": {
@@ -3111,6 +3548,89 @@
         "title": "ImportPreviewResponse",
         "type": "object"
       },
+      "InputRequest": {
+        "description": "One tool call that waits for a person.",
+        "properties": {
+          "approver": {
+            "$ref": "#/components/schemas/ToolApprover"
+          },
+          "arguments": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arguments"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "tool",
+          "approver",
+          "expires_at"
+        ],
+        "title": "InputRequest",
+        "type": "object"
+      },
+      "InputRequired": {
+        "description": "The run waits. The stream ends here for now, but the run does not: after the decisions its events continue.",
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/InputRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "input_required",
+            "default": "input_required",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "requests"
+        ],
+        "title": "InputRequired",
+        "type": "object"
+      },
       "KeySource": {
         "enum": [
           "signing_key",
@@ -3643,10 +4163,11 @@
         "type": "object"
       },
       "MessageStatus": {
-        "description": "Lifecycle of one question and its answer (one chat run).\n\n`PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.",
+        "description": "Lifecycle of one question and its answer (one chat run).\n\n`PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.\nA run that needs approval goes `RUNNING` → `WAITING` and back to `RUNNING`, the only step backwards (spec\nP3-07); a waiting run can also be `STOPPED`.",
         "enum": [
           "pending",
           "running",
+          "waiting",
           "succeeded",
           "failed",
           "stopped"
@@ -3957,6 +4478,11 @@
       },
       "PolicyLimitsResponse": {
         "properties": {
+          "admin_approval_timeout_seconds": {
+            "description": "Suggested when an admin approves.",
+            "title": "Admin Approval Timeout Seconds",
+            "type": "integer"
+          },
           "app_tool_timeout_seconds": {
             "title": "App Tool Timeout Seconds",
             "type": "integer"
@@ -3964,6 +4490,15 @@
           "calls_per_minute": {
             "description": "0: no ceiling.",
             "title": "Calls Per Minute",
+            "type": "integer"
+          },
+          "end_user_approval_timeout_seconds": {
+            "description": "Suggested when the end user confirms.",
+            "title": "End User Approval Timeout Seconds",
+            "type": "integer"
+          },
+          "max_approval_timeout_seconds": {
+            "title": "Max Approval Timeout Seconds",
             "type": "integer"
           },
           "max_tool_calls": {
@@ -3989,7 +4524,10 @@
           "tool_timeout_seconds",
           "app_tool_timeout_seconds",
           "max_tool_calls",
-          "calls_per_minute"
+          "calls_per_minute",
+          "admin_approval_timeout_seconds",
+          "end_user_approval_timeout_seconds",
+          "max_approval_timeout_seconds"
         ],
         "title": "PolicyLimitsResponse",
         "type": "object"
@@ -5091,6 +5629,14 @@
             "description": "Set when the run failed; same codes as `error` events.",
             "title": "Error Code"
           },
+          "input_required": {
+            "description": "What a `waiting` run waits for, as in the `input_required` event.",
+            "items": {
+              "$ref": "#/components/schemas/InputRequest"
+            },
+            "title": "Input Required",
+            "type": "array"
+          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
@@ -5775,6 +6321,7 @@
         "discriminator": {
           "mapping": {
             "error": "#/components/schemas/RunError",
+            "input_required": "#/components/schemas/InputRequired",
             "message_end": "#/components/schemas/MessageEnd",
             "retrieval": "#/components/schemas/Retrieval",
             "run_started": "#/components/schemas/RunStarted",
@@ -5800,6 +6347,9 @@
           },
           {
             "$ref": "#/components/schemas/ToolCallFinished"
+          },
+          {
+            "$ref": "#/components/schemas/InputRequired"
           },
           {
             "$ref": "#/components/schemas/MessageEnd"
@@ -6308,6 +6858,19 @@
       "ToolPolicyFields": {
         "description": "Only the sent fields change.",
         "properties": {
+          "approval_timeout_seconds": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long a call waits for its approver. Null: the suggested time.",
+            "title": "Approval Timeout Seconds"
+          },
           "approver": {
             "$ref": "#/components/schemas/ToolApprover",
             "default": "admin"
@@ -6353,6 +6916,11 @@
             },
             "title": "Modes",
             "type": "object"
+          },
+          "on_approval_timeout": {
+            "$ref": "#/components/schemas/ApprovalDecision",
+            "default": "reject",
+            "description": "What happens to a call nobody decides about in time."
           },
           "settings": {
             "additionalProperties": {
@@ -6433,6 +7001,24 @@
         ],
         "title": "ToolSource",
         "type": "string"
+      },
+      "TurnResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "answer"
+        ],
+        "title": "TurnResponse",
+        "type": "object"
       },
       "Unavailable": {
         "enum": [
@@ -6948,6 +7534,120 @@
         "summary": "Update App Tool",
         "tags": [
           "tools"
+        ]
+      }
+    },
+    "/console/api/approvals": {
+      "get": {
+        "description": "Requests that admins decide. Those the end user confirms are not listed here.",
+        "operationId": "list_approvals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "pending",
+              "enum": [
+                "pending",
+                "decided"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Approvals",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/console/api/approvals/{request_id}/decision": {
+      "post": {
+        "description": "The run continues once all its requests are decided. `409 already_decided` carries the outcome that won.",
+        "operationId": "decide_approval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Approval",
+        "tags": [
+          "approvals"
         ]
       }
     },
@@ -8291,6 +8991,207 @@
         "summary": "Get App Usage",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/audit-events": {
+      "get": {
+        "description": "Newest first. Events cannot be changed or deleted.",
+        "operationId": "list_audit_events",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "App Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tool",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tool"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditActor"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditAction"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "description": "The last id of the previous page.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last id of the previous page.",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEventResponse"
+                  },
+                  "title": "Response List Audit Events",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit Events",
+        "tags": [
+          "approvals"
         ]
       }
     },
@@ -12340,7 +13241,7 @@
     },
     "/v1/runs/{run_id}": {
       "get": {
-        "description": "The run's stored state: the final answer once it has finished.",
+        "description": "The run's stored state: the final answer once it has finished, or what it waits for.",
         "operationId": "v1_get_run",
         "parameters": [
           {
@@ -12416,6 +13317,109 @@
           }
         ],
         "summary": "V1 Get Run",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/runs/{run_id}/approvals/{request_id}": {
+      "post": {
+        "description": "Confirm or cancel a tool call for the end user the run belongs to.",
+        "operationId": "v1_confirm_tool_call",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Beso-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Beso-User-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Confirm Tool Call",
         "tags": [
           "v1"
         ]
@@ -12917,6 +13921,75 @@
         ]
       }
     },
+    "/widget/api/runs/{run_id}/approvals/{request_id}": {
+      "post": {
+        "description": "Confirm or cancel a tool call of the caller's own run. Afterwards, follow the run's events again.",
+        "operationId": "confirm_tool_call",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Tool Call",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/widget/api/runs/{run_id}/events": {
       "get": {
         "description": "Reconnect to a run's events after `Last-Event-ID` (or from the start).",
@@ -12986,7 +14059,7 @@
     },
     "/widget/api/runs/{run_id}/stop": {
       "post": {
-        "description": "Ask the worker to stop; the stream then ends with a `stopped` event.",
+        "description": "Ask the worker to stop; the stream then ends with a `stopped` event. A waiting run stops at once.",
         "operationId": "stop_run",
         "parameters": [
           {

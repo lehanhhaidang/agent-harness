@@ -15,8 +15,12 @@ from pydantic import BaseModel, Field
 
 from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream
 from controllers.widget.session import WidgetCallerDep
+from enums.approvals import ApprovalDecision, ApprovalStatus
 from enums.chat import MessageStatus, ToolCallStatus
+from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
+from libs.caller import ChatCaller
+from services.approvals.contracts import ApprovalId
 from services.chat.contracts import (
     ConversationHistory,
     ConversationId,
@@ -24,7 +28,7 @@ from services.chat.contracts import (
     RunId,
     ToolCallRecord,
 )
-from services.chat.events import RetrievedSource
+from services.chat.events import InputRequest, RetrievedSource
 from services.chat.service import shown_source
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
@@ -58,6 +62,41 @@ class RunStateResponse(BaseModel):
         default_factory=list, description="As in the `retrieval` event; empty when the app hides sources."
     )
     tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list, description="In call order.")
+    input_required: list[InputRequest] = Field(
+        default_factory=list, description="What a `waiting` run waits for, as in the `input_required` event."
+    )
+
+
+def run_state(services: ApplicationServices, caller: ChatCaller, run_id: RunId) -> RunStateResponse:
+    run = services.chat.run(caller, run_id)
+    waiting = run.status is MessageStatus.WAITING
+    return RunStateResponse(
+        run_id=run.run_id,
+        conversation_id=run.conversation_id,
+        status=run.status,
+        answer=run.answer,
+        error_code=run.error_code,
+        sources=[shown_source(source) for source in run.sources],
+        tool_calls=tool_call_summaries(run.tool_calls),
+        input_required=list(services.approvals.open_requests(run)) if waiting else [],
+    )
+
+
+class ConfirmationRequest(BaseModel):
+    decision: ApprovalDecision
+
+
+class ConfirmationResponse(BaseModel):
+    request_id: UUID
+    status: ApprovalStatus
+
+
+def confirm(
+    services: ApplicationServices, caller: ChatCaller, run_id: UUID, request_id: UUID, body: ConfirmationRequest
+) -> ConfirmationResponse:
+    run = services.chat.run(caller, RunId(run_id))
+    decided = services.approvals.confirm(caller, run, ApprovalId(request_id), body.decision)
+    return ConfirmationResponse(request_id=decided.id, status=decided.status)
 
 
 class ConversationSummaryResponse(BaseModel):
@@ -115,21 +154,20 @@ async def resume_events(
 @router.get("/runs/{run_id}", response_model=RunStateResponse)
 def get_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> RunStateResponse:
     """The run's stored state: the final answer once it has finished, also after its stream expired."""
-    run = services.chat.run(caller, RunId(run_id))
-    return RunStateResponse(
-        run_id=run.run_id,
-        conversation_id=run.conversation_id,
-        status=run.status,
-        answer=run.answer,
-        error_code=run.error_code,
-        sources=[shown_source(source) for source in run.sources],
-        tool_calls=tool_call_summaries(run.tool_calls),
-    )
+    return run_state(services, caller, RunId(run_id))
+
+
+@router.post("/runs/{run_id}/approvals/{request_id}", response_model=ConfirmationResponse)
+def confirm_tool_call(
+    run_id: UUID, request_id: UUID, body: ConfirmationRequest, caller: WidgetCallerDep, services: ServicesDep
+) -> ConfirmationResponse:
+    """Confirm or cancel a tool call of the caller's own run. Afterwards, follow the run's events again."""
+    return confirm(services, caller, run_id, request_id, body)
 
 
 @router.post("/runs/{run_id}/stop", status_code=status.HTTP_202_ACCEPTED)
 def stop_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> None:
-    """Ask the worker to stop; the stream then ends with a `stopped` event."""
+    """Ask the worker to stop; the stream then ends with a `stopped` event. A waiting run stops at once."""
     services.chat.stop(caller, RunId(run_id))
 
 

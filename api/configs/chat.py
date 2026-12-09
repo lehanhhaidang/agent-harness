@@ -40,6 +40,18 @@ class ChatSettings(BaseSettings):
         ge=0,
         description="Most calls of one tool per end user and minute an admin may allow (0: no ceiling).",
     )
+    APPROVAL_ADMIN_TIMEOUT_SECONDS: int = Field(
+        default=24 * 3600, gt=0, description="Suggested time for an admin to decide about a tool call (P3-07)."
+    )
+    APPROVAL_END_USER_TIMEOUT_SECONDS: int = Field(
+        default=30 * 60, gt=0, description="Suggested time for the end user to confirm a tool call (P3-07)."
+    )
+    APPROVAL_MAX_TIMEOUT_SECONDS: int = Field(
+        default=7 * 24 * 3600, gt=0, description="Longest time to decide an admin may set for a tool (P3-07)."
+    )
+    APPROVAL_MAX_PENDING_PER_RUN: int = Field(
+        default=10, gt=0, description="Calls of one run that may wait for approval at once; more are refused (P3-07)."
+    )
     TOOL_DOWNLOAD_MAX_BYTES: int = Field(
         default=2 * 1024 * 1024,
         gt=0,

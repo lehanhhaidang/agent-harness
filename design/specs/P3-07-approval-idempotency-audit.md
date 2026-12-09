@@ -132,6 +132,23 @@ Sources:
     - *Result:* Owners and admins read it. There is no API to change or delete rows, and the repository has no update or delete method for them.
     - Retention follows workspace deletion only in this step. A retention setting comes later.
 
+### Implementation notes
+
+- **What a resume uses.** The run continues with the prompt, provider, and model it began with, stored in `run_states`. The credentials and the tools' policy are read again. A changed prompt applies to the next question.
+- **An approved call is bound to its arguments.** The resumed call must have the hash the approver saw; otherwise it is refused with `tool_not_allowed`. An approval counts for that one call, not for later calls that reuse its id.
+- **Approved, but the tool cannot run** (a deleted credential, an unreachable MCP server): refused with `tool_unavailable` instead of `tool_not_allowed`, since no policy forbids it.
+- **A worker that dies while resuming.** The resume holds a lock in Redis that outlives the longest run by a margin. The redelivered task tries again every 30 s until the lock expires, then continues from the stored pause. After three attempts the run fails. What was already streamed may be sent again; the stored answer holds it once.
+- **At most once has one limit.** The key is the model's call id. If the worker dies after the model made a *new* call that needs no approval, the model is asked again and may make that call under another id. Calls that need approval wait again instead.
+- **A lost queue message.** The minute job also queues again runs that were queued over 10 minutes ago and neither ended nor paused again.
+- **A decision after `expires_at`** is too late even when the minute job has not run yet: the timeout outcome applies and the caller gets `409 already_decided` with `expired: true`.
+- **Who may decide.** An admin cannot decide a request meant for the end user, and the inbox does not list it: `403 not_approver`. Another user's run answers `404 run_not_found`, like every other endpoint, so nobody learns that it exists.
+- **Deleting a conversation** removes its requests. The `approval.cancelled` events stay in the audit log, which refers to apps and runs by id only.
+- **Audit actions for configuration:** `config.tool_attached`, `config.tool_detached`, `config.tool_policy_changed` (names of the changed fields and the modes, never setting values), and `config.mcp_tools_approved`. Deleting an import or an MCP server also detaches its tools; that is not recorded yet.
+- **The result status** is the action itself (`tool_call.succeeded`, `tool_call.failed`), so there is no separate column.
+- **`tool_executions`** keeps each result so it can be reused, so a result is stored there and on the message until the conversation is deleted.
+- **Operator settings:** `APPROVAL_ADMIN_TIMEOUT_SECONDS` (24 h), `APPROVAL_END_USER_TIMEOUT_SECONDS` (30 min), `APPROVAL_MAX_TIMEOUT_SECONDS` (7 days), and `APPROVAL_MAX_PENDING_PER_RUN` (10; more calls are refused with `too_many_approvals`).
+- **The widget until step 8:** a paused answer keeps its text and frees the composer. It does not show yet that it waits, and the rest of the answer appears after reopening the conversation.
+
 ## 3. Access and limits
 
 - Admin approvals: owners and admins of the workspace. End user approvals: only the verified end user who owns the run. Anonymous visitors cannot be end user approvers (P3-06).

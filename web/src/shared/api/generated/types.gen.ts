@@ -416,6 +416,111 @@ export type AppToolsResponse = {
 };
 
 /**
+ * ApprovalDecision
+ */
+export type ApprovalDecision = 'approve' | 'reject';
+
+/**
+ * ApprovalListResponse
+ */
+export type ApprovalListResponse = {
+    /**
+     * Approvals
+     */
+    approvals: Array<ApprovalResponse>;
+    /**
+     * Pending
+     *
+     * Requests that wait for an admin in the whole workspace.
+     */
+    pending: number;
+};
+
+/**
+ * ApprovalResponse
+ */
+export type ApprovalResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Arguments
+     *
+     * Exactly what the tool receives when the call is approved.
+     */
+    arguments: {
+        [key: string]: unknown;
+    };
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Decided At
+     */
+    decided_at: string | null;
+    /**
+     * Decided By
+     *
+     * `account:<id>`, `end_user:<id>`, or `system:timeout`.
+     */
+    decided_by: string | null;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Reason
+     */
+    reason: string | null;
+    /**
+     * Recent
+     *
+     * The conversation's last turns, oldest first.
+     */
+    recent: Array<TurnResponse>;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    status: ApprovalStatus;
+    /**
+     * Tool
+     */
+    tool: string;
+    /**
+     * User Name
+     *
+     * The verified `name` claim, when the host sends one.
+     */
+    user_name: string | null;
+    /**
+     * User Subject
+     */
+    user_subject: string;
+};
+
+/**
+ * ApprovalStatus
+ *
+ * `PENDING` → one of the others. Decided states never change.
+ */
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+/**
  * ApproveMcpToolsRequest
  */
 export type ApproveMcpToolsRequest = {
@@ -447,6 +552,12 @@ export type ApprovedToolRequest = {
  * AttachToolRequest
  */
 export type AttachToolRequest = {
+    /**
+     * Approval Timeout Seconds
+     *
+     * How long a call waits for its approver. Null: the suggested time.
+     */
+    approval_timeout_seconds?: number | null;
     approver?: ToolApprover;
     /**
      * Calls Per Minute
@@ -473,6 +584,10 @@ export type AttachToolRequest = {
         [key: string]: RoleModeModel;
     };
     /**
+     * What happens to a call nobody decides about in time.
+     */
+    on_approval_timeout?: ApprovalDecision;
+    /**
      * Settings
      *
      * Send a masked value back to keep it.
@@ -496,6 +611,10 @@ export type AttachToolRequest = {
  * AttachedToolResponse
  */
 export type AttachedToolResponse = {
+    /**
+     * Approval Timeout Seconds
+     */
+    approval_timeout_seconds: number | null;
     approver: ToolApprover;
     /**
      * Calls Per Minute
@@ -529,6 +648,7 @@ export type AttachedToolResponse = {
     modes: {
         [key: string]: RoleModeModel;
     };
+    on_approval_timeout: ApprovalDecision;
     /**
      * Parameters
      */
@@ -564,6 +684,70 @@ export type AttachedToolResponse = {
      * Warnings
      */
     warnings: Array<'nested_approval_refused'>;
+};
+
+/**
+ * AuditAction
+ */
+export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
+
+/**
+ * AuditActor
+ *
+ * Who did it. `MODEL` calls tools for a run; `SYSTEM` applies a timeout.
+ */
+export type AuditActor = 'account' | 'end_user' | 'model' | 'system';
+
+/**
+ * AuditEventResponse
+ */
+export type AuditEventResponse = {
+    action: AuditAction;
+    actor: AuditActor;
+    /**
+     * Actor Id
+     */
+    actor_id: string | null;
+    /**
+     * App Id
+     */
+    app_id: string | null;
+    /**
+     * Arguments
+     */
+    arguments: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Arguments Hash
+     */
+    arguments_hash: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Details
+     */
+    details: {
+        [key: string]: unknown;
+    };
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Run Id
+     */
+    run_id: string | null;
+    /**
+     * Tool
+     */
+    tool: string | null;
 };
 
 /**
@@ -751,6 +935,12 @@ export type ChatMessageResponse = {
      */
     conversation_id: string;
     /**
+     * Input Required
+     *
+     * Set when `status` is `waiting`: the tool calls that need approval. The run continues afterwards.
+     */
+    input_required?: Array<InputRequest>;
+    /**
      * Latency Ms
      */
     latency_ms?: number | null;
@@ -905,6 +1095,24 @@ export type ConditionModel = {
      * Rules
      */
     rules: Array<RuleModel>;
+};
+
+/**
+ * ConfirmationRequest
+ */
+export type ConfirmationRequest = {
+    decision: ApprovalDecision;
+};
+
+/**
+ * ConfirmationResponse
+ */
+export type ConfirmationResponse = {
+    /**
+     * Request Id
+     */
+    request_id: string;
+    status: ApprovalStatus;
 };
 
 /**
@@ -1140,6 +1348,30 @@ export type DailyUsageResponse = {
      * Output Tokens
      */
     output_tokens: number;
+};
+
+/**
+ * DecisionRequest
+ */
+export type DecisionRequest = {
+    decision: ApprovalDecision;
+    /**
+     * Reason
+     *
+     * Told to the model when rejecting.
+     */
+    reason?: string | null;
+};
+
+/**
+ * DecisionResponse
+ */
+export type DecisionResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    status: ApprovalStatus;
 };
 
 /**
@@ -1819,6 +2051,61 @@ export type ImportPreviewResponse = {
 };
 
 /**
+ * InputRequest
+ *
+ * One tool call that waits for a person.
+ */
+export type InputRequest = {
+    approver: ToolApprover;
+    /**
+     * Arguments
+     */
+    arguments?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Request Id
+     */
+    request_id: string;
+    /**
+     * Tool
+     */
+    tool: string;
+};
+
+/**
+ * InputRequired
+ *
+ * The run waits. The stream ends here for now, but the run does not: after the decisions its events continue.
+ */
+export type InputRequired = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Requests
+     */
+    requests: Array<InputRequest>;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Type
+     */
+    type?: 'input_required';
+};
+
+/**
  * KeySource
  */
 export type KeySource = 'signing_key' | 'jwks_url';
@@ -2144,8 +2431,10 @@ export type MessageEnd = {
  * Lifecycle of one question and its answer (one chat run).
  *
  * `PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.
+ * A run that needs approval goes `RUNNING` → `WAITING` and back to `RUNNING`, the only step backwards (spec
+ * P3-07); a waiting run can also be `STOPPED`.
  */
-export type MessageStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'stopped';
+export type MessageStatus = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
 
 /**
  * ModelChoiceBody
@@ -2343,6 +2632,12 @@ export type PendingFileResponse = {
  */
 export type PolicyLimitsResponse = {
     /**
+     * Admin Approval Timeout Seconds
+     *
+     * Suggested when an admin approves.
+     */
+    admin_approval_timeout_seconds: number;
+    /**
      * App Tool Timeout Seconds
      */
     app_tool_timeout_seconds: number;
@@ -2352,6 +2647,16 @@ export type PolicyLimitsResponse = {
      * 0: no ceiling.
      */
     calls_per_minute: number;
+    /**
+     * End User Approval Timeout Seconds
+     *
+     * Suggested when the end user confirms.
+     */
+    end_user_approval_timeout_seconds: number;
+    /**
+     * Max Approval Timeout Seconds
+     */
+    max_approval_timeout_seconds: number;
     /**
      * Max Tool Calls
      */
@@ -3027,6 +3332,12 @@ export type RunStateResponse = {
      */
     error_code: string | null;
     /**
+     * Input Required
+     *
+     * What a `waiting` run waits for, as in the `input_required` event.
+     */
+    input_required?: Array<InputRequest>;
+    /**
      * Run Id
      */
     run_id: string;
@@ -3474,6 +3785,8 @@ export type StreamedEvent = ({
 } & ToolCallStarted) | ({
     type: 'tool_call_finished';
 } & ToolCallFinished) | ({
+    type: 'input_required';
+} & InputRequired) | ({
     type: 'message_end';
 } & MessageEnd) | ({
     type: 'error';
@@ -3804,6 +4117,12 @@ export type ToolPluginResponse = {
  * Only the sent fields change.
  */
 export type ToolPolicyFields = {
+    /**
+     * Approval Timeout Seconds
+     *
+     * How long a call waits for its approver. Null: the suggested time.
+     */
+    approval_timeout_seconds?: number | null;
     approver?: ToolApprover;
     /**
      * Calls Per Minute
@@ -3829,6 +4148,10 @@ export type ToolPolicyFields = {
     modes?: {
         [key: string]: RoleModeModel;
     };
+    /**
+     * What happens to a call nobody decides about in time.
+     */
+    on_approval_timeout?: ApprovalDecision;
     /**
      * Settings
      *
@@ -3884,6 +4207,20 @@ export type ToolResponse = {
  * Where a tool comes from.
  */
 export type ToolSource = 'native' | 'openapi' | 'http' | 'app' | 'mcp';
+
+/**
+ * TurnResponse
+ */
+export type TurnResponse = {
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Query
+     */
+    query: string;
+};
 
 export type Unavailable = 'missing_credentials' | 'not_approved' | 'removed';
 
@@ -4187,6 +4524,70 @@ export type UpdateAppToolResponses = {
 };
 
 export type UpdateAppToolResponse = UpdateAppToolResponses[keyof UpdateAppToolResponses];
+
+export type ListApprovalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: 'pending' | 'decided';
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/console/api/approvals';
+};
+
+export type ListApprovalsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListApprovalsError = ListApprovalsErrors[keyof ListApprovalsErrors];
+
+export type ListApprovalsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalListResponse;
+};
+
+export type ListApprovalsResponse = ListApprovalsResponses[keyof ListApprovalsResponses];
+
+export type DecideApprovalData = {
+    body: DecisionRequest;
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/console/api/approvals/{request_id}/decision';
+};
+
+export type DecideApprovalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DecideApprovalError = DecideApprovalErrors[keyof DecideApprovalErrors];
+
+export type DecideApprovalResponses = {
+    /**
+     * Successful Response
+     */
+    200: DecisionResponse;
+};
+
+export type DecideApprovalResponse = DecideApprovalResponses[keyof DecideApprovalResponses];
 
 export type ListAppsData = {
     body?: never;
@@ -5031,6 +5432,76 @@ export type GetAppUsageResponses = {
 };
 
 export type GetAppUsageResponse = GetAppUsageResponses[keyof GetAppUsageResponses];
+
+export type ListAuditEventsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * App Id
+         */
+        app_id?: string | null;
+        /**
+         * Run Id
+         */
+        run_id?: string | null;
+        /**
+         * Tool
+         */
+        tool?: string | null;
+        /**
+         * Actor
+         */
+        actor?: AuditActor | null;
+        /**
+         * Actor Id
+         */
+        actor_id?: string | null;
+        /**
+         * Action
+         */
+        action?: AuditAction | null;
+        /**
+         * Since
+         */
+        since?: string | null;
+        /**
+         * Until
+         */
+        until?: string | null;
+        /**
+         * Before
+         *
+         * The last id of the previous page.
+         */
+        before?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/console/api/audit-events';
+};
+
+export type ListAuditEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAuditEventsError = ListAuditEventsErrors[keyof ListAuditEventsErrors];
+
+export type ListAuditEventsResponses = {
+    /**
+     * Response List Audit Events
+     *
+     * Successful Response
+     */
+    200: Array<AuditEventResponse>;
+};
+
+export type ListAuditEventsResponse = ListAuditEventsResponses[keyof ListAuditEventsResponses];
 
 export type GetCodeSandboxData = {
     body?: never;
@@ -7635,6 +8106,51 @@ export type V1GetRunResponses = {
 
 export type V1GetRunResponse = V1GetRunResponses[keyof V1GetRunResponses];
 
+export type V1ConfirmToolCallData = {
+    body: ConfirmationRequest;
+    headers?: {
+        /**
+         * X-Beso-User-Token
+         */
+        'X-Beso-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/runs/{run_id}/approvals/{request_id}';
+};
+
+export type V1ConfirmToolCallErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1ConfirmToolCallError = V1ConfirmToolCallErrors[keyof V1ConfirmToolCallErrors];
+
+export type V1ConfirmToolCallResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfirmationResponse;
+};
+
+export type V1ConfirmToolCallResponse = V1ConfirmToolCallResponses[keyof V1ConfirmToolCallResponses];
+
 export type V1ResumeEventsData = {
     body?: never;
     headers?: {
@@ -7911,6 +8427,40 @@ export type GetRunResponses = {
 };
 
 export type GetRunResponse = GetRunResponses[keyof GetRunResponses];
+
+export type ConfirmToolCallData = {
+    body: ConfirmationRequest;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/widget/api/runs/{run_id}/approvals/{request_id}';
+};
+
+export type ConfirmToolCallErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmToolCallError = ConfirmToolCallErrors[keyof ConfirmToolCallErrors];
+
+export type ConfirmToolCallResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfirmationResponse;
+};
+
+export type ConfirmToolCallResponse = ConfirmToolCallResponses[keyof ConfirmToolCallResponses];
 
 export type ResumeEventsData = {
     body?: never;

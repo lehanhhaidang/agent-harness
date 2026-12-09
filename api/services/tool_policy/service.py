@@ -2,13 +2,16 @@
 
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from uuid import UUID
 
 from domain.tools.policy import RoleMode, condition_problems
+from enums.audit import AuditAction, AuditActor
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import ToolSource
 from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
+from services.audit.contracts import AuditLog, NewAuditEvent
+from services.chat.contracts import ApprovalTerms
 from services.providers.contracts import CredentialCipher, InvalidCredentialsInputError
 from services.providers.credentials import mask_values, merge_and_validate
 from services.readiness.contracts import ToolState
@@ -25,6 +28,7 @@ from services.tool_policy.contracts import (
     InvalidConditionError,
     InvalidToolPolicyError,
     PolicyLimits,
+    ToolNotAttachedError,
     ToolNotAvailableError,
     ToolPolicyStore,
     UnavailableReason,
@@ -35,6 +39,8 @@ from services.tools.service import ToolService
 
 NESTED_APPROVAL = "nested_approval_refused"
 """The attached app has tools that need approval for the role it runs as; those calls will be refused."""
+MIN_APPROVAL_TIMEOUT = 60
+"""Expiry is checked once a minute, so less would mean nothing."""
 CHANGEABLE = frozenset({ToolSource.OPENAPI, ToolSource.HTTP})
 """Sources whose tools can change after attaching without a review of their own."""
 
@@ -53,6 +59,7 @@ class ToolPolicyService:
     tools: ToolService
     app_tools: AppToolStore
     cipher: CredentialCipher
+    audit: AuditLog
     new_id: Callable[[], UUID]
     limits: PolicyLimits = PolicyLimits()
 
@@ -108,6 +115,7 @@ class ToolPolicyService:
         settings = {} if data.settings is UNSET else data.settings
         attached = self._edited(fresh, replace(data, settings=settings), definition, roles)
         self.store.create(attached, self.limits.max_tools_per_app)
+        self._record(caller, AuditAction.TOOL_ATTACHED, attached, data)
         return self._view(attached)
 
     def edit(self, caller: AdminCaller, app_id: AppId, tool: str, data: AttachmentInput) -> AttachedToolView:
@@ -124,11 +132,17 @@ class ToolPolicyService:
         if definition is not None:
             attached = replace(attached, fingerprint=definition.fingerprint)
         self.store.save(attached)
+        self._record(caller, AuditAction.TOOL_POLICY_CHANGED, attached, data)
         return self._view(attached)
 
     def detach(self, caller: AdminCaller, app_id: AppId, tool: str) -> None:
-        """Running conversations keep the tool until their next turn."""
+        """A running answer keeps the tool until it ends. A call that waits for approval is then refused."""
+        try:
+            attached = self.store.get(caller.workspace_id, app_id, tool)
+        except ToolNotAttachedError:
+            return
         self.store.delete(caller.workspace_id, app_id, tool)
+        self._record(caller, AuditAction.TOOL_DETACHED, attached, AttachmentInput())
 
     def set_max_tool_calls(self, caller: AdminCaller, app_id: AppId, value: int | None) -> AppToolsView:
         """None goes back to the operator's ceiling. Raises `AppNotFoundError` or `InvalidToolPolicyError`."""
@@ -156,6 +170,27 @@ class ToolPolicyService:
 
     # ---------- helpers ----------
 
+    def _record(self, caller: AdminCaller, action: AuditAction, attached: AttachedTool, data: AttachmentInput) -> None:
+        """Names the changed fields. Setting values stay out of the log: they may be secrets."""
+        changed = [f.name for f in fields(data) if getattr(data, f.name) is not UNSET]
+        details = {
+            "changed": changed,
+            "enabled": attached.enabled,
+            "approver": attached.approver.value,
+            "modes": {str(role): mode.mode.value for role, mode in attached.modes.items()},
+        }
+        self.audit.record(
+            NewAuditEvent(
+                workspace_id=caller.workspace_id,
+                actor=AuditActor.ACCOUNT,
+                actor_id=str(caller.account_id),
+                action=action,
+                app_id=attached.app_id,
+                tool=attached.tool,
+                details=details,
+            )
+        )
+
     def _definitions(self, workspace_id: WorkspaceId) -> dict[str, ToolDefinition]:
         return {d.name: d for d in self.tools.definitions(workspace_id)}
 
@@ -173,6 +208,10 @@ class ToolPolicyService:
             display_label=current.display_label if data.display_label is UNSET else _label(data.display_label),
             timeout_seconds=self._timeout(current, data),
             calls_per_minute=self._calls(current, data),
+            approval_timeout_seconds=self._approval_timeout(current, data),
+            on_approval_timeout=(
+                current.on_approval_timeout if data.on_approval_timeout is UNSET else data.on_approval_timeout
+            ),
             modes=_modes(current, data, definition, roles),
         )
         if data.settings is not UNSET:
@@ -205,6 +244,16 @@ class ToolPolicyService:
         if data.timeout_seconds is not None and not 1 <= data.timeout_seconds <= ceiling:
             raise InvalidToolPolicyError(f"The timeout must be between 1 and {ceiling} seconds.")
         return data.timeout_seconds
+
+    def _approval_timeout(self, current: AttachedTool, data: AttachmentInput) -> int | None:
+        value, ceiling = data.approval_timeout_seconds, self.limits.max_approval_timeout_seconds
+        if value is UNSET:
+            return current.approval_timeout_seconds
+        if value is not None and not MIN_APPROVAL_TIMEOUT <= value <= ceiling:
+            raise InvalidToolPolicyError(
+                f"The time to approve must be between {MIN_APPROVAL_TIMEOUT} and {ceiling} seconds."
+            )
+        return value
 
     def _calls(self, current: AttachedTool, data: AttachmentInput) -> int | None:
         value, ceiling = data.calls_per_minute, self.limits.calls_per_minute
@@ -275,6 +324,14 @@ def suggested_modes(definition: ToolDefinition, roles: tuple[AppRoleInfo, ...]) 
 
 def timeout_ceiling(source: ToolSource, limits: PolicyLimits) -> int:
     return limits.run_timeout_seconds if source is ToolSource.APP else limits.tool_timeout_seconds
+
+
+def approval_terms(attached: AttachedTool, limits: PolicyLimits) -> ApprovalTerms:
+    """Who decides and for how long, with the suggested time where the admin set none, never past the ceiling."""
+    by_user = attached.approver is ToolApprover.END_USER
+    suggested = limits.end_user_approval_timeout_seconds if by_user else limits.admin_approval_timeout_seconds
+    seconds = min(attached.approval_timeout_seconds or suggested, limits.max_approval_timeout_seconds)
+    return ApprovalTerms(attached.approver, seconds, attached.on_approval_timeout)
 
 
 def _modes(
