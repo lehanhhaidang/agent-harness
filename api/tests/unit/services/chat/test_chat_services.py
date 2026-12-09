@@ -14,6 +14,7 @@ from services.chat.contracts import (
     ConversationNotFoundError,
     HistoryDisabledError,
     InvalidQuestionError,
+    MessageSource,
     RunnerEvent,
     RunNotFoundError,
     TextChunk,
@@ -390,3 +391,66 @@ def test_tool_limit_ends_with_an_error_and_keeps_what_happened() -> None:
     run = harness.store.runs[started.run_id]
     assert (run.status, run.error_code, run.answer) == (MessageStatus.FAILED, "tool_limit_reached", "Checking. ")
     assert harness.store.outcomes[started.run_id].tool_calls == (LOOKUP,)
+
+
+def _found(chunk: RetrievedChunk) -> MessageSource:
+    return MessageSource(
+        position=0,
+        knowledge_base_id=chunk.knowledge_base_id,
+        document_id=chunk.document_id,
+        document_name=chunk.document_name,
+        segment_id=chunk.segment_id,
+        page=chunk.page,
+        score=chunk.score,
+        content=chunk.content,
+    )
+
+
+def test_sources_found_by_a_tool_are_added_once_renumbered_and_announced() -> None:
+    leave, sick = _chunk("Leave is 12 days.", 0.9), _chunk("Sick leave is 30 days.", 0.8)
+    script: list[RunnerEvent] = [
+        ToolCallBegan(call_id="c1", tool="search_knowledge"),
+        ToolCallEnded(
+            call_id="c1",
+            tool="search_knowledge",
+            status=ToolCallStatus.SUCCEEDED,
+            error_code=None,
+            sources=(_found(leave), _found(sick)),
+        ),
+        TextChunk(text="30 days."),
+    ]
+    found = AppRetrievalResult(chunks=(leave,), searched=True)
+    harness = Harness(ScriptedRunner(script=script), knowledge=FixedKnowledge(found))
+
+    started = harness.chat.start(user(), None, "Sick leave?")
+    harness.worker.execute(started.run_id)
+
+    retrievals = [s.event for s in harness.events.streams[started.run_id] if isinstance(s.event, Retrieval)]
+    assert [[(s.position, s.document_name) for s in r.sources] for r in retrievals] == [
+        [(1, "policy.pdf")],
+        [(1, "policy.pdf"), (2, "policy.pdf")],
+    ]
+    stored = harness.store.outcomes[started.run_id].sources
+    assert [(s.position, s.content) for s in stored] == [(1, "Leave is 12 days."), (2, "Sick leave is 30 days.")]
+
+
+def test_sources_found_by_a_tool_stay_hidden_when_the_app_hides_sources() -> None:
+    leave = _chunk("Leave is 12 days.", 0.9)
+    script: list[RunnerEvent] = [
+        ToolCallEnded(
+            call_id="c1",
+            tool="search_knowledge",
+            status=ToolCallStatus.SUCCEEDED,
+            error_code=None,
+            sources=(_found(leave),),
+        ),
+    ]
+    found = AppRetrievalResult(searched=True, show_sources=False)
+    harness = Harness(ScriptedRunner(script=script), knowledge=FixedKnowledge(found))
+
+    started = harness.chat.start(user(), None, "Leave?")
+    harness.worker.execute(started.run_id)
+
+    retrievals = [s.event for s in harness.events.streams[started.run_id] if isinstance(s.event, Retrieval)]
+    assert all(r.sources == [] for r in retrievals)
+    assert len(harness.store.outcomes[started.run_id].sources) == 1

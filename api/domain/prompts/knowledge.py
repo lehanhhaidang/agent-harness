@@ -39,12 +39,16 @@ def knowledge_block(passages: Sequence[Passage]) -> str:
     """The guidance and the numbered passages inside `<knowledge>` tags; empty without passages."""
     if not passages:
         return ""
-    parts = [DEFAULT_GUIDANCE, "", "<knowledge>"]
+    return "\n".join((DEFAULT_GUIDANCE, "", "<knowledge>", source_blocks(passages), "</knowledge>"))
+
+
+def source_blocks(passages: Sequence[Passage]) -> str:
+    """The numbered `<source>` blocks alone, for a tool result that lists knowledge chunks."""
+    parts: list[str] = []
     for number, passage in enumerate(passages, start=1):
         page = f' page="{passage.page}"' if passage.page is not None else ""
         opening = f'<source id="{number}" document="{_attribute(passage.document)}"{page}>'
         parts.extend((opening, _neutralized(passage.content), "</source>"))
-    parts.append("</knowledge>")
     return "\n".join(parts)
 
 

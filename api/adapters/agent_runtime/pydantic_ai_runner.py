@@ -16,7 +16,7 @@ Invariants:
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -47,6 +47,7 @@ from services.chat.contracts import (
     RunnerEvent,
     RunTool,
     TextChunk,
+    ToolCall,
     ToolCallBegan,
     ToolCallEnded,
     ToolCallRecord,
@@ -116,7 +117,7 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
         call_id = ctx.tool_call_id or f"call-{len(state.calls) + 1}"
         state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
         started = time.monotonic()
-        outcome = await _invoke(spec, arguments, limits.tool_timeout_seconds)
+        outcome = await _invoke(spec, ToolCall(call_id=call_id, arguments=dict(arguments)), limits.tool_timeout_seconds)
         result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
         status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
         state.calls.append(
@@ -130,17 +131,21 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
         )
-        state.emit(ToolCallEnded(call_id=call_id, tool=spec.name, status=status, error_code=outcome.error_code))
+        state.emit(
+            ToolCallEnded(
+                call_id=call_id, tool=spec.name, status=status, error_code=outcome.error_code, sources=outcome.sources
+            )
+        )
         shown = result if status is ToolCallStatus.SUCCEEDED else f"The tool failed ({outcome.error_code}). {result}"
         return tool_result_block(spec.name, shown)
 
     return Tool.from_schema(call, spec.name, spec.description, dict(spec.parameters), takes_ctx=True)
 
 
-async def _invoke(spec: RunTool, arguments: Mapping[str, Any], timeout: float) -> ToolOutcome:
+async def _invoke(spec: RunTool, call: ToolCall, timeout: float) -> ToolOutcome:
     """Run the tool off the event loop, within its timeout; never raises."""
     try:
-        return await asyncio.wait_for(asyncio.to_thread(spec.invoke, arguments), timeout=timeout)
+        return await asyncio.wait_for(asyncio.to_thread(spec.invoke, call), timeout=timeout)
     except TimeoutError:
         return ToolOutcome.error(TOOL_TIMEOUT)
     except Exception:

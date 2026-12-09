@@ -32,6 +32,7 @@ from models.knowledge import (
     WorkspaceUploadLimits,
 )
 from models.providers import ProviderCredential
+from models.tools import ToolCredential
 
 __all__ = [
     "Account",
@@ -59,6 +60,7 @@ __all__ = [
     "ProviderCredential",
     "Segment",
     "SetupState",
+    "ToolCredential",
     "TypeBase",
     "UploadedFile",
     "Workspace",

@@ -283,3 +283,30 @@ def test_refusals_are_recognised_through_wrapping_errors() -> None:
         wrapped.__cause__ = refused
         assert blocked_by_policy(wrapped)
     assert not blocked_by_policy(RuntimeError("other"))
+
+
+# ---------- sockets for other protocols (SMTP) ----------
+
+
+@pytest.mark.parametrize(("host", "port"), [("127.0.0.1", 587), ("169.254.169.254", 25), ("::1", 465)])
+def test_a_socket_to_an_internal_address_is_refused(host: str, port: int) -> None:
+    with pytest.raises(OutboundRefusedError):
+        GuardedOutboundHttp(OutboundPolicy()).open_socket(host, port, 1.0)
+
+
+def test_a_socket_to_a_name_that_resolves_privately_is_refused() -> None:
+    with pytest.raises(OutboundRefusedError):
+        GuardedOutboundHttp(OutboundPolicy(), ScriptedResolver(["10.0.0.7"])).open_socket("mail.example", 587, 1.0)
+
+
+def test_a_socket_to_a_port_outside_the_mail_ports_is_refused() -> None:
+    with pytest.raises(OutboundRefusedError):
+        GuardedOutboundHttp(OutboundPolicy()).open_socket("example.com", 22, 1.0)
+
+
+def test_a_socket_reaches_an_allowed_network_on_an_allowed_port(server: ThreadingHTTPServer) -> None:
+    port = port_of(server)
+    policy = OutboundPolicy(allowed_networks=("127.0.0.0/8",), allowed_socket_ports=frozenset({port}))
+
+    with GuardedOutboundHttp(policy).open_socket("127.0.0.1", port, 2.0) as connection:
+        assert connection.getpeername()[1] == port

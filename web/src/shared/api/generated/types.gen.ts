@@ -2612,6 +2612,117 @@ export type ToolCallSummaryResponse = {
 };
 
 /**
+ * ToolCheckRequest
+ */
+export type ToolCheckRequest = {
+    /**
+     * Values
+     *
+     * Unsaved values to check; omit to check saved ones.
+     */
+    values?: {
+        [key: string]: string;
+    } | null;
+};
+
+/**
+ * ToolCredentialsResponse
+ */
+export type ToolCredentialsResponse = {
+    /**
+     * Plugin
+     */
+    plugin: string;
+    /**
+     * Values
+     *
+     * Secret fields are masked. Send a masked value back to keep it.
+     */
+    values: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * ToolHintsResponse
+ */
+export type ToolHintsResponse = {
+    /**
+     * Destructive
+     */
+    destructive: boolean;
+    /**
+     * Read Only
+     */
+    read_only: boolean;
+};
+
+/**
+ * ToolPluginResponse
+ */
+export type ToolPluginResponse = {
+    /**
+     * Configured
+     *
+     * Credentials are saved, or the plugin needs none.
+     */
+    configured: boolean;
+    /**
+     * Credential Schema
+     */
+    credential_schema: Array<FormFieldResponse>;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tools
+     */
+    tools: Array<ToolResponse>;
+};
+
+/**
+ * ToolResponse
+ */
+export type ToolResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    hints: ToolHintsResponse;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Parameters
+     *
+     * JSON schema of the arguments the model fills.
+     */
+    parameters: {
+        [key: string]: unknown;
+    };
+    /**
+     * Settings Schema
+     *
+     * Values the admin sets when attaching the tool.
+     */
+    settings_schema: Array<FormFieldResponse>;
+};
+
+/**
  * UploadLimitsBody
  */
 export type UploadLimitsBody = {
@@ -5047,6 +5158,144 @@ export type RunSetupResponses = {
 };
 
 export type RunSetupResponse = RunSetupResponses[keyof RunSetupResponses];
+
+export type ListToolPluginsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/tools';
+};
+
+export type ListToolPluginsResponses = {
+    /**
+     * Response List Tool Plugins
+     *
+     * Successful Response
+     */
+    200: Array<ToolPluginResponse>;
+};
+
+export type ListToolPluginsResponse = ListToolPluginsResponses[keyof ListToolPluginsResponses];
+
+export type CheckToolConnectionData = {
+    body: ToolCheckRequest;
+    path: {
+        /**
+         * Plugin
+         */
+        plugin: string;
+    };
+    query?: never;
+    url: '/console/api/tools/{plugin}/check';
+};
+
+export type CheckToolConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckToolConnectionError = CheckToolConnectionErrors[keyof CheckToolConnectionErrors];
+
+export type CheckToolConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionCheckResponse;
+};
+
+export type CheckToolConnectionResponse = CheckToolConnectionResponses[keyof CheckToolConnectionResponses];
+
+export type DeleteToolCredentialsData = {
+    body?: never;
+    path: {
+        /**
+         * Plugin
+         */
+        plugin: string;
+    };
+    query?: never;
+    url: '/console/api/tools/{plugin}/credentials';
+};
+
+export type DeleteToolCredentialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteToolCredentialsError = DeleteToolCredentialsErrors[keyof DeleteToolCredentialsErrors];
+
+export type DeleteToolCredentialsResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteToolCredentialsResponse = DeleteToolCredentialsResponses[keyof DeleteToolCredentialsResponses];
+
+export type GetToolCredentialsData = {
+    body?: never;
+    path: {
+        /**
+         * Plugin
+         */
+        plugin: string;
+    };
+    query?: never;
+    url: '/console/api/tools/{plugin}/credentials';
+};
+
+export type GetToolCredentialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetToolCredentialsError = GetToolCredentialsErrors[keyof GetToolCredentialsErrors];
+
+export type GetToolCredentialsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ToolCredentialsResponse;
+};
+
+export type GetToolCredentialsResponse = GetToolCredentialsResponses[keyof GetToolCredentialsResponses];
+
+export type SaveToolCredentialsData = {
+    body: CredentialsRequest;
+    path: {
+        /**
+         * Plugin
+         */
+        plugin: string;
+    };
+    query?: never;
+    url: '/console/api/tools/{plugin}/credentials';
+};
+
+export type SaveToolCredentialsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveToolCredentialsError = SaveToolCredentialsErrors[keyof SaveToolCredentialsErrors];
+
+export type SaveToolCredentialsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ToolCredentialsResponse;
+};
+
+export type SaveToolCredentialsResponse = SaveToolCredentialsResponses[keyof SaveToolCredentialsResponses];
 
 export type GetUploadLimitsData = {
     body?: never;

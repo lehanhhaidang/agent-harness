@@ -1,8 +1,8 @@
-"""Plugin catalogs: built-in model and embedding plugins plus any installed through entry points.
+"""Plugin catalogs: built-in model, embedding, and tool plugins plus any installed through entry points.
 
-A third-party package registers a plugin under the entry-point group `beso.plugins.model`
-or `beso.plugins.embedding`; the entry point must resolve to a zero-argument callable
-(usually the plugin class) that returns the plugin. Third-party plugins are not handed the
+A third-party package registers a plugin under the entry-point group `beso.plugins.model`,
+`beso.plugins.embedding`, or `beso.plugins.tool`; the entry point must resolve to a
+zero-argument callable (usually the plugin class) that returns the plugin. Third-party plugins are not handed the
 guarded outbound client, so they must only call fixed endpoints.
 """
 
@@ -12,18 +12,27 @@ from importlib.metadata import entry_points
 import httpx
 from pydantic_ai.models import Model
 
-from libs.outbound_http import OutboundHttp
+from libs.outbound_http import GuardedOutboundHttp, OutboundHttp
 from providers.embedding.openai import OpenAIEmbeddingPlugin
 from providers.embedding.openrouter import OpenRouterEmbeddingPlugin
 from providers.model.anthropic import AnthropicModelPlugin
 from providers.model.base import PydanticAIModelPlugin
 from providers.model.openai import OpenAIModelPlugin
 from providers.model.openrouter import OpenRouterModelPlugin
+from providers.tool.email import EmailToolPlugin, guarded_connect
+from providers.tool.knowledge import AppKnowledgeSearch, KnowledgeToolPlugin
+from providers.tool.math import MathToolPlugin
+from providers.tool.search import brave_plugin, searxng_plugin, tavily_plugin
+from providers.tool.time import TimeToolPlugin
+from providers.tool.web import WebToolPlugin
+from providers.tool.wikipedia import WikipediaToolPlugin
 from services.embeddings.contracts import EmbeddingPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
+from services.tools.contracts import ToolPlugin, UnknownToolError, UnknownToolPluginError
 
 MODEL_ENTRY_POINT_GROUP = "beso.plugins.model"
 EMBEDDING_ENTRY_POINT_GROUP = "beso.plugins.embedding"
+TOOL_ENTRY_POINT_GROUP = "beso.plugins.tool"
 
 
 class PluginCatalog:
@@ -96,3 +105,58 @@ def build_embedding_registry(outbound: OutboundHttp) -> EmbeddingPluginRegistry:
         ep.load() for ep in entry_points(group=EMBEDDING_ENTRY_POINT_GROUP)
     ]
     return EmbeddingPluginRegistry([*builtin_embedding_plugins(outbound), *(f() for f in factories)])
+
+
+class ToolCatalog:
+    """Invariant: plugin names are unique, and so are tool names across every plugin; a duplicate
+    fails at startup instead of shadowing silently."""
+
+    def __init__(self, plugins: Iterable[ToolPlugin]) -> None:
+        self._plugins: dict[str, ToolPlugin] = {}
+        self._owners: dict[str, ToolPlugin] = {}
+        for plugin in plugins:
+            name = plugin.manifest.name
+            if name in self._plugins:
+                raise ValueError(f"duplicate tool plugin name: {name}")
+            self._plugins[name] = plugin
+            for spec in plugin.manifest.tools:
+                if spec.name in self._owners:
+                    raise ValueError(f"duplicate tool name: {spec.name}")
+                self._owners[spec.name] = plugin
+
+    def all(self) -> list[ToolPlugin]:
+        return list(self._plugins.values())
+
+    def get(self, name: str) -> ToolPlugin:
+        plugin = self._plugins.get(name)
+        if plugin is None:
+            raise UnknownToolPluginError
+        return plugin
+
+    def plugin_of(self, tool: str) -> ToolPlugin:
+        plugin = self._owners.get(tool)
+        if plugin is None:
+            raise UnknownToolError
+        return plugin
+
+
+def builtin_tool_plugins(
+    outbound: GuardedOutboundHttp, knowledge: AppKnowledgeSearch, max_bytes: int
+) -> list[ToolPlugin]:
+    """The native tools of spec P3-02. `max_bytes` caps what web tools download."""
+    return [
+        TimeToolPlugin(),
+        WebToolPlugin(outbound, max_bytes),
+        tavily_plugin(outbound),
+        brave_plugin(outbound),
+        searxng_plugin(outbound),
+        WikipediaToolPlugin(outbound),
+        KnowledgeToolPlugin(knowledge),
+        MathToolPlugin(),
+        EmailToolPlugin(guarded_connect(outbound)),
+    ]
+
+
+def build_tool_catalog(outbound: GuardedOutboundHttp, knowledge: AppKnowledgeSearch, max_bytes: int) -> ToolCatalog:
+    factories: list[Callable[[], ToolPlugin]] = [ep.load() for ep in entry_points(group=TOOL_ENTRY_POINT_GROUP)]
+    return ToolCatalog([*builtin_tool_plugins(outbound, knowledge, max_bytes), *(f() for f in factories)])

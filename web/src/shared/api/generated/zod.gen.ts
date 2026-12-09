@@ -1306,6 +1306,53 @@ export const zConversationMessagesResponse = z.object({
 });
 
 /**
+ * ToolCheckRequest
+ */
+export const zToolCheckRequest = z.object({
+    values: z.record(z.string(), z.string()).nullish()
+});
+
+/**
+ * ToolCredentialsResponse
+ */
+export const zToolCredentialsResponse = z.object({
+    plugin: z.string(),
+    values: z.record(z.string(), z.string())
+});
+
+/**
+ * ToolHintsResponse
+ */
+export const zToolHintsResponse = z.object({
+    destructive: z.boolean(),
+    read_only: z.boolean()
+});
+
+/**
+ * ToolResponse
+ */
+export const zToolResponse = z.object({
+    description: z.string(),
+    hints: zToolHintsResponse,
+    label: z.string(),
+    name: z.string(),
+    parameters: z.record(z.string(), z.unknown()),
+    settings_schema: z.array(zFormFieldResponse)
+});
+
+/**
+ * ToolPluginResponse
+ */
+export const zToolPluginResponse = z.object({
+    configured: z.boolean(),
+    credential_schema: z.array(zFormFieldResponse),
+    description: z.string(),
+    label: z.string(),
+    name: z.string(),
+    tools: z.array(zToolResponse)
+});
+
+/**
  * UploadLimitsBody
  */
 export const zUploadLimitsBody = z.object({
@@ -2194,6 +2241,53 @@ export const zRunSetupBody = zSetupRequest;
  * Successful Response
  */
 export const zRunSetupResponse = zSetupResponse;
+
+/**
+ * Response List Tool Plugins
+ *
+ * Successful Response
+ */
+export const zListToolPluginsResponse = z.array(zToolPluginResponse);
+
+export const zCheckToolConnectionBody = zToolCheckRequest;
+
+export const zCheckToolConnectionPath = z.object({
+    plugin: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCheckToolConnectionResponse = zConnectionCheckResponse;
+
+export const zDeleteToolCredentialsPath = z.object({
+    plugin: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteToolCredentialsResponse = z.void();
+
+export const zGetToolCredentialsPath = z.object({
+    plugin: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetToolCredentialsResponse = zToolCredentialsResponse;
+
+export const zSaveToolCredentialsBody = zCredentialsRequest;
+
+export const zSaveToolCredentialsPath = z.object({
+    plugin: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveToolCredentialsResponse = zToolCredentialsResponse;
 
 /**
  * Successful Response

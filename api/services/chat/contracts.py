@@ -119,14 +119,19 @@ class ChatConfig:
 
 @dataclass(frozen=True, slots=True)
 class ToolOutcome:
-    """What a tool returns: text for the model, or a stable error code (with optional text for the model)."""
+    """What a tool returns: text for the model, or a stable error code (with optional text for the model).
+
+    `sources` are knowledge chunks the tool found (`search_knowledge`); the run service adds them to
+    the message's sources and renumbers their positions, so a tool may leave `position` at 0.
+    """
 
     text: str = ""
     error_code: str | None = None
+    sources: tuple["MessageSource", ...] = ()
 
     @classmethod
-    def ok(cls, text: str) -> "ToolOutcome":
-        return cls(text=text)
+    def ok(cls, text: str, sources: tuple["MessageSource", ...] = ()) -> "ToolOutcome":
+        return cls(text=text, sources=sources)
 
     @classmethod
     def error(cls, code: str, text: str = "") -> "ToolOutcome":
@@ -137,15 +142,23 @@ class ToolOutcome:
 class RunTool:
     """A tool offered to the model for one run, defined by our registry, not by the agent library.
 
-    `invoke` receives the validated arguments and must not raise for expected failures: it returns
-    `ToolOutcome.error`. An exception is treated as `tool_error`.
+    `invoke` receives one call (its id and the model's arguments) and must not raise for expected
+    failures: it returns `ToolOutcome.error`. An exception is treated as `tool_error`.
     """
 
     name: str
     description: str
     parameters: Mapping[str, Any]
     """JSON Schema of the arguments (an object schema)."""
-    invoke: Callable[[Mapping[str, Any]], ToolOutcome]
+    invoke: Callable[["ToolCall"], ToolOutcome]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCall:
+    """One call the model made: `call_id` is unique within the run, so (run id, call id) is an idempotency key."""
+
+    call_id: str
+    arguments: Mapping[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +212,8 @@ class ToolCallEnded:
     tool: str
     status: ToolCallStatus
     error_code: str | None
+    sources: tuple[MessageSource, ...] = ()
+    """Knowledge chunks the call found, for the message's sources."""
 
 
 RunnerEvent = TextChunk | ToolCallBegan | ToolCallEnded

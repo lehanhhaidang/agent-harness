@@ -22,3 +22,8 @@ class ChatSettings(BaseSettings):
     TOOL_RESULT_MAX_CHARS: int = Field(
         default=20_000, gt=0, description="A tool result is cut to this many characters before the model sees it."
     )
+    TOOL_DOWNLOAD_MAX_BYTES: int = Field(
+        default=2 * 1024 * 1024,
+        gt=0,
+        description="Web tools (`fetch_page`, `http_request`) read at most this many bytes of a response.",
+    )
