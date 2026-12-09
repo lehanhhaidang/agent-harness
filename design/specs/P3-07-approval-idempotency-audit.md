@@ -1,31 +1,162 @@
 # P3-07: Approval, idempotency, and audit
 
-**Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
+**Status:** approved by the owner (2026-12-09).
 
 ## 1. Goal
 
-Pause a run when a tool call needs approval, store its state, let the right person approve or reject, resume exactly once, expire undecided requests, and audit everything. ([P3 step 7](../phases/P3.md#7-approval-idempotency-and-audit)).
+When a tool call needs approval (the policy from P3-06), pause the run, store its state, let the right person approve or reject, then resume exactly once ([P3 step 7](../phases/P3.md#7-approval-idempotency-and-audit)). Expire requests nobody decides, never run a tool call twice, and record every call and decision in an audit log that cannot be edited.
 
-## 2. Behavior (outline)
+## 2. Behavior
 
-Sources: the phase plan's decisions and their basis; check the current Pydantic AI and MCP documentation before writing the full spec.
+Sources:
+- **Pydantic AI, installed version** (read in its source):
+  - A tool marked `requires_approval`, or one that raises `ApprovalRequired`, ends the run with a `DeferredToolRequests` output. It lists `approvals` as `ToolCallPart`s and `validated_args`, the exact arguments the tool will receive.
+  - The run is resumed by a new run with the stored message history and `DeferredToolResults(approvals={call_id: ToolApproved() | ToolDenied(message)})`. A resumed call's arguments are validated again.
+  - `answered_by` is not checked by Pydantic AI, so we authorize the decision ourselves.
+  - Histories serialize with `ModelMessagesTypeAdapter`.
+- **Other frameworks:**
+  - [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/human_in_the_loop/) and [LangChain](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) both end the paused run, return the pending calls with a resumable state, and continue in a new run after the decisions.
+  - LangChain warns that decisions matched by position can approve the wrong call, so decisions are keyed by call id.
+  - Copilot Studio's approval gate shows requests in the channel where the agent runs.
+- **The reference platform's human input** (read in its source):
+  - a form row per paused workflow with status, `expiration_time`, and who submitted it (an account or an end user). The suggested timeout is 36 hours;
+  - a paused chat is resumed on the same conversation and the same message: the message is `paused`, then back to normal when the run continues (`resume` in its advanced chat generator).
+- **Component 7** (decided):
+  - the policy and approver come from P3-06;
+  - the timeout and its outcome are admin settings, with reject as the suggested outcome;
+  - approvers approve or reject only;
+  - every call has an idempotency key, and an audit log records every call and decision.
+- **Celery** ([docs](https://docs.celeryq.dev/en/stable/getting-started/backends-and-brokers/redis.html)): on Redis, a task delayed longer than the visibility timeout is delivered again, so long waits use a periodic beat job, not delayed tasks.
 
-- A call needing approval: the run stores the serialized message history and the deferred tool request, creates `approval_requests` row `{run, tool, arguments, approver: admin|end_user, expires_at}`, and streams `input_required`.
-- Approve: status `approved`, a Celery task resumes the run with `ToolApproved`; the tool runs with idempotency key `run_id:call_id`; the answer continues in the same message.
-- Reject: resumes with `ToolDenied(reason)`; the model is told the action was not approved.
-- Timeout: a beat job every minute expires requests past `expires_at` with the admin-set outcome (default reject) and resumes the run.
-- Two decisions at once: only the first wins (row lock); the second gets `409 already_decided`.
-- Worker dies while resuming: the task is redelivered; the idempotency key keeps the tool from running twice; the resume is safe to repeat.
-- Audit log rows for every tool call (allowed, refused, failed), approval request, decision (who, when), and result status; readable by owners and admins, never editable.
+### Pausing
+
+1. **A call that needs approval**
+   - *Input:* A staff user asks the bot to email a customer. `send_email` is in `approval` mode for staff, with the admin as approver.
+   - *Result:*
+     - The runtime stops at the deferred call. Calls in the same model response that need no approval run normally first, as Pydantic AI does.
+     - In one transaction:
+       - the serialized history and the deferred requests are stored in `run_states`, keyed by the run;
+       - one `approval_requests` row is stored per pending call, with:
+         - the run, message, and conversation;
+         - the call id and tool;
+         - the validated arguments and their SHA-256 hash;
+         - the approver kind (`admin` or `end_user`) and the end user;
+         - `status: pending` and `expires_at`;
+       - the message becomes `waiting`, with the text so far.
+     - The run then publishes `input_required` and its worker task ends. The run itself is not over: it continues later under the same run id and message, as the reference platform does. OpenAI Agents SDK and LangChain also end the paused execution and continue from its stored state in the same conversation.
+   - **Stream contract** (`docs/CHAT_STREAMING.md`): `input_required` is a new event with `requests: [{request_id, tool, approver, expires_at}]`. It ends the stream for now but is not terminal: after the decisions, more events follow on the same run's stream, and the run still ends with exactly one terminal event (`message_end`, `error`, or `stopped`).
+     - When the approver is the end user, each request also carries `arguments`, the validated arguments. The person confirming must see what they confirm. This is the one exception to P3-01's rule that tool arguments never reach the chat client (owner, 2026-12-09). Requests an admin approves never show arguments in the chat.
+   - A waiting run does not count toward the deployment's active run limit.
+   - **Message status:** `waiting` is a new status. Status still only moves forward, with one documented exception: `waiting → running` when the run resumes.
+
+2. **The approver is told**
+   - *Result:*
+     - Admin approver: the request appears in the workspace's approval inbox (step 9), and the Admin UI shows a pending count. Email and other channels come later.
+     - End user approver: the widget or page shows a confirmation card (step 8). Reopening the conversation shows it again, because `GET …/runs/{run_id}` returns the pending requests.
+
+### Deciding
+
+3. **An admin decides**
+   - *Input:* `POST /console/api/approvals/{request_id}/decision` with `{decision: "approve" | "reject", reason?}` from an owner or admin of the workspace.
+   - *Result:*
+     - The row is locked. The first decision sets `approved` or `rejected`, with `decided_by` (the account), `decided_at`, and the reason.
+     - `GET /console/api/approvals?status=pending` lists pending requests with the app, tool, arguments, the end user, the conversation's last messages, and the expiry.
+
+4. **An end user decides**
+   - *Input:* `POST /widget/api/runs/{run_id}/approvals/{request_id}` with `{decision}`, or the same under `/v1`.
+   - *Result:*
+     - Accepted only when the approver is `end_user` and the caller is the same verified end user who owns the run. Anyone else gets `403 not_approver`.
+     - `decided_by` records the end user.
+
+5. **Two decisions at once**
+   - *Result:* Only the first one is applied. The second gets `409 already_decided`, with the status that won.
+
+6. **Resuming**
+   - *Result:*
+     - When every request of a run is decided or expired, one resume task is queued. A database flag on the run makes queueing happen once.
+     - The resume task claims the same run (`waiting → running`, a conditional write, so only one task resumes it) and continues the same message: the answer keeps its earlier text and appends the rest. No new run or message is created.
+     - The run is resumed with `ToolApproved()` or `ToolDenied("The administrator did not approve this action.")`. A rejection's reason is included only when the admin wrote one.
+     - Clients keep following the same run: `GET …/runs/{run_id}` shows `running` again, and its event stream continues after the `input_required` event (resume with `Last-Event-ID`).
+     - Before running an approved call, the resume checks that the tool is still attached and enabled and the role's mode is not `blocked`. A call that is no longer allowed is denied with `tool_not_allowed`. Component 7 had deferred this check; the owner pulled it forward because it is cheap (2026-12-09).
+
+### Timeouts
+
+7. **Nobody decides in time**
+   - *Result:*
+     - A `beat` service (Celery beat, new in compose) runs `expire_approvals` every minute. Requests past `expires_at` get the admin-set outcome:
+       - `rejected`, the suggested default;
+       - or `approved`, only when the admin chose it for that tool.
+     - `decided_by` is `system:timeout`, and the run resumes as in example 6.
+   - Suggested timeouts, admin-configurable per tool attachment under an operator ceiling (owner, 2026-12-09):
+     - admin approver: 24 hours;
+     - end user approver: 30 minutes, since the person is in the chat.
+
+8. **The user leaves or deletes the conversation**
+   - *Result:* Deleting a conversation cancels its pending requests (`cancelled`) and their run states. A stop request on a waiting run does the same.
+
+8b. **Approval inside an app called as a tool** (P3-04, item 11)
+   - *Result:* A nested run (one with `parent_run_id`) whose tool call needs approval does not pause. The call is refused with `approval_not_supported_in_app_tool`, the nested run's model is told, and the calling run continues. Pausing nested runs is left for later.
+
+### Executing once
+
+9. **Idempotency key**
+   - *Result:* Every tool call has the key `<run_id>:<call_id>`. A resumed run has the same run id, so its keys match the paused calls. The key is passed to tools that accept one: an `Idempotency-Key` header for OpenAPI and HTTP tools that declare it, and the `Message-ID` for `send_email`, which is derived from the key instead of being random as in P3-02.
+
+10. **Never twice inside the harness** (owner, 2026-12-09)
+    - *Result:*
+      - Before a tool runs, a `tool_executions` row with the key is inserted as `started`; it is unique per key. It becomes `succeeded` or `failed`, with the result.
+      - When a task is delivered again (worker crash, Redis redelivery) and the key already exists:
+        - `succeeded` or `failed`: the stored result is reused and the tool is not called again;
+        - `started`, so the earlier attempt died during the call: the tool is not called again. The model gets `tool_outcome_unknown` ("the action may or may not have happened; tell the user to check"). The admin sees it in the audit log.
+    - This is at-most-once execution, which P3's acceptance requires: the email is sent once even if the resume runs twice. Component 7 had listed this as later hardening.
+
+### Audit log
+
+11. **What is recorded**
+    - *Result:* An append-only `audit_events` table. One row per event:
+      - tool calls: `tool_call.allowed`, `tool_call.refused` (with the code: `tool_not_allowed` or `tool_rate_limited`), `tool_call.succeeded`, `tool_call.failed`, and `tool_call.outcome_unknown`;
+      - approvals: `approval.requested`, `approval.approved`, `approval.rejected`, `approval.expired`, and `approval.cancelled`;
+      - admin tests from the Admin UI: `tool_call.tested` (P3-09);
+      - configuration (owner, 2026-12-09): a tool attached or detached, a policy changed, an MCP tool approved.
+    - Each row has:
+      - the workspace, app, and run;
+      - the actor: an account, an end user, `model`, or `system`;
+      - the tool, the arguments, and their hash;
+      - the result status and error code;
+      - the time.
+    - Results themselves are not copied there; they stay on the message.
+    - Secrets never appear: tool settings and credentials are not arguments.
+
+12. **Reading it**
+    - *Input:* `GET /console/api/audit-events` with filters (app, tool, actor, action, time range), newest first, paged.
+    - *Result:* Owners and admins read it. There is no API to change or delete rows, and the repository has no update or delete method for them.
+    - Retention follows workspace deletion only in this step. A retention setting comes later.
 
 ## 3. Access and limits
 
-- Owners and admins configure; end users act only through their role's policy. Limits follow the phase plan's suggested defaults, under operator ceilings.
+- Admin approvals: owners and admins of the workspace. End user approvals: only the verified end user who owns the run. Anonymous visitors cannot be end user approvers (P3-06).
+- Suggested defaults, admin-configurable under operator ceilings:
+  - timeouts of 24 hours (admin) and 30 minutes (end user);
+  - outcome on timeout: reject;
+  - at most 10 pending requests per run.
+- The `beat` service runs once per deployment. Compose and the docs say so.
 
 ## 4. Not in this step
 
-- See the phase plan's other steps and "Later".
+- Editing arguments before approving; "approve for the rest of the conversation".
+- Email, webhook, and messaging channels for approvers (P4).
+- Cumulative limits that stop a large action being split into small ones, and showing the approver the retrieved chunks and injection flags (component 7 hardening, P8).
+- Audit retention settings. (CSV export moved into P3-09, owner 2026-12-10.)
+- Chat UI (step 8) and Admin UI (step 9).
 
 ## 5. Open questions
 
-- Add a Celery beat service to compose for expiries (proposed), or expire lazily when someone looks?
+- None (settled with the owner, 2026-12-09):
+  - arguments shown to the end user when they are the approver;
+  - timeouts of 24 hours for admins and 30 minutes for end users, rejecting on timeout;
+  - re-checking policy on resume;
+  - at-most-once execution;
+  - configuration events in the audit log.
+- To update when committed:
+  - `docs/CHAT_STREAMING.md` (the `input_required` event, the waiting status, and a run's stream continuing after a resume);
+  - component 7 (two hardening items moved into P3).
