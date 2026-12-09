@@ -1,54 +1,82 @@
-# Apps, Roles, and System Prompts
+# Apps, Roles, and Prompts
 
-In Beso Harness, each **App** is an independent chatbot with its own embed code, allowed origins, model selection, end-user **Roles**, **System Prompts**, and attached **Knowledge Bases**.
+An **app** is one chatbot. It has a default model, a set of **roles** (types of end users), a **prompt** for each role, the **knowledge bases** it answers from, and **deployments** that let people reach it.
 
-## 1. Creating and Configuring an App
+## Creating an app
 
-1. Go to **Apps → Create app** and enter a name. The app opens on its **Overview**.
-2. Each app has its own navigation:
-   - **Overview:** the app's **readiness**: every check a working chat needs (a model for each role, published prompts, knowledge a role can read, deployments that let people in), each with a **Fix** link. The badge "Ready" or "N to fix" also appears on every app page and in the app list.
-   - **Roles & prompts:** roles, with the model each one really uses and the deployments that give it (see below).
-   - **Model:** the app's default provider and model (for example, `OpenAI` + `gpt-4o-mini`). Choosing a provider that is not connected shows **Connect provider →**.
-   - **Knowledge:** the knowledge bases the app searches, each showing which of its roles can read it.
-   - **Deployments:** how people reach the app: widgets, standalone pages, the headless API, and the Admin UI assistant. Widget settings (allowed origins, anonymous visitors, host sign-in, site key) live on each widget deployment. See [04-connecting-the-widget.md](04-connecting-the-widget.md).
-   - **Usage** and **Settings** (the app's name).
-3. Settings save on their own when you leave a field or change a choice.
+1. Open **Apps** and click **Create app**.
+2. Enter a name. The app opens on its **Overview**.
 
-## 2. Managing Roles
+The app's menu:
 
-Roles let you give different types of end users (for example, `guest`, `customer`, `hr`, `sales`) different prompts, different models, and different Knowledge Base permissions.
+- **Overview:** the readiness checklist (below).
+- **Roles & prompts:** roles and their prompts.
+- **Model:** the app's default provider and model.
+- **Knowledge:** the knowledge bases the app searches. See [08-knowledge-bases.md](08-knowledge-bases.md).
+- **Deployments:** how people reach the app. See [04-deployments.md](04-deployments.md).
+- **Usage:** messages and tokens per day.
+- **Settings:** the app's name.
 
-1. In your app's **Roles** section, enter a role name using lowercase letters, digits, hyphens, or underscores (`a-z`, `0-9`, `-`, `_`) and click **Add role**.
-2. **Important rules:**
-   - Every role you want to use **must have a published prompt**. If a user signs in with a role that has no published prompt, the widget shows `This chat is not set up yet` rather than falling back to another role's prompt.
-   - You cannot delete a role while it is assigned as the app's **Anonymous role**—switch the anonymous role to another role first.
+## The readiness checklist
 
-## 3. Writing and Publishing System Prompts
+The **Overview** lists everything a working chat needs and marks each item **Done**, **Missing**, **Blocked**, or **Warning**, with a **Fix** link. The app shows **Ready** or **N to fix** on every page and in the app list.
 
-Click any role name to open its prompt editor:
-
-- **Model override (optional):** Leave the provider blank to use the app's default model, or select a specific provider and model for this role.
-- **Draft → Publish → History workflow:**
-  - **Save draft:** Saves your work in progress. Live widget users **never** see unpublished drafts.
-  - **Publish:** Saves and publishes an immutable version (`v1`, `v2`, …) that live users immediately receive.
-  - **History → Restore to draft:** Copies an older published version back into your draft so you can review or tweak it before clicking **Publish** again.
-
-### Available Prompt Variables
-
-The prompt editor lists supported `{{variable}}` placeholders below the text box:
-
-| Variable | When It Has a Value |
+| Check | What it means when it fails |
 |---|---|
-| `{{user.role}}` | Always populated with the caller's active role name |
-| `{{user.id}}` | Signed-in JWT user's `sub` (subject) claim |
-| `{{user.name}}` | Signed-in JWT user's `name` claim (if included in the token) |
-| `{{user.email}}` | Signed-in JWT user's `email` claim (if included in the token) |
-| `{{knowledge}}` | Places the retrieved Knowledge Base chunks at this exact spot in the prompt (if omitted, chunks are appended after the prompt) |
+| Model | A role has no model, or its provider is not connected. |
+| Published prompt | A role has no published prompt, so chats with that role fail. |
+| Knowledge readable | No role of this app can read an attached knowledge base. |
+| Knowledge indexed | An attached knowledge base has no indexed document yet. |
+| Deployment roles | A deployment gives a role that is not ready. |
+| Widget entry | A widget lets nobody in: it has neither anonymous access with an allowed origin nor sign-in from your website. |
+| Any deployment | No deployment is turned on. |
+| Admin console | This app's Admin UI assistant is off because another app is the active assistant. |
 
-If a variable is missing (for example, `{{user.name}}` for an anonymous visitor), it is replaced with an empty string. Always include the `user.` prefix—writing `{{name}}` will render as empty.
+When something does not work, start with this checklist.
 
-## 4. Usage Statistics
+## Choosing the model
 
-The app's **Usage** page shows daily metrics (in UTC) over the last **7**, **30**, or **90** days, including totals for:
-- Total messages and failed messages
-- Input tokens, output tokens, and cache read/write tokens
+On the app's **Model** page, choose a **Provider** and enter the **Model** name (for example `gpt-4o-mini`). Every role uses it unless the role sets its own.
+
+## Roles
+
+Roles let different end users get different prompts, models, and knowledge. For example, `guest` for anonymous visitors, `customer` for signed-in customers, and `staff` for employees.
+
+1. Open **Roles & prompts**.
+2. Enter a **New role name** using lower-case letters, digits, `-`, or `_`, and click **Add role**.
+
+Each role in the list shows its **Effective model** (its own or the app's) and **Used by** (the deployments that give this role).
+
+Things to know:
+
+- A role is only usable once it has a **published** prompt. A chat with a role that has no published prompt shows "This chat is not set up yet". Beso Harness never falls back to another role's prompt.
+- You cannot delete a role that a deployment uses for anonymous visitors. Choose another role there first.
+- Deleting a role deletes its prompt and history, and deployments that gave it stop giving it.
+
+## Writing and publishing a prompt
+
+Click a role to open its page.
+
+- **Model:** leave the provider empty to use the app's model, or choose one for this role.
+- **Prompt:** the instructions the chatbot follows for this role.
+  - **Save draft** keeps your work. End users never see a draft.
+  - **Publish** makes the draft a new numbered version (version 1, 2, …) that end users get right away.
+  - **History** lists published versions. **Restore to draft** copies an old version into the draft; publish it to make it live again.
+
+### Variables in a prompt
+
+You can insert these into a prompt:
+
+| Variable | Value |
+|---|---|
+| `{{user.role}}` | The role of the person chatting. |
+| `{{user.id}}` | The user's id from your website (signed-in users only). |
+| `{{user.name}}` | The user's name, if your website sends it (signed-in users only). |
+| `{{user.email}}` | The user's email, if your website sends it (signed-in users only). |
+| `{{knowledge}}` | Where the found document excerpts go. Without it, they are added after the prompt. |
+
+A variable without a value becomes empty, for example `{{user.name}}` for an anonymous visitor. Always write the `user.` prefix: `{{name}}` stays empty.
+
+## Usage
+
+The app's **Usage** page shows, per day in UTC, over the last 7, 30, or 90 days: messages, failed messages, input tokens, output tokens, and cached tokens.

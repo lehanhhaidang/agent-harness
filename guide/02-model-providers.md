@@ -1,40 +1,44 @@
 # Model Providers
 
-Before a chatbot can answer questions or generate embeddings for a Knowledge Base, you must configure at least one model provider in the Admin UI.
+A chatbot needs an AI provider to answer, and a knowledge base needs one to understand the meaning of documents (embeddings). You save the provider's API key once, on **Model providers**, and every app and knowledge base in the workspace can use it.
 
-## Supported Providers
+## Supported providers
 
-Currently tested and supported:
-- **OpenAI** (chat models and embeddings)
-- **OpenRouter** (chat models and embeddings via `/api/v1/embeddings`)
+- **OpenAI:** chat models and embedding models.
+- **OpenRouter:** chat models from many vendors, and embedding models.
+- **Anthropic:** listed, but not yet tested with a real key.
 
-*(An Anthropic plugin is also included in the codebase but is marked untested until an API key is configured.)*
+## Connecting a provider
 
-## Adding and Testing a Provider Key
+1. Open **Model providers** in the sidebar.
+2. Click **Configure** on the provider.
+3. Enter the **API key**. For OpenAI you can also set a base URL to use an OpenAI-compatible server; leave it empty for OpenAI itself.
+4. In **Model for the connection test**, enter a model name the key can use, for example `gpt-4o-mini`, and click **Test connection**. This sends one tiny request. You can test before saving.
+5. Click **Save**.
 
-1. In the Admin UI, open **Model providers** from the top bar.
-2. Click **Configure** (or **Edit**) on **OpenAI** or **OpenRouter**.
-3. Enter your **API key**.
-   - Keys are encrypted before being stored in the database and are always shown masked (`••••`) afterward.
-   - When editing other fields later, leave the masked key unchanged to keep the existing key.
-4. **Base URL** (optional, OpenAI): Leave blank for standard OpenAI, or enter an OpenAI-compatible server URL. *(Note: Custom URLs are checked against SSRF rules—private/internal addresses are blocked unless explicitly allowed by the server operator.)*
-5. **Model for the connection test:** Enter a valid model name (for example, `gpt-4o-mini`) and click **Test connection**.
-   - This sends a tiny test request (only a few output tokens) to verify the key and model work. You can test before saving.
-6. Click **Save**.
+Keys are encrypted before they are stored and are always shown masked afterwards. When you edit a provider later, leave the masked key as it is to keep the stored one.
 
-> **Warning:** If you click **Delete** on a provider, any apps or Knowledge Bases using that provider will stop answering until reconfigured.
+Deleting a provider's credentials makes every app, role, and knowledge base that uses it stop working until new credentials are saved.
 
-## Understanding Test Connection Results
+## What the test results mean
 
-| Message | Meaning |
+| Result | What to do |
 |---|---|
-| `The connection works.` | Your API key and model name are valid and reachable. |
-| `The provider rejected the key` | The API key is incorrect, expired, or revoked. |
-| `rate limiting` | The provider is rate-limiting requests; wait a moment and try again. |
-| `no quota or credit left` | Your provider account has run out of credits or hit its spending limit. |
-| `Check the model name` | The model name is misspelled or unavailable for your key. |
-| `could not be reached` | Network error, invalid Base URL, or the address was blocked by SSRF protection. |
+| The connection works. | Nothing: the key and model are fine. |
+| The provider rejected the key. | The key is wrong, expired, or revoked. Create a new key at the provider. |
+| The provider is rate limiting requests. Try again later. | Wait a moment and test again. |
+| The account has no quota or credit left. | Add credit or raise the spending limit at the provider. |
+| The provider rejected the request. Check the model name. | The model name is misspelled or not available to this key. |
+| The provider could not be reached. | Network problem or a wrong base URL. |
+| This address is not allowed: it points to a private or internal network. | The base URL points inside the server's network, which is blocked for safety. The operator can allow specific addresses. |
 
-## How Embeddings Share Provider Keys
+## Embeddings use the same key
 
-You do **not** enter separate API keys for embeddings. When you create a Knowledge Base and choose **OpenAI** or **OpenRouter** as the embedding provider, Beso Harness automatically reuses the encrypted credentials you saved under **Model providers**.
+You do not enter a separate key for embeddings. When a knowledge base uses OpenAI or OpenRouter for embeddings, it uses the key saved here. See [08-knowledge-bases.md](08-knowledge-bases.md).
+
+## Where a model is chosen
+
+- **App model:** the default for the whole app, on the app's **Model** page.
+- **Role model:** optional, on a role's page, to give one role a different model.
+
+If a provider is not connected, the app shows **Connect provider →**, which opens this page.

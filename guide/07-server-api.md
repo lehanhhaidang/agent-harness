@@ -1,0 +1,47 @@
+# Letting a Server Chat with an App (API)
+
+An **API** deployment lets one of your servers send questions to an app and get answers, for example an n8n workflow that relays Telegram messages, or your own backend. Servers sign in with an API key; browsers cannot use it.
+
+## Setting it up in the Admin UI
+
+1. In the app, open **Deployments**, click **Add deployment**, and choose **API**.
+2. On **Keys**, click **Create API key**:
+   - **Name:** something that says who uses it, for example `Telegram bot`.
+   - **Identity:** how the key decides the end user's role.
+     - **Fixed roles:** every request through this key gets the **Roles the key gives**. Use this for a bot where everyone has the same access.
+     - **Verified user token:** each request also carries a token for the end user, signed by your server like a widget's user token (see [05-website-widget.md](05-website-widget.md)). Roles come from that token, through the **Role mapping** on **Identity & roles**.
+3. Copy the key (`beso_sk_…`) right away. It is shown only once. Store it on your server, for example in the `BESO_API_KEY` environment variable.
+4. On **Connect**, copy the ready-made **curl**, **Node.js**, or **Python** example.
+
+Each API deployment can have up to 10 keys. The key list shows when each was last used.
+
+- **Revoke** stops a key from its next request.
+- Replacing a key with a new one keeps every user's conversation history.
+
+## What the server sends
+
+*For your developer.*
+
+`POST /v1/chat/messages` with the header `Authorization: Bearer beso_sk_…` and a JSON body:
+
+```json
+{ "query": "What are your opening hours?", "external_user_id": "tg-123", "conversation_id": "latest" }
+```
+
+- `external_user_id`: your id for the end user, such as a Telegram chat id. Each one gets its own conversations, so users never see each other's history.
+- `conversation_id`: `"latest"` continues the user's latest conversation, an id continues that conversation, and leaving it out starts a new one.
+- `response_mode`: `"blocking"` (default) waits and returns JSON with `answer`, `sources`, `usage`, and `conversation_id`. `"streaming"` returns the answer as it is written, as server-sent events.
+- With **Verified user token**, also send the user's token in the `X-Beso-User-Token` header.
+
+`GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.
+
+## Limits and errors
+
+- A blocking request waits up to 120 seconds by default. If the answer takes longer, it returns `504` with a `run_id` to read the answer later.
+- A wrong, revoked, or missing key returns `401`.
+- Each key may send 60 messages per minute by default. Change it on the deployment's **Limits** tab (**Messages per API key per minute**). Too many requests return `429` with a `Retry-After` header.
+- Model errors return an error `code` and a matching HTTP status.
+
+## Example: Telegram through n8n
+
+An importable n8n workflow that receives Telegram messages, asks the app through this API, and replies on Telegram is in the Beso Harness repository under `docs/examples/n8n-telegram`.
