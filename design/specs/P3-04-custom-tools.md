@@ -153,7 +153,7 @@ Sources:
 
 11. **Loops, depth, and limits**
     - *Result:*
-      - The depth of nested app calls is limited, with a suggested default of 2, admin-configurable under an operator ceiling. A deeper call fails with `app_tool_depth_exceeded`.
+      - The depth of nested app calls is limited by an operator setting, with a suggested default of 2. A deeper call fails with `app_tool_depth_exceeded`.
       - An app already in the current chain of calls cannot be called again (`app_tool_loop`).
       - The nested run counts toward the calling run's timeout. Its tool calls count toward its own per-run limit.
     - A tool call inside the nested app that needs approval (step 7) is refused (owner, 2026-12-09) with `approval_not_supported_in_app_tool`. When the admin attaches such an app as a tool, step 6 warns about it. Pausing nested runs is left for later.
@@ -173,7 +173,7 @@ Choices made while coding:
   - A query placeholder must use its own name (`?units={units}`). Fixed query values in the URL (`?v=2`) are sent with every call.
   - Fixed headers are stored encrypted with the auth and returned masked. Sending a masked value back keeps the stored one.
 - **Upload:** the Admin UI reads an uploaded file and sends its text, so the API takes the document as text or a URL.
-- **Limits:** the document size (`TOOL_IMPORT_MAX_DOCUMENT_BYTES`, 1 MB) and the operations per import (`TOOL_IMPORT_MAX_OPERATIONS`, 100) are operator settings for now. Values per workspace, under these ceilings, come with the Admin UI in step 9.
+- **Limits:** the document size (`TOOL_IMPORT_MAX_DOCUMENT_BYTES`, 1 MB) and the operations per import (`TOOL_IMPORT_MAX_OPERATIONS`, 100) are operator settings. They are resource limits, not policy, and both the reference platform (`WORKFLOW_CALL_MAX_DEPTH`, `WORKFLOW_MAX_EXECUTION_TIME`) and n8n (`EXECUTIONS_TIMEOUT_MAX`) set such limits in the environment (owner, 2026-12-10).
 - **Flagging changed tools on apps:** apps cannot attach tools until step 6. An update now returns the diff and replaces the kept operations; step 6 flags apps whose attached tools changed or disappeared.
 - **More error codes:**
   - `openapi_too_large`;
@@ -190,7 +190,7 @@ Choices made while coding:
   - The deployment is never listed or editable through the deployment endpoints. Deleting the app tool deletes it, with its runs.
 - **Depth and loops:**
   - Both are checked from the stored chain of `parent_run_id` links, not from memory.
-  - The depth limit is the operator setting `APP_TOOL_MAX_DEPTH` (2) for now; values per workspace come with step 9, like the import limits.
+  - The depth limit is the operator setting `APP_TOOL_MAX_DEPTH` (2), like the import limits.
 - **Timeout:** an app tool call gets the run timeout (`CHAT_RUN_TIMEOUT_SECONDS`) instead of the per-tool 30 s, because it runs a whole chat run.
 - **Fixed app:** the app of an app tool cannot change. Create a new tool instead, so earlier runs stay with their app.
 - **Names:** accents are dropped from names (`Hỏi đáp nhân sự` → `app__hoi_dap_nhan_su`). A name with no Latin letters gets a short hash.
@@ -200,7 +200,7 @@ Choices made while coding:
 ## 3. Access and limits
 
 - Only owners and admins create, edit, and delete imports, HTTP tools, and app tools. End users reach them only through an app's policy (step 6).
-- Suggested defaults, admin-configurable under operator ceilings:
+- Operator settings, with suggested defaults:
   - document size: 1 MB;
   - 100 operations per import;
   - nesting depth for apps as tools: 2.
