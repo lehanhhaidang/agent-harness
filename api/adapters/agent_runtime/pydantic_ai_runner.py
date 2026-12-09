@@ -1,32 +1,76 @@
-"""Run a chat turn on Pydantic AI and stream its text.
+"""Run a chat turn as a Pydantic AI agent loop: stream text, call tools, answer (spec P3-01).
 
-The runner is called from a synchronous worker, so it runs the async agent in
-its own event loop. A fresh model and a fresh guarded HTTP client are built for
-every run and the client is closed when the run ends, so no client is shared across
-event loops.
+The runner is called from a synchronous worker, so it runs the async agent in its own event loop.
+A fresh model and a fresh guarded HTTP client are built for every run and the client is closed when
+the run ends, so no client is shared across event loops.
+
+`Agent.run_stream_events` is used rather than `run_stream`: the latter stops at the first output and
+does not execute tool calls made after it.
+
+Invariants:
+- Every tool call reported to the sink as begun is also reported as ended, in call order.
+- A tool never raises into the agent: failures and timeouts become an error result for the model.
+- Tool results reach the model spotlighted and cut to `ToolLimits.result_max_chars`.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+import logging
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
 
 import httpx
-from pydantic_ai import Agent
-from pydantic_ai.exceptions import AgentRunError, ModelAPIError
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai import Agent, AgentRunResultEvent, RunContext, Tool
+from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UsageLimitExceeded
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+    UserPromptPart,
+)
 from pydantic_ai.messages import ModelRequest as AgentRequest
 from pydantic_ai.models import Model
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 
+from domain.prompts.tool_results import cut, tool_result_block
+from enums.chat import ToolCallStatus
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from providers.model.base import classify_model_error
-from services.chat.contracts import ChatModelError, ModelRequest, ModelResult, Turn
+from services.chat.contracts import (
+    ChatModelError,
+    ModelRequest,
+    ModelResult,
+    RunnerEvent,
+    RunTool,
+    TextChunk,
+    ToolCallBegan,
+    ToolCallEnded,
+    ToolCallRecord,
+    ToolLimitReachedError,
+    ToolOutcome,
+    Turn,
+)
 from services.chat.events import Usage
+
+logger = logging.getLogger(__name__)
 
 ModelFactory = Callable[[str, str, dict[str, str], httpx.AsyncClient], Model]
 """(provider, model id, credentials, HTTP client) → Pydantic AI model."""
 
-REQUEST_LIMIT = 1
-RUN_TIMEOUT_SECONDS = 120.0
+TOOL_ERROR = "tool_error"
+TOOL_TIMEOUT = "tool_timeout"
+
+
+@dataclass(frozen=True, slots=True)
+class ToolLimits:
+    run_timeout_seconds: float = 300.0
+    tool_timeout_seconds: float = 30.0
+    max_tool_calls: int = 10
+    result_max_chars: int = 20_000
 
 
 def _history(turns: list[Turn]) -> list[ModelMessage]:
@@ -37,47 +81,111 @@ def _history(turns: list[Turn]) -> list[ModelMessage]:
     return [message for pair in pairs for message in pair]
 
 
+def _usage(usage: RunUsage) -> Usage:
+    return Usage(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=usage.cache_read_tokens,
+        cache_write_tokens=usage.cache_write_tokens,
+    )
+
+
+def _text_of(event: object) -> str:
+    if isinstance(event, PartStartEvent) and isinstance(event.part, TextPart):
+        return event.part.content
+    if isinstance(event, PartDeltaEvent) and isinstance(event.delta, TextPartDelta):
+        return event.delta.content_delta
+    return ""
+
+
+class _RunState:
+    """What one run collects while the agent goes on: the sink's stop request and the tool calls made."""
+
+    def __init__(self, sink: Callable[[RunnerEvent], bool]) -> None:
+        self.sink = sink
+        self.stop_requested = False
+        self.calls: list[ToolCallRecord] = []
+
+    def emit(self, event: RunnerEvent) -> None:
+        if not self.sink(event):
+            self.stop_requested = True
+
+
+def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[None]:
+    async def call(ctx: RunContext[None], **arguments: Any) -> str:
+        call_id = ctx.tool_call_id or f"call-{len(state.calls) + 1}"
+        state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
+        started = time.monotonic()
+        outcome = await _invoke(spec, arguments, limits.tool_timeout_seconds)
+        result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
+        status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
+        state.calls.append(
+            ToolCallRecord(
+                call_id=call_id,
+                tool=spec.name,
+                arguments=dict(arguments),
+                status=status,
+                result=result,
+                error_code=outcome.error_code,
+                latency_ms=int((time.monotonic() - started) * 1000),
+            )
+        )
+        state.emit(ToolCallEnded(call_id=call_id, tool=spec.name, status=status, error_code=outcome.error_code))
+        shown = result if status is ToolCallStatus.SUCCEEDED else f"The tool failed ({outcome.error_code}). {result}"
+        return tool_result_block(spec.name, shown)
+
+    return Tool.from_schema(call, spec.name, spec.description, dict(spec.parameters), takes_ctx=True)
+
+
+async def _invoke(spec: RunTool, arguments: Mapping[str, Any], timeout: float) -> ToolOutcome:
+    """Run the tool off the event loop, within its timeout; never raises."""
+    try:
+        return await asyncio.wait_for(asyncio.to_thread(spec.invoke, arguments), timeout=timeout)
+    except TimeoutError:
+        return ToolOutcome.error(TOOL_TIMEOUT)
+    except Exception:
+        logger.exception("Tool %s raised", spec.name)
+        return ToolOutcome.error(TOOL_ERROR)
+
+
 class PydanticAIChatRunner:
-    def __init__(self, model_factory: ModelFactory, outbound: OutboundHttp) -> None:
+    def __init__(self, model_factory: ModelFactory, outbound: OutboundHttp, limits: ToolLimits | None = None) -> None:
         self._model_factory = model_factory
         self._outbound = outbound
+        self._limits = limits or ToolLimits()
 
-    def stream(self, request: ModelRequest, on_delta: Callable[[str], bool]) -> ModelResult:
+    def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
+        state = _RunState(sink)
         try:
-            return asyncio.run(self._stream(request, on_delta))
+            return asyncio.run(self._run(request, state))
+        except UsageLimitExceeded as error:
+            raise ToolLimitReachedError(tuple(state.calls), Usage()) from error
         except (ModelAPIError, AgentRunError, TimeoutError, OSError, OutboundRefusedError) as error:
             raise ChatModelError(classify_model_error(error)) from error
 
-    async def _stream(self, request: ModelRequest, on_delta: Callable[[str], bool]) -> ModelResult:
+    async def _run(self, request: ModelRequest, state: _RunState) -> ModelResult:
+        limits = self._limits
         async with self._outbound.async_client() as http_client:
             model = self._model_factory(request.provider, request.model, dict(request.credentials), http_client)
-            return await self._run(Agent(model, instructions=request.system_prompt), request, on_delta)
-
-    async def _run(
-        self, agent: Agent[None, str], request: ModelRequest, on_delta: Callable[[str], bool]
-    ) -> ModelResult:
-        async with agent.run_stream(
-            request.question,
-            message_history=_history(request.history),
-            usage_limits=UsageLimits(request_limit=REQUEST_LIMIT),
-            timeout=RUN_TIMEOUT_SECONDS,
-        ) as result:
-            completed = await _forward(result.stream_text(delta=True), on_delta)
-            usage = result.usage
-        return ModelResult(
-            completed=completed,
-            usage=Usage(
-                input_tokens=usage.input_tokens,
-                output_tokens=usage.output_tokens,
-                cache_read_tokens=usage.cache_read_tokens,
-                cache_write_tokens=usage.cache_write_tokens,
-            ),
-        )
-
-
-async def _forward(chunks: AsyncIterator[str], on_delta: Callable[[str], bool]) -> bool:
-    """Send chunks to `on_delta`; return False as soon as it asks to stop."""
-    async for chunk in chunks:
-        if chunk and not on_delta(chunk):
-            return False
-    return True
+            tools = [_agent_tool(spec, state, limits) for spec in request.tools]
+            agent = Agent(model, instructions=request.system_prompt, tools=tools, output_type=str, deps_type=type(None))
+            usage_limits = UsageLimits(request_limit=limits.max_tool_calls + 1, tool_calls_limit=limits.max_tool_calls)
+            async with agent.run_stream_events(
+                request.question,
+                message_history=_history(request.history),
+                usage_limits=usage_limits,
+                timeout=limits.run_timeout_seconds,
+            ) as events:
+                completed = False
+                async for event in events:
+                    if isinstance(event, AgentRunResultEvent):
+                        completed = True
+                        break
+                    text = _text_of(event)
+                    if text:
+                        state.emit(TextChunk(text=text))
+                    if state.stop_requested:
+                        events.cancel()
+                        break
+                usage = _usage(events.usage)
+        return ModelResult(usage=usage, completed=completed, tool_calls=tuple(state.calls))

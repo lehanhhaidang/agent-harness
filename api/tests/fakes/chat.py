@@ -25,11 +25,15 @@ from services.chat.contracts import (
     NewRun,
     Owner,
     RunId,
+    RunnerEvent,
     RunNotFoundError,
     RunOutcome,
     RunRecord,
     StoredEvent,
     StoredMessage,
+    TextChunk,
+    ToolCallRecord,
+    ToolLimitReachedError,
     Turn,
 )
 from services.chat.events import RunEvent, Usage
@@ -53,13 +57,23 @@ class ScriptedRunner:
     chunks: list[str] = field(default_factory=lambda: ["Hello", " there"])
     error: ProviderErrorKind | None = None
     requests: list[ModelRequest] = field(default_factory=list)
+    script: list[RunnerEvent] | None = None
+    """When set, these events are sent instead of `chunks` (to fake tool calls)."""
+    tool_calls: tuple[ToolCallRecord, ...] = ()
+    limit_reached: bool = False
 
-    def stream(self, request: ModelRequest, on_delta: Callable[[str], bool]) -> ModelResult:
+    def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
         self.requests.append(request)
         if self.error:
             raise ChatModelError(self.error)
+        if self.script is not None:
+            for event in self.script:
+                sink(event)
+            if self.limit_reached:
+                raise ToolLimitReachedError(self.tool_calls, Usage())
+            return ModelResult(usage=Usage(input_tokens=9, output_tokens=3), completed=True, tool_calls=self.tool_calls)
         for chunk in self.chunks:
-            if not on_delta(chunk):
+            if not sink(TextChunk(text=chunk)):
                 return ModelResult(usage=Usage(input_tokens=5, output_tokens=1), completed=False)
         return ModelResult(usage=Usage(input_tokens=5, output_tokens=len(self.chunks)), completed=True)
 

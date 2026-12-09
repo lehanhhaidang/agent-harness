@@ -4,6 +4,7 @@ The handler only relays: the run executes in a worker and its events arrive thro
 The relay is `async` (see `controllers/chat_stream.py`), so a waiting stream holds no thread.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
@@ -14,9 +15,15 @@ from pydantic import BaseModel, Field
 
 from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream
 from controllers.widget.session import WidgetCallerDep
-from enums.chat import MessageStatus
+from enums.chat import MessageStatus, ToolCallStatus
 from extensions.dependencies import ServicesDep
-from services.chat.contracts import ConversationHistory, ConversationId, ConversationSummary, RunId
+from services.chat.contracts import (
+    ConversationHistory,
+    ConversationId,
+    ConversationSummary,
+    RunId,
+    ToolCallRecord,
+)
 from services.chat.events import RetrievedSource
 from services.chat.service import shown_source
 
@@ -30,6 +37,17 @@ class ChatRequest(BaseModel):
     query: str = Field(min_length=1, max_length=8000)
 
 
+class ToolCallSummaryResponse(BaseModel):
+    """A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins."""
+
+    tool: str
+    status: ToolCallStatus
+
+
+def tool_call_summaries(calls: Iterable[ToolCallRecord]) -> list[ToolCallSummaryResponse]:
+    return [ToolCallSummaryResponse(tool=call.tool, status=call.status) for call in calls]
+
+
 class RunStateResponse(BaseModel):
     run_id: UUID
     conversation_id: UUID
@@ -39,6 +57,7 @@ class RunStateResponse(BaseModel):
     sources: list[RetrievedSource] = Field(
         default_factory=list, description="As in the `retrieval` event; empty when the app hides sources."
     )
+    tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list, description="In call order.")
 
 
 class ConversationSummaryResponse(BaseModel):
@@ -55,6 +74,7 @@ class StoredMessageResponse(BaseModel):
     status: MessageStatus
     error_code: str | None
     sources: list[RetrievedSource] = Field(default_factory=list)
+    tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -103,6 +123,7 @@ def get_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> Run
         answer=run.answer,
         error_code=run.error_code,
         sources=[shown_source(source) for source in run.sources],
+        tool_calls=tool_call_summaries(run.tool_calls),
     )
 
 
@@ -140,6 +161,7 @@ def get_widget_conversation_messages(
                 status=msg.status,
                 error_code=msg.error_code,
                 sources=[shown_source(source) for source in msg.sources],
+                tool_calls=tool_call_summaries(msg.tool_calls),
                 created_at=msg.created_at,
             )
             for msg in history.messages

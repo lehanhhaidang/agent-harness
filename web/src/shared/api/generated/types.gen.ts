@@ -336,7 +336,7 @@ export type CallerResponse = {
  *
  * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
  */
-export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'internal_error';
+export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'internal_error';
 
 /**
  * ChatMessageRequest
@@ -2170,6 +2170,12 @@ export type RunStateResponse = {
      */
     sources?: Array<RetrievedSource>;
     status: MessageStatus;
+    /**
+     * Tool Calls
+     *
+     * In call order.
+     */
+    tool_calls?: Array<ToolCallSummaryResponse>;
 };
 
 /**
@@ -2442,6 +2448,10 @@ export type StoredMessageResponse = {
      */
     sources?: Array<RetrievedSource>;
     status: MessageStatus;
+    /**
+     * Tool Calls
+     */
+    tool_calls?: Array<ToolCallSummaryResponse>;
 };
 
 /**
@@ -2456,6 +2466,10 @@ export type StreamedEvent = ({
 } & Retrieval) | ({
     type: 'text_delta';
 } & TextDelta) | ({
+    type: 'tool_call_started';
+} & ToolCallStarted) | ({
+    type: 'tool_call_finished';
+} & ToolCallFinished) | ({
     type: 'message_end';
 } & MessageEnd) | ({
     type: 'error';
@@ -2506,6 +2520,95 @@ export type TokenHeaderResponse = {
      * Kid
      */
     kid: string | null;
+};
+
+/**
+ * ToolCallFinished
+ *
+ * A tool call ended. Its result is not sent: it is stored on the message for admins.
+ */
+export type ToolCallFinished = {
+    /**
+     * Call Id
+     */
+    call_id: string;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Error Code
+     */
+    error_code?: string | null;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    status: ToolCallStatus;
+    /**
+     * Tool
+     */
+    tool: string;
+    /**
+     * Type
+     */
+    type?: 'tool_call_finished';
+};
+
+/**
+ * ToolCallStarted
+ *
+ * The model called a tool. Arguments are not sent: they are stored on the message for admins.
+ */
+export type ToolCallStarted = {
+    /**
+     * Call Id
+     */
+    call_id: string;
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Tool
+     */
+    tool: string;
+    /**
+     * Type
+     */
+    type?: 'tool_call_started';
+};
+
+/**
+ * ToolCallStatus
+ *
+ * How one tool call inside a run ended.
+ */
+export type ToolCallStatus = 'succeeded' | 'failed';
+
+/**
+ * ToolCallSummaryResponse
+ *
+ * A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins.
+ */
+export type ToolCallSummaryResponse = {
+    status: ToolCallStatus;
+    /**
+     * Tool
+     */
+    tool: string;
 };
 
 /**

@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from enums.chat import ChatErrorCode
+from enums.chat import ChatErrorCode, ToolCallStatus
 
 EXCERPT_CHARS = 300
 
@@ -83,7 +83,28 @@ class Stopped(_Event):
     type: Literal["stopped"] = "stopped"
 
 
-RunEvent = Annotated[RunStarted | Retrieval | TextDelta | MessageEnd | RunError | Stopped, Field(discriminator="type")]
+class ToolCallStarted(_Event):
+    """The model called a tool. Arguments are not sent: they are stored on the message for admins."""
+
+    type: Literal["tool_call_started"] = "tool_call_started"
+    call_id: str
+    tool: str
+
+
+class ToolCallFinished(_Event):
+    """A tool call ended. Its result is not sent: it is stored on the message for admins."""
+
+    type: Literal["tool_call_finished"] = "tool_call_finished"
+    call_id: str
+    tool: str
+    status: ToolCallStatus
+    error_code: str | None = None
+
+
+RunEvent = Annotated[
+    RunStarted | Retrieval | TextDelta | ToolCallStarted | ToolCallFinished | MessageEnd | RunError | Stopped,
+    Field(discriminator="type"),
+]
 RUN_EVENT = TypeAdapter(RunEvent)
 TERMINAL_EVENT_TYPES = frozenset({"message_end", "error", "stopped"})
 

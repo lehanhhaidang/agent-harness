@@ -28,4 +28,12 @@ class ChatErrorCode(StrEnum):
     MODEL_UNAVAILABLE = "model_unavailable"
     MODEL_QUOTA_EXCEEDED = "model_quota_exceeded"
     NOT_CONFIGURED = "not_configured"
+    TOOL_LIMIT_REACHED = "tool_limit_reached"
     INTERNAL_ERROR = "internal_error"
+
+
+class ToolCallStatus(StrEnum):
+    """How one tool call inside a run ended."""
+
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"

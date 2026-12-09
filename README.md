@@ -122,7 +122,7 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 | P1 | Knowledge bases, hybrid search, per-role access, citations | Done |
 | P2 | Deployments and API: headless API, standalone chat page, rate limits | Done |
 | P3 | Tools, agent, and human approval (MCP over HTTP) | Next |
-| P4 | Agents everywhere: a setup agent, scheduled agents, Telegram | |
+| P4 | Agents everywhere: setup agent, scheduled agents, canvas workflows, channel connectors, Beso as an MCP server | |
 | P5 | Model operations: fallbacks, key rotation, caching statistics | |
 | P6 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
 | P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Step 1 done, paused |

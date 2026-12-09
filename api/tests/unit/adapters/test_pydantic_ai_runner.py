@@ -1,49 +1,192 @@
-"""The Pydantic AI runner streams text, stops on request, and translates failures. No network."""
+"""The Pydantic AI runner streams text, runs tools, stops on request, and translates failures. No network."""
+
+import time
+from collections.abc import AsyncIterator, Mapping
+from typing import Any
 
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError
-from pydantic_ai.models.function import FunctionModel
+from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.messages import ModelRequest as AgentRequest
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
-from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
+from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
+from enums.chat import ToolCallStatus
 from enums.providers import ProviderErrorKind
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
-from services.chat.contracts import ChatModelError, ModelRequest, Turn
+from services.chat.contracts import (
+    ChatModelError,
+    ModelRequest,
+    RunnerEvent,
+    RunTool,
+    TextChunk,
+    ToolCallBegan,
+    ToolCallEnded,
+    ToolLimitReachedError,
+    ToolOutcome,
+    Turn,
+)
 from tests.fakes.chat import scripted_model
 
 OUTBOUND = GuardedOutboundHttp(OutboundPolicy())
 REQUEST = ModelRequest(
     provider="p", model="m", credentials={}, system_prompt="Be brief.", history=[Turn("Hi", "Hello")], question="Q?"
 )
+ORDER_SCHEMA = {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}
+
+
+def tool(invoke: Any, name: str = "lookup_order") -> RunTool:
+    return RunTool(name=name, description="Look up an order.", parameters=ORDER_SCHEMA, invoke=invoke)
+
+
+def tool_then_answer(calls: int = 1) -> FunctionModel:
+    """Calls `lookup_order` `calls` times (one per model request), then answers with the last tool result."""
+
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+        returns = [p for m in messages if isinstance(m, AgentRequest) for p in m.parts if isinstance(p, ToolReturnPart)]
+        if len(returns) < calls:
+            yield "Checking. "
+            yield {
+                0: DeltaToolCall(name="lookup_order", json_args='{"order_id": "A1"}', tool_call_id=f"c{len(returns)}")
+            }
+            return
+        yield "Result: " + str(returns[-1].content)[-40:]
+
+    return FunctionModel(stream_function=stream)
+
+
+def run(runner: PydanticAIChatRunner, request: ModelRequest = REQUEST, stop_after: int | None = None):
+    events: list[RunnerEvent] = []
+
+    def sink(event: RunnerEvent) -> bool:
+        events.append(event)
+        return stop_after is None or len(events) < stop_after
+
+    return runner.run(request, sink), events
 
 
 def test_streams_all_chunks_and_reports_usage() -> None:
-    received: list[str] = []
-    runner = PydanticAIChatRunner(scripted_model(["One", " two", " three"]), OUTBOUND)
+    result, events = run(PydanticAIChatRunner(scripted_model(["One", " two", " three"]), OUTBOUND))
 
-    result = runner.stream(REQUEST, lambda text: received.append(text) is None)
-
-    assert "".join(received) == "One two three"
+    assert "".join(e.text for e in events if isinstance(e, TextChunk)) == "One two three"
     assert result.completed
     assert result.usage.output_tokens > 0
+    assert result.tool_calls == ()
 
 
-def test_stops_when_the_callback_asks() -> None:
-    received: list[str] = []
-    runner = PydanticAIChatRunner(scripted_model(["One", " two", " three"]), OUTBOUND)
-
-    result = runner.stream(REQUEST, lambda text: received.append(text) is None and len(received) < 1)
+def test_stops_when_the_sink_asks() -> None:
+    result, events = run(PydanticAIChatRunner(scripted_model(["One", " two", " three"]), OUTBOUND), stop_after=1)
 
     assert not result.completed
-    assert len(received) == 1
+    assert len(events) == 1
 
 
 def test_provider_errors_become_chat_model_errors() -> None:
-    async def failing(messages, info):  # pragma: no cover - the error is raised before any chunk
+    async def failing(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str]:  # pragma: no cover
         raise ModelHTTPError(status_code=429, model_name="m")
         yield ""
 
     runner = PydanticAIChatRunner(lambda *_: FunctionModel(stream_function=failing), OUTBOUND)
 
     with pytest.raises(ChatModelError) as caught:
-        runner.stream(REQUEST, lambda text: True)
+        run(runner)
     assert caught.value.kind is ProviderErrorKind.RATE_LIMIT
+
+
+def test_calls_a_tool_reports_it_in_order_and_records_it() -> None:
+    seen: list[Mapping[str, Any]] = []
+
+    def lookup(arguments: Mapping[str, Any]) -> ToolOutcome:
+        seen.append(arguments)
+        return ToolOutcome.ok("Order A1 shipped.")
+
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND)
+    result, events = run(runner, _with_tools(lookup))
+
+    kinds = [type(e).__name__ for e in events]
+    assert kinds.index("ToolCallBegan") < kinds.index("ToolCallEnded")
+    assert isinstance(events[kinds.index("ToolCallEnded")], ToolCallEnded)
+    assert seen == [{"order_id": "A1"}]
+    [call] = result.tool_calls
+    assert (call.tool, call.status, call.arguments, call.error_code) == (
+        "lookup_order",
+        ToolCallStatus.SUCCEEDED,
+        {"order_id": "A1"},
+        None,
+    )
+    assert call.result == "Order A1 shipped."
+    answer = "".join(e.text for e in events if isinstance(e, TextChunk))
+    assert answer.startswith("Checking. ")
+    assert "</tool_result>" in answer  # the model saw the spotlighted block
+    assert result.completed
+
+
+def _with_tools(invoke: Any, name: str = "lookup_order") -> ModelRequest:
+    return ModelRequest(
+        provider=REQUEST.provider,
+        model=REQUEST.model,
+        credentials=REQUEST.credentials,
+        system_prompt=REQUEST.system_prompt,
+        history=REQUEST.history,
+        question=REQUEST.question,
+        tools=(tool(invoke, name),),
+    )
+
+
+def test_a_failing_tool_is_reported_and_the_run_continues() -> None:
+    def broken(arguments: Mapping[str, Any]) -> ToolOutcome:
+        raise RuntimeError("boom")
+
+    result, events = run(PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND), _with_tools(broken))
+
+    ended = next(e for e in events if isinstance(e, ToolCallEnded))
+    assert (ended.status, ended.error_code) == (ToolCallStatus.FAILED, "tool_error")
+    assert result.completed
+
+
+def test_a_tool_error_outcome_is_failed_with_its_code() -> None:
+    result, _ = run(
+        PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND),
+        _with_tools(lambda arguments: ToolOutcome.error("order_not_found")),
+    )
+
+    assert result.tool_calls[0].status is ToolCallStatus.FAILED
+    assert result.tool_calls[0].error_code == "order_not_found"
+
+
+def test_a_slow_tool_times_out() -> None:
+    def slow(arguments: Mapping[str, Any]) -> ToolOutcome:
+        time.sleep(0.5)
+        return ToolOutcome.ok("late")
+
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND, ToolLimits(tool_timeout_seconds=0.05))
+    result, _ = run(runner, _with_tools(slow))
+
+    assert result.tool_calls[0].error_code == "tool_timeout"
+
+
+def test_results_are_cut_to_the_limit() -> None:
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND, ToolLimits(result_max_chars=5))
+    result, _ = run(runner, _with_tools(lambda arguments: ToolOutcome.ok("abcdefghij")))
+
+    assert result.tool_calls[0].result.startswith("abcde\n[result cut")
+
+
+def test_too_many_tool_calls_raise_with_what_happened() -> None:
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(calls=5), OUTBOUND, ToolLimits(max_tool_calls=2))
+
+    with pytest.raises(ToolLimitReachedError) as caught:
+        run(runner, _with_tools(lambda arguments: ToolOutcome.ok("ok")))
+    assert len(caught.value.tool_calls) == 2
+
+
+def test_tool_events_are_paired() -> None:
+    _, events = run(
+        PydanticAIChatRunner(lambda *_: tool_then_answer(calls=2), OUTBOUND),
+        _with_tools(lambda arguments: ToolOutcome.ok("ok")),
+    )
+
+    began = [e.call_id for e in events if isinstance(e, ToolCallBegan)]
+    ended = [e.call_id for e in events if isinstance(e, ToolCallEnded)]
+    assert began == ended
+    assert len(began) == 2

@@ -12,3 +12,13 @@ class ChatSettings(BaseSettings):
     CHAT_SSE_IDLE_TIMEOUT_SECONDS: int = Field(
         default=300, gt=0, description="Close the event stream after this long without an event from the worker."
     )
+    CHAT_RUN_TIMEOUT_SECONDS: int = Field(
+        default=300, gt=0, description="A whole chat run, model requests and tool calls together, ends after this."
+    )
+    CHAT_TOOL_TIMEOUT_SECONDS: int = Field(default=30, gt=0, description="One tool call fails after this long.")
+    CHAT_MAX_TOOL_CALLS_PER_RUN: int = Field(
+        default=10, ge=0, description="Tool calls allowed in one run; the run fails with `tool_limit_reached` past it."
+    )
+    TOOL_RESULT_MAX_CHARS: int = Field(
+        default=20_000, gt=0, description="A tool result is cut to this many characters before the model sees it."
+    )

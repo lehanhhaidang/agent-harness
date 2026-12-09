@@ -561,6 +561,7 @@
           "model_unavailable",
           "model_quota_exceeded",
           "not_configured",
+          "tool_limit_reached",
           "internal_error"
         ],
         "title": "ChatErrorCode",
@@ -3665,6 +3666,14 @@
           },
           "status": {
             "$ref": "#/components/schemas/MessageStatus"
+          },
+          "tool_calls": {
+            "description": "In call order.",
+            "items": {
+              "$ref": "#/components/schemas/ToolCallSummaryResponse"
+            },
+            "title": "Tool Calls",
+            "type": "array"
           }
         },
         "required": [
@@ -4096,6 +4105,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/MessageStatus"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallSummaryResponse"
+            },
+            "title": "Tool Calls",
+            "type": "array"
           }
         },
         "required": [
@@ -4118,7 +4134,9 @@
             "retrieval": "#/components/schemas/Retrieval",
             "run_started": "#/components/schemas/RunStarted",
             "stopped": "#/components/schemas/Stopped",
-            "text_delta": "#/components/schemas/TextDelta"
+            "text_delta": "#/components/schemas/TextDelta",
+            "tool_call_finished": "#/components/schemas/ToolCallFinished",
+            "tool_call_started": "#/components/schemas/ToolCallStarted"
           },
           "propertyName": "type"
         },
@@ -4131,6 +4149,12 @@
           },
           {
             "$ref": "#/components/schemas/TextDelta"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallStarted"
+          },
+          {
+            "$ref": "#/components/schemas/ToolCallFinished"
           },
           {
             "$ref": "#/components/schemas/MessageEnd"
@@ -4229,6 +4253,134 @@
           "kid"
         ],
         "title": "TokenHeaderResponse",
+        "type": "object"
+      },
+      "ToolCallFinished": {
+        "description": "A tool call ended. Its result is not sent: it is stored on the message for admins.",
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ToolCallStatus"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool_call_finished",
+            "default": "tool_call_finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "call_id",
+          "tool",
+          "status"
+        ],
+        "title": "ToolCallFinished",
+        "type": "object"
+      },
+      "ToolCallStarted": {
+        "description": "The model called a tool. Arguments are not sent: they are stored on the message for admins.",
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool_call_started",
+            "default": "tool_call_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "call_id",
+          "tool"
+        ],
+        "title": "ToolCallStarted",
+        "type": "object"
+      },
+      "ToolCallStatus": {
+        "description": "How one tool call inside a run ended.",
+        "enum": [
+          "succeeded",
+          "failed"
+        ],
+        "title": "ToolCallStatus",
+        "type": "string"
+      },
+      "ToolCallSummaryResponse": {
+        "description": "A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ToolCallStatus"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "status"
+        ],
+        "title": "ToolCallSummaryResponse",
         "type": "object"
       },
       "UploadLimitsBody": {

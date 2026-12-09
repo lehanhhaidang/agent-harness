@@ -14,7 +14,7 @@ from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 from sqlalchemy import Engine
 
-from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
+from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
 from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
@@ -292,7 +292,16 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             runs=chat_store,
             configs=SqlChatConfigSource(session_factory),
             credentials=ProviderServiceCredentials(providers),
-            model=PydanticAIChatRunner(catalog.build_model, outbound),
+            model=PydanticAIChatRunner(
+                catalog.build_model,
+                outbound,
+                ToolLimits(
+                    run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
+                    tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
+                    max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
+                    result_max_chars=settings.TOOL_RESULT_MAX_CHARS,
+                ),
+            ),
             knowledge=retrieval,
             events=run_events,
             stop_flags=stop_flags,

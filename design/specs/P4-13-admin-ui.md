@@ -1,10 +1,10 @@
-# P4-09: Admin UI for agents
+# P4-13: Admin UI for agents
 
 **Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
 
 ## 1. Goal
 
-Admin pages for triggers, destinations, background run history, the channel deployments, and the Setup Agent. ([P4 step 9](../phases/P4.md#9-admin-ui)).
+Admin pages for triggers, destinations, background run history, the channel deployments, and the Setup Agent. ([P4 step 13](../phases/P4.md#13-admin-ui)).
 
 ## 2. Behavior (outline)
 
@@ -13,7 +13,9 @@ Sources: the phase plan's decisions and their basis; check the current external 
 - App menu **Automations**: triggers (schedule and webhook), their destinations, and run history with status and links to the transcript.
 - Deployments: a card per channel deployment with Setup (credentials, webhook status), Identity & roles (fixed role and per-user mapping), Limits, Connect (bot or page link).
 - The Setup Agent's app shows **Restore defaults**.
-- Guide pages for automations, Telegram, and the Setup Agent.
+- Workflows list per app or workspace, with run history.
+- An app's **MCP** setting: expose it as an MCP tool, with its name, description, and the server address.
+- Guide pages for automations, workflows, channels, and the Setup Agent.
 
 ## 3. Access and limits
 

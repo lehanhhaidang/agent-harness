@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from enums.chat import ChatErrorCode, MessageStatus
+from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.chat.contracts import (
@@ -14,7 +14,12 @@ from services.chat.contracts import (
     ConversationNotFoundError,
     HistoryDisabledError,
     InvalidQuestionError,
+    RunnerEvent,
     RunNotFoundError,
+    TextChunk,
+    ToolCallBegan,
+    ToolCallEnded,
+    ToolCallRecord,
 )
 from services.chat.events import EXCERPT_CHARS, Retrieval, RunError
 from services.chat.service import ChatRunService, ChatService
@@ -330,3 +335,58 @@ def test_a_refused_conversation_never_reaches_the_rate_limiter() -> None:
         harness.chat.start(user(), ConversationId(uuid4()), "Hi")
 
     assert harness.gate.messages == []
+
+
+LOOKUP = ToolCallRecord(
+    call_id="c1",
+    tool="lookup_order",
+    arguments={"order_id": "A1"},
+    status=ToolCallStatus.SUCCEEDED,
+    result="shipped",
+    error_code=None,
+    latency_ms=12,
+)
+TOOL_SCRIPT: list[RunnerEvent] = [
+    TextChunk(text="Checking. "),
+    ToolCallBegan(call_id="c1", tool="lookup_order"),
+    ToolCallEnded(call_id="c1", tool="lookup_order", status=ToolCallStatus.SUCCEEDED, error_code=None),
+    TextChunk(text="It shipped."),
+]
+
+
+def test_tool_calls_are_streamed_in_order_and_stored_without_arguments_in_events() -> None:
+    harness = Harness(ScriptedRunner(script=TOOL_SCRIPT, tool_calls=(LOOKUP,)))
+
+    started = harness.chat.start(user(), None, "Where is A1?")
+    harness.worker.execute(started.run_id)
+
+    assert harness.events.types(started.run_id) == [
+        "run_started",
+        "text_delta",
+        "tool_call_started",
+        "tool_call_finished",
+        "text_delta",
+        "message_end",
+    ]
+    finished = next(s.event for s in harness.events.streams[started.run_id] if s.event.type == "tool_call_finished")
+    assert finished.model_dump(exclude={"run_id", "conversation_id", "created_at"}) == {
+        "type": "tool_call_finished",
+        "call_id": "c1",
+        "tool": "lookup_order",
+        "status": ToolCallStatus.SUCCEEDED,
+        "error_code": None,
+    }
+    assert harness.store.runs[started.run_id].answer == "Checking. It shipped."
+    assert harness.store.outcomes[started.run_id].tool_calls == (LOOKUP,)
+
+
+def test_tool_limit_ends_with_an_error_and_keeps_what_happened() -> None:
+    harness = Harness(ScriptedRunner(script=TOOL_SCRIPT[:3], tool_calls=(LOOKUP,), limit_reached=True))
+
+    started = harness.chat.start(user(), None, "Loop forever")
+    harness.worker.execute(started.run_id)
+
+    assert harness.events.types(started.run_id)[-1] == "error"
+    run = harness.store.runs[started.run_id]
+    assert (run.status, run.error_code, run.answer) == (MessageStatus.FAILED, "tool_limit_reached", "Checking. ")
+    assert harness.store.outcomes[started.run_id].tool_calls == (LOOKUP,)

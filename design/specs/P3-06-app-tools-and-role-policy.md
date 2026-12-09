@@ -1,10 +1,10 @@
-# P3-04: App tools and per-role policy
+# P3-06: App tools and per-role policy
 
 **Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
 
 ## 1. Goal
 
-Attach tools to an app with a policy per tool: allowed roles, approval (never, always, when arguments match a condition), timeout, and rate limit. A run only offers the model the tools the caller's roles may use. ([P3 step 4](../phases/P3.md#4-app-tools-and-per-role-policy)).
+Attach tools to an app with a policy per tool: allowed roles, approval (never, always, when arguments match a condition), timeout, and rate limit. A run only offers the model the tools the caller's roles may use. ([P3 step 6](../phases/P3.md#6-app-tools-and-per-role-policy)).
 
 ## 2. Behavior (outline)
 

@@ -1,10 +1,10 @@
-# P3-05: Approval, idempotency, and audit
+# P3-07: Approval, idempotency, and audit
 
 **Status:** skeleton. Research the open questions, write the full behavior examples, and get the owner's approval before coding.
 
 ## 1. Goal
 
-Pause a run when a tool call needs approval, store its state, let the right person approve or reject, resume exactly once, expire undecided requests, and audit everything. ([P3 step 5](../phases/P3.md#5-approval-idempotency-and-audit)).
+Pause a run when a tool call needs approval, store its state, let the right person approve or reject, resume exactly once, expire undecided requests, and audit everything. ([P3 step 7](../phases/P3.md#7-approval-idempotency-and-audit)).
 
 ## 2. Behavior (outline)
 
