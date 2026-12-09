@@ -4,13 +4,13 @@
 
 ## 1. Goal
 
-Show P3 is done with the refund scenario, automated and manual, and update the records. ([P3 step 10](../phases/P3.md#10-acceptance)).
+Show P3 is done with the `send_email` scenario, automated and manual, and update the records. ([P3 step 10](../phases/P3.md#10-acceptance)).
 
 ## 2. Behavior (outline)
 
 Sources: the phase plan's decisions and their basis; check the current Pydantic AI and MCP documentation before writing the full spec.
 
-- Automated: an app with the demo `refund` tool; role `guest` cannot see or call it; role `staff` calls it, the run waits, an admin approves, the refund is recorded once even if the resume runs twice; rejection and timeout paths; every step in the audit log.
+- Automated: an app with `send_email` sending to a local SMTP catcher (such as Mailpit); role `guest` cannot see or call it; role `staff` calls it, the run waits, an admin approves, the email is sent once even if the resume runs twice; rejection and timeout paths; every step in the audit log.
 - Manual on the owner's stack with a real model: the same through the widget and the Admin UI inbox; one MCP server connected and a changed tool blocked.
 - Update the roadmap, decision log, `PROJECT.md`, and the user guide.
 

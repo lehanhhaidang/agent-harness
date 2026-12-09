@@ -1,0 +1,147 @@
+"""Tool use cases: list plugins, manage encrypted tool credentials, and build runnable tools."""
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from enums.tools import ToolErrorCode, ToolSource
+from libs.caller import AdminCaller, WorkspaceId
+from services.chat.contracts import RunTool, ToolCall, ToolOutcome
+from services.providers.contracts import (
+    ConnectionCheck,
+    CredentialCipher,
+    CredentialStore,
+    CredentialValues,
+    InvalidCredentialsInputError,
+    MaskedCredentials,
+)
+from services.providers.credentials import mask_values, merge_and_validate
+from services.tools.contracts import (
+    InvalidToolSettingsError,
+    ToolContext,
+    ToolCredentialsNotConfiguredError,
+    ToolDefinition,
+    ToolInvocation,
+    ToolPlugin,
+    ToolPluginCatalog,
+    ToolPluginSummary,
+    ToolSpec,
+)
+
+CREDENTIALS_MISSING_TEXT = "This tool is not set up: its credentials are missing. Tell the user it is unavailable."
+
+
+@dataclass(frozen=True, slots=True)
+class ToolService:
+    """Every admin (owner or admin) may list tools and manage tool credentials.
+
+    Invariants:
+    - Credentials are stored encrypted, bound to their workspace and plugin, and never returned unmasked.
+    - Stored values always satisfy the plugin's credential schema.
+    - A built tool decrypts credentials only for the workspace in its context.
+    """
+
+    catalog: ToolPluginCatalog
+    store: CredentialStore
+    cipher: CredentialCipher
+
+    def list_plugins(self, caller: AdminCaller) -> list[ToolPluginSummary]:
+        configured = self.store.configured_providers(caller.workspace_id)
+        return [
+            ToolPluginSummary(
+                manifest=p.manifest,
+                configured=not p.manifest.credential_schema or p.manifest.name in configured,
+            )
+            for p in self.catalog.all()
+        ]
+
+    def definitions(self) -> list[ToolDefinition]:
+        """Every tool of every installed plugin, described the same way."""
+        return [_definition(p, spec) for p in self.catalog.all() for spec in p.manifest.tools]
+
+    def get_credentials(self, caller: AdminCaller, plugin: str) -> MaskedCredentials:
+        """Raises `UnknownToolPluginError` or `ToolCredentialsNotConfiguredError`."""
+        manifest = self.catalog.get(plugin).manifest
+        values = self._load(caller.workspace_id, plugin)
+        if values is None:
+            raise ToolCredentialsNotConfiguredError
+        return MaskedCredentials(provider=plugin, values=mask_values(manifest.credential_schema, values))
+
+    def save_credentials(self, caller: AdminCaller, plugin: str, submitted: Mapping[str, str]) -> MaskedCredentials:
+        """Validate, keep stored secrets echoed masked, encrypt, store.
+
+        Raises `UnknownToolPluginError` or `InvalidCredentialsInputError`.
+        """
+        schema = self.catalog.get(plugin).manifest.credential_schema
+        values = merge_and_validate(schema, submitted, self._load(caller.workspace_id, plugin))
+        encrypted = self.cipher.encrypt(json.dumps(values), _context(caller.workspace_id, plugin))
+        self.store.save(caller.workspace_id, plugin, encrypted)
+        return MaskedCredentials(provider=plugin, values=mask_values(schema, values))
+
+    def delete_credentials(self, caller: AdminCaller, plugin: str) -> None:
+        """Raises `UnknownToolPluginError`."""
+        self.catalog.get(plugin)
+        self.store.delete(caller.workspace_id, plugin)
+
+    def check_connection(
+        self, caller: AdminCaller, plugin: str, submitted: Mapping[str, str] | None = None
+    ) -> ConnectionCheck:
+        """Check unsaved values when `submitted` is given (masked secrets resolve to stored ones), else stored ones.
+
+        Raises `UnknownToolPluginError`, `InvalidCredentialsInputError`, or `ToolCredentialsNotConfiguredError`.
+        """
+        found = self.catalog.get(plugin)
+        schema = found.manifest.credential_schema
+        existing = self._load(caller.workspace_id, plugin)
+        if submitted is not None:
+            values: CredentialValues = merge_and_validate(schema, submitted, existing)
+        elif existing is not None or not schema:
+            values = dict(existing or {})
+        else:
+            raise ToolCredentialsNotConfiguredError
+        return found.check_connection(values)
+
+    def run_tool(self, tool: str, settings: Mapping[str, str], context: ToolContext) -> RunTool:
+        """A tool for one run of the agent, with the admin's `settings` for it.
+
+        Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
+        credentials that are not saved is still built; each call returns `credentials_missing`.
+        Raises `UnknownToolError` or `InvalidToolSettingsError`.
+        """
+        plugin = self.catalog.plugin_of(tool)
+        spec = next(s for s in plugin.manifest.tools if s.name == tool)
+        try:
+            checked = merge_and_validate(spec.settings_schema, settings, None)
+        except InvalidCredentialsInputError as error:
+            raise InvalidToolSettingsError(error.message) from error
+        credentials = self._load(context.workspace_id, plugin.manifest.name)
+        missing = bool(plugin.manifest.credential_schema) and credentials is None
+
+        def invoke(call: ToolCall) -> ToolOutcome:
+            if missing:
+                return ToolOutcome.error(ToolErrorCode.CREDENTIALS_MISSING, CREDENTIALS_MISSING_TEXT)
+            return plugin.invoke(ToolInvocation(tool, call, credentials or {}, checked, context))
+
+        return RunTool(name=spec.name, description=spec.model_description, parameters=spec.parameters, invoke=invoke)
+
+    def _load(self, workspace_id: WorkspaceId, plugin: str) -> CredentialValues | None:
+        encrypted = self.store.get(workspace_id, plugin)
+        if encrypted is None:
+            return None
+        decoded = json.loads(self.cipher.decrypt(encrypted, _context(workspace_id, plugin)))
+        return {str(k): str(v) for k, v in decoded.items()}
+
+
+def _definition(plugin: ToolPlugin, spec: ToolSpec) -> ToolDefinition:
+    return ToolDefinition(
+        name=spec.name,
+        description=spec.model_description,
+        parameters=spec.parameters,
+        source=ToolSource.NATIVE,
+        plugin=plugin.manifest.name,
+        hints=spec.hints,
+    )
+
+
+def _context(workspace_id: WorkspaceId, plugin: str) -> str:
+    return f"tool-credentials:{workspace_id}:{plugin}"

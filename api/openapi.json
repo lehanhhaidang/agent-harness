@@ -4383,6 +4383,155 @@
         "title": "ToolCallSummaryResponse",
         "type": "object"
       },
+      "ToolCheckRequest": {
+        "properties": {
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unsaved values to check; omit to check saved ones.",
+            "title": "Values"
+          }
+        },
+        "title": "ToolCheckRequest",
+        "type": "object"
+      },
+      "ToolCredentialsResponse": {
+        "properties": {
+          "plugin": {
+            "title": "Plugin",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Secret fields are masked. Send a masked value back to keep it.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "plugin",
+          "values"
+        ],
+        "title": "ToolCredentialsResponse",
+        "type": "object"
+      },
+      "ToolHintsResponse": {
+        "properties": {
+          "destructive": {
+            "title": "Destructive",
+            "type": "boolean"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read_only",
+          "destructive"
+        ],
+        "title": "ToolHintsResponse",
+        "type": "object"
+      },
+      "ToolPluginResponse": {
+        "properties": {
+          "configured": {
+            "description": "Credentials are saved, or the plugin needs none.",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "credential_schema": {
+            "items": {
+              "$ref": "#/components/schemas/FormFieldResponse"
+            },
+            "title": "Credential Schema",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolResponse"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "configured",
+          "credential_schema",
+          "tools"
+        ],
+        "title": "ToolPluginResponse",
+        "type": "object"
+      },
+      "ToolResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "hints": {
+            "$ref": "#/components/schemas/ToolHintsResponse"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "description": "JSON schema of the arguments the model fills.",
+            "title": "Parameters",
+            "type": "object"
+          },
+          "settings_schema": {
+            "description": "Values the admin sets when attaching the tool.",
+            "items": {
+              "$ref": "#/components/schemas/FormFieldResponse"
+            },
+            "title": "Settings Schema",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "parameters",
+          "settings_schema",
+          "hints"
+        ],
+        "title": "ToolResponse",
+        "type": "object"
+      },
       "UploadLimitsBody": {
         "properties": {
           "allowed_extensions": {
@@ -8238,6 +8387,209 @@
         "summary": "Run Setup",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/console/api/tools": {
+      "get": {
+        "operationId": "list_tool_plugins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolPluginResponse"
+                  },
+                  "title": "Response List Tool Plugins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tool Plugins",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/tools/{plugin}/check": {
+      "post": {
+        "description": "Makes one real, minimal call: a one-result search, or an SMTP login without sending.",
+        "operationId": "check_tool_connection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Tool Connection",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/tools/{plugin}/credentials": {
+      "delete": {
+        "operationId": "delete_tool_credentials",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tool Credentials",
+        "tags": [
+          "tools"
+        ]
+      },
+      "get": {
+        "operationId": "get_tool_credentials",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCredentialsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tool Credentials",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "operationId": "save_tool_credentials",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plugin",
+            "required": true,
+            "schema": {
+              "title": "Plugin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCredentialsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Tool Credentials",
+        "tags": [
+          "tools"
         ]
       }
     },

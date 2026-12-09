@@ -53,7 +53,7 @@ class ConnectionCheckResponse(BaseModel):
     message: str | None
 
 
-def _field(spec: FormField) -> FormFieldResponse:
+def field_response(spec: FormField) -> FormFieldResponse:
     return FormFieldResponse(
         name=spec.name,
         label=spec.label,
@@ -74,8 +74,8 @@ def _provider(summary: ProviderSummary) -> ProviderResponse:
         description=manifest.description,
         configured=summary.configured,
         model_placeholder=manifest.model_placeholder,
-        credential_schema=[_field(f) for f in manifest.credential_schema],
-        parameter_schema=[_field(f) for f in manifest.parameter_schema],
+        credential_schema=[field_response(f) for f in manifest.credential_schema],
+        parameter_schema=[field_response(f) for f in manifest.parameter_schema],
     )
 
 

@@ -6,7 +6,7 @@
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -221,7 +221,7 @@ class ChatRunService:
     def _answer(self, run: RunRecord, started: float) -> None:
         config = self.configs.resolve(run.owner.workspace_id, run.owner.app_id, run.role)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
-        sources = self._retrieve(run)
+        sources, show_sources = self._retrieve(run)
         block = knowledge_block([Passage(s.document_name, s.page, s.content) for s in sources])
         template, extra = with_knowledge(config.prompt_template, block)
         request = ModelRequest(
@@ -235,9 +235,14 @@ class ChatRunService:
         chunks: list[str] = []
 
         def on_event(event: RunnerEvent) -> bool:
+            nonlocal sources
             self.events.publish(run.run_id, self._stream_event(run, event))
             if isinstance(event, TextChunk):
                 chunks.append(event.text)
+            if isinstance(event, ToolCallEnded) and event.sources:
+                sources = merged_sources(sources, event.sources)
+                shown = [shown_source(source) for source in sources] if show_sources else []
+                self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
             return not self.stop_flags.is_stop_requested(run.run_id)
 
         try:
@@ -271,9 +276,11 @@ class ChatRunService:
         )
         self.events.publish(run.run_id, end)
 
-    def _retrieve(self, run: RunRecord) -> tuple[MessageSource, ...]:
+    def _retrieve(self, run: RunRecord) -> tuple[tuple[MessageSource, ...], bool]:
         """Search the app's knowledge bases with the run's role IDs (read back from the message row)
-        and announce the sources. Nothing is sent when the app has no knowledge bases."""
+        and announce the sources. Nothing is sent when the app has no knowledge bases.
+
+        Returns the sources and whether the app shows them to the end user."""
         result = self.knowledge.retrieve_for_app(run.owner.workspace_id, run.owner.app_id, _requester(run), run.query)
         sources = tuple(
             MessageSource(
@@ -291,7 +298,7 @@ class ChatRunService:
         if result.searched:
             shown = [shown_source(source) for source in sources] if result.show_sources else []
             self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
-        return sources
+        return sources, result.show_sources
 
     def _fail(  # noqa: PLR0913 - the failure's code, status, and message, plus what the run produced before it
         self,
@@ -330,6 +337,29 @@ def _requester(run: RunRecord) -> Requester:
     subject = claims.pop("id", None)
     claims.pop("role", None)
     return Requester(role_ids=run.role_ids, subject=subject, attributes=claims)
+
+
+def merged_sources(current: tuple[MessageSource, ...], found: tuple[MessageSource, ...]) -> tuple[MessageSource, ...]:
+    """`current` followed by the chunks of `found` it does not hold yet, numbered on from the last position.
+
+    A chunk is the same when it has the same knowledge base and segment, or, for external records
+    without a segment, the same knowledge base, document name, and content.
+    """
+    seen = {_source_key(source) for source in current}
+    merged = list(current)
+    for source in found:
+        key = _source_key(source)
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(replace(source, position=len(merged) + 1))
+    return tuple(merged)
+
+
+def _source_key(source: MessageSource) -> tuple[object, ...]:
+    if source.segment_id is not None:
+        return (source.knowledge_base_id, source.segment_id)
+    return (source.knowledge_base_id, source.document_name, source.content)
 
 
 def shown_source(source: MessageSource) -> RetrievedSource:

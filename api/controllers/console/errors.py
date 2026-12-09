@@ -80,13 +80,28 @@ from services.providers.contracts import (
     ProvidersError,
     UnknownProviderError,
 )
+from services.tools.contracts import (
+    InvalidToolSettingsError,
+    ToolCredentialsNotConfiguredError,
+    ToolsError,
+    UnknownToolError,
+    UnknownToolPluginError,
+)
 
 ConsoleError = (
-    AccountsError | ProvidersError | AppsError | DeploymentsError | KnowledgeError | FilesError | ExternalKnowledgeError
+    AccountsError
+    | ProvidersError
+    | ToolsError
+    | AppsError
+    | DeploymentsError
+    | KnowledgeError
+    | FilesError
+    | ExternalKnowledgeError
 )
 _CONSOLE_ERRORS = (
     AccountsError,
     ProvidersError,
+    ToolsError,
     AppsError,
     DeploymentsError,
     KnowledgeError,
@@ -106,6 +121,10 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     UnknownProviderError: (status.HTTP_404_NOT_FOUND, "unknown_provider"),
     CredentialsNotConfiguredError: (status.HTTP_404_NOT_FOUND, "credentials_not_configured"),
     InvalidCredentialsInputError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_credentials_input"),
+    UnknownToolPluginError: (status.HTTP_404_NOT_FOUND, "tool_plugin_not_found"),
+    UnknownToolError: (status.HTTP_404_NOT_FOUND, "tool_not_found"),
+    ToolCredentialsNotConfiguredError: (status.HTTP_404_NOT_FOUND, "credentials_not_configured"),
+    InvalidToolSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_tool_settings"),
     AppNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),

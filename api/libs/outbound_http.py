@@ -17,6 +17,7 @@ who could aim them elsewhere, and they live on private addresses that must stay 
 here.
 """
 
+import socket
 import ssl
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -24,7 +25,7 @@ from ipaddress import ip_network
 from typing import Any, Protocol
 
 import httpx
-from ssrfguard import Policy, SSRFGuardError
+from ssrfguard import Policy, SSRFGuardError, connect, resolve
 from ssrfguard.httpx import AsyncClient as GuardedAsyncClient
 from ssrfguard.httpx import Client as GuardedClient
 
@@ -51,6 +52,8 @@ class OutboundPolicy:
     max_redirects: int = 5
     proxy_url: str | None = None
     """Egress proxy for every request. None connects directly, with address pinning."""
+    allowed_socket_ports: frozenset[int] = frozenset({25, 465, 587})
+    """Ports `open_socket` may reach (mail submission for the email tool); never through the proxy."""
 
 
 class OutboundHttp(Protocol):
@@ -60,6 +63,19 @@ class OutboundHttp(Protocol):
 
     def async_client(self) -> httpx.AsyncClient:
         """Bound to the event loop that first uses it; build one per loop."""
+        ...
+
+
+class OutboundSockets(Protocol):
+    """Guarded TCP connections for protocols other than HTTP. `GuardedOutboundHttp` implements it too."""
+
+    def open_socket(self, host: str, port: int, timeout: float) -> socket.socket:
+        """A TCP connection for a protocol other than HTTP (SMTP), checked like an HTTP request.
+
+        The name is resolved once and the connection goes to a checked address. Raises
+        `OutboundRefusedError` when the port or every address is refused, `OSError` when the
+        connection fails. The caller owns and closes the socket.
+        """
         ...
 
 
@@ -80,6 +96,11 @@ class GuardedOutboundHttp:
             max_redirects=policy.max_redirects,
             allow_proxy=policy.proxy_url is not None,
         )
+        self._socket_guard = Policy(
+            allowed_schemes=frozenset({"tcp"}),
+            allowed_ports=policy.allowed_socket_ports,
+            allowed_networks=tuple(ip_network(cidr) for cidr in policy.allowed_networks),
+        )
         self._resolver = resolver
         self._options: dict[str, Any] = {
             "timeout": httpx.Timeout(policy.read_timeout_seconds, connect=policy.connect_timeout_seconds),
@@ -94,6 +115,16 @@ class GuardedOutboundHttp:
 
     def async_client(self) -> httpx.AsyncClient:
         return GuardedAsyncClient(policy=self._guard, resolver=self._resolver, **self._options)
+
+    def open_socket(self, host: str, port: int, timeout: float) -> socket.socket:
+        target = self._socket_guard.check_url(f"tcp://{_authority(host)}:{port}")
+        addresses = resolve(target, policy=self._socket_guard, resolver=self._resolver)
+        return connect(addresses, policy=self._socket_guard, timeout=timeout)
+
+
+def _authority(host: str) -> str:
+    """An IPv6 literal needs brackets inside a URL."""
+    return f"[{host}]" if ":" in host and not host.startswith("[") else host
 
 
 def blocked_by_policy(error: BaseException) -> bool:

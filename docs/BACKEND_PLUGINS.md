@@ -64,6 +64,9 @@ Plugins implement capabilities; they do not own policy. Permissions, approval ru
 ## Tools
 
 - Native tool plugins and MCP tools are adapted into one Tool Registry with a common tool definition.
+- A native tool plugin's manifest has one credential form for the plugin and, per tool, the arguments the model fills (`parameters`, a JSON schema) and the settings the admin fills when attaching the tool to an app (`settings_schema`). The model never sees the settings. Built-ins live in `api/providers/tool/`; third-party plugins use the entry-point group `beso.plugins.tool`, and tool names must be unique across all plugins.
+- A tool never raises for an expected failure: it returns a stable error code (`invalid_arguments`, `credentials_missing`, `host_not_allowed`, `blocked_address`, …) and a short message for the model.
+- Protocols other than HTTP (SMTP) connect through `OutboundSockets.open_socket`, which checks the address like the HTTP clients and only reaches the operator's allowed socket ports.
 - MCP servers connect over HTTP only (stdio is deferred). The admin approves each server; the harness pins a hash of each tool description at approval time and blocks the tool when the description changes until re-approved.
 - MCP tool annotations (`readOnlyHint`, `destructiveHint`) are untrusted hints. They may seed suggested defaults in the Admin UI but never decide approval.
 - Tool results are untrusted input: validate them at the boundary and pass them through moderation when the admin enables it.

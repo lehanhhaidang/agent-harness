@@ -47,7 +47,7 @@ from libs.clock import utcnow
 from libs.ids import new_id
 from libs.keys import derive_key
 from libs.outbound_http import GuardedOutboundHttp
-from providers.registry import build_embedding_registry, build_plugin_catalog
+from providers.registry import build_embedding_registry, build_plugin_catalog, build_tool_catalog
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
 from repositories.api_keys.api_key_repository import SqlApiKeyStore
@@ -65,6 +65,7 @@ from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
+from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
@@ -88,6 +89,7 @@ from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
 from services.retrieval.service import RetrievalService
 from services.system.health import HealthService
+from services.tools.service import ToolService
 from services.widget.admission import WidgetAdmissionService
 
 INDEXING_LOCK_SECONDS = 30 * 60
@@ -142,6 +144,7 @@ class ApplicationServices:
     sessions: SessionService
     members: MemberService
     providers: ProviderService
+    tools: ToolService
     apps: AppService
     deployments: DeploymentService
     prompts: PromptService
@@ -258,6 +261,11 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
+        tools=ToolService(
+            catalog=build_tool_catalog(outbound, retrieval, settings.TOOL_DOWNLOAD_MAX_BYTES),
+            store=SqlToolCredentialStore(session_factory),
+            cipher=AesGcmCredentialCipher(derive_key(master_key, "tool-credentials")),
+        ),
         apps=AppService(apps=app_store, catalog=catalog),
         deployments=DeploymentService(
             store=SqlDeploymentStore(session_factory),
