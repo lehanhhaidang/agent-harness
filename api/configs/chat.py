@@ -22,6 +22,12 @@ class ChatSettings(BaseSettings):
     TOOL_RESULT_MAX_CHARS: int = Field(
         default=20_000, gt=0, description="A tool result is cut to this many characters before the model sees it."
     )
+    TOOL_IMPORT_MAX_DOCUMENT_BYTES: int = Field(
+        default=1024 * 1024, gt=0, description="Largest OpenAPI document an admin may import (spec P3-04)."
+    )
+    TOOL_IMPORT_MAX_OPERATIONS: int = Field(
+        default=100, gt=0, description="Most operations one OpenAPI import may keep as tools (spec P3-04)."
+    )
     TOOL_DOWNLOAD_MAX_BYTES: int = Field(
         default=2 * 1024 * 1024,
         gt=0,

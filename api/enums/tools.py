@@ -4,9 +4,33 @@ from enum import StrEnum
 
 
 class ToolSource(StrEnum):
-    """Where a tool comes from. Steps 3 and 4 of P3 add MCP servers, OpenAPI imports, HTTP tools, and apps."""
+    """Where a tool comes from. Step 3 of P3 adds MCP servers; apps as tools follow in step 4."""
 
     NATIVE = "native"
+    OPENAPI = "openapi"
+    HTTP = "http"
+
+
+class ParameterLocation(StrEnum):
+    """Where an OpenAPI parameter goes in the request (cookie parameters are not supported)."""
+
+    PATH = "path"
+    QUERY = "query"
+    HEADER = "header"
+
+
+class BodyKind(StrEnum):
+    JSON = "json"
+    FORM = "form"
+
+
+class ApiAuthType(StrEnum):
+    """How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6)."""
+
+    NONE = "none"
+    API_KEY = "api_key"
+    BEARER = "bearer"
+    BASIC = "basic"
 
 
 class ToolErrorCode(StrEnum):

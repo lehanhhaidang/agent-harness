@@ -87,6 +87,18 @@ from services.tools.contracts import (
     UnknownToolError,
     UnknownToolPluginError,
 )
+from services.tools.custom_contracts import (
+    HttpToolInvalidError,
+    InvalidAuthError,
+    OpenApiFetchError,
+    OpenApiInvalidError,
+    OpenApiNoOperationsError,
+    OpenApiTooLargeError,
+    OpenApiTooManyOperationsError,
+    ToolImportNotFoundError,
+    ToolNameTakenError,
+    ToolUrlBlockedError,
+)
 
 ConsoleError = (
     AccountsError
@@ -125,6 +137,16 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     UnknownToolError: (status.HTTP_404_NOT_FOUND, "tool_not_found"),
     ToolCredentialsNotConfiguredError: (status.HTTP_404_NOT_FOUND, "credentials_not_configured"),
     InvalidToolSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_tool_settings"),
+    OpenApiInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "openapi_invalid"),
+    OpenApiNoOperationsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "openapi_no_operations"),
+    OpenApiTooManyOperationsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "openapi_too_many_operations"),
+    OpenApiTooLargeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "openapi_too_large"),
+    OpenApiFetchError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "openapi_fetch_failed"),
+    ToolUrlBlockedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "blocked_address"),
+    HttpToolInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "http_tool_invalid"),
+    InvalidAuthError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_auth"),
+    ToolImportNotFoundError: (status.HTTP_404_NOT_FOUND, "tool_import_not_found"),
+    ToolNameTakenError: (status.HTTP_409_CONFLICT, "tool_name_taken"),
     AppNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),
