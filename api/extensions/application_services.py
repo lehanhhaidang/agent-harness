@@ -23,9 +23,15 @@ from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
+from adapters.evaluation.ragas.orchestration import RetryPolicy
+from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.locks.redis_document_lock import RedisDocumentLock
-from adapters.provider_credentials import ProviderEmbeddingCredentials, ProviderServiceCredentials
+from adapters.provider_credentials import (
+    ProviderEmbeddingCredentials,
+    ProviderJudgeCredentials,
+    ProviderServiceCredentials,
+)
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
@@ -70,6 +76,7 @@ from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
+from services.evaluation.service import EvaluationService
 from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
 from services.ingestion.indexing import IndexingService
@@ -149,6 +156,7 @@ class ApplicationServices:
     usage: UsageService
     files: FileService
     embeddings: EmbeddingService
+    evaluation: EvaluationService
     knowledge: KnowledgeService
     chunk_preview: ChunkPreviewService
     retrieval: RetrievalService
@@ -307,6 +315,16 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,
         embeddings=embeddings,
+        evaluation=EvaluationService(
+            scorer=RagasScorer(
+                catalog.build_model,
+                outbound,
+                max_concurrency=settings.EVALUATION_MAX_CONCURRENCY,
+                policy=RetryPolicy(timeout_seconds=settings.EVALUATION_METRIC_TIMEOUT_SECONDS),
+            ),
+            credentials=ProviderJudgeCredentials(providers),
+            embeddings=embeddings,
+        ),
         knowledge=KnowledgeService(
             store=knowledge_store,
             files=files,
