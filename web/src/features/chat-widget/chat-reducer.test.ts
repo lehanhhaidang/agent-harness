@@ -67,11 +67,20 @@ describe("chatReducer", () => {
       { ...META, type: "run_started" },
       { ...META, type: "text_delta", text: "Checking. " },
       { ...META, type: "tool_call_started", call_id: "c1", tool: "lookup_order" },
-      { ...META, type: "tool_call_finished", call_id: "c1", tool: "lookup_order", status: "succeeded" },
+      {
+        ...META,
+        type: "tool_call_finished",
+        call_id: "c1",
+        tool: "lookup_order",
+        status: "succeeded",
+      },
       { ...META, type: "text_delta", text: "It shipped." },
     );
 
-    expect(state.messages.at(-1)).toMatchObject({ text: "Checking. It shipped.", status: "streaming" });
+    expect(state.messages.at(-1)).toMatchObject({
+      text: "Checking. It shipped.",
+      status: "streaming",
+    });
     expect(state.busy).toBe(true);
   });
 
