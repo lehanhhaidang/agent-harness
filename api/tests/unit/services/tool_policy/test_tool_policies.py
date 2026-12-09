@@ -23,6 +23,7 @@ from services.mcp.contracts import McpConnectionError
 from services.providers.contracts import FormField
 from services.providers.credentials import mask_secret
 from services.retrieval.contracts import Requester
+from services.tool_calls.ledger import ToolLedger
 from services.tool_policy.contracts import (
     AppRoleInfo,
     AppToolLimitError,
@@ -48,6 +49,7 @@ from services.tools.contracts import (
     ToolSpec,
 )
 from services.tools.service import ToolService
+from tests.fakes.audit import MemoryExecutions
 from tests.fakes.providers import InMemoryCredentialStore
 from tests.fakes.tools import KEYED, OPEN, VALID_KEY, RecordingToolPlugin
 from tests.unit.services.mcp.test_mcp_services import Harness as McpHarness
@@ -164,6 +166,7 @@ class Harness:
         self.store = MemoryPolicyStore()
         self.app_tools = AppTools()
         self.limiter = CountingLimiter()
+        self.executions = MemoryExecutions()
         self.tools = ToolService(
             catalog=ToolCatalog([self.keyed, self.open, self.http]),
             store=InMemoryCredentialStore(),
@@ -175,10 +178,11 @@ class Harness:
             tools=self.tools,
             app_tools=self.app_tools,  # pyrefly: ignore[bad-argument-type]
             cipher=AesGcmCredentialCipher(b"p" * 32),
+            audit=self.mcp.audit,
             new_id=uuid4,
             limits=limits or PolicyLimits(),
         )
-        self.toolsets = RunToolsetService(self.service, self.mcp.tools, self.limiter)
+        self.toolsets = RunToolsetService(self.service, self.mcp.tools, self.limiter, ToolLedger(self.executions))
 
     def attach(self, tool: str, app: AppId = APP, **data: Any):
         return self.service.attach(self.admin, app, tool, AttachmentInput(**data))

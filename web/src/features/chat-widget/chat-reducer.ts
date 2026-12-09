@@ -98,6 +98,7 @@ function applyEvent(state: ChatState, event: StreamedEvent): ChatState {
       return { ...state, messages: updateAnswer(state, { text, status: "streaming" }) };
     }
     case "message_end":
+    case "input_required": // keeps the text so far; P3-08 shows the waiting state and the answer's rest
       return finish(state, { status: "done" });
     case "stopped":
       return finish(state, { status: "stopped" });
@@ -114,6 +115,7 @@ function applyRecovered(state: ChatState, run: RunStateResponse): ChatState {
   const base = { ...state, conversationId: run.conversation_id };
   switch (run.status) {
     case "succeeded":
+    case "waiting":
       return finish(base, { status: "done", text: run.answer, sources: run.sources });
     case "stopped":
       return finish(base, { status: "stopped", text: run.answer, sources: run.sources });
@@ -145,6 +147,7 @@ function storedAnswerBubble(turn: StoredMessageResponse): ChatMessage {
   const id = `${turn.run_id}-a`;
   switch (turn.status) {
     case "succeeded":
+    case "waiting":
       return { id, role: "assistant", text: turn.answer, status: "done", sources: turn.sources };
     case "stopped":
       return { id, role: "assistant", text: turn.answer, status: "stopped", sources: turn.sources };

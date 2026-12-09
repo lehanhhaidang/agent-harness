@@ -1,5 +1,6 @@
 """The Pydantic AI runner streams text, runs tools, stops on request, and translates failures. No network."""
 
+import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -13,13 +14,17 @@ from pydantic_ai.messages import ModelRequest as AgentRequest
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
+from domain.tools.calls import arguments_hash
 from enums.chat import ToolCallStatus
 from enums.providers import ProviderErrorKind
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from services.chat.contracts import (
+    AgentResume,
     ChatModelError,
+    DecidedCall,
     MessageSource,
     ModelRequest,
+    ModelResult,
     RunnerEvent,
     RunTool,
     TextChunk,
@@ -217,7 +222,7 @@ def test_passes_the_sources_a_tool_found_to_the_sink() -> None:
     assert ended.sources == (found,)
 
 
-def test_a_call_that_needs_approval_is_not_made() -> None:
+def test_a_call_that_needs_approval_is_refused_where_the_run_cannot_wait() -> None:
     made: list[ToolCall] = []
 
     def lookup(call: ToolCall) -> ToolOutcome:
@@ -228,7 +233,7 @@ def test_a_call_that_needs_approval_is_not_made() -> None:
     result, _ = run(PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND), replace(REQUEST, tools=(asks,)))
 
     assert made == []
-    assert [c.error_code for c in result.tool_calls] == ["approval_not_available"]
+    assert [c.error_code for c in result.tool_calls] == ["approval_not_supported_in_app_tool"]
     assert result.completed
 
 
@@ -254,3 +259,92 @@ def test_the_apps_own_limit_of_tool_calls_is_kept_under_the_operators() -> None:
         return len(caught.value.tool_calls)
 
     assert (calls_made(2), calls_made(50)) == (2, 3)
+
+
+class Approved:
+    """A tool that always asks, and the steps of a run that uses it."""
+
+    def __init__(self, calls: int = 1, limits: ToolLimits | None = None) -> None:
+        self.made: list[ToolCall] = []
+        self.runner = PydanticAIChatRunner(lambda *_: tool_then_answer(calls=calls), OUTBOUND, limits)
+        asks = replace(tool(self._invoke), needs_approval=lambda _: True)
+        self.request = replace(REQUEST, tools=(asks,), can_pause=True)
+
+    def _invoke(self, call: ToolCall) -> ToolOutcome:
+        self.made.append(call)
+        return ToolOutcome.ok("shipped")
+
+    def resumed(self, paused: ModelResult, **changes: Any) -> ModelRequest:
+        """`paused` continued with every call approved, its state read back from JSON as from the database."""
+        decisions = tuple(
+            replace(DecidedCall(c.call_id, c.tool, c.arguments, arguments_hash(c.arguments)), **changes)
+            for c in paused.pending
+        )
+        state = json.loads(json.dumps(paused.state))
+        return replace(self.request, question="", resume=AgentResume(state, decisions))
+
+
+def test_a_call_that_needs_approval_pauses_and_runs_once_approved() -> None:
+    world = Approved()
+
+    paused, events = run(world.runner, world.request)
+    assert (paused.completed, paused.tool_calls, world.made) == (False, (), [])
+    assert [(c.tool, c.arguments) for c in paused.pending] == [("lookup_order", {"order_id": "A1"})]
+    assert not [e for e in events if isinstance(e, ToolCallBegan)]
+    done, events = run(world.runner, world.resumed(paused))
+
+    assert (done.completed, done.pending) == (True, ())
+    assert [c.arguments for c in world.made] == [{"order_id": "A1"}]
+    assert [c.result for c in done.tool_calls] == ["shipped"]
+    assert done.usage.input_tokens > paused.usage.input_tokens
+    assert [type(e) for e in events][:2] == [ToolCallBegan, ToolCallEnded]
+
+
+def test_a_refused_call_is_reported_as_failed_and_not_made() -> None:
+    world = Approved()
+    paused, _ = run(world.runner, world.request)
+    refusal = ToolOutcome.error("approval_rejected", "Not approved.")
+
+    done, events = run(world.runner, world.resumed(paused, refusal=refusal))
+
+    assert (done.completed, world.made) == (True, [])
+    assert [(c.status, c.error_code) for c in done.tool_calls] == [(ToolCallStatus.FAILED, "approval_rejected")]
+    assert [e.error_code for e in events if isinstance(e, ToolCallEnded)] == ["approval_rejected"]
+
+
+def test_a_call_with_other_arguments_than_the_approved_ones_is_not_made() -> None:
+    world = Approved()
+    paused, _ = run(world.runner, world.request)
+
+    done, _ = run(world.runner, world.resumed(paused, arguments_hash=arguments_hash({"order_id": "B2"})))
+
+    assert world.made == []
+    assert [c.error_code for c in done.tool_calls] == ["tool_not_allowed"]
+
+
+def test_an_approval_covers_one_call_only() -> None:
+    world = Approved(calls=2)
+    paused, _ = run(world.runner, world.request)
+
+    again, _ = run(world.runner, world.resumed(paused))
+
+    assert len(world.made) == 1
+    assert len(again.pending) == 1
+
+
+def test_the_limit_of_tool_calls_covers_the_parts_of_a_run_together() -> None:
+    world = Approved(calls=9, limits=ToolLimits(max_tool_calls=2))
+    result, _ = run(world.runner, world.request)
+    result, _ = run(world.runner, world.resumed(result))
+
+    with pytest.raises(ToolLimitReachedError):
+        run(world.runner, world.resumed(result))
+    assert len(world.made) == 2
+
+
+def test_calls_past_the_limit_of_waiting_ones_are_refused() -> None:
+    world = Approved(limits=ToolLimits(max_pending_approvals=0))
+
+    result, _ = run(world.runner, world.request)
+
+    assert (result.pending, [c.error_code for c in result.tool_calls]) == ((), ["too_many_approvals"])

@@ -1,0 +1,178 @@
+"""Records, ports, and errors of the approvals slice (spec P3-07).
+
+Invariant (the harness's central one, for approvals): only the approver the tool's policy names may decide. A
+request for an admin is decided by owners and admins of its workspace; a request for the end user, only by the
+verified end user whose run it is.
+"""
+
+import builtins
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, NewType, Protocol
+from uuid import UUID
+
+from enums.approvals import ApprovalDecision, ApprovalStatus
+from enums.tool_policy import ToolApprover
+from libs.caller import AppId, EndUserId, WorkspaceId
+from services.chat.contracts import ConversationId, NewPause, RunId, RunRecord, Turn
+
+ApprovalId = NewType("ApprovalId", UUID)
+
+TIMED_OUT = "system:timeout"
+"""`decided_by` of a request nobody decided in time."""
+
+
+@dataclass(frozen=True, slots=True)
+class NewApproval:
+    id: ApprovalId
+    call_id: str
+    tool: str
+    arguments: Mapping[str, Any]
+    arguments_hash: str
+    approver: ToolApprover
+    on_timeout: ApprovalDecision
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalRecord:
+    id: ApprovalId
+    workspace_id: WorkspaceId
+    app_id: AppId
+    run_id: RunId
+    conversation_id: ConversationId
+    end_user_id: EndUserId
+    call_id: str
+    tool: str
+    arguments: Mapping[str, Any]
+    arguments_hash: str
+    approver: ToolApprover
+    status: ApprovalStatus
+    expires_at: datetime
+    created_at: datetime
+    decided_by: str | None = None
+    """`account:<id>`, `end_user:<id>`, or `TIMED_OUT`."""
+    decided_at: datetime | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalView:
+    """A request as the inbox shows it, with why it was made."""
+
+    request: ApprovalRecord
+    app_name: str
+    role: str
+    user_name: str | None
+    """The verified `name` claim, when the host sends one."""
+    user_subject: str
+    recent: tuple[Turn, ...]
+    """The conversation's last turns, oldest first; the last one is the run that waits."""
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimedPause:
+    run: RunRecord
+    agent_state: Mapping[str, Any]
+    system_prompt: str
+    provider: str
+    model: str
+    prompt_version: int
+    show_sources: bool
+    requests: tuple[ApprovalRecord, ...]
+    attempts: int
+
+
+@dataclass(frozen=True, slots=True)
+class Deciding:
+    """One person's decision. Exactly one of the two scopes is set."""
+
+    decision: ApprovalDecision
+    decided_by: str
+    approver: ToolApprover
+    """Who this person is; a request for the other approver is not theirs to decide."""
+    workspace_id: WorkspaceId
+    run_id: RunId | None = None
+    """For an end user: the run, whose ownership was already checked."""
+    reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Settled:
+    request: ApprovalRecord
+    applied: bool
+    """False when the request had been decided already, or had expired: `request` shows the outcome that won."""
+    resume: bool
+    """This was the run's last open request, and nobody queued the run yet: the caller must."""
+
+
+class ApprovalStore(Protocol):
+    """Each change of a request also records its audit event in the same transaction."""
+
+    def pause(self, pause: NewPause, requests: tuple[NewApproval, ...]) -> bool:
+        """Store the state and the requests and move the run RUNNING → WAITING; False when it is not running."""
+        ...
+
+    def claim(self, run_id: RunId, now: datetime) -> ClaimedPause | None:
+        """Move WAITING → RUNNING when no request is open, or count one more attempt at a run whose worker died."""
+        ...
+
+    def cancel(self, run_id: RunId, now: datetime) -> RunRecord | None:
+        """Cancel the open requests, drop the state, and move WAITING → STOPPED. None when it is not waiting."""
+        ...
+
+    def waiting_runs(self, conversation_id: ConversationId) -> builtins.list[RunId]: ...
+
+    def open_requests(self, run_id: RunId) -> tuple[ApprovalRecord, ...]: ...
+
+    def list(
+        self, workspace_id: WorkspaceId, statuses: frozenset[ApprovalStatus], limit: int
+    ) -> tuple[ApprovalView, ...]:
+        """Requests an admin decides. Open ones oldest first; decided ones newest first."""
+        ...
+
+    def count_open(self, workspace_id: WorkspaceId) -> int:
+        """Open requests an admin decides."""
+        ...
+
+    def decide(self, request_id: ApprovalId, deciding: Deciding, now: datetime) -> Settled:
+        """Locks the run's state, so of several decisions the first wins and only the last one queues the run.
+
+        A request past its expiry gets its timeout outcome instead. Raises `ApprovalNotFoundError` or
+        `NotApproverError`.
+        """
+        ...
+
+    def expire(self, now: datetime, limit: int) -> builtins.list[RunId]:
+        """Apply the timeout outcome to requests past their expiry; the runs that must be queued."""
+        ...
+
+    def lost_resumes(self, before: datetime, now: datetime) -> builtins.list[RunId]:
+        """Runs queued before `before` that did not finish or pause again; marked as queued now."""
+        ...
+
+
+class ApprovalError(Exception):
+    """Base error of the approvals slice. `message` is safe to show."""
+
+    message = "The decision could not be saved."
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or self.message)
+        if message:
+            self.message = message
+
+
+class ApprovalNotFoundError(ApprovalError):
+    message = "This request does not exist."
+
+
+class NotApproverError(ApprovalError):
+    message = "This request is not yours to decide."
+
+
+class AlreadyDecidedError(ApprovalError):
+    def __init__(self, status: ApprovalStatus, *, expired: bool) -> None:
+        self.status, self.expired = status, expired
+        super().__init__("This request has expired." if expired else f"This request was already {status.value}.")

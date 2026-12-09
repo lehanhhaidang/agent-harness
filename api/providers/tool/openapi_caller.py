@@ -21,7 +21,7 @@ from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from providers.tool.base import DEFAULT_DOWNLOAD_MAX_BYTES, TRUNCATED_NOTE, download, failure_outcome
 from providers.tool.web import USER_AGENT
 from services.chat.contracts import ToolCall, ToolOutcome
-from services.tools.custom_contracts import ApiAuth, CallTarget, Operation
+from services.tools.custom_contracts import ApiAuth, CallTarget, Operation, idempotency_parameter
 
 CALL_TIMEOUT = httpx.Timeout(30.0, connect=5.0)
 JSON_TYPES = ("application/json", "+json")
@@ -33,14 +33,18 @@ class OpenApiOperationCaller:
         self._max_bytes = max_bytes
 
     def call(self, target: CallTarget, call: ToolCall) -> ToolOutcome:
-        problem = argument_problem(target.operation.parameters, call.arguments)
+        arguments = dict(call.arguments)
+        key_name = idempotency_parameter(target.operation)
+        if key_name is not None and call.idempotency_key is not None:
+            arguments[key_name] = call.idempotency_key
+        problem = argument_problem(target.operation.parameters, arguments)
         if problem is not None:
             return ToolOutcome.error(ToolErrorCode.INVALID_ARGUMENTS, f"Invalid arguments: {problem}")
         try:
             with self._outbound.client() as client:
                 client.timeout = CALL_TIMEOUT
                 client.follow_redirects = True
-                request = build_request(client, target, call.arguments)
+                request = build_request(client, target, arguments)
                 reply = download(client, request, self._max_bytes)
         except (httpx.HTTPError, OutboundRefusedError) as error:
             return failure_outcome(error)

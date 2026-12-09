@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from controllers.console.providers import FormFieldResponse, field_response
 from domain.tools.policy import ApprovalCondition, ApprovalRule, RoleMode
+from enums.approvals import ApprovalDecision
 from enums.tool_policy import RuleMatch, RuleOperator, ToolApprover, ToolMode
 from enums.tools import ToolSource
 from extensions.dependencies import ServicesDep
@@ -62,6 +63,12 @@ class ToolPolicyFields(BaseModel):
     display_label: str | None = Field(default=None, max_length=100, description="Shown in the chat for this tool.")
     timeout_seconds: int | None = Field(default=None, ge=1, description="Null: the tool's own timeout.")
     calls_per_minute: int | None = Field(default=None, ge=1, description="Per end user. Null: no limit of its own.")
+    approval_timeout_seconds: int | None = Field(
+        default=None, ge=1, description="How long a call waits for its approver. Null: the suggested time."
+    )
+    on_approval_timeout: ApprovalDecision = Field(
+        default=ApprovalDecision.REJECT, description="What happens to a call nobody decides about in time."
+    )
 
     def to_input(self) -> AttachmentInput:
         sent = {name: getattr(self, name) for name in ToolPolicyFields.model_fields if name in self.model_fields_set}
@@ -91,6 +98,8 @@ class AttachedToolResponse(BaseModel):
     display_label: str | None
     timeout_seconds: int | None
     calls_per_minute: int | None
+    approval_timeout_seconds: int | None
+    on_approval_timeout: ApprovalDecision
     unavailable: Unavailable | None = Field(description="Why runs leave the tool out; null when it can run.")
     changed: bool = Field(description="Its definition changed since this was last saved. Saving accepts the change.")
     warnings: list[Literal["nested_approval_refused"]]
@@ -103,6 +112,9 @@ class PolicyLimitsResponse(BaseModel):
     app_tool_timeout_seconds: int
     max_tool_calls: int
     calls_per_minute: int = Field(description="0: no ceiling.")
+    admin_approval_timeout_seconds: int = Field(description="Suggested when an admin approves.")
+    end_user_approval_timeout_seconds: int = Field(description="Suggested when the end user confirms.")
+    max_approval_timeout_seconds: int
 
 
 class AppToolsResponse(BaseModel):
@@ -145,6 +157,8 @@ def _attached(view: AttachedToolView, schema: tuple[FormField, ...]) -> Attached
         display_label=attached.display_label,
         timeout_seconds=attached.timeout_seconds,
         calls_per_minute=attached.calls_per_minute,
+        approval_timeout_seconds=attached.approval_timeout_seconds,
+        on_approval_timeout=attached.on_approval_timeout,
         unavailable=view.unavailable,
         changed=view.changed,
         warnings=["nested_approval_refused"] if view.warnings else [],
@@ -163,6 +177,9 @@ def _overview(view: AppToolsView, services: ServicesDep) -> AppToolsResponse:
             app_tool_timeout_seconds=limits.run_timeout_seconds,
             max_tool_calls=limits.max_tool_calls,
             calls_per_minute=limits.calls_per_minute,
+            admin_approval_timeout_seconds=limits.admin_approval_timeout_seconds,
+            end_user_approval_timeout_seconds=limits.end_user_approval_timeout_seconds,
+            max_approval_timeout_seconds=limits.max_approval_timeout_seconds,
         ),
     )
 

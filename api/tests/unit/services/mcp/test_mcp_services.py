@@ -36,6 +36,7 @@ from services.providers.credentials import mask_secret
 from services.retrieval.contracts import Requester
 from services.tools.contracts import ToolContext
 from services.tools.custom_contracts import ToolNameTakenError, ToolUrlBlockedError
+from tests.fakes.audit import MemoryAudit
 from tests.fakes.mcp import (
     FOUND,
     SEARCH,
@@ -62,6 +63,7 @@ class Harness:
     sign_ins: MemorySignIns = field(default_factory=MemorySignIns)
     clock: list[float] = field(default_factory=lambda: [1_000.0])
     public_url: str | None = PUBLIC
+    audit: MemoryAudit = field(default_factory=MemoryAudit)
 
     def __post_init__(self) -> None:
         self.admin = AdminCaller(AccountId(uuid4()), WorkspaceId(uuid4()), WorkspaceRole.ADMIN)
@@ -73,7 +75,7 @@ class Harness:
             cipher=AesGcmCredentialCipher(b"m" * 32),
             now=lambda: self.clock[0],
         )
-        self.service = McpServerService(self.connections, AllowAll("10.0.0.1"), uuid4)
+        self.service = McpServerService(self.connections, AllowAll("10.0.0.1"), uuid4, self.audit)
         secrets = iter(f"secret-{n}" for n in range(1_000))
         self.oauth = McpOAuthService(self.connections, self.sign_ins, lambda: next(secrets), self.public_url)
         self.tools = McpToolService(self.connections)

@@ -4,12 +4,13 @@ A tagged union on `type`. Clients must ignore types they do not know.
 """
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from enums.chat import ChatErrorCode, ToolCallStatus
+from enums.tool_policy import ToolApprover
 
 EXCERPT_CHARS = 300
 
@@ -101,8 +102,36 @@ class ToolCallFinished(_Event):
     error_code: str | None = None
 
 
+class InputRequest(BaseModel):
+    """One tool call that waits for a person."""
+
+    model_config = ConfigDict(frozen=True)
+
+    request_id: UUID
+    tool: str
+    approver: ToolApprover
+    expires_at: datetime
+    arguments: dict[str, Any] | None = None
+    """Only when the end user decides: they must see what they confirm. Null when an admin does."""
+
+
+class InputRequired(_Event):
+    """The run waits. The stream ends here for now, but the run does not: after the decisions its events continue."""
+
+    type: Literal["input_required"] = "input_required"
+    requests: list[InputRequest]
+
+
 RunEvent = Annotated[
-    RunStarted | Retrieval | TextDelta | ToolCallStarted | ToolCallFinished | MessageEnd | RunError | Stopped,
+    RunStarted
+    | Retrieval
+    | TextDelta
+    | ToolCallStarted
+    | ToolCallFinished
+    | InputRequired
+    | MessageEnd
+    | RunError
+    | Stopped,
     Field(discriminator="type"),
 ]
 RUN_EVENT = TypeAdapter(RunEvent)
@@ -111,3 +140,8 @@ TERMINAL_EVENT_TYPES = frozenset({"message_end", "error", "stopped"})
 
 def is_terminal(event: RunEvent) -> bool:
     return event.type in TERMINAL_EVENT_TYPES
+
+
+def ends_stream(event: RunEvent) -> bool:
+    """Whether a reader should stop here: the run ended, or it waits for a person."""
+    return is_terminal(event) or event.type == "input_required"

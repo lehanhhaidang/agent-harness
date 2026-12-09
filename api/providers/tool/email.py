@@ -7,6 +7,7 @@ and only the operator's mail ports are reached. The admin limits recipients per 
 suggests approval for it.
 """
 
+import hashlib
 import smtplib
 import socket
 import ssl
@@ -174,7 +175,7 @@ class EmailToolPlugin(NativeToolPlugin):
         refused = _recipient_problem(args.to, invocation.settings)
         if refused is not None:
             return refused
-        message = _message(args, invocation.credentials)
+        message = _message(args, invocation.credentials, invocation.call.idempotency_key)
         try:
             client = self._connect(SmtpServer.from_credentials(invocation.credentials))
             try:
@@ -203,13 +204,16 @@ def _recipient_problem(recipients: list[str], settings: Mapping[str, str]) -> To
     return None
 
 
-def _message(args: SendEmailArgs, credentials: CredentialValues) -> EmailMessage:
+def _message(args: SendEmailArgs, credentials: CredentialValues, key: str | None) -> EmailMessage:
+    """With a key, the same call always gets the same Message-ID, so a mail server can spot a duplicate."""
     sender = credentials.get("from_address", "")
     message = EmailMessage()
     message["From"] = formataddr((credentials.get("from_name", ""), sender))
     message["To"] = ", ".join(args.to)
     message["Subject"] = args.subject
-    message["Message-ID"] = make_msgid(domain=sender.rsplit("@", 1)[-1] or None)
+    domain = sender.rsplit("@", 1)[-1] or None
+    stable = f"<{hashlib.sha256(key.encode()).hexdigest()[:40]}@{domain or 'localhost'}>" if key else None
+    message["Message-ID"] = stable or make_msgid(domain=domain)
     message.set_content(args.body)
     return message
 

@@ -23,6 +23,8 @@ Approval works at the level of each tool call inside the agent loop:
 4. Warn in the Admin UI when end users may self-confirm a high-risk tool (self-confirmation stops indirect injection, not a malicious user).
 5. Show the pending state when the user reopens the widget; block duplicate execution inside the harness when the downstream tool ignores idempotency keys.
 
+**Moved into P3** (owner, 2026-12-09, spec [P3-07](../specs/P3-07-approval-idempotency-audit.md)): the arguments hash and the policy check on resume (item 2), and the pending state on reopening and blocking duplicate execution inside the harness (item 5).
+
 ## Research notes
 
 - Pausing at each tool call is a common pattern in agent frameworks (n8n, Agno, Microsoft Agent Framework, Pydantic AI). In workflow-based platforms, human input is typically a workflow node, and agent tool calls run without pausing.

@@ -147,6 +147,8 @@ def _write(session: Session, row: AppToolAttachment, attached: AttachedTool) -> 
     row.display_label = attached.display_label
     row.timeout_seconds = attached.timeout_seconds
     row.calls_per_minute = attached.calls_per_minute
+    row.approval_timeout_seconds = attached.approval_timeout_seconds
+    row.on_approval_timeout = attached.on_approval_timeout
     row.updated_at = utcnow()
     session.flush()
     session.execute(delete(AppToolRoleMode).where(AppToolRoleMode.attachment_id == row.id))
@@ -180,6 +182,8 @@ def _record(session: Session, row: AppToolAttachment) -> AttachedTool:
         display_label=row.display_label,
         timeout_seconds=row.timeout_seconds,
         calls_per_minute=row.calls_per_minute,
+        approval_timeout_seconds=row.approval_timeout_seconds,
+        on_approval_timeout=row.on_approval_timeout,
     )
 
 

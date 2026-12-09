@@ -7,10 +7,13 @@ class MessageStatus(StrEnum):
     """Lifecycle of one question and its answer (one chat run).
 
     `PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.
+    A run that needs approval goes `RUNNING` → `WAITING` and back to `RUNNING`, the only step backwards (spec
+    P3-07); a waiting run can also be `STOPPED`.
     """
 
     PENDING = "pending"
     RUNNING = "running"
+    WAITING = "waiting"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     STOPPED = "stopped"

@@ -3,13 +3,16 @@
 import logging
 from uuid import UUID
 
-from celery import shared_task
+from celery import Task, shared_task
 
 from extensions.celery_setup import task_services
 from services.chat.contracts import RunId
 from tasks.base import HarnessTask
 
 logger = logging.getLogger(__name__)
+
+RESUME_RETRY_SECONDS = 30
+RESUME_MAX_RETRIES = 40
 
 
 @shared_task(base=HarnessTask, name="chat.run")
@@ -23,3 +26,13 @@ def run_chat(run_id: str) -> None:
         logger.exception("chat run %s failed unexpectedly", run_id)
         services.chat_runs.fail_unexpectedly(run)
         raise
+
+
+@shared_task(base=HarnessTask, bind=True, name="chat.resume", max_retries=RESUME_MAX_RETRIES)
+def resume_chat(self: Task, run_id: str) -> None:
+    """Continue a run after its approvals (spec P3-07). Idempotent: the use case claims the paused run.
+
+    When the run is locked, its worker is busy with it or died; trying again later covers both.
+    """
+    if not task_services().chat_runs.resume(RunId(UUID(run_id))):
+        raise self.retry(countdown=RESUME_RETRY_SECONDS)

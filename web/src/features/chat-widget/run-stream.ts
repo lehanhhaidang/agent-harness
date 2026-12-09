@@ -2,7 +2,8 @@ import { type RunStateResponse, type StreamedEvent, zStreamedEvent } from "@/sha
 import type { ServerSentEventsResult } from "@/shared/api/generated/client";
 import type { StreamEvent } from "@/shared/api/generated/core/serverSentEvents.gen";
 
-const TERMINAL = new Set(["message_end", "error", "stopped"]);
+/** `input_required` is not the end of the run, but the stream stops there until someone decides. */
+const TERMINAL = new Set(["message_end", "error", "stopped", "input_required"]);
 /** How many times a dropped stream is resumed before reading the stored result. */
 export const MAX_RESUMES = 3;
 

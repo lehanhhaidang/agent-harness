@@ -97,6 +97,19 @@ services:
       retries: 10
       start_period: 20s
 
+  # Sends periodic work to the workers, such as expiring approval requests. Never scale it past one.
+  beat:
+    <<: *backend
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MODE: beat
+    depends_on:
+      api:
+        condition: service_healthy
+
   # Runs Python that the model writes (the `run_code` tool). It gets none of the settings in .env, sits on a
   # network without a way out, and writes only the key it shares with api and worker.
   sandbox:

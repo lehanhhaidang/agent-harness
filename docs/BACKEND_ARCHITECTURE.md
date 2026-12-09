@@ -136,6 +136,7 @@ Import checks do not detect I/O hidden behind injected capabilities, so review s
 - Application services, ports, repositories, and plugins are **synchronous**. Short Admin API handlers are plain `def` functions, which FastAPI runs in its threadpool.
 - A chat run executes in a worker and publishes events to **Redis Streams**. The SSE endpoint is a small adapter that relays the stream; the run starts only after the subscription is active. Clients can reconnect and continue from the last event.
 - The Pydantic AI agent runtime is async, so the agent-run adapter runs its own event loop inside the worker. Nothing else is async.
+- A run that waits for approval holds no worker: its state is in `run_states`, and a new task continues it after the decisions. The `beat` service (exactly one per deployment) sends `approvals.expire` every minute, which applies timeouts and queues again any resume that got lost.
 - See [decisions before P0](../design/pre-p0-decisions.md) for the reasoning.
 
 ## Review checks

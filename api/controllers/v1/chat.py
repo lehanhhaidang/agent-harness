@@ -17,10 +17,14 @@ from pydantic import BaseModel, Field
 
 from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream, wait_for_end
 from controllers.widget.chat import (
+    ConfirmationRequest,
+    ConfirmationResponse,
     ConversationMessagesResponse,
     ConversationSummaryResponse,
     RunStateResponse,
     StoredMessageResponse,
+    confirm,
+    run_state,
     tool_call_summaries,
 )
 from enums.chat import MessageStatus
@@ -28,7 +32,7 @@ from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
 from services.api_keys.service import ApiCaller
 from services.chat.contracts import ConversationId, RunId
-from services.chat.events import MessageEnd, RetrievedSource, RunError, Usage
+from services.chat.events import InputRequest, InputRequired, MessageEnd, RetrievedSource, RunError, Usage
 from services.chat.service import LATEST_CONVERSATION, shown_source
 
 router = APIRouter(prefix="/v1", tags=["v1"])
@@ -89,6 +93,10 @@ class ChatMessageResponse(BaseModel):
     sources: list[RetrievedSource] = Field(default_factory=list)
     usage: Usage | None = None
     latency_ms: int | None = None
+    input_required: list[InputRequest] = Field(
+        default_factory=list,
+        description="Set when `status` is `waiting`: the tool calls that need approval. The run continues afterwards.",
+    )
 
 
 class RunFailureResponse(BaseModel):
@@ -127,6 +135,7 @@ async def _blocking_answer(
         sources=[shown_source(source) for source in run.sources],
         usage=end.usage if isinstance(end, MessageEnd) else None,
         latency_ms=end.latency_ms if isinstance(end, MessageEnd) else None,
+        input_required=end.requests if isinstance(end, InputRequired) else [],
     )
 
 
@@ -166,17 +175,16 @@ async def send_chat_message(
 
 @router.get("/runs/{run_id}", response_model=RunStateResponse)
 def v1_get_run(run_id: UUID, api: ApiCallerDep, services: ServicesDep) -> RunStateResponse:
-    """The run's stored state: the final answer once it has finished."""
-    run = services.chat.run(api.caller, RunId(run_id))
-    return RunStateResponse(
-        run_id=run.run_id,
-        conversation_id=run.conversation_id,
-        status=run.status,
-        answer=run.answer,
-        error_code=run.error_code,
-        sources=[shown_source(source) for source in run.sources],
-        tool_calls=tool_call_summaries(run.tool_calls),
-    )
+    """The run's stored state: the final answer once it has finished, or what it waits for."""
+    return run_state(services, api.caller, RunId(run_id))
+
+
+@router.post("/runs/{run_id}/approvals/{request_id}", response_model=ConfirmationResponse)
+def v1_confirm_tool_call(
+    run_id: UUID, request_id: UUID, body: ConfirmationRequest, api: ApiCallerDep, services: ServicesDep
+) -> ConfirmationResponse:
+    """Confirm or cancel a tool call for the end user the run belongs to."""
+    return confirm(services, api.caller, run_id, request_id, body)
 
 
 @router.get("/runs/{run_id}/events", response_class=EventStreamResponse, responses=SSE_RESPONSE)

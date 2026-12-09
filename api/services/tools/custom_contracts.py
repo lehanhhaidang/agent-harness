@@ -257,6 +257,24 @@ class ToolImportStore(Protocol):
     def delete(self, workspace_id: WorkspaceId, import_id: ToolImportId) -> None: ...
 
 
+IDEMPOTENCY_HEADER = "idempotency-key"
+
+
+def idempotency_parameter(operation: Operation) -> str | None:
+    """The name of the header parameter that takes an idempotency key, if the API declares one."""
+    headers = (name for name, location in operation.locations.items() if location is ParameterLocation.HEADER)
+    return next((name for name in headers if name.lower() == IDEMPOTENCY_HEADER), None)
+
+
+def model_parameters(operation: Operation) -> Mapping[str, Any]:
+    """What the model fills. The idempotency key is ours to fill, so the model is not asked for it."""
+    name, schema = idempotency_parameter(operation), operation.parameters
+    if name is None:
+        return schema
+    left = {k: v for k, v in schema.get("properties", {}).items() if k != name}
+    return {**schema, "properties": left, "required": [r for r in schema.get("required", []) if r != name]}
+
+
 @dataclass(frozen=True, slots=True)
 class CallTarget:
     """Everything one tool call needs besides the model's arguments, from validated stored state."""

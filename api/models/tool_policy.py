@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import Boolean, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from enums.approvals import ApprovalDecision
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import ToolSource
 from models.base import IdMixin, TimestampMixin, TypeBase
@@ -37,6 +38,10 @@ class AppToolAttachment(IdMixin, TimestampMixin, TypeBase):
     display_label: Mapped[str | None] = mapped_column(String(DISPLAY_LABEL_LENGTH), default=None)
     timeout_seconds: Mapped[int | None] = mapped_column(Integer, default=None)
     calls_per_minute: Mapped[int | None] = mapped_column(Integer, default=None)
+    approval_timeout_seconds: Mapped[int | None] = mapped_column(Integer, default=None)
+    on_approval_timeout: Mapped[ApprovalDecision] = mapped_column(
+        EnumText(ApprovalDecision), default=ApprovalDecision.REJECT, server_default=ApprovalDecision.REJECT.value
+    )
 
 
 class AppToolRoleMode(IdMixin, TimestampMixin, TypeBase):

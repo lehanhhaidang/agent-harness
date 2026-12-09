@@ -9,11 +9,12 @@ from domain.tools.policy import CallPolicy, combined
 from enums.tool_policy import ToolMode
 from enums.tools import ToolErrorCode, ToolSource
 from libs.rate_limits import UNLIMITED, RateLimiter, RateRule, effective_limit
-from services.chat.contracts import RunRecord, RunTool, RunToolset, ToolCall, ToolNotice, ToolOutcome
+from services.chat.contracts import ApprovalTerms, RunRecord, RunTool, RunToolset, ToolCall, ToolNotice, ToolOutcome
 from services.mcp.run import McpToolService
 from services.retrieval.contracts import Requester
+from services.tool_calls.ledger import ToolLedger
 from services.tool_policy.contracts import AttachedTool
-from services.tool_policy.service import ToolPolicyService, current_definition, unavailable_reason
+from services.tool_policy.service import ToolPolicyService, approval_terms, current_definition, unavailable_reason
 from services.tools.contracts import ToolContext, ToolsError
 
 WINDOW_SECONDS = 60
@@ -31,11 +32,13 @@ class RunToolsetService:
     - The model is never told about a tool that is disabled, not attached, or blocked for every one of the
       caller's roles; the roles are those stored with the run.
     - A tool that cannot run is left out and noted; it never fails the run.
+    - Every call goes through the ledger, which makes it at most once and audits it.
     """
 
     policy: ToolPolicyService
     mcp: McpToolService
     limiter: RateLimiter
+    ledger: ToolLedger
 
     @contextmanager
     def open(self, run: RunRecord, requester: Requester) -> Generator[RunToolset]:
@@ -96,23 +99,28 @@ class RunToolsetService:
     def _governed(self, tool: RunTool, attached: AttachedTool, policy: CallPolicy, run: RunRecord) -> RunTool:
         """`tool` with the attachment's timeout, rate limit, and approval rule."""
         needs_approval: Callable[[Mapping[str, Any]], bool] | None = None
+        terms: ApprovalTerms | None = None
         if policy.mode is ToolMode.APPROVAL:
-            needs_approval = policy.needs_approval
+            needs_approval, terms = policy.needs_approval, approval_terms(attached, self.policy.limits)
         limit = effective_limit(attached.calls_per_minute, UNLIMITED, self.policy.limits.calls_per_minute)
-        invoke = tool.invoke if limit == UNLIMITED else self._limited(tool, limit, attached, run)
-        timeout = attached.timeout_seconds or tool.timeout_seconds
-        return replace(tool, invoke=invoke, timeout_seconds=timeout, needs_approval=needs_approval)
-
-    def _limited(
-        self, tool: RunTool, limit: int, attached: AttachedTool, run: RunRecord
-    ) -> Callable[[ToolCall], ToolOutcome]:
-        key = f"ratelimit:{run.owner.workspace_id}:tool:{attached.id}:{run.owner.end_user_id}"
+        admit = self._admission(limit, attached, run)
 
         def invoke(call: ToolCall) -> ToolOutcome:
-            decision = self.limiter.hit([RateRule(key, limit, WINDOW_SECONDS)])
-            if not decision.allowed:
-                wait = f"It can be used again in {decision.retry_after_seconds} seconds; tell the user."
-                return ToolOutcome.error(ToolErrorCode.TOOL_RATE_LIMITED, f"This tool was used too often. {wait}")
-            return tool.invoke(call)
+            return self.ledger.invoke(tool, call, run, admit)
 
-        return invoke
+        timeout = attached.timeout_seconds or tool.timeout_seconds
+        return replace(tool, invoke=invoke, timeout_seconds=timeout, needs_approval=needs_approval, approval=terms)
+
+    def _admission(self, limit: int, attached: AttachedTool, run: RunRecord) -> Callable[[], ToolOutcome | None]:
+        key = f"ratelimit:{run.owner.workspace_id}:tool:{attached.id}:{run.owner.end_user_id}"
+
+        def admit() -> ToolOutcome | None:
+            if limit == UNLIMITED:
+                return None
+            decision = self.limiter.hit([RateRule(key, limit, WINDOW_SECONDS)])
+            if decision.allowed:
+                return None
+            wait = f"It can be used again in {decision.retry_after_seconds} seconds; tell the user."
+            return ToolOutcome.error(ToolErrorCode.TOOL_RATE_LIMITED, f"This tool was used too often. {wait}")
+
+        return admit

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts one backend process. MODE: api (default), worker, sandbox, or migrate.
+# Starts one backend process. MODE: api (default), worker, beat, sandbox, or migrate.
 set -eu
 
 MODE="${MODE:-api}"
@@ -20,6 +20,10 @@ case "$MODE" in
       --queues "${CELERY_QUEUES:-default}" \
       --concurrency "${CELERY_CONCURRENCY:-2}"
     ;;
+  beat)
+    # Sends periodic tasks to the workers. Run exactly one per deployment: two would send everything twice.
+    exec celery -A celery_app beat --loglevel "${LOG_LEVEL:-INFO}" --schedule /tmp/celerybeat-schedule --pidfile=
+    ;;
   sandbox)
     # Runs model-written code (spec P3-05). It must not get the database, Redis, or the master key.
     exec uvicorn sandbox_service.app:create_app --factory --host 0.0.0.0 --port "${SANDBOX_PORT:-8090}"
@@ -28,7 +32,7 @@ case "$MODE" in
     exec alembic upgrade head
     ;;
   *)
-    echo "unknown MODE: $MODE (expected api, worker, sandbox, or migrate)" >&2
+    echo "unknown MODE: $MODE (expected api, worker, beat, sandbox, or migrate)" >&2
     exit 64
     ;;
 esac

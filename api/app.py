@@ -11,8 +11,10 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
+from controllers.approval_errors import register_approval_error_handlers
 from controllers.console.api_keys import router as console_api_keys_router
 from controllers.console.app_tools import router as console_app_tools_router
+from controllers.console.approvals import router as console_approvals_router
 from controllers.console.apps import router as console_apps_router
 from controllers.console.auth import router as console_auth_router
 from controllers.console.code_sandbox import router as console_code_sandbox_router
@@ -68,6 +70,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     )
     app.state.services = services
     register_console_error_handlers(app)
+    register_approval_error_handlers(app)
     register_widget_error_handlers(app)
     register_api_error_handlers(app)
     routers = (
@@ -84,6 +87,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         mcp_public_router,
         console_apps_router,
         console_tool_policies_router,
+        console_approvals_router,
         console_deployments_router,
         console_api_keys_router,
         console_knowledge_router,

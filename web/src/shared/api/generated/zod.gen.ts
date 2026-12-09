@@ -130,6 +130,23 @@ export const zAppToolResponse = z.object({
 });
 
 /**
+ * ApprovalDecision
+ */
+export const zApprovalDecision = z.enum(['approve', 'reject']);
+
+/**
+ * ApprovalStatus
+ *
+ * `PENDING` → one of the others. Decided states never change.
+ */
+export const zApprovalStatus = z.enum([
+    'pending',
+    'approved',
+    'rejected',
+    'cancelled'
+]);
+
+/**
  * ApprovedToolRequest
  */
 export const zApprovedToolRequest = z.object({
@@ -142,6 +159,56 @@ export const zApprovedToolRequest = z.object({
  */
 export const zApproveMcpToolsRequest = z.object({
     tools: z.array(zApprovedToolRequest)
+});
+
+/**
+ * AuditAction
+ */
+export const zAuditAction = z.enum([
+    'tool_call.allowed',
+    'tool_call.refused',
+    'tool_call.succeeded',
+    'tool_call.failed',
+    'tool_call.outcome_unknown',
+    'approval.requested',
+    'approval.approved',
+    'approval.rejected',
+    'approval.expired',
+    'approval.cancelled',
+    'config.tool_attached',
+    'config.tool_detached',
+    'config.tool_policy_changed',
+    'config.mcp_tools_approved'
+]);
+
+/**
+ * AuditActor
+ *
+ * Who did it. `MODEL` calls tools for a run; `SYSTEM` applies a timeout.
+ */
+export const zAuditActor = z.enum([
+    'account',
+    'end_user',
+    'model',
+    'system'
+]);
+
+/**
+ * AuditEventResponse
+ */
+export const zAuditEventResponse = z.object({
+    action: zAuditAction,
+    actor: zAuditActor,
+    actor_id: z.string().nullable(),
+    app_id: z.uuid().nullable(),
+    arguments: z.record(z.string(), z.unknown()).nullable(),
+    arguments_hash: z.string().nullable(),
+    created_at: z.iso.datetime(),
+    details: z.record(z.string(), z.unknown()),
+    error_code: z.string().nullable(),
+    id: z.uuid(),
+    run_id: z.uuid().nullable(),
+    tool: z.string().nullable()
 });
 
 /**
@@ -237,6 +304,21 @@ export const zCheckSubjectResponse = z.object({
         'tool'
     ]),
     name: z.string()
+});
+
+/**
+ * ConfirmationRequest
+ */
+export const zConfirmationRequest = z.object({
+    decision: zApprovalDecision
+});
+
+/**
+ * ConfirmationResponse
+ */
+export const zConfirmationResponse = z.object({
+    request_id: z.uuid(),
+    status: zApprovalStatus
 });
 
 /**
@@ -336,6 +418,22 @@ export const zDailyUsageResponse = z.object({
     input_tokens: z.int(),
     messages: z.int(),
     output_tokens: z.int()
+});
+
+/**
+ * DecisionRequest
+ */
+export const zDecisionRequest = z.object({
+    decision: zApprovalDecision,
+    reason: z.string().max(500).nullish()
+});
+
+/**
+ * DecisionResponse
+ */
+export const zDecisionResponse = z.object({
+    id: z.uuid(),
+    status: zApprovalStatus
 });
 
 /**
@@ -718,10 +816,13 @@ export const zMemberResponse = z.object({
  * Lifecycle of one question and its answer (one chat run).
  *
  * `PENDING` → `RUNNING` → one of `SUCCEEDED`, `FAILED`, `STOPPED`. Terminal states never change.
+ * A run that needs approval goes `RUNNING` → `WAITING` and back to `RUNNING`, the only step backwards (spec
+ * P3-07); a waiting run can also be `STOPPED`.
  */
 export const zMessageStatus = z.enum([
     'pending',
     'running',
+    'waiting',
     'succeeded',
     'failed',
     'stopped'
@@ -925,8 +1026,11 @@ export const zPendingFileResponse = z.object({
  * PolicyLimitsResponse
  */
 export const zPolicyLimitsResponse = z.object({
+    admin_approval_timeout_seconds: z.int(),
     app_tool_timeout_seconds: z.int(),
     calls_per_minute: z.int(),
+    end_user_approval_timeout_seconds: z.int(),
+    max_approval_timeout_seconds: z.int(),
     max_tool_calls: z.int(),
     max_tools: z.int(),
     tool_timeout_seconds: z.int(),
@@ -1646,6 +1750,32 @@ export const zTokenHeaderResponse = z.object({
 export const zToolApprover = z.enum(['admin', 'end_user']);
 
 /**
+ * InputRequest
+ *
+ * One tool call that waits for a person.
+ */
+export const zInputRequest = z.object({
+    approver: zToolApprover,
+    arguments: z.record(z.string(), z.unknown()).nullish(),
+    expires_at: z.iso.datetime(),
+    request_id: z.uuid(),
+    tool: z.string()
+});
+
+/**
+ * InputRequired
+ *
+ * The run waits. The stream ends here for now, but the run does not: after the decisions its events continue.
+ */
+export const zInputRequired = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    requests: z.array(zInputRequest),
+    run_id: z.uuid(),
+    type: z.literal('input_required').optional().default('input_required')
+});
+
+/**
  * ToolCallStarted
  *
  * The model called a tool. Arguments are not sent: they are stored on the message for admins.
@@ -1699,6 +1829,7 @@ export const zRunStateResponse = z.object({
     answer: z.string(),
     conversation_id: z.uuid(),
     error_code: z.string().nullable(),
+    input_required: z.array(zInputRequest).optional(),
     run_id: z.uuid(),
     sources: z.array(zRetrievedSource).optional(),
     status: zMessageStatus,
@@ -1808,11 +1939,13 @@ export const zRoleModeModel = z.object({
  * AttachToolRequest
  */
 export const zAttachToolRequest = z.object({
+    approval_timeout_seconds: z.int().gte(1).nullish(),
     approver: zToolApprover.optional().default('admin'),
     calls_per_minute: z.int().gte(1).nullish(),
     display_label: z.string().max(100).nullish(),
     enabled: z.boolean().optional().default(true),
     modes: z.record(z.string(), zRoleModeModel).optional(),
+    on_approval_timeout: zApprovalDecision.optional().default('reject'),
     settings: z.record(z.string(), z.string()).optional(),
     timeout_seconds: z.int().gte(1).nullish(),
     tool: z.string().min(1).max(64)
@@ -1824,11 +1957,13 @@ export const zAttachToolRequest = z.object({
  * Only the sent fields change.
  */
 export const zToolPolicyFields = z.object({
+    approval_timeout_seconds: z.int().gte(1).nullish(),
     approver: zToolApprover.optional().default('admin'),
     calls_per_minute: z.int().gte(1).nullish(),
     display_label: z.string().max(100).nullish(),
     enabled: z.boolean().optional().default(true),
     modes: z.record(z.string(), zRoleModeModel).optional(),
+    on_approval_timeout: zApprovalDecision.optional().default('reject'),
     settings: z.record(z.string(), z.string()).optional(),
     timeout_seconds: z.int().gte(1).nullish()
 });
@@ -1870,6 +2005,44 @@ export const zToolSource = z.enum([
     'mcp'
 ]);
 
+/**
+ * TurnResponse
+ */
+export const zTurnResponse = z.object({
+    answer: z.string(),
+    query: z.string()
+});
+
+/**
+ * ApprovalResponse
+ */
+export const zApprovalResponse = z.object({
+    app_id: z.uuid(),
+    app_name: z.string(),
+    arguments: z.record(z.string(), z.unknown()),
+    created_at: z.iso.datetime(),
+    decided_at: z.iso.datetime().nullable(),
+    decided_by: z.string().nullable(),
+    expires_at: z.iso.datetime(),
+    id: z.uuid(),
+    reason: z.string().nullable(),
+    recent: z.array(zTurnResponse),
+    role: z.string(),
+    run_id: z.uuid(),
+    status: zApprovalStatus,
+    tool: z.string(),
+    user_name: z.string().nullable(),
+    user_subject: z.string()
+});
+
+/**
+ * ApprovalListResponse
+ */
+export const zApprovalListResponse = z.object({
+    approvals: z.array(zApprovalResponse),
+    pending: z.int()
+});
+
 export const zUnavailable = z.enum([
     'missing_credentials',
     'not_approved',
@@ -1880,6 +2053,7 @@ export const zUnavailable = z.enum([
  * AttachedToolResponse
  */
 export const zAttachedToolResponse = z.object({
+    approval_timeout_seconds: z.int().nullable(),
     approver: zToolApprover,
     calls_per_minute: z.int().nullable(),
     changed: z.boolean(),
@@ -1887,6 +2061,7 @@ export const zAttachedToolResponse = z.object({
     display_label: z.string().nullable(),
     enabled: z.boolean(),
     modes: z.record(z.string(), zRoleModeModel),
+    on_approval_timeout: zApprovalDecision,
     parameters: z.record(z.string(), z.unknown()).nullable(),
     settings: z.record(z.string(), z.string()),
     settings_schema: z.array(zFormFieldResponse),
@@ -1954,6 +2129,7 @@ export const zUsage = z.object({
 export const zChatMessageResponse = z.object({
     answer: z.string(),
     conversation_id: z.uuid(),
+    input_required: z.array(zInputRequest).optional(),
     latency_ms: z.int().nullish(),
     run_id: z.uuid(),
     sources: z.array(zRetrievedSource).optional(),
@@ -1984,6 +2160,7 @@ export const zStreamedEvent = z.discriminatedUnion('type', [
     zTextDelta,
     zToolCallStarted,
     zToolCallFinished,
+    zInputRequired,
     zMessageEnd,
     zRunError,
     zStopped
@@ -2090,6 +2267,27 @@ export const zUpdateAppToolPath = z.object({
  * Successful Response
  */
 export const zUpdateAppToolResponse = zAppToolResponse;
+
+export const zListApprovalsQuery = z.object({
+    status: z.enum(['pending', 'decided']).optional().default('pending'),
+    limit: z.int().gte(1).lte(100).optional().default(50)
+});
+
+/**
+ * Successful Response
+ */
+export const zListApprovalsResponse = zApprovalListResponse;
+
+export const zDecideApprovalBody = zDecisionRequest;
+
+export const zDecideApprovalPath = z.object({
+    request_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDecideApprovalResponse = zDecisionResponse;
 
 /**
  * Response List Apps
@@ -2378,6 +2576,26 @@ export const zGetAppUsageQuery = z.object({
  * Successful Response
  */
 export const zGetAppUsageResponse = z.array(zDailyUsageResponse);
+
+export const zListAuditEventsQuery = z.object({
+    app_id: z.uuid().nullish(),
+    run_id: z.uuid().nullish(),
+    tool: z.string().nullish(),
+    actor: zAuditActor.nullish(),
+    actor_id: z.string().nullish(),
+    action: zAuditAction.nullish(),
+    since: z.iso.datetime().nullish(),
+    until: z.iso.datetime().nullish(),
+    before: z.uuid().nullish(),
+    limit: z.int().gte(1).lte(200).optional().default(50)
+});
+
+/**
+ * Response List Audit Events
+ *
+ * Successful Response
+ */
+export const zListAuditEventsResponse = z.array(zAuditEventResponse);
 
 /**
  * Successful Response
@@ -3244,6 +3462,26 @@ export const zV1GetRunQuery = z.object({
  */
 export const zV1GetRunResponse = zRunStateResponse;
 
+export const zV1ConfirmToolCallBody = zConfirmationRequest;
+
+export const zV1ConfirmToolCallHeaders = z.object({
+    'X-Beso-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1ConfirmToolCallPath = z.object({
+    run_id: z.uuid(),
+    request_id: z.uuid()
+});
+
+export const zV1ConfirmToolCallQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1ConfirmToolCallResponse = zConfirmationResponse;
+
 export const zV1ResumeEventsHeaders = z.object({
     'Last-Event-ID': z.string().max(64).nullish(),
     'X-Beso-User-Token': z.string().max(8192).nullish()
@@ -3332,6 +3570,18 @@ export const zGetRunPath = z.object({
  * Successful Response
  */
 export const zGetRunResponse = zRunStateResponse;
+
+export const zConfirmToolCallBody = zConfirmationRequest;
+
+export const zConfirmToolCallPath = z.object({
+    run_id: z.uuid(),
+    request_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zConfirmToolCallResponse = zConfirmationResponse;
 
 export const zResumeEventsHeaders = z.object({
     'Last-Event-ID': z.string().max(64).nullish()
