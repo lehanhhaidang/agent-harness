@@ -21,6 +21,8 @@ from controllers.console.errors import register_console_error_handlers
 from controllers.console.external_knowledge import router as console_external_knowledge_router
 from controllers.console.knowledge import router as console_knowledge_router
 from controllers.console.knowledge_files import router as console_knowledge_files_router
+from controllers.console.mcp_servers import public_router as mcp_public_router
+from controllers.console.mcp_servers import router as console_mcp_servers_router
 from controllers.console.members import router as console_members_router
 from controllers.console.providers import router as console_providers_router
 from controllers.console.retrieval import router as console_retrieval_router
@@ -75,6 +77,8 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_tools_router,
         console_tool_imports_router,
         console_app_tools_router,
+        console_mcp_servers_router,
+        mcp_public_router,
         console_apps_router,
         console_deployments_router,
         console_api_keys_router,

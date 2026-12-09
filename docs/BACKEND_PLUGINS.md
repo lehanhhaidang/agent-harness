@@ -23,7 +23,7 @@ MCP servers are not plugins. They are a second tool source that the Tool Registr
 The agent loop runs on Pydantic AI, inside an infrastructure adapter behind the harness's agent-run port. Application services never import Pydantic AI.
 
 - **Models:** each `model` plugin produces a Pydantic AI model, either by wrapping a built-in provider (`openai:`, `openrouter:`, `anthropic:`, `ollama:`) or by subclassing `pydantic_ai.models.Model` for a provider without one. The plugin still owns credentials, parameter schema, error translation, and usage normalization.
-- **Tools:** the Tool Registry hands the adapter one toolset per run, containing only the tools the caller's role may use. MCP servers attach as Pydantic AI MCP toolsets (Streamable HTTP).
+- **Tools:** the Tool Registry hands the adapter one toolset per run, containing only the tools the caller's role may use. MCP tools are `RunTool`s like any other; `adapters/mcp` speaks Streamable HTTP with the official MCP SDK.
 - **Approvals:** the adapter marks a tool as requiring approval according to the admin's policy (`requires_approval`, or `ApprovalRequired` for argument-based conditions). A paused run returns its deferred tool requests; the adapter stores the serialized conversation and an approval request, and a Celery task resumes the run with the decision. The decision is authorized by the harness, never taken from client-submitted history.
 - **Limits:** every run sets usage limits (requests, tool calls) from admin configuration.
 - **Events:** the adapter maps Pydantic AI stream events to the harness's SSE event union and publishes them.

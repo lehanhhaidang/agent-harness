@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addDeploymentSigningKey, addDocumentsFromFiles, addMember, addRole, checkConnection, checkEmbeddingModel, checkToolConnection, createApiKey, createApp, createAppTool, createDeployment, createExternalApi, createHttpTool, createKnowledgeBase, createToolImport, deleteAppTool, deleteCredentials, deleteDeployment, deleteDeploymentSigningKey, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteRole, deleteToolCredentials, deleteToolImport, deleteWidgetConversation, discardKnowledgeFile, getActiveConsoleDeployment, getApp, getAppKnowledge, getAppReadiness, getAppTool, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMe, getPrompt, getRateLimits, getRun, getSetupStatus, getStandaloneSettings, getToolCredentials, getToolImport, getUploadLimits, getWidgetCaller, getWidgetConversationMessages, listApiKeys, listAppDeployments, listApps, listAppTools, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMembers, listMyChatPages, listProviders, listReaderStatuses, listRoles, listSegments, listToolImports, listToolPlugins, listWidgetConversations, type Options, previewKnowledgeFileChunks, previewToolImport, previewToolImportUpdate, publishPrompt, refresh, reindexDocument, removeMember, revokeApiKey, rollbackPrompt, rotateDeploymentSiteKey, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, saveToolCredentials, sendChatMessage, setAppKnowledge, setDeploymentRoleMapping, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRateLimits, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startConsoleSession, startHostSession, startPrivateStandaloneSession, startPublicStandaloneSession, stopRun, testRetrieval, updateApp, updateAppTool, updateDeployment, updateExternalApi, updateHttpTool, updateKnowledgeBase, updateToolImport, uploadDocument, uploadKnowledgeFile, upsertApiDeployment, upsertConsoleDeployment, upsertStandaloneDeployment, v1DeleteConversation, v1GetConversationMessages, v1GetRun, v1ListConversations, v1StopRun, verifyDeploymentToken } from '../sdk.gen';
-import type { AddDeploymentSigningKeyData, AddDeploymentSigningKeyError, AddDeploymentSigningKeyResponse, AddDocumentsFromFilesData, AddDocumentsFromFilesError, AddDocumentsFromFilesResponse, AddMemberData, AddMemberError, AddMemberResponse, AddRoleData, AddRoleError, AddRoleResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CheckToolConnectionData, CheckToolConnectionError, CheckToolConnectionResponse, CreateApiKeyData, CreateApiKeyError, CreateApiKeyResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateAppToolData, CreateAppToolError, CreateAppToolResponse, CreateDeploymentData, CreateDeploymentError, CreateDeploymentResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateHttpToolData, CreateHttpToolError, CreateHttpToolResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, CreateToolImportData, CreateToolImportError, CreateToolImportResponse, DeleteAppToolData, DeleteAppToolError, DeleteAppToolResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDeploymentData, DeleteDeploymentError, DeleteDeploymentResponse, DeleteDeploymentSigningKeyData, DeleteDeploymentSigningKeyError, DeleteDeploymentSigningKeyResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, DeleteToolCredentialsData, DeleteToolCredentialsError, DeleteToolCredentialsResponse, DeleteToolImportData, DeleteToolImportError, DeleteToolImportResponse, DeleteWidgetConversationData, DeleteWidgetConversationError, DeleteWidgetConversationResponse, DiscardKnowledgeFileData, DiscardKnowledgeFileError, DiscardKnowledgeFileResponse, GetActiveConsoleDeploymentData, GetActiveConsoleDeploymentResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppReadinessData, GetAppReadinessError, GetAppReadinessResponse, GetAppResponse, GetAppToolData, GetAppToolError, GetAppToolResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRateLimitsData, GetRateLimitsError, GetRateLimitsResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetStandaloneSettingsData, GetStandaloneSettingsError, GetStandaloneSettingsResponse, GetToolCredentialsData, GetToolCredentialsError, GetToolCredentialsResponse, GetToolImportData, GetToolImportError, GetToolImportResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, GetWidgetConversationMessagesData, GetWidgetConversationMessagesError, GetWidgetConversationMessagesResponse, ListApiKeysData, ListApiKeysError, ListApiKeysResponse, ListAppDeploymentsData, ListAppDeploymentsError, ListAppDeploymentsResponse, ListAppsData, ListAppsResponse, ListAppToolsData, ListAppToolsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMembersData, ListMembersResponse, ListMyChatPagesData, ListMyChatPagesResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, ListToolImportsData, ListToolImportsResponse, ListToolPluginsData, ListToolPluginsResponse, ListWidgetConversationsData, ListWidgetConversationsError, ListWidgetConversationsResponse, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksError, PreviewKnowledgeFileChunksResponse, PreviewToolImportData, PreviewToolImportError, PreviewToolImportResponse, PreviewToolImportUpdateData, PreviewToolImportUpdateError, PreviewToolImportUpdateResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveMemberData, RemoveMemberError, RemoveMemberResponse, RevokeApiKeyData, RevokeApiKeyError, RevokeApiKeyResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateDeploymentSiteKeyData, RotateDeploymentSiteKeyError, RotateDeploymentSiteKeyResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SaveToolCredentialsData, SaveToolCredentialsError, SaveToolCredentialsResponse, SendChatMessageData, SendChatMessageError, SendChatMessageResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDeploymentRoleMappingData, SetDeploymentRoleMappingError, SetDeploymentRoleMappingResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRateLimitsData, SetRateLimitsError, SetRateLimitsResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartConsoleSessionData, StartConsoleSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StartPrivateStandaloneSessionData, StartPrivateStandaloneSessionError, StartPrivateStandaloneSessionResponse, StartPublicStandaloneSessionData, StartPublicStandaloneSessionError, StartPublicStandaloneSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateAppToolData, UpdateAppToolError, UpdateAppToolResponse, UpdateDeploymentData, UpdateDeploymentError, UpdateDeploymentResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateHttpToolData, UpdateHttpToolError, UpdateHttpToolResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UpdateToolImportData, UpdateToolImportError, UpdateToolImportResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse, UploadKnowledgeFileData, UploadKnowledgeFileError, UploadKnowledgeFileResponse, UpsertApiDeploymentData, UpsertApiDeploymentError, UpsertApiDeploymentResponse, UpsertConsoleDeploymentData, UpsertConsoleDeploymentError, UpsertConsoleDeploymentResponse, UpsertStandaloneDeploymentData, UpsertStandaloneDeploymentError, UpsertStandaloneDeploymentResponse, V1DeleteConversationData, V1DeleteConversationError, V1DeleteConversationResponse, V1GetConversationMessagesData, V1GetConversationMessagesError, V1GetConversationMessagesResponse, V1GetRunData, V1GetRunError, V1GetRunResponse, V1ListConversationsData, V1ListConversationsError, V1ListConversationsResponse, V1StopRunData, V1StopRunError, VerifyDeploymentTokenData, VerifyDeploymentTokenError, VerifyDeploymentTokenResponse } from '../types.gen';
+import { addDeploymentSigningKey, addDocumentsFromFiles, addMcpServer, addMember, addRole, approveMcpTools, checkConnection, checkEmbeddingModel, checkToolConnection, createApiKey, createApp, createAppTool, createDeployment, createExternalApi, createHttpTool, createKnowledgeBase, createToolImport, deleteAppTool, deleteCredentials, deleteDeployment, deleteDeploymentSigningKey, deleteDocument, deleteExternalApi, deleteKnowledgeBase, deleteMcpServer, deleteRole, deleteToolCredentials, deleteToolImport, deleteWidgetConversation, discardKnowledgeFile, editMcpServer, finishMcpSignIn, getActiveConsoleDeployment, getApp, getAppKnowledge, getAppReadiness, getAppTool, getAppUsage, getCredentials, getDocument, getEmbedSettings, getExternalApi, getHealth, getKnowledgeBase, getMcpClientMetadata, getMcpServer, getMe, getPrompt, getRateLimits, getRun, getSetupStatus, getStandaloneSettings, getToolCredentials, getToolImport, getUploadLimits, getWidgetCaller, getWidgetConversationMessages, listApiKeys, listAppDeployments, listApps, listAppTools, listDocuments, listEmbeddingProviders, listExternalApis, listKnowledgeBases, listKnowledgeRoleOptions, listMcpServers, listMembers, listMyChatPages, listProviders, listReaderStatuses, listRoles, listSegments, listToolImports, listToolPlugins, listWidgetConversations, type Options, previewKnowledgeFileChunks, previewToolImport, previewToolImportUpdate, publishPrompt, refresh, refreshMcpServer, reindexDocument, removeMember, revokeApiKey, rollbackPrompt, rotateDeploymentSiteKey, rotateSiteKey, runSetup, saveCredentials, savePromptDraft, saveToolCredentials, sendChatMessage, setAppKnowledge, setDeploymentRoleMapping, setDocumentEnabled, setDocumentRoles, setKnowledgeBaseRoles, setRateLimits, setRoleModel, setSegmentEnabled, setUploadLimits, signIn, signOut, startAnonymousSession, startConsoleSession, startHostSession, startMcpSignIn, startPrivateStandaloneSession, startPublicStandaloneSession, stopRun, testRetrieval, updateApp, updateAppTool, updateDeployment, updateExternalApi, updateHttpTool, updateKnowledgeBase, updateToolImport, uploadDocument, uploadKnowledgeFile, upsertApiDeployment, upsertConsoleDeployment, upsertStandaloneDeployment, v1DeleteConversation, v1GetConversationMessages, v1GetRun, v1ListConversations, v1StopRun, verifyDeploymentToken } from '../sdk.gen';
+import type { AddDeploymentSigningKeyData, AddDeploymentSigningKeyError, AddDeploymentSigningKeyResponse, AddDocumentsFromFilesData, AddDocumentsFromFilesError, AddDocumentsFromFilesResponse, AddMcpServerData, AddMcpServerError, AddMcpServerResponse, AddMemberData, AddMemberError, AddMemberResponse, AddRoleData, AddRoleError, AddRoleResponse, ApproveMcpToolsData, ApproveMcpToolsError, ApproveMcpToolsResponse, CheckConnectionData, CheckConnectionError, CheckConnectionResponse, CheckEmbeddingModelData, CheckEmbeddingModelError, CheckEmbeddingModelResponse, CheckToolConnectionData, CheckToolConnectionError, CheckToolConnectionResponse, CreateApiKeyData, CreateApiKeyError, CreateApiKeyResponse, CreateAppData, CreateAppError, CreateAppResponse, CreateAppToolData, CreateAppToolError, CreateAppToolResponse, CreateDeploymentData, CreateDeploymentError, CreateDeploymentResponse, CreateExternalApiData, CreateExternalApiError, CreateExternalApiResponse, CreateHttpToolData, CreateHttpToolError, CreateHttpToolResponse, CreateKnowledgeBaseData, CreateKnowledgeBaseError, CreateKnowledgeBaseResponse, CreateToolImportData, CreateToolImportError, CreateToolImportResponse, DeleteAppToolData, DeleteAppToolError, DeleteAppToolResponse, DeleteCredentialsData, DeleteCredentialsError, DeleteCredentialsResponse, DeleteDeploymentData, DeleteDeploymentError, DeleteDeploymentResponse, DeleteDeploymentSigningKeyData, DeleteDeploymentSigningKeyError, DeleteDeploymentSigningKeyResponse, DeleteDocumentData, DeleteDocumentError, DeleteDocumentResponse, DeleteExternalApiData, DeleteExternalApiError, DeleteExternalApiResponse, DeleteKnowledgeBaseData, DeleteKnowledgeBaseError, DeleteKnowledgeBaseResponse, DeleteMcpServerData, DeleteMcpServerError, DeleteMcpServerResponse, DeleteRoleData, DeleteRoleError, DeleteRoleResponse, DeleteToolCredentialsData, DeleteToolCredentialsError, DeleteToolCredentialsResponse, DeleteToolImportData, DeleteToolImportError, DeleteToolImportResponse, DeleteWidgetConversationData, DeleteWidgetConversationError, DeleteWidgetConversationResponse, DiscardKnowledgeFileData, DiscardKnowledgeFileError, DiscardKnowledgeFileResponse, EditMcpServerData, EditMcpServerError, EditMcpServerResponse, FinishMcpSignInData, FinishMcpSignInError, GetActiveConsoleDeploymentData, GetActiveConsoleDeploymentResponse, GetAppData, GetAppError, GetAppKnowledgeData, GetAppKnowledgeError, GetAppKnowledgeResponse, GetAppReadinessData, GetAppReadinessError, GetAppReadinessResponse, GetAppResponse, GetAppToolData, GetAppToolError, GetAppToolResponse, GetAppUsageData, GetAppUsageError, GetAppUsageResponse, GetCredentialsData, GetCredentialsError, GetCredentialsResponse, GetDocumentData, GetDocumentError, GetDocumentResponse, GetEmbedSettingsData, GetEmbedSettingsError, GetEmbedSettingsResponse, GetExternalApiData, GetExternalApiError, GetExternalApiResponse, GetHealthData, GetHealthResponse, GetKnowledgeBaseData, GetKnowledgeBaseError, GetKnowledgeBaseResponse, GetMcpClientMetadataData, GetMcpClientMetadataResponse, GetMcpServerData, GetMcpServerError, GetMcpServerResponse, GetMeData, GetMeResponse, GetPromptData, GetPromptError, GetPromptResponse, GetRateLimitsData, GetRateLimitsError, GetRateLimitsResponse, GetRunData, GetRunError, GetRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetStandaloneSettingsData, GetStandaloneSettingsError, GetStandaloneSettingsResponse, GetToolCredentialsData, GetToolCredentialsError, GetToolCredentialsResponse, GetToolImportData, GetToolImportError, GetToolImportResponse, GetUploadLimitsData, GetUploadLimitsResponse, GetWidgetCallerData, GetWidgetCallerResponse, GetWidgetConversationMessagesData, GetWidgetConversationMessagesError, GetWidgetConversationMessagesResponse, ListApiKeysData, ListApiKeysError, ListApiKeysResponse, ListAppDeploymentsData, ListAppDeploymentsError, ListAppDeploymentsResponse, ListAppsData, ListAppsResponse, ListAppToolsData, ListAppToolsResponse, ListDocumentsData, ListDocumentsError, ListDocumentsResponse, ListEmbeddingProvidersData, ListEmbeddingProvidersResponse, ListExternalApisData, ListExternalApisResponse, ListKnowledgeBasesData, ListKnowledgeBasesResponse, ListKnowledgeRoleOptionsData, ListKnowledgeRoleOptionsResponse, ListMcpServersData, ListMcpServersResponse, ListMembersData, ListMembersResponse, ListMyChatPagesData, ListMyChatPagesResponse, ListProvidersData, ListProvidersResponse, ListReaderStatusesData, ListReaderStatusesResponse, ListRolesData, ListRolesError, ListRolesResponse, ListSegmentsData, ListSegmentsError, ListSegmentsResponse, ListToolImportsData, ListToolImportsResponse, ListToolPluginsData, ListToolPluginsResponse, ListWidgetConversationsData, ListWidgetConversationsError, ListWidgetConversationsResponse, PreviewKnowledgeFileChunksData, PreviewKnowledgeFileChunksError, PreviewKnowledgeFileChunksResponse, PreviewToolImportData, PreviewToolImportError, PreviewToolImportResponse, PreviewToolImportUpdateData, PreviewToolImportUpdateError, PreviewToolImportUpdateResponse, PublishPromptData, PublishPromptError, PublishPromptResponse, RefreshData, RefreshMcpServerData, RefreshMcpServerError, RefreshMcpServerResponse, RefreshResponse, ReindexDocumentData, ReindexDocumentError, ReindexDocumentResponse, RemoveMemberData, RemoveMemberError, RemoveMemberResponse, RevokeApiKeyData, RevokeApiKeyError, RevokeApiKeyResponse, RollbackPromptData, RollbackPromptError, RollbackPromptResponse, RotateDeploymentSiteKeyData, RotateDeploymentSiteKeyError, RotateDeploymentSiteKeyResponse, RotateSiteKeyData, RotateSiteKeyError, RotateSiteKeyResponse, RunSetupData, RunSetupError, RunSetupResponse, SaveCredentialsData, SaveCredentialsError, SaveCredentialsResponse, SavePromptDraftData, SavePromptDraftError, SavePromptDraftResponse, SaveToolCredentialsData, SaveToolCredentialsError, SaveToolCredentialsResponse, SendChatMessageData, SendChatMessageError, SendChatMessageResponse, SetAppKnowledgeData, SetAppKnowledgeError, SetAppKnowledgeResponse, SetDeploymentRoleMappingData, SetDeploymentRoleMappingError, SetDeploymentRoleMappingResponse, SetDocumentEnabledData, SetDocumentEnabledError, SetDocumentEnabledResponse, SetDocumentRolesData, SetDocumentRolesError, SetDocumentRolesResponse, SetKnowledgeBaseRolesData, SetKnowledgeBaseRolesError, SetKnowledgeBaseRolesResponse, SetRateLimitsData, SetRateLimitsError, SetRateLimitsResponse, SetRoleModelData, SetRoleModelError, SetRoleModelResponse, SetSegmentEnabledData, SetSegmentEnabledError, SetSegmentEnabledResponse, SetUploadLimitsData, SetUploadLimitsError, SetUploadLimitsResponse, SignInData, SignInError, SignInResponse, SignOutData, SignOutResponse, StartAnonymousSessionData, StartAnonymousSessionError, StartAnonymousSessionResponse, StartConsoleSessionData, StartConsoleSessionResponse, StartHostSessionData, StartHostSessionError, StartHostSessionResponse, StartMcpSignInData, StartMcpSignInError, StartMcpSignInResponse, StartPrivateStandaloneSessionData, StartPrivateStandaloneSessionError, StartPrivateStandaloneSessionResponse, StartPublicStandaloneSessionData, StartPublicStandaloneSessionError, StartPublicStandaloneSessionResponse, StopRunData, StopRunError, TestRetrievalData, TestRetrievalError, TestRetrievalResponse, UpdateAppData, UpdateAppError, UpdateAppResponse, UpdateAppToolData, UpdateAppToolError, UpdateAppToolResponse, UpdateDeploymentData, UpdateDeploymentError, UpdateDeploymentResponse, UpdateExternalApiData, UpdateExternalApiError, UpdateExternalApiResponse, UpdateHttpToolData, UpdateHttpToolError, UpdateHttpToolResponse, UpdateKnowledgeBaseData, UpdateKnowledgeBaseError, UpdateKnowledgeBaseResponse, UpdateToolImportData, UpdateToolImportError, UpdateToolImportResponse, UploadDocumentData, UploadDocumentError, UploadDocumentResponse, UploadKnowledgeFileData, UploadKnowledgeFileError, UploadKnowledgeFileResponse, UpsertApiDeploymentData, UpsertApiDeploymentError, UpsertApiDeploymentResponse, UpsertConsoleDeploymentData, UpsertConsoleDeploymentError, UpsertConsoleDeploymentResponse, UpsertStandaloneDeploymentData, UpsertStandaloneDeploymentError, UpsertStandaloneDeploymentResponse, V1DeleteConversationData, V1DeleteConversationError, V1DeleteConversationResponse, V1GetConversationMessagesData, V1GetConversationMessagesError, V1GetConversationMessagesResponse, V1GetRunData, V1GetRunError, V1GetRunResponse, V1ListConversationsData, V1ListConversationsError, V1ListConversationsResponse, V1StopRunData, V1StopRunError, VerifyDeploymentTokenData, VerifyDeploymentTokenError, VerifyDeploymentTokenResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1451,6 +1451,186 @@ export const signOutMutation = (options?: Partial<Options<SignOutData>>): UseMut
     };
     return mutationOptions;
 };
+
+export const listMcpServersQueryKey = (options?: Options<ListMcpServersData>) => createQueryKey('listMcpServers', options);
+
+/**
+ * List Mcp Servers
+ */
+export const listMcpServersOptions = (options?: Options<ListMcpServersData>) => queryOptions<ListMcpServersResponse, DefaultError, ListMcpServersResponse, ReturnType<typeof listMcpServersQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listMcpServers({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listMcpServersQueryKey(options)
+});
+
+/**
+ * Add Mcp Server
+ *
+ * Connects once and lists the server's tools for review. No tool is usable until approved.
+ */
+export const addMcpServerMutation = (options?: Partial<Options<AddMcpServerData>>): UseMutationOptions<AddMcpServerResponse, AddMcpServerError, Options<AddMcpServerData>> => {
+    const mutationOptions: UseMutationOptions<AddMcpServerResponse, AddMcpServerError, Options<AddMcpServerData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addMcpServer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const finishMcpSignInQueryKey = (options?: Options<FinishMcpSignInData>) => createQueryKey('finishMcpSignIn', options);
+
+/**
+ * Finish Mcp Sign In
+ *
+ * The authorization server sends the browser here; it continues to the server's page in the Admin UI.
+ */
+export const finishMcpSignInOptions = (options?: Options<FinishMcpSignInData>) => queryOptions<unknown, FinishMcpSignInError, unknown, ReturnType<typeof finishMcpSignInQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await finishMcpSignIn({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: finishMcpSignInQueryKey(options)
+});
+
+/**
+ * Delete Mcp Server
+ */
+export const deleteMcpServerMutation = (options?: Partial<Options<DeleteMcpServerData>>): UseMutationOptions<DeleteMcpServerResponse, DeleteMcpServerError, Options<DeleteMcpServerData>> => {
+    const mutationOptions: UseMutationOptions<DeleteMcpServerResponse, DeleteMcpServerError, Options<DeleteMcpServerData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteMcpServer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getMcpServerQueryKey = (options: Options<GetMcpServerData>) => createQueryKey('getMcpServer', options);
+
+/**
+ * Get Mcp Server
+ */
+export const getMcpServerOptions = (options: Options<GetMcpServerData>) => queryOptions<GetMcpServerResponse, GetMcpServerError, GetMcpServerResponse, ReturnType<typeof getMcpServerQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMcpServer({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMcpServerQueryKey(options)
+});
+
+/**
+ * Edit Mcp Server
+ */
+export const editMcpServerMutation = (options?: Partial<Options<EditMcpServerData>>): UseMutationOptions<EditMcpServerResponse, EditMcpServerError, Options<EditMcpServerData>> => {
+    const mutationOptions: UseMutationOptions<EditMcpServerResponse, EditMcpServerError, Options<EditMcpServerData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await editMcpServer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Approve Mcp Tools
+ */
+export const approveMcpToolsMutation = (options?: Partial<Options<ApproveMcpToolsData>>): UseMutationOptions<ApproveMcpToolsResponse, ApproveMcpToolsError, Options<ApproveMcpToolsData>> => {
+    const mutationOptions: UseMutationOptions<ApproveMcpToolsResponse, ApproveMcpToolsError, Options<ApproveMcpToolsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await approveMcpTools({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Start Mcp Sign In
+ */
+export const startMcpSignInMutation = (options?: Partial<Options<StartMcpSignInData>>): UseMutationOptions<StartMcpSignInResponse, StartMcpSignInError, Options<StartMcpSignInData>> => {
+    const mutationOptions: UseMutationOptions<StartMcpSignInResponse, StartMcpSignInError, Options<StartMcpSignInData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startMcpSignIn({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Refresh Mcp Server
+ */
+export const refreshMcpServerMutation = (options?: Partial<Options<RefreshMcpServerData>>): UseMutationOptions<RefreshMcpServerResponse, RefreshMcpServerError, Options<RefreshMcpServerData>> => {
+    const mutationOptions: UseMutationOptions<RefreshMcpServerResponse, RefreshMcpServerError, Options<RefreshMcpServerData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await refreshMcpServer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getMcpClientMetadataQueryKey = (options?: Options<GetMcpClientMetadataData>) => createQueryKey('getMcpClientMetadata', options);
+
+/**
+ * Get Mcp Client Metadata
+ *
+ * The Client ID Metadata Document that authorization servers fetch. Public; it holds no secret.
+ */
+export const getMcpClientMetadataOptions = (options?: Options<GetMcpClientMetadataData>) => queryOptions<GetMcpClientMetadataResponse, DefaultError, GetMcpClientMetadataResponse, ReturnType<typeof getMcpClientMetadataQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMcpClientMetadata({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMcpClientMetadataQueryKey(options)
+});
 
 export const getMeQueryKey = (options?: Options<GetMeData>) => createQueryKey('getMe', options);
 

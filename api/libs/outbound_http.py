@@ -77,6 +77,16 @@ class OutboundUrlCheck(Protocol):
         ...
 
 
+class OutboundNetworkCheck(OutboundUrlCheck, Protocol):
+    def in_allowed_network(self, url: str) -> bool:
+        """Whether every address of the URL's host is in a network the operator listed in `allowed_networks`.
+
+        For a rule that trusts those networks more, such as plain http. False when the host does not
+        resolve. Raises `OutboundRefusedError` like `check_url`.
+        """
+        ...
+
+
 class OutboundSockets(Protocol):
     """Guarded TCP connections for protocols other than HTTP. `GuardedOutboundHttp` implements it too."""
 
@@ -129,6 +139,15 @@ class GuardedOutboundHttp:
 
     def check_url(self, url: str) -> None:
         resolve(self._guard.check_url(url), policy=self._guard, resolver=self._resolver)
+
+    def in_allowed_network(self, url: str) -> bool:
+        try:
+            addresses = resolve(self._guard.check_url(url), policy=self._guard, resolver=self._resolver)
+        except OSError:
+            return False
+        return all(
+            any(a.ip.version == n.version and a.ip in n for n in self._guard.allowed_networks) for a in addresses
+        )
 
     def open_socket(self, host: str, port: int, timeout: float) -> socket.socket:
         target = self._socket_guard.check_url(f"tcp://{_authority(host)}:{port}")

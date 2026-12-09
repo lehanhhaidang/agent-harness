@@ -11,6 +11,7 @@ from enums.tools import BodyKind, ParameterLocation, ToolSource
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import ToolImport
+from repositories.tools.identifiers import claim_identifier
 from services.tools.contracts import ToolHints
 from services.tools.custom_contracts import (
     NewToolImport,
@@ -96,6 +97,7 @@ class SqlToolImportStore:
         row.id = new.id
         try:
             with self._sessions.begin() as session:
+                claim_identifier(session, workspace_id, new.identifier)
                 session.add(row)
                 session.flush()
                 return _record(row)
@@ -105,6 +107,7 @@ class SqlToolImportStore:
     def replace(self, workspace_id: WorkspaceId, import_id: ToolImportId, new: NewToolImport) -> ToolImportRecord:
         try:
             with self._sessions.begin() as session:
+                claim_identifier(session, workspace_id, new.identifier, other_than=import_id)
                 row = self._row(session, workspace_id, import_id)
                 row.name = new.name
                 row.identifier = new.identifier

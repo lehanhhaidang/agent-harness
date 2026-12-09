@@ -140,6 +140,23 @@ Sources:
     - The same URL is already added in the workspace → `409 mcp_server_exists`.
     - Too many servers → `422 mcp_server_limit`.
 
+### Implementation notes
+
+- **Client library:** the official MCP SDK (`mcp`), the layer below FastMCP, instead of Pydantic AI's `MCPToolset`. Every tool here is a `RunTool` of our own registry, which does the pinning, spotlighting, cutting, and events; `MCPToolset` attaches to the agent directly and would bypass it. The SDK takes our guarded HTTP client and brings the discovery helpers of the MCP specification. It also avoids about a dozen extra packages.
+- **Approving names the definition:** `approve` takes each tool's name and the hash of the definition the admin saw. If the server changed it in the meantime, the answer is `409 mcp_tool_changed`, so nobody approves a text they did not read.
+- **A `changed` tool stays blocked** even if the server sends the approved definition again. A `removed` tool that returns with exactly the approved definition is approved again.
+- **Editing:**
+  - The identifier, and so every tool name, stays the same when the name changes.
+  - Changing the URL drops approvals and tokens, and stored header values and secrets must be entered again, so they are never sent to a new address.
+- **Addresses:** every URL the server names during discovery (metadata, registration, token) follows the same rule as the server's own: https, or http only in a network the operator allowed. Redirects are not followed.
+- **PKCE:** an authorization server that does not advertise S256 is refused, as the MCP specification requires.
+- **A token the server rejects (401)** is renewed once; a second rejection makes the server `needs_auth`.
+- **Unreachable servers** are still tried by each run, so the next success clears the status without an admin.
+- **`mcp_unavailable`:** opening a run returns the identifiers of the servers left out. Step 6, which gives runs their tools, stores them on the message.
+- **Limits are operator settings**, as decided on 2026-12-10: `MCP_MAX_SERVERS_PER_WORKSPACE`, `MCP_MAX_TOOLS_PER_SERVER`, `MCP_TIMEOUT_SECONDS`, `MCP_MAX_TIMEOUT_SECONDS` (300), `MCP_FAILED_RUNS_BEFORE_UNREACHABLE`, and `MCP_MAX_RESPONSE_BYTES` (10 MB per response).
+- **More error codes:** `mcp_server_not_found` (404), `mcp_needs_auth` (409), `invalid_mcp_server`, `oauth_failed`, `oauth_client_id_needed`, and `public_url_not_set`.
+- **After signing in** the browser returns to `<PUBLIC_URL>/tools/mcp/<id>`, a page step 9 builds.
+
 ## 3. Access and limits
 
 - Only owners and admins add, approve, connect, refresh, and delete servers. End users reach MCP tools only through an app's policy (step 6).

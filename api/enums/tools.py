@@ -4,12 +4,13 @@ from enum import StrEnum
 
 
 class ToolSource(StrEnum):
-    """Where a tool comes from. Step 3 of P3 adds MCP servers."""
+    """Where a tool comes from."""
 
     NATIVE = "native"
     OPENAPI = "openapi"
     HTTP = "http"
     APP = "app"
+    MCP = "mcp"
 
 
 class ParameterLocation(StrEnum):
