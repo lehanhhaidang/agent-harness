@@ -55,7 +55,7 @@ Sources:
      - The embedding is a `RagasEmbedding(BaseRagasEmbedding)` that calls `EmbeddingService.embed_query` for every text, so evaluation texts never enter the knowledge document cache. Its usage is recorded as embeddings already are. An embedding failure gets the problem `embedding_failed`, handled like a judge failure.
 
 4. **Live check on three languages**
-   - *Input:* A handful of rows each in Vietnamese, Chinese, and Japanese, with English as a control, scored with the owner's OpenAI key. Each language has a faithful answer, an unfaithful one, and an off-topic one (`api/scripts/evaluation_live_check.py`, run by hand in the worker image).
+   - *Input:* A handful of rows each in Vietnamese, Chinese, and Japanese, with English as a control, scored with the owner's OpenAI key. Each language has a faithful answer, an unfaithful one, and an off-topic one, run once by hand in the worker image. The script and its rows are not kept in the repository; the lasting evaluation set is built from the user guide (see P3 step 8).
    - *Result:* recorded in the PR and in `design/phases/P3.md`: the scores per row, and whether faithful answers score clearly above unfaithful ones in each language. If a language fails that check, it is noted and a prompt-translation step is proposed. Nothing in the code changes for it in this step.
 
 ### Edge cases and errors
