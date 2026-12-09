@@ -1,4 +1,4 @@
-"""Score rows with metric objects: bounded concurrency, a timeout per call, and retries (spec P3-01).
+"""Score rows with metric objects: bounded concurrency, a timeout per call, and retries (spec P7-01).
 
 Library-free, so it is tested with fake metrics. A metric is anything with `ascore(**fields)` returning
 an object with a `value`; Ragas collections metrics fit.

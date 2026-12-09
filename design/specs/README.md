@@ -2,7 +2,7 @@
 
 Each step of a phase starts with a short spec here, approved by the owner before any code is written. The phase plan says what a step delivers and why; the spec says exactly how it behaves.
 
-File name: `<phase>-<step>-<short-name>.md`, for example `P2-01-deployments-schema.md` or `P3-01-ragas-adapter.md`.
+File name: `<phase>-<step>-<short-name>.md`, for example `P2-01-deployments-schema.md` or `P7-01-evaluation-port-and-ragas.md`.
 
 ## Contents
 

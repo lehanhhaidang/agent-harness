@@ -1,4 +1,4 @@
-"""Records, ports, and errors of the evaluation slice (spec P3-01).
+"""Records, ports, and errors of the evaluation slice (spec P7-01).
 
 The slice scores rows on canonical metric names. A `Scorer` adapter does the scoring with a
 library (Ragas); the service checks the request and supplies the judge and embedding models from
