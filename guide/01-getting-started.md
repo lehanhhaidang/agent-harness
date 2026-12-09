@@ -1,75 +1,70 @@
 # Getting Started
 
-Beso Harness runs alongside your project using Docker Compose. Once started, you configure everything through the **Admin UI** (`http://localhost:3000`).
+## What Beso Harness is
 
-## 1. Starting Beso Harness with Docker
+Beso Harness lets you build chatbots that answer from your own documents and put them on your website, on a standalone chat page, or behind an API. You set everything up in the Admin UI: which AI model answers, what the chatbot is told to do, which documents it may use, and who may read which documents.
 
-You only need Docker with Compose installed.
+The main ideas:
 
-1. Copy the example environment file in `docker/`:
+- **App:** one chatbot. Each app has its own model, prompts, knowledge, and ways to reach it.
+- **Role:** a type of end user of an app, such as `guest`, `customer`, or `staff`. Each role has its own prompt and can read only the knowledge you allow it to.
+- **Knowledge base:** a set of documents the chatbot answers from.
+- **Deployment:** one way people reach an app: a website widget, a standalone chat page, the API for servers, or the assistant inside the Admin UI.
 
-   ```bash
-   cd docker
-   cp .env.example .env
-   ```
+## Installing Beso Harness
 
-2. Open `docker/.env` and set the required passwords:
-   - **`DB_PASSWORD`** and **`REDIS_PASSWORD`** (required): Choose any strong passwords.
-   - **`BESO_SECRET_KEY`** (optional on first start): Master key (at least 32 characters) used to encrypt your provider API keys. If left blank, Beso Harness generates one automatically on first startup and stores it in the `harness-storage` Docker volume. *(Note: the older name `HARNESS_SECRET_KEY` is still accepted.)*
-   - **`INIT_PASSWORD`** (optional): If set, the first-run setup screen will ask for this password before creating the owner account.
-   - **`WEB_PORT`** (default `3000`) and **`API_PORT`** (default `5001`): Ports exposed on your machine.
+*This part is for whoever runs the server.* Beso Harness runs with Docker Compose next to your own project.
 
-   > **Important:** Back up the `harness-storage` volume together with your PostgreSQL database. If `BESO_SECRET_KEY` or the auto-generated key in `harness-storage` is lost, saved provider API keys cannot be decrypted and must be re-entered.
+1. In the `docker/` folder, copy `.env.example` to `.env`.
+2. In `docker/.env`, set `DB_PASSWORD` and `REDIS_PASSWORD` to strong passwords. Optional values:
+   - `BESO_SECRET_KEY`: the master key (at least 32 characters) that encrypts saved API keys. If you leave it empty, one is generated on first start and kept in the `harness-storage` volume.
+   - `INIT_PASSWORD`: if set, the first-time setup screen asks for it before creating the owner.
+   - `WEB_PORT` (default `3000`) and `API_PORT` (default `5001`).
+3. Run `docker compose up -d --build` in `docker/`.
+4. Open the Admin UI at `http://localhost:3000` (or your server's address).
 
-3. Start the services:
+Back up the `harness-storage` volume together with the database. Without the master key, saved provider keys cannot be read and must be entered again.
 
-   ```bash
-   docker compose up -d --build
-   ```
+To read scanned PDFs, the operator can also start an OCR reader (`--profile unstructured` or `--profile docling`) and set `UNSTRUCTURED_API_URL` or `DOCLING_SERVE_URL` in `docker/.env`. See [08-knowledge-bases.md](08-knowledge-bases.md).
 
-   If you want the **devhost** test page (`http://localhost:8080`) to try embedding the widget and testing JWT login locally, include `--profile dev`:
+## First-time setup
 
-   ```bash
-   docker compose --profile dev up -d --build
-   ```
+The first time you open the Admin UI, it shows **Set up Beso Harness**:
 
-4. Optional **OCR readers** for scanned PDFs (start only if you need OCR; these images are several GB):
-   ```bash
-   docker compose --profile unstructured up -d   # Best for scanned Vietnamese, English, Chinese, Japanese
-   # or: docker compose --profile docling up -d
-   ```
-   Then add `UNSTRUCTURED_API_URL=http://unstructured:8000` (or `DOCLING_SERVE_URL=http://docling:5001`) to `docker/.env` and restart `api` and `worker`.
+1. Enter the **Workspace name**, your **Name**, **Email**, and **Password** (at least 8 characters).
+2. If the server set `INIT_PASSWORD`, also enter it as the **Setup password**.
+3. Click **Create owner**, then sign in.
 
-5. Check that all services are healthy:
-   ```bash
-   docker compose --profile dev ps
-   ```
+Email addresses on reserved domains such as `.test` or `.local` are rejected.
 
-## 2. First-Run Setup in the Admin UI
+## Finding your way around
 
-1. Open `http://localhost:3000` in your browser.
-2. When no owner exists yet, Beso Harness automatically opens **Set up the harness**.
-3. Fill in:
-   - **Workspace name**
-   - **Your name**
-   - **Email** (use a standard domain such as `@example.com`; reserved domains like `.test` or `.local` are rejected)
-   - **Password** (at least 8 characters)
-   - **Init password** (only shown/required if `INIT_PASSWORD` is set in `docker/.env`)
-4. Submit to create the workspace and **owner** account, then sign in at `/sign-in`.
+The sidebar on the left has:
 
-## 3. Navigation and Workspace Members
+- **Apps:** your chatbots. Opening an app shows its own menu: **Overview**, **Roles & prompts**, **Model**, **Knowledge**, **Deployments**, **Usage**, and **Settings**.
+- **Knowledge:** knowledge bases and their documents, and **External connections**.
+- **Model providers:** the AI provider keys (OpenAI, OpenRouter).
+- **Members:** the people who can sign in to this workspace.
+- **Language:** switches the Admin UI between English and Vietnamese. Widgets on the same site follow the same language.
+- **Dark mode** and **Sign out**.
 
-The top navigation bar gives you access to:
-- **Apps:** Create and configure chatbots, roles, prompts, widget settings, and usage stats.
-- **Knowledge:** Create Knowledge Bases, upload documents, manage chunks, configure External Knowledge APIs, and test retrieval.
-- **Model providers:** Save and test API keys for LLM and embedding providers.
-- **Members:** Manage workspace administrators.
-- **Language switcher (`EN | VI`):** Switches the Admin UI between English and Vietnamese (and syncs with same-origin embedded widgets).
-- **Theme:** Dark mode is enabled by default and saved in your browser.
+Most settings save on their own when you leave a field or change a choice.
 
-### Adding or Removing Admins and Members
-- Under **Members**, enter a name, email, initial password, and a role.
-- **Owner** accounts add or remove **Admins**. The owner and admins add or remove **Members**.
-- **Admins** can configure providers, apps, roles, prompts, and knowledge bases.
-- **Members** are chat-only accounts, for example employees using an internal bot. They never see the Admin UI. After signing in they land on **Your chats** (`/my-chats`), which lists the private standalone pages whose **Role for members** gives them an app role.
-- Workspace **Owner/Admin** accounts are strictly for configuring Beso Harness—they are separate from the **end-user roles** used inside your embedded chat widget.
+## Members of the workspace
+
+Open **Members** and click **Add member** to give someone an account. Enter their name, email, a first password (share it through a safe channel), and a role:
+
+| Workspace role | What they can do |
+|---|---|
+| **Owner** | Everything. Only the owner adds or removes admins. |
+| **Admin** | Configure providers, apps, knowledge, and deployments; add or remove members. |
+| **Member** | Chat only, on private chat pages that give them a role. Members never see the Admin UI. See [06-chat-pages-and-members.md](06-chat-pages-and-members.md). |
+
+Workspace roles (owner, admin, member) are about who may use Beso Harness itself. They are separate from the app roles (such as `guest` or `staff`) that end users of your chatbots get.
+
+## What Beso Harness does not do yet
+
+- Chatbots answer from knowledge bases but cannot call tools or take actions.
+- There is no built-in evaluation screen yet for scoring a chatbot's answers.
+- There is no content moderation beyond the AI provider's own.
+- One installation serves one workspace; there is no sign-up for other teams.

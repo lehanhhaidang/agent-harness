@@ -1,26 +1,18 @@
-# Beso Harness User & Admin Guide
+# Beso Harness User Guide
 
-Welcome to the **Beso Harness** user guide. This `guide/` folder explains how to run Beso Harness, configure chatbots in the Admin UI, connect the chat widget to your website (both **anonymous** visitors and **signed-in users with role-based access**), manage knowledge bases, and troubleshoot common issues.
+This guide explains how to use Beso Harness from its Admin UI. It is written for the people who set up and run chatbots, not for developers of Beso Harness itself. Steps that need a developer of your own website (embedding code, signing user tokens, calling the API from a server) are marked as such.
 
-These files are also designed as **dogfood documentation for the Beso Harness RAG agent**: upload them to a Knowledge Base in the Admin UI to test document ingestion, hybrid search, role-based access control, and widget citations.
+These pages are also the knowledge base of the assistant built into the Admin UI, so each section is written to make sense on its own.
 
-## Guide Contents
-
-| File | What It Covers |
+| Page | What it covers |
 |---|---|
-| [01-getting-started.md](01-getting-started.md) | Starting Beso Harness with Docker, first-run Admin UI setup, signing in, and managing workspace members |
-| [02-model-providers.md](02-model-providers.md) | Adding OpenAI or OpenRouter API keys, testing connections, and how embeddings share provider keys |
-| [03-apps-roles-and-prompts.md](03-apps-roles-and-prompts.md) | Creating an app, adding roles, writing & publishing prompts, prompt variables, and viewing usage statistics |
-| [04-connecting-the-widget.md](04-connecting-the-widget.md) | Embedding the widget on a website, Anonymous mode (`siteKey`), Signed-in mode (ES256 JWT & roles), theming, and testing on `devhost` |
-| [05-knowledge-bases-and-rag.md](05-knowledge-bases-and-rag.md) | Creating Knowledge Bases, chunking & OCR readers, managing documents, retrieval settings, citations, Playground, and External Knowledge APIs |
-| [06-access-control-and-security.md](06-access-control-and-security.md) | Setting Knowledge Base and Document role permissions, multi-role access, origin allowlists, and backing up your secret key |
-| [07-troubleshooting-and-faq.md](07-troubleshooting-and-faq.md) | Solutions for common widget, JWT/JWKS, provider, OCR, and Admin UI errors |
-| [08-whats-next-roadmap.md](08-whats-next-roadmap.md) | What works today (P0 & P1) and upcoming features (Deployments, Headless API, Ragas evaluation, Tools & Approval) |
-| [09-headless-api.md](09-headless-api.md) | Calling an app from a server with API keys: blocking and streaming modes, identity modes, timeouts |
-
-## Quick Dogfood Setup (Testing the RAG Agent)
-
-1. Open the Admin UI (`http://localhost:3000`) and go to **Knowledge → Create**.
-2. Upload the Markdown files from `guide/` using **General** chunking (default `500` characters, `50` overlap) and the **Built-in** reader.
-3. Under **Access / Roles**, grant read access to a role (or put `06`–`08` in a separate `admin`-only Knowledge Base to test role isolation).
-4. Attach the Knowledge Base(s) to your App and ask questions in the **Retrieval test** playground or in the embedded chat widget.
+| [01-getting-started.md](01-getting-started.md) | What Beso Harness is, installing it, first-time setup, finding your way around, and managing members |
+| [02-model-providers.md](02-model-providers.md) | Connecting OpenAI or OpenRouter, testing the connection, and what each test result means |
+| [03-apps-roles-and-prompts.md](03-apps-roles-and-prompts.md) | Creating a chatbot (app), its readiness checklist, roles, models, prompts, and usage |
+| [04-deployments.md](04-deployments.md) | The four ways people reach a chatbot, and the settings every deployment shares |
+| [05-website-widget.md](05-website-widget.md) | Putting the chat on a website, for anonymous visitors or for signed-in users |
+| [06-chat-pages-and-members.md](06-chat-pages-and-members.md) | Standalone chat pages, chat-only members, conversation history, and the Admin UI assistant |
+| [07-server-api.md](07-server-api.md) | Letting a server (for example an n8n workflow or a Telegram bot) chat through the API |
+| [08-knowledge-bases.md](08-knowledge-bases.md) | Uploading documents, how they are cut and searched, testing search, and connecting an external knowledge service |
+| [09-access-and-security.md](09-access-and-security.md) | Who can read which knowledge, how visitors are identified, rate limits, and backups |
+| [10-troubleshooting.md](10-troubleshooting.md) | What each error message means and how to fix it |
