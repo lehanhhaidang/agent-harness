@@ -82,6 +82,7 @@ from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.sandbox.settings_repository import SqlSandboxSettingsStore
+from repositories.tool_policy.attachment_repository import SqlToolPolicyStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
@@ -115,7 +116,10 @@ from services.retrieval.service import RetrievalService
 from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
 from services.system.health import HealthService
-from services.tools.app_tools import AppToolLimits, AppToolService
+from services.tool_policy.contracts import PolicyLimits
+from services.tool_policy.run import RunToolsetService
+from services.tool_policy.service import AppToolStates, ToolPolicyService
+from services.tools.app_tools import AppToolLimits, AppToolService, LateNestedChat
 from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.widget.admission import WidgetAdmissionService
@@ -173,6 +177,7 @@ class ApplicationServices:
     members: MemberService
     providers: ProviderService
     tools: ToolService
+    tool_policies: ToolPolicyService
     custom_tools: CustomToolService
     app_tools: AppToolService
     code_sandbox: CodeSandboxService
@@ -269,26 +274,6 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ceilings=rate_limit_ceilings,
         clock=utcnow,
     )
-    chat_runs = ChatRunService(
-        runs=chat_store,
-        configs=SqlChatConfigSource(session_factory),
-        credentials=ProviderServiceCredentials(providers),
-        model=PydanticAIChatRunner(
-            catalog.build_model,
-            outbound,
-            ToolLimits(
-                run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
-                tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
-                max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
-                result_max_chars=settings.TOOL_RESULT_MAX_CHARS,
-            ),
-        ),
-        knowledge=retrieval,
-        events=run_events,
-        stop_flags=stop_flags,
-        clock=utcnow,
-        nested=chat_store,
-    )
     tool_credentials = SqlToolCredentialStore(session_factory)
     tool_cipher = AesGcmCredentialCipher(derive_key(master_key, "tool-credentials"))
     sandbox_key = settings.SANDBOX_API_KEY.get_secret_value() if settings.SANDBOX_API_KEY else None
@@ -322,9 +307,11 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     mcp_tools = McpToolService(mcp_connections)
+    nested_chat = LateNestedChat()
+    app_tool_store = SqlAppToolStore(session_factory)
     app_tools = AppToolService(
-        store=SqlAppToolStore(session_factory),
-        chat=chat_runs,
+        store=app_tool_store,
+        chat=nested_chat,
         new_code=lambda: secrets.token_urlsafe(9),
         limits=AppToolLimits(max_depth=settings.APP_TOOL_MAX_DEPTH, timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS),
     )
@@ -341,6 +328,50 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             max_operations=settings.TOOL_IMPORT_MAX_OPERATIONS,
         ),
     )
+    tools = ToolService(
+        catalog=build_tool_catalog(ToolPorts(outbound, retrieval, code_sandbox, settings.TOOL_DOWNLOAD_MAX_BYTES)),
+        store=tool_credentials,
+        cipher=tool_cipher,
+        custom=(custom_tools, app_tools, mcp_tools),
+    )
+    tool_policies = ToolPolicyService(
+        store=SqlToolPolicyStore(session_factory),
+        tools=tools,
+        app_tools=app_tool_store,
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "app-tool-settings")),
+        new_id=new_id,
+        limits=PolicyLimits(
+            max_tools_per_app=settings.APP_MAX_TOOLS,
+            warn_above_tools=settings.APP_WARN_ABOVE_TOOLS,
+            tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
+            run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
+            max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
+            calls_per_minute=settings.TOOL_CALLS_PER_MINUTE_CEILING,
+        ),
+    )
+    toolsets = RunToolsetService(tool_policies, mcp_tools, RedisSlidingWindowLimiter(redis))
+    chat_runs = ChatRunService(
+        runs=chat_store,
+        configs=SqlChatConfigSource(session_factory),
+        credentials=ProviderServiceCredentials(providers),
+        model=PydanticAIChatRunner(
+            catalog.build_model,
+            outbound,
+            ToolLimits(
+                run_timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS,
+                tool_timeout_seconds=settings.CHAT_TOOL_TIMEOUT_SECONDS,
+                max_tool_calls=settings.CHAT_MAX_TOOL_CALLS_PER_RUN,
+                result_max_chars=settings.TOOL_RESULT_MAX_CHARS,
+            ),
+        ),
+        knowledge=retrieval,
+        events=run_events,
+        stop_flags=stop_flags,
+        clock=utcnow,
+        nested=chat_store,
+        toolsets=toolsets,
+    )
+    nested_chat.use(chat_runs)
     public_apps = SqlPublicAppDirectory(session_factory)
     end_users = SqlEndUserStore(session_factory)
     api_key_store = SqlApiKeyStore(session_factory)
@@ -367,12 +398,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
-        tools=ToolService(
-            catalog=build_tool_catalog(ToolPorts(outbound, retrieval, code_sandbox, settings.TOOL_DOWNLOAD_MAX_BYTES)),
-            store=tool_credentials,
-            cipher=tool_cipher,
-            custom=(custom_tools, app_tools, mcp_tools),
-        ),
+        tools=tools,
+        tool_policies=tool_policies,
         custom_tools=custom_tools,
         app_tools=app_tools,
         code_sandbox=code_sandbox,
@@ -419,7 +446,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             ping_seconds=settings.CHAT_SSE_PING_SECONDS,
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
         ),
-        readiness=ReadinessService(source=SqlReadinessSource(session_factory)),
+        readiness=ReadinessService(source=SqlReadinessSource(session_factory), tools=AppToolStates(tool_policies)),
         api_keys=ApiKeyService(store=api_key_store, max_keys=settings.API_MAX_KEYS_PER_DEPLOYMENT),
         api_admission=ApiAdmissionService(
             store=api_key_store,

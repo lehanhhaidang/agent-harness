@@ -408,6 +408,7 @@ class SqlChatStore:
                 latency_ms=result.latency_ms,
                 sources=[_source_json(source) for source in result.sources],
                 tool_calls=[_tool_call_json(call) for call in result.tool_calls],
+                tool_notices=[{"code": n.code, "subject": n.subject} for n in result.tool_notices],
                 finished_at=utcnow(),
                 updated_at=utcnow(),
             )

@@ -4,6 +4,7 @@ The checks read the same data the worker uses to refuse a run with `not_configur
 prompt and an effective model (its own, else the app's) whose provider is configured.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from enums.deployments import DeploymentKind
@@ -16,6 +17,8 @@ from services.readiness.contracts import (
     ReadinessCheck,
     ReadinessSource,
     RoleState,
+    ToolState,
+    ToolStates,
 )
 
 NOT_READY = frozenset({"missing", "blocked"})
@@ -24,12 +27,34 @@ NOT_READY = frozenset({"missing", "blocked"})
 @dataclass(frozen=True, slots=True)
 class ReadinessService:
     source: ReadinessSource
+    tools: ToolStates
 
     def check(self, caller: AdminCaller, app_id: AppId) -> Readiness:
-        return evaluate(self.source.app_state(caller.workspace_id, app_id))
+        state = self.source.app_state(caller.workspace_id, app_id)
+        tools = self.tools.of_app(caller.workspace_id, app_id)
+        return evaluate(state, tool_checks(app_id, tools, self.tools.warn_above))
 
 
-def evaluate(state: AppState) -> Readiness:
+def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) -> list[ReadinessCheck]:
+    """Checks of the app's enabled tools (spec P3-06, item 10)."""
+    fix = f"/apps/{app_id}"
+    checks: list[ReadinessCheck] = []
+    for tool in tools:
+        subject = CheckSubject("tool", tool.name, tool.name)
+        checks.append(ReadinessCheck("tool_unavailable", "done" if tool.usable else "blocked", subject, fix))
+        for code, found in (
+            ("tool_blocked_for_all_roles", tool.blocked_for_all),
+            ("tool_changed", tool.changed),
+            ("tool_nested_approval", tool.nested_approval),
+        ):
+            if found:
+                checks.append(ReadinessCheck(code, "warning", subject, fix))
+    if len(tools) > warn_above:
+        checks.append(ReadinessCheck("many_tools", "warning", CheckSubject("app", str(app_id), str(len(tools))), fix))
+    return checks
+
+
+def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness:
     base = f"/apps/{state.app_id}"
     used_roles = frozenset().union(*(d.role_ids for d in state.deployments if d.enabled))
     role_ok = {role.id: _has_model(state, role) and role.published for role in state.roles}
@@ -63,6 +88,7 @@ def evaluate(state: AppState) -> Readiness:
                 "no_deployment", "missing", CheckSubject("app", str(state.app_id), ""), f"{base}/deployments"
             )
         )
+    checks.extend(tools)
     return Readiness(ready=not any(c.status in NOT_READY for c in checks), checks=tuple(checks))
 
 

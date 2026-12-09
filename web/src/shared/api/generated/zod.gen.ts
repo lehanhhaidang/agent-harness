@@ -233,7 +233,8 @@ export const zCheckSubjectResponse = z.object({
         'app',
         'role',
         'knowledge_base',
-        'deployment'
+        'deployment',
+        'tool'
     ]),
     name: z.string()
 });
@@ -921,6 +922,18 @@ export const zPendingFileResponse = z.object({
 });
 
 /**
+ * PolicyLimitsResponse
+ */
+export const zPolicyLimitsResponse = z.object({
+    app_tool_timeout_seconds: z.int(),
+    calls_per_minute: z.int(),
+    max_tool_calls: z.int(),
+    max_tools: z.int(),
+    tool_timeout_seconds: z.int(),
+    warn_above_tools: z.int()
+});
+
+/**
  * PreviewChunkResponse
  */
 export const zPreviewChunkResponse = z.object({
@@ -1258,6 +1271,49 @@ export const zRollbackBody = z.object({
 });
 
 /**
+ * RuleMatch
+ */
+export const zRuleMatch = z.enum(['all', 'any']);
+
+/**
+ * RuleOperator
+ */
+export const zRuleOperator = z.enum([
+    '=',
+    '!=',
+    '>',
+    '>=',
+    '<',
+    '<=',
+    'in',
+    'not_in',
+    'contains',
+    'not_contains',
+    'starts_with',
+    'ends_with',
+    'not_ends_with',
+    'is_empty',
+    'is_not_empty'
+]);
+
+/**
+ * RuleModel
+ */
+export const zRuleModel = z.object({
+    argument: z.string().min(1).max(200),
+    operator: zRuleOperator,
+    value: z.unknown().optional()
+});
+
+/**
+ * ConditionModel
+ */
+export const zConditionModel = z.object({
+    match: zRuleMatch.optional().default('any'),
+    rules: z.array(zRuleModel).min(1).max(20)
+});
+
+/**
  * RunError
  */
 export const zRunError = z.object({
@@ -1585,6 +1641,11 @@ export const zTokenHeaderResponse = z.object({
 });
 
 /**
+ * ToolApprover
+ */
+export const zToolApprover = z.enum(['admin', 'end_user']);
+
+/**
  * ToolCallStarted
  *
  * The model called a tool. Arguments are not sent: they are stored on the message for admins.
@@ -1718,6 +1779,61 @@ export const zToolImportResponse = z.object({
 });
 
 /**
+ * ToolLimitsRequest
+ */
+export const zToolLimitsRequest = z.object({
+    max_tool_calls: z.int().gte(0).nullable()
+});
+
+/**
+ * ToolMode
+ *
+ * What a role may do with a tool attached to its app. A role without a saved mode is `blocked`.
+ */
+export const zToolMode = z.enum([
+    'allow',
+    'approval',
+    'blocked'
+]);
+
+/**
+ * RoleModeModel
+ */
+export const zRoleModeModel = z.object({
+    condition: zConditionModel.nullish(),
+    mode: zToolMode
+});
+
+/**
+ * AttachToolRequest
+ */
+export const zAttachToolRequest = z.object({
+    approver: zToolApprover.optional().default('admin'),
+    calls_per_minute: z.int().gte(1).nullish(),
+    display_label: z.string().max(100).nullish(),
+    enabled: z.boolean().optional().default(true),
+    modes: z.record(z.string(), zRoleModeModel).optional(),
+    settings: z.record(z.string(), z.string()).optional(),
+    timeout_seconds: z.int().gte(1).nullish(),
+    tool: z.string().min(1).max(64)
+});
+
+/**
+ * ToolPolicyFields
+ *
+ * Only the sent fields change.
+ */
+export const zToolPolicyFields = z.object({
+    approver: zToolApprover.optional().default('admin'),
+    calls_per_minute: z.int().gte(1).nullish(),
+    display_label: z.string().max(100).nullish(),
+    enabled: z.boolean().optional().default(true),
+    modes: z.record(z.string(), zRoleModeModel).optional(),
+    settings: z.record(z.string(), z.string()).optional(),
+    timeout_seconds: z.int().gte(1).nullish()
+});
+
+/**
  * ToolResponse
  */
 export const zToolResponse = z.object({
@@ -1739,6 +1855,69 @@ export const zToolPluginResponse = z.object({
     label: z.string(),
     name: z.string(),
     tools: z.array(zToolResponse)
+});
+
+/**
+ * ToolSource
+ *
+ * Where a tool comes from.
+ */
+export const zToolSource = z.enum([
+    'native',
+    'openapi',
+    'http',
+    'app',
+    'mcp'
+]);
+
+export const zUnavailable = z.enum([
+    'missing_credentials',
+    'not_approved',
+    'removed'
+]);
+
+/**
+ * AttachedToolResponse
+ */
+export const zAttachedToolResponse = z.object({
+    approver: zToolApprover,
+    calls_per_minute: z.int().nullable(),
+    changed: z.boolean(),
+    description: z.string().nullable(),
+    display_label: z.string().nullable(),
+    enabled: z.boolean(),
+    modes: z.record(z.string(), zRoleModeModel),
+    parameters: z.record(z.string(), z.unknown()).nullable(),
+    settings: z.record(z.string(), z.string()),
+    settings_schema: z.array(zFormFieldResponse),
+    source: zToolSource,
+    timeout_seconds: z.int().nullable(),
+    tool: z.string(),
+    unavailable: zUnavailable.nullable(),
+    warnings: z.array(z.literal('nested_approval_refused'))
+});
+
+/**
+ * AppToolsResponse
+ */
+export const zAppToolsResponse = z.object({
+    limits: zPolicyLimitsResponse,
+    max_tool_calls: z.int(),
+    tools: z.array(zAttachedToolResponse)
+});
+
+/**
+ * AvailableToolResponse
+ */
+export const zAvailableToolResponse = z.object({
+    attached: z.boolean(),
+    description: z.string(),
+    parameters: z.record(z.string(), z.unknown()),
+    settings_schema: z.array(zFormFieldResponse),
+    source: zToolSource,
+    suggested_modes: z.record(z.string(), zRoleModeModel),
+    tool: z.string(),
+    unavailable: zUnavailable.nullable()
 });
 
 /**
@@ -2120,6 +2299,70 @@ export const zRotateSiteKeyPath = z.object({
  * Successful Response
  */
 export const zRotateSiteKeyResponse = zAppResponse;
+
+export const zListAttachedToolsPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zListAttachedToolsResponse = zAppToolsResponse;
+
+export const zAttachToolBody = zAttachToolRequest;
+
+export const zAttachToolPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAttachToolResponse = zAttachedToolResponse;
+
+export const zListAvailableToolsPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Response List Available Tools
+ *
+ * Successful Response
+ */
+export const zListAvailableToolsResponse = z.array(zAvailableToolResponse);
+
+export const zSetToolLimitsBody = zToolLimitsRequest;
+
+export const zSetToolLimitsPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetToolLimitsResponse = zAppToolsResponse;
+
+export const zDetachToolPath = z.object({
+    app_id: z.uuid(),
+    tool: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zDetachToolResponse = z.void();
+
+export const zEditAttachedToolBody = zToolPolicyFields;
+
+export const zEditAttachedToolPath = z.object({
+    app_id: z.uuid(),
+    tool: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zEditAttachedToolResponse = zAttachedToolResponse;
 
 export const zGetAppUsagePath = z.object({
     app_id: z.uuid()

@@ -34,6 +34,7 @@ from models.knowledge import (
 from models.mcp import McpServer, McpTool
 from models.providers import ProviderCredential
 from models.sandbox import CodeSandboxSetting
+from models.tool_policy import AppToolAttachment, AppToolRoleMode
 from models.tools import AppTool, ToolCredential, ToolImport
 
 __all__ = [
@@ -43,6 +44,8 @@ __all__ = [
     "AppRetrievalSettings",
     "AppRole",
     "AppTool",
+    "AppToolAttachment",
+    "AppToolRoleMode",
     "CodeSandboxSetting",
     "Conversation",
     "Deployment",

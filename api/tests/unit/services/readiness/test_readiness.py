@@ -5,8 +5,8 @@ from uuid import uuid4
 
 from enums.deployments import DeploymentKind
 from libs.caller import AppId
-from services.readiness.contracts import AppState, DeploymentState, KnowledgeState, RoleState
-from services.readiness.service import evaluate
+from services.readiness.contracts import AppState, DeploymentState, KnowledgeState, RoleState, ToolState
+from services.readiness.service import evaluate, tool_checks
 
 APP = AppId(uuid4())
 GUEST = RoleState(id="r-guest", name="guest", model_provider=None, model_name=None, published=True)
@@ -100,3 +100,31 @@ def test_replaced_console_is_a_warning() -> None:
 
     assert evaluate(state).ready
     assert failing(state) == {("console_replaced", "warning", "d-console")}
+
+
+def tool(**changes: object) -> ToolState:
+    usable = ToolState("shop__get", usable=True, blocked_for_all=False, changed=False, nested_approval=False)
+    return replace(usable, **changes)  # pyrefly: ignore[bad-argument-type]
+
+
+def test_a_tool_that_cannot_run_blocks_and_other_findings_warn() -> None:
+    working = tool_checks(APP, (tool(),), 20)
+    broken = tool_checks(APP, (tool(usable=False),), 20)
+    odd = tool_checks(APP, (tool(blocked_for_all=True, changed=True, nested_approval=True),), 20)
+
+    assert [(c.code, c.status) for c in working] == [("tool_unavailable", "done")]
+    assert evaluate(READY, working).ready
+    assert not evaluate(READY, broken).ready
+    assert {(c.code, c.status) for c in odd[1:]} == {
+        ("tool_blocked_for_all_roles", "warning"),
+        ("tool_changed", "warning"),
+        ("tool_nested_approval", "warning"),
+    }
+    assert evaluate(READY, odd).ready
+
+
+def test_many_tools_are_a_warning() -> None:
+    tools = tuple(tool(name=f"t{n}") for n in range(3))
+
+    assert "many_tools" not in {c.code for c in tool_checks(APP, tools, 3)}
+    assert tool_checks(APP, tools, 2)[-1].code == "many_tools"

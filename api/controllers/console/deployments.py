@@ -544,7 +544,7 @@ def delete_deployment(deployment_id: UUID, caller: AdminDep, services: ServicesD
 
 
 class CheckSubjectResponse(BaseModel):
-    kind: Literal["app", "role", "knowledge_base", "deployment"]
+    kind: Literal["app", "role", "knowledge_base", "deployment", "tool"]
     id: str
     name: str
 

@@ -24,6 +24,7 @@ import httpx
 from pydantic_ai import Agent, AgentRunResultEvent, RunContext, Tool
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UsageLimitExceeded
 from pydantic_ai.messages import (
+    FunctionToolCallEvent,
     ModelMessage,
     ModelResponse,
     PartDeltaEvent,
@@ -38,6 +39,7 @@ from pydantic_ai.usage import RunUsage, UsageLimits
 
 from domain.prompts.tool_results import cut, tool_result_block
 from enums.chat import ToolCallStatus
+from enums.tools import ToolErrorCode
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from providers.model.base import classify_model_error
 from services.chat.contracts import (
@@ -64,6 +66,8 @@ ModelFactory = Callable[[str, str, dict[str, str], httpx.AsyncClient], Model]
 
 TOOL_ERROR = "tool_error"
 TOOL_TIMEOUT = "tool_timeout"
+MAX_RECORDED_NAME = 128
+APPROVAL_TEXT = "This action needs approval, which cannot be asked for yet. It was not done; tell the user."
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +92,24 @@ def _usage(usage: RunUsage) -> Usage:
         output_tokens=usage.output_tokens,
         cache_read_tokens=usage.cache_read_tokens,
         cache_write_tokens=usage.cache_write_tokens,
+    )
+
+
+def _refused(event: FunctionToolCallEvent, offered: set[str]) -> ToolCallRecord:
+    """A call the agent loop answered itself: a tool that was not offered, or arguments it could not read.
+
+    It is recorded for admins but not announced in the stream, which would show the chat a name the model made up.
+    """
+    known = event.part.tool_name in offered
+    code = ToolErrorCode.INVALID_ARGUMENTS if known else ToolErrorCode.TOOL_NOT_ALLOWED
+    return ToolCallRecord(
+        call_id=event.part.tool_call_id,
+        tool=event.part.tool_name[:MAX_RECORDED_NAME],
+        arguments=event.part.args if isinstance(event.part.args, dict) else {"raw": str(event.part.args or "")},
+        status=ToolCallStatus.FAILED,
+        result="",
+        error_code=code,
+        latency_ms=0,
     )
 
 
@@ -117,11 +139,14 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
         call_id = ctx.tool_call_id or f"call-{len(state.calls) + 1}"
         state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
         started = time.monotonic()
-        outcome = await _invoke(
-            spec,
-            ToolCall(call_id=call_id, arguments=dict(arguments)),
-            spec.timeout_seconds or limits.tool_timeout_seconds,
-        )
+        if spec.needs_approval is not None and spec.needs_approval(arguments):
+            outcome = ToolOutcome.error(ToolErrorCode.APPROVAL_NOT_AVAILABLE, APPROVAL_TEXT)
+        else:
+            outcome = await _invoke(
+                spec,
+                ToolCall(call_id=call_id, arguments=dict(arguments)),
+                spec.timeout_seconds or limits.tool_timeout_seconds,
+            )
         result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
         status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
         state.calls.append(
@@ -176,9 +201,18 @@ class PydanticAIChatRunner:
         limits = self._limits
         async with self._outbound.async_client() as http_client:
             model = self._model_factory(request.provider, request.model, dict(request.credentials), http_client)
-            tools = [_agent_tool(spec, state, limits) for spec in request.tools]
-            agent = Agent(model, instructions=request.system_prompt, tools=tools, output_type=str, deps_type=type(None))
-            usage_limits = UsageLimits(request_limit=limits.max_tool_calls + 1, tool_calls_limit=limits.max_tool_calls)
+            wanted = limits.max_tool_calls if request.max_tool_calls is None else request.max_tool_calls
+            max_calls = min(wanted, limits.max_tool_calls)
+            tools = [_agent_tool(spec, state, limits) for spec in request.tools] if max_calls else []
+            agent = Agent(
+                model,
+                instructions=request.system_prompt,
+                tools=tools,
+                output_type=str,
+                deps_type=type(None),
+                retries={"tools": max_calls},  # a refused call is answered, not fatal; the call limits still end a loop
+            )
+            usage_limits = UsageLimits(request_limit=max_calls + 1, tool_calls_limit=max_calls)
             async with agent.run_stream_events(
                 request.question,
                 message_history=_history(request.history),
@@ -190,6 +224,8 @@ class PydanticAIChatRunner:
                     if isinstance(event, AgentRunResultEvent):
                         completed = True
                         break
+                    if isinstance(event, FunctionToolCallEvent) and event.args_valid is False:
+                        state.calls.append(_refused(event, {tool.name for tool in tools}))
                     text = _text_of(event)
                     if text:
                         state.emit(TextChunk(text=text))

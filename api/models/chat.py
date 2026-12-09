@@ -69,6 +69,10 @@ class Message(IdMixin, TimestampMixin, TypeBase):
         JSONColumn, default_factory=list, server_default=text("'[]'")
     )
     """Tool calls made for this answer, in call order, with arguments and results (for admins only)."""
+    tool_notices: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, default_factory=list, server_default=text("'[]'")
+    )
+    """Attached tools this run had to leave out, and why (for admins only)."""
     status: Mapped[MessageStatus] = mapped_column(EnumText(MessageStatus), default=MessageStatus.PENDING)
     answer: Mapped[str] = mapped_column(LongText, default="")
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)

@@ -1,5 +1,8 @@
 """Chat run rules with fakes: start, ownership, exactly one terminal event, stop, failures."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -19,10 +22,15 @@ from services.chat.contracts import (
     Owner,
     RunnerEvent,
     RunNotFoundError,
+    RunRecord,
+    RunTool,
+    RunToolset,
     TextChunk,
     ToolCallBegan,
     ToolCallEnded,
     ToolCallRecord,
+    ToolNotice,
+    ToolOutcome,
 )
 from services.chat.events import EXCERPT_CHARS, Retrieval, RunError
 from services.chat.service import ChatRunService, ChatService
@@ -501,3 +509,37 @@ def test_a_failed_nested_run_reports_its_error() -> None:
     )
 
     assert (answer.status, answer.error_code) == (MessageStatus.FAILED, "not_configured")
+
+
+class OneToolset:
+    def __init__(self, toolset: RunToolset) -> None:
+        self.toolset = toolset
+        self.opened: list[tuple[RunRecord, Requester]] = []
+        self.closed = 0
+
+    @contextmanager
+    def open(self, run: RunRecord, requester: Requester) -> Generator[RunToolset]:
+        self.opened.append((run, requester))
+        try:
+            yield self.toolset
+        finally:
+            self.closed += 1
+
+
+@pytest.mark.parametrize("limit_reached", [False, True])
+def test_a_run_gets_the_toolset_of_its_roles_and_stores_what_was_left_out(limit_reached) -> None:
+    offered = RunTool("lookup_order", "Look up.", {"type": "object"}, lambda _call: ToolOutcome.ok("x"))
+    notice = ToolNotice("mcp_unavailable", "crm")
+    toolsets = OneToolset(RunToolset((offered,), (notice,), max_tool_calls=4))
+    harness, caller = Harness(ScriptedRunner(script=TOOL_SCRIPT, limit_reached=limit_reached)), user()
+    worker = replace(harness.worker, toolsets=toolsets)
+
+    started = harness.chat.start(caller, None, "Where is A1?")
+    worker.execute(started.run_id)
+
+    [(run, requester)] = toolsets.opened
+    assert (run.run_id, requester.role_ids) == (started.run_id, caller.role_ids)
+    assert toolsets.closed == 1
+    [request] = harness.runner.requests
+    assert (request.tools, request.max_tool_calls) == ((offered,), 4)
+    assert harness.store.outcomes[started.run_id].tool_notices == (notice,)

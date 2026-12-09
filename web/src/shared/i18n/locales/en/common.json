@@ -597,6 +597,7 @@
       "model": "Model",
       "roles": "Roles",
       "knowledge": "Knowledge",
+      "tools": "Tools",
       "deployments": "Deployments"
     },
     "status": {
@@ -621,6 +622,22 @@
       "knowledge_not_indexed": {
         "done": "{{name}} has indexed documents",
         "failing": "{{name}} has no indexed document yet"
+      },
+      "tool_unavailable": {
+        "done": "{{name}} can be used",
+        "failing": "{{name}} cannot run: it needs credentials, approval, or no longer exists"
+      },
+      "tool_blocked_for_all_roles": {
+        "failing": "No role may use {{name}}"
+      },
+      "tool_changed": {
+        "failing": "{{name}} changed since you last saved it"
+      },
+      "tool_nested_approval": {
+        "failing": "{{name}} has tools that need approval; those calls are refused when it is used as a tool"
+      },
+      "many_tools": {
+        "failing": "{{name}} tools are on; models choose worse with many tools"
       },
       "deployment_role_unready": {
         "done": "{{name}} gives only ready roles",
