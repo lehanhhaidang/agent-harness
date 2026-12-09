@@ -20,6 +20,16 @@ class ProviderEmbeddingCredentials:
         return self._providers.configured_providers(workspace_id)
 
 
+class ProviderJudgeCredentials:
+    """`JudgeCredentials` for the evaluation slice: the judge provider's saved credentials, or None."""
+
+    def __init__(self, providers: ProviderService) -> None:
+        self._providers = providers
+
+    def get(self, workspace_id: WorkspaceId, provider: str) -> Mapping[str, str] | None:
+        return self._providers.decrypted_credentials(workspace_id, provider)
+
+
 class ProviderServiceCredentials:
     def __init__(self, providers: ProviderService) -> None:
         self._providers = providers

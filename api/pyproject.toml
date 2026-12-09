@@ -16,7 +16,7 @@ dependencies = [
     "pyjwt>=2.15.1",
     "redis>=8.2.0",
     "sqlalchemy>=2.1.9",
-    "uuid-utils>=1.3.0",
+    "uuid-utils>=0.14.1",  # langsmith (via Ragas) caps it below 1.0; we only use compat.uuid7
     "uvicorn[standard]>=0.55.0",
     "pydantic-ai-slim[anthropic,openai]>=2.78.0",
     "ssrfguard[httpx]==0.4.1",
@@ -39,9 +39,18 @@ dev = [
     "testcontainers[postgres]>=4.15.0",
     "types-openpyxl>=3.1.5.20261122",
 ]
+# Scoring with Ragas (spec P3-01). Installed in the shared API/worker image, imported only in worker code
+# (`adapters/evaluation/ragas`), so the API process never loads LangChain.
+evaluation = [
+    "ragas==0.4.4",
+]
 
 [tool.uv]
 package = false
+default-groups = ["dev", "evaluation"]
+# Ragas pulls in diskcache for an on-disk cache we do not use; the reference platform excludes it for a
+# known vulnerability.
+exclude-dependencies = ["diskcache"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
