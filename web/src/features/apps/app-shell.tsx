@@ -46,10 +46,12 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
         actions={<ReadinessBadge appId={appId} />}
       />
       <FormError>{app.isError ? errorText(app.error) : null}</FormError>
-      <div className="flex flex-col gap-6 md:flex-row">
+      {/* A column only on wide screens: next to the workspace sidebar it would leave too little room for tables
+          and cards, so narrower screens get a row above the page. */}
+      <div className="flex flex-col gap-6 xl:flex-row">
         <nav
           aria-label={t("appNav.label")}
-          className="flex shrink-0 flex-row flex-wrap gap-1 md:w-44 md:flex-col"
+          className="flex shrink-0 flex-row flex-wrap gap-1 border-b border-border pb-2 xl:w-44 xl:flex-col xl:border-b-0 xl:pb-0"
         >
           {APP_NAV.map((item) => {
             const href = item.segment ? `${base}/${item.segment}` : base;

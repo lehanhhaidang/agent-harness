@@ -152,7 +152,7 @@ function InspectionReport({ report }: { report: VerifyTokenResponse }) {
             ? t(reasonKey as "deployments.tokenValid")
             : report.failure_reason}
       </p>
-      <dl className="grid gap-2 sm:grid-cols-[12rem_1fr]">
+      <dl className="grid gap-2 sm:grid-cols-[12rem_minmax(0,1fr)] [&_dd]:break-all">
         <dt className="text-muted">{t("deployments.header")}</dt>
         <dd className="font-mono">
           {report.header
