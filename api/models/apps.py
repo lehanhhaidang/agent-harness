@@ -9,7 +9,7 @@ the headless API), with its own admission and origin rules.
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, column
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, column, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.deployments import ApiKeyIdentityMode, DeploymentKind, RoleMatchMode
@@ -39,6 +39,8 @@ class App(IdMixin, TimestampMixin, TypeBase):
     model_name: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
     max_tool_calls: Mapped[int | None] = mapped_column(Integer, default=None)
     """Tool calls one run may make; None uses the operator's ceiling."""
+    show_tool_activity: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    """Whether the chat shows end users which tools an answer used."""
 
 
 class AppRole(IdMixin, TimestampMixin, TypeBase):

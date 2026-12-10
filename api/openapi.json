@@ -406,6 +406,10 @@
             "title": "Roles Claim",
             "type": "string"
           },
+          "show_tool_activity": {
+            "title": "Show Tool Activity",
+            "type": "boolean"
+          },
           "site_key": {
             "title": "Site Key",
             "type": "string"
@@ -425,6 +429,7 @@
           "jwks_url",
           "roles_claim",
           "history_enabled",
+          "show_tool_activity",
           "created_at"
         ],
         "title": "AppResponse",
@@ -543,6 +548,12 @@
             "maxLength": 255,
             "title": "Roles Claim",
             "type": "string"
+          },
+          "show_tool_activity": {
+            "default": true,
+            "description": "Show end users which tools an answer used.",
+            "title": "Show Tool Activity",
+            "type": "boolean"
           }
         },
         "required": [
@@ -743,6 +754,14 @@
             "description": "`account:<id>`, `end_user:<id>`, or `system:timeout`.",
             "title": "Decided By"
           },
+          "descriptions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the arguments mean, by dotted path.",
+            "title": "Descriptions",
+            "type": "object"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -752,6 +771,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the admin calls the tool, if set.",
+            "title": "Label"
           },
           "reason": {
             "anyOf": [
@@ -811,6 +842,8 @@
           "app_id",
           "app_name",
           "tool",
+          "label",
+          "descriptions",
           "arguments",
           "run_id",
           "role",
@@ -3566,10 +3599,28 @@
             ],
             "title": "Arguments"
           },
+          "descriptions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Descriptions",
+            "type": "object"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
             "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
           },
           "request_id": {
             "format": "uuid",
@@ -6486,6 +6537,17 @@
             ],
             "title": "Error Code"
           },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
@@ -6533,6 +6595,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
@@ -6571,6 +6644,40 @@
       "ToolCallSummaryResponse": {
         "description": "A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins.",
         "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the admin calls this tool; show it instead of `tool`.",
+            "title": "Label"
+          },
+          "position": {
+            "default": 0,
+            "description": "Characters (code points) of `answer` written before the call.",
+            "title": "Position",
+            "type": "integer"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rejected",
+                  "expired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the call failed because it was not approved.",
+            "title": "Refusal"
+          },
           "status": {
             "$ref": "#/components/schemas/ToolCallStatus"
           },
@@ -13251,6 +13358,22 @@
             "schema": {
               "format": "uuid",
               "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`blocking` waits for a run in progress, up to the blocking timeout.",
+            "in": "query",
+            "name": "response_mode",
+            "required": false,
+            "schema": {
+              "default": "immediate",
+              "description": "`blocking` waits for a run in progress, up to the blocking timeout.",
+              "enum": [
+                "immediate",
+                "blocking"
+              ],
+              "title": "Response Mode",
               "type": "string"
             }
           },

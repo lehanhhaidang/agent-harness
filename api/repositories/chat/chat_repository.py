@@ -133,6 +133,8 @@ def _tool_call_json(call: ToolCallRecord) -> dict[str, Any]:
         "result": call.result,
         "error_code": call.error_code,
         "latency_ms": call.latency_ms,
+        "label": call.label,
+        "position": call.position,
     }
 
 
@@ -145,6 +147,8 @@ def _tool_call(item: dict[str, Any]) -> ToolCallRecord:
         result=str(item.get("result", "")),
         error_code=item.get("error_code"),
         latency_ms=int(item.get("latency_ms", 0)),
+        label=item.get("label"),
+        position=int(item.get("position", 0)),
     )
 
 
@@ -164,6 +168,16 @@ def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) ->
         .order_by(MessageAttachment.position)
     )
     return tuple(FileId(fid) for fid in session.scalars(statement))
+
+
+def _shown_parts(session: Session, owner: Owner) -> tuple[bool, bool]:
+    """Whether the app shows end users the sources and the tool calls of an answer."""
+    mine = (AppRetrievalSettings.workspace_id == owner.workspace_id, AppRetrievalSettings.app_id == owner.app_id)
+    settings = session.scalar(select(AppRetrievalSettings.settings).where(*mine))
+    tools = session.scalar(
+        select(App.show_tool_activity).where(App.workspace_id == owner.workspace_id, App.id == owner.app_id)
+    )
+    return bool((settings or {}).get("show_sources", True)), bool(tools)
 
 
 MAX_CHAIN = 20
@@ -267,14 +281,11 @@ class SqlChatStore:
             if row is None:
                 raise RunNotFoundError
             attachments = _load_attachments(session, owner.workspace_id, row.id)
-            settings = session.scalar(
-                select(AppRetrievalSettings.settings).where(
-                    AppRetrievalSettings.workspace_id == owner.workspace_id, AppRetrievalSettings.app_id == owner.app_id
-                )
-            )
-            shown = bool((settings or {}).get("show_sources", True))
+            sources, tools = _shown_parts(session, owner)
             record = run_record(row, attachments)
-            return record if shown else replace(record, sources=())
+            return replace(
+                record, sources=record.sources if sources else (), tool_calls=record.tool_calls if tools else ()
+            )
 
     def is_history_enabled(self, owner: Owner) -> bool:
         statement = select(Deployment.history_enabled).where(
@@ -327,13 +338,7 @@ class SqlChatStore:
             conv = session.scalar(conv_stmt)
             if conv is None:
                 raise ConversationNotFoundError
-            settings = session.scalar(
-                select(AppRetrievalSettings.settings).where(
-                    AppRetrievalSettings.workspace_id == owner.workspace_id,
-                    AppRetrievalSettings.app_id == owner.app_id,
-                )
-            )
-            shown = bool((settings or {}).get("show_sources", True))
+            sources_shown, tools_shown = _shown_parts(session, owner)
             messages = tuple(
                 StoredMessage(
                     run_id=RunId(row.id),
@@ -341,9 +346,9 @@ class SqlChatStore:
                     answer=row.answer,
                     status=row.status,
                     error_code=row.error_code,
-                    sources=tuple(source_record(item) for item in row.sources) if shown else (),
+                    sources=tuple(source_record(item) for item in row.sources) if sources_shown else (),
                     created_at=row.created_at,
-                    tool_calls=tuple(_tool_call(item) for item in row.tool_calls),
+                    tool_calls=tuple(_tool_call(item) for item in row.tool_calls) if tools_shown else (),
                 )
                 for row in session.scalars(msg_stmt)
             )

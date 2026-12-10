@@ -15,6 +15,9 @@ export type SseHandlers = {
 /** Opens one SSE response with the given handlers (the generated `chat` or `resumeEvents`). */
 export type OpenStream = (handlers: SseHandlers) => Promise<ServerSentEventsResult<unknown>>;
 
+/** Gets every known event with its id, which resumes the stream after it. */
+export type OnEvent = (event: StreamedEvent, eventId?: string) => void;
+
 export type StreamOutcome = {
   terminal: boolean;
   runId?: string;
@@ -33,10 +36,7 @@ function failedStatus(error: unknown): number | undefined {
  * Reads one event stream to its end. `ping` frames and event types this
  * client does not know are skipped; every known event goes to `onEvent`.
  */
-export async function readEvents(
-  open: OpenStream,
-  onEvent: (event: StreamedEvent) => void,
-): Promise<StreamOutcome> {
+export async function readEvents(open: OpenStream, onEvent: OnEvent): Promise<StreamOutcome> {
   const outcome: StreamOutcome = { terminal: false };
   const { stream } = await open({
     onSseEvent: (raw) => {
@@ -45,7 +45,7 @@ export async function readEvents(
       if (!parsed.success) return;
       outcome.runId = parsed.data.run_id;
       outcome.terminal ||= TERMINAL.has(parsed.data.type);
-      onEvent(parsed.data);
+      onEvent(parsed.data, raw.id);
     },
     onSseError: (error) => {
       outcome.status = failedStatus(error);
@@ -77,7 +77,7 @@ export type AnswerResult =
  */
 export async function streamAnswer(
   source: AnswerSource,
-  onEvent: (event: StreamedEvent) => void,
+  onEvent: OnEvent,
   aborted: () => boolean,
 ): Promise<AnswerResult> {
   let outcome = await readEvents(source.start, onEvent);

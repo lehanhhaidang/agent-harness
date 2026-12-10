@@ -46,6 +46,7 @@ def _app_record(app: App, deployment: Deployment, anonymous_role: str | None) ->
             jwks_url=deployment.jwks_url,
             roles_claim=deployment.roles_claim,
             history_enabled=deployment.history_enabled,
+            show_tool_activity=app.show_tool_activity,
         ),
     )
 
@@ -72,6 +73,7 @@ class SqlAppStore:
                     name=settings.name,
                     model_provider=settings.model.provider,
                     model_name=settings.model.model,
+                    show_tool_activity=settings.show_tool_activity,
                 )
                 session.add(app)
                 session.flush()
@@ -159,6 +161,7 @@ class SqlAppStore:
                 deployment = self._load_primary_widget(session, workspace_id, app_id)
                 role_id = self._resolve_role_id(session, workspace_id, app_id, settings.anonymous_role)
                 app.name = settings.name
+                app.show_tool_activity = settings.show_tool_activity
                 app.model_provider = settings.model.provider
                 app.model_name = settings.model.model
                 app.updated_at = now

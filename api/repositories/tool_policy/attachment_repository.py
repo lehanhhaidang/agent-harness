@@ -101,6 +101,11 @@ class SqlToolPolicyStore:
         with self._sessions() as session:
             return session.scalar(select(App.max_tool_calls).where(App.workspace_id == workspace_id, App.id == app_id))
 
+    def shows_activity(self, workspace_id: WorkspaceId, app_id: AppId) -> bool:
+        statement = select(App.show_tool_activity).where(App.workspace_id == workspace_id, App.id == app_id)
+        with self._sessions() as session:
+            return bool(session.scalar(statement))
+
     def set_max_tool_calls(self, workspace_id: WorkspaceId, app_id: AppId, value: int | None) -> None:
         with self._sessions.begin() as session:
             session.execute(

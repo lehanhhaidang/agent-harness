@@ -177,6 +177,8 @@ class RunTool:
     """Whether a call with these arguments must be approved first; None for a tool that never asks."""
     approval: ApprovalTerms | None = None
     """Set when `needs_approval` is."""
+    label: str | None = None
+    """What the chat calls this tool, when the admin set one."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +211,7 @@ class DecidedCall:
     """Of the arguments that were shown to the approver; a resumed call with others is refused."""
     refusal: ToolOutcome | None = None
     """Why the call must not be made, with the text for the model; None when it was approved."""
+    label: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,6 +236,10 @@ class ToolCallRecord:
     """What the model received, already cut to the result size limit."""
     error_code: str | None
     latency_ms: int
+    label: str | None = None
+    """The tool's label when the call was made."""
+    position: int = 0
+    """How many characters of the answer were written before the call."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,6 +276,8 @@ class RunToolset:
     tools: tuple[RunTool, ...] = ()
     notices: tuple[ToolNotice, ...] = ()
     max_tool_calls: int | None = None
+    show_activity: bool = True
+    """Whether the chat shows the run's tool calls. Approval requests are sent either way."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -413,7 +422,7 @@ class ConversationStore(Protocol):
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
-        """Raises `RunNotFoundError`. Sources are left out when the app hides them from end users."""
+        """Raises `RunNotFoundError`. Sources and tool calls are left out when the app hides them from end users."""
         ...
 
     def is_history_enabled(self, owner: Owner) -> bool: ...
@@ -421,7 +430,7 @@ class ConversationStore(Protocol):
     def list_conversations(self, owner: Owner, limit: int) -> list[ConversationSummary]: ...
 
     def get_conversation_history(self, owner: Owner, conversation_id: ConversationId) -> ConversationHistory:
-        """Raises `ConversationNotFoundError`. Sources are left out when the app hides them."""
+        """Raises `ConversationNotFoundError`. Sources and tool calls are left out when the app hides them."""
         ...
 
     def delete_conversation(self, owner: Owner, conversation_id: ConversationId) -> None:
@@ -505,7 +514,8 @@ class NewPause:
     agent_state: Mapping[str, Any]
     system_prompt: str
     show_sources: bool
-    calls: tuple[tuple[PendingCall, ApprovalTerms], ...]
+    calls: tuple[tuple[PendingCall, RunTool], ...]
+    """Each waiting call with its tool, whose `approval` terms are set."""
 
 
 @dataclass(frozen=True, slots=True)

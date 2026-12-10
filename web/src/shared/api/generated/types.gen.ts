@@ -257,6 +257,10 @@ export type AppResponse = {
      */
     roles_claim: string;
     /**
+     * Show Tool Activity
+     */
+    show_tool_activity: boolean;
+    /**
      * Site Key
      */
     site_key: string;
@@ -325,6 +329,12 @@ export type AppSettingsBody = {
      * Roles Claim
      */
     roles_claim?: string;
+    /**
+     * Show Tool Activity
+     *
+     * Show end users which tools an answer used.
+     */
+    show_tool_activity?: boolean;
 };
 
 /**
@@ -471,6 +481,14 @@ export type ApprovalResponse = {
      */
     decided_by: string | null;
     /**
+     * Descriptions
+     *
+     * What the arguments mean, by dotted path.
+     */
+    descriptions: {
+        [key: string]: string;
+    };
+    /**
      * Expires At
      */
     expires_at: string;
@@ -478,6 +496,12 @@ export type ApprovalResponse = {
      * Id
      */
     id: string;
+    /**
+     * Label
+     *
+     * What the admin calls the tool, if set.
+     */
+    label: string | null;
     /**
      * Reason
      */
@@ -2064,9 +2088,19 @@ export type InputRequest = {
         [key: string]: unknown;
     } | null;
     /**
+     * Descriptions
+     */
+    descriptions?: {
+        [key: string]: string;
+    };
+    /**
      * Expires At
      */
     expires_at: string;
+    /**
+     * Label
+     */
+    label?: string | null;
     /**
      * Request Id
      */
@@ -3867,6 +3901,10 @@ export type ToolCallFinished = {
      */
     error_code?: string | null;
     /**
+     * Label
+     */
+    label?: string | null;
+    /**
      * Run Id
      */
     run_id: string;
@@ -3900,6 +3938,10 @@ export type ToolCallStarted = {
      */
     created_at: string;
     /**
+     * Label
+     */
+    label?: string | null;
+    /**
      * Run Id
      */
     run_id: string;
@@ -3926,6 +3968,24 @@ export type ToolCallStatus = 'succeeded' | 'failed';
  * A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins.
  */
 export type ToolCallSummaryResponse = {
+    /**
+     * Label
+     *
+     * What the admin calls this tool; show it instead of `tool`.
+     */
+    label?: string | null;
+    /**
+     * Position
+     *
+     * Characters (code points) of `answer` written before the call.
+     */
+    position?: number;
+    /**
+     * Refusal
+     *
+     * Set when the call failed because it was not approved.
+     */
+    refusal?: 'rejected' | 'expired' | null;
     status: ToolCallStatus;
     /**
      * Tool
@@ -8080,6 +8140,12 @@ export type V1GetRunData = {
         run_id: string;
     };
     query?: {
+        /**
+         * Response Mode
+         *
+         * `blocking` waits for a run in progress, up to the blocking timeout.
+         */
+        response_mode?: 'immediate' | 'blocking';
         /**
          * External User Id
          */

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.approvals import ApprovalDecision, ApprovalStatus, ToolExecutionStatus
@@ -18,6 +18,7 @@ MODEL_LENGTH = 200
 HASH_LENGTH = 64
 KEY_LENGTH = 255
 DECIDED_BY_LENGTH = 64
+LABEL_LENGTH = 100
 
 
 class RunState(IdMixin, TimestampMixin, TypeBase):
@@ -80,6 +81,10 @@ class ApprovalRequest(IdMixin, TimestampMixin, TypeBase):
     """`account:<id>`, `end_user:<id>`, or `system:timeout`."""
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     reason: Mapped[str | None] = mapped_column(LongText, nullable=True, default=None)
+    label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), default=None)
+    argument_descriptions: Mapped[dict[str, str]] = mapped_column(
+        JSONColumn, default_factory=dict, server_default=text("'{}'")
+    )
 
 
 class ToolExecution(IdMixin, TimestampMixin, TypeBase):

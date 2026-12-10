@@ -204,7 +204,9 @@
     "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang.",
     "standaloneMemberRole": "Role cho thành viên",
     "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này.",
-    "deploymentsOn": "Deployment đang bật"
+    "deploymentsOn": "Deployment đang bật",
+    "showToolActivity": "Hiện hoạt động của tool trong chat",
+    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi tool mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện."
   },
   "roles": {
     "title": "Vai trò",
@@ -316,7 +318,92 @@
     "excerpts_one": "{{count}} đoạn trích",
     "excerpts_other": "{{count}} đoạn trích",
     "page": "trang {{page}}",
-    "openReadiness": "Mở mức sẵn sàng của app →"
+    "openReadiness": "Mở mức sẵn sàng của app →",
+    "tools": {
+      "generic": {
+        "name": "một công cụ",
+        "running": "Đang dùng một công cụ…",
+        "done": "Đã dùng một công cụ",
+        "failed": "Một công cụ không chạy được"
+      },
+      "labelled": {
+        "running": "{{label}}…",
+        "done": "{{label}}",
+        "failed": "Không chạy được: {{label}}"
+      },
+      "rejected": "Không được duyệt",
+      "expired": "Đã quá hạn duyệt",
+      "native": {
+        "web_search": {
+          "name": "Tìm trên web",
+          "running": "Đang tìm trên web…",
+          "done": "Đã tìm trên web",
+          "failed": "Không tìm được trên web"
+        },
+        "fetch_page": {
+          "name": "Đọc trang web",
+          "running": "Đang đọc trang web…",
+          "done": "Đã đọc trang web",
+          "failed": "Không đọc được trang web"
+        },
+        "http_request": {
+          "name": "Gọi dịch vụ web",
+          "running": "Đang gọi dịch vụ web…",
+          "done": "Đã gọi dịch vụ web",
+          "failed": "Không gọi được dịch vụ web"
+        },
+        "wikipedia": {
+          "name": "Tra Wikipedia",
+          "running": "Đang tra Wikipedia…",
+          "done": "Đã tra Wikipedia",
+          "failed": "Không đọc được Wikipedia"
+        },
+        "search_knowledge": {
+          "name": "Tìm trong tài liệu",
+          "running": "Đang tìm trong tài liệu…",
+          "done": "Đã tìm trong tài liệu",
+          "failed": "Không tìm được trong tài liệu"
+        },
+        "calculate": {
+          "name": "Tính toán",
+          "running": "Đang tính toán…",
+          "done": "Đã tính toán",
+          "failed": "Không tính được"
+        },
+        "run_code": {
+          "name": "Chạy mã",
+          "running": "Đang chạy mã…",
+          "done": "Đã chạy mã",
+          "failed": "Mã không chạy được"
+        },
+        "send_email": {
+          "name": "Gửi email",
+          "running": "Đang gửi email…",
+          "done": "Đã gửi email",
+          "failed": "Không gửi được email"
+        },
+        "time": {
+          "name": "Xem ngày giờ",
+          "running": "Đang xem ngày giờ…",
+          "done": "Đã xem ngày giờ",
+          "failed": "Không xem được ngày giờ"
+        }
+      }
+    },
+    "approval": {
+      "waitingForAdmin": "Đang chờ duyệt: {{tool}}",
+      "confirmTitle": "Xác nhận: {{tool}}",
+      "confirm": "Xác nhận",
+      "cancel": "Hủy",
+      "not_approver": "Bạn không phải người xác nhận yêu cầu này.",
+      "failed": "Chưa gửi được câu trả lời của bạn. Hãy thử lại.",
+      "outcome": {
+        "confirmed": "Đã xác nhận: {{tool}}",
+        "cancelled": "Đã hủy: {{tool}}",
+        "expired": "Đã quá hạn: {{tool}}",
+        "decided": "Đã được quyết định: {{tool}}"
+      }
+    }
   },
   "standalone": {
     "notFound": "Trang chat này không tồn tại hoặc đang tắt.",
@@ -822,5 +909,15 @@
       "missing_subject": "Token không có sub.",
       "no_allowed_role": "Không role nào trong token khớp role của app."
     }
+  },
+  "toolArguments": {
+    "none": "Không có chi tiết.",
+    "empty": "Trống",
+    "yes": "Có",
+    "no": "Không",
+    "more": "Xem thêm",
+    "less": "Thu gọn",
+    "expires": "Hết hạn {{when}}",
+    "expired": "Đã hết hạn"
   }
 }

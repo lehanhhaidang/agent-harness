@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import type { StreamedEvent } from "@/shared/api";
+import type { InputRequest, StreamedEvent } from "@/shared/api";
 
 import { type ChatState, chatReducer, initialChatState } from "./chat-reducer";
 
 const RUN = "01a238ab-0000-7000-8000-000000000001";
 const CONVERSATION = "01a238ab-0000-7000-8000-000000000002";
 const META = { run_id: RUN, conversation_id: CONVERSATION, created_at: "2026-12-03T00:00:00Z" };
+
+const REQUEST = {
+  request_id: "01a238ab-0000-7000-8000-000000000003",
+  tool: "send_email",
+  approver: "end_user",
+  expires_at: "2026-12-03T00:30:00Z",
+  arguments: { to: ["an@example.com"] },
+} as const satisfies InputRequest;
 
 function play(...events: StreamedEvent[]): ChatState {
   const asked = chatReducer(initialChatState, { type: "asked", id: "1", query: "Hi" });
@@ -111,7 +119,146 @@ describe("chatReducer", () => {
     );
 
     expect(state.busy).toBe(false);
-    expect(state.messages.at(-1)).toMatchObject({ status: "done", text: "Let me check." });
+    expect(state.messages.at(-1)).toMatchObject({ status: "waiting", text: "Let me check." });
+  });
+
+  it("places each tool call after the text that came before it", () => {
+    const state = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "text_delta", text: "Looking." },
+      { ...META, type: "tool_call_started", call_id: "c1", tool: "x", label: "Orders" },
+      { ...META, type: "tool_call_finished", call_id: "c1", tool: "x", status: "succeeded" },
+      { ...META, type: "text_delta", text: " Found." },
+    );
+
+    expect(state.messages.at(-1)).toMatchObject({
+      text: "Looking. Found.",
+      tools: [{ label: "Orders", status: "succeeded", at: 8 }],
+    });
+  });
+
+  it("goes on in the waiting answer while another question is being answered", () => {
+    const waiting = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "text_delta", text: "Let me. " },
+      { ...META, type: "input_required", requests: [REQUEST] },
+    );
+    const other = { ...META, run_id: "01a238ab-0000-7000-8000-000000000009" };
+    const events: StreamedEvent[] = [
+      { ...other, type: "run_started" },
+      { ...other, type: "text_delta", text: "Second." },
+      { ...META, type: "tool_call_started", call_id: "c1", tool: "send_email" },
+      {
+        ...META,
+        type: "tool_call_finished",
+        call_id: "c1",
+        tool: "send_email",
+        status: "failed",
+        error_code: "approval_rejected",
+      },
+      { ...META, type: "text_delta", text: "Not sent." },
+      { ...META, type: "message_end", latency_ms: 1, usage: {} },
+    ];
+    const state = events.reduce(
+      (current, event) => chatReducer(current, { type: "event", event }),
+      chatReducer(waiting, { type: "asked", id: "2", query: "And?" }),
+    );
+
+    expect(state.messages.map((m) => [m.text, m.status])).toEqual([
+      ["Hi", "done"],
+      ["Let me. Not sent.", "done"],
+      ["And?", "done"],
+      ["Second.", "streaming"],
+    ]);
+    expect(state.messages[1]?.tools).toMatchObject([{ status: "rejected" }]);
+    expect(state.messages[1]?.waiting).toBeUndefined();
+    expect([state.busy, state.runId]).toEqual([true, other.run_id]);
+  });
+
+  it("asks for the requests of a waiting answer after a reload and keeps its text", () => {
+    const loaded = chatReducer(initialChatState, {
+      type: "loaded",
+      conversationId: CONVERSATION,
+      messages: [
+        {
+          run_id: RUN,
+          query: "Hi",
+          answer: "Let me.",
+          status: "waiting",
+          error_code: null,
+          created_at: "2026-12-06T00:00:00Z",
+        },
+      ],
+    });
+    const run = { run_id: RUN, conversation_id: CONVERSATION, error_code: null };
+    const polled = chatReducer(loaded, {
+      type: "polled",
+      run: { ...run, status: "waiting", answer: "Let me.", input_required: [REQUEST] },
+    });
+    const working = chatReducer(polled, {
+      type: "polled",
+      run: { ...run, status: "running", answer: "Let me." },
+    });
+
+    expect(loaded.busy).toBe(false);
+    expect(polled.messages[1]).toMatchObject({
+      status: "waiting",
+      text: "Let me.",
+      waiting: { requests: [REQUEST] },
+    });
+    expect(working.messages[1]).toMatchObject({ status: "streaming", polled: true });
+  });
+
+  it("keeps how each request was decided while others are still open", () => {
+    const second = { ...REQUEST, request_id: "second" };
+    const third = { ...REQUEST, request_id: "third" };
+    const waiting = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "input_required", requests: [REQUEST, second, third] },
+    );
+    const decided = chatReducer(waiting, {
+      type: "decided",
+      runId: RUN,
+      requestId: REQUEST.request_id,
+      outcome: "confirmed",
+    });
+    const state = chatReducer(decided, {
+      type: "polled",
+      run: {
+        run_id: RUN,
+        conversation_id: CONVERSATION,
+        status: "waiting",
+        answer: "",
+        error_code: null,
+        input_required: [third],
+      },
+    });
+
+    expect(state.messages.at(-1)?.waiting).toMatchObject({
+      requests: [REQUEST, second, third],
+      outcomes: { [REQUEST.request_id]: "confirmed", second: "decided" },
+    });
+  });
+
+  it("puts the stored calls back where they were made, counting characters as the server does", () => {
+    const state = chatReducer(initialChatState, {
+      type: "loaded",
+      conversationId: CONVERSATION,
+      messages: [
+        {
+          run_id: RUN,
+          query: "Hi",
+          answer: "👍 Ok. Done.",
+          status: "succeeded",
+          error_code: null,
+          created_at: "2026-12-06T00:00:00Z",
+          tool_calls: [{ tool: "calculate", status: "succeeded", position: 5 }],
+        },
+      ],
+    });
+
+    const answer = state.messages[1];
+    expect(answer?.text.slice(0, answer.tools?.[0]?.at)).toBe("👍 Ok.");
   });
 
   it("ignores event types it does not know", () => {

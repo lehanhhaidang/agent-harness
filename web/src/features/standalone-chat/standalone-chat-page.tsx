@@ -85,7 +85,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
       void queryClient.invalidateQueries({ queryKey: conversationListKey(scopeKey) });
     }
   };
-  const { state, ask, loadConversation, stop, reset } = useChatStream(auth, refreshList);
+  const { state, ask, decide, loadConversation, stop, reset } = useChatStream(auth, refreshList);
   const history = useWidgetConversations(auth, scopeKey, settings.history_enabled);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
 
@@ -174,7 +174,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
           ) : null}
         </header>
         <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-          <MessageList messages={state.messages} />
+          <MessageList messages={state.messages} onDecide={decide} />
           <ChatComposer
             busy={state.busy}
             canStop={state.runId !== null}

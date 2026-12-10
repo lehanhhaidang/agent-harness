@@ -361,6 +361,8 @@ def _new_row(run: RunRecord, new: NewApproval, pause: int) -> ApprovalRequest:
         approver=new.approver,
         on_timeout=new.on_timeout,
         expires_at=new.expires_at,
+        label=new.label,
+        argument_descriptions=dict(new.descriptions),
     )
     row.id = new.id
     return row
@@ -385,4 +387,6 @@ def _record(row: ApprovalRequest) -> ApprovalRecord:
         decided_by=row.decided_by,
         decided_at=row.decided_at,
         reason=row.reason,
+        label=row.label,
+        descriptions=row.argument_descriptions,
     )
