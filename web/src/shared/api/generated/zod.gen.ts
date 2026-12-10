@@ -170,6 +170,7 @@ export const zAuditAction = z.enum([
     'tool_call.succeeded',
     'tool_call.failed',
     'tool_call.outcome_unknown',
+    'tool_call.tested',
     'approval.requested',
     'approval.approved',
     'approval.rejected',
@@ -2015,6 +2016,35 @@ export const zToolSource = z.enum([
 ]);
 
 /**
+ * ToolUseResponse
+ */
+export const zToolUseResponse = z.object({
+    app_id: z.uuid(),
+    app_name: z.string(),
+    source: zToolSource,
+    source_id: z.string(),
+    tool: z.string()
+});
+
+/**
+ * TryToolRequest
+ */
+export const zTryToolRequest = z.object({
+    arguments: z.record(z.string(), z.unknown()).optional(),
+    settings: z.record(z.string(), z.string()).optional()
+});
+
+/**
+ * TryToolResponse
+ */
+export const zTryToolResponse = z.object({
+    error_code: z.string().nullable(),
+    latency_ms: z.int(),
+    text: z.string(),
+    truncated: z.boolean()
+});
+
+/**
  * TurnResponse
  */
 export const zTurnResponse = z.object({
@@ -2607,6 +2637,22 @@ export const zListAuditEventsQuery = z.object({
  * Successful Response
  */
 export const zListAuditEventsResponse = z.array(zAuditEventResponse);
+
+export const zExportAuditEventsQuery = z.object({
+    app_id: z.uuid().nullish(),
+    run_id: z.uuid().nullish(),
+    tool: z.string().nullish(),
+    actor: zAuditActor.nullish(),
+    actor_id: z.string().nullish(),
+    action: zAuditAction.nullish(),
+    since: z.iso.datetime().nullish(),
+    until: z.iso.datetime().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zExportAuditEventsResponse = z.string();
 
 /**
  * Successful Response
@@ -3338,6 +3384,13 @@ export const zPreviewToolImportUpdateResponse = zOperationDiffResponse;
  */
 export const zListToolPluginsResponse = z.array(zToolPluginResponse);
 
+/**
+ * Response List Tool Uses
+ *
+ * Successful Response
+ */
+export const zListToolUsesResponse = z.array(zToolUseResponse);
+
 export const zCheckToolConnectionBody = zToolCheckRequest;
 
 export const zCheckToolConnectionPath = z.object({
@@ -3377,6 +3430,17 @@ export const zSaveToolCredentialsPath = z.object({
  * Successful Response
  */
 export const zSaveToolCredentialsResponse = zToolCredentialsResponse;
+
+export const zTryToolBody = zTryToolRequest;
+
+export const zTryToolPath = z.object({
+    tool: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zTryToolResponse2 = zTryToolResponse;
 
 /**
  * Successful Response

@@ -1,0 +1,199 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useMembers } from "@/features/members";
+import { ArgumentList, ExpiresIn } from "@/features/tool-arguments";
+import { type ApprovalResponse, type ApprovalStatus, useApiErrorText } from "@/shared/api";
+import { useFormat } from "@/shared/i18n";
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  FormDialog,
+  FormError,
+  formOptionalText,
+  PageHeader,
+  Panel,
+  PanelSkeleton,
+  Tabs,
+  TextareaField,
+  useToast,
+} from "@/shared/ui";
+
+import { useApprovals, useDecideApproval } from "./approval-queries";
+
+type Tab = "pending" | "decided";
+
+/** Tool calls that wait for an admin, oldest first, and those already decided (spec P3-09, item 7). */
+export function ApprovalsPage() {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>("pending");
+  return (
+    <>
+      <PageHeader title={t("approvals.title")} description={t("approvals.description")} />
+      <Tabs
+        label={t("approvals.title")}
+        value={tab}
+        onValueChange={(value) => setTab(value as Tab)}
+        items={(["pending", "decided"] as const).map((value) => ({
+          value,
+          label: t(`approvals.tabs.${value}`),
+          content: <ApprovalList status={value} />,
+        }))}
+      />
+    </>
+  );
+}
+
+function ApprovalList({ status }: { status: Tab }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const approvals = useApprovals(status);
+  if (approvals.isError) return <FormError>{errorText(approvals.error)}</FormError>;
+  if (!approvals.data) return <PanelSkeleton label={t("common.loading")} />;
+  if (!approvals.data.approvals.length) {
+    return <p className="text-sm text-muted">{t(`approvals.empty.${status}`)}</p>;
+  }
+  return approvals.data.approvals.map((approval) => (
+    <ApprovalPanel key={approval.id} approval={approval} />
+  ));
+}
+
+const TONES: Record<ApprovalStatus, BadgeTone> = {
+  pending: "warning",
+  approved: "success",
+  rejected: "danger",
+  cancelled: "neutral",
+};
+
+function ApprovalPanel({ approval }: { approval: ApprovalResponse }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const pending = approval.status === "pending";
+  const who = approval.user_name
+    ? `${approval.user_name} (${approval.user_subject})`
+    : approval.user_subject;
+  return (
+    <Panel
+      title={approval.label ?? approval.tool}
+      description={t("approvals.askedBy", { app: approval.app_name, who, role: approval.role })}
+      actions={
+        pending ? (
+          <ExpiresIn at={approval.expires_at} />
+        ) : (
+          <Badge tone={TONES[approval.status]}>{t(`approvals.status.${approval.status}`)}</Badge>
+        )
+      }
+    >
+      <p className="text-xs text-muted">
+        {t("approvals.askedAt", { when: format.dateTime(approval.created_at) })}
+        {approval.label ? (
+          <>
+            {" · "}
+            <code>{approval.tool}</code>
+          </>
+        ) : null}
+      </p>
+      <div className="rounded-control border border-border bg-background p-3">
+        <ArgumentList values={approval.arguments} descriptions={approval.descriptions} />
+      </div>
+      <details className="text-sm" open={pending}>
+        <summary className="cursor-pointer font-medium">{t("approvals.conversation")}</summary>
+        <ol className="mt-2 flex flex-col gap-3 border-l border-border pl-3">
+          {approval.recent.map((turn, index) => (
+            // The turns of a request never change, so the position identifies one.
+            <li key={index} className="flex flex-col gap-1">
+              <p className="whitespace-pre-wrap">
+                <span className="text-muted">{t("approvals.user")}</span> {turn.query}
+              </p>
+              {turn.answer ? (
+                <p className="whitespace-pre-wrap">
+                  <span className="text-muted">{t("approvals.assistant")}</span> {turn.answer}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      </details>
+      {pending ? <DecisionButtons approval={approval} /> : <DecisionLine approval={approval} />}
+    </Panel>
+  );
+}
+
+function DecisionButtons({ approval }: { approval: ApprovalResponse }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const toast = useToast();
+  const decide = useDecideApproval();
+  const path = { request_id: approval.id };
+  const error = decide.isError ? errorText(decide.error) : null;
+  return (
+    <div className="flex flex-col gap-2">
+      <FormError>{error}</FormError>
+      <div className="flex justify-end gap-2">
+        <FormDialog
+          label={t("approvals.reject")}
+          variant="secondary"
+          title={t("approvals.rejectTitle")}
+          cancelLabel={t("common.cancel")}
+          pending={decide.isPending}
+          error={error}
+          onOpen={decide.reset}
+          onSubmit={(form, close) =>
+            decide.mutate(
+              { path, body: { decision: "reject", reason: formOptionalText(form, "reason") } },
+              {
+                onSuccess: () => {
+                  toast.add({ title: t("approvals.status.rejected") });
+                  close();
+                },
+              },
+            )
+          }
+        >
+          <TextareaField
+            name="reason"
+            label={t("approvals.reason")}
+            description={t("approvals.reasonHint")}
+            maxLength={500}
+          />
+        </FormDialog>
+        <Button
+          disabled={decide.isPending}
+          onClick={() =>
+            decide.mutate(
+              { path, body: { decision: "approve" } },
+              { onSuccess: () => toast.add({ title: t("approvals.status.approved") }) },
+            )
+          }
+        >
+          {t("approvals.approve")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function DecisionLine({ approval }: { approval: ApprovalResponse }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const members = useMembers();
+  const [kind, id] = (approval.decided_by ?? "").split(":");
+  const member = members.data?.find((candidate) => candidate.account_id === id);
+  const names: Record<string, string> = {
+    account: member?.name ?? t("approvals.by.removedAdmin"),
+    end_user: t("approvals.by.end_user"),
+    system: t("approvals.by.timeout"),
+  };
+  return (
+    <p className="text-sm text-muted">
+      {t("approvals.decided", {
+        who: names[kind ?? ""] ?? "",
+        when: approval.decided_at ? format.dateTime(approval.decided_at) : "",
+      })}
+      {approval.reason ? ` ${t("approvals.note", { reason: approval.reason })}` : null}
+    </p>
+  );
+}

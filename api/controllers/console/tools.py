@@ -1,5 +1,8 @@
 """Tool plugins: installed native tools, encrypted credentials, and connection checks (spec P3-02)."""
 
+from typing import Any
+from uuid import UUID
+
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
@@ -10,9 +13,11 @@ from controllers.console.providers import (
     FormFieldResponse,
     field_response,
 )
+from enums.tools import ToolSource
 from extensions.dependencies import ServicesDep
 from services.providers.contracts import ConnectionCheck, MaskedCredentials
 from services.tools.contracts import ToolPluginSummary, ToolSpec
+from services.tools.trial import ToolTrial
 
 router = APIRouter(prefix="/console/api/tools", tags=["tools"])
 
@@ -51,6 +56,28 @@ class ToolCheckRequest(BaseModel):
     )
 
 
+class ToolUseResponse(BaseModel):
+    tool: str
+    source: ToolSource
+    source_id: str = Field(description="The plugin's name, or the id of the import, MCP server, or app tool.")
+    app_id: UUID
+    app_name: str
+
+
+class TryToolRequest(BaseModel):
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    settings: dict[str, str] = Field(
+        default_factory=dict, description="Per-app settings of the tool, for this call only."
+    )
+
+
+class TryToolResponse(BaseModel):
+    text: str = Field(description="What the model would read.")
+    error_code: str | None = Field(description="Set when the tool failed.")
+    latency_ms: int
+    truncated: bool
+
+
 def _tool(spec: ToolSpec) -> ToolResponse:
     return ToolResponse(
         name=spec.name,
@@ -86,6 +113,27 @@ def _check(result: ConnectionCheck) -> ConnectionCheckResponse:
 @router.get("", response_model=list[ToolPluginResponse])
 def list_tool_plugins(caller: AdminDep, services: ServicesDep) -> list[ToolPluginResponse]:
     return [_plugin(summary) for summary in services.tools.list_plugins(caller)]
+
+
+@router.get("/usage", response_model=list[ToolUseResponse])
+def list_tool_uses(caller: AdminDep, services: ServicesDep) -> list[ToolUseResponse]:
+    """Which apps have which tools attached, for every source of tools."""
+    return [
+        ToolUseResponse(tool=u.tool, source=u.source, source_id=u.source_id, app_id=u.app_id, app_name=u.app_name)
+        for u in services.tool_policies.uses(caller)
+    ]
+
+
+@router.post("/{tool}/try", response_model=TryToolResponse)
+def try_tool(tool: str, body: TryToolRequest, caller: AdminDep, services: ServicesDep) -> TryToolResponse:
+    """One real call, with the workspace's credentials. It is recorded in the audit log."""
+    result = services.tool_trials.try_tool(caller, tool, ToolTrial(body.arguments, body.settings))
+    return TryToolResponse(
+        text=result.outcome.text,
+        error_code=result.outcome.error_code,
+        latency_ms=result.latency_ms,
+        truncated=result.truncated,
+    )
 
 
 @router.get("/{plugin}/credentials", response_model=ToolCredentialsResponse)

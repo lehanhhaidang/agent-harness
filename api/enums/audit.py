@@ -18,6 +18,8 @@ class AuditAction(StrEnum):
     TOOL_CALL_SUCCEEDED = "tool_call.succeeded"
     TOOL_CALL_FAILED = "tool_call.failed"
     TOOL_CALL_OUTCOME_UNKNOWN = "tool_call.outcome_unknown"
+    TOOL_CALL_TESTED = "tool_call.tested"
+    """An admin tried a tool outside a chat."""
     APPROVAL_REQUESTED = "approval.requested"
     APPROVAL_APPROVED = "approval.approved"
     APPROVAL_REJECTED = "approval.rejected"

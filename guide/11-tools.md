@@ -1,0 +1,60 @@
+# Tools
+
+Tools let an app do more than write text: look up the time, search the web, read a page, run a calculation, call your own API, or send an email.
+
+A tool works in an app only after two steps:
+
+1. It is set up for the workspace, on the **Tools** page.
+2. It is attached to the app, on the app's own **Tools** page, where you decide which role may use it.
+
+## Where tools come from
+
+The **Tools** page has one tab per source.
+
+- **Built-in:** tools that ship with Beso, such as time, web pages, web search, Wikipedia, calculation, and email. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
+- **MCP servers:** outside servers that offer tools (see below).
+- **APIs:** your own HTTP APIs.
+  - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.
+  - **Add HTTP call** describes a single request by hand: its URL, and the values the model fills in.
+- **Apps as tools:** another app of the workspace that can be asked a question. It answers as the role you choose, whoever asks.
+- **Code sandbox:** where the `run_code` tool runs Python written by the model, and its limits.
+
+Each entry shows how many apps use it. Deleting one names the apps that lose it.
+
+## Reviewing the tools of an MCP server
+
+1. On **Tools**, open **MCP servers** and click **Add server**. Enter its URL and how to sign in.
+2. If it uses OAuth, click **Sign in** and finish in the browser.
+3. On the server's page, read every tool's description. The model follows these texts, so treat them like instructions from a stranger.
+4. Check the tools you trust and click **Approve selected**.
+
+A tool that changes after your approval is blocked at once, and the **Tools** menu shows a number. Open the server to compare the approved version with the new one. Check the tool to approve it again, or leave it unchecked to keep it blocked.
+
+## Trying a tool
+
+Click **Try it** next to a tool, fill in the values, and click **Run**. The call is real and uses the workspace's credentials, so a tool marked **Changes things** asks first. The call is written to the audit log.
+
+`search_knowledge` and apps as tools only work in a chat, because they need a real person's role. Try them on **Your chats**.
+
+## Attaching a tool to an app
+
+1. In the app, open **Tools** and click **Add tool**.
+2. Choose a tool. If it is greyed out, follow the link to set it up first.
+3. Choose what each role may do:
+   - **Allow:** the app uses the tool by itself.
+   - **Needs approval:** every call, or only calls that match your rules, waits for a person. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
+   - **Blocked:** the app does not know the tool exists when it answers this role.
+4. Give it a **Name in the chat**, for example "Create a ticket". Users see this name, never the technical one.
+5. Click **Attach**.
+
+The first choices are suggested from the tool's own hints. Check them, especially for tools of outside servers. Visitors who did not sign in start as **Blocked**.
+
+The switch next to a tool turns it off without losing its settings. Under **Limits** you set how many tool calls one answer may make.
+
+## What users see
+
+Users see a short line for each tool, such as "Searched the web". To hide these lines, open the app's **Settings** and turn off **Show tool activity in chat**. Requests for approval are always shown.
+
+## When a tool does not work
+
+Open the app's **Overview**. The readiness checklist says when a tool needs credentials, was not approved, no longer exists, or is blocked for every role, and links to the tool.

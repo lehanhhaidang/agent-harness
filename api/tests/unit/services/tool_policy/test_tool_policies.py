@@ -36,6 +36,7 @@ from services.tool_policy.contracts import (
     ToolAlreadyAttachedError,
     ToolNotAttachedError,
     ToolNotAvailableError,
+    ToolUse,
 )
 from services.tool_policy.run import RunToolsetService
 from services.tool_policy.service import AppToolStates, ToolPolicyService
@@ -90,6 +91,10 @@ class MemoryPolicyStore:
 
     def list(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AttachedTool, ...]:
         return tuple(a for (app, _), a in self.rows.items() if app == app_id and a.workspace_id == workspace_id)
+
+    def uses(self, workspace_id: WorkspaceId) -> tuple[ToolUse, ...]:
+        mine = (a for a in self.rows.values() if a.workspace_id == workspace_id)
+        return tuple(ToolUse(a.tool, a.source, a.source_id, a.app_id, "app") for a in mine)
 
     def get(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> AttachedTool:
         if (app_id, tool) not in self.rows:

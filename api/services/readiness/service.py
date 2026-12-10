@@ -37,9 +37,10 @@ class ReadinessService:
 
 def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) -> list[ReadinessCheck]:
     """Checks of the app's enabled tools (spec P3-06, item 10)."""
-    fix = f"/apps/{app_id}"
+    page = f"/apps/{app_id}/tools"
     checks: list[ReadinessCheck] = []
     for tool in tools:
+        fix = f"{page}#{tool.name}"
         subject = CheckSubject("tool", tool.name, tool.name)
         checks.append(ReadinessCheck("tool_unavailable", "done" if tool.usable else "blocked", subject, fix))
         for code, found in (
@@ -50,7 +51,7 @@ def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) ->
             if found:
                 checks.append(ReadinessCheck(code, "warning", subject, fix))
     if len(tools) > warn_above:
-        checks.append(ReadinessCheck("many_tools", "warning", CheckSubject("app", str(app_id), str(len(tools))), fix))
+        checks.append(ReadinessCheck("many_tools", "warning", CheckSubject("app", str(app_id), str(len(tools))), page))
     return checks
 
 

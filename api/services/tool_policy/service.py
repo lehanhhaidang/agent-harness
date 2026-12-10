@@ -31,6 +31,7 @@ from services.tool_policy.contracts import (
     ToolNotAttachedError,
     ToolNotAvailableError,
     ToolPolicyStore,
+    ToolUse,
     UnavailableReason,
 )
 from services.tools.app_tools import AppToolStore
@@ -74,6 +75,10 @@ class ToolPolicyService:
             max_tool_calls=ceiling if saved is None else min(saved, ceiling),
             limits=self.limits,
         )
+
+    def uses(self, caller: AdminCaller) -> tuple[ToolUse, ...]:
+        """Which apps use which tools, so an admin knows what deleting one takes away."""
+        return self.store.uses(caller.workspace_id)
 
     def available(self, caller: AdminCaller, app_id: AppId) -> list[AvailableTool]:
         """Every tool of the workspace, with the modes suggested for this app's roles. Raises `AppNotFoundError`."""

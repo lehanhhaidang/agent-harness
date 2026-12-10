@@ -1,9 +1,13 @@
 "use client";
 
+import { AppToolsSection } from "@/features/app-tools";
+import { AuditLogPage } from "@/features/audit";
 import { AppKnowledgePanel } from "@/features/knowledge";
 import { RoleList } from "@/features/roles";
+import { AppsAsToolsPage } from "@/features/tools";
 import { UsagePanel } from "@/features/usage";
 
+import { useApps } from "./app-queries";
 import { ReadinessPanel } from "./app-readiness";
 import { WithApp } from "./app-shell";
 import { AppSettingsForm } from "./app-settings-form";
@@ -25,6 +29,19 @@ export function AppModelPage({ appId }: { appId: string }) {
 
 export function AppKnowledgePage({ appId }: { appId: string }) {
   return <AppKnowledgePanel appId={appId} />;
+}
+
+export function AppToolsPage({ appId }: { appId: string }) {
+  return <WithApp appId={appId}>{(app) => <AppToolsSection app={app} />}</WithApp>;
+}
+
+/** The workspace's Tools tab for apps that other apps may ask. */
+export function WorkspaceAppsAsToolsPage() {
+  return <AppsAsToolsPage apps={useApps().data ?? []} />;
+}
+
+export function WorkspaceAuditLogPage() {
+  return <AuditLogPage apps={useApps().data ?? []} />;
 }
 
 export function AppUsagePage({ appId }: { appId: string }) {

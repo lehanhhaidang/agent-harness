@@ -111,6 +111,17 @@ Sources:
      - MCP review.
    - The guide's knowledge base is updated by the owner after merge.
 
+### Implementation notes
+
+- **Addresses.** Each tab of Tools has its own page: `/tools`, `/tools/mcp`, `/tools/apis`, `/tools/apps`, and `/tools/sandbox`. A server's review page is `/tools/mcp/{id}`, where the OAuth sign-in returns.
+- **Where a tool is used** comes from `GET /console/api/tools/usage`, one list for every source.
+- **Try it** calls `POST /console/api/tools/{tool}/try` with the arguments and, for tools that have them, per-app settings for this call only. The other tools answer `422 tool_needs_chat`.
+- **A changed MCP tool** has no separate buttons. Checking it approves the new version, and leaving it unchecked keeps it blocked, both with **Approve selected**. That is how the approve endpoint works: it enables exactly the checked tools. When two definitions differ only deep inside a schema, the comparison shows their raw text, so a change is never shown as no change.
+- **Updating an OpenAPI import** reads the new document and preselects the operations kept before, marking new ones. It does not list removed and changed operations yet.
+- **Values in forms.** Nested arguments and lists of objects are typed as JSON. In the inbox and the audit log they are shown as indented lists.
+- **CSV export** puts a quote in front of cells that a spreadsheet would run as a formula, because arguments come from models and end users.
+- **The guide** is in English only, like the rest of `guide/`.
+
 ## 3. Access and limits
 
 - Only owners and admins see Tools, Approvals, and Audit log. Members see none of them. The menu hides them and the API refuses.

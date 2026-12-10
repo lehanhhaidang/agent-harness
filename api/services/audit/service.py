@@ -9,6 +9,7 @@ from services.audit.contracts import AuditEntry, AuditFilter, AuditLog, AuditRea
 from services.chat.contracts import RunRecord, ToolCallRecord
 
 MAX_PAGE = 200
+MAX_EXPORT = 10_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,10 @@ class AuditService:
 
     def search(self, caller: AdminCaller, wanted: AuditFilter, limit: int = 50) -> list[AuditEntry]:
         return self.reader.search(caller.workspace_id, wanted, max(1, min(limit, MAX_PAGE)))
+
+    def export(self, caller: AdminCaller, wanted: AuditFilter) -> list[AuditEntry]:
+        """The newest `MAX_EXPORT` matching events."""
+        return self.reader.search(caller.workspace_id, wanted, MAX_EXPORT)
 
     def call_refused(self, run: RunRecord, call: ToolCallRecord) -> None:
         self.log.record(

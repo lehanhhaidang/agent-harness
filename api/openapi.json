@@ -1173,6 +1173,7 @@
           "tool_call.succeeded",
           "tool_call.failed",
           "tool_call.outcome_unknown",
+          "tool_call.tested",
           "approval.requested",
           "approval.approved",
           "approval.rejected",
@@ -7109,6 +7110,96 @@
         "title": "ToolSource",
         "type": "string"
       },
+      "ToolUseResponse": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ToolSource"
+          },
+          "source_id": {
+            "description": "The plugin's name, or the id of the import, MCP server, or app tool.",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "source",
+          "source_id",
+          "app_id",
+          "app_name"
+        ],
+        "title": "ToolUseResponse",
+        "type": "object"
+      },
+      "TryToolRequest": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per-app settings of the tool, for this call only.",
+            "title": "Settings",
+            "type": "object"
+          }
+        },
+        "title": "TryToolRequest",
+        "type": "object"
+      },
+      "TryToolResponse": {
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the tool failed.",
+            "title": "Error Code"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "text": {
+            "description": "What the model would read.",
+            "title": "Text",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "error_code",
+          "latency_ms",
+          "truncated"
+        ],
+        "title": "TryToolResponse",
+        "type": "object"
+      },
       "TurnResponse": {
         "properties": {
           "answer": {
@@ -9297,6 +9388,172 @@
           }
         },
         "summary": "List Audit Events",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/console/api/audit-events/export": {
+      "get": {
+        "description": "The newest 10,000 matching events as CSV.",
+        "operationId": "export_audit_events",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "App Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tool",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tool"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditActor"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AuditAction"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Audit Events",
         "tags": [
           "approvals"
         ]
@@ -12752,6 +13009,32 @@
         ]
       }
     },
+    "/console/api/tools/usage": {
+      "get": {
+        "description": "Which apps have which tools attached, for every source of tools.",
+        "operationId": "list_tool_uses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolUseResponse"
+                  },
+                  "title": "Response List Tool Uses",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tool Uses",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/console/api/tools/{plugin}/check": {
       "post": {
         "description": "Makes one real, minimal call: a one-result search, or an SMTP login without sending.",
@@ -12925,6 +13208,59 @@
           }
         },
         "summary": "Save Tool Credentials",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/tools/{tool}/try": {
+      "post": {
+        "description": "One real call, with the workspace's credentials. It is recorded in the audit log.",
+        "operationId": "try_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool",
+            "required": true,
+            "schema": {
+              "title": "Tool",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryToolRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try Tool",
         "tags": [
           "tools"
         ]

@@ -16,6 +16,7 @@ const APP_NAV = [
   { segment: "roles", label: "appNav.roles" },
   { segment: "model", label: "appNav.model" },
   { segment: "knowledge", label: "appNav.knowledge" },
+  { segment: "tools", label: "appNav.tools" },
   { segment: "deployments", label: "appNav.deployments" },
   { segment: "usage", label: "appNav.usage" },
   { segment: "settings", label: "appNav.settings" },

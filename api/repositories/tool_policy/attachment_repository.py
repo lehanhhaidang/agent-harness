@@ -20,6 +20,7 @@ from services.tool_policy.contracts import (
     AttachmentId,
     ToolAlreadyAttachedError,
     ToolNotAttachedError,
+    ToolUse,
 )
 
 
@@ -48,6 +49,19 @@ class SqlToolPolicyStore:
         with self._sessions() as session:
             rows = session.scalars(select(AppToolAttachment).where(*mine).order_by(AppToolAttachment.tool)).all()
             return tuple(_record(session, row) for row in rows)
+
+    def uses(self, workspace_id: WorkspaceId) -> tuple[ToolUse, ...]:
+        statement = (
+            select(AppToolAttachment, App.name)
+            .join(App, App.id == AppToolAttachment.app_id)
+            .where(AppToolAttachment.workspace_id == workspace_id)
+            .order_by(App.name, AppToolAttachment.tool)
+        )
+        with self._sessions() as session:
+            return tuple(
+                ToolUse(row.tool, row.source, row.source_id, AppId(row.app_id), name)
+                for row, name in session.execute(statement)
+            )
 
     def get(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> AttachedTool:
         with self._sessions() as session:
