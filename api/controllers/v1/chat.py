@@ -174,9 +174,29 @@ async def send_chat_message(
 
 
 @router.get("/runs/{run_id}", response_model=RunStateResponse)
-def v1_get_run(run_id: UUID, api: ApiCallerDep, services: ServicesDep) -> RunStateResponse:
+async def v1_get_run(
+    run_id: UUID,
+    api: ApiCallerDep,
+    services: ServicesDep,
+    response_mode: Annotated[
+        Literal["immediate", "blocking"],
+        Query(description="`blocking` waits for a run in progress, up to the blocking timeout."),
+    ] = "immediate",
+) -> RunStateResponse:
     """The run's stored state: the final answer once it has finished, or what it waits for."""
-    return run_state(services, api.caller, RunId(run_id))
+    run = RunId(run_id)
+    after = await run_in_threadpool(services.chat.position, run)
+    state = await run_in_threadpool(run_state, services, api.caller, run)
+    if response_mode == "immediate" or not _goes_on(state):
+        return state
+    await wait_for_end(services, run, after, services.api_transport.blocking_timeout_seconds)
+    return await run_in_threadpool(run_state, services, api.caller, run)
+
+
+def _goes_on(state: RunStateResponse) -> bool:
+    """A worker has the run, or is about to: its last request was just decided."""
+    working = state.status in (MessageStatus.PENDING, MessageStatus.RUNNING)
+    return working or (state.status is MessageStatus.WAITING and not state.input_required)
 
 
 @router.post("/runs/{run_id}/approvals/{request_id}", response_model=ConfirmationResponse)

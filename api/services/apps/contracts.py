@@ -32,6 +32,8 @@ class AppSettings:
     jwks_url: str | None
     roles_claim: str
     history_enabled: bool = True
+    show_tool_activity: bool = True
+    """Whether the chat shows end users which tools an answer used."""
 
 
 @dataclass(frozen=True, slots=True)

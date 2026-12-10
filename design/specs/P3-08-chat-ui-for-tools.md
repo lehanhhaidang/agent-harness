@@ -108,6 +108,17 @@ Sources (read 2026-12-10):
     - A widget shows the end user's language, as it does today.
     - Labels the admin sets (`display_label`) are shown as written.
 
+### Implementation notes
+
+- **Where labels come from.** `tool_call_started`, `tool_call_finished`, `input_required`, and stored `tool_calls` carry `label`, the attachment's `display_label` when the call was made. The raw `tool` name stays in the API for `/v1` clients; the chat never shows it.
+- **Refused calls in history.** Stored `tool_calls` gain `refusal` (`rejected` or `expired`), so a reloaded answer still says "Not approved" or "Approval expired".
+- **Place of the lines after a reload.** Each stored call also keeps its `position` in the answer, so the lines return to where the calls happened instead of standing before the text.
+- **Argument labels.** `input_required` carries `descriptions`, by dotted path, next to `arguments`. Both are stored with the request, so a later change of the tool does not change what was shown.
+- **`show_tool_activity`** is enforced by the server: when it is off, tool events are not sent and `tool_calls` is empty. Approval requests are always sent.
+- **Blocking reads.** `GET /v1/runs/{run_id}?response_mode=blocking` waits for a run in progress. It answers at once while the run still waits for a decision.
+- **After a reload** the client does not know the id of the `input_required` event, so it reads the run's stored state every 2 s once the run goes on, instead of its stream. The answer then appears in larger pieces.
+- **A question asked meanwhile** does not disturb the waiting answer: each event belongs to the answer of its own run.
+
 ## 3. Access and limits
 
 - End users see only their own conversations' lines and cards, as today. The card's arguments are those P3-07 sends, only for end user approval.

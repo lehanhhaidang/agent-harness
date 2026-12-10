@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from domain.tools.calls import arguments_hash
+from domain.tools.calls import argument_descriptions, arguments_hash
 from enums.approvals import ApprovalDecision, ApprovalStatus
 from enums.tool_policy import ToolApprover
 from enums.tools import ToolErrorCode
@@ -73,8 +73,11 @@ class ApprovalService:
                 approver=terms.approver,
                 on_timeout=terms.on_timeout,
                 expires_at=now + timedelta(seconds=terms.timeout_seconds),
+                label=tool.label,
+                descriptions=argument_descriptions(tool.parameters),
             )
-            for call, terms in pause.calls
+            for call, tool in pause.calls
+            if (terms := tool.approval) is not None
         )
         return tuple(_input_request(r) for r in requests) if self.store.pause(pause, requests) else ()
 
@@ -91,7 +94,8 @@ class ApprovalService:
             prompt_version=claimed.prompt_version,
             show_sources=claimed.show_sources,
             decisions=tuple(
-                DecidedCall(r.call_id, r.tool, r.arguments, r.arguments_hash, refusal_of(r)) for r in claimed.requests
+                DecidedCall(r.call_id, r.tool, r.arguments, r.arguments_hash, refusal_of(r), r.label)
+                for r in claimed.requests
             ),
             attempts=claimed.attempts,
         )
@@ -191,4 +195,6 @@ def _input_request(request: NewApproval | ApprovalRecord) -> InputRequest:
         approver=request.approver,
         expires_at=request.expires_at,
         arguments=dict(request.arguments) if confirms else None,
+        label=request.label,
+        descriptions=dict(request.descriptions) if confirms else {},
     )

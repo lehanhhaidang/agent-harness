@@ -40,6 +40,7 @@ class AppSettingsBody(BaseModel):
     jwks_url: str | None = Field(default=None, max_length=2048)
     roles_claim: str = Field(default="roles", max_length=255)
     history_enabled: bool = True
+    show_tool_activity: bool = Field(default=True, description="Show end users which tools an answer used.")
 
 
 class AppResponse(BaseModel):
@@ -56,6 +57,7 @@ class AppResponse(BaseModel):
     jwks_url: str | None
     roles_claim: str
     history_enabled: bool
+    show_tool_activity: bool
     created_at: datetime
 
 
@@ -114,6 +116,7 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         jwks_url=body.jwks_url,
         roles_claim=body.roles_claim,
         history_enabled=body.history_enabled,
+        show_tool_activity=body.show_tool_activity,
     )
 
 
@@ -133,6 +136,7 @@ def _app(record: AppRecord) -> AppResponse:
         jwks_url=settings.jwks_url,
         roles_claim=settings.roles_claim,
         history_enabled=settings.history_enabled,
+        show_tool_activity=settings.show_tool_activity,
         created_at=record.created_at,
     )
 

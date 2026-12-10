@@ -385,11 +385,13 @@ def test_tool_calls_are_streamed_in_order_and_stored_without_arguments_in_events
         "type": "tool_call_finished",
         "call_id": "c1",
         "tool": "lookup_order",
+        "label": None,
         "status": ToolCallStatus.SUCCEEDED,
         "error_code": None,
     }
     assert harness.store.runs[started.run_id].answer == "Checking. It shipped."
-    assert harness.store.outcomes[started.run_id].tool_calls == (LOOKUP,)
+    placed = replace(LOOKUP, position=len("Checking. "))
+    assert harness.store.outcomes[started.run_id].tool_calls == (placed,)
 
 
 def test_tool_limit_ends_with_an_error_and_keeps_what_happened() -> None:
@@ -401,7 +403,8 @@ def test_tool_limit_ends_with_an_error_and_keeps_what_happened() -> None:
     assert harness.events.types(started.run_id)[-1] == "error"
     run = harness.store.runs[started.run_id]
     assert (run.status, run.error_code, run.answer) == (MessageStatus.FAILED, "tool_limit_reached", "Checking. ")
-    assert harness.store.outcomes[started.run_id].tool_calls == (LOOKUP,)
+    placed = replace(LOOKUP, position=len("Checking. "))
+    assert harness.store.outcomes[started.run_id].tool_calls == (placed,)
 
 
 def _found(chunk: RetrievedChunk) -> MessageSource:

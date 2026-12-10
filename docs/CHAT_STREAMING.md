@@ -43,16 +43,16 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 | `run_started` | — | no |
 | `retrieval` | `sources`: `position`, `knowledge_base_id`, `document_id`, `document_name`, `segment_id`, `page`, `score`, `excerpt` (first 300 characters) | no |
 | `text_delta` | `text` | no |
-| `tool_call_started` | `call_id`, `tool` | no |
-| `tool_call_finished` | `call_id`, `tool`, `status` (`succeeded` or `failed`), `error_code` (when failed) | no |
-| `input_required` | `requests`: `request_id`, `tool`, `approver` (`admin` or `end_user`), `expires_at`, `arguments` (only when the end user decides, else null) | no, but the stream closes |
+| `tool_call_started` | `call_id`, `tool`, `label` (the admin's name for the tool, or null) | no |
+| `tool_call_finished` | `call_id`, `tool`, `label`, `status` (`succeeded` or `failed`), `error_code` (when failed) | no |
+| `input_required` | `requests`: `request_id`, `tool`, `approver` (`admin` or `end_user`), `expires_at`, `label`, `arguments` and `descriptions` (only when the end user decides) | no, but the stream closes |
 | `message_end` | `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`), `latency_ms` | yes |
 | `error` | `code`, `status`, `message` | yes |
 | `stopped` | — | yes |
 
 `retrieval` comes before the first `text_delta` when the app has knowledge bases, and only then. Its `sources` are the chunks given to the model, numbered as in the prompt, and only ever chunks the caller's roles may read; the list is empty when nothing matched or when the app hides sources. The full chunks are stored on the message either way. When a `search_knowledge` tool call finds chunks the message does not hold yet, another `retrieval` follows its `tool_call_finished` with the whole list so far, the new chunks numbered after the earlier ones; clients replace the list they show. `GET /widget/api/runs/{run_id}` returns the same `sources` with the final state, so a widget that lost the stream can still show them; they are left out while the app hides sources.
 
-Tool events carry the tool's name and how the call ended, never its arguments or result: those are stored on the message for admins. Text may arrive before and after tool calls; the stored answer is all text deltas in order. `GET …/runs/{run_id}` and conversation history return `tool_calls` as `{tool, status}` only.
+Tool events carry the tool's name and how the call ended, never its arguments or result: those are stored on the message for admins. Text may arrive before and after tool calls; the stored answer is all text deltas in order. `GET …/runs/{run_id}` and conversation history return `tool_calls` as `{tool, label, status, refusal, position}` only; `position` is the number of characters of the answer written before the call, and `refusal` is `rejected` or `expired` when the call was not approved. Show `label`, not `tool`, which may be an internal name. An app may turn tool activity off (`show_tool_activity`): then no tool events are sent and `tool_calls` is empty, but `input_required` still comes.
 
 Clients must ignore unknown event types instead of failing.
 
@@ -64,7 +64,7 @@ A tool call that needs approval pauses the run (spec [P3-07](../design/specs/P3-
 2. Someone decides. For `approver: "end_user"`, the run's own signed-in user calls `POST /widget/api/runs/{run_id}/approvals/{request_id}` (or the same under `/v1`) with `{"decision": "approve" | "reject"}`. For `admin`, an owner or admin decides in the Admin UI.
 3. After the last decision, the same run continues: the message is `running` again, and new events follow on the same stream. Open `GET …/runs/{run_id}/events` again with the id of the `input_required` event as `Last-Event-ID`. A call that was not approved shows up as a `tool_call_finished` with `status: "failed"`.
 
-- `GET …/runs/{run_id}` lists what a waiting run waits for in `input_required`, also after its stream expired. A blocking `/v1` request returns `status: "waiting"` with the same field.
+- `GET …/runs/{run_id}` lists what a waiting run waits for in `input_required`, also after its stream expired. A blocking `/v1` request returns `status: "waiting"` with the same field. `GET /v1/runs/{run_id}?response_mode=blocking` then waits for the rest once the decisions are made.
 - A client that reads a stream from the start stops at each `input_required` it meets and continues after it.
 - When a worker dies while it continues a run, another one starts that part again. Text that was already streamed may then be sent twice; the stored answer holds it once.
 

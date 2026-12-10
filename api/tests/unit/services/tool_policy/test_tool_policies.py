@@ -112,6 +112,9 @@ class MemoryPolicyStore:
     def max_tool_calls(self, workspace_id: WorkspaceId, app_id: AppId) -> int | None:
         return self.calls.get(app_id)
 
+    def shows_activity(self, workspace_id: WorkspaceId, app_id: AppId) -> bool:
+        return True
+
     def set_max_tool_calls(self, workspace_id: WorkspaceId, app_id: AppId, value: int | None) -> None:
         self.calls[app_id] = value
 

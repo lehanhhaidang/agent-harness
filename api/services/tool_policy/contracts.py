@@ -158,6 +158,10 @@ class ToolPolicyStore(Protocol):
         """None when the app sets no limit of its own."""
         ...
 
+    def shows_activity(self, workspace_id: WorkspaceId, app_id: AppId) -> bool:
+        """Whether the app's chat shows tool calls to end users."""
+        ...
+
     def set_max_tool_calls(self, workspace_id: WorkspaceId, app_id: AppId, value: int | None) -> None: ...
 
 

@@ -90,6 +90,8 @@ class ToolCallStarted(_Event):
     type: Literal["tool_call_started"] = "tool_call_started"
     call_id: str
     tool: str
+    label: str | None = None
+    """What the admin calls this tool; show it instead of `tool`, which may be an internal name."""
 
 
 class ToolCallFinished(_Event):
@@ -98,6 +100,7 @@ class ToolCallFinished(_Event):
     type: Literal["tool_call_finished"] = "tool_call_finished"
     call_id: str
     tool: str
+    label: str | None = None
     status: ToolCallStatus
     error_code: str | None = None
 
@@ -113,6 +116,9 @@ class InputRequest(BaseModel):
     expires_at: datetime
     arguments: dict[str, Any] | None = None
     """Only when the end user decides: they must see what they confirm. Null when an admin does."""
+    label: str | None = None
+    descriptions: dict[str, str] = Field(default_factory=dict)
+    """What the arguments mean, by dotted path; sent together with `arguments`."""
 
 
 class InputRequired(_Event):

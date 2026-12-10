@@ -56,7 +56,8 @@ class RunToolsetService:
                     tools.append(self._governed(served.tools[name], attached, policy, run))
             notices.extend(ToolNotice(MCP_UNAVAILABLE, server) for server in served.unavailable)
             saved = self.policy.store.max_tool_calls(run.owner.workspace_id, run.owner.app_id)
-            yield RunToolset(tuple(tools), tuple(notices), saved)
+            shown = self.policy.store.shows_activity(run.owner.workspace_id, run.owner.app_id)
+            yield RunToolset(tuple(tools), tuple(notices), saved, shown)
 
     def _granted(self, run: RunRecord) -> list[Granted]:
         attachments = self.policy.store.list(run.owner.workspace_id, run.owner.app_id)
@@ -109,7 +110,14 @@ class RunToolsetService:
             return self.ledger.invoke(tool, call, run, admit)
 
         timeout = attached.timeout_seconds or tool.timeout_seconds
-        return replace(tool, invoke=invoke, timeout_seconds=timeout, needs_approval=needs_approval, approval=terms)
+        return replace(
+            tool,
+            invoke=invoke,
+            timeout_seconds=timeout,
+            needs_approval=needs_approval,
+            approval=terms,
+            label=attached.display_label,
+        )
 
     def _admission(self, limit: int, attached: AttachedTool, run: RunRecord) -> Callable[[], ToolOutcome | None]:
         key = f"ratelimit:{run.owner.workspace_id}:tool:{attached.id}:{run.owner.end_user_id}"

@@ -29,6 +29,8 @@ class ApprovalResponse(BaseModel):
     app_id: UUID
     app_name: str
     tool: str
+    label: str | None = Field(description="What the admin calls the tool, if set.")
+    descriptions: dict[str, str] = Field(description="What the arguments mean, by dotted path.")
     arguments: dict[str, Any] = Field(description="Exactly what the tool receives when the call is approved.")
     run_id: UUID
     role: str
@@ -93,6 +95,8 @@ def _approval(view: ApprovalView) -> ApprovalResponse:
         app_id=request.app_id,
         app_name=view.app_name,
         tool=request.tool,
+        label=request.label,
+        descriptions=dict(request.descriptions),
         arguments=dict(request.arguments),
         run_id=request.run_id,
         role=view.role,

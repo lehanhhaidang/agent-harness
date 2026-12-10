@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ModelChoiceFields, readModelChoice } from "@/features/providers";
 import { type AppResponse, type AppSettingsBody, useApiErrorText } from "@/shared/api";
 import {
+  CheckboxField,
   Field,
   FieldControl,
   FormError,
@@ -36,6 +37,7 @@ function currentSettings(app: AppResponse): AppSettingsBody {
     jwks_url: app.jwks_url ?? null,
     roles_claim: app.roles_claim,
     history_enabled: app.history_enabled,
+    show_tool_activity: app.show_tool_activity,
   };
 }
 
@@ -77,7 +79,8 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     (body.jwt_audience ?? null) === (app.jwt_audience ?? null) &&
     (body.jwks_url ?? null) === (app.jwks_url ?? null) &&
     body.roles_claim === app.roles_claim &&
-    (body.history_enabled ?? true) === app.history_enabled
+    (body.history_enabled ?? true) === app.history_enabled &&
+    (body.show_tool_activity ?? true) === app.show_tool_activity
   );
 }
 
@@ -148,6 +151,18 @@ export function AppSettingsForm({
               onBlur={() => saveSection("general")}
             />
           </Field>
+        ) : null}
+        {shows("name") ? (
+          <div className="flex flex-col gap-1">
+            <CheckboxField
+              label={t("apps.showToolActivity")}
+              checked={app.show_tool_activity}
+              onCheckedChange={(checked) =>
+                saveSection("general", { show_tool_activity: checked === true })
+              }
+            />
+            <p className="text-xs text-muted">{t("apps.showToolActivityHint")}</p>
+          </div>
         ) : null}
         {shows("model") ? (
           <ModelChoiceFields

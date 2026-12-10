@@ -206,10 +206,11 @@ def test_tool_calls_are_stored_and_returned_without_arguments(client: TestClient
     run_id = frames[1][2]["run_id"]
     state = client.get(f"/widget/api/runs/{run_id}", headers=auth).json()
     assert state["answer"] == "Checking. It shipped."
-    assert state["tool_calls"] == [{"tool": "lookup_order", "status": "succeeded"}]
+    shown = [{"tool": "lookup_order", "label": None, "status": "succeeded", "refusal": None, "position": 10}]
+    assert state["tool_calls"] == shown
     conversation_id = frames[1][2]["conversation_id"]
     history = client.get(f"/widget/api/conversations/{conversation_id}/messages", headers=auth).json()
-    assert history["messages"][0]["tool_calls"] == [{"tool": "lookup_order", "status": "succeeded"}]
+    assert history["messages"][0]["tool_calls"] == shown
     record = services.chat_runs.runs.load(RunId(UUID(run_id)))
     assert record is not None
-    assert record.tool_calls == (call,)
+    assert record.tool_calls == (replace(call, position=10),)

@@ -43,7 +43,7 @@ export function ChatPanel({
       void queryClient.invalidateQueries({ queryKey: conversationListKey(scopeKey) });
     }
   };
-  const { state, ask, loadConversation, stop, reset } = useChatStream(auth, refreshList);
+  const { state, ask, decide, loadConversation, stop, reset } = useChatStream(auth, refreshList);
   const history = useWidgetConversations(auth, scopeKey, historyEnabled && drawerOpen);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
 
@@ -116,7 +116,7 @@ export function ChatPanel({
           />
         </aside>
       ) : null}
-      <MessageList messages={state.messages} adminFixHref={adminFixHref} />
+      <MessageList messages={state.messages} adminFixHref={adminFixHref} onDecide={decide} />
       <ChatComposer
         busy={state.busy}
         canStop={state.runId !== null}

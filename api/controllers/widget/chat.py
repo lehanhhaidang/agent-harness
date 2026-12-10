@@ -6,7 +6,7 @@ The relay is `async` (see `controllers/chat_stream.py`), so a waiting stream hol
 
 from collections.abc import Iterable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, status
@@ -17,6 +17,7 @@ from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamRes
 from controllers.widget.session import WidgetCallerDep
 from enums.approvals import ApprovalDecision, ApprovalStatus
 from enums.chat import MessageStatus, ToolCallStatus
+from enums.tools import ToolErrorCode
 from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller
@@ -34,6 +35,10 @@ from services.chat.service import shown_source
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
 READ_BLOCK_MS = 1000
+REFUSALS: dict[str, Literal["rejected", "expired"]] = {
+    ToolErrorCode.APPROVAL_REJECTED: "rejected",
+    ToolErrorCode.APPROVAL_EXPIRED: "expired",
+}
 
 
 class ChatRequest(BaseModel):
@@ -45,11 +50,25 @@ class ToolCallSummaryResponse(BaseModel):
     """A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins."""
 
     tool: str
+    label: str | None = Field(default=None, description="What the admin calls this tool; show it instead of `tool`.")
     status: ToolCallStatus
+    refusal: Literal["rejected", "expired"] | None = Field(
+        default=None, description="Set when the call failed because it was not approved."
+    )
+    position: int = Field(default=0, description="Characters (code points) of `answer` written before the call.")
 
 
 def tool_call_summaries(calls: Iterable[ToolCallRecord]) -> list[ToolCallSummaryResponse]:
-    return [ToolCallSummaryResponse(tool=call.tool, status=call.status) for call in calls]
+    return [
+        ToolCallSummaryResponse(
+            tool=call.tool,
+            label=call.label,
+            status=call.status,
+            refusal=REFUSALS.get(call.error_code or ""),
+            position=call.position,
+        )
+        for call in calls
+    ]
 
 
 class RunStateResponse(BaseModel):

@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 MAX_KEY_LENGTH = 200
+MAX_DESCRIPTION_LENGTH = 200
 
 
 def arguments_hash(arguments: Mapping[str, Any]) -> str:
@@ -24,3 +25,22 @@ def idempotency_key(run_id: UUID, call_id: str) -> str:
     if len(key) <= MAX_KEY_LENGTH and key.isascii() and key.isprintable():
         return key
     return f"{run_id}:{hashlib.sha256(call_id.encode()).hexdigest()}"
+
+
+def argument_descriptions(schema: Mapping[str, Any], depth: int = 3) -> dict[str, str]:
+    """What each argument means, by dotted path (`body.amount`), for the person who approves a call.
+
+    Only what the schema says directly; an argument without a description is shown by its own name.
+    """
+    found: dict[str, str] = {}
+    properties = schema.get("properties")
+    for name, node in properties.items() if isinstance(properties, Mapping) else ():
+        if not isinstance(node, Mapping):
+            continue
+        text = node.get("description") or node.get("title")
+        if isinstance(text, str) and text.strip():
+            found[name] = text.strip()[:MAX_DESCRIPTION_LENGTH]
+        if depth > 1:
+            nested = argument_descriptions(node, depth - 1)
+            found.update({f"{name}.{path}": description for path, description in nested.items()})
+    return found

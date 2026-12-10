@@ -204,7 +204,9 @@
     "standaloneRoleRequiredHint": "Choose the required app role above to finish turning this page on.",
     "standaloneMemberRole": "Role for members",
     "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page.",
-    "deploymentsOn": "Deployments on"
+    "deploymentsOn": "Deployments on",
+    "showToolActivity": "Show tool activity in chat",
+    "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown."
   },
   "roles": {
     "title": "Roles",
@@ -316,7 +318,92 @@
     "excerpts_one": "{{count}} excerpt",
     "excerpts_other": "{{count}} excerpts",
     "page": "page {{page}}",
-    "openReadiness": "Open the app's readiness →"
+    "openReadiness": "Open the app's readiness →",
+    "tools": {
+      "generic": {
+        "name": "a tool",
+        "running": "Using a tool…",
+        "done": "Used a tool",
+        "failed": "A tool did not work"
+      },
+      "labelled": {
+        "running": "{{label}}…",
+        "done": "{{label}}",
+        "failed": "Did not work: {{label}}"
+      },
+      "rejected": "Not approved",
+      "expired": "Approval expired",
+      "native": {
+        "web_search": {
+          "name": "Search the web",
+          "running": "Searching the web…",
+          "done": "Searched the web",
+          "failed": "Could not search the web"
+        },
+        "fetch_page": {
+          "name": "Read a web page",
+          "running": "Reading a web page…",
+          "done": "Read a web page",
+          "failed": "Could not read the web page"
+        },
+        "http_request": {
+          "name": "Call a web service",
+          "running": "Calling a web service…",
+          "done": "Called a web service",
+          "failed": "Could not call the web service"
+        },
+        "wikipedia": {
+          "name": "Look it up on Wikipedia",
+          "running": "Looking on Wikipedia…",
+          "done": "Looked on Wikipedia",
+          "failed": "Could not read Wikipedia"
+        },
+        "search_knowledge": {
+          "name": "Search the documents",
+          "running": "Searching the documents…",
+          "done": "Searched the documents",
+          "failed": "Could not search the documents"
+        },
+        "calculate": {
+          "name": "Calculate",
+          "running": "Calculating…",
+          "done": "Calculated",
+          "failed": "Could not calculate"
+        },
+        "run_code": {
+          "name": "Run code",
+          "running": "Running code…",
+          "done": "Ran code",
+          "failed": "The code did not run"
+        },
+        "send_email": {
+          "name": "Send an email",
+          "running": "Sending an email…",
+          "done": "Sent an email",
+          "failed": "Could not send the email"
+        },
+        "time": {
+          "name": "Check the date and time",
+          "running": "Checking the date and time…",
+          "done": "Checked the date and time",
+          "failed": "Could not check the date and time"
+        }
+      }
+    },
+    "approval": {
+      "waitingForAdmin": "Waiting for approval: {{tool}}",
+      "confirmTitle": "Confirm: {{tool}}",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "not_approver": "This request is not yours to confirm.",
+      "failed": "Your answer was not sent. Try again.",
+      "outcome": {
+        "confirmed": "Confirmed: {{tool}}",
+        "cancelled": "Cancelled: {{tool}}",
+        "expired": "Expired: {{tool}}",
+        "decided": "Already decided: {{tool}}"
+      }
+    }
   },
   "standalone": {
     "notFound": "This chat page does not exist or is turned off.",
@@ -822,5 +909,15 @@
       "missing_subject": "The token has no sub.",
       "no_allowed_role": "No role in the token matches an app role."
     }
+  },
+  "toolArguments": {
+    "none": "No details.",
+    "empty": "Empty",
+    "yes": "Yes",
+    "no": "No",
+    "more": "Show more",
+    "less": "Show less",
+    "expires": "Expires {{when}}",
+    "expired": "Expired"
   }
 }

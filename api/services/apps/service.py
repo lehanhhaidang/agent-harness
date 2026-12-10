@@ -48,6 +48,7 @@ class AppSettingsInput:
     jwks_url: str | None = None
     roles_claim: str = "roles"
     history_enabled: bool = True
+    show_tool_activity: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,7 @@ class AppService:
             jwks_url=optional_text(data.jwks_url),
             roles_claim=check_claim_name(data.roles_claim),
             history_enabled=data.history_enabled,
+            show_tool_activity=data.show_tool_activity,
         )
 
 

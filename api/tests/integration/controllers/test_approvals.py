@@ -6,6 +6,7 @@ Queued resumes are held back until a test runs them, as a worker would.
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
+from threading import Timer
 from typing import Any
 from uuid import UUID
 
@@ -160,7 +161,7 @@ def test_an_admin_approves_and_the_same_run_continues(client: TestClient) -> Non
 
     done = world.run(waiting["run_id"])
     assert (done["status"], done["answer"]) == ("succeeded", "Let me calculate. Done.")
-    assert done["tool_calls"] == [{"tool": "calculate", "status": "succeeded"}]
+    assert [(c["tool"], c["status"]) for c in done["tool_calls"]] == [("calculate", "succeeded")]
     assert "42" in world.told[0][0]
     assert world.actions(waiting["run_id"]) == [
         "approval.requested",
@@ -195,7 +196,8 @@ def test_a_rejection_reaches_the_model_with_its_reason_and_the_tool_never_runs(c
 
     assert world.told == [["The administrator did not approve this action. Reason: Not today."]]
     done = world.run(waiting["run_id"])
-    assert (done["status"], done["tool_calls"]) == ("succeeded", [{"tool": "calculate", "status": "failed"}])
+    [call] = done["tool_calls"]
+    assert (done["status"], call["status"], call["refusal"]) == ("succeeded", "failed", "rejected")
     assert world.actions(waiting["run_id"]) == ["approval.requested", "approval.rejected"]
 
 
@@ -463,3 +465,54 @@ def test_timeouts_are_bounded_by_the_operator(client: TestClient) -> None:
         assert answer.json()["code"] == "invalid_tool_policy"
     limits = client.get(world.tools).json()["limits"]
     assert (limits["admin_approval_timeout_seconds"], limits["end_user_approval_timeout_seconds"]) == (86400, 1800)
+
+
+# ---------- what the chat shows (spec P3-08) ----------
+
+
+def test_the_chat_gets_labels_and_what_the_arguments_mean(client: TestClient) -> None:
+    world = World(client, approver="end_user", display_label="Do the math")
+    waiting = world.ask()
+    [asked] = waiting["input_required"]
+
+    assert asked["label"] == "Do the math"
+    assert set(asked["descriptions"]) == {"expression"}
+    world.confirm(waiting["run_id"], asked["request_id"], "reject")
+    world.work()
+
+    [call] = world.run(waiting["run_id"])["tool_calls"]
+    assert (call["label"], call["status"], call["refusal"]) == ("Do the math", "failed", "rejected")
+    assert call["position"] == len("Let me calculate. ")
+    started = next(data for _, event, data in world.events(waiting["run_id"], after="1-0") if event == "input_required")
+    assert started["requests"][0]["label"] == "Do the math"
+
+
+def test_an_app_may_hide_tool_activity_but_still_asks(client: TestClient) -> None:
+    world = World(client)
+    app = client.get(f"/console/api/apps/{world.app['id']}").json()
+    client.put(f"/console/api/apps/{app['id']}", json={**app, "show_tool_activity": False}, headers=world.csrf)
+
+    waiting = world.ask()
+    asked = world.events(waiting["run_id"])[-1]
+    assert asked[1] == "input_required"
+    world.decide(waiting["input_required"][0]["request_id"], "approve")
+    world.work()
+
+    rest = world.events(waiting["run_id"], after=asked[0])
+    assert [event for _, event, _ in rest] == ["text_delta", "message_end"]
+    assert world.run(waiting["run_id"])["tool_calls"] == []
+
+
+def test_a_blocking_read_returns_the_state_at_once_unless_the_run_goes_on(client: TestClient) -> None:
+    world = World(client)
+    waiting = world.ask()
+    path = f"/v1/runs/{waiting['run_id']}?external_user_id=an&response_mode=blocking"
+
+    assert client.get(path, headers=world.key).json()["status"] == "waiting"
+    world.decide(waiting["input_required"][0]["request_id"], "approve")
+    worker = Timer(0.5, world.work)
+    worker.start()
+    done = client.get(path, headers=world.key).json()
+    worker.join()
+
+    assert (done["status"], done["answer"]) == ("succeeded", "Let me calculate. Done.")

@@ -5,7 +5,7 @@
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -21,7 +21,6 @@ from libs.caller import AppId, ChatCaller, EndUserCaller
 from services.chat.contracts import (
     ERROR_MAP,
     AgentResume,
-    ApprovalTerms,
     ChatConfigSource,
     ChatModelError,
     ChatModelRunner,
@@ -60,6 +59,7 @@ from services.chat.contracts import (
     RunQueue,
     RunRecord,
     RunStore,
+    RunTool,
     RunToolset,
     RunToolsets,
     StartedRun,
@@ -174,6 +174,10 @@ class ChatService:
     def run(self, caller: ChatCaller, run_id: RunId) -> RunRecord:
         """The run, if it belongs to the caller on this deployment. Raises `RunNotFoundError`."""
         return self.conversations.get_run(owner_of(caller), run_id)
+
+    def position(self, run_id: RunId) -> str:
+        """Where the run's events end now; read after it to see only what comes next."""
+        return self.events.position(run_id)
 
     async def wait_for_events(self, run_id: RunId, after: str, block_ms: int) -> list[StoredEvent]:
         """Events after `after`, awaited without holding a thread.
@@ -371,25 +375,30 @@ class ChatRunService:
         calls from before a pause) is kept, and the rest is added to it."""
         sources = run.sources
         chunks = [run.answer]
+        labels = {d.tool: d.label for d in request.resume.decisions} if request.resume else {}
+        positions: dict[str, int] = {}
+        toolset = RunToolset()
 
         def on_event(event: RunnerEvent) -> bool:
             nonlocal sources
             if isinstance(event, ToolCallRefused):
                 if self.refusals is not None:
                     self.refusals.call_refused(run, event.record)
-            else:
-                self.events.publish(run.run_id, self._stream_event(run, event))
+            elif isinstance(event, TextChunk) or toolset.show_activity:
+                self.events.publish(run.run_id, self._stream_event(run, event, labels))
             if isinstance(event, TextChunk):
                 chunks.append(event.text)
+            if isinstance(event, ToolCallBegan):
+                positions[event.call_id] = sum(len(chunk) for chunk in chunks)
             if isinstance(event, ToolCallEnded) and event.sources:
                 sources = merged_sources(sources, event.sources)
                 shown = [shown_source(source) for source in sources] if show_sources else []
                 self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
             return not self.stop_flags.is_stop_requested(run.run_id)
 
-        toolset = RunToolset()
         try:
             with self._toolset(run) as toolset:
+                labels |= {tool.name: tool.label for tool in toolset.tools}
                 offered = replace(
                     request,
                     tools=toolset.tools,
@@ -406,7 +415,7 @@ class ChatRunService:
                 422,
                 TOOL_LIMIT_MESSAGE,
                 answer="".join(chunks),
-                tool_calls=error.tool_calls,
+                tool_calls=_placed(error.tool_calls, labels, positions),
                 tool_notices=toolset.notices,
             )
             return
@@ -417,7 +426,7 @@ class ChatRunService:
             model=request.model,
             prompt_version=prompt_version,
             sources=sources,
-            tool_calls=(*run.tool_calls, *result.tool_calls),
+            tool_calls=(*run.tool_calls, *_placed(result.tool_calls, labels, positions)),
             tool_notices=toolset.notices,
         )
         answer = "".join(chunks)
@@ -430,7 +439,7 @@ class ChatRunService:
                     agent_state=result.state or {},
                     system_prompt=request.system_prompt,
                     show_sources=show_sources,
-                    calls=_with_terms(result, toolset),
+                    calls=_with_tools(result, toolset),
                 )
             )
             return
@@ -503,23 +512,35 @@ class ChatRunService:
         self.runs.finish(run.run_id, MessageStatus.FAILED, run.answer if answer is None else answer, outcome)
         self.events.publish(run.run_id, RunError(**self._meta(run), code=code, status=status, message=message))
 
-    def _stream_event(self, run: RunRecord, event: TextChunk | ToolCallBegan | ToolCallEnded) -> RunEvent:
+    def _stream_event(
+        self, run: RunRecord, event: TextChunk | ToolCallBegan | ToolCallEnded, labels: Mapping[str, str | None]
+    ) -> RunEvent:
         meta = self._meta(run)
         match event:
             case TextChunk(text=text):
                 return TextDelta(**meta, text=text)
             case ToolCallBegan(call_id=call_id, tool=tool):
-                return ToolCallStarted(**meta, call_id=call_id, tool=tool)
+                return ToolCallStarted(**meta, call_id=call_id, tool=tool, label=labels.get(tool))
             case ToolCallEnded(call_id=call_id, tool=tool, status=status, error_code=error_code):
-                return ToolCallFinished(**meta, call_id=call_id, tool=tool, status=status, error_code=error_code)
+                label = labels.get(tool)
+                return ToolCallFinished(
+                    **meta, call_id=call_id, tool=tool, label=label, status=status, error_code=error_code
+                )
 
     def _meta(self, run: RunRecord) -> dict[str, Any]:
         return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
 
 
-def _with_terms(result: ModelResult, toolset: RunToolset) -> tuple[tuple[PendingCall, ApprovalTerms], ...]:
-    terms = {tool.name: tool.approval for tool in toolset.tools}
-    calls = tuple((call, found) for call in result.pending if (found := terms.get(call.tool)) is not None)
+def _placed(
+    calls: tuple[ToolCallRecord, ...], labels: Mapping[str, str | None], positions: Mapping[str, int]
+) -> tuple[ToolCallRecord, ...]:
+    """The calls with what the chat needs to show them again later: their label and their place in the answer."""
+    return tuple(replace(c, label=labels.get(c.tool), position=positions.get(c.call_id, 0)) for c in calls)
+
+
+def _with_tools(result: ModelResult, toolset: RunToolset) -> tuple[tuple[PendingCall, RunTool], ...]:
+    asking = {tool.name: tool for tool in toolset.tools if tool.approval is not None}
+    calls = tuple((call, found) for call in result.pending if (found := asking.get(call.tool)) is not None)
     if len(calls) != len(result.pending):
         raise RuntimeError("a pending call has no approval terms")
     return calls

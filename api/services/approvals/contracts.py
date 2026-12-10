@@ -7,7 +7,7 @@ verified end user whose run it is.
 
 import builtins
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NewType, Protocol
 from uuid import UUID
@@ -33,6 +33,9 @@ class NewApproval:
     approver: ToolApprover
     on_timeout: ApprovalDecision
     expires_at: datetime
+    label: str | None = None
+    descriptions: Mapping[str, str] = field(default_factory=dict)
+    """What the arguments mean, by dotted path, from the tool's schema when the call was made."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +58,8 @@ class ApprovalRecord:
     """`account:<id>`, `end_user:<id>`, or `TIMED_OUT`."""
     decided_at: datetime | None = None
     reason: str | None = None
+    label: str | None = None
+    descriptions: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

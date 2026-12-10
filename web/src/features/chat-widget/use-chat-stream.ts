@@ -3,7 +3,9 @@
 import { useEffect, useReducer, useRef } from "react";
 
 import {
+  type ApprovalDecision,
   chat,
+  confirmToolCall,
   getRun,
   resumeEvents,
   stopRun,
@@ -12,12 +14,16 @@ import {
   widgetClient,
 } from "@/shared/api";
 
-import { chatReducer, initialChatState } from "./chat-reducer";
+import { chatReducer, initialChatState, type RequestOutcome } from "./chat-reducer";
 import { type AnswerSource, type SseHandlers, streamAnswer } from "./run-stream";
+import { useWaitingRuns } from "./use-waiting-runs";
+import type { DecisionResult } from "./waiting-requests";
 
 /** Client-side error codes, next to the server's `error` event codes. */
 export const NETWORK_ERROR = "network";
 const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
+const CONFLICT = 409;
 const TOO_MANY_REQUESTS = 429;
 
 type Refusal = { code: string; retryAfterSeconds: number };
@@ -91,22 +97,117 @@ function answerSource(
 
 function resumeOnlySource(
   auth: string | undefined,
-  runId: string,
+  run: { id: string; after?: string },
   signal: AbortSignal,
 ): AnswerSource {
   const base = answerSource(auth, { query: "", conversationId: null }, signal);
-  return { ...base, start: base.resume(runId, undefined) };
+  return { ...base, start: base.resume(run.id, run.after) };
+}
+
+/** How a request ended that someone or something else decided first (`409 already_decided`). */
+function outcomeOf(error: unknown): RequestOutcome {
+  const body = (error ?? {}) as { status?: unknown; expired?: unknown };
+  if (body.expired === true) return "expired";
+  if (body.status === "approved") return "confirmed";
+  return body.status === "rejected" ? "cancelled" : "decided";
 }
 
 /**
  * One conversation with the chat API over SSE: ask, stream the answer,
  * reload past conversations (resuming any in-flight run), and stop.
+ *
+ * An answer that waits for approval keeps its place while the user asks something else. Its run is followed on
+ * its own once it goes on: over the same event stream when the last event is known, otherwise by asking for its
+ * stored state.
  */
 export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   const [state, dispatch] = useReducer(chatReducer, initialChatState);
   const abort = useRef<AbortController | null>(null);
+  const followed = useRef(new Map<string, AbortController>());
+  useWaitingRuns(state.messages, (runId) => void checkRun(runId));
 
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    const following = followed.current;
+    return () => {
+      abort.current?.abort();
+      for (const controller of following.values()) controller.abort();
+    };
+  }, []);
+
+  function leaveConversation() {
+    abort.current?.abort();
+    for (const controller of followed.current.values()) controller.abort();
+    followed.current.clear();
+  }
+
+  /** Repeats a call once with a new token when the API refused the current one. */
+  async function authorized<T extends { response?: Response }>(
+    call: (token: string | undefined) => Promise<T>,
+  ): Promise<T> {
+    const result = await call(auth.token());
+    return result.response?.status === UNAUTHORIZED ? call(await auth.renew()) : result;
+  }
+
+  /** Reads the events of a run that goes on after its approval. */
+  async function followRun(runId: string, after: string) {
+    if (followed.current.has(runId)) return;
+    const controller = new AbortController();
+    followed.current.set(runId, controller);
+    dispatch({ type: "resuming", runId, polled: false });
+    const aborted = () => controller.signal.aborted;
+    const result = await streamAnswer(
+      resumeOnlySource(auth.token(), { id: runId, after }, controller.signal),
+      (event, eventId) => dispatch({ type: "event", event, eventId }),
+      aborted,
+    ).catch(() => ({ kind: "failed" }) as const);
+    if (aborted()) return;
+    followed.current.delete(runId);
+    if (result.kind !== "streamed") dispatch({ type: "resuming", runId, polled: true });
+    onActivity?.();
+  }
+
+  /** Asks how far a run is that waits for a decision, and goes on with it when it was decided. */
+  async function checkRun(runId: string) {
+    const message = state.messages.find((m) => m.runId === runId);
+    const conversation = state.conversationId;
+    try {
+      const { data: run } = await authorized((token) =>
+        getRun({ client: widgetClient, auth: token, path: { run_id: runId } }),
+      );
+      if (!run || run.conversation_id !== conversation) return;
+      const goesOn =
+        run.status === "running" || (run.status === "waiting" && !run.input_required?.length);
+      const after = message?.waiting?.eventId;
+      if (goesOn && after) void followRun(runId, after);
+      else if (!followed.current.has(runId)) dispatch({ type: "polled", run });
+    } catch {
+      // The next check tries again.
+    }
+  }
+
+  /** The person chatting confirms or cancels a tool call of their own run. */
+  async function decide(
+    runId: string,
+    requestId: string,
+    decision: ApprovalDecision,
+  ): Promise<DecisionResult> {
+    const result = await authorized((token) =>
+      confirmToolCall({
+        client: widgetClient,
+        auth: token,
+        path: { run_id: runId, request_id: requestId },
+        body: { decision },
+      }),
+    ).catch(() => null);
+    const status = result?.response?.status;
+    if (status === FORBIDDEN) return "not_approver";
+    if (!result?.data && status !== CONFLICT) return "failed";
+    const chosen = decision === "approve" ? "confirmed" : "cancelled";
+    const outcome = result?.data ? chosen : outcomeOf(result?.error);
+    dispatch({ type: "decided", runId, requestId, outcome });
+    void checkRun(runId);
+    return "ok";
+  }
 
   async function runWithSource(
     buildSource: (token: string | undefined, signal: AbortSignal) => AnswerSource,
@@ -114,7 +215,8 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   ) {
     const controller = new AbortController();
     abort.current = controller;
-    const onEvent = (event: StreamedEvent) => dispatch({ type: "event", event });
+    const onEvent = (event: StreamedEvent, eventId?: string) =>
+      dispatch({ type: "event", event, eventId });
     const aborted = () => controller.signal.aborted;
 
     try {
@@ -153,11 +255,11 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   }
 
   function loadConversation(conversationId: string, messages: StoredMessageResponse[]) {
-    abort.current?.abort();
+    leaveConversation();
     dispatch({ type: "loaded", conversationId, messages });
     const newest = messages.at(-1);
     if (newest && (newest.status === "pending" || newest.status === "running")) {
-      void runWithSource((token, signal) => resumeOnlySource(token, newest.run_id, signal));
+      void runWithSource((token, signal) => resumeOnlySource(token, { id: newest.run_id }, signal));
     }
   }
 
@@ -167,9 +269,9 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   }
 
   function reset() {
-    abort.current?.abort();
+    leaveConversation();
     dispatch({ type: "reset" });
   }
 
-  return { state, ask, loadConversation, stop, reset };
+  return { state, ask, decide, loadConversation, stop, reset };
 }

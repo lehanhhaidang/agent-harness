@@ -853,6 +853,7 @@ export const zAppResponse = z.object({
     model: zModelChoiceBody,
     name: z.string(),
     roles_claim: z.string(),
+    show_tool_activity: z.boolean(),
     site_key: z.string()
 });
 
@@ -869,7 +870,8 @@ export const zAppSettingsBody = z.object({
     jwt_issuer: z.string().max(2048).nullish(),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
-    roles_claim: z.string().max(255).optional().default('roles')
+    roles_claim: z.string().max(255).optional().default('roles'),
+    show_tool_activity: z.boolean().optional().default(true)
 });
 
 /**
@@ -1757,7 +1759,9 @@ export const zToolApprover = z.enum(['admin', 'end_user']);
 export const zInputRequest = z.object({
     approver: zToolApprover,
     arguments: z.record(z.string(), z.unknown()).nullish(),
+    descriptions: z.record(z.string(), z.string()).optional(),
     expires_at: z.iso.datetime(),
+    label: z.string().nullish(),
     request_id: z.uuid(),
     tool: z.string()
 });
@@ -1784,6 +1788,7 @@ export const zToolCallStarted = z.object({
     call_id: z.string(),
     conversation_id: z.uuid(),
     created_at: z.iso.datetime(),
+    label: z.string().nullish(),
     run_id: z.uuid(),
     tool: z.string(),
     type: z.literal('tool_call_started').optional().default('tool_call_started')
@@ -1806,6 +1811,7 @@ export const zToolCallFinished = z.object({
     conversation_id: z.uuid(),
     created_at: z.iso.datetime(),
     error_code: z.string().nullish(),
+    label: z.string().nullish(),
     run_id: z.uuid(),
     status: zToolCallStatus,
     tool: z.string(),
@@ -1818,6 +1824,9 @@ export const zToolCallFinished = z.object({
  * A tool call as end users see it: the tool and how it ended. Arguments and results stay with admins.
  */
 export const zToolCallSummaryResponse = z.object({
+    label: z.string().nullish(),
+    position: z.int().optional().default(0),
+    refusal: z.enum(['rejected', 'expired']).nullish(),
     status: zToolCallStatus,
     tool: z.string()
 });
@@ -2023,8 +2032,10 @@ export const zApprovalResponse = z.object({
     created_at: z.iso.datetime(),
     decided_at: z.iso.datetime().nullable(),
     decided_by: z.string().nullable(),
+    descriptions: z.record(z.string(), z.string()),
     expires_at: z.iso.datetime(),
     id: z.uuid(),
+    label: z.string().nullable(),
     reason: z.string().nullable(),
     recent: z.array(zTurnResponse),
     role: z.string(),
@@ -3454,6 +3465,7 @@ export const zV1GetRunPath = z.object({
 });
 
 export const zV1GetRunQuery = z.object({
+    response_mode: z.enum(['immediate', 'blocking']).optional().default('immediate'),
     external_user_id: z.string().max(128).nullish()
 });
 
