@@ -16,3 +16,5 @@ These pages are also the knowledge base of the assistant built into the Admin UI
 | [08-knowledge-bases.md](08-knowledge-bases.md) | Uploading documents, how they are cut and searched, testing search, and connecting an external knowledge service |
 | [09-access-and-security.md](09-access-and-security.md) | Who can read which knowledge, how visitors are identified, rate limits, and backups |
 | [10-troubleshooting.md](10-troubleshooting.md) | What each error message means and how to fix it |
+| [11-tools.md](11-tools.md) | Setting up tools, reviewing MCP servers, and attaching tools to apps |
+| [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md) | Who must approve a tool call, the inbox, and the audit log |

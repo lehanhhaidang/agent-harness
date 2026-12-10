@@ -126,6 +126,7 @@ from services.tools.custom_contracts import (
     ToolNameTakenError,
     ToolUrlBlockedError,
 )
+from services.tools.trial import ToolNeedsChatError
 
 ConsoleError = (
     AccountsError
@@ -175,6 +176,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ToolImportNotFoundError: (status.HTTP_404_NOT_FOUND, "tool_import_not_found"),
     ToolNameTakenError: (status.HTTP_409_CONFLICT, "tool_name_taken"),
     AppToolNotFoundError: (status.HTTP_404_NOT_FOUND, "app_tool_not_found"),
+    ToolNeedsChatError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "tool_needs_chat"),
     ToolNotAvailableError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "tool_not_available"),
     ToolAlreadyAttachedError: (status.HTTP_409_CONFLICT, "tool_already_attached"),
     ToolNotAttachedError: (status.HTTP_404_NOT_FOUND, "tool_not_attached"),

@@ -71,7 +71,49 @@
     "invalid_deployment_kind": "Thao tác này không áp dụng cho loại triển khai này.",
     "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trợ lý trang quản trị.",
     "standalone_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trang chat này.",
-    "history_disabled": "Lịch sử hội thoại đang tắt trên khung chat này."
+    "history_disabled": "Lịch sử hội thoại đang tắt trên khung chat này.",
+    "already_decided": "Yêu cầu này đã được quyết định hoặc đã hết hạn.",
+    "approval_not_found": "Yêu cầu này không còn tồn tại.",
+    "not_approver": "Bạn không phải người quyết định yêu cầu này.",
+    "app_tool_invalid": "App và role này không dùng làm công cụ được.",
+    "app_tool_limit": "App đã đạt số công cụ tối đa.",
+    "app_tool_not_found": "Công cụ này không tồn tại.",
+    "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng riêng hoặc nội bộ.",
+    "http_tool_invalid": "Một số giá trị không hợp lệ. Kiểm tra xem mỗi {placeholder} trong URL đã có tham số path chưa.",
+    "invalid_auth": "Thông tin đăng nhập chưa đủ.",
+    "invalid_condition": "Một quy tắc phê duyệt không khớp với tham số của công cụ.",
+    "invalid_mcp_server": "Cài đặt server không hợp lệ. Nếu đổi URL thì phải nhập lại header.",
+    "invalid_sandbox_settings": "Cài đặt sandbox không hợp lệ.",
+    "invalid_tool_policy": "Một số giới hạn nằm ngoài mức cho phép.",
+    "invalid_tool_settings": "Một số cài đặt của công cụ bị thiếu hoặc không hợp lệ.",
+    "end_user_approval_needs_identity": "Khách chưa đăng nhập không xác nhận được. Hãy chọn admin làm người duyệt.",
+    "mcp_handshake_failed": "Server không trả lời như một MCP server.",
+    "mcp_needs_auth": "Hãy đăng nhập vào server này trước.",
+    "mcp_server_exists": "Đã có server với tên hoặc địa chỉ này.",
+    "mcp_server_limit": "Workspace đã đạt số MCP server tối đa.",
+    "mcp_server_not_found": "Server này không tồn tại.",
+    "mcp_too_many_tools": "Server có nhiều công cụ hơn mức cho phép.",
+    "mcp_tool_changed": "Một công cụ đã thay đổi trong lúc bạn đang xem. Hãy xem lại phiên bản mới.",
+    "oauth_client_id_needed": "Server này cần client ID đăng ký thủ công.",
+    "oauth_discovery_failed": "Không đọc được cài đặt đăng nhập của server.",
+    "oauth_failed": "Đăng nhập không thành công. Hãy thử lại.",
+    "oauth_issuer_mismatch": "Đăng nhập đến từ một server lạ nên đã bị từ chối.",
+    "openapi_fetch_failed": "Không tải được tài liệu.",
+    "openapi_invalid": "Đây không phải tài liệu OpenAPI hợp lệ.",
+    "openapi_no_operations": "Hãy chọn ít nhất một thao tác.",
+    "openapi_too_large": "Tài liệu quá lớn.",
+    "openapi_too_many_operations": "Chọn quá nhiều thao tác.",
+    "public_url_not_set": "Để đăng nhập, người vận hành cần đặt PUBLIC_URL.",
+    "sandbox_provider_not_found": "Nhà cung cấp sandbox này không có.",
+    "sign_in_expired": "Đăng nhập quá lâu. Hãy thử lại.",
+    "tool_already_attached": "Công cụ này đã được gắn vào app.",
+    "tool_import_not_found": "Bản nhập này không tồn tại.",
+    "tool_name_taken": "Đã có công cụ hoặc server khác dùng tên này.",
+    "tool_needs_chat": "Công cụ này chỉ chạy được trong chat.",
+    "tool_not_attached": "Công cụ này chưa được gắn vào app.",
+    "tool_not_available": "Công cụ này không tồn tại hoặc chưa được duyệt.",
+    "tool_not_found": "Công cụ này không tồn tại.",
+    "tool_plugin_not_found": "Nhóm công cụ này chưa được cài."
   },
   "nav": {
     "label": "Chính",
@@ -81,7 +123,12 @@
     "providers": "Nhà cung cấp model",
     "members": "Thành viên",
     "language": "Ngôn ngữ",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "tools": "Công cụ",
+    "approvals": "Phê duyệt",
+    "auditLog": "Nhật ký",
+    "waiting_one": "{{count}} đang chờ",
+    "waiting_other": "{{count}} đang chờ"
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -205,8 +252,8 @@
     "standaloneMemberRole": "Role cho thành viên",
     "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này.",
     "deploymentsOn": "Deployment đang bật",
-    "showToolActivity": "Hiện hoạt động của tool trong chat",
-    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi tool mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện."
+    "showToolActivity": "Hiện hoạt động của công cụ trong chat",
+    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện."
   },
   "roles": {
     "title": "Vai trò",
@@ -668,7 +715,8 @@
     "knowledge": "Knowledge",
     "deployments": "Deployments",
     "usage": "Sử dụng",
-    "settings": "Cài đặt"
+    "settings": "Cài đặt",
+    "tools": "Công cụ"
   },
   "readiness": {
     "title": "Mức sẵn sàng",
@@ -682,7 +730,7 @@
       "model": "Model",
       "roles": "Role",
       "knowledge": "Knowledge",
-      "tools": "Tool",
+      "tools": "Công cụ",
       "deployments": "Deployments"
     },
     "status": {
@@ -719,10 +767,10 @@
         "failing": "{{name}} đã thay đổi từ lần lưu gần nhất"
       },
       "tool_nested_approval": {
-        "failing": "{{name}} có tool cần phê duyệt; các lượt gọi đó bị từ chối khi nó được dùng như tool"
+        "failing": "{{name}} có công cụ cần phê duyệt; các lượt gọi đó bị từ chối khi nó được dùng như công cụ"
       },
       "many_tools": {
-        "failing": "Đang bật {{name}} tool; model chọn kém hơn khi có nhiều tool"
+        "failing": "Đang bật {{name}} công cụ; model chọn kém hơn khi có nhiều công cụ"
       },
       "deployment_role_unready": {
         "done": "{{name}} chỉ gán role đã sẵn sàng",
@@ -762,7 +810,7 @@
       "standalone": "Trang chat riêng",
       "api": "API",
       "console": "Trợ lý console",
-      "app_tool": "Được gọi như tool"
+      "app_tool": "Được gọi như công cụ"
     },
     "kindHints": {
       "widget": "nhúng chat vào website",
@@ -919,5 +967,372 @@
     "less": "Thu gọn",
     "expires": "Hết hạn {{when}}",
     "expired": "Đã hết hạn"
+  },
+  "tools": {
+    "title": "Công cụ",
+    "description": "Những việc câu trả lời có thể làm ngoài viết chữ. Một công cụ chỉ chạy trong app sau khi được gắn vào app đó.",
+    "tabs": {
+      "label": "Nguồn công cụ",
+      "builtIn": "Có sẵn",
+      "mcp": "MCP server",
+      "apis": "API",
+      "apps": "App làm công cụ",
+      "sandbox": "Sandbox chạy mã"
+    },
+    "sources": {
+      "native": "Có sẵn",
+      "mcp": "MCP server",
+      "openapi": "OpenAPI",
+      "http": "Lệnh gọi HTTP",
+      "app": "App"
+    },
+    "usedBy_one": "Gắn vào {{count}} app",
+    "usedBy_other": "Gắn vào {{count}} app",
+    "unused": "Chưa gắn vào app nào",
+    "deleteTitle": "Xóa {{name}}?",
+    "deleteUsed_one": "{{apps}} đang dùng và sẽ mất các công cụ này ngay.",
+    "deleteUsed_other": "{{count}} app đang dùng và sẽ mất các công cụ này ngay: {{apps}}.",
+    "deleteUnused": "Không app nào đang dùng.",
+    "configured": "Đã cấu hình",
+    "needsCredentials": "Cần thông tin kết nối",
+    "configure": "Cấu hình",
+    "credentialsSaved": "Đã lưu thông tin kết nối của {{name}}.",
+    "deleteCredentialsTitle": "Xóa thông tin kết nối của {{name}}?",
+    "deleteCredentialsDescription": "App không dùng được các công cụ này cho đến khi lưu thông tin mới.",
+    "check": "Kiểm tra kết nối",
+    "checkOk": "Kết nối hoạt động.",
+    "checkFailed": "Kết nối thất bại. Kiểm tra lại các giá trị rồi thử lại.",
+    "hints": {
+      "readOnly": "Chỉ đọc",
+      "destructive": "Có thay đổi dữ liệu"
+    },
+    "arguments_one": "{{count}} tham số",
+    "arguments_other": "{{count}} tham số",
+    "required": "Bắt buộc",
+    "timeout": "Thời gian chờ một lượt gọi (giây)",
+    "upTo": "Tối đa {{value}}.",
+    "headers": "Header",
+    "headersHint": "Mỗi dòng một header, dạng Tên: giá trị. Được lưu mã hóa và hiện dạng che; giữ nguyên giá trị bị che thì giá trị đã lưu không đổi.",
+    "headersInvalid": "Viết mỗi header theo dạng Tên: giá trị.",
+    "modelDescription": "Mô tả cho model",
+    "modelDescriptionHint": "Nói công cụ làm gì và khi nào nên dùng.",
+    "try": {
+      "button": "Thử",
+      "inChat": "Thử trong Trang chat của bạn",
+      "title": "Thử {{name}}",
+      "description": "Lệnh này gọi thật một lần bằng thông tin kết nối của workspace và được ghi vào nhật ký.",
+      "destructive": "Công cụ này có thay đổi dữ liệu. Lượt gọi sẽ chạy thật. Tiếp tục?",
+      "continue": "Tiếp tục",
+      "settings": "Cài đặt cho lượt gọi này",
+      "optional": "{{name}} (không bắt buộc)",
+      "notSet": "Không đặt",
+      "jsonHint": "Dạng JSON.",
+      "listHint": "Mỗi dòng một giá trị.",
+      "invalid": "Không đọc được các giá trị: {{names}}.",
+      "result": "Kết quả",
+      "ok": "Thành công",
+      "took": "{{ms}} ms",
+      "truncated": "Kết quả đã bị cắt bớt, giống như khi gửi cho model.",
+      "run": "Chạy",
+      "running": "Đang chạy…",
+      "close": "Đóng"
+    },
+    "mcp": {
+      "description": "Server bên ngoài cung cấp công cụ. Admin xem từng công cụ trước khi app được dùng.",
+      "empty": "Chưa có MCP server nào.",
+      "add": "Thêm server",
+      "addTitle": "Thêm MCP server",
+      "addDescription": "Hệ thống sẽ kết nối một lần để lấy danh sách công cụ.",
+      "url": "URL của server",
+      "urlHint": "Endpoint Streamable HTTP.",
+      "auth": "Đăng nhập",
+      "authKinds": {
+        "none": "Không cần",
+        "headers": "Header cố định",
+        "oauth": "OAuth qua trình duyệt"
+      },
+      "clientId": "Client ID",
+      "clientIdHint": "Chỉ cần khi server không tự đăng ký client.",
+      "clientSecret": "Client secret",
+      "editTitle": "Sửa {{name}}",
+      "editDescription": "Đổi URL sẽ hủy mọi phê duyệt, header và đăng nhập.",
+      "status": {
+        "active": "Đang dùng",
+        "pending_review": "Chờ xem xét",
+        "needs_auth": "Cần đăng nhập",
+        "unreachable": "Không kết nối được"
+      },
+      "toolStatus": {
+        "pending": "Mới",
+        "approved": "Đã duyệt",
+        "disabled": "Không duyệt",
+        "changed": "Đã đổi, đang chặn",
+        "removed": "Đã gỡ"
+      },
+      "toReview_one": "{{count}} công cụ cần xem",
+      "toReview_other": "{{count}} công cụ cần xem",
+      "review": "Xem công cụ",
+      "signIn": "Đăng nhập",
+      "signInAgain": "Đăng nhập lại",
+      "signedIn": "Đã đăng nhập. Hãy xem các công cụ bên dưới.",
+      "refresh": "Tải lại công cụ",
+      "refreshing": "Đang tải lại…",
+      "back": "Tất cả MCP server",
+      "reviewTitle": "Xem xét công cụ",
+      "reviewDescription": "Hãy đọc từng mô tả vì model sẽ làm theo. Chỉ công cụ được chọn mới dùng được; công cụ bị đổi định nghĩa sẽ bị chặn cho đến khi bạn duyệt lại.",
+      "noTools": "Server không có công cụ nào.",
+      "removed": "Server không còn cung cấp: {{names}}.",
+      "selectAll": "Chọn tất cả",
+      "approveSelected": "Duyệt mục đã chọn ({{count}})",
+      "saved_one": "Đã duyệt {{count}} công cụ.",
+      "saved_other": "Đã duyệt {{count}} công cụ.",
+      "approvedVersion": "Phiên bản đã duyệt",
+      "newVersion": "Phiên bản mới",
+      "changedLine": "Đã đổi:"
+    },
+    "apisDescription": "Biến API của bạn thành công cụ: nhập tài liệu OpenAPI, hoặc mô tả một lệnh gọi HTTP.",
+    "apisEmpty": "Chưa có API nào.",
+    "auth": {
+      "label": "Cách đăng nhập khi gọi",
+      "kinds": {
+        "none": "Không cần",
+        "api_key": "API key",
+        "bearer": "Bearer token",
+        "basic": "Tên và mật khẩu"
+      },
+      "location": "Vị trí của key",
+      "locations": {
+        "header": "Header",
+        "query": "Query string"
+      },
+      "name": "Tên header hoặc tham số",
+      "username": "Tên đăng nhập",
+      "value": "Key hoặc token"
+    },
+    "openapi": {
+      "add": "Nhập OpenAPI",
+      "addTitle": "Nhập tài liệu OpenAPI",
+      "update": "Cập nhật",
+      "updateTitle": "Cập nhật bản nhập",
+      "description": "Mỗi thao tác bạn giữ lại sẽ thành một công cụ.",
+      "nameHint": "Tên công cụ bắt đầu bằng tên này.",
+      "url": "URL của tài liệu",
+      "document": "Hoặc dán tài liệu (JSON hoặc YAML)",
+      "file": "Hoặc chọn tệp",
+      "oneSource": "Hãy nhập URL hoặc tài liệu, chỉ một trong hai.",
+      "read": "Đọc tài liệu",
+      "reading": "Đang đọc…",
+      "server": "URL gốc của API",
+      "operations": "Thao tác giữ lại ({{count}}/{{total}})",
+      "new": "Mới",
+      "back": "Quay lại"
+    },
+    "http": {
+      "add": "Thêm lệnh gọi HTTP",
+      "addTitle": "Thêm lệnh gọi HTTP",
+      "editTitle": "Sửa lệnh gọi HTTP",
+      "description": "Một yêu cầu tới API của bạn mà model có thể gọi.",
+      "nameHint": "Đổi tên sẽ gỡ công cụ khỏi các app.",
+      "method": "Phương thức",
+      "url": "URL",
+      "urlHint": "Đặt giá trị trong đường dẫn vào ngoặc nhọn, ví dụ /orders/{id}.",
+      "parameters": "Tham số",
+      "parametersHint": "Giá trị model điền cho mỗi lượt gọi.",
+      "addParameter": "Thêm tham số",
+      "location": "Gửi trong",
+      "locations": {
+        "path": "Đường dẫn",
+        "query": "Query string",
+        "header": "Header",
+        "body": "Body JSON"
+      },
+      "type": "Kiểu",
+      "types": {
+        "string": "Văn bản",
+        "number": "Số",
+        "integer": "Số nguyên",
+        "boolean": "Có hoặc không"
+      },
+      "meaning": "Ý nghĩa"
+    },
+    "apps": {
+      "description": "Một app mà app khác có thể hỏi. Nó trả lời bằng prompt và tài liệu riêng, theo role bạn chọn.",
+      "empty": "Chưa có app nào làm công cụ.",
+      "add": "Thêm app",
+      "addTitle": "Dùng một app làm công cụ",
+      "editTitle": "Sửa công cụ",
+      "app": "App",
+      "chooseApp": "Chọn app",
+      "role": "Chạy với role",
+      "roleHint": "Nó đọc được những gì role này được đọc, bất kể ai hỏi.",
+      "descriptionHint": "Nói app này trả lời được những câu hỏi nào.",
+      "runsAs": "{{app}}, với role {{role}}"
+    },
+    "sandbox": {
+      "description": "Nơi công cụ run_code chạy mã Python do model viết.",
+      "provider": "Nhà cung cấp",
+      "timeout_seconds": "Thời gian một lần chạy (giây)",
+      "memory_mb": "Bộ nhớ (MB)",
+      "output_chars": "Số ký tự in ra",
+      "internet": "Cho phép mã truy cập internet"
+    }
+  },
+  "appTools": {
+    "description": "Các công cụ mà câu trả lời của app được dùng, và ai được dùng.",
+    "empty": "Chưa có công cụ. Khi không có công cụ, app chỉ viết chữ.",
+    "add": "Thêm công cụ",
+    "attach": "Gắn",
+    "attached": "Đã gắn {{name}}.",
+    "choose": "Chọn",
+    "search": "Tìm công cụ",
+    "noneFound": "Không có công cụ nào khớp.",
+    "alreadyAttached": "Đã gắn",
+    "pickerHint": "Thiếu công cụ?",
+    "openTools": "Cài đặt công cụ",
+    "unavailable": {
+      "missing_credentials": "Cần thông tin kết nối",
+      "not_approved": "Chưa được duyệt",
+      "removed": "Không còn tồn tại"
+    },
+    "changed": "Đã thay đổi từ lần lưu gần nhất",
+    "nestedApproval": "App này có công cụ cần phê duyệt. Các lượt gọi đó bị từ chối khi nó được dùng làm công cụ.",
+    "enabled": "Dùng {{name}}",
+    "detachTitle": "Gỡ {{name}} khỏi app này?",
+    "detachDescription": "Cài đặt ở đây sẽ mất. Các lượt gọi đang chờ duyệt sẽ bị từ chối.",
+    "displayLabel": "Tên hiện trong chat",
+    "displayLabelHint": "Người dùng thấy tên này thay cho tên kỹ thuật, ví dụ \"Tạo phiếu hỗ trợ\".",
+    "who": "Ai được dùng",
+    "modeFor": "Quyền của {{role}}",
+    "modes": {
+      "allow": "Cho phép",
+      "approval": "Cần duyệt",
+      "conditional": "Đôi khi cần duyệt",
+      "blocked": "Chặn"
+    },
+    "untrustedHints": "Gợi ý lấy từ chính server; hãy kiểm tra lại.",
+    "when": "Hỏi duyệt",
+    "always": "Mọi lần",
+    "onlyWhen": "Chỉ khi khớp quy tắc",
+    "match": "Số quy tắc cần khớp",
+    "matchAny": "Bất kỳ quy tắc nào",
+    "matchAll": "Tất cả quy tắc",
+    "addRule": "Thêm quy tắc",
+    "argument": "Tham số",
+    "operator": "So sánh",
+    "value": "Giá trị",
+    "values": "Các giá trị, cách nhau bằng dấu phẩy",
+    "operators": {
+      "in": "là một trong",
+      "not_in": "không thuộc",
+      "contains": "chứa",
+      "not_contains": "không chứa",
+      "starts_with": "bắt đầu bằng",
+      "ends_with": "kết thúc bằng",
+      "not_ends_with": "không kết thúc bằng",
+      "is_empty": "trống",
+      "is_not_empty": "không trống"
+    },
+    "missingArgument": "Nếu thiếu tham số thì vẫn cần duyệt.",
+    "incomplete": "Hãy nhập cho mỗi quy tắc một giá trị khớp với tham số.",
+    "approver": "Ai duyệt",
+    "approvers": {
+      "admin": "Admin",
+      "end_user": "Người dùng, ngay trong chat"
+    },
+    "approvedBy": {
+      "admin": "Admin duyệt",
+      "end_user": "Người dùng xác nhận"
+    },
+    "visitorsCannotConfirm": "Khách chưa đăng nhập không xác nhận được.",
+    "approvalMinutes": "Thời gian để duyệt (phút)",
+    "suggestedUpTo": "Để trống: {{suggested}}. Tối đa {{max}}.",
+    "onTimeout": "Khi không ai duyệt",
+    "timeoutOutcomes": {
+      "reject": "Từ chối",
+      "approve": "Tự duyệt"
+    },
+    "ownUpTo": "Để trống: theo công cụ. Tối đa {{max}}.",
+    "callsPerMinute": "Số lượt gọi mỗi phút của một người",
+    "noLimit": "Để trống: không giới hạn.",
+    "limits": "Giới hạn",
+    "maxToolCalls": "Số lượt gọi công cụ trong một câu trả lời"
+  },
+  "approvals": {
+    "title": "Phê duyệt",
+    "description": "Các lượt gọi công cụ đang chờ admin. Câu trả lời chạy tiếp sau khi bạn quyết định.",
+    "tabs": {
+      "pending": "Đang chờ",
+      "decided": "Đã quyết định"
+    },
+    "empty": {
+      "pending": "Không có gì đang chờ bạn.",
+      "decided": "Chưa có quyết định nào."
+    },
+    "status": {
+      "pending": "Đang chờ",
+      "approved": "Đã duyệt",
+      "rejected": "Đã từ chối",
+      "cancelled": "Đã hủy"
+    },
+    "askedBy": "{{app}} · {{who}} hỏi với role {{role}}",
+    "askedAt": "Yêu cầu lúc {{when}}",
+    "conversation": "Tin nhắn gần nhất",
+    "user": "Người dùng:",
+    "assistant": "Trợ lý:",
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "rejectTitle": "Từ chối lượt gọi này?",
+    "reason": "Ghi chú (không bắt buộc)",
+    "reasonHint": "Model đọc ghi chú này và có thể nhắc lại cho người dùng.",
+    "decided": "{{who}} quyết định lúc {{when}}.",
+    "note": "Ghi chú: {{reason}}",
+    "by": {
+      "removedAdmin": "admin đã rời",
+      "end_user": "người dùng",
+      "timeout": "hệ thống, do hết hạn"
+    }
+  },
+  "audit": {
+    "title": "Nhật ký",
+    "description": "Mọi lượt gọi công cụ, phê duyệt và thay đổi cài đặt công cụ. Không sửa hay xóa được.",
+    "export": "Xuất CSV",
+    "filters": "Bộ lọc",
+    "events": "Sự kiện",
+    "empty": "Không có sự kiện nào khớp.",
+    "more": "Xem cũ hơn",
+    "all": "Tất cả",
+    "app": "App",
+    "action": "Sự kiện",
+    "actor": "Thực hiện bởi",
+    "tool": "Công cụ",
+    "toolHint": "Tên kỹ thuật chính xác.",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "errorCode": "Mã lỗi:",
+    "arguments": "Tham số",
+    "details": "Chi tiết",
+    "actors": {
+      "account": "Admin",
+      "end_user": "Người dùng",
+      "model": "Trợ lý",
+      "system": "Hệ thống"
+    },
+    "actions": {
+      "tool_call_allowed": "Bắt đầu gọi",
+      "tool_call_refused": "Từ chối gọi",
+      "tool_call_succeeded": "Gọi thành công",
+      "tool_call_failed": "Gọi thất bại",
+      "tool_call_outcome_unknown": "Không rõ kết quả",
+      "tool_call_tested": "Admin thử",
+      "approval_requested": "Yêu cầu duyệt",
+      "approval_approved": "Đã duyệt",
+      "approval_rejected": "Đã từ chối",
+      "approval_expired": "Hết hạn duyệt",
+      "approval_cancelled": "Hủy yêu cầu duyệt",
+      "config_tool_attached": "Gắn công cụ",
+      "config_tool_detached": "Gỡ công cụ",
+      "config_tool_policy_changed": "Đổi quyền công cụ",
+      "config_mcp_tools_approved": "Duyệt công cụ MCP"
+    }
   }
 }

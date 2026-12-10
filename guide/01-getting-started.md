@@ -64,7 +64,6 @@ Workspace roles (owner, admin, member) are about who may use Beso Harness itself
 
 ## What Beso Harness does not do yet
 
-- Chatbots answer from knowledge bases but cannot call tools or take actions.
 - There is no built-in evaluation screen yet for scoring a chatbot's answers.
 - There is no content moderation beyond the AI provider's own.
 - One installation serves one workspace; there is no sign-up for other teams.

@@ -5,6 +5,7 @@ export {
   type BreadcrumbItem,
   type BreadcrumbsProps,
 } from "./breadcrumb";
+export { Badge, type BadgeTone } from "./badge";
 export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Checkbox, CheckboxField, type CheckboxFieldProps, type CheckboxProps } from "./checkbox";
 export { cx } from "./class-names";

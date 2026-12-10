@@ -129,6 +129,7 @@ from services.tool_policy.service import AppToolStates, ToolPolicyService
 from services.tools.app_tools import AppToolLimits, AppToolService, LateNestedChat
 from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
+from services.tools.trial import ToolTrialService
 from services.widget.admission import WidgetAdmissionService
 
 RESUME_LOCK_MARGIN_SECONDS = 60
@@ -186,6 +187,7 @@ class ApplicationServices:
     providers: ProviderService
     tools: ToolService
     tool_policies: ToolPolicyService
+    tool_trials: ToolTrialService
     custom_tools: CustomToolService
     app_tools: AppToolService
     code_sandbox: CodeSandboxService
@@ -431,6 +433,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         providers=providers,
         tools=tools,
         tool_policies=tool_policies,
+        tool_trials=ToolTrialService(
+            tools=tools, audit=audit_log, new_id=new_id, result_max_chars=settings.TOOL_RESULT_MAX_CHARS
+        ),
         custom_tools=custom_tools,
         app_tools=app_tools,
         code_sandbox=code_sandbox,

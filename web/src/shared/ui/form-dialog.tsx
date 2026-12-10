@@ -19,6 +19,8 @@ export type FormDialogProps = {
   /** Translated error of the last submit, if it failed. */
   error?: ReactNode;
   pending: boolean;
+  /** Room for forms with many fields. */
+  wide?: boolean;
   /** Called when the dialog opens, e.g. to clear the last mutation error. */
   onOpen?: () => void;
   /** Gets the submitted values and a function that closes the dialog. */
@@ -36,6 +38,7 @@ export function FormDialog({
   cancelLabel,
   error,
   pending,
+  wide = false,
   onOpen,
   onSubmit,
   children,
@@ -62,7 +65,11 @@ export function FormDialog({
         {label}
       </Button>
       <DialogRoot open={open} onOpenChange={setOpen}>
-        <DialogContent title={title} description={description}>
+        <DialogContent
+          title={title}
+          description={description}
+          className={wide ? "sm:max-w-2xl!" : undefined}
+        >
           <form onSubmit={submit} className="flex flex-col gap-4">
             {children}
             <FormError>{error}</FormError>

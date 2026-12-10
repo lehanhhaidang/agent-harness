@@ -713,7 +713,7 @@ export type AttachedToolResponse = {
 /**
  * AuditAction
  */
-export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
+export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
 
 /**
  * AuditActor
@@ -4269,6 +4269,77 @@ export type ToolResponse = {
 export type ToolSource = 'native' | 'openapi' | 'http' | 'app' | 'mcp';
 
 /**
+ * ToolUseResponse
+ */
+export type ToolUseResponse = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * App Name
+     */
+    app_name: string;
+    source: ToolSource;
+    /**
+     * Source Id
+     *
+     * The plugin's name, or the id of the import, MCP server, or app tool.
+     */
+    source_id: string;
+    /**
+     * Tool
+     */
+    tool: string;
+};
+
+/**
+ * TryToolRequest
+ */
+export type TryToolRequest = {
+    /**
+     * Arguments
+     */
+    arguments?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Settings
+     *
+     * Per-app settings of the tool, for this call only.
+     */
+    settings?: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * TryToolResponse
+ */
+export type TryToolResponse = {
+    /**
+     * Error Code
+     *
+     * Set when the tool failed.
+     */
+    error_code: string | null;
+    /**
+     * Latency Ms
+     */
+    latency_ms: number;
+    /**
+     * Text
+     *
+     * What the model would read.
+     */
+    text: string;
+    /**
+     * Truncated
+     */
+    truncated: boolean;
+};
+
+/**
  * TurnResponse
  */
 export type TurnResponse = {
@@ -5562,6 +5633,64 @@ export type ListAuditEventsResponses = {
 };
 
 export type ListAuditEventsResponse = ListAuditEventsResponses[keyof ListAuditEventsResponses];
+
+export type ExportAuditEventsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * App Id
+         */
+        app_id?: string | null;
+        /**
+         * Run Id
+         */
+        run_id?: string | null;
+        /**
+         * Tool
+         */
+        tool?: string | null;
+        /**
+         * Actor
+         */
+        actor?: AuditActor | null;
+        /**
+         * Actor Id
+         */
+        actor_id?: string | null;
+        /**
+         * Action
+         */
+        action?: AuditAction | null;
+        /**
+         * Since
+         */
+        since?: string | null;
+        /**
+         * Until
+         */
+        until?: string | null;
+    };
+    url: '/console/api/audit-events/export';
+};
+
+export type ExportAuditEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportAuditEventsError = ExportAuditEventsErrors[keyof ExportAuditEventsErrors];
+
+export type ExportAuditEventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type ExportAuditEventsResponse = ExportAuditEventsResponses[keyof ExportAuditEventsResponses];
 
 export type GetCodeSandboxData = {
     body?: never;
@@ -7785,6 +7914,24 @@ export type ListToolPluginsResponses = {
 
 export type ListToolPluginsResponse = ListToolPluginsResponses[keyof ListToolPluginsResponses];
 
+export type ListToolUsesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/tools/usage';
+};
+
+export type ListToolUsesResponses = {
+    /**
+     * Response List Tool Uses
+     *
+     * Successful Response
+     */
+    200: Array<ToolUseResponse>;
+};
+
+export type ListToolUsesResponse = ListToolUsesResponses[keyof ListToolUsesResponses];
+
 export type CheckToolConnectionData = {
     body: ToolCheckRequest;
     path: {
@@ -7904,6 +8051,36 @@ export type SaveToolCredentialsResponses = {
 };
 
 export type SaveToolCredentialsResponse = SaveToolCredentialsResponses[keyof SaveToolCredentialsResponses];
+
+export type TryToolData = {
+    body: TryToolRequest;
+    path: {
+        /**
+         * Tool
+         */
+        tool: string;
+    };
+    query?: never;
+    url: '/console/api/tools/{tool}/try';
+};
+
+export type TryToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TryToolError = TryToolErrors[keyof TryToolErrors];
+
+export type TryToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: TryToolResponse;
+};
+
+export type TryToolResponse2 = TryToolResponses[keyof TryToolResponses];
 
 export type GetUploadLimitsData = {
     body?: never;

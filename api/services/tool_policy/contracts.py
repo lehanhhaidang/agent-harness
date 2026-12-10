@@ -131,6 +131,17 @@ class AppToolsView:
     limits: PolicyLimits
 
 
+@dataclass(frozen=True, slots=True)
+class ToolUse:
+    """One app that has a tool attached, enabled or not."""
+
+    tool: str
+    source: ToolSource
+    source_id: str
+    app_id: AppId
+    app_name: str
+
+
 class ToolPolicyStore(Protocol):
     """Every method is scoped to one workspace."""
 
@@ -139,6 +150,8 @@ class ToolPolicyStore(Protocol):
         ...
 
     def list(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AttachedTool, ...]: ...
+
+    def uses(self, workspace_id: WorkspaceId) -> tuple[ToolUse, ...]: ...
 
     def get(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> AttachedTool:
         """Raises `ToolNotAttachedError`."""

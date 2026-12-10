@@ -1,10 +1,11 @@
 """The approval inbox and the audit log (spec P3-07, items 3, 11, and 12)."""
 
+import json
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
@@ -12,10 +13,17 @@ from enums.approvals import ApprovalDecision, ApprovalStatus
 from enums.audit import AuditAction, AuditActor
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
+from libs.csv_export import csv_text
 from services.approvals.contracts import ApprovalId, ApprovalView
 from services.audit.contracts import AuditEntry, AuditEventId, AuditFilter
 
 router = APIRouter(prefix="/console/api", tags=["approvals"])
+
+CSV_COLUMNS = ["time", "actor", "actor_id", "action", "tool", "error_code", "app_id", "run_id", "arguments", "details"]
+
+
+class CsvResponse(Response):
+    media_type = "text/csv; charset=utf-8"
 
 
 class TurnResponse(BaseModel):
@@ -74,7 +82,7 @@ class AuditEventResponse(BaseModel):
     details: dict[str, Any]
 
 
-class AuditQuery(BaseModel):
+class AuditFilterQuery(BaseModel):
     app_id: UUID | None = None
     run_id: UUID | None = None
     tool: str | None = None
@@ -83,6 +91,9 @@ class AuditQuery(BaseModel):
     action: AuditAction | None = None
     since: datetime | None = None
     until: datetime | None = None
+
+
+class AuditQuery(AuditFilterQuery):
     before: UUID | None = Field(default=None, description="The last id of the previous page.")
     limit: int = Field(default=50, ge=1, le=200)
 
@@ -150,12 +161,8 @@ def decide_approval(
     return DecisionResponse(id=decided.id, status=decided.status)
 
 
-@router.get("/audit-events", response_model=list[AuditEventResponse])
-def list_audit_events(
-    caller: AdminDep, services: ServicesDep, query: Annotated[AuditQuery, Query()]
-) -> list[AuditEventResponse]:
-    """Newest first. Events cannot be changed or deleted."""
-    wanted = AuditFilter(
+def _filter(query: AuditFilterQuery, before: UUID | None = None) -> AuditFilter:
+    return AuditFilter(
         app_id=AppId(query.app_id) if query.app_id else None,
         run_id=query.run_id,
         tool=query.tool,
@@ -164,6 +171,42 @@ def list_audit_events(
         action=query.action,
         since=query.since,
         until=query.until,
-        before=AuditEventId(query.before) if query.before else None,
+        before=AuditEventId(before) if before else None,
     )
+
+
+@router.get("/audit-events", response_model=list[AuditEventResponse])
+def list_audit_events(
+    caller: AdminDep, services: ServicesDep, query: Annotated[AuditQuery, Query()]
+) -> list[AuditEventResponse]:
+    """Newest first. Events cannot be changed or deleted."""
+    wanted = _filter(query, query.before)
     return [_event(entry) for entry in services.audit.search(caller, wanted, query.limit)]
+
+
+@router.get("/audit-events/export", response_class=CsvResponse)
+def export_audit_events(
+    caller: AdminDep, services: ServicesDep, query: Annotated[AuditFilterQuery, Query()]
+) -> CsvResponse:
+    """The newest 10,000 matching events as CSV."""
+    rows = [_csv_row(entry) for entry in services.audit.export(caller, _filter(query))]
+    headers = {"Content-Disposition": 'attachment; filename="audit-log.csv"'}
+    return CsvResponse(csv_text(CSV_COLUMNS, rows), headers=headers)
+
+
+def _csv_row(entry: AuditEntry) -> list[str]:
+    event = entry.event
+    arguments = "" if event.arguments is None else json.dumps(event.arguments, ensure_ascii=False)
+    details = json.dumps(event.details, ensure_ascii=False) if event.details else ""
+    ids = [str(value or "") for value in (event.app_id, event.run_id)]
+    actor = [event.actor.value, event.actor_id or ""]
+    return [
+        entry.created_at.isoformat(),
+        *actor,
+        event.action.value,
+        event.tool or "",
+        event.error_code or "",
+        *ids,
+        arguments,
+        details,
+    ]
