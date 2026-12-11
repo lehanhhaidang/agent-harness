@@ -1253,7 +1253,10 @@
     "callsPerMinute": "Số lượt gọi mỗi phút của một người",
     "noLimit": "Để trống: không giới hạn.",
     "limits": "Giới hạn",
-    "maxToolCalls": "Số lượt gọi công cụ trong một câu trả lời"
+    "maxToolCalls": "Số lượt gọi công cụ trong một câu trả lời",
+    "advanced": "Nâng cao",
+    "advancedHint": "Chỉ cần duyệt với một số tham số, thời gian chờ duyệt và giới hạn số lần gọi.",
+    "conditionFor": "Khi nào {{role}} cần duyệt"
   },
   "approvals": {
     "title": "Phê duyệt",

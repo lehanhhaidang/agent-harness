@@ -1253,7 +1253,10 @@
     "callsPerMinute": "Calls per minute and user",
     "noLimit": "Empty: no limit.",
     "limits": "Limits",
-    "maxToolCalls": "Tool calls in one answer"
+    "maxToolCalls": "Tool calls in one answer",
+    "advanced": "Advanced",
+    "advancedHint": "Approve only for some arguments, how long to wait for approval, and call limits.",
+    "conditionFor": "When {{role}} needs approval"
   },
   "approvals": {
     "title": "Approvals",
