@@ -20,7 +20,7 @@ Sources: the draft playground of established prompt platforms (Dify's debug and 
    - *Input:* The model calls a tool whose policy asks for approval.
    - *Result:* The call is refused as in a run that cannot wait; no approval request is created. A run without a prompt version never waits.
 4. **Nothing is kept for later**
-   - *Result:* `GET /widget/api/apps/{app_code}` reports `console_sign_in = true` and `history_enabled = false`; listing conversations fails with `403` (`history_disabled`). Clearing the chat starts a new conversation. The deployment never appears in deployment lists, readiness, or the deployment page.
+   - *Result:* `GET /widget/api/apps/{app_code}` reports `console_sign_in = true` and `history_enabled = false`; listing conversations fails with `403` (`history_disabled`). **New chat** starts a new conversation. The deployment never appears in deployment lists, readiness, or the deployment page.
 
 ### Edge cases and errors
 
@@ -30,7 +30,7 @@ Sources: the draft playground of established prompt platforms (Dify's debug and 
 
 ### Admin UI
 
-8. The Roles page shows the playground beside the prompt editor on wide screens and as a drawer on narrower ones, with a role picker when the app has several roles, a note that answers use the draft, and **Clear chat**.
+8. The Roles page (the one-role view and each role's page) shows **Try it** beside the prompt editor on wide screens and below it on narrower ones: the usual chat widget mounted in the page, a **Chat as** role picker when the app has several roles, a note that answers use the saved draft, and **New chat**, which starts an empty conversation.
 
 ## 3. Access and limits
 
