@@ -1,20 +1,29 @@
 "use client";
 
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
-import { Breadcrumbs, FormError, PageHeader, PanelSkeleton, type TabItem, Tabs } from "@/shared/ui";
+import { Breadcrumbs, Disclosure, FormError, PageHeader, PanelSkeleton } from "@/shared/ui";
 
+import { useAppReadiness } from "../apps/app-readiness";
 import { ConsoleDeploymentPanel } from "../apps/console-deployment-panel";
-import { ConnectTab } from "./connect-tab";
+import { AnonymousAccess, HostSignIn, RoleMappingEditor, StandaloneAccess } from "./access";
+import { ApiKeys } from "./api-keys";
+import {
+  CopyPromptPanel,
+  QuickStart,
+  StandaloneLink,
+  TokenInspector,
+  TokenSnippets,
+} from "./connect";
+import { needsAttention, usesAdvancedSettings } from "./advanced-state";
 import { useDeployments } from "./deployment-queries";
-import { IdentityTab } from "./identity-tab";
-import { KeysTab } from "./keys-tab";
-import { LimitsTab } from "./limits-tab";
-import { SetupTab } from "./setup-tab";
+import { DeleteDeployment, GeneralSettings, HistorySetting } from "./general-settings";
+import { LimitsPanel } from "./limits-panel";
+import { SigningKeys } from "./signing-keys";
+import { SiteKey } from "./site-key";
 
-/** One deployment's Manage page with fixed tabs; tabs that do not apply are hidden (spec P2-08 example 8). */
+/** One deployment's Manage page: the basics up front, the rest folded under Advanced (spec P2-08 example 8, UI-01). */
 export function DeploymentManagePage({
   appId,
   deploymentId,
@@ -57,7 +66,8 @@ export function DeploymentManagePage({
     <>
       {crumbs(deployment.name)}
       <PageHeader title={deployment.name} description={t(`deployments.kinds.${deployment.kind}`)} />
-      <ManageTabs
+      <BasicSections appId={appId} deployment={deployment} />
+      <AdvancedSections
         appId={appId}
         deployment={deployment}
         deletable={firstWidget?.id !== deployment.id}
@@ -66,49 +76,53 @@ export function DeploymentManagePage({
   );
 }
 
-function ManageTabs({
-  appId,
-  deployment,
-  deletable,
-}: {
-  appId: string;
-  deployment: DeploymentResponse;
-  deletable: boolean;
-}) {
-  const { t } = useTranslation();
-  const [tab, setTab] = useState("setup");
-  const items: TabItem[] = [
-    {
-      value: "setup",
-      label: t("deployments.tabs.setup"),
-      content: <SetupTab appId={appId} deployment={deployment} deletable={deletable} />,
-    },
-    {
-      value: "identity",
-      label: t("deployments.tabs.identity"),
-      content: <IdentityTab appId={appId} deployment={deployment} />,
-    },
-    ...(deployment.kind === "standalone"
-      ? []
-      : [
-          {
-            value: "keys",
-            label: t("deployments.tabs.keys"),
-            content: <KeysTab appId={appId} deployment={deployment} />,
-          },
-        ]),
-    {
-      value: "limits",
-      label: t("deployments.tabs.limits"),
-      content: <LimitsTab deployment={deployment} />,
-    },
-    {
-      value: "connect",
-      label: t("deployments.tabs.connect"),
-      content: <ConnectTab appId={appId} deployment={deployment} />,
-    },
-  ];
+type Props = { appId: string; deployment: DeploymentResponse };
+
+/** What a deployment needs to start: on/off, name, who may chat, and what to paste. */
+function BasicSections({ appId, deployment }: Props) {
   return (
-    <Tabs items={items} value={tab} onValueChange={setTab} label={t("deployments.tabsLabel")} />
+    <>
+      <GeneralSettings deployment={deployment} />
+      {deployment.kind === "widget" ? (
+        <AnonymousAccess appId={appId} deployment={deployment} />
+      ) : null}
+      {deployment.kind === "standalone" ? (
+        <StandaloneAccess appId={appId} deployment={deployment} />
+      ) : null}
+      {deployment.kind === "api" ? <ApiKeys appId={appId} deployment={deployment} /> : null}
+      {deployment.kind === "standalone" ? (
+        <StandaloneLink deployment={deployment} />
+      ) : (
+        <QuickStart deployment={deployment} />
+      )}
+    </>
+  );
+}
+
+/** Host sign-in, keys, limits, and tools for debugging; open by default once the admin uses them. */
+function AdvancedSections({ appId, deployment, deletable }: Props & { deletable: boolean }) {
+  const { t } = useTranslation();
+  const readiness = useAppReadiness(appId);
+  const hostSignIn = deployment.kind === "widget" || deployment.kind === "api";
+  const used = usesAdvancedSettings(deployment);
+  const attention = used && needsAttention(readiness.data, deployment.id);
+  return (
+    <Disclosure
+      title={t("deployments.sections.advanced")}
+      description={t("deployments.sections.advancedHint")}
+      badge={attention ? t("deployments.sections.needsAttention") : undefined}
+      defaultOpen={used}
+    >
+      {deployment.kind === "widget" ? <HostSignIn deployment={deployment} /> : null}
+      {hostSignIn ? <SigningKeys deployment={deployment} /> : null}
+      {hostSignIn ? <RoleMappingEditor appId={appId} deployment={deployment} /> : null}
+      {hostSignIn ? <TokenSnippets deployment={deployment} /> : null}
+      {hostSignIn ? <TokenInspector deployment={deployment} /> : null}
+      {deployment.kind === "widget" ? <SiteKey deployment={deployment} /> : null}
+      <LimitsPanel deployment={deployment} />
+      <HistorySetting deployment={deployment} />
+      {hostSignIn ? <CopyPromptPanel appId={appId} deployment={deployment} /> : null}
+      {deletable ? <DeleteDeployment appId={appId} deployment={deployment} /> : null}
+    </Disclosure>
   );
 }
