@@ -17,6 +17,7 @@ from services.knowledge.contracts import (
     EmbeddingChoice,
     ExternalSource,
     KnowledgeBaseId,
+    KnowledgeBaseNotFoundError,
     KnowledgeBaseRecord,
     KnowledgeBaseSettings,
     ParentChildChunking,
@@ -321,6 +322,83 @@ def test_an_app_without_bases_searches_nothing() -> None:
     result = service(index).retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,)), "q")
 
     assert (result.chunks, result.searched, index.calls) == ((), False, [])
+
+
+@dataclass
+class ReadableBy:
+    """`SearchIndex` whose `can_read` answers from a table of base and role, and records each question."""
+
+    readers: dict[KnowledgeBaseId, set[RoleId]]
+    asked: list[SearchScope] = field(default_factory=list)
+
+    def can_read(self, scope: SearchScope) -> bool:
+        self.asked.append(scope)
+        return bool(self.readers.get(scope.knowledge_base_id, set()) & set(scope.role_ids))
+
+    def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
+        raise AssertionError("listing bases searches nothing")
+
+    def keyword_search(
+        self, scope: SearchScope, query_tokens: Sequence[str], query_vector: Sequence[float] | None, limit: int
+    ) -> list[Candidate]:
+        raise AssertionError("listing bases searches nothing")
+
+    def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
+        return []
+
+
+def named_base(kb_id: KnowledgeBaseId, name: str, description: str = "") -> KnowledgeBaseRecord:
+    return replace(base(settings=KnowledgeBaseSettings(name=name, description=description)), id=kb_id)
+
+
+def test_an_app_lists_only_the_bases_the_requesters_roles_may_read_in_its_own_order() -> None:
+    warranty, pricing, payroll = (KnowledgeBaseId(uuid4()) for _ in range(3))
+    other_role = RoleId(uuid4())
+    records = {
+        warranty: named_base(warranty, "Warranty", "terms and duration per model"),
+        pricing: named_base(pricing, "Pricing"),
+        payroll: named_base(payroll, "Payroll", "salaries"),
+    }
+    index = ReadableBy({warranty: {ROLE}, pricing: {other_role}, payroll: {ROLE, other_role}})
+    apps = FakeApps(AppKnowledge((payroll, pricing, warranty)))
+    svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder(), FakeExternal())
+
+    listed = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE, ROLE)))
+
+    assert [(b.id, b.name, b.description) for b in listed] == [
+        (payroll, "Payroll", "salaries"),
+        (warranty, "Warranty", "terms and duration per model"),
+    ]
+    assert {(s.workspace_id, s.role_ids) for s in index.asked} == {(WORKSPACE, (ROLE,))}
+
+
+def test_listing_bases_without_roles_or_bases_names_nothing() -> None:
+    kb = KnowledgeBaseId(uuid4())
+    index = ReadableBy({kb: {ROLE}})
+    with_base = RetrievalService(
+        ManyBases({kb: named_base(kb, "HR")}), FakeApps(AppKnowledge((kb,))), index, FakeEmbedder(), FakeExternal()
+    )
+
+    assert with_base.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=())) == []
+    assert index.asked == []
+    assert service(FakeIndex()).readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,))) == []
+
+
+def test_listing_bases_skips_a_base_deleted_after_the_app_settings_were_read() -> None:
+    kept, deleted = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
+
+    class SomeBases:
+        def get_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord:
+            if kb_id == deleted:
+                raise KnowledgeBaseNotFoundError
+            return named_base(kb_id, "Kept")
+
+    apps = FakeApps(AppKnowledge((deleted, kept)))
+    svc = RetrievalService(SomeBases(), apps, ReadableBy({kept: {ROLE}}), FakeEmbedder(), FakeExternal())
+
+    listed = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,)))
+
+    assert [b.id for b in listed] == [kept]
 
 
 def external_base(**retrieval: object) -> KnowledgeBaseRecord:

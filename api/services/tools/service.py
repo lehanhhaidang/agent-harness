@@ -126,7 +126,8 @@ class ToolService:
     def run_tool(self, tool: str, settings: Mapping[str, str], context: ToolContext) -> RunTool:
         """A tool for one run of the agent, with the admin's `settings` for it.
 
-        Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
+        Its description is the plugin's for this run (`ToolPlugin.model_description`), so it may
+        depend on the caller. Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
         credentials that are not saved is still built; each call returns `credentials_missing`.
         Custom tools take no settings. Raises `UnknownToolError` or `InvalidToolSettingsError`.
         """
@@ -151,7 +152,8 @@ class ToolService:
                 return ToolOutcome.error(ToolErrorCode.CREDENTIALS_MISSING, CREDENTIALS_MISSING_TEXT)
             return plugin.invoke(ToolInvocation(tool, call, credentials or {}, checked, context))
 
-        return RunTool(name=spec.name, description=spec.model_description, parameters=spec.parameters, invoke=invoke)
+        description = plugin.model_description(tool, context)
+        return RunTool(name=spec.name, description=description, parameters=spec.parameters, invoke=invoke)
 
     def _load(self, workspace_id: WorkspaceId, plugin: str) -> CredentialValues | None:
         encrypted = self.store.get(workspace_id, plugin)

@@ -161,6 +161,14 @@ class ToolPlugin(Protocol):
         """
         ...
 
+    def model_description(self, tool: str, context: ToolContext) -> str:
+        """What the model reads about `tool` in the run of `context`, asked once when the run's tools are built.
+
+        The manifest's `model_description` unless the plugin adapts it to the run, as the knowledge
+        tool lists the bases the caller may read. Must name nothing the run's caller may not reach.
+        """
+        ...
+
 
 class ToolPluginCatalog(Protocol):
     def all(self) -> list[ToolPlugin]: ...

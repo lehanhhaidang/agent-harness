@@ -1,6 +1,6 @@
 """Fakes and builders for the tools slice."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
@@ -73,6 +73,8 @@ class RecordingToolPlugin:
     spec: ToolPluginManifest
     invocations: list[ToolInvocation] = field(default_factory=list)
     checked: list[dict[str, str]] = field(default_factory=list)
+    describe: Callable[[ToolContext], str] | None = None
+    """The description for a run, when it depends on the run; else the manifest's."""
 
     @property
     def manifest(self) -> ToolPluginManifest:
@@ -81,6 +83,11 @@ class RecordingToolPlugin:
     def invoke(self, invocation: ToolInvocation) -> ToolOutcome:
         self.invocations.append(invocation)
         return ToolOutcome.ok("done")
+
+    def model_description(self, tool: str, context: ToolContext) -> str:
+        if self.describe is not None:
+            return self.describe(context)
+        return next(s.model_description for s in self.spec.tools if s.name == tool)
 
     def check_connection(self, credentials: CredentialValues) -> ConnectionCheck:
         self.checked.append(dict(credentials))
