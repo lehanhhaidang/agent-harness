@@ -19,6 +19,7 @@ from services.apps.contracts import (
     RoleId,
     RoleInUseError,
     RoleRecord,
+    StarterRole,
 )
 from services.apps.validation import (
     check_claim_name,
@@ -32,6 +33,10 @@ from services.providers.contracts import ModelPluginCatalog
 APP_CODE_BYTES = 9
 SITE_KEY_BYTES = 24
 SITE_KEY_PREFIX = "pk_"
+
+
+DEFAULT_ROLE_NAME = "default"
+"""Fixed in every language: host role mappings, tokens, and API keys refer to roles by name."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,14 +68,25 @@ class AppService:
     catalog: ModelPluginCatalog
     new_token: Callable[[int], str] = secrets.token_urlsafe
 
-    def create(self, caller: AdminCaller, data: AppSettingsInput) -> AppRecord:
-        """Anonymous access starts off: the app has no roles yet."""
+    def create(self, caller: AdminCaller, data: AppSettingsInput, starter_prompt: str | None = None) -> AppRecord:
+        """Anonymous access starts off.
+
+        With a non-blank `starter_prompt` the app starts with the role `default`, that prompt published
+        as version 1 and no model of its own (it uses the app's), so the admin can chat right away and
+        meets roles only when adding a second one (spec UI-01, smart defaults). Without it the app has
+        no roles. Raises `InvalidAppSettingsError` for a prompt that is too long.
+        """
         settings = self._settings(data, role_names=set())
+        starter = None
+        if starter_prompt is not None and starter_prompt.strip():
+            _check(starter_prompt)
+            starter = StarterRole(name=DEFAULT_ROLE_NAME, prompt=starter_prompt, published_by=caller.account_id)
         return self.apps.create_app(
             caller.workspace_id,
             settings,
             app_code=self.new_token(APP_CODE_BYTES),
             site_key=SITE_KEY_PREFIX + self.new_token(SITE_KEY_BYTES),
+            starter=starter,
         )
 
     def list_apps(self, caller: AdminCaller) -> list[AppRecord]:

@@ -152,3 +152,32 @@ def test_empty_drafts_cannot_be_published_and_unknown_versions_fail(apps: AppSer
         prompts.publish(caller, role.id)
     with pytest.raises(PromptVersionNotFoundError):
         prompts.rollback(caller, role.id, 3)
+
+
+# ---------- starter role (spec UI-01, smart defaults) ----------
+
+
+def test_create_with_a_starter_prompt_publishes_the_default_role(apps: AppService, prompts: PromptService) -> None:
+    caller = admin()
+    app = apps.create(caller, AppSettingsInput(name="A"), starter_prompt="You are a helpful assistant.")
+
+    [role] = apps.list_roles(caller, app.id)
+    assert (role.name, role.published_version, role.model) == ("default", 1, ModelChoice())
+    state = prompts.state(caller, role.id)
+    assert state.draft == "You are a helpful assistant."
+    assert [v.content for v in state.history] == ["You are a helpful assistant."]
+    assert app.settings.anonymous_enabled is False
+
+
+@pytest.mark.parametrize("starter", [None, "", "   "])
+def test_create_without_a_starter_prompt_has_no_roles(apps: AppService, starter: str | None) -> None:
+    caller = admin()
+    app = apps.create(caller, AppSettingsInput(name="A"), starter_prompt=starter)
+    assert apps.list_roles(caller, app.id) == []
+
+
+def test_a_too_long_starter_prompt_creates_nothing(apps: AppService) -> None:
+    caller = admin()
+    with pytest.raises(InvalidAppSettingsError):
+        apps.create(caller, AppSettingsInput(name="A"), starter_prompt="x" * 1_000_000)
+    assert apps.list_apps(caller) == []

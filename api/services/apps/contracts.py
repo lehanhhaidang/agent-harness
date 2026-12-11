@@ -37,6 +37,15 @@ class AppSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class StarterRole:
+    """The role a new app starts with, its first prompt already published as version 1."""
+
+    name: str
+    prompt: str
+    published_by: AccountId
+
+
+@dataclass(frozen=True, slots=True)
 class AppRecord:
     id: AppId
     app_code: str
@@ -130,8 +139,19 @@ class PromptConflictError(AppsError):
 class AppStore(Protocol):
     """Every operation is scoped by `workspace_id`; ids from another workspace behave as missing."""
 
-    def create_app(self, workspace_id: WorkspaceId, settings: AppSettings, app_code: str, site_key: str) -> AppRecord:
-        """Raises `AppNameTakenError` (unique per workspace)."""
+    def create_app(
+        self,
+        workspace_id: WorkspaceId,
+        settings: AppSettings,
+        app_code: str,
+        site_key: str,
+        starter: StarterRole | None = None,
+    ) -> AppRecord:
+        """Creates the app and its first widget; with `starter`, also that role (no model of its own)
+        and its prompt published as version 1, in the same transaction.
+
+        Raises `AppNameTakenError` (unique per workspace); nothing is created on failure.
+        """
         ...
 
     def list_apps(self, workspace_id: WorkspaceId) -> list[AppRecord]: ...

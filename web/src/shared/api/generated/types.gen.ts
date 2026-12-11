@@ -1274,6 +1274,61 @@ export type ConversationSummaryResponse = {
 };
 
 /**
+ * CreateAppBody
+ */
+export type CreateAppBody = {
+    /**
+     * Allowed Origins
+     */
+    allowed_origins?: Array<string>;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled?: boolean;
+    /**
+     * Anonymous Role
+     */
+    anonymous_role?: string | null;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean;
+    /**
+     * Jwks Url
+     */
+    jwks_url?: string | null;
+    /**
+     * Jwt Audience
+     */
+    jwt_audience?: string | null;
+    /**
+     * Jwt Issuer
+     */
+    jwt_issuer?: string | null;
+    model?: ModelChoiceBody;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Roles Claim
+     */
+    roles_claim?: string;
+    /**
+     * Show Tool Activity
+     *
+     * Show end users which tools an answer used.
+     */
+    show_tool_activity?: boolean;
+    /**
+     * Starter Prompt
+     *
+     * Non-blank: the app starts with the role `default` and this prompt published. The Admin UI sends one in the admin's language.
+     */
+    starter_prompt?: string | null;
+};
+
+/**
  * CreatedApiKeyResponse
  */
 export type CreatedApiKeyResponse = {
@@ -4739,7 +4794,7 @@ export type ListAppsResponses = {
 export type ListAppsResponse = ListAppsResponses[keyof ListAppsResponses];
 
 export type CreateAppData = {
-    body: AppSettingsBody;
+    body: CreateAppBody;
     path?: never;
     query?: never;
     url: '/console/api/apps';

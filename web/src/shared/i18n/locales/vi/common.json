@@ -205,7 +205,7 @@
     "created": "Ngày tạo",
     "create": "Tạo ứng dụng",
     "createTitle": "Tạo ứng dụng",
-    "createDescription": "Đặt tên; phần còn lại cấu hình ở trang của ứng dụng.",
+    "createDescription": "Đặt tên và chọn model. App có sẵn một prompt để bạn sửa ngay.",
     "back": "Tất cả ứng dụng",
     "saved": "Đã lưu cài đặt ứng dụng.",
     "general": "Chung",
@@ -253,7 +253,8 @@
     "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này.",
     "deploymentsOn": "Deployment đang bật",
     "showToolActivity": "Hiện hoạt động của công cụ trong chat",
-    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện."
+    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện.",
+    "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán."
   },
   "roles": {
     "title": "Vai trò",
@@ -277,7 +278,12 @@
     "noModel": "Chưa có model: đặt ở đây hoặc ở app",
     "appModelValue": "Model của app: {{model}}",
     "providerMissing": "provider chưa kết nối",
-    "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}."
+    "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}.",
+    "singleTitle": "Prompt",
+    "singleDescription": "Những gì trợ lý được dặn trước mỗi cuộc trò chuyện. Bấm xuất bản để thay đổi có hiệu lực.",
+    "secondTitle": "Trả lời khác nhau cho từng nhóm người dùng",
+    "secondDescription": "Thêm role thứ hai khi một số người dùng cần prompt hoặc công cụ khác.",
+    "addSecond": "Thêm role thứ hai"
   },
   "prompt": {
     "title": "Prompt",

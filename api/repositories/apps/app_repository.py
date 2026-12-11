@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from enums.deployments import DeploymentKind
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, Deployment
+from models import App, AppRole, Deployment, PromptVersion
 from services.apps.contracts import (
     AppId,
     AppNameTakenError,
@@ -24,6 +24,7 @@ from services.apps.contracts import (
     RoleNameTakenError,
     RoleNotFoundError,
     RoleRecord,
+    StarterRole,
 )
 
 DEFAULT_WIDGET_NAME = "Web widget"
@@ -65,7 +66,14 @@ class SqlAppStore:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
-    def create_app(self, workspace_id: WorkspaceId, settings: AppSettings, app_code: str, site_key: str) -> AppRecord:
+    def create_app(
+        self,
+        workspace_id: WorkspaceId,
+        settings: AppSettings,
+        app_code: str,
+        site_key: str,
+        starter: StarterRole | None = None,
+    ) -> AppRecord:
         try:
             with self._sessions.begin() as session:
                 app = App(
@@ -95,6 +103,8 @@ class SqlAppStore:
                     history_enabled=settings.history_enabled,
                 )
                 session.add(deployment)
+                if starter is not None:
+                    _add_starter_role(session, workspace_id, app.id, starter)
                 session.flush()
                 record = _app_record(app, deployment, None)
         except IntegrityError as error:
@@ -296,3 +306,25 @@ class SqlAppStore:
         if role is None:
             raise RoleNotFoundError
         return role
+
+
+def _add_starter_role(session: Session, workspace_id: WorkspaceId, app_id: UUID, starter: StarterRole) -> None:
+    """The new app's first role, its prompt published as version 1 so the app can answer at once."""
+    role = AppRole(
+        workspace_id=workspace_id,
+        app_id=app_id,
+        name=starter.name,
+        draft_prompt=starter.prompt,
+        published_version=1,
+    )
+    session.add(role)
+    session.flush()
+    session.add(
+        PromptVersion(
+            workspace_id=workspace_id,
+            role_id=role.id,
+            version=1,
+            content=starter.prompt,
+            published_by=starter.published_by,
+        )
+    )

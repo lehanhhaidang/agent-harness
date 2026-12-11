@@ -17,6 +17,7 @@ from services.apps.contracts import (
     RoleNameTakenError,
     RoleNotFoundError,
     RoleRecord,
+    StarterRole,
 )
 from tests.fakes.accounts import FIXED_NOW
 
@@ -37,13 +38,24 @@ class InMemoryApps:
         self.versions: dict[RoleId, list[PromptVersionRecord]] = {}
 
     # AppStore
-    def create_app(self, workspace_id: WorkspaceId, settings: AppSettings, app_code: str, site_key: str) -> AppRecord:
+    def create_app(
+        self,
+        workspace_id: WorkspaceId,
+        settings: AppSettings,
+        app_code: str,
+        site_key: str,
+        starter: StarterRole | None = None,
+    ) -> AppRecord:
         if any(ws == workspace_id and app.settings.name == settings.name for ws, app in self.apps.values()):
             raise AppNameTakenError
         record = AppRecord(
             id=AppId(uuid4()), app_code=app_code, site_key=site_key, settings=settings, created_at=FIXED_NOW
         )
         self.apps[record.id] = (workspace_id, record)
+        if starter is not None:
+            role = self.add_role(workspace_id, record.id, starter.name, ModelChoice())
+            self.save_draft(workspace_id, role.id, starter.prompt)
+            self.publish(workspace_id, role.id, starter.prompt, by=starter.published_by)
         return record
 
     def list_apps(self, workspace_id: WorkspaceId) -> list[AppRecord]:

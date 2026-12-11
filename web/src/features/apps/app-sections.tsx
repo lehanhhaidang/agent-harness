@@ -3,7 +3,7 @@
 import { AppToolsSection } from "@/features/app-tools";
 import { AuditLogPage } from "@/features/audit";
 import { AppKnowledgePanel } from "@/features/knowledge";
-import { RoleList } from "@/features/roles";
+import { RolesPage } from "@/features/roles";
 import { AppsAsToolsPage } from "@/features/tools";
 import { UsagePanel } from "@/features/usage";
 
@@ -18,7 +18,7 @@ export function AppOverviewPage({ appId }: { appId: string }) {
 }
 
 export function AppRolesPage({ appId }: { appId: string }) {
-  return <RoleList appId={appId} />;
+  return <RolesPage appId={appId} />;
 }
 
 export function AppModelPage({ appId }: { appId: string }) {

@@ -188,7 +188,8 @@ function RoleRow({
   );
 }
 
-function AddRoleForm({ appId }: { appId: string }) {
+/** Adds a role by name; its prompt is written on the role's page. */
+export function AddRoleForm({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const add = useAddRole(appId);
