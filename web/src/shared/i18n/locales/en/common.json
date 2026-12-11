@@ -675,7 +675,9 @@
       "saved": "Knowledge settings saved.",
       "readableBy": "Readable by: {{roles}}",
       "noReader": "No role of this app can read it.",
-      "grantAccess": "Grant access →"
+      "grantRoles": "Roles of this app that can read it",
+      "grantRead": "Grant read access",
+      "manageAccess": "Manage all access"
     },
     "test": {
       "title": "Retrieval test",

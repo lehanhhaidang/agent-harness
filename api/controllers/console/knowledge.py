@@ -351,6 +351,14 @@ def set_knowledge_base_roles(
     return _knowledge_base(services.knowledge.set_roles(caller, KnowledgeBaseId(kb_id), _roles(body)))
 
 
+@router.post("/knowledge-bases/{kb_id}/roles/grant", response_model=KnowledgeBaseResponse)
+def grant_knowledge_base_roles(
+    kb_id: UUID, body: RolesBody, caller: AdminDep, services: ServicesDep
+) -> KnowledgeBaseResponse:
+    """Add roles that may read the knowledge base, keeping the roles it already has."""
+    return _knowledge_base(services.knowledge.grant_roles(caller, KnowledgeBaseId(kb_id), _roles(body)))
+
+
 # ---------- documents ----------
 
 

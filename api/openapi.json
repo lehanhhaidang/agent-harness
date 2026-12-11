@@ -11609,6 +11609,60 @@
         ]
       }
     },
+    "/console/api/knowledge-bases/{kb_id}/roles/grant": {
+      "post": {
+        "description": "Add roles that may read the knowledge base, keeping the roles it already has.",
+        "operationId": "grant_knowledge_base_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Knowledge Base Roles",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/console/api/knowledge-files": {
       "post": {
         "description": "Upload one file before choosing its knowledge base. Checked against the workspace's upload limits.",

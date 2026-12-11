@@ -1,16 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  type AppKnowledgeBody,
-  listRolesOptions,
-  type RoleResponse,
-  useApiErrorText,
-} from "@/shared/api";
+import { type AppKnowledgeBody, listRolesOptions, useApiErrorText } from "@/shared/api";
 import {
   CheckboxField,
   Field,
@@ -24,6 +18,7 @@ import {
 } from "@/shared/ui";
 
 import { CreateKnowledgeBaseDialog } from "./create-knowledge-base-dialog";
+import { KnowledgeReaders } from "./knowledge-readers";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
 
 const CHECKBOX_DEBOUNCE_MS = 250;
@@ -216,7 +211,10 @@ function BaseChoices({
           {t("knowledge.app.bases")}
         </span>
         {bases.data?.length ? (
-          <CreateKnowledgeBaseDialog onCreated={(kb) => handleCreated(kb.id)} />
+          <CreateKnowledgeBaseDialog
+            grantRoles={appRoles.data}
+            onCreated={(kb) => handleCreated(kb.id)}
+          />
         ) : null}
       </div>
       <fieldset aria-labelledby={labelId} className="flex flex-col gap-2">
@@ -227,7 +225,10 @@ function BaseChoices({
         {bases.data?.length === 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-dashed border-border p-3">
             <p className="text-sm text-muted">{t("knowledge.app.noBases")}</p>
-            <CreateKnowledgeBaseDialog onCreated={(kb) => handleCreated(kb.id)} />
+            <CreateKnowledgeBaseDialog
+              grantRoles={appRoles.data}
+              onCreated={(kb) => handleCreated(kb.id)}
+            />
           </div>
         ) : null}
         {bases.data?.map((kb) => (
@@ -240,43 +241,11 @@ function BaseChoices({
               onCheckedChange={onToggle}
             />
             {linked.has(kb.id) && appRoles.data ? (
-              <Readers kbId={kb.id} roleIds={kb.role_ids} appRoles={appRoles.data} />
+              <KnowledgeReaders kbId={kb.id} roleIds={kb.role_ids} appRoles={appRoles.data} />
             ) : null}
           </div>
         ))}
       </fieldset>
     </div>
-  );
-}
-
-/** Which roles of this app can read a linked knowledge base (spec P2-08 example 13). */
-function Readers({
-  kbId,
-  roleIds,
-  appRoles,
-}: {
-  kbId: string;
-  roleIds: readonly string[];
-  appRoles: readonly RoleResponse[];
-}) {
-  const { t } = useTranslation();
-  const readers = appRoles.filter((role) => roleIds.includes(role.id)).map((role) => role.name);
-  if (readers.length) {
-    return (
-      <p className="pl-7 text-xs text-muted">
-        {t("knowledge.app.readableBy", { roles: readers.join(", ") })}
-      </p>
-    );
-  }
-  return (
-    <p role="status" className="pl-7 text-xs text-warning">
-      {t("knowledge.app.noReader")}{" "}
-      <Link
-        href={`/knowledge/${kbId}/settings`}
-        className="font-medium text-primary hover:underline"
-      >
-        {t("knowledge.app.grantAccess")}
-      </Link>
-    </p>
   );
 }

@@ -6982,6 +6982,36 @@ export type SetKnowledgeBaseRolesResponses = {
 
 export type SetKnowledgeBaseRolesResponse = SetKnowledgeBaseRolesResponses[keyof SetKnowledgeBaseRolesResponses];
 
+export type GrantKnowledgeBaseRolesData = {
+    body: RolesBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/roles/grant';
+};
+
+export type GrantKnowledgeBaseRolesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GrantKnowledgeBaseRolesError = GrantKnowledgeBaseRolesErrors[keyof GrantKnowledgeBaseRolesErrors];
+
+export type GrantKnowledgeBaseRolesResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeBaseResponse;
+};
+
+export type GrantKnowledgeBaseRolesResponse = GrantKnowledgeBaseRolesResponses[keyof GrantKnowledgeBaseRolesResponses];
+
 export type UploadKnowledgeFileData = {
     body: BodyUploadKnowledgeFile;
     path?: never;
