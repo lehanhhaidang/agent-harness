@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { Breadcrumbs, PageHeader, Skeleton } from "@/shared/ui";
 
-import { RoleEditor } from "./role-editor";
 import { usePrompt } from "./role-queries";
+import { RoleWorkbench } from "./role-workbench";
 
 export function RolePage({ appId, roleId }: { appId: string; roleId: string }) {
   const { t } = useTranslation();
@@ -38,7 +38,7 @@ export function RolePage({ appId, roleId }: { appId: string; roleId: string }) {
           <Skeleton className="h-4 w-32" />
         </div>
       )}
-      <RoleEditor appId={appId} roleId={roleId} />
+      <RoleWorkbench appId={appId} roleId={roleId} />
     </>
   );
 }

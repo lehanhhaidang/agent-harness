@@ -283,7 +283,13 @@
     "singleDescription": "Những gì trợ lý được dặn trước mỗi cuộc trò chuyện. Bấm xuất bản để thay đổi có hiệu lực.",
     "secondTitle": "Trả lời khác nhau cho từng nhóm người dùng",
     "secondDescription": "Thêm role thứ hai khi một số người dùng cần prompt hoặc công cụ khác.",
-    "addSecond": "Thêm role thứ hai"
+    "addSecond": "Thêm role thứ hai",
+    "playground": {
+      "title": "Thử ngay",
+      "description": "Chat với bản nháp đã lưu, dùng kiến thức và công cụ thật của App. Cuộc chat ở đây không được lưu, và công cụ cần duyệt sẽ bị từ chối.",
+      "role": "Chat với vai trò",
+      "clear": "Chat mới"
+    }
   },
   "prompt": {
     "title": "Prompt",

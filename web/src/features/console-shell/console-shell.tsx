@@ -22,6 +22,8 @@ declare global {
         appCode: string;
         siteKey?: string;
         getSession?: () => Promise<{ token: string; expiresIn: number }>;
+        container?: HTMLElement;
+        title?: string;
       }) => { destroy: () => void };
     };
   }

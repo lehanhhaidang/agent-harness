@@ -283,7 +283,13 @@
     "singleDescription": "What the assistant is told before every chat. Publish to make a change live.",
     "secondTitle": "Different answers for different users",
     "secondDescription": "Add a second role when some users need another prompt or other tools.",
-    "addSecond": "Add a second role"
+    "addSecond": "Add a second role",
+    "playground": {
+      "title": "Try it",
+      "description": "Chat with the saved draft, using the app's knowledge and tools. Nothing here is kept, and tools that need approval are refused.",
+      "role": "Chat as",
+      "clear": "New chat"
+    }
   },
   "prompt": {
     "title": "Prompt",

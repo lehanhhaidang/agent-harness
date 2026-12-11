@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next";
 import { useApiErrorText } from "@/shared/api";
 import { Button, FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
 
-import { RoleEditor } from "./role-editor";
 import { AddRoleForm, RoleList } from "./role-list";
 import { useRoles } from "./role-queries";
+import { RoleWorkbench } from "./role-workbench";
 
 /**
  * The app's Roles page. With one role the admin sees that role's prompt at once and meets the
@@ -26,8 +26,9 @@ export function RolesPage({ appId }: { appId: string }) {
   return (
     <>
       <PageHeader title={t("roles.singleTitle")} description={t("roles.singleDescription")} />
-      <RoleEditor appId={appId} roleId={only.id} />
-      <SecondRole appId={appId} />
+      <RoleWorkbench appId={appId} roleId={only.id}>
+        <SecondRole appId={appId} />
+      </RoleWorkbench>
     </>
   );
 }
