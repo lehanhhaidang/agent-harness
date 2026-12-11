@@ -1,6 +1,6 @@
 """Fakes for the chat slice: a scripted streaming model and in-memory stores."""
 
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -12,6 +12,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
 from enums.chat import MessageStatus
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, WorkspaceId
+from services.apps.contracts import AppNotFoundError
 from services.chat.contracts import (
     ChatConfig,
     ChatModelError,
@@ -37,7 +38,7 @@ from services.chat.contracts import (
     Turn,
 )
 from services.chat.events import RunEvent, Usage
-from services.retrieval.contracts import AppRetrievalResult, Requester
+from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, Requester
 
 
 def scripted_model(chunks: list[str]) -> Callable[..., Model]:
@@ -266,11 +267,31 @@ class RecordingQueue:
 
 
 class FixedKnowledge:
-    """Implements `KnowledgeRetriever`: returns the same result and records who asked."""
+    """Implements `KnowledgeRetriever` (and the knowledge tool's port): returns the same result and records who asked.
 
-    def __init__(self, result: AppRetrievalResult | None = None) -> None:
+    `bases` stands for what `readable_knowledge_bases` finds for whoever asks; `app_missing` makes it
+    raise `AppNotFoundError` instead.
+    """
+
+    def __init__(
+        self,
+        result: AppRetrievalResult | None = None,
+        bases: Sequence[KnowledgeBaseSummary] = (),
+        app_missing: bool = False,
+    ) -> None:
         self.result = result or AppRetrievalResult()
+        self.bases = list(bases)
+        self.app_missing = app_missing
         self.asked: list[Requester] = []
+        self.listed_for: list[Requester] = []
+
+    def readable_knowledge_bases(
+        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester
+    ) -> list[KnowledgeBaseSummary]:
+        self.listed_for.append(requester)
+        if self.app_missing:
+            raise AppNotFoundError
+        return list(self.bases)
 
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str

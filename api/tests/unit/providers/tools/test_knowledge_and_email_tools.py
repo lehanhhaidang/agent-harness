@@ -1,4 +1,4 @@
-"""Knowledge search (spec P3-02, item 10) and email (item 12)."""
+"""Knowledge search and the bases its description names (spec P3-02, item 10), and email (item 12)."""
 
 import smtplib
 from dataclasses import replace
@@ -11,9 +11,9 @@ from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from providers.tool.email import EmailToolPlugin, Security, SmtpServer, guarded_connect
-from providers.tool.knowledge import NO_KNOWLEDGE, NOTHING_FOUND, KnowledgeToolPlugin
+from providers.tool.knowledge import GENERAL_DESCRIPTION, MANIFEST, NO_KNOWLEDGE, NOTHING_FOUND, KnowledgeToolPlugin
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, RoleId, SegmentId
-from services.retrieval.contracts import AppRetrievalResult, RetrievedChunk
+from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, RetrievedChunk
 from tests.fakes.chat import FixedKnowledge
 from tests.fakes.tools import context, invocation
 
@@ -62,6 +62,85 @@ def test_search_knowledge_says_when_nothing_matches_or_there_is_no_knowledge() -
 
     assert (empty.text, empty.sources) == (NOTHING_FOUND, ())
     assert none.text == NO_KNOWLEDGE
+
+
+def summary(name: str, description: str = "") -> KnowledgeBaseSummary:
+    return KnowledgeBaseSummary(KnowledgeBaseId(uuid4()), name, description)
+
+
+def describe(*bases: KnowledgeBaseSummary, roles: tuple[RoleId, ...] = ()) -> tuple[str, FixedKnowledge]:
+    knowledge = FixedKnowledge(bases=bases)
+    ctx = context(role_ids=roles)
+    return KnowledgeToolPlugin(knowledge).model_description("search_knowledge", ctx), knowledge
+
+
+def listed_lines(description: str) -> list[str]:
+    return description.split("It searches these knowledge bases together:\n")[1].split("\n")
+
+
+def test_the_description_lists_each_readable_base_by_name_and_description() -> None:
+    roles = (RoleId(uuid4()),)
+
+    text, knowledge = describe(summary("Warranty", "terms and duration per model"), summary("Pricing"), roles=roles)
+
+    assert text.startswith(GENERAL_DESCRIPTION + "\n\n")
+    assert listed_lines(text) == ["- Warranty: terms and duration per model", "- Pricing"]
+    assert [r.role_ids for r in knowledge.listed_for] == [roles]  # the caller's roles decide what is named
+
+
+def test_the_description_keeps_the_apps_order_and_puts_each_base_on_one_line() -> None:
+    text, _ = describe(summary("Zeta", "last\nletter"), summary("  Alpha  team ", "first"))
+
+    assert listed_lines(text) == ["- Zeta: last letter", "- Alpha team: first"]
+
+
+def test_the_description_names_at_most_twenty_bases_and_says_how_many_more() -> None:
+    bases = [summary(f"Base {i}") for i in range(23)]
+
+    text, _ = describe(*bases)
+
+    lines = listed_lines(text)
+    assert lines[:20] == [f"- Base {i}" for i in range(20)]
+    assert lines[20:] == ["3 more knowledge bases are not listed here; the tool searches them too."]
+    assert listed_lines(describe(*bases[:21])[0])[20] == (
+        "1 more knowledge base is not listed here; the tool searches them too."
+    )
+    assert len(listed_lines(describe(*bases[:20])[0])) == 20
+
+
+def test_the_description_cuts_each_base_description_at_200_characters() -> None:
+    exact, long = "a" * 200, "b" * 199 + "cdef"
+
+    text, _ = describe(summary("Exact", exact), summary("Long", long))
+
+    assert listed_lines(text) == [f"- Exact: {exact}", f"- Long: {'b' * 199}c…"]
+
+
+def test_without_a_readable_base_the_description_stays_general_and_search_is_unchanged() -> None:
+    text, _ = describe()
+    plugin = KnowledgeToolPlugin(FixedKnowledge(AppRetrievalResult(searched=True)))
+
+    outcome = plugin.invoke(invocation("search_knowledge", {"query": "x"}))
+
+    assert text == GENERAL_DESCRIPTION == MANIFEST.tools[0].model_description
+    assert outcome.text == NOTHING_FOUND
+
+
+def test_an_app_deleted_as_the_run_starts_keeps_the_general_description() -> None:
+    plugin = KnowledgeToolPlugin(FixedKnowledge(app_missing=True))
+
+    assert plugin.model_description("search_knowledge", context()) == GENERAL_DESCRIPTION
+
+
+def test_search_knowledge_stays_one_tool_with_only_a_query() -> None:
+    [spec] = MANIFEST.tools
+
+    assert spec.name == "search_knowledge"
+    assert list(spec.parameters["properties"]) == ["query"]
+    outcome = KnowledgeToolPlugin(FixedKnowledge(bases=[summary("HR")])).invoke(
+        invocation("search_knowledge", {"query": "x", "knowledge_base": "HR"})
+    )
+    assert outcome.error_code == ToolErrorCode.INVALID_ARGUMENTS
 
 
 CREDENTIALS = {

@@ -133,6 +133,16 @@ def test_a_run_tool_carries_the_model_description_and_the_call(service, keyed) -
     assert seen.context == ctx
 
 
+def test_a_run_tool_takes_the_plugins_description_for_that_run(store) -> None:
+    plugin = RecordingToolPlugin(OPEN, describe=lambda ctx: f"Echo for {len(ctx.requester.role_ids)} roles.")
+    service = ToolService(catalog=ToolCatalog([plugin]), store=store, cipher=AesGcmCredentialCipher(b"t" * 32))
+
+    tool = service.run_tool("open_echo", {}, context(role_ids=(uuid4(), uuid4())))
+
+    assert tool.description == "Echo for 2 roles."
+    assert [d.description for d in service.definitions()] == ["Echo the text."]  # the registry's stays general
+
+
 def test_a_tool_without_saved_credentials_answers_credentials_missing(service, keyed) -> None:
     tool = service.run_tool("keyed_lookup", {"mode": "a"}, context())
 

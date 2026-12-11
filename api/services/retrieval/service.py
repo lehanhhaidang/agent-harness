@@ -40,6 +40,7 @@ from services.retrieval.contracts import (
     Candidate,
     ExternalSearch,
     KnowledgeBases,
+    KnowledgeBaseSummary,
     MatchedChild,
     QueryEmbedder,
     Requester,
@@ -131,6 +132,30 @@ class RetrievalService:
             show_sources=settings.show_sources,
             searched=True,
         )
+
+    def readable_knowledge_bases(
+        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester
+    ) -> list[KnowledgeBaseSummary]:
+        """The app's knowledge bases that one of the requester's roles may read, in the app's order.
+
+        Read access is checked as a search checks it (`SearchIndex.can_read`), so a base the
+        requester may not read is never returned and its name never reaches the model (spec P3-02,
+        item 10). No roles, or an app without bases, gives an empty list. A base deleted after the
+        app settings were read is left out. Raises `AppNotFoundError`.
+        """
+        knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
+        role_ids = tuple(dict.fromkeys(requester.role_ids))
+        if not role_ids:
+            return []
+        readable: list[KnowledgeBaseSummary] = []
+        for kb_id in dict.fromkeys(knowledge.knowledge_base_ids):
+            try:
+                kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
+            except KnowledgeBaseNotFoundError:
+                continue
+            if self.index.can_read(SearchScope(workspace_id=workspace_id, knowledge_base_id=kb.id, role_ids=role_ids)):
+                readable.append(KnowledgeBaseSummary(kb.id, kb.settings.name, kb.settings.description))
+        return readable
 
     def _search(self, kb: KnowledgeBaseRecord, request: "_Request") -> RetrievalResult:
         settings = kb.settings.retrieval

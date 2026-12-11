@@ -36,6 +36,8 @@ Click **Try it** next to a tool, fill in the values, and click **Run**. The call
 
 `search_knowledge` and apps as tools only work in a chat, because they need a real person's role. Try them on **Your chats**.
 
+When an app has `search_knowledge`, the model is told the name and **Description** of each of the app's knowledge bases that the user may read, up to 20. A short description, such as "terms and duration per model", helps it choose when to search. A base the user may not read is never named.
+
 ## Attaching a tool to an app
 
 1. In the app, open **Tools** and click **Add tool**.

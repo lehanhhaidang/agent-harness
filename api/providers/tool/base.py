@@ -20,7 +20,7 @@ from enums.tools import ToolErrorCode
 from libs.outbound_http import OutboundRefusedError, blocked_by_policy
 from services.chat.contracts import ToolOutcome
 from services.providers.contracts import ConnectionCheck, CredentialValues
-from services.tools.contracts import ToolInvocation, ToolPluginManifest
+from services.tools.contracts import ToolContext, ToolInvocation, ToolPluginManifest
 
 type Handler = Callable[[ToolInvocation], ToolOutcome]
 
@@ -70,6 +70,10 @@ class NativeToolPlugin:
 
     def check_connection(self, credentials: CredentialValues) -> ConnectionCheck:  # noqa: ARG002 - no credentials to check
         return ConnectionCheck(ok=True)
+
+    def model_description(self, tool: str, context: ToolContext) -> str:  # noqa: ARG002 - the manifest's text fits every run
+        """The manifest's text; a plugin whose description depends on the run overrides this."""
+        return next(spec.model_description for spec in self._manifest.tools if spec.name == tool)
 
 
 # ---------- outbound HTTP ----------

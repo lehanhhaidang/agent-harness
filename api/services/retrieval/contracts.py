@@ -133,6 +133,16 @@ class AppRetrievalResult:
     """False when the app has no knowledge bases, so nothing was searched."""
 
 
+@dataclass(frozen=True, slots=True)
+class KnowledgeBaseSummary:
+    """A knowledge base as the model may be told about it: its name and the admin's description."""
+
+    id: KnowledgeBaseId
+    name: str
+    description: str
+    """Empty when the admin wrote none."""
+
+
 # ---------- ports ----------
 
 
