@@ -15,11 +15,10 @@ import type {
 } from "@/shared/api";
 import { Button, cx, Field, FieldControl, FormError, formText, SelectField } from "@/shared/ui";
 
-import { ConditionEditor } from "./condition-editor";
 import { type ModeDraft, toDraft, toMode } from "./conditions";
+import { AdvancedPolicy, hasAdvancedValues, MINUTE } from "./policy-advanced";
 
 const MODES = ["allow", "approval", "blocked"] as const;
-const MINUTE = 60;
 
 /** What the form needs to know about a tool, attached or about to be. */
 export type PolicyTool = Pick<
@@ -51,6 +50,7 @@ export function PolicyForm(props: PolicyFormProps) {
   );
   const [approver, setApprover] = useState<ToolApprover>(tool.approver ?? "admin");
   const [incomplete, setIncomplete] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(() => hasAdvancedValues(tool));
   const draftOf = (role: RoleResponse) => drafts[role.id] ?? toDraft(undefined);
   const asks = roles.some((role) => draftOf(role).mode === "approval");
   const visitorsAsk = roles.some(
@@ -66,6 +66,8 @@ export function PolicyForm(props: PolicyFormProps) {
     for (const role of roles) {
       const mode = toMode(draftOf(role), fields);
       if (!mode) {
+        // Only an approval condition can be incomplete, and conditions live under Advanced.
+        setAdvancedOpen(true);
         setIncomplete(true);
         return;
       }
@@ -103,34 +105,33 @@ export function PolicyForm(props: PolicyFormProps) {
           <p className="text-xs text-warning">{t("appTools.untrustedHints")}</p>
         ) : null}
         {roles.map((role) => (
-          <div key={role.id} className="flex flex-col gap-2">
-            <ModeChoice
-              role={role}
-              mode={draftOf(role).mode}
-              onChange={(mode) => setDrafts({ ...drafts, [role.id]: { ...draftOf(role), mode } })}
-            />
-            {draftOf(role).mode === "approval" ? (
-              <ConditionEditor
-                draft={draftOf(role)}
-                fields={fields}
-                onChange={(change) =>
-                  setDrafts({ ...drafts, [role.id]: { ...draftOf(role), ...change } })
-                }
-              />
-            ) : null}
-          </div>
+          <ModeChoice
+            key={role.id}
+            role={role}
+            mode={draftOf(role).mode}
+            onChange={(mode) => setDrafts({ ...drafts, [role.id]: { ...draftOf(role), mode } })}
+          />
         ))}
       </fieldset>
       {asks ? (
-        <ApprovalFields
-          tool={tool}
-          limits={limits}
-          approver={approver}
-          onApprover={setApprover}
-          visitorsAsk={visitorsAsk}
-        />
+        <ApproverField approver={approver} onApprover={setApprover} visitorsAsk={visitorsAsk} />
       ) : null}
-      <LimitFields tool={tool} limits={limits} />
+      <AdvancedPolicy
+        tool={tool}
+        limits={limits}
+        approver={approver}
+        fields={fields}
+        askingRoles={roles.filter((role) => draftOf(role).mode === "approval")}
+        draftOf={draftOf}
+        onDraft={(roleId, change) =>
+          setDrafts((current) => ({
+            ...current,
+            [roleId]: { ...(current[roleId] ?? toDraft(undefined)), ...change },
+          }))
+        }
+        open={advancedOpen}
+        onOpenChange={setAdvancedOpen}
+      />
       <FormError>{incomplete ? t("appTools.incomplete") : null}</FormError>
       <FormError>{error}</FormError>
       <div className="flex justify-end gap-2">
@@ -201,98 +202,27 @@ function ModeChoice({
   );
 }
 
-function ApprovalFields({
-  tool,
-  limits,
+/** Who answers an approval request; shown once any role asks for approval. */
+function ApproverField({
   approver,
   onApprover,
   visitorsAsk,
 }: {
-  tool: PolicyTool;
-  limits: PolicyLimitsResponse;
   approver: ToolApprover;
   onApprover: (approver: ToolApprover) => void;
   visitorsAsk: boolean;
 }) {
   const { t } = useTranslation();
-  const suggested =
-    approver === "admin"
-      ? limits.admin_approval_timeout_seconds
-      : limits.end_user_approval_timeout_seconds;
-  const saved = tool.approval_timeout_seconds;
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <SelectField
-        label={t("appTools.approver")}
-        description={visitorsAsk ? t("appTools.visitorsCannotConfirm") : undefined}
-        value={approver}
-        onValueChange={(value) => onApprover(value as ToolApprover)}
-        options={[
-          { value: "admin", label: t("appTools.approvers.admin") },
-          {
-            value: "end_user",
-            label: t("appTools.approvers.end_user"),
-            disabled: visitorsAsk,
-          },
-        ]}
-      />
-      <Field
-        label={t("appTools.approvalMinutes")}
-        description={t("appTools.suggestedUpTo", {
-          suggested: suggested / MINUTE,
-          max: limits.max_approval_timeout_seconds / MINUTE,
-        })}
-      >
-        <FieldControl
-          name="approval_minutes"
-          type="number"
-          min={1}
-          max={limits.max_approval_timeout_seconds / MINUTE}
-          defaultValue={saved ? saved / MINUTE : ""}
-          placeholder={String(suggested / MINUTE)}
-        />
-      </Field>
-      <SelectField
-        name="on_approval_timeout"
-        label={t("appTools.onTimeout")}
-        defaultValue={tool.on_approval_timeout ?? "reject"}
-        options={(["reject", "approve"] as const).map((value) => ({
-          value,
-          label: t(`appTools.timeoutOutcomes.${value}`),
-        }))}
-      />
-    </div>
-  );
-}
-
-function LimitFields({ tool, limits }: { tool: PolicyTool; limits: PolicyLimitsResponse }) {
-  const { t } = useTranslation();
-  const longest =
-    tool.source === "app" ? limits.app_tool_timeout_seconds : limits.tool_timeout_seconds;
-  const calls = limits.calls_per_minute;
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t("tools.timeout")} description={t("appTools.ownUpTo", { max: longest })}>
-        <FieldControl
-          name="timeout_seconds"
-          type="number"
-          min={1}
-          max={longest}
-          defaultValue={tool.timeout_seconds ?? ""}
-        />
-      </Field>
-      <Field
-        label={t("appTools.callsPerMinute")}
-        description={calls ? t("tools.upTo", { value: calls }) : t("appTools.noLimit")}
-      >
-        <FieldControl
-          name="calls_per_minute"
-          type="number"
-          min={1}
-          max={calls || undefined}
-          defaultValue={tool.calls_per_minute ?? ""}
-        />
-      </Field>
-    </div>
+    <SelectField
+      label={t("appTools.approver")}
+      description={visitorsAsk ? t("appTools.visitorsCannotConfirm") : undefined}
+      value={approver}
+      onValueChange={(value) => onApprover(value as ToolApprover)}
+      options={[
+        { value: "admin", label: t("appTools.approvers.admin") },
+        { value: "end_user", label: t("appTools.approvers.end_user"), disabled: visitorsAsk },
+      ]}
+    />
   );
 }
