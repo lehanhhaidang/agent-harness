@@ -876,6 +876,24 @@ export const zAppSettingsBody = z.object({
 });
 
 /**
+ * CreateAppBody
+ */
+export const zCreateAppBody = z.object({
+    allowed_origins: z.array(z.string()).max(50).optional(),
+    anonymous_enabled: z.boolean().optional().default(false),
+    anonymous_role: z.string().nullish(),
+    history_enabled: z.boolean().optional().default(true),
+    jwks_url: z.string().max(2048).nullish(),
+    jwt_audience: z.string().max(2048).nullish(),
+    jwt_issuer: z.string().max(2048).nullish(),
+    model: zModelChoiceBody.optional(),
+    name: z.string().min(1).max(255),
+    roles_claim: z.string().max(255).optional().default('roles'),
+    show_tool_activity: z.boolean().optional().default(true),
+    starter_prompt: z.string().nullish()
+});
+
+/**
  * NewDeploymentBody
  */
 export const zNewDeploymentBody = z.object({
@@ -2337,7 +2355,7 @@ export const zDecideApprovalResponse = zDecisionResponse;
  */
 export const zListAppsResponse = z.array(zAppResponse);
 
-export const zCreateAppBody = zAppSettingsBody;
+export const zCreateAppBody2 = zCreateAppBody;
 
 /**
  * Successful Response

@@ -2163,6 +2163,113 @@
         "title": "ConversationSummaryResponse",
         "type": "object"
       },
+      "CreateAppBody": {
+        "properties": {
+          "allowed_origins": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "anonymous_enabled": {
+            "default": false,
+            "title": "Anonymous Enabled",
+            "type": "boolean"
+          },
+          "anonymous_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Role"
+          },
+          "history_enabled": {
+            "default": true,
+            "title": "History Enabled",
+            "type": "boolean"
+          },
+          "jwks_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwks Url"
+          },
+          "jwt_audience": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Audience"
+          },
+          "jwt_issuer": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Issuer"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelChoiceBody"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "roles_claim": {
+            "default": "roles",
+            "maxLength": 255,
+            "title": "Roles Claim",
+            "type": "string"
+          },
+          "show_tool_activity": {
+            "default": true,
+            "description": "Show end users which tools an answer used.",
+            "title": "Show Tool Activity",
+            "type": "boolean"
+          },
+          "starter_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Non-blank: the app starts with the role `default` and this prompt published. The Admin UI sends one in the admin's language.",
+            "title": "Starter Prompt"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateAppBody",
+        "type": "object"
+      },
       "CreatedApiKeyResponse": {
         "properties": {
           "created_at": {
@@ -7879,7 +7986,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AppSettingsBody"
+                "$ref": "#/components/schemas/CreateAppBody"
               }
             }
           },

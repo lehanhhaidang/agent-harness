@@ -84,3 +84,20 @@ def test_deleting_a_role_removes_its_prompt_history(client: TestClient) -> None:
 
     assert client.delete(f"/console/api/apps/roles/{role['id']}", headers=csrf).status_code == 204
     assert client.get(base).json()["code"] == "role_not_found"
+
+
+def test_create_with_a_starter_prompt_is_ready_to_chat(client: TestClient) -> None:
+    csrf = signed_in(client)
+    body = {"name": "Helpdesk", "model": {"provider": "openai", "model": "m"}, "starter_prompt": "Be brief."}
+    app = client.post("/console/api/apps", json=body, headers=csrf).json()
+
+    [role] = client.get(f"/console/api/apps/{app['id']}/roles").json()
+    assert (role["name"], role["published_version"]) == ("default", 1)
+    prompt = client.get(f"/console/api/apps/roles/{role['id']}/prompt").json()
+    assert prompt["draft"] == "Be brief."
+    assert [v["version"] for v in prompt["history"]] == [1]
+    codes = {
+        check["code"]: check["status"]
+        for check in client.get(f"/console/api/apps/{app['id']}/readiness").json()["checks"]
+    }
+    assert codes.get("role_prompt_unpublished", "done") == "done"

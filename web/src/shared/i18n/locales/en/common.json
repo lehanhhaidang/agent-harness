@@ -205,7 +205,7 @@
     "created": "Created",
     "create": "Create app",
     "createTitle": "Create an app",
-    "createDescription": "Pick a name; configure the rest on the app's page.",
+    "createDescription": "Pick a name and a model. The app starts with a ready prompt you can edit right away.",
     "back": "All apps",
     "saved": "App settings saved.",
     "general": "General",
@@ -253,7 +253,8 @@
     "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page.",
     "deploymentsOn": "Deployments on",
     "showToolActivity": "Show tool activity in chat",
-    "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown."
+    "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown.",
+    "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing."
   },
   "roles": {
     "title": "Roles",
@@ -277,7 +278,12 @@
     "noModel": "No model: set one here or on the app",
     "appModelValue": "App model: {{model}}",
     "providerMissing": "provider not connected",
-    "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}."
+    "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}.",
+    "singleTitle": "Prompt",
+    "singleDescription": "What the assistant is told before every chat. Publish to make a change live.",
+    "secondTitle": "Different answers for different users",
+    "secondDescription": "Add a second role when some users need another prompt or other tools.",
+    "addSecond": "Add a second role"
   },
   "prompt": {
     "title": "Prompt",
