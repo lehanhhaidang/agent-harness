@@ -1456,7 +1456,7 @@ export type DecisionResponse = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool' | 'playground';
 
 /**
  * DeploymentPatchBody
@@ -2714,6 +2714,25 @@ export type PendingFileResponse = {
      * Size Bytes
      */
     size_bytes: number;
+};
+
+/**
+ * PlaygroundSessionResponse
+ */
+export type PlaygroundSessionResponse = {
+    /**
+     * App Code
+     */
+    app_code: string;
+    caller: ConsoleSessionCallerResponse;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    /**
+     * Token
+     */
+    token: string;
 };
 
 /**
@@ -4877,6 +4896,36 @@ export type SetRoleModelResponses = {
 };
 
 export type SetRoleModelResponse = SetRoleModelResponses[keyof SetRoleModelResponses];
+
+export type StartPlaygroundSessionData = {
+    body?: never;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/playground/session';
+};
+
+export type StartPlaygroundSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartPlaygroundSessionError = StartPlaygroundSessionErrors[keyof StartPlaygroundSessionErrors];
+
+export type StartPlaygroundSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlaygroundSessionResponse;
+};
+
+export type StartPlaygroundSessionResponse = StartPlaygroundSessionResponses[keyof StartPlaygroundSessionResponses];
 
 export type GetPromptData = {
     body?: never;

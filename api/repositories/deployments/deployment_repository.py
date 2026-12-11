@@ -9,11 +9,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.accounts import WorkspaceRole
-from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMode
+from enums.deployments import HIDDEN_DEPLOYMENT_KINDS, DeploymentKind, RoleMatchMode, StandaloneAccessMode
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey, EndUser, Workspace
-from services.apps.contracts import AppNotFoundError
+from services.apps.contracts import AppNotFoundError, RoleNotFoundError
 from services.deployments.contracts import (
     RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
@@ -26,6 +26,7 @@ from services.deployments.contracts import (
     DeploymentRecord,
     InvalidDeploymentKindError,
     NewDeployment,
+    PlaygroundTarget,
     PrimaryDeploymentError,
     PrivateStandaloneTarget,
     RateLimitValues,
@@ -44,6 +45,7 @@ from services.deployments.contracts import (
 
 DEFAULT_CONSOLE_NAME = "Admin console"
 DEFAULT_STANDALONE_NAME = "Standalone chat"
+PLAYGROUND_NAME = "Playground"
 ACCOUNT_SUBJECT_PREFIX = "account:"
 
 
@@ -100,7 +102,7 @@ class SqlDeploymentStore:
                     .where(
                         Deployment.workspace_id == workspace_id,
                         Deployment.app_id == app_id,
-                        Deployment.kind != DeploymentKind.APP_TOOL,
+                        Deployment.kind.not_in(HIDDEN_DEPLOYMENT_KINDS),
                     )
                     .order_by(Deployment.created_at)
                 )
@@ -330,6 +332,38 @@ class SqlDeploymentStore:
                 code=code,
                 role=role_name,
                 role_id=RoleId(role_id),
+            )
+
+    def ensure_playground(self, workspace_id: WorkspaceId, role_id: RoleId, *, default_code: str) -> PlaygroundTarget:
+        with self._sessions.begin() as session:
+            role = session.scalar(select(AppRole).where(AppRole.workspace_id == workspace_id, AppRole.id == role_id))
+            if role is None:
+                raise RoleNotFoundError
+            session.execute(select(App.id).where(App.id == role.app_id).with_for_update())
+            deployment = session.scalar(
+                select(Deployment).where(
+                    Deployment.workspace_id == workspace_id,
+                    Deployment.app_id == role.app_id,
+                    Deployment.kind == DeploymentKind.PLAYGROUND,
+                )
+            )
+            if deployment is None:
+                deployment = Deployment(
+                    workspace_id=workspace_id,
+                    app_id=role.app_id,
+                    kind=DeploymentKind.PLAYGROUND,
+                    name=PLAYGROUND_NAME,
+                    code=default_code,
+                    history_enabled=False,
+                )
+                session.add(deployment)
+                session.flush()
+            return PlaygroundTarget(
+                id=DeploymentId(deployment.id),
+                app_id=AppId(role.app_id),
+                code=deployment.code,
+                role=role.name,
+                role_id=RoleId(role.id),
             )
 
     def has_enabled_console(self, workspace_id: WorkspaceId) -> bool:
@@ -790,7 +824,7 @@ class SqlDeploymentStore:
         statement = select(Deployment).where(
             Deployment.workspace_id == workspace_id,
             Deployment.id == deployment_id,
-            Deployment.kind != DeploymentKind.APP_TOOL,
+            Deployment.kind.not_in(HIDDEN_DEPLOYMENT_KINDS),
         )
         if for_update:
             statement = statement.with_for_update()

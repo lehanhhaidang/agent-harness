@@ -445,7 +445,8 @@ export const zDeploymentKind = z.enum([
     'console',
     'standalone',
     'api',
-    'app_tool'
+    'app_tool',
+    'playground'
 ]);
 
 /**
@@ -1041,6 +1042,16 @@ export const zPendingFileResponse = z.object({
     id: z.uuid(),
     name: z.string(),
     size_bytes: z.int()
+});
+
+/**
+ * PlaygroundSessionResponse
+ */
+export const zPlaygroundSessionResponse = z.object({
+    app_code: z.string(),
+    caller: zConsoleSessionCallerResponse,
+    expires_in: z.int(),
+    token: z.string()
 });
 
 /**
@@ -2381,6 +2392,15 @@ export const zSetRoleModelPath = z.object({
  * Successful Response
  */
 export const zSetRoleModelResponse = zRoleResponse;
+
+export const zStartPlaygroundSessionPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStartPlaygroundSessionResponse = zPlaygroundSessionResponse;
 
 export const zGetPromptPath = z.object({
     role_id: z.uuid()

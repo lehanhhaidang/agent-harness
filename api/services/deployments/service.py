@@ -39,6 +39,7 @@ from services.deployments.contracts import (
     LimitAboveCeilingError,
     MatchedRoleInfo,
     NewDeployment,
+    PlaygroundSession,
     RateLimitCeilings,
     RateLimitReport,
     RateLimitValues,
@@ -230,6 +231,40 @@ class DeploymentService:
             expires_in=self.widget_token_ttl,
             caller=session_caller,
         )
+
+    def issue_playground_session(self, caller: AdminCaller, role_id: RoleId) -> PlaygroundSession:
+        """A chat session on the role's app's hidden `playground` deployment, as that role (spec UI-02).
+
+        Runs there answer with the role's draft prompt and keep no history. Raises `RoleNotFoundError`.
+        """
+        member = self.accounts.find_membership(caller.account_id, caller.workspace_id)
+        if member is None or member.account.status is not AccountStatus.ACTIVE:
+            raise InvalidSessionError
+        target = self.store.ensure_playground(
+            caller.workspace_id, role_id, default_code=self.new_token(CONSOLE_CODE_BYTES)
+        )
+        end_user_id = self.store.upsert_account_end_user(
+            caller.workspace_id, target.app_id, target.id, member.account.id
+        )
+        session_caller = EndUserCaller(
+            workspace_id=caller.workspace_id,
+            app_id=target.app_id,
+            deployment_id=target.id,
+            end_user_id=end_user_id,
+            roles=(target.role,),
+            role_ids=(target.role_id,),
+            attributes={
+                "id": str(member.account.id),
+                "name": member.account.name,
+                "email": member.account.email,
+            },
+        )
+        session = WidgetSession(
+            token=self.widget_tokens.issue(session_caller),
+            expires_in=self.widget_token_ttl,
+            caller=session_caller,
+        )
+        return PlaygroundSession(code=target.code, session=session)
 
     def issue_console_session(self, caller: AdminCaller) -> WidgetSession:
         member = self.accounts.find_membership(caller.account_id, caller.workspace_id)

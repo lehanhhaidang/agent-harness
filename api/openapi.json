@@ -2463,7 +2463,8 @@
           "console",
           "standalone",
           "api",
-          "app_tool"
+          "app_tool",
+          "playground"
         ],
         "title": "DeploymentKind",
         "type": "string"
@@ -4633,6 +4634,33 @@
           "created_at"
         ],
         "title": "PendingFileResponse",
+        "type": "object"
+      },
+      "PlaygroundSessionResponse": {
+        "properties": {
+          "app_code": {
+            "title": "App Code",
+            "type": "string"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/ConsoleSessionCallerResponse"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in",
+          "caller",
+          "app_code"
+        ],
+        "title": "PlaygroundSessionResponse",
         "type": "object"
       },
       "PolicyLimitsResponse": {
@@ -8106,6 +8134,50 @@
         "summary": "Set Role Model",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/apps/roles/{role_id}/playground/session": {
+      "post": {
+        "description": "Issue a chat session that answers with the role's draft prompt and keeps no history (spec UI-02).",
+        "operationId": "start_playground_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaygroundSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Playground Session",
+        "tags": [
+          "deployments"
         ]
       }
     },

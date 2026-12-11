@@ -340,7 +340,7 @@ class ChatRunService:
         return nullcontext(RunToolset()) if self.toolsets is None else self.toolsets.open(run, _requester(run))
 
     def _answer(self, run: RunRecord, started: float) -> None:
-        config = self.configs.resolve(run.owner.workspace_id, run.owner.app_id, run.role)
+        config = self.configs.resolve(run.owner, run.role)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
         sources, show_sources = self._retrieve(run)
         block = knowledge_block([Passage(s.document_name, s.page, s.content) for s in sources])
@@ -369,7 +369,7 @@ class ChatRunService:
         self._converse(run, request, paused.prompt_version, paused.show_sources, started)
 
     def _converse(
-        self, run: RunRecord, request: ModelRequest, prompt_version: int, show_sources: bool, started: float
+        self, run: RunRecord, request: ModelRequest, prompt_version: int | None, show_sources: bool, started: float
     ) -> None:
         """Run the agent loop until it answers, stops, or waits. What `run` already holds (text, sources, and tool
         calls from before a pause) is kept, and the rest is added to it."""
@@ -403,7 +403,7 @@ class ChatRunService:
                     request,
                     tools=toolset.tools,
                     max_tool_calls=toolset.max_tool_calls,
-                    can_pause=self.pauses is not None and run.parent_run_id is None,
+                    can_pause=self.pauses is not None and run.parent_run_id is None and prompt_version is not None,
                     resume=_still_allowed(request.resume, toolset),
                 )
                 result = self.model.run(offered, on_event)

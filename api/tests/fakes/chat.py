@@ -210,7 +210,7 @@ class FixedConfig:
     def __init__(self, config: ChatConfig | None) -> None:
         self.config = config
 
-    def resolve(self, workspace_id: object, app_id: object, role: str) -> ChatConfig:
+    def resolve(self, owner: object, role: str) -> ChatConfig:
         if self.config is None:
             raise ChatNotConfiguredError
         return self.config

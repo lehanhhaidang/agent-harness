@@ -18,6 +18,7 @@ from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from services.accounts.contracts import NewAccount
+from services.apps.contracts import RoleNotFoundError
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
@@ -31,6 +32,7 @@ from services.deployments.contracts import (
     InvalidRoleMappingError,
     LimitAboveCeilingError,
     NewDeployment,
+    PlaygroundTarget,
     PrivateStandaloneTarget,
     RateLimitCeilings,
     RateLimitValues,
@@ -169,6 +171,19 @@ class FakeDeploymentStore:
 
     def has_enabled_console(self, workspace_id: WorkspaceId) -> bool:
         return self.deployment.kind is DeploymentKind.CONSOLE and self.deployment.enabled
+
+    def ensure_playground(self, workspace_id: WorkspaceId, role_id: RoleId, *, default_code: str) -> PlaygroundTarget:
+        role = next((r for r in self.roles if r.id == role_id), None)
+        if role is None:
+            raise RoleNotFoundError
+        self.playground_code = getattr(self, "playground_code", default_code)
+        return PlaygroundTarget(
+            id=DeploymentId(uuid4()),
+            app_id=self.deployment.app_id,
+            code=self.playground_code,
+            role=role.name,
+            role_id=role.id,
+        )
 
     def upsert_account_end_user(
         self,
@@ -421,6 +436,24 @@ def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace
     assert service.issue_standalone_session(owner_caller, "priv-page").caller.role == "vip"
     with pytest.raises(StandaloneRoleNotMappedError):
         service.issue_standalone_session(admin_caller, "priv-page")
+
+
+def test_playground_session_chats_as_the_chosen_role_on_one_hidden_deployment() -> None:
+    service, _, _, vip_role, _ = _build_fixture()
+    accounts = service.accounts
+    assert isinstance(accounts, InMemoryAccounts)
+    assert accounts.setup_workspace is not None
+    owner = accounts.list_members(accounts.setup_workspace)[0].account
+    caller = AdminCaller(account_id=owner.id, workspace_id=accounts.setup_workspace, role=WorkspaceRole.OWNER)
+
+    first = service.issue_playground_session(caller, vip_role.id)
+    second = service.issue_playground_session(caller, vip_role.id)
+
+    assert first.session.caller.role == "vip"
+    assert first.session.caller.role_ids == (vip_role.id,)
+    assert first.code == second.code
+    with pytest.raises(RoleNotFoundError):
+        service.issue_playground_session(caller, RoleId(uuid4()))
 
 
 def _admin() -> AdminCaller:

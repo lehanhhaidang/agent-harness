@@ -818,7 +818,8 @@
       "standalone": "Trang chat riêng",
       "api": "API",
       "console": "Trợ lý console",
-      "app_tool": "Được gọi như công cụ"
+      "app_tool": "Được gọi như công cụ",
+      "playground": "Playground"
     },
     "kindHints": {
       "widget": "nhúng chat vào website",

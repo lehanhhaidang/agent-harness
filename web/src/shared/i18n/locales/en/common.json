@@ -818,7 +818,8 @@
       "standalone": "Standalone page",
       "api": "API",
       "console": "Admin console",
-      "app_tool": "Called as a tool"
+      "app_tool": "Called as a tool",
+      "playground": "Playground"
     },
     "kindHints": {
       "widget": "embed the chat on a website",
