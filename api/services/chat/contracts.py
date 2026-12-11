@@ -120,10 +120,11 @@ class ConversationHistory:
 
 @dataclass(frozen=True, slots=True)
 class ChatConfig:
-    """What a run of this role uses: the published prompt and the effective model."""
+    """What a run of this role uses: the published prompt (the draft in the playground) and the effective model."""
 
     prompt_template: str
-    prompt_version: int
+    prompt_version: int | None
+    """None for a draft: a playground run (spec UI-02), which never waits for approval."""
     provider: str
     model: str
 
@@ -586,10 +587,11 @@ class RunToolsets(Protocol):
 
 
 class ChatConfigSource(Protocol):
-    def resolve(self, workspace_id: WorkspaceId, app_id: AppId, role: str) -> ChatConfig:
-        """The role's published prompt and its model (role override, else app default).
+    def resolve(self, owner: Owner, role: str) -> ChatConfig:
+        """The role's published prompt and its model (role override, else app default). On the app's
+        `playground` deployment, the role's draft prompt instead (spec UI-02).
 
-        Raises `ChatNotConfiguredError` when either is missing.
+        Raises `ChatNotConfiguredError` when either is missing or the draft is blank.
         """
         ...
 

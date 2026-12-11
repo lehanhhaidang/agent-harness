@@ -19,7 +19,10 @@ from services.chat.contracts import (
     InvalidQuestionError,
     MessageSource,
     NestedRun,
+    NewPause,
     Owner,
+    PausedRun,
+    RunId,
     RunnerEvent,
     RunNotFoundError,
     RunRecord,
@@ -32,7 +35,7 @@ from services.chat.contracts import (
     ToolNotice,
     ToolOutcome,
 )
-from services.chat.events import EXCERPT_CHARS, Retrieval, RunError
+from services.chat.events import EXCERPT_CHARS, InputRequest, Retrieval, RunError
 from services.chat.service import ChatRunService, ChatService
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
 from services.retrieval.contracts import AppRetrievalResult, Requester, RetrievedChunk
@@ -546,3 +549,32 @@ def test_a_run_gets_the_toolset_of_its_roles_and_stores_what_was_left_out(limit_
     [request] = harness.runner.requests
     assert (request.tools, request.max_tool_calls) == ((offered,), 4)
     assert harness.store.outcomes[started.run_id].tool_notices == (notice,)
+
+
+class _NeverPaused:
+    """`RunPauses` for runs that are never expected to wait."""
+
+    def pause(self, pause: NewPause) -> tuple[InputRequest, ...]:
+        raise AssertionError("a run paused")
+
+    def claim(self, run_id: RunId) -> PausedRun | None:
+        return None
+
+    def cancel(self, run_id: RunId) -> bool:
+        return False
+
+    def cancel_conversation(self, conversation_id: ConversationId) -> None:
+        return None
+
+
+@pytest.mark.parametrize(("version", "can_pause"), [(3, True), (None, False)])
+def test_a_draft_prompt_run_never_waits_for_approval(version: int | None, can_pause: bool) -> None:
+    """Spec UI-02, item 3: a playground run has no prompt version, so calls that need approval are refused."""
+    harness, caller = Harness(config=replace(CONFIG, prompt_version=version)), user()
+    harness.worker = replace(harness.worker, pauses=_NeverPaused())
+
+    started = harness.chat.start(caller, None, "Hi")
+    harness.worker.execute(started.run_id)
+
+    assert harness.runner.requests[-1].can_pause is can_pause
+    assert harness.store.outcomes[started.run_id].prompt_version == version

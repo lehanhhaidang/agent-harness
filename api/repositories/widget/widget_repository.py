@@ -61,14 +61,14 @@ class SqlPublicAppDirectory:
     def find_embed_by_code(self, app_code: str) -> EmbedSettings | None:
         statement = select(Deployment).where(
             Deployment.code == app_code,
-            Deployment.kind.in_((DeploymentKind.WIDGET, DeploymentKind.CONSOLE)),
+            Deployment.kind.in_((DeploymentKind.WIDGET, DeploymentKind.CONSOLE, DeploymentKind.PLAYGROUND)),
             Deployment.enabled.is_(True),
         )
         with self._sessions() as session:
             deployment = session.scalar(statement)
             if deployment is None:
                 return None
-            if deployment.kind is DeploymentKind.CONSOLE:
+            if deployment.kind in {DeploymentKind.CONSOLE, DeploymentKind.PLAYGROUND}:
                 return EmbedSettings(
                     allowed_origins=(),
                     anonymous_enabled=False,

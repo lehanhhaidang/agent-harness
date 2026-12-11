@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.deployments import DeploymentKind
+from enums.deployments import HIDDEN_DEPLOYMENT_KINDS, DeploymentKind
 from enums.knowledge import DocumentStatus
 from libs.caller import AppId, WorkspaceId
 from models import (
@@ -112,7 +112,7 @@ def _deployments(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> 
             .where(
                 Deployment.workspace_id == workspace_id,
                 Deployment.app_id == app_id,
-                Deployment.kind != DeploymentKind.APP_TOOL,
+                Deployment.kind.not_in(HIDDEN_DEPLOYMENT_KINDS),
             )
             .order_by(Deployment.created_at)
         )
