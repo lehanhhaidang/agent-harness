@@ -320,6 +320,16 @@ class KnowledgeStore(Protocol):
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
     ) -> KnowledgeBaseRecord: ...
 
+    def grant_knowledge_base_roles(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
+    ) -> KnowledgeBaseRecord:
+        """Adds read access for `role_ids` and keeps every role already granted, of any app.
+
+        Roles already granted are skipped. Raises `KnowledgeBaseNotFoundError` or `UnknownRolesError`
+        (a role outside the workspace); nothing changes on failure.
+        """
+        ...
+
     def add_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, document: NewDocument) -> DocumentRecord:
         """Records the file and a `QUEUED` document at the end of the knowledge base."""
         ...

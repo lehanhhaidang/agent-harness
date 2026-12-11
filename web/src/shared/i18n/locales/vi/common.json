@@ -675,7 +675,9 @@
       "saved": "Đã lưu cài đặt kiến thức.",
       "readableBy": "Đọc được bởi: {{roles}}",
       "noReader": "Không role nào của app này đọc được.",
-      "grantAccess": "Cấp quyền →"
+      "grantRoles": "Role của app này được đọc",
+      "grantRead": "Cấp quyền đọc",
+      "manageAccess": "Quản lý mọi quyền"
     },
     "test": {
       "title": "Thử truy xuất",

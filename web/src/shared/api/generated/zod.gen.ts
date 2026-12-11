@@ -3084,6 +3084,17 @@ export const zSetKnowledgeBaseRolesPath = z.object({
  */
 export const zSetKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
 
+export const zGrantKnowledgeBaseRolesBody = zRolesBody;
+
+export const zGrantKnowledgeBaseRolesPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGrantKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
+
 export const zUploadKnowledgeFileBody = zBodyUploadKnowledgeFile;
 
 /**

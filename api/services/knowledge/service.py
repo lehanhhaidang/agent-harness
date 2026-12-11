@@ -87,6 +87,13 @@ class KnowledgeService:
     def set_roles(self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]) -> KnowledgeBaseRecord:
         return self.store.set_knowledge_base_roles(caller.workspace_id, kb_id, _unique(role_ids))
 
+    def grant_roles(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
+    ) -> KnowledgeBaseRecord:
+        """Let more roles read the knowledge base without removing any it has, so an app page can
+        grant its own roles without touching other apps' grants (spec UI-01, knowledge)."""
+        return self.store.grant_knowledge_base_roles(caller.workspace_id, kb_id, _unique(role_ids))
+
     def reader_statuses(self, caller: AdminCaller) -> list[ReaderStatus]:
         """Which readers this install offers and whether they answer, for choosing a knowledge base's reader."""
         del caller

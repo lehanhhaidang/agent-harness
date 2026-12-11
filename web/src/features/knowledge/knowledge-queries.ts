@@ -26,6 +26,7 @@ import {
   type DocumentResponse,
   getKnowledgeBaseOptions,
   getKnowledgeBaseQueryKey,
+  grantKnowledgeBaseRolesMutation,
   type KnowledgeBaseResponse,
   listDocumentsOptions,
   listEmbeddingProvidersOptions,
@@ -106,6 +107,12 @@ export function useUpdateKnowledgeBase() {
 export function useSetKnowledgeBaseRoles() {
   const store = useStoreKnowledgeBase();
   return useMutation({ ...setKnowledgeBaseRolesMutation(), onSuccess: store });
+}
+
+/** Adds readers without removing any, so an app page never drops another app's grants. */
+export function useGrantKnowledgeBaseRoles() {
+  const store = useStoreKnowledgeBase();
+  return useMutation({ ...grantKnowledgeBaseRolesMutation(), onSuccess: store });
 }
 
 export function useDeleteKnowledgeBase() {
