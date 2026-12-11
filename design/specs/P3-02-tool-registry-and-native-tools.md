@@ -116,6 +116,13 @@ Arguments the model fills are in `parameters`. Values the admin fills are in `se
     - `search_knowledge(query)` searches the app's knowledge bases through `RetrievalService.retrieve_for_app`. It uses the caller's roles, so it finds exactly what chat retrieval would find for that caller and nothing more.
     - The result lists each chunk as a `<source>` block, numbered like the knowledge block.
     - The chunks it returns are also added to the message's sources, deduplicated, so citations work as for automatic retrieval (owner, 2026-12-09).
+    - **The model is told what it can search** (owner, 2026-12-11; not built yet):
+      - When a run starts, the tool's description gets a list of the app's knowledge bases: each one's name and its existing description. For example: `Warranty: terms and duration per model`. A base without a description is listed by name.
+      - The list holds only bases that one of the caller's roles may read, checked the same way as a search (`SearchIndex.can_read`). A base the caller may not read is not named, so the model cannot mention that it exists.
+      - The order is the app's own. At most 20 bases are listed, and each description is cut at 200 characters; the text then says how many more there are. The tool still searches every base.
+      - With no readable base, the description stays the general one, and the tool behaves as before.
+      - The argument stays `query` only, and there is still one tool for all bases. The Admin UI, the attachment, and the automatic retrieval before each answer do not change.
+      - *Sources:* the reference platform offers one tool per knowledge base and uses the base's description, or its name, as the tool's description (read in its source, 2026-12-11). Keeping one tool with a list is our own choice: an app may have many bases, and models choose worse among many tools (P3-06 warns above 20). It is not measured yet.
 
 11. **Math** (plugin `math`, no credentials)
     - `calculate(expression)` evaluates arithmetic with `+ - * / // % **`, parentheses, and the functions `sqrt, abs, round, min, max, floor, ceil, log, exp, sin, cos, tan` and `pi`, `e`.
