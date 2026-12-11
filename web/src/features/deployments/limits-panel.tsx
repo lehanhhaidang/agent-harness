@@ -28,7 +28,7 @@ function fieldsFor(deployment: DeploymentResponse): readonly LimitField[] {
 }
 
 /** The deployment's rate limits with their effective values and operator ceilings (spec P2-05, P2-06, P2-08). */
-export function LimitsTab({ deployment }: { deployment: DeploymentResponse }) {
+export function LimitsPanel({ deployment }: { deployment: DeploymentResponse }) {
   const limits = useRateLimits(deployment.id);
   if (!limits.data) return <PanelSkeleton lines={4} />;
   return (
@@ -63,7 +63,7 @@ function LimitsForm({
   );
   const visible = fieldsFor(deployment);
   return (
-    <Panel title={t("deployments.tabs.limits")} description={t("deployments.limitsHint")}>
+    <Panel title={t("deployments.sections.limits")} description={t("deployments.limitsHint")}>
       <div className="grid gap-4 sm:grid-cols-2">
         {visible.map((field) => (
           <label key={field} className="flex flex-col gap-1.5 text-sm font-medium">

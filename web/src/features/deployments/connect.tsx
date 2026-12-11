@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, type VerifyTokenResponse, useApiErrorText } from "@/shared/api";
-import { Button, FormError, Panel, TextareaField } from "@/shared/ui";
+import { Button, FormError, Panel, Tabs, TextareaField } from "@/shared/ui";
 
 import { buildAiPrompt } from "./ai-prompt";
 import { CodeBlock } from "./code-block";
@@ -17,66 +17,105 @@ function useOrigin(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
 }
 
-/** Snippets, the Token Inspector, and Copy prompt for AI (spec P2-08 examples 10 and 11, Connect). */
-export function ConnectTab({ appId, deployment }: Props) {
+/** The standalone page's address (spec P2-08 example 8). */
+export function StandaloneLink({ deployment }: { deployment: DeploymentResponse }) {
+  const { t } = useTranslation();
+  const url = `${useOrigin()}/s/${deployment.code}`;
+  return (
+    <Panel title={t("deployments.sections.connect")}>
+      <CodeBlock title={t("deployments.pageUrl")} code={url} />
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="text-sm font-medium text-primary hover:underline"
+      >
+        {t("deployments.open")}
+      </a>
+    </Panel>
+  );
+}
+
+/** What to paste to start: the widget's HTML, or the API calls in each language (spec P2-08 example 10). */
+export function QuickStart({ deployment }: { deployment: DeploymentResponse }) {
   const { t } = useTranslation();
   const origin = useOrigin();
-  if (deployment.kind === "standalone") {
-    const url = `${origin}/s/${deployment.code}`;
-    return (
-      <Panel title={t("deployments.tabs.connect")}>
-        <CodeBlock title={t("deployments.pageUrl")} code={url} />
-        <a
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          {t("deployments.open")}
-        </a>
-      </Panel>
-    );
-  }
-  const kid = deployment.signing_keys[0]?.kid ?? "<kid>";
+  return (
+    <Panel title={t("deployments.snippets")} description={t("deployments.snippetsHint")}>
+      {deployment.kind === "widget" ? (
+        <CodeBlock
+          title={t("deployments.snippetHtml")}
+          code={widgetHtml({
+            origin,
+            code: deployment.code,
+            siteKey: deployment.site_key,
+            anonymous: deployment.anonymous_enabled,
+            hostSignIn: deployment.signing_keys.length > 0 || Boolean(deployment.jwks_url),
+          })}
+        />
+      ) : (
+        <SnippetTabs
+          label={t("deployments.snippets")}
+          snippets={[
+            { value: "curl", label: "curl", code: apiCurl(origin, false) },
+            {
+              value: "curl-stream",
+              label: t("deployments.snippetCurlStreaming"),
+              code: apiCurl(origin, true),
+            },
+            { value: "node", label: "Node.js", code: apiNode(origin) },
+            { value: "python", label: "Python", code: apiPython(origin) },
+          ]}
+        />
+      )}
+    </Panel>
+  );
+}
+
+/** How the host backend signs a user token; needed only with host sign-in. */
+export function TokenSnippets({ deployment }: { deployment: DeploymentResponse }) {
+  const { t } = useTranslation();
   const token = {
-    kid,
+    kid: deployment.signing_keys[0]?.kid ?? "<kid>",
     rolesClaim: deployment.roles_claim,
     issuer: deployment.jwt_issuer,
     audience: deployment.jwt_audience,
   };
   return (
-    <>
-      <Panel title={t("deployments.snippets")} description={t("deployments.snippetsHint")}>
-        {deployment.kind === "widget" ? (
-          <CodeBlock
-            title={t("deployments.snippetHtml")}
-            code={widgetHtml({
-              origin,
-              code: deployment.code,
-              siteKey: deployment.site_key,
-              anonymous: deployment.anonymous_enabled,
-              hostSignIn: deployment.signing_keys.length > 0 || Boolean(deployment.jwks_url),
-            })}
-          />
-        ) : (
-          <>
-            <CodeBlock title={t("deployments.snippetCurl")} code={apiCurl(origin, false)} />
-            <CodeBlock title={t("deployments.snippetCurlStreaming")} code={apiCurl(origin, true)} />
-            <CodeBlock title={t("deployments.snippetApiNode")} code={apiNode(origin)} />
-            <CodeBlock title={t("deployments.snippetApiPython")} code={apiPython(origin)} />
-          </>
-        )}
-        <CodeBlock title={t("deployments.snippetTokenNode")} code={tokenNode(token)} />
-        <CodeBlock title={t("deployments.snippetTokenPython")} code={tokenPython(token)} />
-      </Panel>
-      <CopyPromptPanel appId={appId} deployment={deployment} origin={origin} />
-      <TokenInspector deployment={deployment} />
-    </>
+    <Panel title={t("deployments.tokenSnippets")} description={t("deployments.tokenSnippetsHint")}>
+      <SnippetTabs
+        label={t("deployments.tokenSnippets")}
+        snippets={[
+          { value: "node", label: "Node.js", code: tokenNode(token) },
+          { value: "python", label: "Python", code: tokenPython(token) },
+        ]}
+      />
+    </Panel>
   );
 }
 
-function CopyPromptPanel({ appId, deployment, origin }: Props & { origin: string }) {
+type Snippet = { value: string; label: string; code: string };
+
+function SnippetTabs({ label, snippets }: { label: string; snippets: readonly Snippet[] }) {
+  const [tab, setTab] = useState(snippets[0]?.value ?? "");
+  return (
+    <Tabs
+      label={label}
+      value={tab}
+      onValueChange={setTab}
+      items={snippets.map((snippet) => ({
+        value: snippet.value,
+        label: snippet.label,
+        content: <CodeBlock title={snippet.label} code={snippet.code} />,
+      }))}
+    />
+  );
+}
+
+/** Copies a prompt that teaches a coding assistant how to connect this deployment (spec P2-08 example 11). */
+export function CopyPromptPanel({ appId, deployment }: Props) {
   const { t, i18n } = useTranslation();
+  const origin = useOrigin();
   const roles = useAppRoles(appId);
   const [copied, setCopied] = useState(false);
   const prompt = buildAiPrompt(i18n.language, {
@@ -108,7 +147,8 @@ function CopyPromptPanel({ appId, deployment, origin }: Props & { origin: string
   );
 }
 
-function TokenInspector({ deployment }: { deployment: DeploymentResponse }) {
+/** Checks a pasted token against this deployment's settings. */
+export function TokenInspector({ deployment }: { deployment: DeploymentResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const verify = useVerifyToken();

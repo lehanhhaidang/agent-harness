@@ -825,13 +825,14 @@
       "consoleOn": "Active as the Admin UI assistant",
       "consoleOff": "Not the active Admin UI assistant"
     },
-    "tabsLabel": "Deployment settings",
-    "tabs": {
-      "setup": "Setup",
-      "identity": "Identity & roles",
-      "keys": "Keys",
+    "sections": {
+      "general": "General",
       "limits": "Limits",
-      "connect": "Connect"
+      "connect": "Connect",
+      "history": "Chat history",
+      "advanced": "Advanced settings",
+      "advancedHint": "Host sign-in, signing keys, role mapping, limits, and tools for debugging. Most deployments do not need them.",
+      "needsAttention": "Needs attention"
     },
     "deleteTitle": "Delete deployment",
     "deleteHint": "Its conversations, keys, and role mappings are deleted with it.",
@@ -913,12 +914,7 @@
     "snippets": "Code",
     "snippetsHint": "Filled in with this deployment's values. Secrets come from environment variables.",
     "snippetHtml": "Website (HTML)",
-    "snippetTokenNode": "User token (Node.js)",
-    "snippetTokenPython": "User token (Python)",
-    "snippetCurl": "curl (blocking)",
     "snippetCurlStreaming": "curl (streaming)",
-    "snippetApiNode": "Node.js",
-    "snippetApiPython": "Python",
     "pageUrl": "Page address",
     "copy": "Copy",
     "copied": "Copied",
@@ -956,7 +952,9 @@
       "wrong_audience": "The audience does not match.",
       "missing_subject": "The token has no sub.",
       "no_allowed_role": "No role in the token matches an app role."
-    }
+    },
+    "tokenSnippets": "Sign a user token",
+    "tokenSnippetsHint": "Code for your backend to sign the token that host sign-in checks."
   },
   "toolArguments": {
     "none": "No details.",

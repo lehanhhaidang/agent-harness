@@ -20,22 +20,8 @@ import { RoleSelect } from "./role-select";
 
 type Props = { appId: string; deployment: DeploymentResponse };
 
-/** Who may chat, and with which app role (spec P2-08 example 8, Identity & roles). */
-export function IdentityTab({ appId, deployment }: Props) {
-  if (deployment.kind === "standalone")
-    return <StandaloneAccess appId={appId} deployment={deployment} />;
-  return (
-    <>
-      {deployment.kind === "widget" ? (
-        <AnonymousAccess appId={appId} deployment={deployment} />
-      ) : null}
-      {deployment.kind === "widget" ? <HostSignIn deployment={deployment} /> : null}
-      <RoleMappingEditor appId={appId} deployment={deployment} />
-    </>
-  );
-}
-
-function AnonymousAccess({ appId, deployment }: Props) {
+/** Anonymous visitors of a widget and the role they get (spec P2-08 example 8). */
+export function AnonymousAccess({ appId, deployment }: Props) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const update = useUpdateDeployment();
@@ -63,7 +49,8 @@ function AnonymousAccess({ appId, deployment }: Props) {
 
 const JWT_FIELDS = ["jwks_url", "jwt_issuer", "jwt_audience", "roles_claim"] as const;
 
-function HostSignIn({ deployment }: { deployment: DeploymentResponse }) {
+/** JWT verification settings for signed-in host users. */
+export function HostSignIn({ deployment }: { deployment: DeploymentResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const update = useUpdateDeployment();
@@ -94,7 +81,8 @@ function HostSignIn({ deployment }: { deployment: DeploymentResponse }) {
 
 type MappingRow = { external_role: string; role_id: string | null };
 
-function RoleMappingEditor({ appId, deployment }: Props) {
+/** Maps the host's role names to app roles. */
+export function RoleMappingEditor({ appId, deployment }: Props) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const save = useSetRoleMapping();
@@ -192,7 +180,8 @@ function RoleMappingEditor({ appId, deployment }: Props) {
   );
 }
 
-function StandaloneAccess({ appId, deployment }: Props) {
+/** Public or private access to a standalone page, with the roles it gives. */
+export function StandaloneAccess({ appId, deployment }: Props) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const update = useUpdateDeployment();

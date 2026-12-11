@@ -825,13 +825,14 @@
       "consoleOn": "Đang là trợ lý của Admin UI",
       "consoleOff": "Không phải trợ lý đang dùng của Admin UI"
     },
-    "tabsLabel": "Cài đặt deployment",
-    "tabs": {
-      "setup": "Thiết lập",
-      "identity": "Danh tính & role",
-      "keys": "Khoá",
+    "sections": {
+      "general": "Chung",
       "limits": "Giới hạn",
-      "connect": "Kết nối"
+      "connect": "Kết nối",
+      "history": "Lịch sử chat",
+      "advanced": "Cài đặt nâng cao",
+      "advancedHint": "Đăng nhập qua host, khoá ký, ánh xạ role, giới hạn và công cụ gỡ lỗi. Đa số deployment không cần tới.",
+      "needsAttention": "Cần xem lại"
     },
     "deleteTitle": "Xoá deployment",
     "deleteHint": "Hội thoại, khoá và bảng ánh xạ role của nó bị xoá theo.",
@@ -913,12 +914,7 @@
     "snippets": "Code",
     "snippetsHint": "Đã điền sẵn giá trị của deployment này. Secret lấy từ biến môi trường.",
     "snippetHtml": "Website (HTML)",
-    "snippetTokenNode": "Token người dùng (Node.js)",
-    "snippetTokenPython": "Token người dùng (Python)",
-    "snippetCurl": "curl (blocking)",
     "snippetCurlStreaming": "curl (streaming)",
-    "snippetApiNode": "Node.js",
-    "snippetApiPython": "Python",
     "pageUrl": "Địa chỉ trang",
     "copy": "Sao chép",
     "copied": "Đã chép",
@@ -956,7 +952,9 @@
       "wrong_audience": "Audience không khớp.",
       "missing_subject": "Token không có sub.",
       "no_allowed_role": "Không role nào trong token khớp role của app."
-    }
+    },
+    "tokenSnippets": "Ký token người dùng",
+    "tokenSnippetsHint": "Code để backend của bạn ký token mà phần đăng nhập qua host sẽ kiểm tra."
   },
   "toolArguments": {
     "none": "Không có chi tiết.",
