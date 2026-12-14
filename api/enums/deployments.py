@@ -10,6 +10,12 @@ class DeploymentKind(StrEnum):
     API = "api"
     APP_TOOL = "app_tool"
     """Hidden channel through which another app calls this one as a tool (spec P3-04); never listed or edited."""
+    PLAYGROUND = "playground"
+    """Hidden channel where admins chat with a role's draft prompt (spec UI-02); one per app, never listed or edited."""
+
+
+HIDDEN_DEPLOYMENT_KINDS = (DeploymentKind.APP_TOOL, DeploymentKind.PLAYGROUND)
+"""Deployments the platform makes for itself; admins never see or edit them."""
 
 
 class RoleMatchMode(StrEnum):

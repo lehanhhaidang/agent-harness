@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Moon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { type ReactNode, useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import { useToolsToReview } from "@/features/tools";
 import { startConsoleSession } from "@/shared/api";
 import { fallbackLanguage, supportedLanguages, useLanguagePreference } from "@/shared/i18n";
 import { useIsHydrated, useThemePreference } from "@/shared/theme";
-import { cx, Switch } from "@/shared/ui";
+import { cx, RouteTabs, Switch } from "@/shared/ui";
 
 declare global {
   interface Window {
@@ -22,6 +22,8 @@ declare global {
         appCode: string;
         siteKey?: string;
         getSession?: () => Promise<{ token: string; expiresIn: number }>;
+        container?: HTMLElement;
+        title?: string;
       }) => { destroy: () => void };
     };
   }
@@ -82,31 +84,23 @@ function Sidebar() {
     "/tools": useToolsToReview(),
     "/approvals": usePendingApprovals(),
   };
+  const items = NAV_ITEMS.map((item) => ({
+    href: item.href,
+    label: t(item.label),
+    active: pathname === item.href || pathname.startsWith(`${item.href}/`),
+    trailing: <NavCount count={counts[item.href]} />,
+  }));
+
   return (
     <aside className="flex shrink-0 flex-col gap-4 border-b border-border bg-surface p-4 md:sticky md:top-0 md:h-screen md:w-56 md:border-r md:border-b-0">
       <span className="px-2 font-semibold">{t("appName")}</span>
-      <nav
-        aria-label={t("nav.label")}
-        className="flex flex-row flex-wrap gap-1 md:flex-1 md:flex-col"
-      >
-        {NAV_ITEMS.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cx(
-                "flex items-center justify-between gap-2 rounded-control px-3 py-1.5 text-sm font-medium",
-                active ? "bg-background text-foreground" : "text-muted hover:text-foreground",
-              )}
-            >
-              {t(item.label)}
-              <NavCount count={counts[item.href]} />
-            </Link>
-          );
-        })}
-      </nav>
+      <RouteTabs
+        variant="pill"
+        pillClassName="bg-background"
+        ariaLabel={t("nav.label")}
+        items={items}
+        className="flex-row flex-wrap md:flex-1 md:flex-col"
+      />
       <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-start">
         <LanguageSwitch />
         <ThemeSwitch />
@@ -182,15 +176,5 @@ function ThemeSwitch() {
 }
 
 function MoonIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Moon size={16} aria-hidden="true" />;
 }

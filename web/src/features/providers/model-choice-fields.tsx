@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
-import type { ModelChoiceBody } from "@/shared/api";
+import type { ModelChoiceBody, ProviderResponse } from "@/shared/api";
 import { formOptionalText, PairedModelFields } from "@/shared/ui";
 
 import { useProviders } from "./provider-queries";
@@ -61,4 +61,22 @@ export function ModelChoiceFields({
 /** The model choice from a form that renders `ModelChoiceFields`. */
 export function readModelChoice(form: FormData): ModelChoiceBody {
   return { provider: formOptionalText(form, "provider"), model: formOptionalText(form, "model") };
+}
+
+/**
+ * The choice a new app starts with: the first configured provider and its suggested model, or
+ * nothing when no provider is configured yet (spec UI-01, smart defaults).
+ */
+export function defaultModelChoice(
+  providers: readonly ProviderResponse[] | undefined,
+): ModelChoiceBody {
+  const first = providers?.find((item) => item.configured);
+  return first
+    ? { provider: first.name, model: first.model_placeholder ?? null }
+    : { provider: null, model: null };
+}
+
+/** `defaultModelChoice` of the workspace's providers. */
+export function useDefaultModelChoice(): ModelChoiceBody {
+  return defaultModelChoice(useProviders().data);
 }

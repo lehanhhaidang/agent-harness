@@ -301,6 +301,27 @@ class SqlKnowledgeStore:
             session.flush()
             return _kb_record(session, kb)
 
+    def grant_knowledge_base_roles(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
+    ) -> KnowledgeBaseRecord:
+        with self._sessions.begin() as session:
+            kb = _load_kb(session, workspace_id, kb_id, lock=True)
+            _check_roles_exist(session, workspace_id, role_ids)
+            granted = set(
+                session.scalars(
+                    select(KnowledgeBaseRole.role_id).where(
+                        KnowledgeBaseRole.workspace_id == workspace_id, KnowledgeBaseRole.knowledge_base_id == kb_id
+                    )
+                )
+            )
+            session.add_all(
+                KnowledgeBaseRole(workspace_id=workspace_id, knowledge_base_id=kb_id, role_id=r)
+                for r in role_ids
+                if r not in granted
+            )
+            session.flush()
+            return _kb_record(session, kb)
+
     def list_role_options(self, workspace_id: WorkspaceId) -> list[RoleOption]:
         with self._sessions() as session:
             rows = session.execute(

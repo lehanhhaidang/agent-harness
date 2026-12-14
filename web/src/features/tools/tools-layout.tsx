@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { cx, PageHeader } from "@/shared/ui";
+import { PageHeader, RouteTabs } from "@/shared/ui";
 
 import { useToolsToReview } from "./tool-queries";
 
@@ -22,35 +21,19 @@ export function ToolsLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const waiting = useToolsToReview();
+  const items = TABS.map((tab) => ({
+    href: tab.href,
+    active: tab.href === "/tools" ? pathname === tab.href : pathname.startsWith(tab.href),
+    label: `${t(tab.label)}${tab.href === "/tools/mcp" && waiting ? ` (${waiting})` : ""}`,
+  }));
+
   return (
     <>
       <PageHeader title={t("tools.title")} description={t("tools.description")} />
-      <nav
-        aria-label={t("tools.tabs.label")}
-        className="flex flex-wrap gap-1 border-b border-border"
-      >
-        {TABS.map((tab) => {
-          const active =
-            tab.href === "/tools" ? pathname === tab.href : pathname.startsWith(tab.href);
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={active ? "page" : undefined}
-              className={cx(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-                active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted hover:text-foreground",
-              )}
-            >
-              {t(tab.label)}
-              {tab.href === "/tools/mcp" && waiting ? ` (${waiting})` : null}
-            </Link>
-          );
-        })}
-      </nav>
-      {children}
+      <RouteTabs ariaLabel={t("tools.tabs.label")} items={items} />
+      <div key={pathname} className="flex flex-col gap-6 animate-tab-in motion-reduce:animate-none">
+        {children}
+      </div>
     </>
   );
 }

@@ -445,7 +445,8 @@ export const zDeploymentKind = z.enum([
     'console',
     'standalone',
     'api',
-    'app_tool'
+    'app_tool',
+    'playground'
 ]);
 
 /**
@@ -876,6 +877,24 @@ export const zAppSettingsBody = z.object({
 });
 
 /**
+ * CreateAppBody
+ */
+export const zCreateAppBody = z.object({
+    allowed_origins: z.array(z.string()).max(50).optional(),
+    anonymous_enabled: z.boolean().optional().default(false),
+    anonymous_role: z.string().nullish(),
+    history_enabled: z.boolean().optional().default(true),
+    jwks_url: z.string().max(2048).nullish(),
+    jwt_audience: z.string().max(2048).nullish(),
+    jwt_issuer: z.string().max(2048).nullish(),
+    model: zModelChoiceBody.optional(),
+    name: z.string().min(1).max(255),
+    roles_claim: z.string().max(255).optional().default('roles'),
+    show_tool_activity: z.boolean().optional().default(true),
+    starter_prompt: z.string().nullish()
+});
+
+/**
  * NewDeploymentBody
  */
 export const zNewDeploymentBody = z.object({
@@ -1023,6 +1042,16 @@ export const zPendingFileResponse = z.object({
     id: z.uuid(),
     name: z.string(),
     size_bytes: z.int()
+});
+
+/**
+ * PlaygroundSessionResponse
+ */
+export const zPlaygroundSessionResponse = z.object({
+    app_code: z.string(),
+    caller: zConsoleSessionCallerResponse,
+    expires_in: z.int(),
+    token: z.string()
 });
 
 /**
@@ -2337,7 +2366,7 @@ export const zDecideApprovalResponse = zDecisionResponse;
  */
 export const zListAppsResponse = z.array(zAppResponse);
 
-export const zCreateAppBody = zAppSettingsBody;
+export const zCreateAppBody2 = zCreateAppBody;
 
 /**
  * Successful Response
@@ -2363,6 +2392,15 @@ export const zSetRoleModelPath = z.object({
  * Successful Response
  */
 export const zSetRoleModelResponse = zRoleResponse;
+
+export const zStartPlaygroundSessionPath = z.object({
+    role_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStartPlaygroundSessionResponse = zPlaygroundSessionResponse;
 
 export const zGetPromptPath = z.object({
     role_id: z.uuid()
@@ -3083,6 +3121,17 @@ export const zSetKnowledgeBaseRolesPath = z.object({
  * Successful Response
  */
 export const zSetKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
+
+export const zGrantKnowledgeBaseRolesBody = zRolesBody;
+
+export const zGrantKnowledgeBaseRolesPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGrantKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
 
 export const zUploadKnowledgeFileBody = zBodyUploadKnowledgeFile;
 

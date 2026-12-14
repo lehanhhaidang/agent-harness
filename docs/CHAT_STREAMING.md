@@ -32,7 +32,7 @@ data: <JSON>
 - `ping` is sent immediately when the stream opens and every 10 seconds of silence. Its data is `{}`; it has no `id` and is never stored in Redis.
 - The OpenAPI schema documents these responses as `text/event-stream` whose `data` is the event union (`StreamedEvent`), so the generated client exposes `chat` and `resumeEvents` as SSE calls with typed events. Clients validate each frame on its own: a `ping` or an unknown type is skipped, not an error.
 - The stream closes after a terminal event, after `input_required`, or after an idle timeout (default 300 s) with no event from the worker.
-- Proxies must not buffer: responses set `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
+- Proxies must not buffer or compress: responses set `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`.
 
 ## Event union
 

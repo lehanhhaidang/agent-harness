@@ -35,7 +35,12 @@ class StreamedEvent(RootModel[RunEvent]):
 SSE_RESPONSE: dict[int | str, dict[str, Any]] = {
     200: {"model": StreamedEvent, "description": "The run's events (docs/CHAT_STREAMING.md)."}
 }
-SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"}
+# `no-transform` stops compression proxies (including Next.js's built-in gzip middleware) from buffering SSE chunks.
+SSE_HEADERS = {
+    "Cache-Control": "no-cache, no-transform",
+    "X-Accel-Buffering": "no",
+    "Connection": "keep-alive",
+}
 PING = "event: ping\ndata: {}\n\n"
 
 

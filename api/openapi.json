@@ -2163,6 +2163,113 @@
         "title": "ConversationSummaryResponse",
         "type": "object"
       },
+      "CreateAppBody": {
+        "properties": {
+          "allowed_origins": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Allowed Origins",
+            "type": "array"
+          },
+          "anonymous_enabled": {
+            "default": false,
+            "title": "Anonymous Enabled",
+            "type": "boolean"
+          },
+          "anonymous_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Role"
+          },
+          "history_enabled": {
+            "default": true,
+            "title": "History Enabled",
+            "type": "boolean"
+          },
+          "jwks_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwks Url"
+          },
+          "jwt_audience": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Audience"
+          },
+          "jwt_issuer": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jwt Issuer"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelChoiceBody"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "roles_claim": {
+            "default": "roles",
+            "maxLength": 255,
+            "title": "Roles Claim",
+            "type": "string"
+          },
+          "show_tool_activity": {
+            "default": true,
+            "description": "Show end users which tools an answer used.",
+            "title": "Show Tool Activity",
+            "type": "boolean"
+          },
+          "starter_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Non-blank: the app starts with the role `default` and this prompt published. The Admin UI sends one in the admin's language.",
+            "title": "Starter Prompt"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateAppBody",
+        "type": "object"
+      },
       "CreatedApiKeyResponse": {
         "properties": {
           "created_at": {
@@ -2356,7 +2463,8 @@
           "console",
           "standalone",
           "api",
-          "app_tool"
+          "app_tool",
+          "playground"
         ],
         "title": "DeploymentKind",
         "type": "string"
@@ -4526,6 +4634,33 @@
           "created_at"
         ],
         "title": "PendingFileResponse",
+        "type": "object"
+      },
+      "PlaygroundSessionResponse": {
+        "properties": {
+          "app_code": {
+            "title": "App Code",
+            "type": "string"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/ConsoleSessionCallerResponse"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_in",
+          "caller",
+          "app_code"
+        ],
+        "title": "PlaygroundSessionResponse",
         "type": "object"
       },
       "PolicyLimitsResponse": {
@@ -7879,7 +8014,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AppSettingsBody"
+                "$ref": "#/components/schemas/CreateAppBody"
               }
             }
           },
@@ -7999,6 +8134,50 @@
         "summary": "Set Role Model",
         "tags": [
           "apps"
+        ]
+      }
+    },
+    "/console/api/apps/roles/{role_id}/playground/session": {
+      "post": {
+        "description": "Issue a chat session that answers with the role's draft prompt and keeps no history (spec UI-02).",
+        "operationId": "start_playground_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Role Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaygroundSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Playground Session",
+        "tags": [
+          "deployments"
         ]
       }
     },
@@ -11604,6 +11783,60 @@
           }
         },
         "summary": "Set Knowledge Base Roles",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/roles/grant": {
+      "post": {
+        "description": "Add roles that may read the knowledge base, keeping the roles it already has.",
+        "operationId": "grant_knowledge_base_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Knowledge Base Roles",
         "tags": [
           "knowledge"
         ]

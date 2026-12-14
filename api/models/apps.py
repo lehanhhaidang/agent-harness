@@ -84,6 +84,12 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
             unique=True,
             postgresql_where=(column("kind") == "console") & column("enabled").is_(True),
         ),
+        Index(
+            "uq_deployments_app_playground",
+            "app_id",
+            unique=True,
+            postgresql_where=column("kind") == "playground",
+        ),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))

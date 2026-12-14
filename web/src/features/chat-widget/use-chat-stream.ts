@@ -7,6 +7,10 @@ import {
   chat,
   confirmToolCall,
   getRun,
+  HTTP_CONFLICT,
+  HTTP_FORBIDDEN,
+  HTTP_TOO_MANY_REQUESTS,
+  HTTP_UNAUTHORIZED,
   resumeEvents,
   stopRun,
   type StoredMessageResponse,
@@ -21,10 +25,6 @@ import type { DecisionResult } from "./waiting-requests";
 
 /** Client-side error codes, next to the server's `error` event codes. */
 export const NETWORK_ERROR = "network";
-const UNAUTHORIZED = 401;
-const FORBIDDEN = 403;
-const CONFLICT = 409;
-const TOO_MANY_REQUESTS = 429;
 
 type Refusal = { code: string; retryAfterSeconds: number };
 
@@ -35,7 +35,7 @@ type Refusal = { code: string; retryAfterSeconds: number };
 function fetchNotingRefusal(onRefused: (refusal: Refusal) => void): typeof fetch {
   return async (input, init) => {
     const response = await globalThis.fetch(input, init);
-    if (response.status === TOO_MANY_REQUESTS) {
+    if (response.status === HTTP_TOO_MANY_REQUESTS) {
       const body = (await response
         .clone()
         .json()
@@ -145,7 +145,7 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
     call: (token: string | undefined) => Promise<T>,
   ): Promise<T> {
     const result = await call(auth.token());
-    return result.response?.status === UNAUTHORIZED ? call(await auth.renew()) : result;
+    return result.response?.status === HTTP_UNAUTHORIZED ? call(await auth.renew()) : result;
   }
 
   /** Reads the events of a run that goes on after its approval. */
@@ -200,8 +200,8 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
       }),
     ).catch(() => null);
     const status = result?.response?.status;
-    if (status === FORBIDDEN) return "not_approver";
-    if (!result?.data && status !== CONFLICT) return "failed";
+    if (status === HTTP_FORBIDDEN) return "not_approver";
+    if (!result?.data && status !== HTTP_CONFLICT) return "failed";
     const chosen = decision === "approve" ? "confirmed" : "cancelled";
     const outcome = result?.data ? chosen : outcomeOf(result?.error);
     dispatch({ type: "decided", runId, requestId, outcome });
@@ -225,13 +225,13 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
         onEvent,
         aborted,
       );
-      if (result.kind === "failed" && result.status === UNAUTHORIZED) {
+      if (result.kind === "failed" && result.status === HTTP_UNAUTHORIZED) {
         const renewed = await auth.renew();
         result = await streamAnswer(buildSource(renewed, controller.signal), onEvent, aborted);
       }
       const refusal = refused();
       if (result.kind === "recovered") dispatch({ type: "recovered", run: result.run });
-      else if (result.kind === "failed" && result.status === TOO_MANY_REQUESTS && refusal) {
+      else if (result.kind === "failed" && result.status === HTTP_TOO_MANY_REQUESTS && refusal) {
         dispatch({ type: "refused", ...refusal });
       } else if (result.kind === "failed") dispatch({ type: "failed", code: NETWORK_ERROR });
     } catch {

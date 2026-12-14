@@ -1,6 +1,7 @@
 "use client";
 
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
+import { Check } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { cx } from "./class-names";
@@ -57,15 +58,5 @@ export function CheckboxField({ label, className, ...props }: CheckboxFieldProps
 }
 
 function CheckIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path
-        d="M2.5 6.2L4.8 8.5L9.5 3.5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Check size={12} strokeWidth={2.5} aria-hidden="true" />;
 }

@@ -280,6 +280,19 @@ def start_console_session(caller: AdminDep, services: ServicesDep) -> ConsoleSes
     return _console_session(services.deployments.issue_console_session(caller))
 
 
+class PlaygroundSessionResponse(ConsoleSessionResponse):
+    app_code: str
+    """Open the chat page `/chat/{app_code}` with this session."""
+
+
+@router.post("/apps/roles/{role_id}/playground/session", response_model=PlaygroundSessionResponse)
+def start_playground_session(role_id: UUID, caller: AdminDep, services: ServicesDep) -> PlaygroundSessionResponse:
+    """Issue a chat session that answers with the role's draft prompt and keeps no history (spec UI-02)."""
+    started = services.deployments.issue_playground_session(caller, RoleId(role_id))
+    session = _console_session(started.session)
+    return PlaygroundSessionResponse(**session.model_dump(), app_code=started.code)
+
+
 @router.put("/apps/{app_id}/deployments/standalone", response_model=DeploymentResponse)
 def upsert_standalone_deployment(
     app_id: UUID,

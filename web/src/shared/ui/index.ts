@@ -10,6 +10,7 @@ export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Checkbox, CheckboxField, type CheckboxFieldProps, type CheckboxProps } from "./checkbox";
 export { cx } from "./class-names";
 export { ConfirmButton, type ConfirmButtonProps } from "./confirm-button";
+export { Disclosure, type DisclosureProps } from "./disclosure";
 export { DialogClose, DialogContent, DialogRoot, DialogTrigger } from "./dialog";
 export { Field, FieldControl, type FieldProps } from "./field";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
@@ -45,6 +46,7 @@ export {
   type SkeletonProps,
 } from "./skeleton";
 export { Switch, type SwitchProps } from "./switch";
+export { RouteTabs, type RouteTabItem, type RouteTabsProps } from "./route-tabs";
 export { Tabs, type TabItem } from "./tabs";
 export { ToastProvider, useToast } from "./toast";
 export {

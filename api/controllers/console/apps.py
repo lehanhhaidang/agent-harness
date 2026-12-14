@@ -43,6 +43,16 @@ class AppSettingsBody(BaseModel):
     show_tool_activity: bool = Field(default=True, description="Show end users which tools an answer used.")
 
 
+class CreateAppBody(AppSettingsBody):
+    starter_prompt: str | None = Field(
+        default=None,
+        description=(
+            "Non-blank: the app starts with the role `default` and this prompt published. "
+            "The Admin UI sends one in the admin's language."
+        ),
+    )
+
+
 class AppResponse(BaseModel):
     id: UUID
     app_code: str
@@ -175,8 +185,8 @@ def list_apps(caller: AdminDep, services: ServicesDep) -> list[AppResponse]:
 
 
 @router.post("", response_model=AppResponse, status_code=status.HTTP_201_CREATED)
-def create_app(body: AppSettingsBody, caller: AdminDep, services: ServicesDep) -> AppResponse:
-    return _app(services.apps.create(caller, _settings(body)))
+def create_app(body: CreateAppBody, caller: AdminDep, services: ServicesDep) -> AppResponse:
+    return _app(services.apps.create(caller, _settings(body), starter_prompt=body.starter_prompt))
 
 
 @router.get("/{app_id}", response_model=AppResponse)

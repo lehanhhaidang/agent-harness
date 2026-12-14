@@ -1,14 +1,13 @@
 "use client";
 
+import { Loader2, SendHorizontal, Square } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, cx } from "@/shared/ui";
 
+import { MAX_QUESTION_LENGTH } from "./chat-constants";
 import type { ChatRefusal } from "./chat-reducer";
-
-/** The backend accepts questions up to this length. */
-const MAX_QUESTION_LENGTH = 8000;
 
 type ComposerProps = {
   busy: boolean;
@@ -72,14 +71,38 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
         />
         {busy ? (
           <Button variant="secondary" className="min-w-20" disabled={!canStop} onClick={onStop}>
+            <ReplyActivityIcon canStop={canStop} />
             {t("widget.stop")}
           </Button>
         ) : (
           <Button type="submit" className="min-w-20" disabled={!query}>
+            <SendHorizontal size={15} aria-hidden="true" className="shrink-0" />
             {t("widget.send")}
           </Button>
         )}
       </form>
     </div>
+  );
+}
+
+/** Visual indicator on the Stop button while the assistant is preparing or streaming a reply. */
+function ReplyActivityIcon({ canStop }: { canStop: boolean }) {
+  if (!canStop) {
+    return (
+      <Loader2
+        size={14}
+        aria-hidden="true"
+        className="shrink-0 animate-spin text-muted motion-reduce:animate-none"
+      />
+    );
+  }
+  return (
+    <span
+      className="relative flex size-3.5 shrink-0 items-center justify-center"
+      aria-hidden="true"
+    >
+      <span className="absolute inset-0 animate-ping rounded-full bg-primary/30 motion-reduce:animate-none" />
+      <Square size={10} fill="currentColor" strokeWidth={0} className="relative" />
+    </span>
   );
 }

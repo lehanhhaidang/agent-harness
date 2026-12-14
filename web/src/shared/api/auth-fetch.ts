@@ -4,6 +4,8 @@
  * Concurrent 401s share a single refresh call.
  */
 
+import { HTTP_UNAUTHORIZED } from "./http-status";
+
 export const CSRF_HEADER = "X-CSRF-Token";
 /** Readable (non-HttpOnly) cookie the backend sets for double-submit CSRF. */
 export const CSRF_COOKIE = "csrf_token";
@@ -62,7 +64,10 @@ export function createAuthFetch(options: AuthFetchOptions): typeof fetch {
     const request = new Request(input, init);
     const retry = request.clone();
     const response = await baseFetch(withCsrf(request));
-    if (response.status !== 401 || request.url === new Request(options.refreshUrl).url) {
+    if (
+      response.status !== HTTP_UNAUTHORIZED ||
+      request.url === new Request(options.refreshUrl).url
+    ) {
       return response;
     }
     if (!(await refreshSession())) {

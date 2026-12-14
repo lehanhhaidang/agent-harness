@@ -10,6 +10,7 @@ from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.rate_limits import effective_limit
+from services.widget.contracts import WidgetSession
 
 SigningKeyId = NewType("SigningKeyId", UUID)
 
@@ -228,6 +229,24 @@ class ActiveConsoleDeployment:
     code: str
     role: str
     role_id: RoleId
+
+
+@dataclass(frozen=True, slots=True)
+class PlaygroundTarget:
+    """An app's hidden `playground` deployment and the role an admin chats as there (spec UI-02)."""
+
+    id: DeploymentId
+    app_id: AppId
+    code: str
+    role: str
+    role_id: RoleId
+
+
+@dataclass(frozen=True, slots=True)
+class PlaygroundSession:
+    code: str
+    """The playground deployment's code, which the chat page opens."""
+    session: WidgetSession
 
 
 @dataclass(frozen=True, slots=True)
@@ -539,6 +558,14 @@ class DeploymentStore(Protocol):
         ...
 
     def has_enabled_console(self, workspace_id: WorkspaceId) -> bool: ...
+
+    def ensure_playground(self, workspace_id: WorkspaceId, role_id: RoleId, *, default_code: str) -> PlaygroundTarget:
+        """The role's app's `playground` deployment, created with `default_code` the first time.
+
+        Concurrency: locks the app row, and the partial unique index `uq_deployments_app_playground` keeps
+        one per app. Raises `RoleNotFoundError` when the role is not in `workspace_id`.
+        """
+        ...
 
     def upsert_account_end_user(
         self,

@@ -6,9 +6,8 @@ import { useTranslation } from "react-i18next";
 import { type KnowledgeBaseResponse, type RoleOptionResponse, useApiErrorText } from "@/shared/api";
 import { CheckboxField, FormError, Panel, SkeletonLines, useSaveIndicator } from "@/shared/ui";
 
+import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
 import { useRoleOptions, useSetKnowledgeBaseRoles } from "./knowledge-queries";
-
-const CHECKBOX_DEBOUNCE_MS = 250;
 
 function byApp(options: RoleOptionResponse[]): [string, RoleOptionResponse[]][] {
   const groups = new Map<string, RoleOptionResponse[]>();

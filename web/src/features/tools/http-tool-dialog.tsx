@@ -17,6 +17,7 @@ import {
   FormDialog,
   formText,
   SelectField,
+  SkeletonLines,
   TextareaField,
 } from "@/shared/ui";
 
@@ -88,7 +89,7 @@ export function HttpToolDialog({ importId }: { importId?: string }) {
           <ParameterRows rows={parameters} onChange={setRows} />
         </HttpToolFields>
       ) : (
-        <p className="text-sm text-muted">{t("common.loading")}</p>
+        <SkeletonLines rows={4} label={t("common.loading")} />
       )}
     </FormDialog>
   );

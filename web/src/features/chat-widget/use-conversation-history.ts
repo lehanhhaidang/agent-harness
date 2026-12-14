@@ -6,13 +6,12 @@ import {
   type ConversationMessagesResponse,
   deleteWidgetConversation,
   getWidgetConversationMessages,
+  HTTP_UNAUTHORIZED,
   listWidgetConversations,
   widgetClient,
 } from "@/shared/api";
 
 import type { ChatAuth } from "./use-chat-stream";
-
-const UNAUTHORIZED = 401;
 
 export function conversationListKey(scopeKey: string) {
   return ["widget", "conversations", scopeKey] as const;
@@ -23,7 +22,7 @@ async function withTokenRetry<T>(
   call: (token: string | undefined) => Promise<{ data?: T; response?: Response; error?: unknown }>,
 ): Promise<T> {
   let res = await call(auth.token());
-  if (res.response?.status === UNAUTHORIZED) {
+  if (res.response?.status === HTTP_UNAUTHORIZED) {
     const renewed = await auth.renew();
     res = await call(renewed);
   }
@@ -53,7 +52,7 @@ export function useDeleteWidgetConversation(auth: ChatAuth, scopeKey: string) {
         auth: auth.token(),
         path: { conversation_id: conversationId },
       });
-      if (res.response?.status === UNAUTHORIZED) {
+      if (res.response?.status === HTTP_UNAUTHORIZED) {
         const renewed = await auth.renew();
         res = await deleteWidgetConversation({
           client: widgetClient,

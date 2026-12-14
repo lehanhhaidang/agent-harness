@@ -1274,6 +1274,61 @@ export type ConversationSummaryResponse = {
 };
 
 /**
+ * CreateAppBody
+ */
+export type CreateAppBody = {
+    /**
+     * Allowed Origins
+     */
+    allowed_origins?: Array<string>;
+    /**
+     * Anonymous Enabled
+     */
+    anonymous_enabled?: boolean;
+    /**
+     * Anonymous Role
+     */
+    anonymous_role?: string | null;
+    /**
+     * History Enabled
+     */
+    history_enabled?: boolean;
+    /**
+     * Jwks Url
+     */
+    jwks_url?: string | null;
+    /**
+     * Jwt Audience
+     */
+    jwt_audience?: string | null;
+    /**
+     * Jwt Issuer
+     */
+    jwt_issuer?: string | null;
+    model?: ModelChoiceBody;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Roles Claim
+     */
+    roles_claim?: string;
+    /**
+     * Show Tool Activity
+     *
+     * Show end users which tools an answer used.
+     */
+    show_tool_activity?: boolean;
+    /**
+     * Starter Prompt
+     *
+     * Non-blank: the app starts with the role `default` and this prompt published. The Admin UI sends one in the admin's language.
+     */
+    starter_prompt?: string | null;
+};
+
+/**
  * CreatedApiKeyResponse
  */
 export type CreatedApiKeyResponse = {
@@ -1401,7 +1456,7 @@ export type DecisionResponse = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool' | 'playground';
 
 /**
  * DeploymentPatchBody
@@ -2659,6 +2714,25 @@ export type PendingFileResponse = {
      * Size Bytes
      */
     size_bytes: number;
+};
+
+/**
+ * PlaygroundSessionResponse
+ */
+export type PlaygroundSessionResponse = {
+    /**
+     * App Code
+     */
+    app_code: string;
+    caller: ConsoleSessionCallerResponse;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+    /**
+     * Token
+     */
+    token: string;
 };
 
 /**
@@ -4739,7 +4813,7 @@ export type ListAppsResponses = {
 export type ListAppsResponse = ListAppsResponses[keyof ListAppsResponses];
 
 export type CreateAppData = {
-    body: AppSettingsBody;
+    body: CreateAppBody;
     path?: never;
     query?: never;
     url: '/console/api/apps';
@@ -4822,6 +4896,36 @@ export type SetRoleModelResponses = {
 };
 
 export type SetRoleModelResponse = SetRoleModelResponses[keyof SetRoleModelResponses];
+
+export type StartPlaygroundSessionData = {
+    body?: never;
+    path: {
+        /**
+         * Role Id
+         */
+        role_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/roles/{role_id}/playground/session';
+};
+
+export type StartPlaygroundSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartPlaygroundSessionError = StartPlaygroundSessionErrors[keyof StartPlaygroundSessionErrors];
+
+export type StartPlaygroundSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlaygroundSessionResponse;
+};
+
+export type StartPlaygroundSessionResponse = StartPlaygroundSessionResponses[keyof StartPlaygroundSessionResponses];
 
 export type GetPromptData = {
     body?: never;
@@ -6981,6 +7085,36 @@ export type SetKnowledgeBaseRolesResponses = {
 };
 
 export type SetKnowledgeBaseRolesResponse = SetKnowledgeBaseRolesResponses[keyof SetKnowledgeBaseRolesResponses];
+
+export type GrantKnowledgeBaseRolesData = {
+    body: RolesBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/roles/grant';
+};
+
+export type GrantKnowledgeBaseRolesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GrantKnowledgeBaseRolesError = GrantKnowledgeBaseRolesErrors[keyof GrantKnowledgeBaseRolesErrors];
+
+export type GrantKnowledgeBaseRolesResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeBaseResponse;
+};
+
+export type GrantKnowledgeBaseRolesResponse = GrantKnowledgeBaseRolesResponses[keyof GrantKnowledgeBaseRolesResponses];
 
 export type UploadKnowledgeFileData = {
     body: BodyUploadKnowledgeFile;

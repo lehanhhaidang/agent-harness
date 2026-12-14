@@ -1,3 +1,4 @@
+import { Check, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cx } from "./class-names";
@@ -88,42 +89,14 @@ export function Panel({
 
 function PanelSpinner() {
   return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
+    <Loader2
+      size={14}
       aria-hidden="true"
       className="animate-spin text-primary motion-reduce:animate-none"
-    >
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.75" />
-      <path
-        d="M14 8a6 6 0 0 0-6-6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
+    />
   );
 }
 
 function PanelCheck() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-      className="text-primary"
-    >
-      <path
-        d="M3.5 8.5l3 3 6-6.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Check size={14} aria-hidden="true" className="text-primary" />;
 }

@@ -14,6 +14,7 @@ import {
   FieldControl,
   FormError,
   formText,
+  SkeletonLines,
   TextareaField,
 } from "@/shared/ui";
 
@@ -200,7 +201,7 @@ function ChooseOperations({
     else create.mutate({ body }, done);
   }
 
-  if (existing && !stored.data) return <p className="text-sm">{t("common.loading")}</p>;
+  if (existing && !stored.data) return <SkeletonLines rows={3} label={t("common.loading")} />;
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       {preview.warnings.map((warning) => (

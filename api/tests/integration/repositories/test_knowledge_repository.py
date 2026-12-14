@@ -123,6 +123,23 @@ def test_roles_must_exist_in_the_same_workspace(
         store.set_knowledge_base_roles(ws_a, kb.id, [RoleId(uuid4())])
 
 
+def test_granting_roles_keeps_the_roles_already_granted(
+    store: SqlKnowledgeStore, session_factory: sessionmaker[Session]
+) -> None:
+    ws_a, ws_b = workspace(session_factory, "A"), workspace(session_factory, "B")
+    other_app, support = roles(session_factory, ws_a, "other-app", "support")
+    [foreign] = roles(session_factory, ws_b, "staff")
+    kb = store.create_knowledge_base(ws_a, KnowledgeBaseSettings(name="HR"))
+    store.set_knowledge_base_roles(ws_a, kb.id, [other_app])
+
+    granted = store.grant_knowledge_base_roles(ws_a, kb.id, [support, other_app])
+
+    assert set(granted.role_ids) == {other_app, support}
+    with pytest.raises(UnknownRolesError):
+        store.grant_knowledge_base_roles(ws_a, kb.id, [foreign])
+    assert set(store.get_knowledge_base(ws_a, kb.id).role_ids) == {other_app, support}
+
+
 def test_document_roles_must_be_a_subset_of_the_knowledge_base_roles(
     store: SqlKnowledgeStore, session_factory: sessionmaker[Session]
 ) -> None:

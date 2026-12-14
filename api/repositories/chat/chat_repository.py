@@ -9,6 +9,7 @@ from sqlalchemy import CursorResult, case, delete, exists, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus, ToolCallStatus
+from enums.deployments import DeploymentKind
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
 from models import (
@@ -441,30 +442,39 @@ class SqlChatConfigSource:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
-    def resolve(self, workspace_id: WorkspaceId, app_id: AppId, role: str) -> ChatConfig:
-        statement = (
-            select(App, AppRole, PromptVersion)
-            .join(AppRole, AppRole.app_id == App.id)
-            .join(PromptVersion, PromptVersion.role_id == AppRole.id)
-            .where(
-                App.workspace_id == workspace_id,
-                App.id == app_id,
-                AppRole.name == role,
-                PromptVersion.version == AppRole.published_version,
-            )
-        )
+    def resolve(self, owner: Owner, role: str) -> ChatConfig:
         with self._sessions() as session:
-            row = session.execute(statement).first()
-        if row is None:
-            raise ChatNotConfiguredError
-        app, app_role, version = row
+            kind = session.scalar(
+                select(Deployment.kind).where(
+                    Deployment.workspace_id == owner.workspace_id,
+                    Deployment.app_id == owner.app_id,
+                    Deployment.id == owner.deployment_id,
+                )
+            )
+            found = session.execute(
+                select(App, AppRole)
+                .join(AppRole, AppRole.app_id == App.id)
+                .where(App.workspace_id == owner.workspace_id, App.id == owner.app_id, AppRole.name == role)
+            ).first()
+            if found is None:
+                raise ChatNotConfiguredError
+            app, app_role = found
+            if kind is DeploymentKind.PLAYGROUND:
+                template, version = app_role.draft_prompt, None
+            else:
+                published = session.scalar(
+                    select(PromptVersion).where(
+                        PromptVersion.role_id == app_role.id, PromptVersion.version == app_role.published_version
+                    )
+                )
+                if published is None:
+                    raise ChatNotConfiguredError
+                template, version = published.content, published.version
         provider = app_role.model_provider or app.model_provider
         model = app_role.model_name or app.model_name
-        if not provider or not model:
+        if not template.strip() or not provider or not model:
             raise ChatNotConfiguredError
-        return ChatConfig(
-            prompt_template=version.content, prompt_version=version.version, provider=provider, model=model
-        )
+        return ChatConfig(prompt_template=template, prompt_version=version, provider=provider, model=model)
 
 
 class SqlUsageStore:

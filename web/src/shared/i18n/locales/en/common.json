@@ -205,7 +205,7 @@
     "created": "Created",
     "create": "Create app",
     "createTitle": "Create an app",
-    "createDescription": "Pick a name; configure the rest on the app's page.",
+    "createDescription": "Pick a name and a model. The app starts with a ready prompt you can edit right away.",
     "back": "All apps",
     "saved": "App settings saved.",
     "general": "General",
@@ -253,7 +253,8 @@
     "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page.",
     "deploymentsOn": "Deployments on",
     "showToolActivity": "Show tool activity in chat",
-    "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown."
+    "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown.",
+    "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing."
   },
   "roles": {
     "title": "Roles",
@@ -277,7 +278,18 @@
     "noModel": "No model: set one here or on the app",
     "appModelValue": "App model: {{model}}",
     "providerMissing": "provider not connected",
-    "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}."
+    "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}.",
+    "singleTitle": "Prompt",
+    "singleDescription": "What the assistant is told before every chat. Publish to make a change live.",
+    "secondTitle": "Different answers for different users",
+    "secondDescription": "Add a second role when some users need another prompt or other tools.",
+    "addSecond": "Add a second role",
+    "playground": {
+      "title": "Try it",
+      "description": "Chat with the saved draft, using the app's knowledge and tools. Nothing here is kept, and tools that need approval are refused.",
+      "role": "Chat as",
+      "clear": "New chat"
+    }
   },
   "prompt": {
     "title": "Prompt",
@@ -330,6 +342,7 @@
     "send": "Send",
     "stop": "Stop",
     "stopped": "Stopped.",
+    "thinking": "Thinking…",
     "you": "You said:",
     "assistant": "Assistant said:",
     "refused": {
@@ -675,7 +688,9 @@
       "saved": "Knowledge settings saved.",
       "readableBy": "Readable by: {{roles}}",
       "noReader": "No role of this app can read it.",
-      "grantAccess": "Grant access →"
+      "grantRoles": "Roles of this app that can read it",
+      "grantRead": "Grant read access",
+      "manageAccess": "Manage all access"
     },
     "test": {
       "title": "Retrieval test",
@@ -810,7 +825,8 @@
       "standalone": "Standalone page",
       "api": "API",
       "console": "Admin console",
-      "app_tool": "Called as a tool"
+      "app_tool": "Called as a tool",
+      "playground": "Playground"
     },
     "kindHints": {
       "widget": "embed the chat on a website",
@@ -825,13 +841,14 @@
       "consoleOn": "Active as the Admin UI assistant",
       "consoleOff": "Not the active Admin UI assistant"
     },
-    "tabsLabel": "Deployment settings",
-    "tabs": {
-      "setup": "Setup",
-      "identity": "Identity & roles",
-      "keys": "Keys",
+    "sections": {
+      "general": "General",
       "limits": "Limits",
-      "connect": "Connect"
+      "connect": "Connect",
+      "history": "Chat history",
+      "advanced": "Advanced settings",
+      "advancedHint": "Host sign-in, signing keys, role mapping, limits, and tools for debugging. Most deployments do not need them.",
+      "needsAttention": "Needs attention"
     },
     "deleteTitle": "Delete deployment",
     "deleteHint": "Its conversations, keys, and role mappings are deleted with it.",
@@ -913,12 +930,7 @@
     "snippets": "Code",
     "snippetsHint": "Filled in with this deployment's values. Secrets come from environment variables.",
     "snippetHtml": "Website (HTML)",
-    "snippetTokenNode": "User token (Node.js)",
-    "snippetTokenPython": "User token (Python)",
-    "snippetCurl": "curl (blocking)",
     "snippetCurlStreaming": "curl (streaming)",
-    "snippetApiNode": "Node.js",
-    "snippetApiPython": "Python",
     "pageUrl": "Page address",
     "copy": "Copy",
     "copied": "Copied",
@@ -956,7 +968,9 @@
       "wrong_audience": "The audience does not match.",
       "missing_subject": "The token has no sub.",
       "no_allowed_role": "No role in the token matches an app role."
-    }
+    },
+    "tokenSnippets": "Sign a user token",
+    "tokenSnippetsHint": "Code for your backend to sign the token that host sign-in checks."
   },
   "toolArguments": {
     "none": "No details.",
@@ -1255,7 +1269,10 @@
     "callsPerMinute": "Calls per minute and user",
     "noLimit": "Empty: no limit.",
     "limits": "Limits",
-    "maxToolCalls": "Tool calls in one answer"
+    "maxToolCalls": "Tool calls in one answer",
+    "advanced": "Advanced",
+    "advancedHint": "Approve only for some arguments, how long to wait for approval, and call limits.",
+    "conditionFor": "When {{role}} needs approval"
   },
   "approvals": {
     "title": "Approvals",

@@ -2,14 +2,10 @@
 
 import { useEffect, useEffectEvent } from "react";
 
+import { POLL_FOR_MS, WAITING_POLL_MS, WORKING_POLL_MS } from "./chat-constants";
 import type { ChatMessage } from "./chat-reducer";
 
-/** A request may wait for hours, so its state is asked for now and then (owner, 2026-12-10). */
-export const WAITING_POLL_MS = 10_000;
-/** A run that goes on without a stream should end soon. */
-const WORKING_POLL_MS = 2_000;
-/** Reopening the conversation starts over. */
-export const POLL_FOR_MS = 30 * 60_000;
+export { POLL_FOR_MS, WAITING_POLL_MS };
 
 /** Calls `check` for every run that waits for a decision, at once and then while the page is visible. */
 export function useWaitingRuns(messages: ChatMessage[], check: (runId: string) => void) {

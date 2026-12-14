@@ -205,7 +205,7 @@
     "created": "Ngày tạo",
     "create": "Tạo ứng dụng",
     "createTitle": "Tạo ứng dụng",
-    "createDescription": "Đặt tên; phần còn lại cấu hình ở trang của ứng dụng.",
+    "createDescription": "Đặt tên và chọn model. App có sẵn một prompt để bạn sửa ngay.",
     "back": "Tất cả ứng dụng",
     "saved": "Đã lưu cài đặt ứng dụng.",
     "general": "Chung",
@@ -253,7 +253,8 @@
     "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này.",
     "deploymentsOn": "Deployment đang bật",
     "showToolActivity": "Hiện hoạt động của công cụ trong chat",
-    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện."
+    "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện.",
+    "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán."
   },
   "roles": {
     "title": "Vai trò",
@@ -277,7 +278,18 @@
     "noModel": "Chưa có model: đặt ở đây hoặc ở app",
     "appModelValue": "Model của app: {{model}}",
     "providerMissing": "provider chưa kết nối",
-    "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}."
+    "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}.",
+    "singleTitle": "Prompt",
+    "singleDescription": "Những gì trợ lý được dặn trước mỗi cuộc trò chuyện. Bấm xuất bản để thay đổi có hiệu lực.",
+    "secondTitle": "Trả lời khác nhau cho từng nhóm người dùng",
+    "secondDescription": "Thêm role thứ hai khi một số người dùng cần prompt hoặc công cụ khác.",
+    "addSecond": "Thêm role thứ hai",
+    "playground": {
+      "title": "Thử ngay",
+      "description": "Chat với bản nháp đã lưu, dùng kiến thức và công cụ thật của App. Cuộc chat ở đây không được lưu, và công cụ cần duyệt sẽ bị từ chối.",
+      "role": "Chat với vai trò",
+      "clear": "Chat mới"
+    }
   },
   "prompt": {
     "title": "Prompt",
@@ -330,6 +342,7 @@
     "send": "Gửi",
     "stop": "Dừng",
     "stopped": "Đã dừng.",
+    "thinking": "Đang trả lời…",
     "you": "Bạn nói:",
     "assistant": "Trợ lý nói:",
     "refused": {
@@ -675,7 +688,9 @@
       "saved": "Đã lưu cài đặt kiến thức.",
       "readableBy": "Đọc được bởi: {{roles}}",
       "noReader": "Không role nào của app này đọc được.",
-      "grantAccess": "Cấp quyền →"
+      "grantRoles": "Role của app này được đọc",
+      "grantRead": "Cấp quyền đọc",
+      "manageAccess": "Quản lý mọi quyền"
     },
     "test": {
       "title": "Thử truy xuất",
@@ -810,7 +825,8 @@
       "standalone": "Trang chat riêng",
       "api": "API",
       "console": "Trợ lý console",
-      "app_tool": "Được gọi như công cụ"
+      "app_tool": "Được gọi như công cụ",
+      "playground": "Playground"
     },
     "kindHints": {
       "widget": "nhúng chat vào website",
@@ -825,13 +841,14 @@
       "consoleOn": "Đang là trợ lý của Admin UI",
       "consoleOff": "Không phải trợ lý đang dùng của Admin UI"
     },
-    "tabsLabel": "Cài đặt deployment",
-    "tabs": {
-      "setup": "Thiết lập",
-      "identity": "Danh tính & role",
-      "keys": "Khoá",
+    "sections": {
+      "general": "Chung",
       "limits": "Giới hạn",
-      "connect": "Kết nối"
+      "connect": "Kết nối",
+      "history": "Lịch sử chat",
+      "advanced": "Cài đặt nâng cao",
+      "advancedHint": "Đăng nhập qua host, khoá ký, ánh xạ role, giới hạn và công cụ gỡ lỗi. Đa số deployment không cần tới.",
+      "needsAttention": "Cần xem lại"
     },
     "deleteTitle": "Xoá deployment",
     "deleteHint": "Hội thoại, khoá và bảng ánh xạ role của nó bị xoá theo.",
@@ -913,12 +930,7 @@
     "snippets": "Code",
     "snippetsHint": "Đã điền sẵn giá trị của deployment này. Secret lấy từ biến môi trường.",
     "snippetHtml": "Website (HTML)",
-    "snippetTokenNode": "Token người dùng (Node.js)",
-    "snippetTokenPython": "Token người dùng (Python)",
-    "snippetCurl": "curl (blocking)",
     "snippetCurlStreaming": "curl (streaming)",
-    "snippetApiNode": "Node.js",
-    "snippetApiPython": "Python",
     "pageUrl": "Địa chỉ trang",
     "copy": "Sao chép",
     "copied": "Đã chép",
@@ -956,7 +968,9 @@
       "wrong_audience": "Audience không khớp.",
       "missing_subject": "Token không có sub.",
       "no_allowed_role": "Không role nào trong token khớp role của app."
-    }
+    },
+    "tokenSnippets": "Ký token người dùng",
+    "tokenSnippetsHint": "Code để backend của bạn ký token mà phần đăng nhập qua host sẽ kiểm tra."
   },
   "toolArguments": {
     "none": "Không có chi tiết.",
@@ -1255,7 +1269,10 @@
     "callsPerMinute": "Số lượt gọi mỗi phút của một người",
     "noLimit": "Để trống: không giới hạn.",
     "limits": "Giới hạn",
-    "maxToolCalls": "Số lượt gọi công cụ trong một câu trả lời"
+    "maxToolCalls": "Số lượt gọi công cụ trong một câu trả lời",
+    "advanced": "Nâng cao",
+    "advancedHint": "Chỉ cần duyệt với một số tham số, thời gian chờ duyệt và giới hạn số lần gọi.",
+    "conditionFor": "Khi nào {{role}} cần duyệt"
   },
   "approvals": {
     "title": "Phê duyệt",
