@@ -91,6 +91,7 @@ class WidgetAdmissionService:
             deployment_name=found.deployment_name,
             access_mode=found.access_mode,
             history_enabled=found.history_enabled,
+            appearance=found.appearance,
         )
 
     def admit_standalone_public(self, code: str, session_id: str, *, client_ip: str) -> WidgetSession:

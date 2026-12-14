@@ -1,8 +1,10 @@
 "use client";
 
+import { type CSSProperties, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { apiErrorCode } from "@/shared/api";
+import { useThemePreference } from "@/shared/theme";
 import { Skeleton } from "@/shared/ui";
 
 import { adminFixHref } from "./admin-fix";
@@ -28,21 +30,76 @@ export function ChatWidget({ appCode }: { appCode: string }) {
     requestConsoleSession: bridge.requestConsoleSession,
   });
 
+  const appearance = settings.data?.appearance;
+  const activeTheme = useWidgetTheme(appearance?.theme, settings.data?.allow_same_origin ?? false);
+
   if (settings.isError) return <Notice code={apiErrorCode(settings.error) ?? "unknown"} />;
   if (session.isError) return <Notice code={apiErrorCode(session.error) ?? "unknown"} />;
   if (!session.data) return <Connecting />;
+
+  const accentStyle = appearance?.accent_color
+    ? ({ "--color-primary": appearance.accent_color } as CSSProperties)
+    : undefined;
+
   return (
-    <ChatPanel
-      auth={{
-        token: () => session.data?.token,
-        renew: async () => (await session.refetch()).data?.token,
-      }}
-      scopeKey={appCode}
-      historyEnabled={settings.data?.history_enabled ?? true}
-      adminFixHref={settings.data?.console_sign_in ? adminFixHref(session.data.token) : undefined}
-      onClose={bridge.close}
-    />
+    <div data-theme={activeTheme} style={accentStyle} className="h-full">
+      <ChatPanel
+        auth={{
+          token: () => session.data?.token,
+          renew: async () => (await session.refetch()).data?.token,
+        }}
+        scopeKey={appCode}
+        historyEnabled={settings.data?.history_enabled ?? true}
+        appearance={appearance}
+        adminFixHref={settings.data?.console_sign_in ? adminFixHref(session.data.token) : undefined}
+        onClose={bridge.close}
+      />
+    </div>
   );
+}
+
+/** True when this iframe is embedded inside the Admin Console on the same origin (e.g. Try it playground). */
+function isSameOriginParent(): boolean {
+  if (typeof window === "undefined" || window.parent === window) return false;
+  try {
+    return window.parent.location.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolves the effective widget theme and keeps `html[data-theme]` in sync:
+ * - Explicit deployment `appearance.theme` ("light" | "dark") always wins.
+ * - For same-origin embeds (Try it playground, Console assistant), follows the Admin Console's
+ *   theme setting live via `useThemePreference()` (which listens to `storage` events).
+ * - For external embeds with "auto", follows OS `prefers-color-scheme`.
+ */
+function useWidgetTheme(
+  appearanceTheme: string | undefined,
+  allowSameOrigin: boolean,
+): "light" | "dark" {
+  const { resolvedTheme } = useThemePreference();
+  let activeTheme: "light" | "dark";
+  if (appearanceTheme === "dark" || appearanceTheme === "light") {
+    activeTheme = appearanceTheme;
+  } else if (allowSameOrigin || isSameOriginParent()) {
+    activeTheme = resolvedTheme;
+  } else if (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  ) {
+    activeTheme = "dark";
+  } else {
+    activeTheme = "light";
+  }
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = activeTheme;
+  }, [activeTheme]);
+
+  return activeTheme;
 }
 
 function Connecting() {

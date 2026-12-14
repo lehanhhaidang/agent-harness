@@ -438,6 +438,30 @@ export const zDecisionResponse = z.object({
 });
 
 /**
+ * DeploymentAppearanceSchema
+ */
+export const zDeploymentAppearanceSchema = z.object({
+    accent_color: z.string().max(16).nullish(),
+    launcher_label: z.string().max(32).nullish(),
+    launcher_style: z.enum(['pill', 'circle']).optional().default('pill'),
+    position: z.enum(['right', 'left']).optional().default('right'),
+    radius: z.enum([
+        'sm',
+        'md',
+        'lg'
+    ]).optional().default('md'),
+    starter_prompts: z.array(z.string()).max(4).optional(),
+    subtitle: z.string().max(140).nullish(),
+    theme: z.enum([
+        'auto',
+        'light',
+        'dark'
+    ]).optional().default('auto'),
+    title: z.string().max(80).nullish(),
+    welcome_message: z.string().max(400).nullish()
+});
+
+/**
  * DeploymentKind
  */
 export const zDeploymentKind = z.enum([
@@ -504,6 +528,7 @@ export const zEmbedSettingsResponse = z.object({
     allow_same_origin: z.boolean().optional().default(false),
     allowed_origins: z.array(z.string()),
     anonymous_enabled: z.boolean(),
+    appearance: zDeploymentAppearanceSchema.optional(),
     console_sign_in: z.boolean().optional().default(false),
     history_enabled: z.boolean().optional().default(true),
     host_sign_in: z.boolean()
@@ -1648,6 +1673,7 @@ export const zDeploymentResponse = z.object({
     anonymous_enabled: z.boolean(),
     anonymous_role_id: z.uuid().nullable(),
     app_id: z.uuid(),
+    appearance: zDeploymentAppearanceSchema,
     code: z.string(),
     created_at: z.iso.datetime(),
     enabled: z.boolean(),
@@ -1681,6 +1707,7 @@ export const zDeploymentPatchBody = z.object({
     allowed_origins: z.array(z.string()).nullish(),
     anonymous_enabled: z.boolean().nullish(),
     anonymous_role_id: z.uuid().nullish(),
+    appearance: zDeploymentAppearanceSchema.nullish(),
     enabled: z.boolean().nullish(),
     history_enabled: z.boolean().nullish(),
     jwks_url: z.string().max(2048).nullish(),
@@ -1699,6 +1726,7 @@ export const zStandaloneDeploymentBody = z.object({
     access_mode: zStandaloneAccessMode,
     admin_role_id: z.uuid().nullish(),
     anonymous_role_id: z.uuid().nullish(),
+    appearance: zDeploymentAppearanceSchema.nullish(),
     enabled: z.boolean(),
     history_enabled: z.boolean().optional().default(true),
     member_role_id: z.uuid().nullish(),
@@ -1718,6 +1746,7 @@ export const zStandaloneSessionRequest = z.object({
 export const zStandaloneSettingsResponse = z.object({
     access_mode: zStandaloneAccessMode,
     app_name: z.string(),
+    appearance: zDeploymentAppearanceSchema.optional(),
     deployment_name: z.string(),
     history_enabled: z.boolean()
 });

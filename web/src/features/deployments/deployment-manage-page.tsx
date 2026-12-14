@@ -9,6 +9,7 @@ import { useAppReadiness } from "../apps/app-readiness";
 import { ConsoleDeploymentPanel } from "../apps/console-deployment-panel";
 import { AnonymousAccess, HostSignIn, RoleMappingEditor, StandaloneAccess } from "./access";
 import { ApiKeys } from "./api-keys";
+import { AppearanceSettings } from "./appearance-settings";
 import {
   CopyPromptPanel,
   QuickStart,
@@ -75,6 +76,9 @@ function BasicSections({ appId, deployment }: Props) {
         <StandaloneAccess appId={appId} deployment={deployment} />
       ) : null}
       {deployment.kind === "api" ? <ApiKeys appId={appId} deployment={deployment} /> : null}
+      {deployment.kind === "widget" || deployment.kind === "standalone" ? (
+        <AppearanceSettings deployment={deployment} />
+      ) : null}
       {deployment.kind === "standalone" ? (
         <StandaloneLink deployment={deployment} />
       ) : (

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Sparkles } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -25,10 +26,18 @@ export type DecideRequest = (
 export function MessageList({
   messages,
   adminFixHref,
+  title,
+  welcomeMessage,
+  starterPrompts,
+  onSelectPrompt,
   onDecide,
 }: {
   messages: ChatMessage[];
   adminFixHref?: string;
+  title?: string;
+  welcomeMessage?: string | null;
+  starterPrompts?: readonly string[];
+  onSelectPrompt?: (prompt: string) => void;
   onDecide: DecideRequest;
 }) {
   const { t } = useTranslation();
@@ -80,9 +89,14 @@ export function MessageList({
       aria-live="polite"
     >
       {messages.length === 0 ? (
-        <p className="pt-8 text-center text-sm text-muted">{t("widget.empty")}</p>
+        <EmptyWelcome
+          title={title || t("widget.title")}
+          welcomeMessage={welcomeMessage || t("widget.empty")}
+          starterPrompts={starterPrompts}
+          onSelectPrompt={onSelectPrompt}
+        />
       ) : (
-        <ol ref={contentRef} className="flex flex-col gap-3">
+        <ol ref={contentRef} className="flex flex-col gap-3.5">
           {messages.map((message) => (
             <MessageBubble
               key={message.id}
@@ -93,6 +107,52 @@ export function MessageList({
           ))}
         </ol>
       )}
+    </div>
+  );
+}
+
+function EmptyWelcome({
+  title,
+  welcomeMessage,
+  starterPrompts,
+  onSelectPrompt,
+}: {
+  title: string;
+  welcomeMessage: string;
+  starterPrompts?: readonly string[];
+  onSelectPrompt?: (prompt: string) => void;
+}) {
+  return (
+    <div className="flex h-full flex-col justify-between gap-4 py-4">
+      <div className="flex flex-col items-center gap-2.5 px-3 pt-6 text-center">
+        <span
+          aria-hidden="true"
+          className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"
+        >
+          <Sparkles size={20} />
+        </span>
+        <div className="text-sm font-semibold">{title}</div>
+        <p className="max-w-xs text-xs leading-relaxed text-muted">{welcomeMessage}</p>
+      </div>
+      {starterPrompts && starterPrompts.length > 0 && onSelectPrompt ? (
+        <div className="flex flex-col gap-1.5">
+          {starterPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => onSelectPrompt(prompt)}
+              className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left text-xs text-foreground transition-colors hover:border-muted/55 hover:bg-foreground/4"
+            >
+              <span className="line-clamp-2">{prompt}</span>
+              <ArrowRight
+                size={13}
+                aria-hidden="true"
+                className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+              />
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

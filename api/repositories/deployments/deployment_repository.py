@@ -8,6 +8,7 @@ from sqlalchemy import CursorResult, delete, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from domain.appearance import appearance_from_dict, appearance_to_dict
 from enums.accounts import WorkspaceRole
 from enums.deployments import HIDDEN_DEPLOYMENT_KINDS, DeploymentKind, RoleMatchMode, StandaloneAccessMode
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
@@ -85,6 +86,7 @@ def _deployment_record(
         role_mappings=tuple(mappings),
         created_at=row.created_at,
         history_enabled=row.history_enabled,
+        appearance=appearance_from_dict(row.appearance),
     )
 
 
@@ -508,6 +510,7 @@ class SqlDeploymentStore:
             dep.jwt_audience = data.jwt_audience
             dep.jwks_url = data.jwks_url
             dep.roles_claim = data.roles_claim
+            dep.appearance = appearance_to_dict(data.appearance)
             dep.updated_at = utcnow()
             session.flush()
             return self._record(session, workspace_id, dep)
@@ -529,6 +532,7 @@ class SqlDeploymentStore:
             dep.anonymous_role_id = data.anonymous_role_id if is_public else None
             dep.history_enabled = data.history_enabled
             dep.role_match_mode = RoleMatchMode.EXPLICIT
+            dep.appearance = appearance_to_dict(data.appearance)
             dep.updated_at = utcnow()
             session.execute(
                 delete(DeploymentRoleMapping).where(

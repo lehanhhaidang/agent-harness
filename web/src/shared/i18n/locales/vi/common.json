@@ -736,8 +736,8 @@
     "tools": "Công cụ",
     "build": "Xây dựng",
     "ship": "Triển khai & theo dõi",
-    "switchApp": "Chuyển ứng dụng",
-    "allApps": "Tất cả ứng dụng"
+    "switchApp": "Đổi app",
+    "allApps": "Tất cả app"
   },
   "readiness": {
     "title": "Mức sẵn sàng",
@@ -854,7 +854,46 @@
       "history": "Lịch sử chat",
       "advanced": "Cài đặt nâng cao",
       "advancedHint": "Đăng nhập qua host, khoá ký, ánh xạ role, giới hạn và công cụ gỡ lỗi. Đa số deployment không cần tới.",
-      "needsAttention": "Cần xem lại"
+      "needsAttention": "Cần xem lại",
+      "appearance": "Giao diện",
+      "appearanceHint": "Tuỳ chỉnh giao diện sáng/tối, màu nhấn, lời chào và câu hỏi gợi ý. Thay đổi áp dụng ngay lập tức cho mọi khung chat."
+    },
+    "appearance": {
+      "theme": "Chế độ màu",
+      "themes": {
+        "auto": "Tự động",
+        "light": "Sáng",
+        "dark": "Tối"
+      },
+      "accentColor": "Màu nhấn",
+      "title": "Tiêu đề đầu khung",
+      "titlePlaceholder": "Trợ lý hỗ trợ",
+      "subtitle": "Dòng mô tả phụ",
+      "subtitlePlaceholder": "Hỏi bất cứ điều gì về tài liệu & dịch vụ",
+      "welcome": "Lời chào ban đầu",
+      "welcomePlaceholder": "Xin chào! Hãy đặt câu hỏi để tôi hỗ trợ bạn.",
+      "starters": "Câu hỏi gợi ý",
+      "startersHint": "Mỗi dòng một câu (tối đa 4 câu), hiển thị khi hội thoại đang trống.",
+      "launcherStyle": "Kiểu nút nổi",
+      "launcherStyles": {
+        "pill": "Chữ + Icon",
+        "circle": "Icon tròn"
+      },
+      "launcherLabel": "Chữ trên nút nổi",
+      "launcherLabelPlaceholder": "Chat",
+      "position": "Vị trí",
+      "positions": {
+        "right": "Phải",
+        "left": "Trái"
+      },
+      "radius": "Bo góc",
+      "radii": {
+        "sm": "S",
+        "md": "M",
+        "lg": "L"
+      },
+      "reset": "Đặt lại mặc định",
+      "preview": "Xem trước trực tiếp"
     },
     "deleteTitle": "Xoá deployment",
     "deleteHint": "Hội thoại, khoá và bảng ánh xạ role của nó bị xoá theo.",

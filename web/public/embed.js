@@ -58,29 +58,89 @@
     };
   }
 
+  var RADIUS_PX = { sm: "10px", md: "16px", lg: "22px" };
+  var CHAT_ICON =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>';
+
   function floating(config, iframe) {
+    var open = false;
     var frame = document.createElement("div");
     frame.style.cssText =
       "position:fixed;right:20px;bottom:84px;width:380px;max-width:calc(100vw - 40px);" +
-      "height:600px;max-height:calc(100vh - 120px);border-radius:12px;overflow:hidden;" +
-      "box-shadow:0 10px 30px rgba(0,0,0,.2);background:#fff;z-index:2147483646;display:none;";
+      "height:600px;max-height:calc(100vh - 120px);border-radius:16px;overflow:hidden;" +
+      "box-shadow:0 24px 60px -12px rgba(0,0,0,.45),0 0 0 1px rgba(127,127,127,.18);" +
+      "background:#141519;z-index:2147483646;opacity:0;transform:translateY(12px) scale(.96);" +
+      "transform-origin:bottom right;pointer-events:none;visibility:hidden;" +
+      "transition:transform 200ms cubic-bezier(.2,.8,.2,1),opacity 160ms ease,visibility 200ms;";
     frame.appendChild(iframe);
 
     var button = document.createElement("button");
     button.type = "button";
-    button.textContent = config.launcherLabel || "Chat";
     button.setAttribute("aria-expanded", "false");
+    button.setAttribute("aria-label", config.launcherLabel || "Chat");
     button.style.cssText =
-      "position:fixed;right:20px;bottom:20px;height:48px;padding:0 20px;border:0;" +
-      "border-radius:24px;background:#3b5bdb;color:#fff;font:600 15px system-ui,sans-serif;" +
-      "cursor:pointer;z-index:2147483647;box-shadow:0 4px 14px rgba(0,0,0,.25);";
+      "position:fixed;right:20px;bottom:20px;height:48px;padding:0 18px;border:0;" +
+      "border-radius:24px;background:#4f6ef7;color:#fff;font:500 14px system-ui,sans-serif;" +
+      "display:inline-flex;align-items:center;justify-content:center;gap:8px;" +
+      "cursor:pointer;z-index:2147483647;" +
+      "box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(0,0,0,.28);" +
+      "transition:transform 150ms cubic-bezier(.2,.8,.2,1),filter 150ms;";
+    var labelSpan = document.createElement("span");
+    labelSpan.textContent = config.launcherLabel || "Chat";
+    button.innerHTML = CHAT_ICON;
+    button.appendChild(labelSpan);
 
-    function setOpen(open) {
-      frame.style.display = open ? "block" : "none";
+    function applyAppearance(appearance) {
+      if (!appearance || typeof appearance !== "object") return;
+      if (appearance.accent_color) button.style.background = appearance.accent_color;
+      if (appearance.theme === "light") frame.style.background = "#ffffff";
+      else if (appearance.theme === "dark") frame.style.background = "#141519";
+      if (appearance.radius && RADIUS_PX[appearance.radius]) {
+        frame.style.borderRadius = RADIUS_PX[appearance.radius];
+      }
+      var isLeft = appearance.position === "left";
+      frame.style.right = isLeft ? "auto" : "20px";
+      frame.style.left = isLeft ? "20px" : "auto";
+      frame.style.transformOrigin = isLeft ? "bottom left" : "bottom right";
+      button.style.right = isLeft ? "auto" : "20px";
+      button.style.left = isLeft ? "20px" : "auto";
+      var label = config.launcherLabel || appearance.launcher_label || "Chat";
+      button.setAttribute("aria-label", label);
+      labelSpan.textContent = label;
+      if (appearance.launcher_style === "circle") {
+        button.style.width = "48px";
+        button.style.padding = "0";
+        labelSpan.style.display = "none";
+      } else {
+        button.style.width = "auto";
+        button.style.padding = "0 18px";
+        labelSpan.style.display = "inline";
+      }
+    }
+
+    if (typeof fetch === "function") {
+      fetch(widgetOrigin + "/widget/api/apps/" + encodeURIComponent(config.appCode))
+        .then(function (res) {
+          return res.ok ? res.json() : null;
+        })
+        .then(function (data) {
+          if (data && data.appearance) applyAppearance(data.appearance);
+        })
+        .catch(function () {});
+    }
+
+    function setOpen(next) {
+      open = next;
+      frame.style.visibility = open ? "visible" : "hidden";
+      frame.style.opacity = open ? "1" : "0";
+      frame.style.transform = open ? "translateY(0) scale(1)" : "translateY(12px) scale(.96)";
+      frame.style.pointerEvents = open ? "auto" : "none";
       button.setAttribute("aria-expanded", String(open));
     }
     button.addEventListener("click", function () {
-      setOpen(frame.style.display === "none");
+      setOpen(!open);
     });
     document.body.appendChild(frame);
     document.body.appendChild(button);

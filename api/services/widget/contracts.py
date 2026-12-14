@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from domain.appearance import DeploymentAppearance
 from enums.deployments import RoleMatchMode, StandaloneAccessMode
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, RoleId, WorkspaceId
 
@@ -60,6 +61,7 @@ class EmbedSettings:
     allow_same_origin: bool = False
     console_sign_in: bool = False
     history_enabled: bool = True
+    appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +77,7 @@ class StandaloneInfo:
     anonymous_role: str | None
     anonymous_role_id: RoleId | None
     history_enabled: bool
+    appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +88,7 @@ class StandaloneSettings:
     deployment_name: str
     access_mode: StandaloneAccessMode
     history_enabled: bool
+    appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)

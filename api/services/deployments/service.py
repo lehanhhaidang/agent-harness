@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from domain.appearance import DeploymentAppearance, InvalidAppearanceError, normalize_appearance
 from domain.deployments.roles import extract_role_claims, resolve_roles
 from enums.accounts import AccountStatus, WorkspaceRole
 from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
@@ -166,6 +167,7 @@ class DeploymentService:
                 admin_role_id=pick("admin_role_id", mapped.get(WorkspaceRole.ADMIN.value)),
                 member_role_id=pick("member_role_id", mapped.get(WorkspaceRole.MEMBER.value)),
                 history_enabled=history,
+                appearance=_check_appearance(pick("appearance", current.appearance)),
             )
             _check_standalone(data)
             return self.store.save_standalone(caller.workspace_id, deployment_id, name, data)
@@ -552,4 +554,14 @@ def _widget_settings(
         jwt_audience=optional_text(pick("jwt_audience", current.jwt_audience)),
         jwks_url=optional_text(pick("jwks_url", current.jwks_url)),
         roles_claim=roles_claim,
+        appearance=_check_appearance(pick("appearance", current.appearance)),
     )
+
+
+def _check_appearance(value: DeploymentAppearance | None) -> DeploymentAppearance:
+    if value is None:
+        return DeploymentAppearance()
+    try:
+        return normalize_appearance(value)
+    except InvalidAppearanceError as error:
+        raise InvalidDeploymentSettingsError(error.message) from error

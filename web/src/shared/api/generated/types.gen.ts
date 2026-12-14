@@ -1454,6 +1454,52 @@ export type DecisionResponse = {
 };
 
 /**
+ * DeploymentAppearanceSchema
+ */
+export type DeploymentAppearanceSchema = {
+    /**
+     * Accent Color
+     */
+    accent_color?: string | null;
+    /**
+     * Launcher Label
+     */
+    launcher_label?: string | null;
+    /**
+     * Launcher Style
+     */
+    launcher_style?: 'pill' | 'circle';
+    /**
+     * Position
+     */
+    position?: 'right' | 'left';
+    /**
+     * Radius
+     */
+    radius?: 'sm' | 'md' | 'lg';
+    /**
+     * Starter Prompts
+     */
+    starter_prompts?: Array<string>;
+    /**
+     * Subtitle
+     */
+    subtitle?: string | null;
+    /**
+     * Theme
+     */
+    theme?: 'auto' | 'light' | 'dark';
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Welcome Message
+     */
+    welcome_message?: string | null;
+};
+
+/**
  * DeploymentKind
  */
 export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool' | 'playground';
@@ -1481,6 +1527,7 @@ export type DeploymentPatchBody = {
      * Anonymous Role Id
      */
     anonymous_role_id?: string | null;
+    appearance?: DeploymentAppearanceSchema | null;
     /**
      * Enabled
      */
@@ -1539,6 +1586,7 @@ export type DeploymentResponse = {
      * App Id
      */
     app_id: string;
+    appearance: DeploymentAppearanceSchema;
     /**
      * Code
      */
@@ -1733,6 +1781,7 @@ export type EmbedSettingsResponse = {
      * Anonymous Enabled
      */
     anonymous_enabled: boolean;
+    appearance?: DeploymentAppearanceSchema;
     /**
      * Console Sign In
      */
@@ -3763,6 +3812,7 @@ export type StandaloneDeploymentBody = {
      * Anonymous Role Id
      */
     anonymous_role_id?: string | null;
+    appearance?: DeploymentAppearanceSchema | null;
     /**
      * Enabled
      */
@@ -3800,6 +3850,7 @@ export type StandaloneSettingsResponse = {
      * App Name
      */
     app_name: string;
+    appearance?: DeploymentAppearanceSchema;
     /**
      * Deployment Name
      */

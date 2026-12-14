@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from controllers.appearance import DeploymentAppearanceSchema
 from controllers.widget.client_ip import ClientIpDep
 from enums.deployments import StandaloneAccessMode
 from extensions.dependencies import ServicesDep
@@ -43,6 +44,7 @@ class EmbedSettingsResponse(BaseModel):
     host_sign_in: bool
     console_sign_in: bool = False
     history_enabled: bool = True
+    appearance: DeploymentAppearanceSchema = Field(default_factory=DeploymentAppearanceSchema)
 
 
 class StandaloneSettingsResponse(BaseModel):
@@ -50,6 +52,7 @@ class StandaloneSettingsResponse(BaseModel):
     deployment_name: str
     access_mode: StandaloneAccessMode
     history_enabled: bool
+    appearance: DeploymentAppearanceSchema = Field(default_factory=DeploymentAppearanceSchema)
 
 
 class StandaloneSessionRequest(BaseModel):
@@ -134,6 +137,7 @@ def get_embed_settings(
         host_sign_in=settings.host_sign_in,
         console_sign_in=settings.console_sign_in,
         history_enabled=settings.history_enabled,
+        appearance=DeploymentAppearanceSchema.from_domain(settings.appearance),
     )
 
 
@@ -148,6 +152,7 @@ def get_standalone_settings(
         deployment_name=settings.deployment_name,
         access_mode=settings.access_mode,
         history_enabled=settings.history_enabled,
+        appearance=DeploymentAppearanceSchema.from_domain(settings.appearance),
     )
 
 

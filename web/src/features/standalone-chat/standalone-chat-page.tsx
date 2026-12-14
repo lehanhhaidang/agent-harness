@@ -1,8 +1,9 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { Sparkles, SquarePen } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -89,8 +90,15 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
   const history = useWidgetConversations(auth, scopeKey, settings.history_enabled);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
 
-  const activeTitle =
-    history.data?.find((c) => c.id === state.conversationId)?.title ?? settings.app_name;
+  const appearance = settings.appearance;
+  const brandTitle = appearance?.title || settings.app_name;
+  const brandSubtitle = appearance?.subtitle || null;
+  const activeTitle = history.data?.find((c) => c.id === state.conversationId)?.title ?? brandTitle;
+  const themeOverride =
+    appearance?.theme && appearance.theme !== "auto" ? appearance.theme : undefined;
+  const accentStyle = appearance?.accent_color
+    ? ({ "--color-primary": appearance.accent_color } as CSSProperties)
+    : undefined;
 
   async function selectConversation(conversationId: string) {
     setSidebarOpen(false);
@@ -111,26 +119,39 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-surface text-foreground">
+    <div
+      data-theme={themeOverride}
+      style={accentStyle}
+      className="flex h-dvh overflow-hidden bg-background text-foreground"
+    >
       {settings.history_enabled ? (
         <aside
           aria-label={t("widget.history")}
           className={cx(
-            "z-20 flex w-72 shrink-0 flex-col border-r border-border bg-background",
+            "z-20 flex w-72 shrink-0 flex-col border-r border-border bg-surface",
             sidebarOpen ? "fixed inset-y-0 left-0 md:static" : "hidden md:flex",
           )}
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <span className="truncate font-semibold">{settings.app_name}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+              >
+                <Sparkles size={13} />
+              </span>
+              <span className="truncate text-sm font-semibold">{brandTitle}</span>
+            </div>
             <Button
               variant="secondary"
-              className="h-8 px-3"
+              className="h-8 px-2.5 text-xs"
               disabled={state.busy}
               onClick={() => {
                 setSidebarOpen(false);
                 reset();
               }}
             >
+              <SquarePen size={13} aria-hidden="true" />
               {t("widget.newChat")}
             </Button>
           </div>
@@ -155,8 +176,8 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
           className="fixed inset-0 z-10 bg-black/40 md:hidden"
         />
       ) : null}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+        <header className="flex shrink-0 items-center gap-3 border-b border-border bg-surface/80 px-4 py-3 backdrop-blur-xs">
           {settings.history_enabled ? (
             <Button
               variant="secondary"
@@ -166,15 +187,33 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
               {t("widget.history")}
             </Button>
           ) : null}
-          <h1 className="min-w-0 flex-1 truncate text-base font-semibold">{activeTitle}</h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-semibold leading-tight">{activeTitle}</h1>
+            {brandSubtitle && activeTitle === brandTitle ? (
+              <p className="mt-0.5 truncate text-xs text-muted">{brandSubtitle}</p>
+            ) : null}
+          </div>
           {!settings.history_enabled ? (
-            <Button variant="secondary" className="h-8 px-3" disabled={state.busy} onClick={reset}>
+            <Button
+              variant="secondary"
+              className="h-8 px-3 text-xs"
+              disabled={state.busy}
+              onClick={reset}
+            >
+              <SquarePen size={13} aria-hidden="true" />
               {t("widget.newChat")}
             </Button>
           ) : null}
         </header>
         <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
-          <MessageList messages={state.messages} onDecide={decide} />
+          <MessageList
+            messages={state.messages}
+            title={brandTitle}
+            welcomeMessage={appearance?.welcome_message}
+            starterPrompts={appearance?.starter_prompts}
+            onSelectPrompt={ask}
+            onDecide={decide}
+          />
           <ChatComposer
             busy={state.busy}
             canStop={state.runId !== null}

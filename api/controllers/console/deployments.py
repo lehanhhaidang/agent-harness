@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Path, status
 from pydantic import BaseModel, Field
 
+from controllers.appearance import DeploymentAppearanceSchema
 from controllers.console.admission import AccountDep, AdminDep
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from extensions.dependencies import ServicesDep
@@ -80,6 +81,7 @@ class DeploymentResponse(BaseModel):
     roles_claim: str
     role_match_mode: RoleMatchMode
     history_enabled: bool
+    appearance: DeploymentAppearanceSchema
     signing_keys: list[SigningKeyResponse]
     role_mappings: list[RoleMappingEntryResponse]
     created_at: datetime
@@ -108,6 +110,7 @@ class StandaloneDeploymentBody(BaseModel):
     owner_role_id: UUID | None = None
     admin_role_id: UUID | None = None
     member_role_id: UUID | None = None
+    appearance: DeploymentAppearanceSchema | None = None
     history_enabled: bool = True
 
 
@@ -201,6 +204,7 @@ def _deployment(record: DeploymentRecord) -> DeploymentResponse:
         roles_claim=record.roles_claim,
         role_match_mode=record.role_match_mode,
         history_enabled=record.history_enabled,
+        appearance=DeploymentAppearanceSchema.from_domain(record.appearance),
         signing_keys=[_signing_key(key) for key in record.signing_keys],
         role_mappings=[_role_mapping(entry) for entry in record.role_mappings],
         created_at=record.created_at,
@@ -505,6 +509,7 @@ class DeploymentPatchBody(BaseModel):
     owner_role_id: UUID | None = None
     admin_role_id: UUID | None = None
     member_role_id: UUID | None = None
+    appearance: DeploymentAppearanceSchema | None = None
 
 
 def _role(value: UUID | None) -> RoleId | None:
@@ -540,6 +545,7 @@ def update_deployment(
         owner_role_id=_role(body.owner_role_id),
         admin_role_id=_role(body.admin_role_id),
         member_role_id=_role(body.member_role_id),
+        appearance=body.appearance.to_domain() if body.appearance is not None else None,
     )
     return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))
 
