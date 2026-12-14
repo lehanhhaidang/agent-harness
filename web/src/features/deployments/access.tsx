@@ -27,7 +27,7 @@ export function AnonymousAccess({ appId, deployment }: Props) {
   const update = useUpdateDeployment();
   const path = { deployment_id: deployment.id };
   return (
-    <Panel title={t("apps.anonymous")} description={t("apps.anonymousHint")}>
+    <Panel layout="split" title={t("apps.anonymous")} description={t("apps.anonymousHint")}>
       <CheckboxField
         name="anonymous_enabled"
         label={t("apps.anonymousEnabled")}
@@ -190,7 +190,7 @@ export function StandaloneAccess({ appId, deployment }: Props) {
   const mapped = (role: string) =>
     deployment.role_mappings.find((entry) => entry.external_role === role)?.role_id ?? null;
   return (
-    <Panel title={t("apps.standaloneTitle")} description={t("apps.standaloneHint")}>
+    <Panel layout="split" title={t("apps.standaloneTitle")} description={t("apps.standaloneHint")}>
       <SelectField
         name="access_mode"
         label={t("apps.standaloneAccessMode")}

@@ -22,6 +22,7 @@ import {
   Field,
   FieldControl,
   FormError,
+  ListCard,
   PageHeader,
   Panel,
   SelectField,
@@ -109,14 +110,20 @@ export function AuditLogPage({ apps }: { apps: AppResponse[] }) {
       <Panel title={t("audit.events")}>
         <FormError>{events.isError ? errorText(events.error) : null}</FormError>
         {!rows && !events.isError ? (
-          <TableSkeleton columns={4} label={t("common.loading")} />
+          <ListCard className="px-4">
+            <TableSkeleton columns={4} label={t("common.loading")} />
+          </ListCard>
         ) : null}
         {rows?.length === 0 ? <p className="text-sm text-muted">{t("audit.empty")}</p> : null}
-        <ul className="flex flex-col">
-          {rows?.map((event) => (
-            <EventRow key={event.id} event={event} apps={apps} />
-          ))}
-        </ul>
+        {rows?.length ? (
+          <ListCard>
+            <ul className="divide-y divide-border">
+              {rows.map((event) => (
+                <EventRow key={event.id} event={event} apps={apps} />
+              ))}
+            </ul>
+          </ListCard>
+        ) : null}
         {events.hasNextPage ? (
           <Button
             variant="secondary"
@@ -198,9 +205,9 @@ function EventRow({ event, apps }: { event: AuditEventResponse; apps: AppRespons
   const member = members.data?.find((candidate) => candidate.account_id === event.actor_id);
   const app = apps.find((candidate) => candidate.id === event.app_id);
   return (
-    <li className="border-t border-border first:border-t-0">
+    <li className="px-4">
       <details>
-        <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
           <time dateTime={event.created_at} className="w-44 shrink-0 text-muted tabular-nums">
             {format.dateTime(event.created_at)}
           </time>

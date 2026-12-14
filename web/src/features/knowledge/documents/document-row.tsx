@@ -20,11 +20,11 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
   const ids = { path: { kb_id: kb.id, doc_id: doc.id } };
 
   return (
-    <tr className="border-t border-border align-top">
-      <td className="py-2 pr-3">
+    <tr className="border-t border-border align-top transition-colors hover:bg-foreground/4">
+      <td className="py-2.5 pr-3">
         <Link
           href={`/knowledge/${kb.id}/documents/${doc.id}`}
-          className="font-medium break-words text-primary hover:underline"
+          className="font-medium break-words text-foreground transition-colors hover:text-primary"
         >
           {doc.name}
         </Link>

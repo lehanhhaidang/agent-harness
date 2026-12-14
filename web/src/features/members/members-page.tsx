@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useCurrentAdmin } from "@/features/session";
 import { type MemberResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { ConfirmButton, FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
+import { ConfirmButton, FormError, ListCard, PageHeader, TableSkeleton } from "@/shared/ui";
 
 import { AddMemberDialog } from "./add-member-dialog";
 import { useMembers, useRemoveMember } from "./members-queries";
@@ -30,26 +30,30 @@ export function MembersPage() {
         description={isOwner ? t("members.description") : t("members.adminDescription")}
         actions={<AddMemberDialog canAddAdmins={isOwner} />}
       />
-      <Panel title={t("members.listTitle")}>
-        <FormError>{members.isError ? errorText(members.error) : null}</FormError>
-        {!members.data && !members.isError ? (
+      <FormError>{members.isError ? errorText(members.error) : null}</FormError>
+      {!members.data && !members.isError ? (
+        <ListCard className="px-4">
           <TableSkeleton rows={2} columns={5} label={t("common.loading")} />
-        ) : null}
-        {members.data ? (
+        </ListCard>
+      ) : null}
+      {members.data ? (
+        <ListCard>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-muted">
+              <thead className="border-b border-border bg-background/40 text-xs text-muted">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">{t("fields.name")}</th>
-                  <th className="py-2 pr-3 font-medium">{t("fields.email")}</th>
-                  <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("members.role")}</th>
-                  <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("members.joined")}</th>
-                  <th className="w-28 py-2 text-right whitespace-nowrap">
+                  <th className="px-4 py-2.5 font-medium">{t("fields.name")}</th>
+                  <th className="px-4 py-2.5 font-medium">{t("fields.email")}</th>
+                  <th className="px-4 py-2.5 font-medium whitespace-nowrap">{t("members.role")}</th>
+                  <th className="px-4 py-2.5 font-medium whitespace-nowrap">
+                    {t("members.joined")}
+                  </th>
+                  <th className="w-28 px-4 py-2.5 text-right whitespace-nowrap">
                     <span className="sr-only">{t("common.actions")}</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {members.data.map((member) => (
                   <MemberRow
                     key={member.account_id}
@@ -60,8 +64,8 @@ export function MembersPage() {
               </tbody>
             </table>
           </div>
-        ) : null}
-      </Panel>
+        </ListCard>
+      ) : null}
     </>
   );
 }
@@ -73,18 +77,20 @@ function MemberRow({ member, canRemove }: { member: MemberResponse; canRemove: b
   const remove = useRemoveMember();
 
   return (
-    <tr className="border-t border-border">
-      <td className="py-2 pr-3">{member.name}</td>
-      <td className="py-2 pr-3">{member.email}</td>
-      <td className="py-2 pr-3 whitespace-nowrap">
-        {t(
-          `members.${member.role === OWNER ? "owner" : member.role === ADMIN ? "admin" : "member"}`,
-        )}
+    <tr className="transition-colors hover:bg-foreground/3">
+      <td className="px-4 py-3 font-medium">{member.name}</td>
+      <td className="px-4 py-3 text-muted">{member.email}</td>
+      <td className="px-4 py-3 whitespace-nowrap">
+        <span className="rounded bg-foreground/6 px-2 py-0.5 text-xs text-muted">
+          {t(
+            `members.${member.role === OWNER ? "owner" : member.role === ADMIN ? "admin" : "member"}`,
+          )}
+        </span>
       </td>
-      <td className="py-2 pr-3 tabular-nums whitespace-nowrap">
+      <td className="px-4 py-3 text-xs text-muted tabular-nums whitespace-nowrap">
         {format.dateTime(member.joined_at)}
       </td>
-      <td className="py-2 text-right whitespace-nowrap">
+      <td className="px-4 py-3 text-right whitespace-nowrap">
         {canRemove ? (
           <ConfirmButton
             title={t("members.removeTitle", { name: member.name })}

@@ -1,16 +1,20 @@
 "use client";
 
+import { ArrowRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
 import {
+  cx,
   Field,
   FieldControl,
   FormDialog,
   FormError,
   formText,
-  PanelSkeleton,
+  ListCard,
+  ListCardSkeleton,
+  PageHeader,
   SelectField,
   Switch,
 } from "@/shared/ui";
@@ -25,34 +29,54 @@ export function deploymentHref(appId: string, deployment: DeploymentResponse): s
   return `/apps/${appId}/deployments/${deployment.id}`;
 }
 
-/** Every channel of the app as a card (spec P2-08 example 5). */
+/** Every channel of the app as a divided list, with a dialog to add another channel. */
 export function DeploymentsPage({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const deployments = useDeployments(appId);
 
   if (deployments.isError) return <FormError>{errorText(deployments.error)}</FormError>;
-  if (!deployments.data) return <PanelSkeleton lines={4} />;
+  if (!deployments.data) {
+    return (
+      <>
+        <PageHeader title={t("appNav.deployments")} />
+        <ListCardSkeleton rows={3} label={t("common.loading")} />
+      </>
+    );
+  }
   const hasConsole = deployments.data.some((deployment) => deployment.kind === "console");
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {deployments.data.map((deployment) => (
-        <DeploymentCard key={deployment.id} appId={appId} deployment={deployment} />
-      ))}
-      {hasConsole ? null : (
-        <article className="flex flex-col gap-2 rounded-panel border border-dashed border-border p-4">
-          <h3 className="font-semibold">{t("deployments.kinds.console")}</h3>
-          <p className="text-sm text-muted">{t("deployments.kindHints.console")}</p>
+    <>
+      <PageHeader title={t("appNav.deployments")} actions={<AddDeploymentDialog appId={appId} />} />
+      <ListCard>
+        {deployments.data.map((deployment) => (
+          <DeploymentRow key={deployment.id} appId={appId} deployment={deployment} />
+        ))}
+        {hasConsole ? null : (
           <Link
             href={`/apps/${appId}/deployments/console`}
-            className="mt-auto text-sm font-medium text-primary hover:underline"
+            className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4"
           >
-            {t("deployments.setUp")}
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-muted/35" />
+                <span className="text-sm font-medium">{t("deployments.kinds.console")}</span>
+              </div>
+              <p className="pl-4 text-xs text-muted">{t("deployments.kindHints.console")}</p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors group-hover:text-foreground">
+              {t("deployments.setUp")}
+              <ArrowRight
+                size={13}
+                aria-hidden="true"
+                className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+              />
+            </span>
           </Link>
-        </article>
-      )}
-      <AddDeploymentCard appId={appId} />
-    </div>
+        )}
+      </ListCard>
+    </>
   );
 }
 
@@ -77,7 +101,7 @@ function summary(
   }
 }
 
-function DeploymentCard({ appId, deployment }: { appId: string; deployment: DeploymentResponse }) {
+function DeploymentRow({ appId, deployment }: { appId: string; deployment: DeploymentResponse }) {
   const { t } = useTranslation();
   const update = useUpdateDeployment();
   const readiness = useAppReadiness(appId);
@@ -85,103 +109,116 @@ function DeploymentCard({ appId, deployment }: { appId: string; deployment: Depl
     (check) => check.subject.id === deployment.id && check.status !== "done",
   );
   const href = deploymentHref(appId, deployment);
+  const hasIssue = Boolean(failing && failing.length > 0);
+
   return (
-    <article className="flex flex-col gap-2 rounded-panel border border-border bg-surface p-4">
-      <header className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col">
-          <span className="text-xs font-medium tracking-wide text-muted uppercase">
+    <div className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4">
+      <Link href={href} className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className={cx(
+              "size-2 shrink-0 rounded-full",
+              hasIssue ? "bg-danger" : deployment.enabled ? "bg-success" : "bg-muted/35",
+            )}
+          />
+          <span className="truncate text-sm font-medium text-foreground">{deployment.name}</span>
+          <span className="rounded bg-foreground/6 px-1.5 py-0.5 text-[11px] text-muted">
             {t(`deployments.kinds.${deployment.kind}`)}
           </span>
-          <h3 className="truncate font-semibold">{deployment.name}</h3>
+          {hasIssue && failing ? (
+            <span className="text-xs font-medium text-danger">
+              {t("readiness.toFix", { count: failing.length })}
+            </span>
+          ) : null}
         </div>
-        {deployment.kind === "console" ? null : (
-          <Switch
-            aria-label={t("deployments.enabled", { name: deployment.name })}
-            checked={deployment.enabled}
-            disabled={update.isPending}
-            onCheckedChange={(checked) =>
-              update.mutate({ path: { deployment_id: deployment.id }, body: { enabled: checked } })
-            }
-          />
-        )}
-      </header>
-      <p className="text-sm text-muted">{summary(t as never, deployment)}</p>
-      {failing && failing.length > 0 ? (
-        <p className="text-xs text-danger">{t("readiness.toFix", { count: failing.length })}</p>
-      ) : deployment.enabled ? (
-        <p className="text-xs text-success">{t("readiness.ready")}</p>
-      ) : null}
-      <div className="mt-auto flex gap-3 pt-2 text-sm font-medium">
-        <Link href={href} className="text-primary hover:underline">
-          {t("deployments.manage")}
-        </Link>
+        <p className="pl-4.5 text-xs text-muted">{summary(t as never, deployment)}</p>
+      </Link>
+
+      <div className="flex items-center gap-2.5">
         {deployment.kind === "standalone" ? (
           <a
             href={`/s/${deployment.code}`}
             target="_blank"
             rel="noreferrer"
-            className="text-primary hover:underline"
+            className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
           >
             {t("deployments.open")}
+            <ExternalLink size={12} aria-hidden="true" />
           </a>
         ) : null}
+        {deployment.kind === "console" ? null : (
+          <Switch
+            aria-label={t("deployments.enabled", { name: deployment.name })}
+            checked={
+              update.isPending
+                ? (update.variables?.body.enabled ?? deployment.enabled)
+                : deployment.enabled
+            }
+            onCheckedChange={(checked) => {
+              if (!update.isPending) {
+                update.mutate({
+                  path: { deployment_id: deployment.id },
+                  body: { enabled: checked },
+                });
+              }
+            }}
+          />
+        )}
+        <Link
+          href={href}
+          className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
+        >
+          {t("deployments.manage")}
+          <ArrowRight
+            size={13}
+            aria-hidden="true"
+            className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+          />
+        </Link>
       </div>
-    </article>
+    </div>
   );
 }
 
-function AddDeploymentCard({ appId }: { appId: string }) {
+function AddDeploymentDialog({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const create = useCreateDeployment();
   return (
-    <article className="flex flex-col gap-2 rounded-panel border border-dashed border-border p-4">
-      <h3 className="font-semibold">{t("deployments.add")}</h3>
-      <ul className="flex flex-col gap-1 text-sm text-muted">
-        {CREATABLE.map((kind) => (
-          <li key={kind}>
-            <span className="font-medium text-foreground">{t(`deployments.kinds.${kind}`)}</span>
-            {" — "}
-            {t(`deployments.kindHints.${kind}`)}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-auto pt-2">
-        <FormDialog
-          label={t("deployments.add")}
-          title={t("deployments.addTitle")}
-          cancelLabel={t("common.cancel")}
-          error={create.isError ? errorText(create.error) : null}
-          pending={create.isPending}
-          onOpen={create.reset}
-          onSubmit={(form, close) =>
-            create.mutate(
-              {
-                path: { app_id: appId },
-                body: {
-                  kind: formText(form, "kind") as Creatable,
-                  name: formText(form, "name").trim(),
-                },
-              },
-              { onSuccess: close },
-            )
-          }
-        >
-          <SelectField
-            name="kind"
-            label={t("deployments.kind")}
-            defaultValue="widget"
-            required
-            options={CREATABLE.map((kind) => ({
-              value: kind,
-              label: t(`deployments.kinds.${kind}`),
-            }))}
-          />
-          <Field label={t("fields.name")}>
-            <FieldControl name="name" required maxLength={128} />
-          </Field>
-        </FormDialog>
-      </div>
-    </article>
+    <FormDialog
+      label={t("deployments.add")}
+      title={t("deployments.addTitle")}
+      cancelLabel={t("common.cancel")}
+      error={create.isError ? errorText(create.error) : null}
+      pending={create.isPending}
+      onOpen={create.reset}
+      onSubmit={(form, close) =>
+        create.mutate(
+          {
+            path: { app_id: appId },
+            body: {
+              kind: formText(form, "kind") as Creatable,
+              name: formText(form, "name").trim(),
+            },
+          },
+          { onSuccess: close },
+        )
+      }
+    >
+      <SelectField
+        name="kind"
+        label={t("deployments.kind")}
+        defaultValue="widget"
+        required
+        options={CREATABLE.map((kind) => ({
+          value: kind,
+          label: t(`deployments.kinds.${kind}`),
+        }))}
+      />
+      <Field label={t("fields.name")}>
+        <FieldControl name="name" required maxLength={128} />
+      </Field>
+    </FormDialog>
   );
 }

@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
-import { Breadcrumbs, Disclosure, FormError, PageHeader, PanelSkeleton } from "@/shared/ui";
+import { Disclosure, FormError, PageHeader, Skeleton } from "@/shared/ui";
 
 import { useAppReadiness } from "../apps/app-readiness";
 import { ConsoleDeploymentPanel } from "../apps/console-deployment-panel";
@@ -34,28 +34,14 @@ export function DeploymentManagePage({
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const deployments = useDeployments(appId);
-  const list = `/apps/${appId}/deployments`;
-  const crumbs = (label: string) => (
-    <Breadcrumbs
-      ariaLabel={t("nav.breadcrumb")}
-      backHref={list}
-      backLabel={t("deployments.back")}
-      items={[{ label: t("appNav.deployments"), href: list }, { label }]}
-    />
-  );
 
   if (deployments.isError) return <FormError>{errorText(deployments.error)}</FormError>;
-  if (!deployments.data) return <PanelSkeleton lines={4} />;
+  if (!deployments.data) return <DeploymentManageSkeleton label={t("common.loading")} />;
   if (
     deploymentId === "console" ||
     deployments.data.find((d) => d.id === deploymentId)?.kind === "console"
   ) {
-    return (
-      <>
-        {crumbs(t("deployments.kinds.console"))}
-        <ConsoleDeploymentPanel appId={appId} />
-      </>
-    );
+    return <ConsoleDeploymentPanel appId={appId} />;
   }
   const deployment = deployments.data.find((d) => d.id === deploymentId);
   if (!deployment) return <FormError>{t("deployments.notFound")}</FormError>;
@@ -64,7 +50,6 @@ export function DeploymentManagePage({
     .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   return (
     <>
-      {crumbs(deployment.name)}
       <PageHeader title={deployment.name} description={t(`deployments.kinds.${deployment.kind}`)} />
       <BasicSections appId={appId} deployment={deployment} />
       <AdvancedSections
@@ -124,5 +109,46 @@ function AdvancedSections({ appId, deployment, deletable }: Props & { deletable:
       {hostSignIn ? <CopyPromptPanel appId={appId} deployment={deployment} /> : null}
       {deletable ? <DeleteDeployment appId={appId} deployment={deployment} /> : null}
     </Disclosure>
+  );
+}
+
+/** Skeleton matching the deployment manage page: header, General settings card, and Appearance card. */
+function DeploymentManageSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="skeleton-reveal flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-7 w-44" />
+        <Skeleton className="h-4 w-28" />
+      </div>
+      <div className="flex flex-col gap-4 rounded-panel border border-border bg-surface p-5">
+        <Skeleton className="h-5 w-28" />
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-5 w-9 rounded-full" />
+          <Skeleton className="h-4 w-24" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-3.5 w-16" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-4 rounded-panel border border-border bg-surface p-5">
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-3.5 w-72 max-w-full" />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+          <Skeleton className="h-56 w-full rounded-panel" />
+        </div>
+      </div>
+    </div>
   );
 }

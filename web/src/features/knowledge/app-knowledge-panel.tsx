@@ -12,6 +12,7 @@ import {
   FormError,
   formChecked,
   formText,
+  PageHeader,
   Panel,
   SkeletonLines,
   useSaveIndicator,
@@ -58,21 +59,22 @@ export function AppKnowledgePanel({ appId }: { appId: string }) {
   const indicator = useSaveIndicator();
 
   return (
-    <Panel
-      title={t("knowledge.app.title")}
-      description={t("knowledge.app.hint")}
-      saveState={indicator.status}
-      savingLabel={t("common.saving")}
-      savedLabel={t("common.saved")}
-    >
-      <FormError>{current.isError ? errorText(current.error) : null}</FormError>
-      {!current.data && !current.isError ? (
-        <SkeletonLines rows={3} label={t("common.loading")} />
-      ) : null}
-      {current.data ? (
-        <AppKnowledgeForm appId={appId} current={current.data} indicator={indicator} />
-      ) : null}
-    </Panel>
+    <>
+      <PageHeader title={t("knowledge.app.title")} description={t("knowledge.app.hint")} />
+      <Panel
+        saveState={indicator.status}
+        savingLabel={t("common.saving")}
+        savedLabel={t("common.saved")}
+      >
+        <FormError>{current.isError ? errorText(current.error) : null}</FormError>
+        {!current.data && !current.isError ? (
+          <SkeletonLines rows={3} label={t("common.loading")} />
+        ) : null}
+        {current.data ? (
+          <AppKnowledgeForm appId={appId} current={current.data} indicator={indicator} />
+        ) : null}
+      </Panel>
+    </>
   );
 }
 
@@ -134,46 +136,50 @@ function AppKnowledgeForm({
   }
 
   return (
-    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-4">
+    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-5">
       <BaseChoices
         appId={appId}
         linked={linked}
         onToggle={scheduleCommit}
         onQuickCreated={(kbId) => commit(kbId)}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("knowledge.topK")} description={t("knowledge.app.topKHint")}>
-          <FieldControl
-            name="top_k"
-            type="number"
-            required
-            min={1}
-            max={20}
-            defaultValue={retrieval?.top_k ?? 4}
-            onBlur={() => commit()}
-          />
-        </Field>
-        <Field
-          label={t("knowledge.scoreThreshold")}
-          description={t("knowledge.scoreThresholdHint")}
-        >
-          <FieldControl
-            name="score_threshold"
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            defaultValue={retrieval?.score_threshold ?? undefined}
-            onBlur={() => commit()}
-          />
-        </Field>
+      <div className="flex flex-col gap-4 border-t border-border pt-5">
+        <div className="grid max-w-md gap-4 sm:grid-cols-2">
+          <Field label={t("knowledge.topK")} description={t("knowledge.app.topKHint")}>
+            <FieldControl
+              name="top_k"
+              type="number"
+              required
+              min={1}
+              max={20}
+              className="w-28"
+              defaultValue={retrieval?.top_k ?? 4}
+              onBlur={() => commit()}
+            />
+          </Field>
+          <Field
+            label={t("knowledge.scoreThreshold")}
+            description={t("knowledge.scoreThresholdHint")}
+          >
+            <FieldControl
+              name="score_threshold"
+              type="number"
+              min={0}
+              max={1}
+              step={0.05}
+              className="w-28"
+              defaultValue={retrieval?.score_threshold ?? undefined}
+              onBlur={() => commit()}
+            />
+          </Field>
+        </div>
+        <CheckboxField
+          name="show_sources"
+          label={t("knowledge.app.showSources")}
+          defaultChecked={retrieval?.show_sources ?? true}
+          onCheckedChange={scheduleCommit}
+        />
       </div>
-      <CheckboxField
-        name="show_sources"
-        label={t("knowledge.app.showSources")}
-        defaultChecked={retrieval?.show_sources ?? true}
-        onCheckedChange={scheduleCommit}
-      />
       <FormError>{save.isError ? errorText(save.error) : null}</FormError>
     </form>
   );
@@ -205,8 +211,8 @@ function BaseChoices({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="mb-1 flex min-h-9 items-center justify-between gap-3">
-        <span id={labelId} className="text-sm font-medium">
+      <div className="flex items-center justify-between gap-3">
+        <span id={labelId} className="text-base font-semibold">
           {t("knowledge.app.bases")}
         </span>
         {bases.data?.length ? (

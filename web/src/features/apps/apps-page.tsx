@@ -1,14 +1,15 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { type AppResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
+import { FormError, ListCard, ListCardSkeleton, PageHeader } from "@/shared/ui";
 
 import { useAppDeployments, useApps } from "./app-queries";
-import { ReadinessBadge } from "./app-readiness";
+import { ReadinessBadge, ReadinessDot } from "./app-readiness";
 import { CreateAppDialog } from "./create-app-dialog";
 
 export function AppsPage() {
@@ -23,61 +24,66 @@ export function AppsPage() {
         description={t("apps.description")}
         actions={<CreateAppDialog />}
       />
-      <Panel title={t("apps.listTitle")}>
-        <FormError>{apps.isError ? errorText(apps.error) : null}</FormError>
-        {!apps.data && !apps.isError ? (
-          <TableSkeleton rows={3} columns={3} label={t("common.loading")} />
-        ) : null}
-        {apps.data?.length === 0 ? <p className="text-sm text-muted">{t("apps.empty")}</p> : null}
-        {apps.data?.length ? <AppsTable apps={apps.data} /> : null}
-      </Panel>
+      <FormError>{apps.isError ? errorText(apps.error) : null}</FormError>
+      {!apps.data && !apps.isError ? (
+        <ListCardSkeleton rows={3} label={t("common.loading")} />
+      ) : null}
+      {apps.data?.length === 0 ? (
+        <p className="rounded-panel border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
+          {t("apps.empty")}
+        </p>
+      ) : null}
+      {apps.data?.length ? <AppsList apps={apps.data} /> : null}
     </>
   );
 }
 
-function AppsTable({ apps }: { apps: AppResponse[] }) {
-  const { t } = useTranslation();
+function AppsList({ apps }: { apps: AppResponse[] }) {
   const format = useFormat();
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="text-muted">
-          <tr>
-            <th className="w-full py-2 pr-3 font-medium">{t("fields.name")}</th>
-            <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("readiness.column")}</th>
-            <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("apps.deploymentsOn")}</th>
-            <th className="py-2 pr-3 font-medium whitespace-nowrap">{t("apps.code")}</th>
-            <th className="py-2 font-medium whitespace-nowrap">{t("apps.created")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {apps.map((app) => (
-            <tr key={app.id} className="border-t border-border">
-              <td className="py-2 pr-3">
-                <Link href={`/apps/${app.id}`} className="font-medium text-primary hover:underline">
-                  {app.name}
-                </Link>
-              </td>
-              <td className="py-2 pr-3">
-                <ReadinessBadge appId={app.id} />
-              </td>
-              <td className="py-2 pr-3 tabular-nums">
-                <EnabledDeployments appId={app.id} />
-              </td>
-              <td className="py-2 pr-3 font-mono whitespace-nowrap">{app.app_code}</td>
-              <td className="py-2 tabular-nums whitespace-nowrap">
-                {format.dateTime(app.created_at)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ListCard>
+      {apps.map((app) => (
+        <Link
+          key={app.id}
+          href={`/apps/${app.id}`}
+          className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4"
+        >
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ReadinessDot appId={app.id} />
+              <span className="text-sm font-medium text-foreground">{app.name}</span>
+              <code className="rounded bg-foreground/6 px-1.5 py-0.5 text-xs text-muted">
+                {app.app_code}
+              </code>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pl-4.5 text-xs text-muted">
+              <EnabledDeployments appId={app.id} />
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{format.dateTime(app.created_at)}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <ReadinessBadge appId={app.id} linked={false} />
+            <ArrowRight
+              size={15}
+              aria-hidden="true"
+              className="text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+            />
+          </div>
+        </Link>
+      ))}
+    </ListCard>
   );
 }
 
 function EnabledDeployments({ appId }: { appId: string }) {
+  const { t } = useTranslation();
   const deployments = useAppDeployments(appId);
   if (!deployments.data) return null;
-  return <>{deployments.data.filter((deployment) => deployment.enabled).length}</>;
+  const count = deployments.data.filter((deployment) => deployment.enabled).length;
+  return (
+    <span className="tabular-nums">
+      {t("apps.deploymentsOn")}: {count}
+    </span>
+  );
 }

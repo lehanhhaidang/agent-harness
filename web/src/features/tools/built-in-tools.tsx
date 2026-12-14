@@ -10,8 +10,8 @@ import {
   Button,
   ConfirmButton,
   FormError,
+  ListCardSkeleton,
   Panel,
-  PanelSkeleton,
   SkeletonLines,
   useToast,
 } from "@/shared/ui";
@@ -34,7 +34,9 @@ export function BuiltInToolsPage() {
   return (
     <>
       <FormError>{plugins.isError ? errorText(plugins.error) : null}</FormError>
-      {!plugins.data && !plugins.isError ? <PanelSkeleton label={t("common.loading")} /> : null}
+      {!plugins.data && !plugins.isError ? (
+        <ListCardSkeleton rows={3} dot={false} label={t("common.loading")} />
+      ) : null}
       {plugins.data?.map((plugin) => (
         <PluginPanel key={plugin.name} plugin={plugin} />
       ))}

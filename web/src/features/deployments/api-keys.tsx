@@ -35,6 +35,7 @@ export function ApiKeys({ appId, deployment }: Props) {
   const revoke = useRevokeApiKey(deployment.id);
   return (
     <Panel
+      layout="split"
       title={t("deployments.apiKeys")}
       description={t("deployments.apiKeysHint")}
       actions={<CreateApiKeyButton appId={appId} deployment={deployment} />}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowRight, CheckCircle2, Circle, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,7 @@ import {
   type ReadinessResponse,
   useApiErrorText,
 } from "@/shared/api";
-import { cx, FormError, Panel, PanelSkeleton } from "@/shared/ui";
+import { cx, FormError, ListCard, PageHeader, Skeleton } from "@/shared/ui";
 
 type Status = ReadinessCheckResponse["status"];
 type Group = "model" | "roles" | "knowledge" | "tools" | "deployments";
@@ -33,12 +34,19 @@ const GROUP_OF: Record<string, Group> = {
   console_replaced: "deployments",
 };
 const GROUPS: readonly Group[] = ["model", "roles", "knowledge", "tools", "deployments"];
-const STATUS_MARK: Record<Status, string> = { done: "✓", missing: "○", blocked: "✕", warning: "!" };
-const STATUS_TONE: Record<Status, string> = {
-  done: "text-success",
-  missing: "text-muted",
-  blocked: "text-danger",
-  warning: "text-warning",
+
+const STATUS_PRIORITY: Record<Status, number> = {
+  blocked: 3,
+  missing: 2,
+  warning: 1,
+  done: 0,
+};
+
+const STATUS_STYLE: Record<Status, { icon: typeof CheckCircle2; tone: string }> = {
+  done: { icon: CheckCircle2, tone: "text-success" },
+  missing: { icon: Circle, tone: "text-muted" },
+  blocked: { icon: XCircle, tone: "text-danger" },
+  warning: { icon: AlertTriangle, tone: "text-warning" },
 };
 
 export function useAppReadiness(appId: string) {
@@ -67,85 +75,170 @@ function toFix(readiness: ReadinessResponse): number {
   ).length;
 }
 
+function worstStatus(checks: readonly ReadinessCheckResponse[]): Status {
+  let worst: Status = "done";
+  for (const check of checks) {
+    if (STATUS_PRIORITY[check.status] > STATUS_PRIORITY[worst]) worst = check.status;
+  }
+  return worst;
+}
+
 /** "Ready" or "N to fix", shown in the app header and the app list. */
-export function ReadinessBadge({ appId }: { appId: string }) {
+export function ReadinessBadge({ appId, linked = true }: { appId: string; linked?: boolean }) {
   const { t } = useTranslation();
   const readiness = useAppReadiness(appId);
   if (!readiness.data) return null;
   const count = toFix(readiness.data);
+  const ready = count === 0;
+  const className = cx(
+    "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors",
+    ready
+      ? cx("bg-success/10 text-success", linked && "hover:bg-success/15")
+      : cx("bg-danger/10 text-danger", linked && "hover:bg-danger/15"),
+  );
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className={cx("size-1.5 rounded-full", ready ? "bg-success" : "bg-danger")}
+      />
+      {ready ? t("readiness.ready") : t("readiness.toFix", { count })}
+    </>
+  );
+  if (!linked) return <span className={className}>{content}</span>;
   return (
-    <Link
-      href={`/apps/${appId}`}
-      className={cx(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        count === 0 ? "border-success text-success" : "border-danger text-danger",
-      )}
-    >
-      {count === 0 ? t("readiness.ready") : t("readiness.toFix", { count })}
+    <Link href={`/apps/${appId}`} className={className}>
+      {content}
     </Link>
   );
 }
 
-/** Every check of the app, grouped, each failing one with a button to where it is fixed. */
+/** Small status dot: green when ready, red when something blocks a chat. */
+export function ReadinessDot({ appId }: { appId: string }) {
+  const readiness = useAppReadiness(appId);
+  const ready = readiness.data ? toFix(readiness.data) === 0 : null;
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        "size-2 shrink-0 rounded-full",
+        ready === null ? "bg-muted/40" : ready ? "bg-success" : "bg-danger",
+      )}
+    />
+  );
+}
+
+/** One calm list: a row per area with its worst status; failing checks (with a fix link) first. */
 export function ReadinessPanel({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const readiness = useAppReadiness(appId);
 
   if (readiness.isError) return <FormError>{errorText(readiness.error)}</FormError>;
-  if (!readiness.data) return <PanelSkeleton lines={5} />;
+  if (!readiness.data) return <ReadinessSkeleton label={t("common.loading")} />;
+
   const count = toFix(readiness.data);
+  const grouped = GROUPS.map((group) => ({
+    group,
+    checks: readiness.data.checks.filter((check) => GROUP_OF[check.code] === group),
+  })).filter((entry) => entry.checks.length > 0);
+
   return (
-    <Panel
-      title={t("readiness.title")}
-      description={count === 0 ? t("readiness.readyHint") : t("readiness.notReadyHint", { count })}
-    >
-      <div className="flex flex-col gap-5">
-        {GROUPS.map((group) => {
-          const checks = readiness.data.checks.filter((check) => GROUP_OF[check.code] === group);
-          if (checks.length === 0) return null;
+    <>
+      <PageHeader
+        title={t("readiness.title")}
+        description={
+          count === 0 ? t("readiness.readyHint") : t("readiness.notReadyHint", { count })
+        }
+      />
+      <ListCard>
+        {grouped.map(({ group, checks }) => {
+          const status = worstStatus(checks);
+          const { icon: Icon, tone } = STATUS_STYLE[status];
+          const failing = checks.filter((check) => check.status !== "done");
+          const passing = checks.filter((check) => check.status === "done");
           return (
-            <section key={group} className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold">{t(`readiness.groups.${group}`)}</h3>
-              <ul className="flex flex-col gap-1.5">
-                {checks.map((check) => (
-                  <CheckRow key={`${check.code}-${check.subject.id}`} check={check} />
-                ))}
-              </ul>
+            <section key={group} className="flex items-start gap-3 px-4 py-3.5">
+              <Icon size={15} aria-hidden="true" className={cx("mt-0.5 shrink-0", tone)} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <h2 className="text-sm font-medium">
+                  <span className="sr-only">{t(`readiness.status.${status}`)}: </span>
+                  {t(`readiness.groups.${group}`)}
+                </h2>
+                {failing.length > 0 ? (
+                  <ul className="flex flex-col gap-1">
+                    {failing.map((check) => (
+                      <CheckRow key={`${check.code}-${check.subject.id}`} check={check} />
+                    ))}
+                  </ul>
+                ) : null}
+                {passing.length > 0 ? (
+                  <ul className="flex flex-wrap gap-x-1.5 text-xs leading-relaxed text-muted">
+                    {passing.map((check, index) => (
+                      <li key={`${check.code}-${check.subject.id}`}>
+                        <span className="sr-only">{t("readiness.status.done")}: </span>
+                        <CheckText check={check} />
+                        {index < passing.length - 1 ? <span aria-hidden="true"> ·</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             </section>
           );
         })}
-      </div>
-    </Panel>
+      </ListCard>
+    </>
   );
 }
 
-function CheckRow({ check }: { check: ReadinessCheckResponse }) {
+function ReadinessSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="skeleton-reveal flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-4 w-72 max-w-full" />
+      </div>
+      <ListCard>
+        {GROUPS.map((group, index) => (
+          <div key={group} className="flex items-start gap-3 px-4 py-3.5">
+            <Skeleton className="mt-0.5 size-4 shrink-0 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className={cx("h-4", index % 2 === 0 ? "w-20" : "w-28")} />
+              <Skeleton className={cx("h-3", index % 2 === 0 ? "w-64" : "w-52")} />
+            </div>
+          </div>
+        ))}
+      </ListCard>
+    </div>
+  );
+}
+
+function CheckText({ check }: { check: ReadinessCheckResponse }) {
   const { t, i18n } = useTranslation();
   const key = `readiness.checks.${check.code}.${check.status === "done" ? "done" : "failing"}`;
-  const text = i18n.exists(key)
-    ? t(key as "readiness.ready", { name: check.subject.name })
-    : check.code;
+  return i18n.exists(key) ? t(key as "readiness.ready", { name: check.subject.name }) : check.code;
+}
+
+function CheckRow({ check }: { check: ReadinessCheckResponse }) {
+  const { t } = useTranslation();
   return (
-    <li className="flex items-start gap-3 text-sm">
-      <span
-        aria-hidden="true"
-        className={cx("w-4 shrink-0 text-center font-semibold", STATUS_TONE[check.status])}
-      >
-        {STATUS_MARK[check.status]}
-      </span>
-      <span className="flex-1">
+    <li className="flex items-start justify-between gap-3 text-xs">
+      <span className={cx("min-w-0 leading-relaxed", STATUS_STYLE[check.status].tone)}>
         <span className="sr-only">{t(`readiness.status.${check.status}`)}: </span>
-        {text}
+        <CheckText check={check} />
       </span>
-      {check.status !== "done" ? (
-        <Link
-          href={check.fix}
-          className="shrink-0 text-xs font-medium text-primary hover:underline"
-        >
-          {t("readiness.fix")}
-        </Link>
-      ) : null}
+      <Link
+        href={check.fix}
+        className="group/fix inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-0.5 font-medium text-primary transition-colors hover:bg-primary/10"
+      >
+        {t("readiness.fix")}
+        <ArrowRight
+          size={12}
+          aria-hidden="true"
+          className="transition-transform duration-150 group-hover/fix:translate-x-0.5 motion-reduce:transition-none"
+        />
+      </Link>
     </li>
   );
 }

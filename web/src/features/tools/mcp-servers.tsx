@@ -66,7 +66,10 @@ function ServerRow({ server }: { server: McpServerResponse }) {
   return (
     <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/tools/mcp/${server.id}`} className="font-medium hover:underline">
+        <Link
+          href={`/tools/mcp/${server.id}`}
+          className="font-medium text-foreground transition-colors hover:text-primary"
+        >
           {server.name}
         </Link>
         <McpStatusBadge status={server.status} />
@@ -103,7 +106,7 @@ export function McpServerActions({
         {review ? (
           <Link
             href={`/tools/mcp/${server.id}`}
-            className="text-sm font-medium text-primary hover:underline"
+            className="inline-flex h-9 items-center rounded-control border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:border-muted/50 hover:bg-foreground/5"
           >
             {t("tools.mcp.review")}
           </Link>

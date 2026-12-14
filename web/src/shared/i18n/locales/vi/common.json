@@ -128,7 +128,9 @@
     "approvals": "Phê duyệt",
     "auditLog": "Nhật ký",
     "waiting_one": "{{count}} đang chờ",
-    "waiting_other": "{{count}} đang chờ"
+    "waiting_other": "{{count}} đang chờ",
+    "expandSidebar": "Mở rộng thanh bên",
+    "collapseSidebar": "Thu gọn thanh bên"
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -731,7 +733,11 @@
     "deployments": "Deployments",
     "usage": "Sử dụng",
     "settings": "Cài đặt",
-    "tools": "Công cụ"
+    "tools": "Công cụ",
+    "build": "Xây dựng",
+    "ship": "Triển khai & theo dõi",
+    "switchApp": "Chuyển ứng dụng",
+    "allApps": "Tất cả ứng dụng"
   },
   "readiness": {
     "title": "Mức sẵn sàng",

@@ -24,7 +24,7 @@ export function RoleWorkbench({
         {children}
       </div>
       {roles.data ? (
-        <div className="xl:sticky xl:top-6">
+        <div className="xl:sticky xl:top-16 xl:border-l xl:border-border xl:pl-6">
           <RolePlayground roles={roles.data} roleId={roleId} />
         </div>
       ) : null}

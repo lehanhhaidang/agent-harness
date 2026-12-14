@@ -22,7 +22,7 @@ export function StandaloneLink({ deployment }: { deployment: DeploymentResponse 
   const { t } = useTranslation();
   const url = `${useOrigin()}/s/${deployment.code}`;
   return (
-    <Panel title={t("deployments.sections.connect")}>
+    <Panel layout="split" title={t("deployments.sections.connect")}>
       <CodeBlock title={t("deployments.pageUrl")} code={url} />
       <a
         href={url}
@@ -41,7 +41,11 @@ export function QuickStart({ deployment }: { deployment: DeploymentResponse }) {
   const { t } = useTranslation();
   const origin = useOrigin();
   return (
-    <Panel title={t("deployments.snippets")} description={t("deployments.snippetsHint")}>
+    <Panel
+      layout="split"
+      title={t("deployments.snippets")}
+      description={t("deployments.snippetsHint")}
+    >
       {deployment.kind === "widget" ? (
         <CodeBlock
           title={t("deployments.snippetHtml")}

@@ -13,6 +13,7 @@ import {
   formLines,
   formOptionalText,
   formText,
+  PageHeader,
   Panel,
   type SaveIndicatorState,
   useSaveIndicator,
@@ -133,16 +134,21 @@ export function AppSettingsForm({
   const savingLabel = t("common.saving");
   const savedLabel = t("common.saved");
 
+  const modelOnly = shows("model") && !shows("name");
+  const nameOnly = shows("name") && !shows("model");
+
   return (
     <form ref={formRef} onSubmit={submit} className="flex flex-col gap-6">
+      {modelOnly ? <PageHeader title={t("appNav.model")} /> : null}
+      {nameOnly ? <PageHeader title={t("appNav.settings")} /> : null}
       <Panel
-        title={shows("model") && !shows("name") ? t("appNav.model") : t("apps.general")}
+        title={modelOnly ? undefined : t("apps.general")}
         saveState={stateFor("general")}
         savingLabel={savingLabel}
         savedLabel={savedLabel}
       >
         {shows("name") ? (
-          <Field label={t("fields.name")}>
+          <Field label={t("fields.name")} className="max-w-sm">
             <FieldControl
               name="name"
               required
@@ -165,11 +171,13 @@ export function AppSettingsForm({
           </div>
         ) : null}
         {shows("model") ? (
-          <ModelChoiceFields
-            value={app.model}
-            emptyLabel={t("model.none")}
-            onCommit={(choice) => saveSection("general", { model: choice })}
-          />
+          <div className="max-w-xl">
+            <ModelChoiceFields
+              value={app.model}
+              emptyLabel={t("model.none")}
+              onCommit={(choice) => saveSection("general", { model: choice })}
+            />
+          </div>
         ) : null}
       </Panel>
       <FormError>{update.isError ? errorText(update.error) : null}</FormError>

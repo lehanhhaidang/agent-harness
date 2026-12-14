@@ -32,10 +32,10 @@ export function SelectTrigger({ className, children, ...props }: SelectTriggerPr
   return (
     <BaseSelect.Trigger
       className={cx(
-        "h-9 rounded-control border border-border bg-surface px-3 text-sm transition-colors motion-reduce:transition-none",
+        "h-9 rounded-control border border-border bg-background/50 px-3 text-sm shadow-[inset_0_1px_2px_rgb(0_0_0/0.1)] transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
         !hasCustomWidth && "w-full",
         "flex cursor-pointer items-center justify-between gap-2 text-left",
-        "not-data-disabled:hover:border-muted/70 not-data-disabled:hover:bg-background/60 data-invalid:border-danger",
+        "not-data-disabled:hover:border-muted/60 not-data-disabled:hover:bg-surface/80 data-popup-open:border-primary data-popup-open:bg-surface data-popup-open:shadow-[inset_0_1px_2px_rgb(0_0_0/0.1),0_0_0_3px_color-mix(in_oklch,var(--color-primary)_18%,transparent)] data-invalid:border-danger",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         "data-placeholder:text-muted",
         className,

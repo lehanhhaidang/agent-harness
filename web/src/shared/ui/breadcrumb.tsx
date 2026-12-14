@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cx } from "./class-names";
+import { Tooltip } from "./tooltip";
 
 export type BackButtonProps = {
   href: string;
@@ -13,19 +14,20 @@ export type BackButtonProps = {
 /** Compact icon link back to the parent page, with hover feedback and accessible label. */
 export function BackButton({ href, label, className }: BackButtonProps) {
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      title={label}
-      className={cx(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-muted",
-        "transition-colors motion-reduce:transition-none",
-        "hover:border-muted/60 hover:bg-background hover:text-foreground",
-        className,
-      )}
-    >
-      <ArrowLeftIcon />
-    </Link>
+    <Tooltip label={label} side="bottom">
+      <Link
+        href={href}
+        aria-label={label}
+        className={cx(
+          "inline-flex size-7 shrink-0 items-center justify-center rounded-control text-muted",
+          "transition-colors motion-reduce:transition-none",
+          "hover:bg-foreground/5 hover:text-foreground",
+          className,
+        )}
+      >
+        <ArrowLeftIcon />
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -51,7 +53,7 @@ export function Breadcrumbs({
   className,
 }: BreadcrumbsProps) {
   return (
-    <div className={cx("flex min-h-8 items-center gap-2.5", className)}>
+    <div className={cx("flex min-h-7 items-center gap-1.5", className)}>
       {backHref && backLabel ? <BackButton href={backHref} label={backLabel} /> : null}
       <nav aria-label={ariaLabel} className="min-w-0">
         <ol className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -88,9 +90,9 @@ export function Breadcrumbs({
 }
 
 function ArrowLeftIcon() {
-  return <ArrowLeft size={16} aria-hidden="true" className="shrink-0" />;
+  return <ArrowLeft size={15} aria-hidden="true" className="shrink-0" />;
 }
 
 function ChevronRightIcon() {
-  return <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-muted/60" />;
+  return <ChevronRight size={13} aria-hidden="true" className="shrink-0 text-muted/50" />;
 }
