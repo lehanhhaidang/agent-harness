@@ -37,7 +37,7 @@ beforeEach(() => {
   startPlaygroundSession.mockResolvedValue({
     data: { app_code: "play-1", token: "t", expires_in: 60 },
   });
-  window.BesoChat = {
+  window.HarnessChat = {
     init: (config) => {
       init(config);
       return { destroy };

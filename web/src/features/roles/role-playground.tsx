@@ -49,8 +49,8 @@ function PlaygroundChat({ roleId }: { roleId: string }) {
 
   useEffect(() => {
     const element = container.current;
-    if (!loaded || !element || !window.BesoChat) return;
-    const chat = window.BesoChat;
+    if (!loaded || !element || !window.HarnessChat) return;
+    const chat = window.HarnessChat;
     let widget: { destroy: () => void } | null = null;
     let cancelled = false;
     const session = () => startPlaygroundSession({ path: { role_id: roleId }, throwOnError: true });
