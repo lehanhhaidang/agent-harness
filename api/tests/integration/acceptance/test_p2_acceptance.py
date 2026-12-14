@@ -212,7 +212,7 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     verified = client.post(
         "/v1/chat/messages",
         json={"query": QUESTION},
-        headers={**bearer(world.verified_key), "X-Beso-User-Token": user_token},
+        headers={**bearer(world.verified_key), "X-Harness-User-Token": user_token},
     )
     assert verified.status_code == 200, verified.text
     results["api verified user"] = {"documents": sorted(s["document_name"] for s in verified.json()["sources"])}
@@ -253,7 +253,7 @@ def test_every_surface_keeps_its_permissions_identity_and_limits(
     assert len(widget_conversations.json()) == 1
     user_token = host.sign({"sub": "u-1", "roles": ["staff"]})
     api_conversations = client.get(
-        "/v1/conversations", headers={**bearer(world.verified_key), "X-Beso-User-Token": user_token}
+        "/v1/conversations", headers={**bearer(world.verified_key), "X-Harness-User-Token": user_token}
     )
     assert len(api_conversations.json()) == 1
     assert widget_conversations.json()[0]["id"] != api_conversations.json()[0]["id"]
@@ -280,7 +280,7 @@ def test_the_n8n_example_sends_a_valid_request_and_holds_no_secret() -> None:
         "n8n-nodes-base.httpRequest",
         "n8n-nodes-base.telegram",
     }
-    request = nodes["Ask Beso Harness"]["parameters"]
+    request = nodes["Ask Agent Harness"]["parameters"]
     assert (request["method"], request["url"].endswith("/v1/chat/messages")) == ("POST", True)
     assert request["genericAuthType"] == "httpHeaderAuth"
     assert request["options"]["timeout"] > 120_000
@@ -294,9 +294,9 @@ def test_the_n8n_example_sends_a_valid_request_and_holds_no_secret() -> None:
         "latest",
         "blocking",
     )
-    assert workflow["connections"]["Telegram Trigger"]["main"][0][0]["node"] == "Ask Beso Harness"
-    assert workflow["connections"]["Ask Beso Harness"]["main"][0][0]["node"] == "Reply"
+    assert workflow["connections"]["Telegram Trigger"]["main"][0][0]["node"] == "Ask Agent Harness"
+    assert workflow["connections"]["Ask Agent Harness"]["main"][0][0]["node"] == "Reply"
 
-    assert "beso_sk_" not in raw
+    assert "harness_sk_" not in raw
     assert all("credentials" not in node for node in workflow["nodes"])
     assert not re.search(r"\d{8,10}:[A-Za-z0-9_-]{35}", raw)

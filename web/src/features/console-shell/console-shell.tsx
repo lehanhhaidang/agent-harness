@@ -17,7 +17,7 @@ import { cx, Switch } from "@/shared/ui";
 
 declare global {
   interface Window {
-    BesoChat?: {
+    HarnessChat?: {
       init: (config: {
         appCode: string;
         siteKey?: string;
@@ -61,8 +61,8 @@ function ConsoleWidget() {
   const role = active?.role;
 
   useEffect(() => {
-    if (!ready || !deploymentId || !appCode || !role || !window.BesoChat) return;
-    const widget = window.BesoChat.init({
+    if (!ready || !deploymentId || !appCode || !role || !window.HarnessChat) return;
+    const widget = window.HarnessChat.init({
       appCode,
       getSession: async () => {
         const res = await startConsoleSession({ throwOnError: true });

@@ -10,7 +10,7 @@ An **API** deployment lets one of your servers send questions to an app and get 
    - **Identity:** how the key decides the end user's role.
      - **Fixed roles:** every request through this key gets the **Roles the key gives**. Use this for a bot where everyone has the same access.
      - **Verified user token:** each request also carries a token for the end user, signed by your server like a widget's user token (see [05-website-widget.md](05-website-widget.md)). Roles come from that token, through the **Role mapping** on **Identity & roles**.
-3. Copy the key (`beso_sk_…`) right away. It is shown only once. Store it on your server, for example in the `BESO_API_KEY` environment variable.
+3. Copy the key (`harness_sk_…`) right away. It is shown only once. Store it on your server, for example in the `HARNESS_API_KEY` environment variable.
 4. On **Connect**, copy the ready-made **curl**, **Node.js**, or **Python** example.
 
 Each API deployment can have up to 10 keys. The key list shows when each was last used.
@@ -22,7 +22,7 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 
 *For your developer.*
 
-`POST /v1/chat/messages` with the header `Authorization: Bearer beso_sk_…` and a JSON body:
+`POST /v1/chat/messages` with the header `Authorization: Bearer harness_sk_…` and a JSON body:
 
 ```json
 { "query": "What are your opening hours?", "external_user_id": "tg-123", "conversation_id": "latest" }
@@ -31,7 +31,7 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 - `external_user_id`: your id for the end user, such as a Telegram chat id. Each one gets its own conversations, so users never see each other's history.
 - `conversation_id`: `"latest"` continues the user's latest conversation, an id continues that conversation, and leaving it out starts a new one.
 - `response_mode`: `"blocking"` (default) waits and returns JSON with `answer`, `sources`, `usage`, and `conversation_id`. `"streaming"` returns the answer as it is written, as server-sent events.
-- With **Verified user token**, also send the user's token in the `X-Beso-User-Token` header.
+- With **Verified user token**, also send the user's token in the `X-Harness-User-Token` header.
 
 `GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.
 
@@ -44,4 +44,4 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 
 ## Example: Telegram through n8n
 
-An importable n8n workflow that receives Telegram messages, asks the app through this API, and replies on Telegram is in the Beso Harness repository under `docs/examples/n8n-telegram`.
+An importable n8n workflow that receives Telegram messages, asks the app through this API, and replies on Telegram is in the Agent Harness repository under `docs/examples/n8n-telegram`.

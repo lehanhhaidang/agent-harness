@@ -1,7 +1,7 @@
 export type ThemePreference = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
 
-export const THEME_STORAGE_KEY = "beso-theme";
+export const THEME_STORAGE_KEY = "harness-theme";
 export const DEFAULT_THEME: ThemePreference = "dark";
 export const THEME_OPTIONS: readonly ThemePreference[] = ["dark", "light", "system"];
 

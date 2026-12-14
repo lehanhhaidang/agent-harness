@@ -46,7 +46,7 @@ A plugin that makes HTTP calls sends them through the client it is handed, built
 
 ## Registry and loading
 
-- **Stage 1 (now):** plugins run in-process. Built-in plugins are registered by the catalog in `api/providers/registry.py`; third-party packages add plugins through Python entry points (group `beso.plugins.<kind>`, for example `beso.plugins.model`). Duplicate names fail at startup.
+- **Stage 1 (now):** plugins run in-process. Built-in plugins are registered by the catalog in `api/providers/registry.py`; third-party packages add plugins through Python entry points (group `agent_harness.plugins.<kind>`, for example `agent_harness.plugins.model`). Duplicate names fail at startup.
 - **Stage 2 (later, optional):** a separate plugin runtime process for installing plugins at runtime or isolating untrusted plugins. The port contracts must not change when this happens, so keep them serializable: plain records in, plain records or streams of records out.
 
 ## Credentials
@@ -65,7 +65,7 @@ Plugins implement capabilities; they do not own policy. Permissions, approval ru
 ## Tools
 
 - Native tool plugins and MCP tools are adapted into one Tool Registry with a common tool definition.
-- A native tool plugin's manifest has one credential form for the plugin and, per tool, the arguments the model fills (`parameters`, a JSON schema) and the settings the admin fills when attaching the tool to an app (`settings_schema`). The model never sees the settings. Built-ins live in `api/providers/tool/`; third-party plugins use the entry-point group `beso.plugins.tool`, and tool names must be unique across all plugins.
+- A native tool plugin's manifest has one credential form for the plugin and, per tool, the arguments the model fills (`parameters`, a JSON schema) and the settings the admin fills when attaching the tool to an app (`settings_schema`). The model never sees the settings. Built-ins live in `api/providers/tool/`; third-party plugins use the entry-point group `agent_harness.plugins.tool`, and tool names must be unique across all plugins.
 - A tool's description for a run comes from `ToolPlugin.model_description(tool, context)`, asked once when the run's tools are built. `NativeToolPlugin` returns the manifest's `model_description`; a plugin overrides it only to adapt the text to the run's caller (the knowledge tool lists the bases the caller may read), and it must name nothing the caller may not reach. The registry's `ToolDefinition` keeps the manifest's text.
 - A tool never raises for an expected failure: it returns a stable error code (`invalid_arguments`, `credentials_missing`, `host_not_allowed`, `blocked_address`, …) and a short message for the model.
 - Admins also define tools without code (spec P3-04): OpenAPI imports (`<identifier>__<operationId>`) and HTTP tools (`http__<name>`, stored as one-operation imports). One reader (`adapters/openapi`) and one caller (`providers/tool/openapi_caller.py`) serve both; the Tool Registry resolves a name that is not a native tool through them. Apps offered as tools (`app__<name>`) run the called app's whole chat run in the calling worker, on a hidden `app_tool` deployment of that app.

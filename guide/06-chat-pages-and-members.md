@@ -7,7 +7,7 @@ A standalone page is a full-page chat with a conversation list, at its own addre
 1. In the app, open **Deployments**, click **Add deployment**, and choose **Standalone page**.
 2. On **Identity & roles**, choose **Who may open this page**:
    - **Public (anyone with the link):** choose the **Role for public visitors**. Anyone with the address can chat with that role.
-   - **Private (Beso workspace accounts):** only people signed in to this workspace can open it. Choose the app role for each workspace role: **Role for the owner**, **Role for admins**, and **Role for members**. A workspace role without an app role cannot use the page.
+   - **Private (Agent Harness workspace accounts):** only people signed in to this workspace can open it. Choose the app role for each workspace role: **Role for the owner**, **Role for admins**, and **Role for members**. A workspace role without an app role cannot use the page.
 3. On **Setup**, make sure **Turned on** is on.
 4. On **Connect**, copy the **Page address** or click **Open**.
 
@@ -34,7 +34,7 @@ History belongs to the person: an anonymous visitor's history is tied to their b
 
 ## The assistant inside the Admin UI
 
-An app can serve as the chat assistant that admins see inside this Admin UI, for example a helper that answers questions about Beso Harness from this guide.
+An app can serve as the chat assistant that admins see inside this Admin UI, for example a helper that answers questions about Agent Harness from this guide.
 
 1. In the app, open **Deployments** and click **Set up** on the **Admin console** card.
 2. Turn on **Show this app in the Admin console**.

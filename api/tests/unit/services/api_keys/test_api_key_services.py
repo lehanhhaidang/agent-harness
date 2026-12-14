@@ -34,7 +34,7 @@ WORKSPACE = WorkspaceId(uuid4())
 APP = AppId(uuid4())
 DEPLOYMENT = DeploymentId(uuid4())
 GUEST = RoleId(uuid4())
-SECRET = "beso_sk_" + "a" * 43
+SECRET = "harness_sk_" + "a" * 43
 
 
 @dataclass
@@ -223,7 +223,7 @@ def _with_last_used(found: ApiKeyPrincipal, when: datetime) -> ApiKeyPrincipal:
     )
 
 
-@pytest.mark.parametrize("secret", [None, "", "beso_sk_other"])
+@pytest.mark.parametrize("secret", [None, "", "harness_sk_other"])
 def test_missing_or_unknown_key_is_refused(secret: str | None) -> None:
     service, _, _ = admission(principal(ApiKeyIdentityMode.FIXED_ROLES))
     with pytest.raises(InvalidApiKeyError):

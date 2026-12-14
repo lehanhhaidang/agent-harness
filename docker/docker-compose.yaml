@@ -1,14 +1,14 @@
-# Beso Harness: development and self-hosted deployment.
+# Agent Harness: development and self-hosted deployment.
 # Copy .env.example to .env, set the values, then: docker compose up -d
 
-name: beso-harness
+name: agent-harness
 
 x-backend: &backend
   build:
     context: ../api
-  image: beso-api:local
+  image: agent-harness-api:local
   env_file: .env
-  # The generated master key (when BESO_SECRET_KEY is empty) lives here;
+  # The generated master key (when HARNESS_SECRET_KEY is empty) lives here;
   # api and worker must share it. Back this volume up with the database.
   volumes:
     - harness-storage:/app/storage
@@ -67,7 +67,7 @@ services:
       SANDBOX_KEY_FILE: /app/sandbox-key/key
       MODE: api
       # Trust X-Forwarded-For only from this compose network (the Admin UI proxy).
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${BESO_NETWORK_SUBNET:-172.30.0.0/24}}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${HARNESS_NETWORK_SUBNET:-172.30.0.0/24}}
     ports:
       - "${API_PORT:-5001}:5001"
     healthcheck:
@@ -113,7 +113,7 @@ services:
   # Runs Python that the model writes (the `run_code` tool). It gets none of the settings in .env, sits on a
   # network without a way out, and writes only the key it shares with api and worker.
   sandbox:
-    image: beso-api:local
+    image: agent-harness-api:local
     build:
       context: ../api
     restart: unless-stopped
@@ -142,7 +142,7 @@ services:
   web:
     build:
       context: ../web
-    image: beso-web:local
+    image: agent-harness-web:local
     restart: unless-stopped
     environment:
       API_ORIGIN: http://api:5001
@@ -162,7 +162,7 @@ services:
   # widget and signs test JWTs for any claims. Never run it in production.
   devhost:
     profiles: ["dev"]
-    image: beso-api:local
+    image: agent-harness-api:local
     entrypoint: ["python", "/devhost/server.py"]
     volumes:
       - ./devhost:/devhost:ro
@@ -209,6 +209,6 @@ networks:
   default:
     ipam:
       config:
-        - subnet: ${BESO_NETWORK_SUBNET:-172.30.0.0/24}
+        - subnet: ${HARNESS_NETWORK_SUBNET:-172.30.0.0/24}
   sandbox:
     internal: true

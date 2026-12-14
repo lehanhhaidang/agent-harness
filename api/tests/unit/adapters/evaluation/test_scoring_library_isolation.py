@@ -11,7 +11,7 @@ PROBE = """
 import sys
 from app import create_app
 from configs import HarnessSettings
-create_app(HarnessSettings(BESO_SECRET_KEY=sys.argv[1], _env_file=None))
+create_app(HarnessSettings(HARNESS_SECRET_KEY=sys.argv[1], _env_file=None))
 import adapters.evaluation.ragas.scorer
 heavy = ("ragas", "langchain", "langchain_core", "langchain_community", "langchain_openai", "instructor")
 print("LOADED:" + ",".join(sorted({name.split(".")[0] for name in sys.modules} & set(heavy))))

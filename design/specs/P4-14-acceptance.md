@@ -14,7 +14,7 @@ Sources: the phase plan's decisions and their basis; check the current external 
 - A scheduled agent sends its result to a Telegram chat.
 - Users of each channel chat with the same app; a Telegram user confirms a tool call with a button.
 - The morning-news workflow: canvas-built, scheduled, agent step, approval, Facebook Page post.
-- An MCP client (for example n8n) calls an app through Beso's MCP server.
+- An MCP client (for example n8n) calls an app through Agent Harness's MCP server.
 - Update the roadmap, decision log, `PROJECT.md`, and the user guide.
 
 ## 3. Access and limits

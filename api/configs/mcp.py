@@ -7,8 +7,10 @@ from pydantic_settings import BaseSettings
 class McpSettings(BaseSettings):
     PUBLIC_URL: str | None = Field(
         default=None,
-        description="The address people open Beso at, such as https://chat.example.com. Used for the OAuth redirect "
-        "of MCP servers; never taken from a request.",
+        description=(
+            "The address people open Agent Harness at, such as https://chat.example.com. "
+            "Used for the OAuth redirect of MCP servers; never taken from a request."
+        ),
     )
     MCP_MAX_SERVERS_PER_WORKSPACE: int = Field(default=20, ge=0, description="MCP servers one workspace may add.")
     MCP_MAX_TOOLS_PER_SERVER: int = Field(default=100, gt=0, description="A server that lists more tools is refused.")

@@ -36,8 +36,8 @@ from services.chat.events import InputRequest, InputRequired, MessageEnd, Retrie
 from services.chat.service import LATEST_CONVERSATION, shown_source
 
 router = APIRouter(prefix="/v1", tags=["v1"])
-bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`beso_sk_…`).")
-USER_TOKEN_HEADER = "X-Beso-User-Token"
+bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`harness_sk_…`).")
+USER_TOKEN_HEADER = "X-Harness-User-Token"
 MAX_EXTERNAL_USER_ID = 128
 
 

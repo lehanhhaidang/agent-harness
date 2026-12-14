@@ -1,6 +1,6 @@
 /*
  * Chat widget loader. The host page includes this script and calls
- * `BesoChat.init(config)` (`HarnessChat`, the name before the project was renamed, still works):
+ * `HarnessChat.init(config)`:
  *
  *   appCode       required; the app code from the Admin UI
  *   siteKey       public site key, for visitors who are not signed in
@@ -22,14 +22,14 @@
 
   var script = document.currentScript;
   var widgetOrigin = script && script.src ? new URL(script.src).origin : window.location.origin;
-  var PREFIX = "beso:";
+  var PREFIX = "harness:";
   var FROM_WIDGET = { ready: true, "token-request": true, "session-request": true, close: true };
   var HANDSHAKE_INTERVAL_MS = 250;
   var HANDSHAKE_TIMEOUT_MS = 15000;
 
   function init(config) {
     if (!config || typeof config.appCode !== "string" || !config.appCode) {
-      throw new Error("BesoChat.init needs an appCode.");
+      throw new Error("HarnessChat.init needs an appCode.");
     }
     var iframe = document.createElement("iframe");
     iframe.src = widgetOrigin + "/chat/" + encodeURIComponent(config.appCode);
@@ -191,6 +191,5 @@
       );
   }
 
-  window.BesoChat = { init: init };
-  window.HarnessChat = window.BesoChat;
+  window.HarnessChat = { init: init };
 })();

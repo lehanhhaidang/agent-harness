@@ -11,7 +11,7 @@ A tool works in an app only after two steps:
 
 The **Tools** page has one tab per source.
 
-- **Built-in:** tools that ship with Beso, such as time, web pages, web search, Wikipedia, calculation, and email. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
+- **Built-in:** tools that ship with Agent Harness, such as time, web pages, web search, Wikipedia, calculation, and email. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
 - **MCP servers:** outside servers that offer tools (see below).
 - **APIs:** your own HTTP APIs.
   - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.

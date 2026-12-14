@@ -27,11 +27,11 @@ Sources:
    - *Result:*
      - `PUT` creates (or updates) the app's primary `api` deployment and returns `DeploymentResponse`. `kind` is `"api"`, `code` is a 12-character string, and there is no `site_key` and no origins.
      - `POST` returns `201` with `{ "id", "name", "identity_mode", "role_ids", "key_prefix", "secret", "created_at", "last_used_at": null }`.
-     - `secret` is `beso_sk_` followed by 43 URL-safe characters (32 random bytes). It appears only in this response; the database keeps `key_prefix` (the first 12 characters) and the SHA-256 hex digest.
+     - `secret` is `harness_sk_` followed by 43 URL-safe characters (32 random bytes). It appears only in this response; the database keeps `key_prefix` (the first 12 characters) and the SHA-256 hex digest.
      - `GET /console/api/deployments/{deployment_id}/api-keys` lists the keys without `secret`.
 
 2. **Blocking chat as an external user**
-   - *Input:* `POST /v1/chat/messages` with `Authorization: Bearer beso_sk_…` and `{ "query": "How many leave days do I get?", "external_user_id": "tg-123456", "conversation_id": "latest" }`. `response_mode` is omitted, which means `blocking`.
+   - *Input:* `POST /v1/chat/messages` with `Authorization: Bearer harness_sk_…` and `{ "query": "How many leave days do I get?", "external_user_id": "tg-123456", "conversation_id": "latest" }`. `response_mode` is omitted, which means `blocking`.
    - *Result:*
      - The end user is `(deployment_id, subject = "external:tg-123456")`, created on first sight. The caller is an `EndUserCaller` with the key's roles and the attribute `id = "tg-123456"`.
      - `"latest"` continues the end user's most recently updated conversation on this deployment, or starts a new one when there is none.
@@ -57,7 +57,7 @@ Sources:
    - *Input:*
      - Admin creates a key with `{ "identity_mode": "verified_user", "name": "Portal backend" }`; `role_ids` is not allowed.
      - The deployment has an ES256 signing key or a `jwks_url`, and a role mapping (P2-02 endpoints, which accept `api` deployments).
-     - The host server sends `Authorization: Bearer beso_sk_…` and `X-Beso-User-Token: <host-signed ES256 JWT>`.
+     - The host server sends `Authorization: Bearer harness_sk_…` and `X-Harness-User-Token: <host-signed ES256 JWT>`.
    - *Result:*
      - The user token is checked exactly as `POST /widget/api/session` checks host tokens: algorithm, `kid`, issuer, audience, and `exp`, with Direct or Explicit role matching.
      - The end user is `(deployment_id, subject = <sub>)`. Roles and the `name` and `email` attributes come from the token only.
@@ -78,7 +78,7 @@ Sources:
 
 9. **Identity mismatches**
    - *Input:*
-     - A `fixed_roles` key sent with `X-Beso-User-Token`.
+     - A `fixed_roles` key sent with `X-Harness-User-Token`.
      - A `verified_user` key sent with `external_user_id`.
      - A `verified_user` key without a user token, or with an invalid one.
      - A valid token whose roles match nothing.
@@ -129,7 +129,7 @@ Sources:
     - *Result:*
       - The rate limiter uses `request.client.host`.
       - uvicorn sets it with `--proxy-headers`, trusting `X-Forwarded-For` only from addresses in `FORWARDED_ALLOW_IPS`.
-      - The compose file gives its network a fixed subnet (`BESO_NETWORK_SUBNET`, default `172.30.0.0/24`) and sets `FORWARDED_ALLOW_IPS` to it, so the web container's forwarded client address counts and nothing else's does.
+      - The compose file gives its network a fixed subnet (`HARNESS_NETWORK_SUBNET`, default `172.30.0.0/24`) and sets `FORWARDED_ALLOW_IPS` to it, so the web container's forwarded client address counts and nothing else's does.
       - `TRUSTED_PROXY_HOPS` is removed.
       - What P2-05 says about forged headers without a reverse proxy in front still holds.
 
@@ -138,7 +138,7 @@ Sources:
 - **Console key and deployment endpoints:** `AdminCaller` (`owner` or `admin`) of the workspace; another workspace's IDs return `404`.
 - **`/v1` endpoints:** a valid key of an enabled `api` deployment. Every query filters by `(workspace_id, app_id, deployment_id, end_user_id)`.
 - **`last_used_at`:** updated at most once a minute per key, so each request does not write to the row.
-- **Operator settings:** `API_BLOCKING_TIMEOUT_SECONDS` (default 120), `API_MAX_KEYS_PER_DEPLOYMENT` (default 10), `RATE_LIMIT_CEILING_MESSAGES_PER_API_KEY_PER_MINUTE` (unset means no ceiling), `API_LIMIT_CONCURRENCY` (unset means no ceiling), `FORWARDED_ALLOW_IPS` (uvicorn's own setting), and `BESO_NETWORK_SUBNET` (compose only).
+- **Operator settings:** `API_BLOCKING_TIMEOUT_SECONDS` (default 120), `API_MAX_KEYS_PER_DEPLOYMENT` (default 10), `RATE_LIMIT_CEILING_MESSAGES_PER_API_KEY_PER_MINUTE` (unset means no ceiling), `API_LIMIT_CONCURRENCY` (unset means no ceiling), `FORWARDED_ALLOW_IPS` (uvicorn's own setting), and `HARNESS_NETWORK_SUBNET` (compose only).
 - **Suggested defaults:** 60 messages per API key per minute; `external_user_id` up to 128 characters.
 
 ## 4. Not in this step

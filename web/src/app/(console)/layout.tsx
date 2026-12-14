@@ -9,7 +9,7 @@ import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/shared/theme/theme-script";
 import { ConsoleProviders } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Beso Harness",
+  title: "Agent Harness",
 };
 
 // Root layout for the Admin UI. The widget has its own root layout so the

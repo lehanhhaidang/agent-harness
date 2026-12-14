@@ -118,7 +118,7 @@ def page(query: dict[str, list[str]]) -> str:
   <script>
     const config = JSON.parse(document.getElementById("config").textContent);
     if (config.appCode) {{
-      BesoChat.init({{
+      HarnessChat.init({{
         appCode: config.appCode,
         siteKey: config.siteKey,
         getHostToken: config.signedIn

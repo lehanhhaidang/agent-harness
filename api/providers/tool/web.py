@@ -32,7 +32,7 @@ from services.chat.contracts import ToolOutcome
 from services.providers.contracts import FormField
 from services.tools.contracts import ToolHints, ToolInvocation, ToolPluginManifest, ToolSpec
 
-USER_AGENT = "BesoHarness/0.1 (+https://github.com/lehanhhaidang/agent-harness)"
+USER_AGENT = "AgentHarness/0.1 (+https://github.com/lehanhhaidang/agent-harness)"
 REQUEST_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 TEXT_TYPES = frozenset({"text/plain", "text/markdown", "text/csv", "application/json", "application/xml", "text/xml"})
 HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})

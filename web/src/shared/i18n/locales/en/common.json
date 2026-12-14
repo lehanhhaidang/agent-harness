@@ -1,5 +1,5 @@
 {
-  "appName": "Beso Harness",
+  "appName": "Agent Harness",
   "common": {
     "actions": "Actions",
     "cancel": "Cancel",
@@ -134,7 +134,7 @@
     "darkMode": "Dark mode"
   },
   "setup": {
-    "title": "Set up Beso Harness",
+    "title": "Set up Agent Harness",
     "description": "Create the workspace and its owner account.",
     "workspaceName": "Workspace name",
     "initPassword": "Setup password",
@@ -231,7 +231,7 @@
     "rotateTitle": "Rotate the site key?",
     "rotateDescription": "Pages that use the old key stop admitting anonymous visitors until they use the new one.",
     "consoleTitle": "Admin console",
-    "consoleHint": "Embed this app inside the Beso Harness Admin UI for signed-in admins. Enabling it switches off any other app's Admin console embed.",
+    "consoleHint": "Embed this app inside the Agent Harness Admin UI for signed-in admins. Enabling it switches off any other app's Admin console embed.",
     "consoleEnabled": "Show this app in the Admin console",
     "consoleOwnerRole": "Role for workspace owners",
     "consoleOwnerRoleHint": "App role assigned when the workspace owner opens the console chat.",
@@ -245,7 +245,7 @@
     "standaloneOpen": "Open page",
     "standaloneAccessMode": "Who may open this page",
     "standalonePublic": "Public (anyone with the link)",
-    "standalonePrivate": "Private (Beso workspace accounts)",
+    "standalonePrivate": "Private (Agent Harness workspace accounts)",
     "standaloneVisitorRole": "Role for public visitors",
     "standaloneVisitorRoleHint": "App role assigned to visitors when the page is public.",
     "standaloneRoleRequiredHint": "Choose the required app role above to finish turning this page on.",
@@ -868,7 +868,7 @@
     "generate": "Generate",
     "keyLabel": "Label",
     "privateKeyTitle": "Store the private key now",
-    "privateKeyHint": "Put it in your server's BESO_SIGNING_KEY environment variable. It is not stored anywhere else and cannot be shown again.",
+    "privateKeyHint": "Put it in your server's HARNESS_SIGNING_KEY environment variable. It is not stored anywhere else and cannot be shown again.",
     "privateKey": "Private key (PKCS #8)",
     "kid": "Key ID (kid)",
     "downloadPem": "Download .pem",
@@ -896,7 +896,7 @@
     "revokeTitle": "Revoke {{name}}?",
     "revokeHint": "Requests with this key fail from the next one on.",
     "secretTitle": "Copy the API key now",
-    "secretHint": "Store it in your server's BESO_API_KEY environment variable. It cannot be shown again.",
+    "secretHint": "Store it in your server's HARNESS_API_KEY environment variable. It cannot be shown again.",
     "apiKey": "API key",
     "limitsHint": "Leave a field empty to use the suggested default; 0 sets no limit of its own.",
     "limits": {

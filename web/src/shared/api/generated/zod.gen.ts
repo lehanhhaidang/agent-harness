@@ -3462,7 +3462,7 @@ export const zGetHealthResponse = zHealthResponse;
 export const zSendChatMessageBody = zChatMessageRequest;
 
 export const zSendChatMessageHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 /**
@@ -3471,7 +3471,7 @@ export const zSendChatMessageHeaders = z.object({
 export const zSendChatMessageResponse = zStreamedEvent;
 
 export const zV1ListConversationsHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1ListConversationsQuery = z.object({
@@ -3487,7 +3487,7 @@ export const zV1ListConversationsQuery = z.object({
 export const zV1ListConversationsResponse = z.array(zConversationSummaryResponse);
 
 export const zV1DeleteConversationHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1DeleteConversationPath = z.object({
@@ -3504,7 +3504,7 @@ export const zV1DeleteConversationQuery = z.object({
 export const zV1DeleteConversationResponse = z.void();
 
 export const zV1GetConversationMessagesHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1GetConversationMessagesPath = z.object({
@@ -3521,7 +3521,7 @@ export const zV1GetConversationMessagesQuery = z.object({
 export const zV1GetConversationMessagesResponse = zConversationMessagesResponse;
 
 export const zV1GetRunHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1GetRunPath = z.object({
@@ -3541,7 +3541,7 @@ export const zV1GetRunResponse = zRunStateResponse;
 export const zV1ConfirmToolCallBody = zConfirmationRequest;
 
 export const zV1ConfirmToolCallHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1ConfirmToolCallPath = z.object({
@@ -3560,7 +3560,7 @@ export const zV1ConfirmToolCallResponse = zConfirmationResponse;
 
 export const zV1ResumeEventsHeaders = z.object({
     'Last-Event-ID': z.string().max(64).nullish(),
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1ResumeEventsPath = z.object({
@@ -3577,7 +3577,7 @@ export const zV1ResumeEventsQuery = z.object({
 export const zV1ResumeEventsResponse = zStreamedEvent;
 
 export const zV1StopRunHeaders = z.object({
-    'X-Beso-User-Token': z.string().max(8192).nullish()
+    'X-Harness-User-Token': z.string().max(8192).nullish()
 });
 
 export const zV1StopRunPath = z.object({

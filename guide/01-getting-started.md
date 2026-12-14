@@ -1,8 +1,8 @@
 # Getting Started
 
-## What Beso Harness is
+## What Agent Harness is
 
-Beso Harness lets you build chatbots that answer from your own documents and put them on your website, on a standalone chat page, or behind an API. You set everything up in the Admin UI: which AI model answers, what the chatbot is told to do, which documents it may use, and who may read which documents.
+Agent Harness lets you build chatbots that answer from your own documents and put them on your website, on a standalone chat page, or behind an API. You set everything up in the Admin UI: which AI model answers, what the chatbot is told to do, which documents it may use, and who may read which documents.
 
 The main ideas:
 
@@ -11,13 +11,13 @@ The main ideas:
 - **Knowledge base:** a set of documents the chatbot answers from.
 - **Deployment:** one way people reach an app: a website widget, a standalone chat page, the API for servers, or the assistant inside the Admin UI.
 
-## Installing Beso Harness
+## Installing Agent Harness
 
-*This part is for whoever runs the server.* Beso Harness runs with Docker Compose next to your own project.
+*This part is for whoever runs the server.* Agent Harness runs with Docker Compose next to your own project.
 
 1. In the `docker/` folder, copy `.env.example` to `.env`.
 2. In `docker/.env`, set `DB_PASSWORD` and `REDIS_PASSWORD` to strong passwords. Optional values:
-   - `BESO_SECRET_KEY`: the master key (at least 32 characters) that encrypts saved API keys. If you leave it empty, one is generated on first start and kept in the `harness-storage` volume.
+   - `HARNESS_SECRET_KEY`: the master key (at least 32 characters) that encrypts saved API keys. If you leave it empty, one is generated on first start and kept in the `harness-storage` volume.
    - `INIT_PASSWORD`: if set, the first-time setup screen asks for it before creating the owner.
    - `WEB_PORT` (default `3000`) and `API_PORT` (default `5001`).
 3. Run `docker compose up -d --build` in `docker/`.
@@ -29,7 +29,7 @@ To read scanned PDFs, the operator can also start an OCR reader (`--profile unst
 
 ## First-time setup
 
-The first time you open the Admin UI, it shows **Set up Beso Harness**:
+The first time you open the Admin UI, it shows **Set up Agent Harness**:
 
 1. Enter the **Workspace name**, your **Name**, **Email**, and **Password** (at least 8 characters).
 2. If the server set `INIT_PASSWORD`, also enter it as the **Setup password**.
@@ -60,9 +60,9 @@ Open **Members** and click **Add member** to give someone an account. Enter thei
 | **Admin** | Configure providers, apps, knowledge, and deployments; add or remove members. |
 | **Member** | Chat only, on private chat pages that give them a role. Members never see the Admin UI. See [06-chat-pages-and-members.md](06-chat-pages-and-members.md). |
 
-Workspace roles (owner, admin, member) are about who may use Beso Harness itself. They are separate from the app roles (such as `guest` or `staff`) that end users of your chatbots get.
+Workspace roles (owner, admin, member) are about who may use Agent Harness itself. They are separate from the app roles (such as `guest` or `staff`) that end users of your chatbots get.
 
-## What Beso Harness does not do yet
+## What Agent Harness does not do yet
 
 - There is no built-in evaluation screen yet for scoring a chatbot's answers.
 - There is no content moderation beyond the AI provider's own.

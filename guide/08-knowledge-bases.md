@@ -1,6 +1,6 @@
 # Knowledge Bases
 
-A knowledge base is a set of documents a chatbot answers from. When someone asks a question, Beso Harness searches the knowledge bases attached to the app, gives the best matching excerpts to the model, and the widget can show them as **Sources** under the answer.
+A knowledge base is a set of documents a chatbot answers from. When someone asks a question, Agent Harness searches the knowledge bases attached to the app, gives the best matching excerpts to the model, and the widget can show them as **Sources** under the answer.
 
 Nobody can read a new knowledge base until you allow roles to (see "Who may read it" below).
 
@@ -44,7 +44,7 @@ On **Settings** you can rename the base, change who may read it, and change the 
 - **Search method:** **Hybrid (vector and keywords)** (default), **Vector**, or **Keywords**.
 - **Vector weight (hybrid)**, **Top K**, and **Score threshold** (empty means no threshold). These apply when you test the base on its own; apps set their own top K and threshold.
 
-Changing the embedding model or the chunking settings indexes every document again. Beso Harness asks you to confirm first.
+Changing the embedding model or the chunking settings indexes every document again. Agent Harness asks you to confirm first.
 
 ## Who may read it
 
@@ -76,4 +76,4 @@ If another service already holds your documents and follows the external retriev
 
 1. On **Knowledge**, open **External connections** and click **Add connection**. Enter the **Endpoint** (requests go to that address followed by `/retrieval`), the **API key** (stored encrypted), the **Timeout (seconds)**, and the **Identity sent**: what the service is told about who is asking (**User id and roles**, **Nothing**, or **User id, roles, and other claims (name, email)**). The endpoint is called once before saving.
 2. Click **Connect external knowledge**, choose the connection, and enter the **Knowledge id** the service uses.
-3. Attach it to apps and set who may read it, like any knowledge base. Beso Harness only asks the service when the user's role may read that base.
+3. Attach it to apps and set who may read it, like any knowledge base. Agent Harness only asks the service when the user's role may read that base.
