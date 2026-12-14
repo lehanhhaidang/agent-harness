@@ -1357,5 +1357,116 @@
       "config_tool_policy_changed": "Policy changed",
       "config_mcp_tools_approved": "MCP tools approved"
     }
+  },
+  "landing": {
+    "nav": {
+      "capabilities": "Capabilities",
+      "architecture": "Architecture",
+      "quickstart": "Quickstart",
+      "channels": "Channels",
+      "signIn": "Sign in",
+      "openConsole": "Open console"
+    },
+    "hero": {
+      "badge": "Self-hosted · Docker Compose · Permission-aware RAG & Approvals",
+      "title": "Drop a production AI agent next to any app.",
+      "subtitle": "Add one service to your docker-compose.yml and one script tag to your site. Manage prompts per role, permission-filtered RAG, human tool approvals, and audit logs from a single self-hosted console.",
+      "ctaPrimary": "Open Admin Console",
+      "ctaSecondary": "2-minute Quickstart"
+    },
+    "demo": {
+      "tabs": {
+        "approval": "Human Approval",
+        "rag": "Permission-aware RAG",
+        "embed": "Embeddable Widget"
+      },
+      "approval": {
+        "title": "Issue refund",
+        "meta": "Requested by Support Assistant · caller: minh@company.io (role: staff)",
+        "paused": "Paused · Expires in 24m",
+        "approved": "Approved · Run resumed",
+        "rejected": "Rejected · Model notified",
+        "conversation": "Recent conversation",
+        "userLine": "Please refund my duplicate charge on order ORD-8841.",
+        "assistantLine": "I found order ORD-8841 ($149.00). Requesting approval to issue the refund…",
+        "approve": "Approve execution",
+        "reject": "Reject",
+        "reset": "Reset demo"
+      },
+      "rag": {
+        "title": "Retrieval test · Role-filtered query",
+        "badge": "role = anonymous",
+        "allowed": "allowed",
+        "filtered": "filtered out",
+        "doc1": "Annual plans include a 14-day pro-rata refund window…",
+        "doc2": "Workspace owners can invite admins or members…",
+        "doc3": "Excluded in vector WHERE clause (requires role: staff)"
+      },
+      "embed": {
+        "title": "Web widget · Cross-origin embed",
+        "desc": "Enforces allowed origins via CSP frame-ancestors and streams SSE tokens smoothly with zero proxy buffering.",
+        "question": "What's the refund window?",
+        "answer": "Annual plans include a 14-day pro-rata refund window from the billing date.",
+        "source": "1 source · pricing-2026.md"
+      }
+    },
+    "features": {
+      "eyebrow": "Built for real production boundaries",
+      "title": "Not another prompt wrapper. A governed agent runtime.",
+      "subtitle": "Policies are never hard-coded. Your host backend proves who the user is; Agent Harness enforces what they can read and which tools need human sign-off.",
+      "identityTitle": "Verified end-user identity",
+      "identityDesc": "Your backend signs a short-lived JWT verified via JWKS or browser-generated ES256 keys, complete with explicit role mapping and a dry-run token inspector.",
+      "ragTitle": "Permission-aware hybrid RAG",
+      "ragDesc": "Docling parsing, parent-child chunking, weighted vector + full-text search, and spotlighting—filtered by caller role inside the database query itself.",
+      "approvalTitle": "Human approval per tool call",
+      "approvalDesc": "Powered by Pydantic AI with MCP over HTTP (pinned descriptions), OpenAPI, HTTP tools, and isolated code sandboxes. Side-effecting calls pause with idempotency until approved.",
+      "opsTitle": "Draft playground, rate limits & audit log",
+      "opsDesc": "Test draft prompts side-by-side against live knowledge and tools before publishing, enforce per-user and per-key rate limits, and export every decision to CSV."
+    },
+    "arch": {
+      "eyebrow": "Composable self-hosted architecture",
+      "title": "One Docker image. Pluggable at every layer.",
+      "subtitle": "Only your master encryption key and infrastructure URLs live in environment variables. Every provider, prompt, role, and policy is stored in PostgreSQL and edited in the Admin UI.",
+      "edgeTitle": "Host & Surfaces",
+      "edgeDesc": "Iframe widget, /s/:code standalone chat, Console assistant, REST/SSE API",
+      "apiTitle": "FastAPI + SSE Relay",
+      "apiDesc": "JWKS/ES256 auth, CSP origin checks, rate limits, no-transform token streaming",
+      "workerTitle": "Pydantic AI + Celery",
+      "workerDesc": "Docling ingestion, agent runs, MCP/tool calls, human approval pause & resume",
+      "dataTitle": "PostgreSQL + Redis",
+      "dataDesc": "pgvector hybrid search, encrypted credentials, Redis Streams, immutable audit log"
+    },
+    "quickstart": {
+      "eyebrow": "Drop-in integration",
+      "title": "Running beside your stack in two minutes.",
+      "subtitle": "No SDK lock-in and no hard-coded policies. Start the container, connect your providers in the Console, and paste one script tag.",
+      "step1Title": "Start the container",
+      "step1Desc": "Add Agent Harness next to Postgres and Redis in docker-compose.yml.",
+      "step2Title": "Configure in the Console",
+      "step2Desc": "Connect OpenAI, Anthropic, Gemini, or Ollama; upload docs; test in the Draft Playground.",
+      "step3Title": "Embed anywhere",
+      "step3Desc": "Drop one script tag with strict CSP frame-ancestors origin enforcement.",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "channels": {
+      "eyebrow": "One harness, four surfaces",
+      "title": "Ship the exact channel each audience needs.",
+      "widgetTitle": "Web widget",
+      "widgetDesc": "Cross-origin iframe embed with CSP frame-ancestors checks, anonymous or JWT visitors, and live token streaming.",
+      "standaloneTitle": "Standalone chat",
+      "standaloneDesc": "Dedicated full-page chat for internal staff or public docs—with workspace sign-in or open access.",
+      "consoleTitle": "Admin assistant",
+      "consoleDesc": "Wire any app directly into the floating assistant inside your own Agent Harness Admin UI.",
+      "apiTitle": "HTTP & SSE API",
+      "apiDesc": "Scoped API keys for backend automations, custom mobile UIs, and programmatic workflows."
+    },
+    "cta": {
+      "title": "Ready to configure your first app?",
+      "subtitle": "Sign in to your self-hosted workspace or finish first-time setup in under a minute."
+    },
+    "footer": {
+      "tagline": "Agent Harness · Self-hosted Chatbot & Agent Runtime"
+    }
   }
 }
