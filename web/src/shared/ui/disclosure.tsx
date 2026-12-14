@@ -24,9 +24,9 @@ export type DisclosureProps = {
 const STYLES = {
   panel: {
     root: "rounded-panel border border-border bg-surface",
-    trigger: "rounded-panel p-6",
-    title: "text-lg font-semibold",
-    panel: "px-6 pb-6",
+    trigger: "rounded-panel px-4 py-3.5",
+    title: "text-sm font-semibold",
+    panel: "border-t border-border px-4 py-5",
   },
   inline: {
     root: "border-t border-border pt-3",
@@ -74,12 +74,12 @@ export function Disclosure({
               </span>
             ) : null}
           </span>
-          {description ? <span className="text-sm text-muted">{description}</span> : null}
+          {description ? <span className="text-xs text-muted">{description}</span> : null}
         </span>
         <ChevronDown
           size={16}
           aria-hidden="true"
-          className="mt-1.5 shrink-0 text-muted transition-transform group-data-[panel-open]:rotate-180 motion-reduce:transition-none"
+          className="mt-0.5 shrink-0 text-muted transition-transform group-data-[panel-open]:rotate-180 motion-reduce:transition-none"
         />
       </Collapsible.Trigger>
       <Collapsible.Panel

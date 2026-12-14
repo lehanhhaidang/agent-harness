@@ -14,9 +14,9 @@ import {
   FormDialog,
   FormError,
   formOptionalText,
+  ListCard,
   PageHeader,
-  Panel,
-  PanelSkeleton,
+  Skeleton,
   Tabs,
   TextareaField,
   useToast,
@@ -52,13 +52,17 @@ function ApprovalList({ status }: { status: Tab }) {
   const errorText = useApiErrorText();
   const approvals = useApprovals(status);
   if (approvals.isError) return <FormError>{errorText(approvals.error)}</FormError>;
-  if (!approvals.data) return <PanelSkeleton label={t("common.loading")} />;
+  if (!approvals.data) return <ApprovalsSkeleton label={t("common.loading")} />;
   if (!approvals.data.approvals.length) {
     return <p className="text-sm text-muted">{t(`approvals.empty.${status}`)}</p>;
   }
-  return approvals.data.approvals.map((approval) => (
-    <ApprovalPanel key={approval.id} approval={approval} />
-  ));
+  return (
+    <ListCard>
+      {approvals.data.approvals.map((approval) => (
+        <ApprovalRow key={approval.id} approval={approval} />
+      ))}
+    </ListCard>
+  );
 }
 
 const TONES: Record<ApprovalStatus, BadgeTone> = {
@@ -68,7 +72,35 @@ const TONES: Record<ApprovalStatus, BadgeTone> = {
   cancelled: "neutral",
 };
 
-function ApprovalPanel({ approval }: { approval: ApprovalResponse }) {
+function ApprovalsSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="skeleton-reveal">
+      <ListCard>
+        {[0, 1].map((i) => (
+          <div key={i} className="flex flex-col gap-3 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-5 w-24 rounded" />
+                </div>
+                <Skeleton className="h-3 w-64" />
+              </div>
+              <Skeleton className="h-5 w-20 rounded-full" />
+            </div>
+            <Skeleton className="h-14 w-full rounded-control" />
+            <div className="flex justify-end gap-2">
+              <Skeleton className="h-9 w-20" />
+              <Skeleton className="h-9 w-24" />
+            </div>
+          </div>
+        ))}
+      </ListCard>
+    </div>
+  );
+}
+
+function ApprovalRow({ approval }: { approval: ApprovalResponse }) {
   const { t } = useTranslation();
   const format = useFormat();
   const pending = approval.status === "pending";
@@ -76,32 +108,39 @@ function ApprovalPanel({ approval }: { approval: ApprovalResponse }) {
     ? `${approval.user_name} (${approval.user_subject})`
     : approval.user_subject;
   return (
-    <Panel
-      title={approval.label ?? approval.tool}
-      description={t("approvals.askedBy", { app: approval.app_name, who, role: approval.role })}
-      actions={
-        pending ? (
-          <ExpiresIn at={approval.expires_at} />
-        ) : (
-          <Badge tone={TONES[approval.status]}>{t(`approvals.status.${approval.status}`)}</Badge>
-        )
-      }
-    >
-      <p className="text-xs text-muted">
-        {t("approvals.askedAt", { when: format.dateTime(approval.created_at) })}
-        {approval.label ? (
-          <>
+    <article className="flex flex-col gap-3 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-medium">{approval.label ?? approval.tool}</h2>
+            {approval.label ? (
+              <code className="rounded bg-foreground/6 px-1.5 py-0.5 text-[11px] text-muted">
+                {approval.tool}
+              </code>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted">
+            {t("approvals.askedBy", { app: approval.app_name, who, role: approval.role })}
             {" · "}
-            <code>{approval.tool}</code>
-          </>
-        ) : null}
-      </p>
-      <div className="rounded-control border border-border bg-background p-3">
+            {t("approvals.askedAt", { when: format.dateTime(approval.created_at) })}
+          </p>
+        </div>
+        <div className="shrink-0">
+          {pending ? (
+            <ExpiresIn at={approval.expires_at} />
+          ) : (
+            <Badge tone={TONES[approval.status]}>{t(`approvals.status.${approval.status}`)}</Badge>
+          )}
+        </div>
+      </div>
+      <div className="rounded-control border border-border bg-background/60 p-3">
         <ArgumentList values={approval.arguments} descriptions={approval.descriptions} />
       </div>
       <details className="text-sm" open={pending}>
-        <summary className="cursor-pointer font-medium">{t("approvals.conversation")}</summary>
-        <ol className="mt-2 flex flex-col gap-3 border-l border-border pl-3">
+        <summary className="cursor-pointer text-xs font-medium text-muted hover:text-foreground">
+          {t("approvals.conversation")}
+        </summary>
+        <ol className="mt-2 flex flex-col gap-2.5 border-l border-border pl-3 text-xs">
           {approval.recent.map((turn, index) => (
             // The turns of a request never change, so the position identifies one.
             <li key={index} className="flex flex-col gap-1">
@@ -118,7 +157,7 @@ function ApprovalPanel({ approval }: { approval: ApprovalResponse }) {
         </ol>
       </details>
       {pending ? <DecisionButtons approval={approval} /> : <DecisionLine approval={approval} />}
-    </Panel>
+    </article>
   );
 }
 

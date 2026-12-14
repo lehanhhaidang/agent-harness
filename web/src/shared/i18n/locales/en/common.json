@@ -128,7 +128,9 @@
     "approvals": "Approvals",
     "auditLog": "Audit log",
     "waiting_one": "{{count}} waiting",
-    "waiting_other": "{{count}} waiting"
+    "waiting_other": "{{count}} waiting",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar"
   },
   "theme": {
     "darkMode": "Dark mode"
@@ -731,7 +733,11 @@
     "deployments": "Deployments",
     "usage": "Usage",
     "settings": "Settings",
-    "tools": "Tools"
+    "tools": "Tools",
+    "build": "Build",
+    "ship": "Ship & monitor",
+    "switchApp": "Switch app",
+    "allApps": "All apps"
   },
   "readiness": {
     "title": "Readiness",

@@ -6,7 +6,7 @@ export type SkeletonProps = Omit<ComponentProps<"span">, "className"> & {
   className?: string;
 };
 
-/** Neutral pulsing placeholder bar; defaults to `h-4 w-full` unless sized via `className`. */
+/** Shimmering placeholder bar; defaults to `h-4 w-full` unless sized via `className`. */
 export function Skeleton({ className, ...props }: SkeletonProps) {
   const hasHeight = className ? /\b(h|size)-\S+/.test(className) : false;
   const hasWidth = className ? /\b(w|size)-\S+/.test(className) : false;
@@ -14,7 +14,7 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
     <span
       aria-hidden="true"
       className={cx(
-        "block animate-pulse rounded-control bg-muted/25 motion-reduce:animate-none",
+        "skeleton-shimmer block rounded-control",
         !hasHeight && "h-4",
         !hasWidth && "w-full",
         className,
@@ -37,7 +37,11 @@ export function SkeletonLines({
   className?: string;
 }) {
   return (
-    <div role="status" aria-label={label} className={cx("flex flex-col gap-2.5 py-1", className)}>
+    <div
+      role="status"
+      aria-label={label}
+      className={cx("skeleton-reveal flex flex-col gap-2.5 py-1", className)}
+    >
       {Array.from({ length: rows }, (_, index) => (
         <Skeleton key={index} className={cx("h-4", LINE_WIDTHS[index % LINE_WIDTHS.length])} />
       ))}
@@ -56,7 +60,11 @@ export function TableSkeleton({
   label: string;
 }) {
   return (
-    <div role="status" aria-label={label} className="flex flex-col divide-y divide-border">
+    <div
+      role="status"
+      aria-label={label}
+      className="skeleton-reveal flex flex-col divide-y divide-border"
+    >
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="flex items-center gap-4 py-3">
           {Array.from({ length: columns }, (__, col) => (
@@ -78,10 +86,10 @@ export function PanelSkeleton({ lines = 3, label }: { lines?: number; label?: st
       role={label ? "status" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : "true"}
-      className="flex flex-col gap-4 rounded-panel border border-border bg-surface p-6"
+      className="skeleton-reveal flex flex-col gap-4 rounded-panel border border-border bg-surface p-5"
     >
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-5 w-44" />
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-5 w-40" />
         <Skeleton className="h-3.5 w-72 max-w-full" />
       </div>
       <div className="flex flex-col gap-2.5 pt-1">
@@ -89,6 +97,50 @@ export function PanelSkeleton({ lines = 3, label }: { lines?: number; label?: st
           <Skeleton key={index} className={cx("h-4", LINE_WIDTHS[index % LINE_WIDTHS.length])} />
         ))}
       </div>
+    </div>
+  );
+}
+
+const ROW_TITLE_WIDTHS = ["w-36", "w-44", "w-32", "w-40"] as const;
+const ROW_SUB_WIDTHS = ["w-48", "w-40", "w-52", "w-44"] as const;
+
+/** Divided `ListCard` row placeholders matching Apps, Knowledge, Providers, and Deployments lists. */
+export function ListCardSkeleton({
+  rows = 3,
+  dot = true,
+  pill = true,
+  label,
+}: {
+  rows?: number;
+  dot?: boolean;
+  pill?: boolean;
+  label?: string;
+}) {
+  return (
+    <div
+      role={label ? "status" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : "true"}
+      className="skeleton-reveal divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface"
+    >
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center justify-between gap-4 px-4 py-3.5">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-center gap-2.5">
+              {dot ? <Skeleton className="size-2 shrink-0 rounded-full" /> : null}
+              <Skeleton className={cx("h-4", ROW_TITLE_WIDTHS[index % ROW_TITLE_WIDTHS.length])} />
+              {pill ? <Skeleton className="h-5 w-16 rounded" /> : null}
+            </div>
+            <div className={dot ? "pl-4.5" : undefined}>
+              <Skeleton className={cx("h-3", ROW_SUB_WIDTHS[index % ROW_SUB_WIDTHS.length])} />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="size-4 rounded" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

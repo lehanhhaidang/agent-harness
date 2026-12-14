@@ -7,10 +7,11 @@ import { type ProviderResponse, useApiErrorText } from "@/shared/api";
 import {
   Button,
   ConfirmButton,
+  cx,
   FormError,
+  ListCard,
+  ListCardSkeleton,
   PageHeader,
-  Panel,
-  PanelSkeleton,
   SkeletonLines,
 } from "@/shared/ui";
 
@@ -27,20 +28,20 @@ export function ProvidersPage() {
       <PageHeader title={t("providers.title")} description={t("providers.description")} />
       <FormError>{providers.isError ? errorText(providers.error) : null}</FormError>
       {!providers.data && !providers.isError ? (
-        <div role="status" aria-label={t("common.loading")} className="flex flex-col gap-6">
-          <PanelSkeleton lines={2} />
-          <PanelSkeleton lines={2} />
-          <PanelSkeleton lines={2} />
-        </div>
+        <ListCardSkeleton rows={4} pill={false} label={t("common.loading")} />
       ) : null}
-      {providers.data?.map((provider) => (
-        <ProviderPanel key={provider.name} provider={provider} />
-      ))}
+      {providers.data?.length ? (
+        <ListCard>
+          {providers.data.map((provider) => (
+            <ProviderRow key={provider.name} provider={provider} />
+          ))}
+        </ListCard>
+      ) : null}
     </>
   );
 }
 
-function ProviderPanel({ provider }: { provider: ProviderResponse }) {
+function ProviderRow({ provider }: { provider: ProviderResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const [editing, setEditing] = useState(false);
@@ -48,35 +49,62 @@ function ProviderPanel({ provider }: { provider: ProviderResponse }) {
   const ready = !provider.configured || credentials.isSuccess;
 
   return (
-    <Panel
-      title={provider.label}
-      description={provider.description}
-      actions={
-        <>
-          <span className="text-sm text-muted">
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className={cx(
+                "size-2 shrink-0 rounded-full",
+                provider.configured ? "bg-success" : "bg-muted/35",
+              )}
+            />
+            <h2 className="text-sm font-medium">{provider.label}</h2>
+          </div>
+          {provider.description ? (
+            <p className="pl-4.5 text-xs text-muted">{provider.description}</p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs text-muted">
             {provider.configured ? t("providers.configured") : t("providers.notConfigured")}
           </span>
-          <Button variant="secondary" disabled={editing} onClick={() => setEditing(true)}>
-            {provider.configured ? t("common.edit") : t("providers.configure")}
+          <Button
+            variant="secondary"
+            className="h-8 px-3 text-xs"
+            onClick={() => setEditing((open) => !open)}
+          >
+            {editing
+              ? t("common.cancel")
+              : provider.configured
+                ? t("common.edit")
+                : t("providers.configure")}
           </Button>
           {provider.configured ? (
             <DeleteCredentialsButton provider={provider} onDelete={() => setEditing(false)} />
           ) : null}
-        </>
-      }
-    >
-      <FormError>{credentials.isError ? errorText(credentials.error) : null}</FormError>
-      {editing && !ready && !credentials.isError ? (
-        <SkeletonLines rows={2} label={t("common.loading")} />
+        </div>
+      </div>
+
+      {editing ? (
+        <div className="border-t border-border bg-background/50 px-4 py-4">
+          <div className="max-w-xl">
+            <FormError>{credentials.isError ? errorText(credentials.error) : null}</FormError>
+            {!ready && !credentials.isError ? (
+              <SkeletonLines rows={2} label={t("common.loading")} />
+            ) : null}
+            {ready ? (
+              <CredentialsForm
+                provider={provider}
+                stored={credentials.data?.values}
+                onDone={() => setEditing(false)}
+              />
+            ) : null}
+          </div>
+        </div>
       ) : null}
-      {editing && ready ? (
-        <CredentialsForm
-          provider={provider}
-          stored={credentials.data?.values}
-          onDone={() => setEditing(false)}
-        />
-      ) : null}
-    </Panel>
+    </div>
   );
 }
 

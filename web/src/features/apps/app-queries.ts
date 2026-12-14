@@ -21,7 +21,17 @@ export function useApps() {
 }
 
 export function useApp(appId: string) {
-  return useQuery(getAppOptions({ path: { app_id: appId } }));
+  const queryClient = useQueryClient();
+  const listKey = listAppsQueryKey();
+  return useQuery({
+    ...getAppOptions({ path: { app_id: appId } }),
+    // Seed from the `/apps` list cache (same `AppResponse` schema) to eliminate the
+    // `WithApp` waterfall when navigating from `/apps` into an app; F5 direct loads
+    // still fetch normally when the list cache is empty.
+    initialData: () =>
+      queryClient.getQueryData<AppResponse[]>(listKey)?.find((a) => a.id === appId),
+    initialDataUpdatedAt: () => queryClient.getQueryState(listKey)?.dataUpdatedAt,
+  });
 }
 
 export function useAppDeployments(appId: string) {

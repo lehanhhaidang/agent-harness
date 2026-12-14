@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 
 import { type ToolImportResponse, useApiErrorText } from "@/shared/api";
-import { Badge, FormError, Panel, PanelSkeleton } from "@/shared/ui";
+import { Badge, FormError, ListCardSkeleton, Panel } from "@/shared/ui";
 
 import { HttpToolDialog } from "./http-tool-dialog";
 import { ImportDialog } from "./import-dialog";
@@ -26,7 +26,9 @@ export function ApisPage() {
         </div>
       </div>
       <FormError>{imports.isError ? errorText(imports.error) : null}</FormError>
-      {!imports.data && !imports.isError ? <PanelSkeleton label={t("common.loading")} /> : null}
+      {!imports.data && !imports.isError ? (
+        <ListCardSkeleton rows={3} dot={false} label={t("common.loading")} />
+      ) : null}
       {imports.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("tools.apisEmpty")}</p>
       ) : null}

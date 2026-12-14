@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
-import { Button, FormError, PageHeader, Panel, TableSkeleton } from "@/shared/ui";
+import { Button, FormError, PageHeader, Panel, Skeleton } from "@/shared/ui";
 
 import { AddRoleForm, RoleList } from "./role-list";
 import { useRoles } from "./role-queries";
@@ -20,7 +20,7 @@ export function RolesPage({ appId }: { appId: string }) {
   const roles = useRoles(appId);
 
   if (roles.isError) return <FormError>{errorText(roles.error)}</FormError>;
-  if (!roles.data) return <TableSkeleton rows={2} columns={4} label={t("common.loading")} />;
+  if (!roles.data) return <RolesWorkbenchSkeleton label={t("common.loading")} />;
   const [only] = roles.data;
   if (roles.data.length !== 1 || !only) return <RoleList appId={appId} />;
   return (
@@ -30,6 +30,38 @@ export function RolesPage({ appId }: { appId: string }) {
         <SecondRole appId={appId} />
       </RoleWorkbench>
     </>
+  );
+}
+
+function RolesWorkbenchSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="skeleton-reveal flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex flex-col gap-4 rounded-panel border border-border bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-8 w-24" />
+          </div>
+          <Skeleton className="h-52 w-full" />
+          <div className="flex justify-between">
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-3.5 w-20" />
+          </div>
+        </div>
+        <div className="flex min-h-[22rem] flex-col justify-between gap-4 rounded-panel border border-border bg-surface p-5">
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="ml-auto h-9 w-3/4 rounded-xl" />
+            <Skeleton className="h-16 w-5/6 rounded-xl" />
+          </div>
+          <Skeleton className="h-10 w-full rounded-xl" />
+        </div>
+      </div>
+    </div>
   );
 }
 

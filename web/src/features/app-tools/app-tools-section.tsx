@@ -21,8 +21,9 @@ import {
   FieldControl,
   FormError,
   formText,
+  ListCardSkeleton,
+  PageHeader,
   Panel,
-  PanelSkeleton,
   Switch,
   useToast,
 } from "@/shared/ui";
@@ -44,15 +45,23 @@ export function AppToolsSection({ app }: { app: AppResponse }) {
   const roles = useRoles(app.id);
   const failed = tools.isError ? tools.error : roles.error;
   if (failed) return <FormError>{errorText(failed)}</FormError>;
-  if (!tools.data || !roles.data) return <PanelSkeleton label={t("common.loading")} />;
+  if (!tools.data || !roles.data) {
+    return (
+      <>
+        <PageHeader title={t("appNav.tools")} description={t("appTools.description")} />
+        <ListCardSkeleton rows={3} dot={false} label={t("common.loading")} />
+      </>
+    );
+  }
   const { limits } = tools.data;
   return (
     <>
-      <Panel
+      <PageHeader
         title={t("appNav.tools")}
         description={t("appTools.description")}
         actions={<AddToolDialog app={app} roles={roles.data} limits={limits} />}
-      >
+      />
+      <Panel>
         {tools.data.tools.length === 0 ? (
           <p className="text-sm text-muted">{t("appTools.empty")}</p>
         ) : null}
@@ -108,9 +117,10 @@ function AttachedToolRow({
       <div className="flex flex-wrap items-center gap-2">
         <Switch
           aria-label={t("appTools.enabled", { name })}
-          checked={tool.enabled}
-          disabled={edit.isPending}
-          onCheckedChange={(enabled) => edit.mutate({ path, body: { enabled } })}
+          checked={edit.isPending ? (edit.variables?.body.enabled ?? tool.enabled) : tool.enabled}
+          onCheckedChange={(enabled) => {
+            if (!edit.isPending) edit.mutate({ path, body: { enabled } });
+          }}
         />
         <span className="font-medium">{name}</span>
         {tool.display_label ? <code className="text-xs text-muted">{tool.tool}</code> : null}

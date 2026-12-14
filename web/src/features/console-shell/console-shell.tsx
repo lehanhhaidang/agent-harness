@@ -1,9 +1,23 @@
 "use client";
 
-import { Moon } from "lucide-react";
+import {
+  BookOpen,
+  Cpu,
+  LayoutGrid,
+  type LucideIcon,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ScrollText,
+  ShieldCheck,
+  Sun,
+  Users,
+  Wrench,
+} from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { usePendingApprovals } from "@/features/approvals";
@@ -13,7 +27,7 @@ import { useToolsToReview } from "@/features/tools";
 import { startConsoleSession } from "@/shared/api";
 import { fallbackLanguage, supportedLanguages, useLanguagePreference } from "@/shared/i18n";
 import { useIsHydrated, useThemePreference } from "@/shared/theme";
-import { cx, RouteTabs, Switch } from "@/shared/ui";
+import { cx, Tooltip, TooltipProvider } from "@/shared/ui";
 
 declare global {
   interface Window {
@@ -30,28 +44,95 @@ declare global {
 }
 
 const NAV_ITEMS = [
-  { href: "/apps", label: "nav.apps" },
-  { href: "/knowledge", label: "nav.knowledge" },
-  { href: "/tools", label: "nav.tools" },
-  { href: "/providers", label: "nav.providers" },
-  { href: "/approvals", label: "nav.approvals" },
-  { href: "/audit-log", label: "nav.auditLog" },
-  { href: "/members", label: "nav.members" },
+  { href: "/apps", label: "nav.apps", icon: LayoutGrid },
+  { href: "/knowledge", label: "nav.knowledge", icon: BookOpen },
+  { href: "/tools", label: "nav.tools", icon: Wrench },
+  { href: "/providers", label: "nav.providers", icon: Cpu },
+  { href: "/approvals", label: "nav.approvals", icon: ShieldCheck },
+  { href: "/audit-log", label: "nav.auditLog", icon: ScrollText },
+  { href: "/members", label: "nav.members", icon: Users },
 ] as const;
 
-/** Frame of every signed-in page: the workspace sidebar on the left, the page on the right (spec P2-08). */
+const APP_DETAIL_PATH = /^\/apps\/[^/]+/;
+/** Keyboard shortcut that expands or collapses the workspace sidebar (as in Linear and Notion). */
+const TOGGLE_SIDEBAR_KEY = "[";
+const SIDEBAR_STORAGE_KEY = "harness.sidebar.expanded";
+const SIDEBAR_CHANGE_EVENT = "harness-sidebar-change";
+
+/**
+ * Frame of every signed-in page. The workspace navigation stays expanded by default — even inside
+ * an app — and collapses into a 52px icon rail only when the admin toggles it (button or `[` key),
+ * remembering that choice in localStorage.
+ */
 export function ConsoleShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const inApp = APP_DETAIL_PATH.test(pathname);
+  const [expanded, toggle] = useSidebarExpanded();
+
   return (
     <SessionGuard>
       <div className="flex min-h-screen flex-col md:flex-row">
-        <Sidebar />
-        <main className="mx-auto flex w-full max-w-6xl min-w-0 flex-1 flex-col gap-6 p-6">
+        <WorkspaceSidebar expanded={expanded} onToggle={toggle} />
+        <main
+          className={
+            inApp
+              ? "flex min-w-0 flex-1 flex-col"
+              : "mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-6 px-6 py-7 md:px-8"
+          }
+        >
           {children}
         </main>
       </div>
       <ConsoleWidget />
     </SessionGuard>
   );
+}
+
+function readSidebarExpanded(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function subscribeSidebarExpanded(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(SIDEBAR_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(SIDEBAR_CHANGE_EVENT, onChange);
+  };
+}
+
+/** Expanded by default; toggled via button or `[` and remembered across reloads. */
+function useSidebarExpanded(): [boolean, () => void] {
+  const expanded = useSyncExternalStore(subscribeSidebarExpanded, readSidebarExpanded, () => true);
+
+  const toggle = useCallback(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!readSidebarExpanded()));
+    } catch {
+      // Storage may be unavailable in private browsing.
+    }
+    window.dispatchEvent(new Event(SIDEBAR_CHANGE_EVENT));
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== TOGGLE_SIDEBAR_KEY || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      toggle();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggle]);
+
+  return [expanded, toggle];
 }
 
 function ConsoleWidget() {
@@ -77,104 +158,201 @@ function ConsoleWidget() {
   return <Script src="/embed.js" strategy="afterInteractive" onReady={() => setReady(true)} />;
 }
 
-function Sidebar() {
-  const { t } = useTranslation();
-  const pathname = usePathname();
-  const counts: Partial<Record<string, number>> = {
+function useNavCounts(): Partial<Record<string, number>> {
+  return {
     "/tools": useToolsToReview(),
     "/approvals": usePendingApprovals(),
   };
-  const items = NAV_ITEMS.map((item) => ({
-    href: item.href,
-    label: t(item.label),
-    active: pathname === item.href || pathname.startsWith(`${item.href}/`),
-    trailing: <NavCount count={counts[item.href]} />,
-  }));
-
-  return (
-    <aside className="flex shrink-0 flex-col gap-4 border-b border-border bg-surface p-4 md:sticky md:top-0 md:h-screen md:w-56 md:border-r md:border-b-0">
-      <span className="px-2 font-semibold">{t("appName")}</span>
-      <RouteTabs
-        variant="pill"
-        pillClassName="bg-background"
-        ariaLabel={t("nav.label")}
-        items={items}
-        className="flex-row flex-wrap md:flex-1 md:flex-col"
-      />
-      <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-start">
-        <LanguageSwitch />
-        <ThemeSwitch />
-        <SignOutButton />
-      </div>
-    </aside>
-  );
 }
 
-/** How many things wait for an admin behind a menu item. */
-function NavCount({ count }: { count: number | undefined }) {
+function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
   const { t } = useTranslation();
-  if (!count) return null;
+  const pathname = usePathname();
+  const counts = useNavCounts();
+  const toggleLabel = expanded ? t("nav.collapseSidebar") : t("nav.expandSidebar");
+  const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
+
   return (
-    <span
-      aria-label={t("nav.waiting", { count })}
-      className="min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-xs text-primary-foreground"
-    >
-      {count}
-    </span>
+    <TooltipProvider>
+      <aside
+        data-expanded={expanded || undefined}
+        className={cx(
+          "flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-surface px-2 py-2",
+          "md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:border-r md:border-b-0 md:py-2.5",
+          "md:transition-[width] md:duration-200 md:ease-out motion-reduce:transition-none",
+          expanded ? "md:w-[220px]" : "md:w-[52px]",
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-1 md:flex-col md:items-stretch md:gap-3">
+          <div
+            className={cx(
+              "hidden h-8 items-center md:flex",
+              expanded ? "justify-between gap-2 pl-1.5" : "justify-center",
+            )}
+          >
+            {expanded ? (
+              <Link href="/apps" className="flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex size-5 shrink-0 items-center justify-center rounded bg-foreground text-[10px] font-bold text-background"
+                >
+                  H
+                </span>
+                <span className="truncate text-sm font-semibold tracking-tight whitespace-nowrap">
+                  {t("appName")}
+                </span>
+              </Link>
+            ) : null}
+            <Tooltip label={toggleLabel} shortcut={TOGGLE_SIDEBAR_KEY} side="right">
+              <button
+                type="button"
+                onClick={onToggle}
+                aria-label={toggleLabel}
+                aria-expanded={expanded}
+                className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-foreground/5 hover:text-foreground motion-reduce:transition-none"
+              >
+                <ToggleIcon size={16} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </div>
+          <nav
+            aria-label={t("nav.label")}
+            className="flex items-center gap-0.5 md:flex-col md:items-stretch"
+          >
+            {NAV_ITEMS.map((item) => (
+              <SidebarLink
+                key={item.href}
+                href={item.href}
+                icon={item.icon}
+                label={t(item.label)}
+                count={counts[item.href]}
+                active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
+                expanded={expanded}
+              />
+            ))}
+          </nav>
+        </div>
+        <div
+          className={cx(
+            "flex items-center gap-1 md:border-t md:border-border md:pt-2.5",
+            expanded ? "md:justify-between md:px-1" : "md:flex-col",
+          )}
+        >
+          <LanguageButton expanded={expanded} />
+          <div className={cx("flex items-center gap-1", !expanded && "md:flex-col")}>
+            <ThemeButton expanded={expanded} />
+            <Tooltip label={t("nav.signOut")} side={expanded ? "top" : "right"}>
+              <SignOutButton compact />
+            </Tooltip>
+          </div>
+        </div>
+      </aside>
+    </TooltipProvider>
   );
 }
 
-function LanguageSwitch() {
+function SidebarLink({
+  href,
+  icon: Icon,
+  label,
+  count,
+  active,
+  expanded,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  count: number | undefined;
+  active: boolean;
+  expanded: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Tooltip label={count ? `${label} (${count})` : label} side="right" disabled={expanded}>
+      <Link
+        href={href}
+        aria-label={expanded ? undefined : label}
+        aria-current={active ? "page" : undefined}
+        className={cx(
+          "relative flex h-9 shrink-0 items-center gap-2.5 rounded-control text-sm whitespace-nowrap",
+          "transition-colors duration-150 motion-reduce:transition-none",
+          expanded
+            ? "w-9 justify-center md:w-auto md:justify-start md:px-2.5"
+            : "w-9 justify-center",
+          active
+            ? "bg-foreground/8 font-medium text-foreground"
+            : "text-muted hover:bg-foreground/5 hover:text-foreground",
+        )}
+      >
+        <Icon size={16} aria-hidden="true" className="shrink-0" />
+        {expanded ? (
+          <span className="hidden min-w-0 flex-1 truncate md:inline">{label}</span>
+        ) : null}
+        {count ? (
+          expanded ? (
+            <span
+              aria-label={t("nav.waiting", { count })}
+              className="hidden min-w-5 rounded-full bg-foreground/8 px-1.5 text-center text-[11px] leading-5 font-medium text-foreground md:inline"
+            >
+              {count}
+            </span>
+          ) : (
+            <span
+              aria-label={t("nav.waiting", { count })}
+              className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
+            />
+          )
+        ) : null}
+      </Link>
+    </Tooltip>
+  );
+}
+
+const footerButtonClassName =
+  "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-foreground/5 hover:text-foreground motion-reduce:transition-none";
+
+function LanguageButton({ expanded }: { expanded: boolean }) {
   const { t } = useTranslation();
   const { language, setLanguage } = useLanguagePreference();
   const hydrated = useIsHydrated();
-  const activeLanguage = hydrated ? language : fallbackLanguage;
+  const current = hydrated ? language : fallbackLanguage;
+  const next =
+    supportedLanguages[(supportedLanguages.indexOf(current) + 1) % supportedLanguages.length] ??
+    fallbackLanguage;
+  const label = `${t("nav.language")}: ${current.toUpperCase()}`;
 
   return (
-    <div
-      role="group"
-      aria-label={t("nav.language")}
-      className="inline-flex items-center rounded-control border border-border bg-background p-0.5 text-xs font-medium"
-    >
-      {supportedLanguages.map((code) => {
-        const active = activeLanguage === code;
-        return (
-          <button
-            key={code}
-            type="button"
-            aria-pressed={active}
-            onClick={() => setLanguage(code)}
-            className={cx(
-              "cursor-pointer rounded px-2 py-0.5 uppercase transition",
-              active ? "bg-surface text-foreground shadow-xs" : "text-muted hover:text-foreground",
-            )}
-          >
-            {code}
-          </button>
-        );
-      })}
-    </div>
+    <Tooltip label={label} side={expanded ? "top" : "right"}>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setLanguage(next)}
+        className={cx(footerButtonClassName, "text-[11px] font-semibold uppercase")}
+      >
+        {current}
+      </button>
+    </Tooltip>
   );
 }
 
-function ThemeSwitch() {
+function ThemeButton({ expanded }: { expanded: boolean }) {
   const { t } = useTranslation();
   const { resolvedTheme, setPreference } = useThemePreference();
   const hydrated = useIsHydrated();
   const isDark = hydrated ? resolvedTheme === "dark" : true;
+  const Icon = isDark ? Moon : Sun;
 
   return (
-    <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted select-none hover:text-foreground">
-      <MoonIcon />
-      <Switch
+    <Tooltip label={t("theme.darkMode")} side={expanded ? "top" : "right"}>
+      <button
+        type="button"
         aria-label={t("theme.darkMode")}
-        checked={isDark}
-        onCheckedChange={(checked) => setPreference(checked ? "dark" : "light")}
-      />
-    </label>
+        aria-pressed={isDark}
+        onClick={() => setPreference(isDark ? "light" : "dark")}
+        className={footerButtonClassName}
+      >
+        <Icon size={15} aria-hidden="true" />
+      </button>
+    </Tooltip>
   );
-}
-
-function MoonIcon() {
-  return <Moon size={16} aria-hidden="true" />;
 }

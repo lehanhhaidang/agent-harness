@@ -131,33 +131,33 @@ function RoleRow({
   const usedBy = context.deployments ? deploymentsUsingRole(role.id, context.deployments) : [];
 
   return (
-    <tr className="border-t border-border">
-      <td className="py-2 pr-3">
+    <tr className="border-t border-border transition-colors hover:bg-foreground/4">
+      <td className="py-2.5 pr-3">
         <Link
           href={`/apps/${appId}/roles/${role.id}`}
-          className="font-medium text-primary hover:underline"
+          className="font-medium text-foreground transition-colors hover:text-primary"
         >
           {role.name}
         </Link>
       </td>
-      <td className="py-2 pr-3">
+      <td className="py-2.5 pr-3">
         <EffectiveModel role={role} context={context} />
       </td>
-      <td className="py-2 pr-3">
+      <td className="py-2.5 pr-3">
         {usedBy.length === 0 ? (
           <span className="text-muted">—</span>
         ) : (
-          usedBy.map((deployment, index) => (
-            <span key={deployment.id}>
-              {index > 0 ? ", " : null}
+          <div className="flex flex-wrap gap-1.5">
+            {usedBy.map((deployment) => (
               <Link
+                key={deployment.id}
                 href={`/apps/${appId}/deployments/${deployment.id}`}
-                className="text-primary hover:underline"
+                className="inline-flex rounded bg-foreground/6 px-2 py-0.5 text-xs text-muted transition-colors hover:bg-foreground/10 hover:text-foreground"
               >
                 {deployment.name}
               </Link>
-            </span>
-          ))
+            ))}
+          </div>
         )}
       </td>
       <td className="py-2 pr-3 tabular-nums whitespace-nowrap">

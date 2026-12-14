@@ -12,7 +12,7 @@ import {
   type MeResponse,
   useApiErrorText,
 } from "@/shared/api";
-import { Button, PanelSkeleton, Skeleton } from "@/shared/ui";
+import { Button, ListCardSkeleton, Skeleton } from "@/shared/ui";
 
 import { useMe, useSetupStatus } from "./session-queries";
 
@@ -75,24 +75,40 @@ function useSessionExpiry() {
 function GuardLoading() {
   const { t } = useTranslation();
   return (
-    <div role="status" aria-label={t("common.loading")} className="flex min-h-screen flex-col">
-      <div className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-15 w-full max-w-5xl items-center gap-6 px-6">
-          <Skeleton className="h-5 w-28" />
-          <div className="flex flex-1 gap-2">
-            <Skeleton className="h-7 w-16" />
-            <Skeleton className="h-7 w-24" />
-            <Skeleton className="h-7 w-28" />
+    <div
+      role="status"
+      aria-label={t("common.loading")}
+      className="skeleton-reveal flex min-h-screen flex-col md:flex-row"
+    >
+      <aside className="hidden shrink-0 flex-col justify-between border-r border-border bg-surface p-3 md:flex md:h-screen md:w-[220px]">
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between px-1.5">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="size-6" />
           </div>
-          <Skeleton className="h-9 w-24" />
+          <div className="flex flex-col gap-1.5">
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="flex items-center gap-2.5 px-2 py-1.5">
+                <Skeleton className="size-4 shrink-0 rounded" />
+                <Skeleton className={i % 2 === 0 ? "h-4 w-24" : "h-4 w-20"} />
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+        <div className="flex items-center justify-between border-t border-border pt-3">
+          <Skeleton className="size-7" />
+          <div className="flex gap-1.5">
+            <Skeleton className="size-7" />
+            <Skeleton className="size-7" />
+          </div>
+        </div>
+      </aside>
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-7 md:px-8">
         <div className="flex flex-col gap-2">
-          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-7 w-40" />
           <Skeleton className="h-4 w-72 max-w-full" />
         </div>
-        <PanelSkeleton lines={4} />
+        <ListCardSkeleton rows={4} />
       </div>
     </div>
   );

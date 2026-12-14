@@ -25,16 +25,21 @@ export function GeneralSettings({ deployment }: { deployment: DeploymentResponse
   const path = { deployment_id: deployment.id };
 
   return (
-    <Panel title={t("deployments.sections.general")}>
+    <Panel layout="split" title={t("deployments.sections.general")}>
       <label className="flex items-center gap-3 text-sm font-medium">
         <Switch
-          checked={deployment.enabled}
-          disabled={update.isPending}
-          onCheckedChange={(checked) => update.mutate({ path, body: { enabled: checked } })}
+          checked={
+            update.isPending
+              ? (update.variables?.body.enabled ?? deployment.enabled)
+              : deployment.enabled
+          }
+          onCheckedChange={(checked) => {
+            if (!update.isPending) update.mutate({ path, body: { enabled: checked } });
+          }}
         />
         {t("deployments.enabledLabel")}
       </label>
-      <Field label={t("fields.name")}>
+      <Field label={t("fields.name")} className="max-w-sm">
         <FieldControl
           name="deployment_name"
           required
@@ -49,6 +54,7 @@ export function GeneralSettings({ deployment }: { deployment: DeploymentResponse
       {deployment.kind === "widget" ? (
         <TextareaField
           name="allowed_origins"
+          className="max-w-md"
           label={t("apps.allowedOrigins")}
           description={t("apps.allowedOriginsHint")}
           defaultValue={deployment.allowed_origins.join("\n")}
@@ -75,7 +81,7 @@ export function HistorySetting({ deployment }: { deployment: DeploymentResponse 
   const errorText = useApiErrorText();
   const update = useUpdateDeployment();
   return (
-    <Panel title={t("deployments.sections.history")}>
+    <Panel layout="split" title={t("deployments.sections.history")}>
       <CheckboxField
         name="history_enabled"
         label={t("apps.historyEnabled")}
@@ -106,7 +112,11 @@ export function DeleteDeployment({
   const remove = useDeleteDeployment();
   const path = { deployment_id: deployment.id };
   return (
-    <Panel title={t("deployments.deleteTitle")} description={t("deployments.deleteHint")}>
+    <Panel
+      layout="split"
+      title={t("deployments.deleteTitle")}
+      description={t("deployments.deleteHint")}
+    >
       <div>
         <TypeToConfirmButton
           label={t("common.delete")}

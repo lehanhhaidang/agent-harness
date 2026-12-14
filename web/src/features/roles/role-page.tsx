@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
-import { Breadcrumbs, PageHeader, Skeleton } from "@/shared/ui";
+import { PageHeader, Skeleton } from "@/shared/ui";
 
 import { usePrompt } from "./role-queries";
 import { RoleWorkbench } from "./role-workbench";
@@ -14,15 +14,6 @@ export function RolePage({ appId, roleId }: { appId: string; roleId: string }) {
 
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref={`/apps/${appId}/roles`}
-        backLabel={t("roles.back")}
-        items={[
-          { label: t("appNav.roles"), href: `/apps/${appId}/roles` },
-          { label: state ? state.role.name : <Skeleton className="h-4 w-24" /> },
-        ]}
-      />
       {state ? (
         <PageHeader
           title={t("roles.roleTitle", { name: state.role.name })}
