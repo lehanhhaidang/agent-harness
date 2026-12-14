@@ -11,6 +11,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+import models.types
+
 # revision identifiers, used by Alembic.
 revision: str = "e9c4a2b71058"
 down_revision: str | Sequence[str] | None = "d3e8a1f5c629"
@@ -22,7 +24,7 @@ def upgrade() -> None:
     """Upgrade schema."""
     op.add_column(
         "deployments",
-        sa.Column("appearance", sa.JSON(), nullable=False, server_default=sa.text("'{}'")),
+        sa.Column("appearance", models.types.JSONColumn(), nullable=False, server_default=sa.text("'{}'")),
     )
 
 
