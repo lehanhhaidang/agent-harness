@@ -2457,6 +2457,118 @@
         "title": "DecisionResponse",
         "type": "object"
       },
+      "DeploymentAppearanceSchema": {
+        "properties": {
+          "accent_color": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accent Color"
+          },
+          "launcher_label": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launcher Label"
+          },
+          "launcher_style": {
+            "default": "pill",
+            "enum": [
+              "pill",
+              "circle"
+            ],
+            "title": "Launcher Style",
+            "type": "string"
+          },
+          "position": {
+            "default": "right",
+            "enum": [
+              "right",
+              "left"
+            ],
+            "title": "Position",
+            "type": "string"
+          },
+          "radius": {
+            "default": "md",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ],
+            "title": "Radius",
+            "type": "string"
+          },
+          "starter_prompts": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Starter Prompts",
+            "type": "array"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "maxLength": 140,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "theme": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "title": "Theme",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "welcome_message": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Message"
+          }
+        },
+        "title": "DeploymentAppearanceSchema",
+        "type": "object"
+      },
       "DeploymentKind": {
         "enum": [
           "widget",
@@ -2530,6 +2642,16 @@
               }
             ],
             "title": "Anonymous Role Id"
+          },
+          "appearance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentAppearanceSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "enabled": {
             "anyOf": [
@@ -2672,6 +2794,9 @@
             "title": "App Id",
             "type": "string"
           },
+          "appearance": {
+            "$ref": "#/components/schemas/DeploymentAppearanceSchema"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -2784,6 +2909,7 @@
           "roles_claim",
           "role_match_mode",
           "history_enabled",
+          "appearance",
           "signing_keys",
           "role_mappings",
           "created_at"
@@ -3036,6 +3162,9 @@
           "anonymous_enabled": {
             "title": "Anonymous Enabled",
             "type": "boolean"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/DeploymentAppearanceSchema"
           },
           "console_sign_in": {
             "default": false,
@@ -6315,6 +6444,16 @@
             ],
             "title": "Anonymous Role Id"
           },
+          "appearance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentAppearanceSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -6379,6 +6518,9 @@
           "app_name": {
             "title": "App Name",
             "type": "string"
+          },
+          "appearance": {
+            "$ref": "#/components/schemas/DeploymentAppearanceSchema"
           },
           "deployment_name": {
             "title": "Deployment Name",

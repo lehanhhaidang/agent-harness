@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
+from domain.appearance import DeploymentAppearance
 from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
@@ -139,6 +140,7 @@ class StandaloneDeploymentInput:
     admin_role_id: RoleId | None = None
     history_enabled: bool = True
     member_role_id: RoleId | None = None
+    appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +174,7 @@ class WidgetSettingsInput:
     jwt_audience: str | None
     jwks_url: str | None
     roles_claim: str
+    appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +196,7 @@ class DeploymentPatch:
     owner_role_id: RoleId | None = None
     admin_role_id: RoleId | None = None
     member_role_id: RoleId | None = None
+    appearance: DeploymentAppearance | None = None
 
 
 COMMON_FIELDS = frozenset({"name", "enabled", "history_enabled"})
@@ -206,9 +210,10 @@ FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
         "jwt_audience",
         "jwks_url",
         "roles_claim",
+        "appearance",
     },
     DeploymentKind.STANDALONE: COMMON_FIELDS
-    | {"access_mode", "anonymous_role_id", "owner_role_id", "admin_role_id", "member_role_id"},
+    | {"access_mode", "anonymous_role_id", "owner_role_id", "admin_role_id", "member_role_id", "appearance"},
     DeploymentKind.API: COMMON_FIELDS,
 }
 CREATABLE_KINDS = frozenset(FIELDS_BY_KIND)
@@ -279,6 +284,7 @@ class DeploymentRecord:
     role_mappings: tuple[RoleMappingEntry, ...]
     created_at: datetime
     history_enabled: bool = True
+    appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)

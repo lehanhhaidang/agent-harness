@@ -110,6 +110,18 @@ def test_embed_settings_are_public(client: TestClient, host: HostIdentity) -> No
         "host_sign_in": True,
         "console_sign_in": False,
         "history_enabled": True,
+        "appearance": {
+            "theme": "auto",
+            "accent_color": None,
+            "title": None,
+            "subtitle": None,
+            "welcome_message": None,
+            "starter_prompts": [],
+            "launcher_style": "pill",
+            "launcher_label": None,
+            "position": "right",
+            "radius": "md",
+        },
     }
     assert client.get("/widget/api/apps/nope").json()["code"] == "unknown_app"
 

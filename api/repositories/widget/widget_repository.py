@@ -11,6 +11,7 @@ from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from domain.appearance import appearance_from_dict
 from enums.deployments import DeploymentKind, StandaloneAccessMode
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from libs.clock import utcnow
@@ -76,6 +77,7 @@ class SqlPublicAppDirectory:
                     allow_same_origin=True,
                     console_sign_in=True,
                     history_enabled=deployment.history_enabled,
+                    appearance=appearance_from_dict(deployment.appearance),
                 )
             has_anon_role = bool(
                 deployment.anonymous_role_id
@@ -106,6 +108,7 @@ class SqlPublicAppDirectory:
                 allow_same_origin=False,
                 console_sign_in=False,
                 history_enabled=deployment.history_enabled,
+                appearance=appearance_from_dict(deployment.appearance),
             )
 
     def find_standalone_by_code(self, code: str) -> StandaloneInfo | None:
@@ -147,6 +150,7 @@ class SqlPublicAppDirectory:
                 if anon_role_name and deployment.anonymous_role_id
                 else None,
                 history_enabled=deployment.history_enabled,
+                appearance=appearance_from_dict(deployment.appearance),
             )
 
 

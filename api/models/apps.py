@@ -7,6 +7,7 @@ the headless API), with its own admission and origin rules.
 """
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, column, true
@@ -112,6 +113,8 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
     history_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     rate_limits: Mapped[dict[str, int]] = mapped_column(JSONColumn, default_factory=dict)
     """Saved per-deployment rate limits by name; a missing name means the suggested default."""
+    appearance: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    """Saved visual customization for widget and standalone deployments."""
 
 
 class DeploymentSigningKey(IdMixin, TimestampMixin, TypeBase):

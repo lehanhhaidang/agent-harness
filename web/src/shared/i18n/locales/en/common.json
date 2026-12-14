@@ -854,7 +854,46 @@
       "history": "Chat history",
       "advanced": "Advanced settings",
       "advancedHint": "Host sign-in, signing keys, role mapping, limits, and tools for debugging. Most deployments do not need them.",
-      "needsAttention": "Needs attention"
+      "needsAttention": "Needs attention",
+      "appearance": "Appearance",
+      "appearanceHint": "Customize theme, accent color, welcome copy, and starter prompts. Changes apply live to every embedded or standalone chat."
+    },
+    "appearance": {
+      "theme": "Theme",
+      "themes": {
+        "auto": "Auto",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "accentColor": "Accent color",
+      "title": "Header title",
+      "titlePlaceholder": "Support Assistant",
+      "subtitle": "Subtitle",
+      "subtitlePlaceholder": "Ask anything about docs & billing",
+      "welcome": "Welcome message",
+      "welcomePlaceholder": "Hi! Ask me anything from our knowledge base.",
+      "starters": "Starter prompts",
+      "startersHint": "One per line, up to 4 quick questions shown when the chat is empty.",
+      "launcherStyle": "Launcher style",
+      "launcherStyles": {
+        "pill": "Pill",
+        "circle": "Icon"
+      },
+      "launcherLabel": "Launcher label",
+      "launcherLabelPlaceholder": "Chat",
+      "position": "Position",
+      "positions": {
+        "right": "Right",
+        "left": "Left"
+      },
+      "radius": "Corner radius",
+      "radii": {
+        "sm": "S",
+        "md": "M",
+        "lg": "L"
+      },
+      "reset": "Reset defaults",
+      "preview": "Live preview"
     },
     "deleteTitle": "Delete deployment",
     "deleteHint": "Its conversations, keys, and role mappings are deleted with it.",
