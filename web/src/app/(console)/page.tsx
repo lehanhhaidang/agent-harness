@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { LandingPage } from "@/features/landing";
 
-export default function ConsoleIndex() {
-  redirect("/apps");
+export default function HomePage() {
+  return <LandingPage />;
 }
