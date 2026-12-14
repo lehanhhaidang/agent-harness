@@ -62,27 +62,29 @@ export function KnowledgeWizard() {
             key={s}
             aria-current={s === step ? "step" : undefined}
             className={cx(
-              "rounded-control px-3 py-1",
-              s === step ? "bg-surface font-medium" : "text-muted",
+              "rounded-control px-3 py-1 transition-colors duration-150 motion-reduce:transition-none",
+              s === step ? "bg-surface font-medium text-foreground shadow-xs" : "text-muted",
             )}
           >
             {index + 1}. {t(`knowledge.wizard.step.${s}`)}
           </li>
         ))}
       </ol>
-      {step === "upload" ? (
-        <UploadStep files={files} onFilesChange={setFiles} onNext={() => setStep("settings")} />
-      ) : null}
-      {step === "settings" ? (
-        <SettingsStep
-          files={files}
-          pending={create.isPending || addFiles.isPending}
-          error={failure ? errorText(failure) : null}
-          onBack={() => setStep("upload")}
-          onSubmit={(settings) => void submit(settings).catch(() => undefined)}
-        />
-      ) : null}
-      {step === "process" && kbId ? <ProcessStep kbId={kbId} /> : null}
+      <div key={step} className="flex flex-col gap-6 animate-tab-in motion-reduce:animate-none">
+        {step === "upload" ? (
+          <UploadStep files={files} onFilesChange={setFiles} onNext={() => setStep("settings")} />
+        ) : null}
+        {step === "settings" ? (
+          <SettingsStep
+            files={files}
+            pending={create.isPending || addFiles.isPending}
+            error={failure ? errorText(failure) : null}
+            onBack={() => setStep("upload")}
+            onSubmit={(settings) => void submit(settings).catch(() => undefined)}
+          />
+        ) : null}
+        {step === "process" && kbId ? <ProcessStep kbId={kbId} /> : null}
+      </div>
     </>
   );
 }

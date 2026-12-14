@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { History, SquarePen, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -75,6 +76,7 @@ export function ChatPanel({
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen((open) => !open)}
           >
+            <History size={14} aria-hidden="true" className="shrink-0" />
             {t("widget.history")}
           </Button>
         ) : null}
@@ -88,16 +90,17 @@ export function ChatPanel({
             reset();
           }}
         >
+          <SquarePen size={14} aria-hidden="true" className="shrink-0" />
           {t("widget.newChat")}
         </Button>
         {onClose ? (
           <Button
             variant="secondary"
-            className="h-8 px-3"
+            className="h-8 px-2.5"
             onClick={onClose}
             aria-label={t("widget.close")}
           >
-            ×
+            <X size={15} aria-hidden="true" />
           </Button>
         ) : null}
       </header>

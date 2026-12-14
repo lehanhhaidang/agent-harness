@@ -7,10 +7,12 @@ import { cx } from "@/shared/ui";
 
 import type { ApprovalDecision } from "@/shared/api";
 
+import { AUTO_SCROLL_THRESHOLD_PX, THINKING_DOT_DELAYS } from "./chat-constants";
 import type { ChatMessage, ToolLine } from "./chat-reducer";
 import { ChatMarkdown } from "./chat-markdown";
 import { MessageSources } from "./message-sources";
 import { ToolActivity } from "./tool-activity";
+import { useStreamedText } from "./use-streamed-text";
 import { type DecisionResult, WaitingRequests } from "./waiting-requests";
 
 export type DecideRequest = (
@@ -31,22 +33,56 @@ export function MessageList({
 }) {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLOListElement>(null);
+  const stickToBottom = useRef(true);
   const last = messages.at(-1);
   const lastText = last?.text;
   const lastSteps = (last?.tools?.length ?? 0) + (last?.waiting?.requests.length ?? 0);
+  const active = last?.status === "pending" || last?.status === "streaming";
 
-  // Scroll only the message container itself so the iframe document never shifts.
+  function handleScroll() {
+    const el = listRef.current;
+    if (!el) return;
+    stickToBottom.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < AUTO_SCROLL_THRESHOLD_PX;
+  }
+
+  // Always scroll down when a new message is added.
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, lastText, lastSteps]);
+    if (!el) return;
+    stickToBottom.current = true;
+    el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
+  // While streaming, keep following the bottom unless the user scrolled up to read.
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
+  }, [lastText, lastSteps]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    const content = contentRef.current;
+    if (!active || !el || !content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [active]);
 
   return (
-    <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
+    <div
+      ref={listRef}
+      onScroll={handleScroll}
+      className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+      aria-live="polite"
+    >
       {messages.length === 0 ? (
         <p className="pt-8 text-center text-sm text-muted">{t("widget.empty")}</p>
       ) : (
-        <ol className="flex flex-col gap-3">
+        <ol ref={contentRef} className="flex flex-col gap-3">
           {messages.map((message) => (
             <MessageBubble
               key={message.id}
@@ -64,18 +100,18 @@ export function MessageList({
 type AnswerPart = { key: string; text: string } | { key: string; lines: ToolLine[] };
 
 /** The answer cut where tools were called: text, then the calls made after it, then the next text. */
-function answerParts(message: ChatMessage): AnswerPart[] {
+function answerParts(message: ChatMessage, text: string): AnswerPart[] {
   const parts: AnswerPart[] = [];
   let from = 0;
   for (const line of message.tools ?? []) {
-    const text = message.text.slice(from, line.at);
-    if (text.trim()) parts.push({ key: `t${from}`, text });
+    const slice = text.slice(from, line.at);
+    if (slice.trim()) parts.push({ key: `t${from}`, text: slice });
     from = Math.max(from, line.at);
     const last = parts.at(-1);
     if (last && "lines" in last) last.lines.push(line);
     else parts.push({ key: `c${line.id}`, lines: [line] });
   }
-  const rest = message.text.slice(from);
+  const rest = text.slice(from);
   if (rest.trim()) parts.push({ key: `t${from}`, text: rest });
   return parts;
 }
@@ -101,6 +137,8 @@ function MessageBubble({
 }) {
   const { t } = useTranslation();
   const { runId } = message;
+  const streaming = message.status === "streaming";
+  const shownText = useStreamedText(message.role === "assistant" ? message.text : "", streaming);
   if (message.role === "user") {
     return (
       <li className="flex flex-col items-end gap-1">
@@ -116,8 +154,10 @@ function MessageBubble({
       </li>
     );
   }
-  const parts = answerParts(message);
-  const complete = message.status !== "pending" && message.status !== "streaming";
+  const parts = answerParts(message, shownText);
+  const thinking = isThinking(message, parts);
+  const complete = message.status !== "pending" && !streaming;
+  const lastPart = parts.at(-1);
   return (
     <li className="flex flex-col items-start gap-1.5">
       <span className="sr-only">{t("widget.assistant")}</span>
@@ -127,10 +167,16 @@ function MessageBubble({
         ) : (
           <div key={part.key} className={cx(BUBBLE, "min-w-0 bg-background")}>
             <ChatMarkdown content={part.text} />
+            {streaming && !thinking && lastPart?.key === part.key ? (
+              <span
+                aria-hidden="true"
+                className="mt-1 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-primary/70 motion-reduce:animate-none"
+              />
+            ) : null}
           </div>
         ),
       )}
-      {isThinking(message, parts) ? <div className={cx(BUBBLE, "bg-background")}>…</div> : null}
+      {thinking ? <ThinkingDots label={t("widget.thinking")} /> : null}
       {message.waiting && runId ? (
         <WaitingRequests
           waiting={message.waiting}
@@ -164,5 +210,21 @@ function AnswerStatus({ message, adminFixHref }: { message: ChatMessage; adminFi
         </>
       ) : null}
     </span>
+  );
+}
+
+function ThinkingDots({ label }: { label: string }) {
+  return (
+    <div className={cx(BUBBLE, "flex items-center gap-1 bg-background py-3")} role="status">
+      <span className="sr-only">{label}</span>
+      {THINKING_DOT_DELAYS.map((delay) => (
+        <span
+          key={delay}
+          aria-hidden="true"
+          style={{ animationDelay: delay }}
+          className="size-1.5 animate-bounce rounded-full bg-muted motion-reduce:animate-none"
+        />
+      ))}
+    </div>
   );
 }

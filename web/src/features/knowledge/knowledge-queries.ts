@@ -43,8 +43,8 @@ import {
   uploadKnowledgeFileMutation,
 } from "@/shared/api";
 
-/** Documents still being indexed are polled at this interval. */
-const INDEXING_POLL_MS = 2000;
+import { INDEXING_POLL_MS } from "./knowledge-constants";
+
 const FINISHED: ReadonlySet<DocumentResponse["status"]> = new Set(["ready", "error"]);
 
 export function useKnowledgeBases() {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Collapsible } from "@base-ui/react/collapsible";
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cx } from "./class-names";
@@ -75,28 +76,22 @@ export function Disclosure({
           </span>
           {description ? <span className="text-sm text-muted">{description}</span> : null}
         </span>
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
+        <ChevronDown
+          size={16}
           aria-hidden="true"
           className="mt-1.5 shrink-0 text-muted transition-transform group-data-[panel-open]:rotate-180 motion-reduce:transition-none"
-        >
-          <path
-            d="M4 6l4 4 4-4"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        />
       </Collapsible.Trigger>
       <Collapsible.Panel
         keepMounted
-        className={cx("flex flex-col gap-6 data-[closed]:hidden", style.panel)}
+        className={cx(
+          "grid grid-rows-[1fr] opacity-100 transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          "data-[closed]:pointer-events-none data-[closed]:invisible data-[closed]:grid-rows-[0fr] data-[closed]:opacity-0",
+        )}
       >
-        {children}
+        <div className="min-h-0 overflow-hidden">
+          <div className={cx("flex flex-col gap-6", style.panel)}>{children}</div>
+        </div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );

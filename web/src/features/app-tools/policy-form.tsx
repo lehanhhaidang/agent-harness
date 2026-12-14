@@ -88,7 +88,7 @@ export function PolicyForm(props: PolicyFormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form onSubmit={submit} onInvalid={() => setAdvancedOpen(true)} className="flex flex-col gap-5">
       <Field label={t("appTools.displayLabel")} description={t("appTools.displayLabelHint")}>
         <FieldControl
           name="display_label"

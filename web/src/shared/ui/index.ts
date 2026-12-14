@@ -46,6 +46,7 @@ export {
   type SkeletonProps,
 } from "./skeleton";
 export { Switch, type SwitchProps } from "./switch";
+export { RouteTabs, type RouteTabItem, type RouteTabsProps } from "./route-tabs";
 export { Tabs, type TabItem } from "./tabs";
 export { ToastProvider, useToast } from "./toast";
 export {

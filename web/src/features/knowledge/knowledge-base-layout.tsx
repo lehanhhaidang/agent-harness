@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Breadcrumbs, type BreadcrumbItem, cx, PageHeader, Skeleton } from "@/shared/ui";
+import { Breadcrumbs, type BreadcrumbItem, PageHeader, RouteTabs, Skeleton } from "@/shared/ui";
 
 import { useDocument, useKnowledgeBase } from "./knowledge-queries";
 
-/** A knowledge base's name and its sections (documents, settings) above the current section. */
+/** A knowledge base's name and its sections (documents, test, settings) above the current section. */
 export function KnowledgeBaseLayout({ kbId, children }: { kbId: string; children: ReactNode }) {
   const { t } = useTranslation();
+  const pathname = usePathname();
   const kb = useKnowledgeBase(kbId);
   const kbLabel = kb.data ? kb.data.name : <Skeleton className="h-4 w-28" />;
 
@@ -29,7 +29,9 @@ export function KnowledgeBaseLayout({ kbId, children }: { kbId: string; children
         }
       />
       <KnowledgeBaseTabs kbId={kbId} />
-      {children}
+      <div key={pathname} className="flex flex-col gap-6 animate-tab-in motion-reduce:animate-none">
+        {children}
+      </div>
     </>
   );
 }
@@ -91,23 +93,6 @@ function KnowledgeBaseTabs({ kbId }: { kbId: string }) {
       active: pathname.startsWith(`${base}/settings`),
     },
   ];
-  return (
-    <nav aria-label={t("knowledge.tabs.label")} className="flex gap-1 border-b border-border">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          aria-current={tab.active ? "page" : undefined}
-          className={cx(
-            "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-            tab.active
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted hover:text-foreground",
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </nav>
-  );
+
+  return <RouteTabs ariaLabel={t("knowledge.tabs.label")} items={tabs} />;
 }

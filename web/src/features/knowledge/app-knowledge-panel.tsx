@@ -18,10 +18,9 @@ import {
 } from "@/shared/ui";
 
 import { CreateKnowledgeBaseDialog } from "./create-knowledge-base-dialog";
+import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
 import { KnowledgeReaders } from "./knowledge-readers";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
-
-const CHECKBOX_DEBOUNCE_MS = 250;
 
 function readAppKnowledge(form: FormData, extraBaseId?: string): AppKnowledgeBody {
   const threshold = formText(form, "score_threshold").trim();

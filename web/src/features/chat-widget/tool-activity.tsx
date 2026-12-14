@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, Clock, Loader2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cx } from "@/shared/ui";
@@ -70,32 +71,15 @@ export function ToolActivity({ lines }: { lines: ToolLine[] }) {
   );
 }
 
-const ICONS: Record<Exclude<ToolLineStatus, "running">, { path: string; color: string }> = {
-  succeeded: { path: "M3.5 8.5l3 3 6-6.5", color: "text-success" },
-  failed: { path: "M4.5 4.5l7 7M11.5 4.5l-7 7", color: "text-danger" },
-  rejected: { path: "M4.5 4.5l7 7M11.5 4.5l-7 7", color: "text-muted" },
-  expired: { path: "M8 4v4l2.5 2", color: "text-muted" },
+const STATUS_ICONS: Record<ToolLineStatus, { icon: typeof Loader2; className: string }> = {
+  running: { icon: Loader2, className: "animate-spin text-primary motion-reduce:animate-none" },
+  succeeded: { icon: Check, className: "text-success" },
+  failed: { icon: X, className: "text-danger" },
+  rejected: { icon: X, className: "text-muted" },
+  expired: { icon: Clock, className: "text-muted" },
 };
 
 function StatusIcon({ status }: { status: ToolLineStatus }) {
-  const running = status === "running";
-  const icon = running ? { path: "M14 8a6 6 0 0 0-6-6", color: "text-primary" } : ICONS[status];
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden="true"
-      className={cx("shrink-0", icon.color, running && "animate-spin motion-reduce:animate-none")}
-    >
-      <path
-        d={icon.path}
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  const { icon: Icon, className } = STATUS_ICONS[status];
+  return <Icon size={12} aria-hidden="true" className={cx("shrink-0", className)} />;
 }

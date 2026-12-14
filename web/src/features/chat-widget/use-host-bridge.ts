@@ -2,17 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { HOST_REQUEST_TIMEOUT_MS, MESSAGE_PREFIX } from "./chat-constants";
 import {
   type ConsoleSessionGrant,
   type InitMessage,
-  MESSAGE_PREFIX,
   readHostMessage,
   safeTheme,
   type WidgetMessage,
 } from "./host-messages";
-
-/** How long to wait for the host page to answer a token or session request. */
-const REQUEST_TIMEOUT_MS = 10_000;
 
 export type HostLink = {
   /** The host page's origin, as the browser reported it; replies go only there. */
@@ -112,7 +109,7 @@ function askHost<T>(
     pending.set(requestId, resolve);
     setTimeout(() => {
       if (pending.delete(requestId)) resolve(null);
-    }, REQUEST_TIMEOUT_MS);
+    }, HOST_REQUEST_TIMEOUT_MS);
   });
   post(buildMessage(requestId), targetOrigin);
   return answer;

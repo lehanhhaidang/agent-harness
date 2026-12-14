@@ -90,4 +90,16 @@ describe("PolicyForm", () => {
       }),
     );
   });
+
+  it("opens Advanced when a folded limit input fails constraint validation", () => {
+    const onSubmit = vi.fn<(policy: ToolPolicyFields) => void>();
+    show(tool({ timeout_seconds: null }), onSubmit);
+    const advanced = screen.getByRole("button", { name: /Advanced/ });
+    expect(advanced.getAttribute("aria-expanded")).toBe("false");
+
+    const timeout = document.querySelector<HTMLInputElement>('input[name="timeout_seconds"]');
+    expect(timeout).toBeTruthy();
+    fireEvent.invalid(timeout!);
+    expect(advanced.getAttribute("aria-expanded")).toBe("true");
+  });
 });

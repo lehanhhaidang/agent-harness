@@ -1,12 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type AppResponse, useApiErrorText } from "@/shared/api";
-import { Breadcrumbs, cx, FormError, PageHeader, PanelSkeleton, Skeleton } from "@/shared/ui";
+import {
+  Breadcrumbs,
+  FormError,
+  PageHeader,
+  PanelSkeleton,
+  RouteTabs,
+  Skeleton,
+} from "@/shared/ui";
 
 import { useApp } from "./app-queries";
 import { ReadinessBadge, useRefreshReadinessOnChange } from "./app-readiness";
@@ -30,6 +36,14 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
   const pathname = usePathname();
   useRefreshReadinessOnChange(appId);
   const base = `/apps/${appId}`;
+  const items = APP_NAV.map((item) => {
+    const href = item.segment ? `${base}/${item.segment}` : base;
+    return {
+      href,
+      label: t(item.label),
+      active: item.segment ? pathname.startsWith(href) : pathname === base,
+    };
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -50,31 +64,19 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
       {/* A column only on wide screens: next to the workspace sidebar it would leave too little room for tables
           and cards, so narrower screens get a row above the page. */}
       <div className="flex flex-col gap-6 xl:flex-row">
-        <nav
-          aria-label={t("appNav.label")}
-          className="flex shrink-0 flex-row flex-wrap gap-1 border-b border-border pb-2 xl:w-44 xl:flex-col xl:border-b-0 xl:pb-0"
+        <RouteTabs
+          variant="pill"
+          pillClassName="bg-surface shadow-xs"
+          ariaLabel={t("appNav.label")}
+          items={items}
+          className="shrink-0 flex-row flex-wrap border-b border-border pb-2 xl:w-44 xl:flex-col xl:border-b-0 xl:pb-0"
+        />
+        <div
+          key={pathname}
+          className="flex min-w-0 flex-1 flex-col gap-6 animate-tab-in motion-reduce:animate-none"
         >
-          {APP_NAV.map((item) => {
-            const href = item.segment ? `${base}/${item.segment}` : base;
-            const active = item.segment ? pathname.startsWith(href) : pathname === base;
-            return (
-              <Link
-                key={item.label}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cx(
-                  "rounded-control px-3 py-1.5 text-sm font-medium",
-                  active
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-muted hover:text-foreground",
-                )}
-              >
-                {t(item.label)}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="flex min-w-0 flex-1 flex-col gap-6">{children}</div>
+          {children}
+        </div>
       </div>
     </div>
   );
