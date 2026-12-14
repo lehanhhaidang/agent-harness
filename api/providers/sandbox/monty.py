@@ -17,7 +17,7 @@ from services.sandbox.contracts import RunResult, SandboxLimits, SandboxManifest
 MANIFEST = SandboxManifest(
     name="monty",
     label="Built-in Python (Monty)",
-    description="A safe Python interpreter that comes with Beso: a subset of Python with part of the standard "
+    description="A safe Python interpreter that comes with Agent Harness: a subset of Python with part of the standard "
     "library, no extra packages, no files, and no network.",
 )
 ANSWER_GRACE_SECONDS = 12

@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_RESPONSE_MAX_BYTES = 10 * 1024 * 1024
 TOOL_ERROR = "tool_error"
-CLIENT_INFO = Implementation(name="beso-harness", version="0.1")
+CLIENT_INFO = Implementation(name="agent-harness", version="0.1")
 DEFINITION_FIELDS = ("name", "title", "description", "inputSchema", "outputSchema", "annotations")
 MAX_PAGES = 50
 MAX_TOOL_NAME = 255

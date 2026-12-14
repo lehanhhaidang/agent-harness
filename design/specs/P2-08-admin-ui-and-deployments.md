@@ -182,7 +182,7 @@ Sources:
         - the `kid` and the env var name;
         - the claim rules (`roles_claim` and the role mode);
         - the existing app roles;
-        - the token's lifetime, and calling `BesoChat.destroy()` on sign-out.
+        - the token's lifetime, and calling `HarnessChat.destroy()` on sign-out.
 
         The prompt never contains a secret: no private key, no API key, and no site key.
 

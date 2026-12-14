@@ -117,11 +117,11 @@ def test_registration_sends_the_redirect_and_keeps_the_client() -> None:
     outbound = site(well_known() | {f"{ISSUER}/register": httpx.Response(201, json={"client_id": "new"})})
     found = gateway(outbound).discover(URL, 5)
 
-    client = gateway(outbound).register(found, "https://beso.example.com/cb")
+    client = gateway(outbound).register(found, "https://harness.example.com/cb")
 
     assert (client.client_id, client.client_secret, client.token_auth_method) == ("new", "", "none")
     sent = json.loads(outbound.requests[-1].content)
-    assert sent["redirect_uris"] == ["https://beso.example.com/cb"]
+    assert sent["redirect_uris"] == ["https://harness.example.com/cb"]
     assert sent["token_endpoint_auth_method"] == "none"
 
 
@@ -133,13 +133,13 @@ def test_the_code_is_exchanged_with_verifier_and_resource() -> None:
     answer = {"access_token": "t1", "token_type": "Bearer", "expires_in": 60, "refresh_token": "r2", "scope": "a"}
     outbound = site({f"{ISSUER}/token": answer})
 
-    tokens = gateway(outbound).exchange_code(CLIENT, "code-1", "verifier-1", "https://beso.example.com/cb")
+    tokens = gateway(outbound).exchange_code(CLIENT, "code-1", "verifier-1", "https://harness.example.com/cb")
 
     assert (tokens.access_token, tokens.refresh_token, tokens.expires_at) == ("t1", "r2", 1_060.0)
     assert form(outbound) == {
         "grant_type": "authorization_code",
         "code": "code-1",
-        "redirect_uri": "https://beso.example.com/cb",
+        "redirect_uri": "https://harness.example.com/cb",
         "code_verifier": "verifier-1",
         "resource": URL,
         "client_id": "c 1",

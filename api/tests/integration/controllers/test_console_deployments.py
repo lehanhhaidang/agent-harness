@@ -14,7 +14,7 @@ from sqlalchemy import Engine
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 ISSUER = "https://portal.acme.example"
-AUDIENCE = "beso-chat"
+AUDIENCE = "harness-chat"
 
 
 def _keypair() -> tuple[ec.EllipticCurvePrivateKey, dict[str, Any]]:

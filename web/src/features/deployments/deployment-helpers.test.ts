@@ -78,7 +78,7 @@ describe("snippets", () => {
     };
     for (const code of [tokenNode(input), tokenPython(input)]) {
       expect(code).toContain("key_abc");
-      expect(code).toContain("BESO_SIGNING_KEY");
+      expect(code).toContain("HARNESS_SIGNING_KEY");
       expect(code).toContain("realm_access.roles");
       expect(code).toContain("https://idp");
     }
@@ -96,7 +96,7 @@ describe("buildAiPrompt", () => {
     roleMode: "explicit" as const,
     roles: ["guest", "staff"],
     issuer: null,
-    audience: "beso",
+    audience: "harness",
   };
 
   it("contains the values the host needs and no secret", () => {
@@ -104,9 +104,9 @@ describe("buildAiPrompt", () => {
     expect(prompt).toContain("abc");
     expect(prompt).toContain("key_abc");
     expect(prompt).toContain("guest, staff");
-    expect(prompt).toContain('aud = "beso"');
+    expect(prompt).toContain('aud = "harness"');
     expect(prompt).toContain("chat.destroy()");
-    expect(prompt).not.toMatch(/pk_|beso_sk_|BEGIN PRIVATE KEY/);
+    expect(prompt).not.toMatch(/pk_|harness_sk_|BEGIN PRIVATE KEY/);
   });
 
   it("follows the UI language", () => {

@@ -11,7 +11,7 @@ INDEX_QUEUE = "default"
 
 class CeleryIndexQueue:
     def __init__(self, broker_url: str) -> None:
-        self._celery = Celery("beso-api", broker=broker_url)
+        self._celery = Celery("agent-harness-api", broker=broker_url)
 
     def enqueue(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         self._celery.send_task(INDEX_TASK, args=[str(workspace_id), str(kb_id), str(doc_id)], queue=INDEX_QUEUE)

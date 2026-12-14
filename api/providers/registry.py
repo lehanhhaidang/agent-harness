@@ -1,9 +1,9 @@
 """Plugin catalogs: built-in model, embedding, tool, and code sandbox plugins plus any installed through entry points.
 
-A third-party package registers a plugin under the entry-point group `beso.plugins.model`,
-`beso.plugins.embedding`, `beso.plugins.tool`, or `beso.plugins.code_sandbox`; the entry point must resolve to a
-zero-argument callable (usually the plugin class) that returns the plugin. Third-party plugins are not handed the
-guarded outbound client, so they must only call fixed endpoints.
+A third-party package registers a plugin under the entry-point group `agent_harness.plugins.model`,
+`agent_harness.plugins.embedding`, `agent_harness.plugins.tool`, or `agent_harness.plugins.code_sandbox`;
+the entry point must resolve to a zero-argument callable (usually the plugin class) that returns the plugin.
+Third-party plugins are not handed the guarded outbound client, so they must only call fixed endpoints.
 """
 
 from collections.abc import Callable, Iterable
@@ -35,10 +35,10 @@ from services.providers.contracts import ModelPlugin, UnknownProviderError
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
 from services.tools.contracts import ToolPlugin, UnknownToolError, UnknownToolPluginError
 
-MODEL_ENTRY_POINT_GROUP = "beso.plugins.model"
-EMBEDDING_ENTRY_POINT_GROUP = "beso.plugins.embedding"
-TOOL_ENTRY_POINT_GROUP = "beso.plugins.tool"
-CODE_SANDBOX_ENTRY_POINT_GROUP = "beso.plugins.code_sandbox"
+MODEL_ENTRY_POINT_GROUP = "agent_harness.plugins.model"
+EMBEDDING_ENTRY_POINT_GROUP = "agent_harness.plugins.embedding"
+TOOL_ENTRY_POINT_GROUP = "agent_harness.plugins.tool"
+CODE_SANDBOX_ENTRY_POINT_GROUP = "agent_harness.plugins.code_sandbox"
 
 
 class PluginCatalog:

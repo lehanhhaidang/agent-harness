@@ -49,7 +49,7 @@ Each role in the list shows its **Effective model** (its own or the app's) and *
 
 Things to know:
 
-- A role is only usable once it has a **published** prompt. A chat with a role that has no published prompt shows "This chat is not set up yet". Beso Harness never falls back to another role's prompt.
+- A role is only usable once it has a **published** prompt. A chat with a role that has no published prompt shows "This chat is not set up yet". Agent Harness never falls back to another role's prompt.
 - You cannot delete a role that a deployment uses for anonymous visitors. Choose another role there first.
 - Deleting a role deletes its prompt and history, and deployments that gave it stop giving it.
 

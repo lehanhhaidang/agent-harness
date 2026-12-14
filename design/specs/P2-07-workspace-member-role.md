@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-Add a third workspace role, `member`, next to `owner` and `admin`. A member signs in with a Beso account and chats only through private `standalone` pages whose mapping gives `member` an app role. A member never reaches the Admin UI or any other console endpoint ([P2 step 7](../phases/P2.md#7-workspace-member-role)).
+Add a third workspace role, `member`, next to `owner` and `admin`. A member signs in with a Agent Harness account and chats only through private `standalone` pages whose mapping gives `member` an app role. A member never reaches the Admin UI or any other console endpoint ([P2 step 7](../phases/P2.md#7-workspace-member-role)).
 
 ## 2. Behavior
 

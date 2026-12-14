@@ -32,7 +32,7 @@ Sources:
    - *Result:* After a chat run ends (succeeded, stopped, or failed) on an app with tracing enabled, the worker queues `tracing.export(run_id)` on the `default` queue. The task reads the stored run and message, builds the trace, and posts it.
    - Trace contents:
      - **Root span `chat`:**
-       - attributes: app, deployment kind, deployment name, role name, prompt version, conversation id, end-user id (the Beso id, never a name or email), status, and error code;
+       - attributes: app, deployment kind, deployment name, role name, prompt version, conversation id, end-user id (the Agent Harness id, never a name or email), status, and error code;
        - input: the question; output: the answer.
      - **Span `retrieval`:** the query, and per source the document name, page, score, and knowledge base.
      - **Generation span `model`:** provider, model, the rendered system prompt and the question, the answer, token usage (input, output, cached), and the latency.

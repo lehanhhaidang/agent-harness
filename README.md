@@ -1,4 +1,4 @@
-# Beso Harness
+# Agent Harness
 
 A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, prompts per role, knowledge bases with per-role access, and (as the roadmap progresses) tools with human approval and evaluation.
 
@@ -43,7 +43,7 @@ Then open <http://localhost:3000>:
 4. Optionally create a knowledge base under **Knowledge**, give a role read access, and attach it to the app.
 5. Embed the widget (below), or try it on the dev host page: `docker compose --profile dev up -d`, then open <http://localhost:8080>.
 
-`BESO_SECRET_KEY` is generated on first start and kept in the `harness-storage` volume. Back that volume up with the database: losing the key makes stored provider keys unreadable.
+`HARNESS_SECRET_KEY` is generated on first start and kept in the `harness-storage` volume. Back that volume up with the database: losing the key makes stored provider keys unreadable.
 
 ### Optional document readers
 
@@ -65,7 +65,7 @@ Both images are large (several GB). For scanned Vietnamese text, Unstructured ga
 ```html
 <script src="https://chat.example.com/embed.js"></script>
 <script>
-  BesoChat.init({
+  HarnessChat.init({
     appCode: "6u71KdafzPrT",                                         // from the Admin UI
     siteKey: "pk_…",                                                 // anonymous visitors (optional)
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // signed-in visitors (optional)
@@ -124,7 +124,7 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 | P1 | Knowledge bases, hybrid search, per-role access, citations | Done |
 | P2 | Deployments and API: headless API, standalone chat page, rate limits | Done |
 | P3 | Tools, agent, and human approval (MCP over HTTP) | Next |
-| P4 | Agents everywhere: setup agent, scheduled agents, canvas workflows, channel connectors, Beso as an MCP server | |
+| P4 | Agents everywhere: setup agent, scheduled agents, canvas workflows, channel connectors, Agent Harness as an MCP server | |
 | P5 | Model operations: fallbacks, key rotation, caching statistics | |
 | P6 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
 | P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Step 1 done, paused |

@@ -135,7 +135,7 @@ def test_signing_in_through_redis_returns_to_our_own_address(client: TestClient)
     services = services_of(client)
     gateway = FakeGateway(tokens=[McpTokens("access-1", "refresh-1", 9e9)])
     connections = replace(services.mcp_servers.connections, connector=FakeConnector(), gateway=gateway)
-    public = "https://beso.example.com"
+    public = "https://harness.example.com"
     client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
         services,
         mcp_servers=replace(services.mcp_servers, connections=connections),

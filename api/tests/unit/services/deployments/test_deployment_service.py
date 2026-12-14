@@ -247,7 +247,7 @@ def _build_fixture(
         anonymous_enabled=False,
         anonymous_role_id=None,
         jwt_issuer="https://host.example",
-        jwt_audience="beso",
+        jwt_audience="harness",
         jwks_url=None,
         roles_claim="roles",
         role_match_mode=mode,
@@ -276,7 +276,7 @@ def test_verify_token_reports_valid_token_and_unpublished_prompt_warning() -> No
     token = jwt.encode(
         {
             "iss": "https://host.example",
-            "aud": "beso",
+            "aud": "harness",
             "sub": "user-9",
             "exp": int((NOW + timedelta(minutes=10)).timestamp()),
             "name": "Linh",
@@ -309,7 +309,7 @@ def test_verify_token_still_evaluates_roles_when_sample_token_is_expired() -> No
     expired_token = jwt.encode(
         {
             "iss": "https://host.example",
-            "aud": ["other", "beso"],
+            "aud": ["other", "harness"],
             "sub": "user-9",
             "exp": int((NOW - timedelta(minutes=5)).timestamp()),
             "roles": ["VIP"],

@@ -1,5 +1,5 @@
 {
-  "appName": "Beso Harness",
+  "appName": "Agent Harness",
   "common": {
     "actions": "Thao tác",
     "cancel": "Hủy",
@@ -134,7 +134,7 @@
     "darkMode": "Chế độ tối"
   },
   "setup": {
-    "title": "Cài đặt Beso Harness",
+    "title": "Cài đặt Agent Harness",
     "description": "Tạo workspace và tài khoản chủ sở hữu.",
     "workspaceName": "Tên workspace",
     "initPassword": "Mật khẩu cài đặt",
@@ -231,7 +231,7 @@
     "rotateTitle": "Đổi site key?",
     "rotateDescription": "Trang dùng key cũ sẽ không nhận khách ẩn danh cho tới khi chuyển sang key mới.",
     "consoleTitle": "Trợ lý trang quản trị",
-    "consoleHint": "Nhúng ứng dụng này ngay trong trang quản trị Beso Harness cho quản trị viên đã đăng nhập. Khi bật, ứng dụng khác đang nhúng ở trang quản trị sẽ tự tắt.",
+    "consoleHint": "Nhúng ứng dụng này ngay trong trang quản trị Agent Harness cho quản trị viên đã đăng nhập. Khi bật, ứng dụng khác đang nhúng ở trang quản trị sẽ tự tắt.",
     "consoleEnabled": "Hiện ứng dụng này trong trang quản trị",
     "consoleOwnerRole": "Vai trò cho Chủ sở hữu",
     "consoleOwnerRoleHint": "Vai trò ứng dụng được gán khi chủ sở hữu mở khung chat quản trị.",
@@ -245,7 +245,7 @@
     "standaloneOpen": "Mở trang",
     "standaloneAccessMode": "Ai được mở trang này",
     "standalonePublic": "Công khai (ai có liên kết đều vào được)",
-    "standalonePrivate": "Riêng tư (tài khoản Beso trong workspace)",
+    "standalonePrivate": "Riêng tư (tài khoản Agent Harness trong workspace)",
     "standaloneVisitorRole": "Vai trò cho khách công khai",
     "standaloneVisitorRoleHint": "Vai trò ứng dụng gán cho khách khi trang ở chế độ công khai.",
     "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang.",
@@ -868,7 +868,7 @@
     "generate": "Sinh khoá",
     "keyLabel": "Nhãn",
     "privateKeyTitle": "Cất khoá bí mật ngay",
-    "privateKeyHint": "Đặt nó vào biến môi trường BESO_SIGNING_KEY của server. Khoá không được lưu ở đâu khác và không hiện lại được.",
+    "privateKeyHint": "Đặt nó vào biến môi trường HARNESS_SIGNING_KEY của server. Khoá không được lưu ở đâu khác và không hiện lại được.",
     "privateKey": "Khoá bí mật (PKCS #8)",
     "kid": "Mã khoá (kid)",
     "downloadPem": "Tải .pem",
@@ -896,7 +896,7 @@
     "revokeTitle": "Thu hồi {{name}}?",
     "revokeHint": "Request dùng key này bị từ chối từ lần tiếp theo.",
     "secretTitle": "Sao chép API key ngay",
-    "secretHint": "Cất nó vào biến môi trường BESO_API_KEY của server. Key không hiện lại được.",
+    "secretHint": "Cất nó vào biến môi trường HARNESS_API_KEY của server. Key không hiện lại được.",
     "apiKey": "API key",
     "limitsHint": "Để trống để dùng mức mặc định; 0 là không đặt giới hạn riêng.",
     "limits": {

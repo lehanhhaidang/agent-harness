@@ -108,10 +108,10 @@ Sources:
      - Discovery as the spec says: protected resource metadata, then authorization server metadata, with the issuer check. Every fetch goes through the guarded client.
      - Registration, in the spec's order, as Claude and VS Code do (owner, 2026-12-09):
        1. a client id (and secret) the admin entered;
-       2. CIMD, when the server supports it and the operator has set `PUBLIC_URL` to an HTTPS address. Beso then serves its client metadata document at `<public URL>/console/api/mcp/oauth/client-metadata.json`;
+       2. CIMD, when the server supports it and the operator has set `PUBLIC_URL` to an HTTPS address. Agent Harness then serves its client metadata document at `<public URL>/console/api/mcp/oauth/client-metadata.json`;
        3. Dynamic Client Registration;
        4. otherwise, ask the admin for a client id.
-     - Beso creates the PKCE (S256) verifier and a random `state`. It stores both in Redis for 10 minutes with the server id, the admin, the issuer, and the scopes, and returns the authorization URL. The Admin UI opens it.
+     - Agent Harness creates the PKCE (S256) verifier and a random `state`. It stores both in Redis for 10 minutes with the server id, the admin, the issuer, and the scopes, and returns the authorization URL. The Admin UI opens it.
      - The `resource` parameter is the server's canonical URL. Scopes come from the challenge or `scopes_supported`.
 
 9. **Callback**
@@ -174,13 +174,13 @@ Sources:
 - Per-end-user OAuth (each user connecting their own account).
 - MCP resources, prompts, sampling, and elicitation. Images in results.
 - Attaching MCP tools to apps and policy (step 6); Admin UI pages (step 9).
-- Beso as an MCP server (P4).
+- Agent Harness as an MCP server (P4).
 
 ## 5. Open questions
 
 - None (settled with the owner, 2026-12-09):
   - Client registration order: a client id the admin enters, then CIMD, then Dynamic Client Registration.
-  - `PUBLIC_URL`: an operator setting in `docker/.env.example` (the address where the operator runs Beso), never taken from the Host header. It is used for the OAuth redirect and the CIMD document.
+  - `PUBLIC_URL`: an operator setting in `docker/.env.example` (the address where the operator runs Agent Harness), never taken from the Host header. It is used for the OAuth redirect and the CIMD document.
   - Pinning is checked at the start of every run that uses the server, plus a manual refresh.
   - Tool names are `<identifier>__<tool>`.
 - To update when this spec is committed: the phase plan's "MCP authentication" row (registration order, CIMD, `resource` parameter) and the decision log.

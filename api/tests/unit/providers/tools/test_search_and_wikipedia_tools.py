@@ -122,7 +122,7 @@ def test_wikipedia_search_uses_the_language_and_a_descriptive_user_agent() -> No
 
     [sent] = outbound.requests
     assert sent.url.host == "vi.wikipedia.org"
-    assert sent.headers["user-agent"].startswith("BesoHarness/")
+    assert sent.headers["user-agent"].startswith("AgentHarness/")
     assert outcome.text == "1. Hà Nội\nThủ đô Việt Nam"
 
 

@@ -20,11 +20,11 @@ Sources:
 1. **The n8n workflow**
    - *Input:* An operator imports `docs/examples/n8n-telegram/workflow.json` into n8n, then:
      - creates a Telegram credential for their bot;
-     - creates a Header Auth credential with name `Authorization` and value `Bearer beso_sk_…`;
-     - sets the Beso address in the HTTP Request node.
+     - creates a Header Auth credential with name `Authorization` and value `Bearer harness_sk_…`;
+     - sets the Agent Harness address in the HTTP Request node.
    - *Result:* the workflow has three nodes.
      - **Telegram Trigger** (`updates: ["message"]`).
-     - **Ask Beso Harness**: `POST {BESO_URL}/v1/chat/messages` with this body:
+     - **Ask Agent Harness**: `POST {HARNESS_URL}/v1/chat/messages` with this body:
        ```json
        {
          "query": "{{ $json.message.text }}",
@@ -66,7 +66,7 @@ Sources:
      - **Identity:** each surface creates its own end user. The same person reaching two surfaces does not see the other surface's conversations (listing conversations shows only that surface's).
      - **Rate limits:** with a per-end-user limit of 1 on one deployment, its second message gets `429`, while the same question on another deployment still works.
      - **API modes:** `blocking` returns JSON whose answer and sources match `streaming`'s events for the same question.
-     - **The n8n example:** `workflow.json` parses as JSON. Its nodes are the three types above. Its HTTP body, after its expressions are replaced with sample values, is a valid `POST /v1/chat/messages` request. It holds no secret (`beso_sk_` or a credential ID).
+     - **The n8n example:** `workflow.json` parses as JSON. Its nodes are the three types above. Its HTTP body, after its expressions are replaced with sample values, is a valid `POST /v1/chat/messages` request. It holds no secret (`harness_sk_` or a credential ID).
 
 4. **Manual acceptance**
    - *Input:* The owner runs the Docker stack, and before starting it runs `docker compose down` once, because #39 changed the compose network. Then they:
@@ -89,11 +89,11 @@ Sources:
 ## 3. Access and limits
 
 - **The example:** it needs an `api` deployment and a `fixed_roles` key. The key's per-key rate limit (default 60 per minute) and the per-end-user limit apply to each Telegram chat.
-- **Secrets:** none in the repository. The automated check fails if `workflow.json` contains `beso_sk_`, a credential `id`, or a Telegram token pattern.
+- **Secrets:** none in the repository. The automated check fails if `workflow.json` contains `harness_sk_`, a credential `id`, or a Telegram token pattern.
 
 ## 4. Not in this step
 
-- A native Telegram connector inside Beso Harness (P6).
+- A native Telegram connector inside Agent Harness (P6).
 - Group chats and Telegram replies with files or markdown entities; the example sends plain text.
 - Running n8n in CI.
 

@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 
 import { fallbackLanguage, type Language, supportedLanguages } from "./resources";
 
-export const LANGUAGE_STORAGE_KEY = "beso-language";
-const LANGUAGE_CHANGE_EVENT = "beso-language-change";
+export const LANGUAGE_STORAGE_KEY = "harness-language";
+const LANGUAGE_CHANGE_EVENT = "harness-language-change";
 
 function isLanguage(value: string | null): value is Language {
   return value !== null && supportedLanguages.includes(value as Language);

@@ -40,7 +40,7 @@ Sources:
        - `parameters`: a JSON schema of the arguments the model fills;
        - `settings_schema`: form fields the admin fills, which the model never sees or changes;
        - `hints`: `read_only` and `destructive`. Like MCP annotations, these only seed suggested defaults in step 6. They never decide approval.
-   - Built-in plugins are listed in `providers/registry.py`. Third-party plugins use the entry-point group `beso.plugins.tool`. A duplicate plugin or tool name fails at startup, as for model plugins.
+   - Built-in plugins are listed in `providers/registry.py`. Third-party plugins use the entry-point group `agent_harness.plugins.tool`. A duplicate plugin or tool name fails at startup, as for model plugins.
 
 2. **One definition for every source**
    - *Result:*
@@ -110,7 +110,7 @@ Arguments the model fills are in `parameters`. Values the admin fills are in `se
    - `wikipedia_search(query, language?)` returns up to 5 titles with snippets.
    - `wikipedia_read(title, language?)` returns the article's plain text from the MediaWiki Action API (`extracts`, plain text).
    - The language defaults to the setting `language` (`en` unless set). The tool accepts `en`, `vi`, `zh`, `ja`, and any other code Wikipedia serves.
-   - Requests send `User-Agent: BesoHarness/<version> (+<project URL>)`, as Wikimedia's policy requires.
+   - Requests send `User-Agent: AgentHarness/<version> (+<project URL>)`, as Wikimedia's policy requires.
 
 10. **Knowledge** (plugin `knowledge`, no credentials)
     - `search_knowledge(query)` searches the app's knowledge bases through `RetrievalService.retrieve_for_app`. It uses the caller's roles, so it finds exactly what chat retrieval would find for that caller and nothing more.

@@ -7,7 +7,7 @@ How a host page embeds the chat widget and how the two talk. Design background: 
 ```html
 <script src="https://chat.example.com/embed.js"></script>
 <script>
-  BesoChat.init({
+  HarnessChat.init({
     appCode: "6u71KdafzPrT",          // from the Admin UI
     siteKey: "pk_…",                  // anonymous visitors (optional)
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // signed-in visitors (optional)
@@ -38,7 +38,7 @@ How a host page embeds the chat widget and how the two talk. Design background: 
 
 ## Messages
 
-Every type starts with `beso:`. (The loader also answers to `HarnessChat`, its name before the project was renamed.)
+Every type starts with `harness:`.
 
 | Type | Direction | Payload |
 |---|---|---|

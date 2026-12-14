@@ -9,7 +9,7 @@ import {
   type ThemePreference,
 } from "./theme-script";
 
-const THEME_CHANGE_EVENT = "beso-theme-change";
+const THEME_CHANGE_EVENT = "harness-theme-change";
 
 function isThemePreference(value: string | null): value is ThemePreference {
   return value === "dark" || value === "light" || value === "system";

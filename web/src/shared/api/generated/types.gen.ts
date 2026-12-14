@@ -8143,9 +8143,9 @@ export type SendChatMessageData = {
     body: ChatMessageRequest;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path?: never;
     query?: never;
@@ -8182,9 +8182,9 @@ export type V1ListConversationsData = {
     body?: never;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path?: never;
     query?: {
@@ -8224,9 +8224,9 @@ export type V1DeleteConversationData = {
     body?: never;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path: {
         /**
@@ -8265,9 +8265,9 @@ export type V1GetConversationMessagesData = {
     body?: never;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path: {
         /**
@@ -8306,9 +8306,9 @@ export type V1GetRunData = {
     body?: never;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path: {
         /**
@@ -8353,9 +8353,9 @@ export type V1ConfirmToolCallData = {
     body: ConfirmationRequest;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path: {
         /**
@@ -8402,9 +8402,9 @@ export type V1ResumeEventsData = {
          */
         'Last-Event-ID'?: string | null;
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path: {
         /**
@@ -8443,9 +8443,9 @@ export type V1StopRunData = {
     body?: never;
     headers?: {
         /**
-         * X-Beso-User-Token
+         * X-Harness-User-Token
          */
-        'X-Beso-User-Token'?: string | null;
+        'X-Harness-User-Token'?: string | null;
     };
     path: {
         /**

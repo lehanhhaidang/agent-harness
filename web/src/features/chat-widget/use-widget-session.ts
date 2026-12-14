@@ -15,7 +15,7 @@ import type { HostLink } from "./use-host-bridge";
 
 /** Renew the widget token this long before it expires. */
 const RENEW_BEFORE_SECONDS = 60;
-const SESSION_ID_KEY = "beso-chat-session";
+const SESSION_ID_KEY = "harness-chat-session";
 /** The key before the project was renamed; read once so returning visitors keep their history. */
 const OLD_SESSION_ID_KEY = "harness-chat-session";
 

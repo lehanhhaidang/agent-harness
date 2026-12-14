@@ -11,7 +11,7 @@ import {
 } from "@/shared/api";
 
 const RENEW_BEFORE_SECONDS = 60;
-const STANDALONE_SESSION_PREFIX = "beso-standalone-session:";
+const STANDALONE_SESSION_PREFIX = "harness-standalone-session:";
 
 function standaloneSessionId(code: string): string {
   const key = `${STANDALONE_SESSION_PREFIX}${code}`;

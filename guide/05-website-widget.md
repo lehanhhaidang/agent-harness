@@ -25,7 +25,7 @@ Anonymous visitors always get that one role and cannot claim another. Give that 
 ```html
 <script src="https://chat.example.com/embed.js"></script>
 <script>
-  const chat = BesoChat.init({
+  const chat = HarnessChat.init({
     appCode: "6u71KdafzPrT",
     siteKey: "pk_...",                                              // anonymous visitors
     getHostToken: () => fetch("/chat-token").then((r) => r.text()), // signed-in users
@@ -44,12 +44,12 @@ In the chat window, `Enter` sends, `Shift+Enter` adds a new line, **Stop** cance
 
 Use this when your website has its own sign-in and you want each user's role to decide which prompt and which documents they get, for example `customer` versus `staff`.
 
-How it works: your website's server tells Beso Harness who the user is with a short-lived signed token (an ES256 JWT). Beso Harness checks the signature and reads the user's id and roles from it. Users can never choose their role in the chat.
+How it works: your website's server tells Agent Harness who the user is with a short-lived signed token (an ES256 JWT). Agent Harness checks the signature and reads the user's id and roles from it. Users can never choose their role in the chat.
 
 ### Steps in the Admin UI
 
 1. **Setup** tab: add your website's origin to **Allowed origins**.
-2. **Keys** tab: click **Generate key pair**. Your browser creates the keys; only the public key is saved in Beso Harness. Copy or **Download .pem** for the **private key** and its **Key ID (kid)** right away, give them to your developer, then click **I stored it**. The private key is shown only once.
+2. **Keys** tab: click **Generate key pair**. Your browser creates the keys; only the public key is saved in Agent Harness. Copy or **Download .pem** for the **private key** and its **Key ID (kid)** right away, give them to your developer, then click **I stored it**. The private key is shown only once.
    - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity & roles** tab.
 3. **Identity & roles** tab:
    - Under **Host sign-in (JWT)**, optionally set **Issuer** and **Audience**. When set, tokens must carry the same values. **Roles claim** is the name of the token field that lists the user's roles (default `roles`).
@@ -61,7 +61,7 @@ How it works: your website's server tells Beso Harness who the user is with a sh
 
 *For your website's developer.*
 
-- Keep the private key on the server, for example in the `BESO_SIGNING_KEY` environment variable.
+- Keep the private key on the server, for example in the `HARNESS_SIGNING_KEY` environment variable.
 - Add an endpoint (for example `/chat-token`) that returns a token for the signed-in user, and pass it to `getHostToken`.
 - The token header has `alg: "ES256"` and the `kid`. Its claims:
   - `sub` (required): the user's id in your system. It becomes `{{user.id}}`.

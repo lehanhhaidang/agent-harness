@@ -1,5 +1,5 @@
 {
-  "name": "Telegram to Beso Harness",
+  "name": "Telegram to Agent Harness",
   "nodes": [
     {
       "parameters": {
@@ -11,12 +11,12 @@
       "type": "n8n-nodes-base.telegramTrigger",
       "typeVersion": 1.2,
       "position": [0, 0],
-      "webhookId": "beso-telegram-example"
+      "webhookId": "harness-telegram-example"
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "https://your-beso-address/v1/chat/messages",
+        "url": "https://your-harness-address/v1/chat/messages",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
@@ -28,7 +28,7 @@
         }
       },
       "id": "6f0c1c52-6c1e-4a8e-9c0f-7c4a3e2b1a02",
-      "name": "Ask Beso Harness",
+      "name": "Ask Agent Harness",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [260, 0]
@@ -52,9 +52,9 @@
   ],
   "connections": {
     "Telegram Trigger": {
-      "main": [[{ "node": "Ask Beso Harness", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Ask Agent Harness", "type": "main", "index": 0 }]]
     },
-    "Ask Beso Harness": {
+    "Ask Agent Harness": {
       "main": [[{ "node": "Reply", "type": "main", "index": 0 }]]
     }
   },

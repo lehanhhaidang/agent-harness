@@ -10,7 +10,7 @@ Add the channel connector layer (a plugin interface: verify webhook, normalize s
 
 Sources: the phase plan's decisions and their basis; check the current external documentation named there before writing the full spec.
 
-- Setup: the admin enters the bot token (encrypted); Beso calls `setWebhook` with a random `secret_token` and checks `X-Telegram-Bot-Api-Secret-Token` on every update; wrong token `401`.
+- Setup: the admin enters the bot token (encrypted); Agent Harness calls `setWebhook` with a random `secret_token` and checks `X-Telegram-Bot-Api-Secret-Token` on every update; wrong token `401`.
 - Each Telegram chat becomes an end user `external:<chat_id>` of the deployment; role from the deployment's fixed role, or from the explicit per-user list (P2 role mapping with the channel user id as the value).
 - A message starts a chat run; the answer is sent with `sendMessage` when finished (typing indicator while working); long answers are split at Telegram's limit.
 - Input requests: `confirm` and `choose` as inline keyboards; `callback_query` answers them; `form` requests send a link to a secure page instead of asking for secrets in Telegram.

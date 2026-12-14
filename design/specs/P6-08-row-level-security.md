@@ -10,7 +10,7 @@ Add PostgreSQL row-level security on workspace tables as a second guard: off on 
 
 Sources: the phase plan's decisions and their basis.
 
-- Policies `workspace_id = current_setting('beso.workspace_id')` on workspace tables.
+- Policies `workspace_id = current_setting('harness.workspace_id')` on workspace tables.
 - Each session sets the workspace at the start of a request or task; operator and migration sessions bypass with a dedicated role.
 - With RLS on, a query missing its workspace filter returns no rows (test).
 

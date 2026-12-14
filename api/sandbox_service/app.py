@@ -47,7 +47,7 @@ def create_app() -> FastAPI:
         if not hmac.compare_digest(authorization.encode(), f"Bearer {key}".encode()):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED)
 
-    app = FastAPI(title="Beso sandbox", lifespan=lifespan, openapi_url=None)
+    app = FastAPI(title="Agent Harness sandbox", lifespan=lifespan, openapi_url=None)
 
     @app.get("/health")
     def health() -> dict[str, str]:
