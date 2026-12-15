@@ -112,29 +112,16 @@ def _deployments(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> 
             .where(
                 Deployment.workspace_id == workspace_id,
                 Deployment.app_id == app_id,
-                Deployment.kind.not_in(HIDDEN_DEPLOYMENT_KINDS),
+                # The Admin UI's console belongs to the Setup Agent since P4-03: an app's old one is off and moot.
+                Deployment.kind.not_in((*HIDDEN_DEPLOYMENT_KINDS, DeploymentKind.CONSOLE)),
             )
             .order_by(Deployment.created_at)
         )
     )
-    other_console_active = bool(
-        session.scalar(
-            select(
-                exists().where(
-                    Deployment.workspace_id == workspace_id,
-                    Deployment.app_id != app_id,
-                    Deployment.kind == DeploymentKind.CONSOLE,
-                    Deployment.enabled.is_(True),
-                )
-            )
-        )
-    )
-    return tuple(_deployment_state(session, workspace_id, row, other_console_active) for row in rows)
+    return tuple(_deployment_state(session, workspace_id, row) for row in rows)
 
 
-def _deployment_state(
-    session: Session, workspace_id: WorkspaceId, row: Deployment, other_console_active: bool
-) -> DeploymentState:
+def _deployment_state(session: Session, workspace_id: WorkspaceId, row: Deployment) -> DeploymentState:
     mapped = set(
         session.scalars(
             select(DeploymentRoleMapping.role_id).where(
@@ -164,5 +151,4 @@ def _deployment_state(
         role_ids=frozenset(str(role_id) for role_id in mapped | key_roles | anonymous),
         anonymous_ready=bool(anonymous) and (bool(row.allowed_origins) or not needs_origin),
         host_sign_in=bool(signing_keys) or bool(row.jwks_url),
-        replaced=row.kind is DeploymentKind.CONSOLE and not row.enabled and other_console_active,
     )

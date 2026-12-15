@@ -85,23 +85,6 @@ def test_widget_without_an_entry_and_no_enabled_deployment() -> None:
     assert next(c.fix for c in evaluate(off).checks if c.code == "no_deployment") == f"/apps/{APP}/deployments"
 
 
-def test_replaced_console_is_a_warning() -> None:
-    console = DeploymentState(
-        id="d-console",
-        name="Admin console",
-        kind=DeploymentKind.CONSOLE,
-        enabled=False,
-        role_ids=frozenset(),
-        anonymous_ready=False,
-        host_sign_in=False,
-        replaced=True,
-    )
-    state = replace(READY, deployments=(WIDGET, console))
-
-    assert evaluate(state).ready
-    assert failing(state) == {("console_replaced", "warning", "d-console")}
-
-
 def tool(**changes: object) -> ToolState:
     usable = ToolState("shop__get", usable=True, blocked_for_all=False, changed=False, nested_approval=False)
     return replace(usable, **changes)  # pyrefly: ignore[bad-argument-type]

@@ -89,6 +89,7 @@ host page ──script──▶ web (Next.js: Admin UI + widget) ──▶ api (
 - `api/`: Python 3.13, FastAPI, SQLAlchemy, Alembic, Celery, Pydantic AI. Ports and adapters: use cases in `services/`, infrastructure in `adapters/` and `repositories/`, wiring in `extensions/application_services.py`. See [docs/BACKEND_ARCHITECTURE.md](docs/BACKEND_ARCHITECTURE.md).
 - `web/`: Next.js (App Router), TypeScript, TanStack Query, a client generated from the API's OpenAPI schema. See [docs/FRONTEND_ARCHITECTURE.md](docs/FRONTEND_ARCHITECTURE.md).
 - `docker/`: the compose file, the env example, and the dev host page.
+- `guide/`: the user guide for admins, also the knowledge base of the built-in Setup Agent.
 
 ## Development
 
