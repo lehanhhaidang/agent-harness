@@ -6,14 +6,12 @@ import {
   type AppResponse,
   createAppMutation,
   getActiveConsoleDeploymentOptions,
-  getActiveConsoleDeploymentQueryKey,
   getAppOptions,
   getAppQueryKey,
   listAppDeploymentsOptions,
   listAppsOptions,
   listAppsQueryKey,
   updateAppMutation,
-  upsertConsoleDeploymentMutation,
 } from "@/shared/api";
 
 export function useApps() {
@@ -40,19 +38,6 @@ export function useAppDeployments(appId: string) {
 
 export function useActiveConsoleDeployment() {
   return useQuery(getActiveConsoleDeploymentOptions());
-}
-
-export function useUpsertConsoleDeployment() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    ...upsertConsoleDeploymentMutation(),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: [{ _id: "listAppDeployments" }] }),
-        queryClient.invalidateQueries({ queryKey: getActiveConsoleDeploymentQueryKey() }),
-      ]);
-    },
-  });
 }
 
 /** Every write returns the whole app: store it, and refresh the list (names, codes). */

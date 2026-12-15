@@ -1539,5 +1539,29 @@
     "footer": {
       "tagline": "Agent Harness · Self-hosted Chatbot & Agent Runtime"
     }
+  },
+  "setupAgent": {
+    "title": "Setup Agent",
+    "close": "Đóng",
+    "welcome": {
+      "greeting": "Chào bạn, mình là Setup Agent.",
+      "intro": "Mình có thể dựng chatbot cho bạn ngay trong khung chat: app, prompt, knowledge base và widget. Trước hết mình cần một model AI để làm việc. Hãy chọn provider và nhập API key.",
+      "provider": "Provider",
+      "apiKey": "API key",
+      "whereKey": "Lấy key ở đâu?",
+      "model": "Model",
+      "modelHint": "Model mình sẽ dùng. Bạn đổi được sau trên trang Providers.",
+      "keyNote": "Key được mã hoá trên máy chủ của bạn, không hiện lại và không gửi cho AI. Bạn xem hoặc xoá nó trên trang Providers.",
+      "check": "Kiểm tra kết nối",
+      "save": "Lưu và bắt đầu",
+      "myself": "Tôi muốn tự cấu hình"
+    },
+    "settings": {
+      "title": "Setup Agent",
+      "description": "Trợ lý trong khung chat của Admin UI. Nó cấu hình giúp bạn qua chat, có hỏi xác nhận.",
+      "enabled": "Hiện Setup Agent",
+      "modelHint": "Để trống để dùng provider đầu tiên có key.",
+      "noKey": "Lưu key của một provider ở trên để chọn model."
+    }
   }
 }
