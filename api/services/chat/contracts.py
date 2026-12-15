@@ -1,13 +1,13 @@
 """Records, ports, and errors of the chat slice."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, NewType, Protocol
 from uuid import UUID
 
-from enums.approvals import ApprovalDecision
+from enums.approvals import ApprovalDecision, InputAction, InputAsker, InputKind
 from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from enums.tool_policy import ToolApprover
@@ -110,6 +110,21 @@ class StoredMessage:
     sources: tuple[MessageSource, ...]
     created_at: datetime
     tool_calls: tuple["ToolCallRecord", ...] = ()
+    questions: tuple["AnsweredQuestion", ...] = ()
+    """Answered questions, in the order they were asked."""
+
+
+@dataclass(frozen=True, slots=True)
+class AnsweredQuestion:
+    """A question a run asked and how it was answered, as the conversation history shows it (spec P4-01, 11)."""
+
+    kind: InputKind
+    message: str
+    answer: "InputAnswer"
+    options: tuple["InputOption", ...] = ()
+    multiple: bool = False
+    form: Mapping[str, Any] | None = None
+    """The form's schema as the client saw it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +175,51 @@ class ApprovalTerms:
 
 
 @dataclass(frozen=True, slots=True)
+class InputOption:
+    id: str
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class InputAsk:
+    """What a tool asks the person chatting before it goes on (spec P4-01): confirm, choose, or fill a form.
+
+    Invariant: only a harness tool's form may have `format: "secret"` fields, each naming a registered handler.
+    """
+
+    kind: InputKind
+    """`CONFIRM`, `CHOOSE`, or `FORM`; never `APPROVAL`."""
+    message: str
+    asker: InputAsker = InputAsker.TOOL
+    options: tuple[InputOption, ...] = ()
+    """For `CHOOSE`."""
+    multiple: bool = False
+    """For `CHOOSE`: whether several options may be chosen."""
+    schema: Mapping[str, Any] | None = None
+    """For `FORM`: a flat JSON Schema object in MCP's elicitation subset, plus `format: "secret"` strings."""
+
+
+@dataclass(frozen=True, slots=True)
+class InputAnswer:
+    """How the person answered. Secret values were taken by their handler and read `"provided"` here."""
+
+    action: InputAction
+    content: Mapping[str, Any] | None = None
+    """Only with `ACCEPT`: `{"confirmed": true}`, `{"choice": [ids]}`, or the form's values."""
+    timed_out: bool = False
+    """Nobody answered in time; the action is then `CANCEL`."""
+
+    def for_model(self) -> dict[str, Any]:
+        """The answer as the model reads it."""
+        told: dict[str, Any] = {"action": self.action.value}
+        if self.content is not None:
+            told["content"] = dict(self.content)
+        if self.timed_out:
+            told["reason"] = "timeout"
+        return told
+
+
+@dataclass(frozen=True, slots=True)
 class RunTool:
     """A tool offered to the model for one run, defined by our registry, not by the agent library.
 
@@ -180,6 +240,11 @@ class RunTool:
     """Set when `needs_approval` is."""
     label: str | None = None
     """What the chat calls this tool, when the admin set one."""
+    asks: Callable[["ToolCall"], "InputAsk | ToolOutcome | None"] | None = None
+    """Before a call runs: what it must ask first (`InputAsk`), why it cannot run (`ToolOutcome`), or None to run
+    it. Called with the answer once there is one. Cheap and without I/O; None for a tool that never asks."""
+    ask_timeout_seconds: int | None = None
+    """How long a question of this tool waits; None uses the suggested end-user timeout."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,15 +255,19 @@ class ToolCall:
     arguments: Mapping[str, Any]
     idempotency_key: str | None = None
     """The same when this call is made again after a crash; for tools whose service accepts one. None outside a run."""
+    answer: InputAnswer | None = None
+    """What the person answered to this call's question; None when it asked nothing (yet)."""
 
 
 @dataclass(frozen=True, slots=True)
 class PendingCall:
-    """A call the agent loop stopped at because it needs approval."""
+    """A call the agent loop stopped at because it needs approval or an answer."""
 
     call_id: str
     tool: str
     arguments: Mapping[str, Any]
+    ask: InputAsk | None = None
+    """What the call asks; None when it waits for approval."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,8 +280,10 @@ class DecidedCall:
     arguments_hash: str
     """Of the arguments that were shown to the approver; a resumed call with others is refused."""
     refusal: ToolOutcome | None = None
-    """Why the call must not be made, with the text for the model; None when it was approved."""
+    """Why the call must not be made, with the text for the model; None when it was approved or answered."""
     label: str | None = None
+    answer: InputAnswer | None = None
+    """For a call that asked something: the answer it runs again with."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -516,7 +587,7 @@ class NewPause:
     system_prompt: str
     show_sources: bool
     calls: tuple[tuple[PendingCall, RunTool], ...]
-    """Each waiting call with its tool, whose `approval` terms are set."""
+    """Each waiting call with its tool: one that asks something, or one whose `approval` terms are set."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -562,6 +633,10 @@ class RunPauses(Protocol):
 
     def cancel_conversation(self, conversation_id: ConversationId) -> None:
         """`cancel` every waiting run of a conversation that is about to be deleted."""
+        ...
+
+    def answered_questions(self, run_ids: Sequence[RunId]) -> Mapping[RunId, tuple[AnsweredQuestion, ...]]:
+        """The answered questions of runs the caller already read as their owner."""
         ...
 
 

@@ -8,20 +8,65 @@ import type { ApprovalDecision, InputRequest } from "@/shared/api";
 import { Button } from "@/shared/ui";
 
 import type { RequestOutcome, Waiting } from "./chat-reducer";
+import { type Answer, QuestionCard } from "./question-card";
 import { useToolTexts } from "./tool-activity";
 
 /** `ok` covers a request that was decided elsewhere meanwhile: its outcome then shows on the card's line. */
 export type DecisionResult = "ok" | "not_approver" | "failed";
 export type Decide = (requestId: string, decision: ApprovalDecision) => Promise<DecisionResult>;
 
-/** What an answer waits for: a line per call an admin decides, a card per call the user confirms. */
-export function WaitingRequests({ waiting, onDecide }: { waiting: Waiting; onDecide?: Decide }) {
+type QuestionEnd = "answered" | "declined" | "dismissed" | "expired" | "decided";
+const QUESTION_END: Record<RequestOutcome, QuestionEnd> = {
+  answered: "answered",
+  declined: "declined",
+  dismissed: "dismissed",
+  expired: "expired",
+  decided: "decided",
+  confirmed: "decided",
+  cancelled: "decided",
+};
+
+/** Approval outcomes as the approval lines name them; question outcomes have their own lines. */
+const APPROVAL_OUTCOME: Record<RequestOutcome, "confirmed" | "cancelled" | "expired" | "decided"> =
+  {
+    confirmed: "confirmed",
+    cancelled: "cancelled",
+    expired: "expired",
+    decided: "decided",
+    answered: "confirmed",
+    declined: "cancelled",
+    dismissed: "cancelled",
+  };
+
+/**
+ * What an answer waits for: a line per call an admin decides, a card per call the user confirms, and a card per
+ * question the user answers (spec P4-01).
+ */
+export function WaitingRequests({
+  waiting,
+  onDecide,
+  onAnswer,
+}: {
+  waiting: Waiting;
+  onDecide?: Decide;
+  onAnswer?: Answer;
+}) {
   return (
     <div className="flex w-full max-w-[85%] flex-col gap-2">
       {waiting.requests.map((request) => {
         const outcome = waiting.outcomes[request.request_id];
+        const question = request.kind !== undefined && request.kind !== "approval";
         if (outcome) {
-          return <OutcomeLine key={request.request_id} request={request} outcome={outcome} />;
+          return question ? (
+            <QuestionOutcome key={request.request_id} request={request} outcome={outcome} />
+          ) : (
+            <OutcomeLine key={request.request_id} request={request} outcome={outcome} />
+          );
+        }
+        if (question) {
+          return onAnswer ? (
+            <QuestionCard key={request.request_id} request={request} onAnswer={onAnswer} />
+          ) : null;
         }
         return request.approver === "end_user" && onDecide ? (
           <ConfirmationCard key={request.request_id} request={request} onDecide={onDecide} />
@@ -50,7 +95,18 @@ function OutcomeLine({ request, outcome }: { request: InputRequest; outcome: Req
   const { t } = useTranslation();
   const texts = useToolTexts();
   const tool = texts.name(request.tool, request.label);
-  return <p className="text-sm text-muted">{t(`widget.approval.outcome.${outcome}`, { tool })}</p>;
+  const shown = APPROVAL_OUTCOME[outcome];
+  return <p className="text-sm text-muted">{t(`widget.approval.outcome.${shown}`, { tool })}</p>;
+}
+
+function QuestionOutcome({ request, outcome }: { request: InputRequest; outcome: RequestOutcome }) {
+  const { t } = useTranslation();
+  const ended = QUESTION_END[outcome];
+  return (
+    <p className="text-sm text-muted">
+      {t(`widget.ask.outcome.${ended}`, { question: request.message ?? "" })}
+    </p>
+  );
 }
 
 /** The person chatting sees exactly what will happen, then confirms or cancels it. */

@@ -70,6 +70,8 @@ const TONES: Record<ApprovalStatus, BadgeTone> = {
   approved: "success",
   rejected: "danger",
   cancelled: "neutral",
+  answered: "success",
+  declined: "neutral",
 };
 
 function ApprovalsSkeleton({ label }: { label: string }) {

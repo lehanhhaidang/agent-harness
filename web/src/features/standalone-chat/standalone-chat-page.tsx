@@ -86,7 +86,10 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
       void queryClient.invalidateQueries({ queryKey: conversationListKey(scopeKey) });
     }
   };
-  const { state, ask, decide, loadConversation, stop, reset } = useChatStream(auth, refreshList);
+  const { state, ask, decide, answer, loadConversation, stop, reset } = useChatStream(
+    auth,
+    refreshList,
+  );
   const history = useWidgetConversations(auth, scopeKey, settings.history_enabled);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
 
@@ -213,6 +216,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
             starterPrompts={appearance?.starter_prompts}
             onSelectPrompt={ask}
             onDecide={decide}
+            onAnswer={answer}
           />
           <ChatComposer
             busy={state.busy}

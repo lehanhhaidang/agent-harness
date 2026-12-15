@@ -45,7 +45,7 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 | `text_delta` | `text` | no |
 | `tool_call_started` | `call_id`, `tool`, `label` (the admin's name for the tool, or null) | no |
 | `tool_call_finished` | `call_id`, `tool`, `label`, `status` (`succeeded` or `failed`), `error_code` (when failed) | no |
-| `input_required` | `requests`: `request_id`, `tool`, `approver` (`admin` or `end_user`), `expires_at`, `label`, `arguments` and `descriptions` (only when the end user decides) | no, but the stream closes |
+| `input_required` | `requests`: `request_id`, `tool`, `approver` (`admin` or `end_user`), `expires_at`, `label`, `kind` (`approval`, `confirm`, `choose`, `form`); for an approval the end user decides, `arguments` and `descriptions`; for a question, `message`, and `options` with `multiple` (`choose`) or `form` (a JSON Schema) | no, but the stream closes |
 | `message_end` | `usage` (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`), `latency_ms` | yes |
 | `error` | `code`, `status`, `message` | yes |
 | `stopped` | — | yes |
@@ -63,6 +63,16 @@ A tool call that needs approval pauses the run (spec [P3-07](../design/specs/P3-
 1. The message becomes `waiting` and keeps the text so far. `input_required` is published, and the stream closes. This is not the end of the run: a run has exactly one terminal event, and it comes later.
 2. Someone decides. For `approver: "end_user"`, the run's own signed-in user calls `POST /widget/api/runs/{run_id}/approvals/{request_id}` (or the same under `/v1`) with `{"decision": "approve" | "reject"}`. For `admin`, an owner or admin decides in the Admin UI.
 3. After the last decision, the same run continues: the message is `running` again, and new events follow on the same stream. Open `GET …/runs/{run_id}/events` again with the id of the `input_required` event as `Last-Event-ID`. A call that was not approved shows up as a `tool_call_finished` with `status: "failed"`.
+
+### Answering a question
+
+A tool, or the model through `ask_user`, may ask the person chatting to confirm, choose, or fill a form (spec [P4-01](../design/specs/P4-01-input-requests.md)). The run pauses exactly as for an approval. The run's own end user answers with `POST /widget/api/runs/{run_id}/inputs/{request_id}` (or the same under `/v1`):
+
+- `{"action": "accept"}` for `confirm`; `{"action": "accept", "content": {"choice": ["<option id>", …]}}` for `choose`; `{"action": "accept", "content": {<field>: <value>, …}}` for `form`;
+- `{"action": "decline"}` to say no, `{"action": "cancel"}` to dismiss it. Nobody answering in time counts as `cancel`.
+- A form field with `format: "secret"` is entered in a separate dialog, never as a chat message, and posted with the other values. The value goes to the harness at once and is shown nowhere again; the answer reads `"provided"`. Answering a form with a secret field needs a signed-in end user.
+- An answer that does not fit gets `422 invalid_input` with `field` and `rule`, and the question stays open. The same endpoint also decides an approval meant for the end user: `accept` approves, `decline` rejects.
+- Conversation history returns each message's answered `questions`.
 
 - `GET …/runs/{run_id}` lists what a waiting run waits for in `input_required`, also after its stream expired. A blocking `/v1` request returns `status: "waiting"` with the same field. `GET /v1/runs/{run_id}?response_mode=blocking` then waits for the rest once the decisions are made.
 - A client that reads a stream from the start stops at each `input_required` it meets and continues after it.

@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef } from "react";
 
 import {
+  answerInputRequest,
   type ApprovalDecision,
   chat,
   confirmToolCall,
@@ -11,6 +12,7 @@ import {
   HTTP_FORBIDDEN,
   HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
+  type InputAction,
   resumeEvents,
   stopRun,
   type StoredMessageResponse,
@@ -21,6 +23,8 @@ import {
 import { chatReducer, initialChatState, type RequestOutcome } from "./chat-reducer";
 import { type AnswerSource, type SseHandlers, streamAnswer } from "./run-stream";
 import { useWaitingRuns } from "./use-waiting-runs";
+import type { AnswerContent, AnswerResult } from "./question-card";
+import { answerProblem, OUTCOME_OF_ACTION, outcomeOf } from "./request-outcomes";
 import type { DecisionResult } from "./waiting-requests";
 
 /** Client-side error codes, next to the server's `error` event codes. */
@@ -102,14 +106,6 @@ function resumeOnlySource(
 ): AnswerSource {
   const base = answerSource(auth, { query: "", conversationId: null }, signal);
   return { ...base, start: base.resume(run.id, run.after) };
-}
-
-/** How a request ended that someone or something else decided first (`409 already_decided`). */
-function outcomeOf(error: unknown): RequestOutcome {
-  const body = (error ?? {}) as { status?: unknown; expired?: unknown };
-  if (body.expired === true) return "expired";
-  if (body.status === "approved") return "confirmed";
-  return body.status === "rejected" ? "cancelled" : "decided";
 }
 
 /**
@@ -209,6 +205,29 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
     return "ok";
   }
 
+  /** The person chatting answers what their own run asks (spec P4-01). Secret values go to the API only. */
+  async function answer(
+    runId: string,
+    requestId: string,
+    action: InputAction,
+    content?: AnswerContent,
+  ): Promise<AnswerResult> {
+    const result = await authorized((token) =>
+      answerInputRequest({
+        client: widgetClient,
+        auth: token,
+        path: { run_id: runId, request_id: requestId },
+        body: { action, content: content ?? null },
+      }),
+    ).catch(() => null);
+    const status = result?.response?.status;
+    if (!result?.data && status !== HTTP_CONFLICT) return answerProblem(status, result?.error);
+    const outcome = result?.data ? OUTCOME_OF_ACTION[action] : outcomeOf(result?.error);
+    dispatch({ type: "decided", runId, requestId, outcome });
+    void checkRun(runId);
+    return "ok";
+  }
+
   async function runWithSource(
     buildSource: (token: string | undefined, signal: AbortSignal) => AnswerSource,
     refused: () => Refusal | undefined = () => undefined,
@@ -273,5 +292,5 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
     dispatch({ type: "reset" });
   }
 
-  return { state, ask, decide, loadConversation, stop, reset };
+  return { state, ask, decide, answer, loadConversation, stop, reset };
 }

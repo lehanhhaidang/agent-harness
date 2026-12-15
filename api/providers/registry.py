@@ -22,6 +22,7 @@ from providers.model.openai import OpenAIModelPlugin
 from providers.model.openrouter import OpenRouterModelPlugin
 from providers.sandbox.e2b import E2BSandbox
 from providers.sandbox.monty import MontySandbox
+from providers.tool.ask import AskToolPlugin
 from providers.tool.code import CodeRunner, CodeToolPlugin
 from providers.tool.email import EmailToolPlugin, guarded_connect
 from providers.tool.knowledge import AppKnowledgeSearch, KnowledgeToolPlugin
@@ -157,7 +158,7 @@ class ToolPorts:
 
 
 def builtin_tool_plugins(ports: ToolPorts) -> list[ToolPlugin]:
-    """The native tools of specs P3-02 and P3-05."""
+    """The native tools of specs P3-02, P3-05, and P4-01."""
     outbound = ports.outbound
     return [
         TimeToolPlugin(),
@@ -168,6 +169,7 @@ def builtin_tool_plugins(ports: ToolPorts) -> list[ToolPlugin]:
         WikipediaToolPlugin(outbound),
         KnowledgeToolPlugin(ports.knowledge),
         MathToolPlugin(),
+        AskToolPlugin(),
         CodeToolPlugin(ports.code),
         EmailToolPlugin(guarded_connect(outbound)),
     ]

@@ -53,7 +53,10 @@ export function ChatPanel({
       void queryClient.invalidateQueries({ queryKey: conversationListKey(scopeKey) });
     }
   };
-  const { state, ask, decide, loadConversation, stop, reset } = useChatStream(auth, refreshList);
+  const { state, ask, decide, answer, loadConversation, stop, reset } = useChatStream(
+    auth,
+    refreshList,
+  );
   const history = useWidgetConversations(auth, scopeKey, historyEnabled && drawerOpen);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
 
@@ -166,6 +169,7 @@ export function ChatPanel({
           starterPrompts={appearance?.starter_prompts}
           onSelectPrompt={ask}
           onDecide={decide}
+          onAnswer={answer}
         />
         <ChatComposer
           busy={state.busy}

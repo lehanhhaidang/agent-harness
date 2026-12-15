@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createI18n } from "@/shared/i18n";
 
 import { ChatComposer } from "./chat-composer";
-import { type DecideRequest, MessageList } from "./message-list";
+import { type AnswerRequest, type DecideRequest, MessageList } from "./message-list";
 
 afterEach(cleanup);
 
@@ -49,6 +49,7 @@ describe("Chat reply UI", () => {
         <MessageList
           messages={[{ id: "a1", role: "assistant", text: "", status: "pending" }]}
           onDecide={vi.fn<DecideRequest>()}
+          onAnswer={vi.fn<AnswerRequest>()}
         />
       </I18nextProvider>,
     );

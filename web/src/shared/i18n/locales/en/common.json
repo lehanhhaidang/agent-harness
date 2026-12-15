@@ -465,6 +465,34 @@
         "expired": "Expired: {{tool}}",
         "decided": "Already decided: {{tool}}"
       }
+    },
+    "ask": {
+      "yes": "Yes",
+      "no": "No",
+      "decline": "No, thanks",
+      "send": "Send",
+      "enterSecret": "Enter {{field}}",
+      "changeSecret": "Change",
+      "secretEntered": "Entered",
+      "secretHint": "This goes straight to the server and is not added to the chat.",
+      "save": "Save",
+      "close": "Cancel",
+      "invalid": "Check {{field}}: {{rule}}",
+      "not_approver": "Sign in to answer this.",
+      "failed": "Your answer was not sent. Try again.",
+      "answered": "You answered: {{answer}}",
+      "said": {
+        "decline": "You said no.",
+        "cancel": "Not answered.",
+        "expired": "Nobody answered in time."
+      },
+      "outcome": {
+        "answered": "Answered: {{question}}",
+        "declined": "Declined: {{question}}",
+        "dismissed": "Not answered: {{question}}",
+        "expired": "Expired: {{question}}",
+        "decided": "Already answered: {{question}}"
+      }
     }
   },
   "standalone": {
@@ -1334,7 +1362,9 @@
       "pending": "Pending",
       "approved": "Approved",
       "rejected": "Rejected",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "answered": "Answered",
+      "declined": "Declined"
     },
     "askedBy": "{{app}} · asked by {{who}} as {{role}}",
     "askedAt": "Asked {{when}}",

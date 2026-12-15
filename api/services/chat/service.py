@@ -198,8 +198,14 @@ class ChatService:
         return self.conversations.list_conversations(owner, max(1, min(limit, 100)))
 
     def conversation_history(self, caller: ChatCaller, conversation_id: ConversationId) -> ConversationHistory:
+        """With each message's answered questions (spec P4-01, item 11)."""
         owner = self._require_history_owner(caller)
-        return self.conversations.get_conversation_history(owner, conversation_id)
+        history = self.conversations.get_conversation_history(owner, conversation_id)
+        if self.pauses is None:
+            return history
+        asked = self.pauses.answered_questions([m.run_id for m in history.messages])
+        messages = tuple(replace(m, questions=asked.get(m.run_id, ())) for m in history.messages)
+        return replace(history, messages=messages)
 
     def delete_conversation(self, caller: ChatCaller, conversation_id: ConversationId) -> None:
         owner = self._require_history_owner(caller)
@@ -539,10 +545,15 @@ def _placed(
 
 
 def _with_tools(result: ModelResult, toolset: RunToolset) -> tuple[tuple[PendingCall, RunTool], ...]:
-    asking = {tool.name: tool for tool in toolset.tools if tool.approval is not None}
-    calls = tuple((call, found) for call in result.pending if (found := asking.get(call.tool)) is not None)
+    """Each pending call with its tool: one that asks a question, or one with approval terms."""
+    offered = {tool.name: tool for tool in toolset.tools}
+    calls = tuple(
+        (call, found)
+        for call in result.pending
+        if (found := offered.get(call.tool)) is not None and (call.ask is not None or found.approval is not None)
+    )
     if len(calls) != len(result.pending):
-        raise RuntimeError("a pending call has no approval terms")
+        raise RuntimeError("a pending call has no approval terms and asks nothing")
     return calls
 
 

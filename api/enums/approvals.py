@@ -1,20 +1,50 @@
-"""Enumerations of the approvals slice (spec P3-07)."""
+"""Enumerations of the approvals slice: approvals and the other input requests (specs P3-07 and P4-01)."""
 
 from enum import StrEnum
 
 
 class ApprovalStatus(StrEnum):
-    """`PENDING` → one of the others. Decided states never change."""
+    """`PENDING` → one of the others. Decided states never change.
+
+    `APPROVED` and `REJECTED` end an approval; `ANSWERED` and `DECLINED` end a question; `CANCELLED` ends either.
+    """
 
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+    ANSWERED = "answered"
+    DECLINED = "declined"
     CANCELLED = "cancelled"
 
 
 class ApprovalDecision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
+
+
+class InputKind(StrEnum):
+    """What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool."""
+
+    APPROVAL = "approval"
+    CONFIRM = "confirm"
+    CHOOSE = "choose"
+    FORM = "form"
+
+
+class InputAsker(StrEnum):
+    """Who raised an input request: the tool policy (an approval), a harness tool, or the model (`ask_user`)."""
+
+    POLICY = "policy"
+    TOOL = "tool"
+    MODEL = "model"
+
+
+class InputAction(StrEnum):
+    """How a person answers, as in MCP elicitation: with values, with a no, or by dismissing the question."""
+
+    ACCEPT = "accept"
+    DECLINE = "decline"
+    CANCEL = "cancel"
 
 
 class ToolExecutionStatus(StrEnum):

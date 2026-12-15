@@ -1,20 +1,24 @@
-"""Records, ports, and errors of the approvals slice (spec P3-07).
+"""Records, ports, and errors of the approvals slice: approvals and the other input requests (specs P3-07, P4-01).
 
-Invariant (the harness's central one, for approvals): only the approver the tool's policy names may decide. A
-request for an admin is decided by owners and admins of its workspace; a request for the end user, only by the
-verified end user whose run it is.
+Invariants:
+- The harness's central one, for approvals: only the approver the tool's policy names may decide. A request for an
+  admin is decided by owners and admins of its workspace; a request for the end user, only by the verified end user
+  whose run it is.
+- A question (`confirm`, `choose`, `form`) is answered only by the end user whose run it is. A visitor who did not
+  sign in may answer one without secret fields.
+- A secret value reaches only its handler. Nothing in this slice stores, logs, or returns it.
 """
 
 import builtins
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NewType, Protocol
 from uuid import UUID
 
-from enums.approvals import ApprovalDecision, ApprovalStatus
+from enums.approvals import ApprovalDecision, ApprovalStatus, InputAsker, InputKind
 from enums.tool_policy import ToolApprover
-from libs.caller import AppId, EndUserId, WorkspaceId
+from libs.caller import AppId, ChatCaller, EndUserId, WorkspaceId
 from services.chat.contracts import ConversationId, NewPause, RunId, RunRecord, Turn
 
 ApprovalId = NewType("ApprovalId", UUID)
@@ -36,6 +40,12 @@ class NewApproval:
     label: str | None = None
     descriptions: Mapping[str, str] = field(default_factory=dict)
     """What the arguments mean, by dotted path, from the tool's schema when the call was made."""
+    kind: InputKind = InputKind.APPROVAL
+    asker: InputAsker = InputAsker.POLICY
+    message: str | None = None
+    """What a question says; None for an approval."""
+    request: Mapping[str, Any] = field(default_factory=dict)
+    """A question's `options` and `multiple`, or its `schema`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +70,12 @@ class ApprovalRecord:
     reason: str | None = None
     label: str | None = None
     descriptions: Mapping[str, str] = field(default_factory=dict)
+    kind: InputKind = InputKind.APPROVAL
+    asker: InputAsker = InputAsker.POLICY
+    message: str | None = None
+    request: Mapping[str, Any] = field(default_factory=dict)
+    answer: Mapping[str, Any] | None = None
+    """A question's answer content, secret values masked; None otherwise."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,9 +107,10 @@ class ClaimedPause:
 
 @dataclass(frozen=True, slots=True)
 class Deciding:
-    """One person's decision. Exactly one of the two scopes is set."""
+    """One person's decision or answer. Exactly one of the two scopes is set."""
 
-    decision: ApprovalDecision
+    status: ApprovalStatus
+    """What the request becomes."""
     decided_by: str
     approver: ToolApprover
     """Who this person is; a request for the other approver is not theirs to decide."""
@@ -101,6 +118,10 @@ class Deciding:
     run_id: RunId | None = None
     """For an end user: the run, whose ownership was already checked."""
     reason: str | None = None
+    answer: Mapping[str, Any] | None = None
+    """A question's answer content, secret values already masked."""
+    questions: bool = False
+    """Whether this decides a question; an approval is only decided as an approval, and the other way round."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +152,14 @@ class ApprovalStore(Protocol):
 
     def open_requests(self, run_id: RunId) -> tuple[ApprovalRecord, ...]: ...
 
+    def find(self, request_id: ApprovalId, workspace_id: WorkspaceId, run_id: RunId) -> ApprovalRecord | None:
+        """A request of this run, in any status."""
+        ...
+
+    def answered(self, run_ids: Sequence[RunId]) -> dict[RunId, tuple[ApprovalRecord, ...]]:
+        """The decided questions of these runs, oldest first, for the conversation history."""
+        ...
+
     def list(
         self, workspace_id: WorkspaceId, statuses: frozenset[ApprovalStatus], limit: int
     ) -> tuple[ApprovalView, ...]:
@@ -144,8 +173,8 @@ class ApprovalStore(Protocol):
     def decide(self, request_id: ApprovalId, deciding: Deciding, now: datetime) -> Settled:
         """Locks the run's state, so of several decisions the first wins and only the last one queues the run.
 
-        A request past its expiry gets its timeout outcome instead. Raises `ApprovalNotFoundError` or
-        `NotApproverError`.
+        A request past its expiry gets its timeout outcome instead. Raises `ApprovalNotFoundError`, or
+        `NotApproverError` for a request of another approver or of the other family (approval or question).
         """
         ...
 
@@ -175,6 +204,25 @@ class ApprovalNotFoundError(ApprovalError):
 
 class NotApproverError(ApprovalError):
     message = "This request is not yours to decide."
+
+
+class InvalidInputError(ApprovalError):
+    """An answer that does not fit its question; names the field and the rule, never the value."""
+
+    def __init__(self, field: str | None, rule: str) -> None:
+        self.field, self.rule = field, rule
+        super().__init__(f"{field}: {rule}" if field else rule)
+
+
+class SecretHandler(Protocol):
+    """Takes a secret value from a form answer (spec P4-01, item 5), registered by name in the composition root.
+
+    It acts as `caller` within the run's workspace and stores the value where it belongs (encrypted), never in
+    the request, the run, or a log. It returns None when the value was stored, or a stable error code that is
+    shown to the person, who may then try again.
+    """
+
+    def store(self, caller: ChatCaller, run: RunRecord, value: str) -> str | None: ...
 
 
 class AlreadyDecidedError(ApprovalError):

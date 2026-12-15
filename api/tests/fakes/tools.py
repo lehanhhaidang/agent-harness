@@ -84,6 +84,9 @@ class RecordingToolPlugin:
         self.invocations.append(invocation)
         return ToolOutcome.ok("done")
 
+    def asks(self, invocation: ToolInvocation) -> None:
+        return None
+
     def model_description(self, tool: str, context: ToolContext) -> str:
         if self.describe is not None:
             return self.describe(context)

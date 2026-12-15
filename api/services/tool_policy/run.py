@@ -98,7 +98,8 @@ class RunToolsetService:
         return tools
 
     def _governed(self, tool: RunTool, attached: AttachedTool, policy: CallPolicy, run: RunRecord) -> RunTool:
-        """`tool` with the attachment's timeout, rate limit, and approval rule."""
+        """`tool` with the attachment's timeouts (a question waits as an end-user approval), rate limit, and
+        approval rule."""
         needs_approval: Callable[[Mapping[str, Any]], bool] | None = None
         terms: ApprovalTerms | None = None
         if policy.mode is ToolMode.APPROVAL:
@@ -110,6 +111,8 @@ class RunToolsetService:
             return self.ledger.invoke(tool, call, run, admit)
 
         timeout = attached.timeout_seconds or tool.timeout_seconds
+        limits = self.policy.limits
+        asked = attached.approval_timeout_seconds or limits.end_user_approval_timeout_seconds
         return replace(
             tool,
             invoke=invoke,
@@ -117,6 +120,7 @@ class RunToolsetService:
             needs_approval=needs_approval,
             approval=terms,
             label=attached.display_label,
+            ask_timeout_seconds=min(asked, limits.max_approval_timeout_seconds),
         )
 
     def _admission(self, limit: int, attached: AttachedTool, run: RunRecord) -> Callable[[], ToolOutcome | None]:
