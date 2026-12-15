@@ -2,7 +2,7 @@
 
 A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, prompts per role, knowledge bases with per-role access, and (as the roadmap progresses) tools with human approval and evaluation.
 
-> **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge and permissions) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](design/roadmap.md).
+> **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge and permissions) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -58,7 +58,7 @@ UNSTRUCTURED_API_URL=http://unstructured:8000
 # DOCLING_SERVE_URL=http://docling:5001
 ```
 
-Both images are large (several GB). For scanned Vietnamese text, Unstructured gave the best results in our tests ([P1 notes](design/phases/P1.md)).
+Both images are large (several GB). For scanned Vietnamese text, Unstructured gave the best results in our tests.
 
 ## Embed the widget
 
@@ -89,7 +89,6 @@ host page ──script──▶ web (Next.js: Admin UI + widget) ──▶ api (
 - `api/`: Python 3.13, FastAPI, SQLAlchemy, Alembic, Celery, Pydantic AI. Ports and adapters: use cases in `services/`, infrastructure in `adapters/` and `repositories/`, wiring in `extensions/application_services.py`. See [docs/BACKEND_ARCHITECTURE.md](docs/BACKEND_ARCHITECTURE.md).
 - `web/`: Next.js (App Router), TypeScript, TanStack Query, a client generated from the API's OpenAPI schema. See [docs/FRONTEND_ARCHITECTURE.md](docs/FRONTEND_ARCHITECTURE.md).
 - `docker/`: the compose file, the env example, and the dev host page.
-- `design/`: the design behind every decision: [overview](design/overview.md), [components](design/components/), [phase plans](design/phases/), [decision log](design/decision-log.md), and [behavior specs](design/specs/README.md).
 
 ## Development
 
@@ -129,5 +128,3 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 | P6 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
 | P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Step 1 done, paused |
 | P8 | Content defense: moderation and prompt-injection checks | |
-
-Details and "done when" criteria: [design/roadmap.md](design/roadmap.md).

@@ -176,7 +176,7 @@ services:
   # Optional document readers. Start with --profile docling and/or --profile unstructured,
   # and set DOCLING_SERVE_URL / UNSTRUCTURED_API_URL in .env so api and worker use them.
   # Both images are large (unpacked: docling-serve-cpu 7.84 GB, unstructured-api 31.9 GB) and need
-  # several GB of RAM. For scanned Vietnamese, Unstructured OCR works best (see design/phases/P1.md).
+  # several GB of RAM. For scanned Vietnamese, Unstructured OCR works best.
   docling:
     profiles: ["docling"]
     image: quay.io/docling-project/docling-serve-cpu:v1.41.0

@@ -58,7 +58,7 @@ Clients must ignore unknown event types instead of failing.
 
 ### Waiting for approval
 
-A tool call that needs approval pauses the run (spec [P3-07](../design/specs/P3-07-approval-idempotency-audit.md)):
+A tool call that needs approval pauses the run (spec P3-07):
 
 1. The message becomes `waiting` and keeps the text so far. `input_required` is published, and the stream closes. This is not the end of the run: a run has exactly one terminal event, and it comes later.
 2. Someone decides. For `approver: "end_user"`, the run's own signed-in user calls `POST /widget/api/runs/{run_id}/approvals/{request_id}` (or the same under `/v1`) with `{"decision": "approve" | "reject"}`. For `admin`, an owner or admin decides in the Admin UI.
@@ -66,7 +66,7 @@ A tool call that needs approval pauses the run (spec [P3-07](../design/specs/P3-
 
 ### Answering a question
 
-A tool, or the model through `ask_user`, may ask the person chatting to confirm, choose, or fill a form (spec [P4-01](../design/specs/P4-01-input-requests.md)). The run pauses exactly as for an approval. The run's own end user answers with `POST /widget/api/runs/{run_id}/inputs/{request_id}` (or the same under `/v1`):
+A tool, or the model through `ask_user`, may ask the person chatting to confirm, choose, or fill a form (spec P4-01). The run pauses exactly as for an approval. The run's own end user answers with `POST /widget/api/runs/{run_id}/inputs/{request_id}` (or the same under `/v1`):
 
 - `{"action": "accept"}` for `confirm`; `{"action": "accept", "content": {"choice": ["<option id>", …]}}` for `choose`; `{"action": "accept", "content": {<field>: <value>, …}}` for `form`;
 - `{"action": "decline"}` to say no, `{"action": "cancel"}` to dismiss it. Nobody answering in time counts as `cancel`.
