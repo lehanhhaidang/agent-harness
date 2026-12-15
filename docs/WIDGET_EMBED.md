@@ -1,6 +1,6 @@
 # Widget embedding
 
-How a host page embeds the chat widget and how the two talk. Design background: [component 1](../design/components/01-chat-and-embedding.md).
+How a host page embeds the chat widget and how the two talk.
 
 ## Host page
 

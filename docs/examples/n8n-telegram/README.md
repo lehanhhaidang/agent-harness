@@ -31,7 +31,7 @@ n8n must reach Agent Harness, and Telegram must reach n8n's webhook (n8n needs a
 }
 ```
 
-The reply node sends the response's `answer`. The response also has `sources`, `usage`, and `conversation_id` (see `guide/07-server-api.md`).
+The reply node sends the response's `answer`. The response also has `sources`, `usage`, and `conversation_id`.
 
 ## Errors
 

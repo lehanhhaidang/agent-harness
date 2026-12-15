@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent Harness, a self-hosted chatbot harness: a service that runs next to another project as a Docker image. It provides an embeddable chat widget (iframe), an Admin UI for configuration, permission-aware RAG, tools with human approval, and evaluation. [PROJECT.md](PROJECT.md) indexes the design; each component's decisions live in `design/`. Read the relevant document before changing behavior, and the [roadmap](design/roadmap.md) to know which phase a task belongs to.
+Agent Harness, a self-hosted chatbot harness: a service that runs next to another project as a Docker image. It provides an embeddable chat widget (iframe), an Admin UI for configuration, permission-aware RAG, tools with human approval, and evaluation. The design history (component decisions, roadmap, phase plans, behavior specs, decision log) is not published: it lives in the owner's local `notes/design/`, indexed by `notes/PROJECT.md`. When it is available, read the relevant document before changing behavior, and the roadmap to know which phase a task belongs to.
 
 Layout:
 
@@ -23,8 +23,8 @@ Read:
 
 ## Before each step
 
-- Read the phase plan in `design/phases/` and research how established platforms handle the topic.
-- Write the step's behavior spec in [design/specs/](design/specs/README.md) and get the owner's approval before coding.
+- Read the phase plan in `notes/design/phases/` (local only) and research how established platforms handle the topic.
+- Write the step's behavior spec in `notes/design/specs/` (local only, see its README) and get the owner's approval before coding.
 
 ## Branches and commits
 
