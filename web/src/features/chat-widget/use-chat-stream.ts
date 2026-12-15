@@ -20,7 +20,7 @@ import {
   widgetClient,
 } from "@/shared/api";
 
-import { chatReducer, initialChatState, type RequestOutcome } from "./chat-reducer";
+import { chatReducer, initialChatState } from "./chat-reducer";
 import { type AnswerSource, type SseHandlers, streamAnswer } from "./run-stream";
 import { useWaitingRuns } from "./use-waiting-runs";
 import type { AnswerContent, AnswerResult } from "./question-card";
