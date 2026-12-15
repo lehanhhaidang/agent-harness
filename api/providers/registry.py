@@ -22,6 +22,7 @@ from providers.model.openai import OpenAIModelPlugin
 from providers.model.openrouter import OpenRouterModelPlugin
 from providers.sandbox.e2b import E2BSandbox
 from providers.sandbox.monty import MontySandbox
+from providers.tool.admin import AdminToolPlugin
 from providers.tool.ask import AskToolPlugin
 from providers.tool.code import CodeRunner, CodeToolPlugin
 from providers.tool.email import EmailToolPlugin, guarded_connect
@@ -31,6 +32,7 @@ from providers.tool.search import brave_plugin, searxng_plugin, tavily_plugin
 from providers.tool.time import TimeToolPlugin
 from providers.tool.web import WebToolPlugin
 from providers.tool.wikipedia import WikipediaToolPlugin
+from services.admin_tools.service import AdminToolService
 from services.embeddings.contracts import EmbeddingPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
@@ -155,12 +157,16 @@ class ToolPorts:
     knowledge: AppKnowledgeSearch
     code: CodeRunner
     download_max_bytes: int
+    admin: Callable[[], AdminToolService] | None = None
+    """The admin tools' service once startup finished; None leaves the admin tools out."""
 
 
 def builtin_tool_plugins(ports: ToolPorts) -> list[ToolPlugin]:
-    """The native tools of specs P3-02, P3-05, and P4-01."""
+    """The native tools of specs P3-02, P3-05, P4-01, and P4-02."""
     outbound = ports.outbound
+    admin = [AdminToolPlugin(ports.admin)] if ports.admin is not None else []
     return [
+        *admin,
         TimeToolPlugin(),
         WebToolPlugin(outbound, ports.download_max_bytes),
         tavily_plugin(outbound),

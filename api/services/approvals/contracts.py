@@ -217,12 +217,12 @@ class InvalidInputError(ApprovalError):
 class SecretHandler(Protocol):
     """Takes a secret value from a form answer (spec P4-01, item 5), registered by name in the composition root.
 
-    It acts as `caller` within the run's workspace and stores the value where it belongs (encrypted), never in
-    the request, the run, or a log. It returns None when the value was stored, or a stable error code that is
-    shown to the person, who may then try again.
+    It acts for `caller` within the run's workspace and stores the value where it belongs (encrypted), never in
+    the request, the run, or a log. `values` are the form's other, non-secret answers (already checked). It returns
+    None when the value was stored, or a stable error code that is shown to the person, who may then try again.
     """
 
-    def store(self, caller: ChatCaller, run: RunRecord, value: str) -> str | None: ...
+    def store(self, caller: ChatCaller, run: RunRecord, value: str, values: Mapping[str, Any]) -> str | None: ...
 
 
 class AlreadyDecidedError(ApprovalError):

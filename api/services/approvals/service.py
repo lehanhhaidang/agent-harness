@@ -270,7 +270,8 @@ class ApprovalService:
             if value is None:
                 continue
             handler = self.secrets.get(handler_name)
-            failed = "unavailable" if handler is None else handler.store(caller, run, value)
+            others = {k: v for k, v in values.items() if k not in handlers}
+            failed = "unavailable" if handler is None else handler.store(caller, run, value, others)
             if failed is not None:
                 raise InvalidInputError(name, failed)
         return masked(values, tuple(handlers))

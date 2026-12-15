@@ -602,3 +602,9 @@ class DeploymentStore(Protocol):
     ) -> PrivateStandaloneTarget | None:
         """Return the enabled `standalone` deployment with `code` in `workspace_id`, or None."""
         ...
+
+
+class AdminToolsAttachedError(DeploymentsError):
+    """An app with admin tools cannot open a channel outside the Admin UI (spec P4-02, item 6)."""
+
+    message = "This app has admin tools, so it stays in the Admin UI. Detach its admin tools first."

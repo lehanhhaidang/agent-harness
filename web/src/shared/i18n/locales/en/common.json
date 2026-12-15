@@ -113,7 +113,9 @@
     "tool_not_attached": "This tool is not attached to the app.",
     "tool_not_available": "This tool does not exist or is not approved.",
     "tool_not_found": "This tool does not exist.",
-    "tool_plugin_not_found": "This group of tools is not installed."
+    "tool_plugin_not_found": "This group of tools is not installed.",
+    "admin_tool_console_only": "Admin tools work only in the Admin UI. Turn off this app's other channels (widget, chat page, server API, use as a tool) first.",
+    "admin_tools_attached": "This app has admin tools, so it stays in the Admin UI. Detach its admin tools first."
   },
   "nav": {
     "label": "Main",

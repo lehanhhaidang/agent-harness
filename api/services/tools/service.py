@@ -156,7 +156,14 @@ class ToolService:
             return None if missing else plugin.asks(ToolInvocation(tool, call, credentials or {}, checked, context))
 
         description = plugin.model_description(tool, context)
-        return RunTool(name=spec.name, description=description, parameters=spec.parameters, invoke=invoke, asks=asks)
+        return RunTool(
+            name=spec.name,
+            description=description,
+            parameters=spec.parameters,
+            invoke=invoke,
+            asks=asks,
+            admin=spec.admin,
+        )
 
     def _load(self, workspace_id: WorkspaceId, plugin: str) -> CredentialValues | None:
         encrypted = self.store.get(workspace_id, plugin)
@@ -174,6 +181,7 @@ def _definition(plugin: ToolPlugin, spec: ToolSpec) -> ToolDefinition:
         source=ToolSource.NATIVE,
         plugin=plugin.manifest.name,
         hints=spec.hints,
+        admin=spec.admin,
     )
 
 

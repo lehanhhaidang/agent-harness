@@ -7,9 +7,11 @@ from uuid import UUID
 
 from domain.tools.policy import RoleMode, condition_problems
 from enums.audit import AuditAction, AuditActor
+from enums.deployments import DeploymentKind
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import ToolSource
 from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
+from services.admin_tools.contracts import AdminChannels
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.chat.contracts import ApprovalTerms
 from services.providers.contracts import CredentialCipher, InvalidCredentialsInputError
@@ -17,6 +19,7 @@ from services.providers.credentials import mask_values, merge_and_validate
 from services.readiness.contracts import ToolState
 from services.tool_policy.contracts import (
     UNSET,
+    AdminToolConsoleOnlyError,
     AppRoleInfo,
     AppToolsView,
     AttachedTool,
@@ -43,6 +46,12 @@ NESTED_APPROVAL = "nested_approval_refused"
 MIN_APPROVAL_TIMEOUT = 60
 """Expiry is checked once a minute, so less would mean nothing."""
 CHANGEABLE = frozenset({ToolSource.OPENAPI, ToolSource.HTTP})
+CHANNEL_NAMES = {
+    DeploymentKind.WIDGET: "the website widget",
+    DeploymentKind.STANDALONE: "the chat page",
+    DeploymentKind.API: "the server API",
+    DeploymentKind.APP_TOOL: "its use as a tool by other apps",
+}
 """Sources whose tools can change after attaching without a review of their own."""
 
 
@@ -63,6 +72,8 @@ class ToolPolicyService:
     audit: AuditLog
     new_id: Callable[[], UUID]
     limits: PolicyLimits = PolicyLimits()
+    channels: AdminChannels | None = None
+    """For keeping admin tools on admin-only apps; None refuses every admin tool."""
 
     def overview(self, caller: AdminCaller, app_id: AppId) -> AppToolsView:
         """Raises `AppNotFoundError`."""
@@ -107,6 +118,8 @@ class ToolPolicyService:
         definition = self._definitions(workspace_id).get(tool)
         if definition is None:
             raise ToolNotAvailableError
+        if definition.admin is not None:
+            self._admin_only(workspace_id, app_id)
         fresh = AttachedTool(
             id=AttachmentId(self.new_id()),
             workspace_id=workspace_id,
@@ -174,6 +187,15 @@ class ToolPolicyService:
         return {str(k): str(v) for k, v in decoded.items()}
 
     # ---------- helpers ----------
+
+    def _admin_only(self, workspace_id: WorkspaceId, app_id: AppId) -> None:
+        """Raises `AdminToolConsoleOnlyError` while another channel reaches the app. A channel opened at the same
+        moment is still kept from admin tools: runs check their channel too."""
+        if self.channels is None:
+            raise AdminToolConsoleOnlyError(["every channel"])
+        opened = self.channels.open_channels(workspace_id, app_id)
+        if opened:
+            raise AdminToolConsoleOnlyError([CHANNEL_NAMES.get(kind, kind.value) for kind in opened])
 
     def _record(self, caller: AdminCaller, action: AuditAction, attached: AttachedTool, data: AttachmentInput) -> None:
         """Names the changed fields. Setting values stay out of the log: they may be secrets."""

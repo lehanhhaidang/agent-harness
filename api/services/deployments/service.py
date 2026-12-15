@@ -13,6 +13,7 @@ from enums.accounts import AccountStatus, WorkspaceRole
 from enums.deployments import DeploymentKind, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller, RoleId
 from services.accounts.contracts import AccountStore, InvalidSessionError
+from services.admin_tools.contracts import AdminToolUse
 from services.apps.contracts import InvalidAppSettingsError
 from services.apps.service import SITE_KEY_BYTES, SITE_KEY_PREFIX
 from services.apps.validation import check_claim_name, normalize_origins, optional_text
@@ -22,6 +23,7 @@ from services.deployments.contracts import (
     MAX_RATE_LIMIT_VALUE,
     RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
+    AdminToolsAttachedError,
     ApiDeploymentInput,
     AppRoleSummary,
     ChatPage,
@@ -84,6 +86,8 @@ class DeploymentService:
     rate_limit_ceilings: RateLimitCeilings
     new_token: Callable[[int], str] = secrets.token_urlsafe
     max_per_app: int = 20
+    admin_tools: AdminToolUse | None = None
+    """Keeps apps with admin tools in the Admin UI; None checks nothing (no admin tools exist)."""
 
     def list_by_app(self, caller: AdminCaller, app_id: AppId) -> list[DeploymentRecord]:
         return self.store.list_by_app(caller.workspace_id, app_id)
@@ -107,6 +111,7 @@ class DeploymentService:
         self, caller: AdminCaller, app_id: AppId, data: StandaloneDeploymentInput
     ) -> DeploymentRecord:
         _check_standalone(data)
+        self._may_open(caller, app_id, opening=data.enabled)
         return self.store.upsert_standalone_deployment(
             caller.workspace_id,
             app_id,
@@ -149,6 +154,7 @@ class DeploymentService:
 
         name = _check_name(pick("name", current.name))
         enabled = bool(pick("enabled", current.enabled))
+        self._may_open(caller, current.app_id, opening=enabled and not current.enabled)
         history = bool(pick("history_enabled", current.history_enabled))
         if current.kind is DeploymentKind.WIDGET:
             return self.store.save_widget(
@@ -175,6 +181,12 @@ class DeploymentService:
             caller.workspace_id, deployment_id, ApiDeploymentInput(enabled=enabled, name=name, history_enabled=history)
         )
 
+    def _may_open(self, caller: AdminCaller, app_id: AppId, *, opening: bool) -> None:
+        """Raises `AdminToolsAttachedError` when a channel outside the Admin UI would open on an app with admin
+        tools (spec P4-02, item 6)."""
+        if opening and self.admin_tools is not None and self.admin_tools.has_admin_tools(caller.workspace_id, app_id):
+            raise AdminToolsAttachedError
+
     def rotate_site_key(self, caller: AdminCaller, deployment_id: DeploymentId) -> DeploymentRecord:
         """A new public site key for a widget; embeds using the old one stop admitting anonymous visitors."""
         return self.store.rotate_site_key(
@@ -194,6 +206,7 @@ class DeploymentService:
         name = data.name.strip()
         if not 0 < len(name) <= MAX_LABEL_LENGTH:
             raise InvalidDeploymentSettingsError
+        self._may_open(caller, app_id, opening=data.enabled)
         return self.store.upsert_api_deployment(
             caller.workspace_id,
             app_id,

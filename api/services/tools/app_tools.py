@@ -19,6 +19,7 @@ from domain.tools.naming import SEPARATOR, identifier_from, model_safe_name
 from enums.chat import MessageStatus
 from enums.tools import ToolErrorCode, ToolSource
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from services.admin_tools.contracts import AdminToolUse
 from services.chat.contracts import (
     NestedAnswer,
     NestedRun,
@@ -67,6 +68,12 @@ class AppToolInput:
     run_as_role_id: RoleId
     label: str
     description: str
+
+
+class AppHasAdminToolsError(ToolsError):
+    """An app with admin tools cannot be called as a tool by another app (spec P4-02, item 6)."""
+
+    message = "This app has admin tools, so it stays in the Admin UI. Detach its admin tools first."
 
 
 class AppToolNotFoundError(ToolsError):
@@ -144,6 +151,8 @@ class AppToolService:
     new_code: Callable[[], str]
     """A random, URL-safe code for the hidden deployment."""
     limits: AppToolLimits = AppToolLimits()
+    admin_tools: AdminToolUse | None = None
+    """Refuses exposing an app that has admin tools; None checks nothing (no admin tools exist)."""
 
     def list_tools(self, caller: AdminCaller) -> list[AppToolRecord]:
         return self.store.list(caller.workspace_id)
@@ -152,11 +161,17 @@ class AppToolService:
         return self.store.get(caller.workspace_id, tool_id)
 
     def create(self, caller: AdminCaller, data: AppToolInput) -> AppToolRecord:
-        """Raises `AppToolInvalidError` or `ToolNameTakenError`."""
+        """Raises `AppToolInvalidError`, `ToolNameTakenError`, or `AppHasAdminToolsError`."""
+        self._not_admin(caller, data.app_id)
         return self.store.create(caller.workspace_id, tool_name(data.label), _checked(data), self.new_code())
 
     def update(self, caller: AdminCaller, tool_id: AppToolId, data: AppToolInput) -> AppToolRecord:
+        self._not_admin(caller, data.app_id)
         return self.store.update(caller.workspace_id, tool_id, tool_name(data.label), _checked(data))
+
+    def _not_admin(self, caller: AdminCaller, app_id: AppId) -> None:
+        if self.admin_tools is not None and self.admin_tools.has_admin_tools(caller.workspace_id, app_id):
+            raise AppHasAdminToolsError
 
     def delete(self, caller: AdminCaller, tool_id: AppToolId) -> None:
         self.store.delete(caller.workspace_id, tool_id)

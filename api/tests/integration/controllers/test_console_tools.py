@@ -32,6 +32,7 @@ def test_lists_native_tool_plugins_with_their_tools(client: TestClient) -> None:
         "code",
         "math",
         "ask",
+        "admin",
         "email",
     }
     assert plugins["time"]["configured"] is True
