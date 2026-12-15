@@ -64,7 +64,7 @@ export function ConnectionTest({ provider }: { provider: ProviderResponse }) {
 }
 
 /** Outcome of the last connection test, if any. */
-function ConnectionResult({ check }: { check: ReturnType<typeof useCheckConnection> }) {
+export function ConnectionResult({ check }: { check: ReturnType<typeof useCheckConnection> }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
 

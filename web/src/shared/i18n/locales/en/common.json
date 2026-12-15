@@ -1539,5 +1539,29 @@
     "footer": {
       "tagline": "Agent Harness · Self-hosted Chatbot & Agent Runtime"
     }
+  },
+  "setupAgent": {
+    "title": "Setup Agent",
+    "close": "Close",
+    "welcome": {
+      "greeting": "Hi, I'm the Setup Agent.",
+      "intro": "I can set up a chatbot for you by chat: an app, its prompt, its knowledge, and its widget. First I need an AI model to think with. Choose a provider and enter its API key.",
+      "provider": "Provider",
+      "apiKey": "API key",
+      "whereKey": "Where do I get a key?",
+      "model": "Model",
+      "modelHint": "The model I will use. You can change it later on the Providers page.",
+      "keyNote": "The key is encrypted on your server, never shown again, and never sent to the AI. You can see or remove it on the Providers page.",
+      "check": "Check connection",
+      "save": "Save and start",
+      "myself": "I'd rather set it up myself"
+    },
+    "settings": {
+      "title": "Setup Agent",
+      "description": "The assistant in the Admin UI's chat panel. It sets things up by chat, with your confirmation.",
+      "enabled": "Show the Setup Agent",
+      "modelHint": "Leave empty to use the first provider with a key.",
+      "noKey": "Save a provider key above to choose its model."
+    }
   }
 }

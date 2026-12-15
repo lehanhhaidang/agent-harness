@@ -44,37 +44,16 @@ export function DeploymentsPage({ appId }: { appId: string }) {
       </>
     );
   }
-  const hasConsole = deployments.data.some((deployment) => deployment.kind === "console");
+  // The Admin UI assistant is the Setup Agent since P4-03; an app's old console deployment is off and not shown.
+  const listed = deployments.data.filter((deployment) => deployment.kind !== "console");
 
   return (
     <>
       <PageHeader title={t("appNav.deployments")} actions={<AddDeploymentDialog appId={appId} />} />
       <ListCard>
-        {deployments.data.map((deployment) => (
+        {listed.map((deployment) => (
           <DeploymentRow key={deployment.id} appId={appId} deployment={deployment} />
         ))}
-        {hasConsole ? null : (
-          <Link
-            href={`/apps/${appId}/deployments/console`}
-            className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4"
-          >
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <div className="flex items-center gap-2">
-                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-muted/35" />
-                <span className="text-sm font-medium">{t("deployments.kinds.console")}</span>
-              </div>
-              <p className="pl-4 text-xs text-muted">{t("deployments.kindHints.console")}</p>
-            </div>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted transition-colors group-hover:text-foreground">
-              {t("deployments.setUp")}
-              <ArrowRight
-                size={13}
-                aria-hidden="true"
-                className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-              />
-            </span>
-          </Link>
-        )}
       </ListCard>
     </>
   );

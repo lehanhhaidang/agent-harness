@@ -6,7 +6,6 @@ import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
 import { Disclosure, FormError, PageHeader, Skeleton } from "@/shared/ui";
 
 import { useAppReadiness } from "../apps/app-readiness";
-import { ConsoleDeploymentPanel } from "../apps/console-deployment-panel";
 import { AnonymousAccess, HostSignIn, RoleMappingEditor, StandaloneAccess } from "./access";
 import { ApiKeys } from "./api-keys";
 import { AppearanceSettings } from "./appearance-settings";
@@ -38,13 +37,7 @@ export function DeploymentManagePage({
 
   if (deployments.isError) return <FormError>{errorText(deployments.error)}</FormError>;
   if (!deployments.data) return <DeploymentManageSkeleton label={t("common.loading")} />;
-  if (
-    deploymentId === "console" ||
-    deployments.data.find((d) => d.id === deploymentId)?.kind === "console"
-  ) {
-    return <ConsoleDeploymentPanel appId={appId} />;
-  }
-  const deployment = deployments.data.find((d) => d.id === deploymentId);
+  const deployment = deployments.data.find((d) => d.id === deploymentId && d.kind !== "console");
   if (!deployment) return <FormError>{t("deployments.notFound")}</FormError>;
   const firstWidget = deployments.data
     .filter((d) => d.kind === "widget")

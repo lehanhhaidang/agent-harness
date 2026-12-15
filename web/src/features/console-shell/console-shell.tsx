@@ -16,15 +16,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import Script from "next/script";
-import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { usePendingApprovals } from "@/features/approvals";
-import { useActiveConsoleDeployment } from "@/features/apps";
 import { SessionGuard, SignOutButton } from "@/features/session";
+import { SetupAgentLauncher } from "@/features/setup-agent";
 import { useToolsToReview } from "@/features/tools";
-import { startConsoleSession } from "@/shared/api";
 import { fallbackLanguage, supportedLanguages, useLanguagePreference } from "@/shared/i18n";
 import { useIsHydrated, useThemePreference } from "@/shared/theme";
 import { cx, Tooltip, TooltipProvider } from "@/shared/ui";
@@ -83,7 +81,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      <ConsoleWidget />
+      <SetupAgentLauncher />
     </SessionGuard>
   );
 }
@@ -133,29 +131,6 @@ function useSidebarExpanded(): [boolean, () => void] {
   }, [toggle]);
 
   return [expanded, toggle];
-}
-
-function ConsoleWidget() {
-  const { data } = useActiveConsoleDeployment();
-  const [ready, setReady] = useState(false);
-  const active = data?.deployment ?? null;
-  const deploymentId = active?.id;
-  const appCode = active?.code;
-  const role = active?.role;
-
-  useEffect(() => {
-    if (!ready || !deploymentId || !appCode || !role || !window.HarnessChat) return;
-    const widget = window.HarnessChat.init({
-      appCode,
-      getSession: async () => {
-        const res = await startConsoleSession({ throwOnError: true });
-        return { token: res.data.token, expiresIn: res.data.expires_in };
-      },
-    });
-    return () => widget.destroy();
-  }, [ready, deploymentId, appCode, role]);
-
-  return <Script src="/embed.js" strategy="afterInteractive" onReady={() => setReady(true)} />;
 }
 
 function useNavCounts(): Partial<Record<string, number>> {
