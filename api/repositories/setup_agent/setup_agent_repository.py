@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import exists, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from domain.appearance import DeploymentAppearance, appearance_to_dict
 from enums.deployments import DeploymentKind
 from libs.caller import AppId, RoleId, WorkspaceId
 from libs.clock import utcnow
@@ -102,6 +103,19 @@ class SqlSetupAgentStore:
                 update(App)
                 .where(App.workspace_id == workspace_id, App.managed == MANAGED_APP)
                 .values(model_provider=model.provider, model_name=model.model, updated_at=utcnow())
+            )
+
+    def set_appearance(self, workspace_id: WorkspaceId, appearance: DeploymentAppearance) -> None:
+        managed = select(App.id).where(App.workspace_id == workspace_id, App.managed == MANAGED_APP)
+        with self._sessions.begin() as session:
+            session.execute(
+                update(Deployment)
+                .where(
+                    Deployment.workspace_id == workspace_id,
+                    Deployment.kind == DeploymentKind.CONSOLE,
+                    Deployment.app_id.in_(managed),
+                )
+                .values(appearance=appearance_to_dict(appearance), updated_at=utcnow())
             )
 
     def finish_install(self, workspace_id: WorkspaceId, version: str) -> None:
