@@ -65,7 +65,7 @@ class SqlPromptStore:
                 raise PromptVersionNotFoundError
             return _version_record(row)
 
-    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId) -> int:
+    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId | None) -> int:
         latest = select(func.coalesce(func.max(PromptVersion.version), 0)).where(
             PromptVersion.workspace_id == workspace_id, PromptVersion.role_id == role_id
         )

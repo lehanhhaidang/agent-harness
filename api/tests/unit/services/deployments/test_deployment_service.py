@@ -25,6 +25,7 @@ from services.deployments.contracts import (
     AppRoleSummary,
     ChatPage,
     ConsoleDeploymentInput,
+    ConsoleReservedError,
     ConsoleRoleNotMappedError,
     DeploymentRecord,
     InvalidDeploymentKindError,
@@ -409,7 +410,7 @@ def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace
     with pytest.raises(InvalidDeploymentKindError):
         service.verify_token(owner_caller, store.deployment.id, "any-token")
 
-    with pytest.raises(InvalidRoleMappingError):
+    with pytest.raises(ConsoleReservedError):  # spec P4-03: the Setup Agent is the only Admin UI assistant
         service.upsert_console(owner_caller, store.deployment.app_id, ConsoleDeploymentInput(enabled=True))
 
     owner_session = service.issue_console_session(owner_caller)

@@ -112,7 +112,7 @@ class SqlAppStore:
         return record
 
     def list_apps(self, workspace_id: WorkspaceId) -> list[AppRecord]:
-        apps_stmt = select(App).where(App.workspace_id == workspace_id).order_by(App.created_at)
+        apps_stmt = select(App).where(App.workspace_id == workspace_id, App.managed.is_(None)).order_by(App.created_at)
         deps_stmt = (
             select(Deployment)
             .where(Deployment.workspace_id == workspace_id, Deployment.kind == DeploymentKind.WIDGET)

@@ -190,7 +190,8 @@ class NewDocument:
 
     file: StoredFile
     name: str
-    created_by: AccountId
+    created_by: AccountId | None
+    """None for documents the harness adds itself (the Setup Agent's guide)."""
 
 
 @dataclass(frozen=True, slots=True)

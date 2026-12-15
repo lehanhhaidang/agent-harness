@@ -42,6 +42,10 @@ class App(IdMixin, TimestampMixin, TypeBase):
     """Tool calls one run may make; None uses the operator's ceiling."""
     show_tool_activity: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     """Whether the chat shows end users which tools an answer used."""
+    managed: Mapped[str | None] = mapped_column(String(32), default=None)
+    """Set on apps the harness creates and keeps up to date (`setup_agent`, spec P4-03): never listed or edited."""
+    managed_version: Mapped[str | None] = mapped_column(String(64), default=None)
+    """The shipped version a managed app was last brought to."""
 
 
 class AppRole(IdMixin, TimestampMixin, TypeBase):

@@ -1,11 +1,12 @@
 """P2 acceptance (spec P2-09): one app served through every surface at once.
 
 An app has roles `staff` and `guest`, each reading its own knowledge base. It is reached through a widget
-(anonymous visitors and host-signed users), the Admin UI console, a public and a private standalone page, and the
+(anonymous visitors and host-signed users), a public and a private standalone page, and the
 headless API (a fixed-roles key in blocking and streaming modes, and a verified-user key). Runs execute inline
 with a scripted model that records the prompt it saw, so the checks cover what the model saw and what each caller
 got: permissions, identity per surface, rate limits per deployment, and the two API modes. The n8n example
-workflow is checked against the API's request schema.
+workflow is checked against the API's request schema. The Admin UI console was one more surface until P4-03 made
+it the Setup Agent's alone.
 """
 
 import json
@@ -97,11 +98,6 @@ class World:
             jwt_audience=AUDIENCE,
             enabled=True,
         )
-        console.call(
-            "PUT",
-            f"/apps/{app_id}/deployments/console",
-            json={"enabled": True, "owner_role_id": self.roles["staff"]},
-        )
         self.public_page = self.patch(
             self.create("standalone", "Store help"),
             enabled=True,
@@ -176,10 +172,6 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     )
     results["widget signed in"] = widget_chat(client, host_session.json()["token"])
 
-    csrf = world.sign_in(OWNER["email"], OWNER["password"])
-    console = client.post("/console/api/deployments/console/session", headers=csrf)
-    results["console"] = widget_chat(client, console.json()["token"])
-
     public = client.post(f"/widget/api/standalone/{world.public_page['code']}/session", json={"session_id": SESSION_ID})
     results["public page"] = widget_chat(client, public.json()["token"])
     csrf = world.sign_in(MEMBER["email"], MEMBER["password"])
@@ -232,7 +224,6 @@ def test_every_surface_keeps_its_permissions_identity_and_limits(
     expected = {
         "widget anonymous": guest,
         "widget signed in": staff,
-        "console": staff,
         "public page": guest,
         "private page": staff,
         "api blocking": guest,

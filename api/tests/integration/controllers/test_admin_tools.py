@@ -1,6 +1,8 @@
-"""Admin tools end to end (spec P4-02): real PostgreSQL and Redis, a scripted model, chats through the console.
+"""Admin tools end to end (spec P4-02): real PostgreSQL and Redis, a scripted model.
 
-Queued resumes are held back until a test runs them, as a worker would.
+Changes that wait for a confirmation are chatted through the console, whose assistant is the Setup Agent since
+P4-03 (it has every admin tool). Runs that never wait use an ordinary app with admin tools in its playground,
+where drafts are tried and nothing pauses (spec UI-02). Queued resumes are held back until a test runs them.
 """
 
 import json
@@ -57,14 +59,17 @@ class World:
         return self.client.post(f"/console/api/apps/{self.app['id']}/tools", json=body, headers=self.csrf)
 
     def open_console(self, *tools: str, **settings: str) -> None:
+        """Attach `tools` to the `Support` app (widget off); chats go to the Setup Agent unless `playground()`."""
         assert self.set_widget(False).status_code == 200
         for tool in tools:
             response = self.attach(tool, **settings)
             assert response.status_code == 201, response.text
-        body = {"enabled": True, "owner_role_id": self.role, "admin_role_id": None}
-        put = self.client.put(f"/console/api/apps/{self.app['id']}/deployments/console", json=body, headers=self.csrf)
-        assert put.status_code == 200, put.text
         self._install()
+
+    def playground(self) -> dict[str, str]:
+        """A session on the `Support` app's playground, as the owner."""
+        path = f"/console/api/apps/roles/{self.role}/playground/session"
+        return {"Authorization": f"Bearer {self.client.post(path, headers=self.csrf).json()['token']}"}
 
     def _install(self) -> None:
         async def stream(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
@@ -148,13 +153,14 @@ def test_reads_run_at_once_and_a_change_too_once_asking_is_off(client: TestClien
     world.open_console("workspace_overview")
     world.attach("create_app", ask_before_changing="false")
 
-    ended = world.chat("workspace_overview", {})
+    playground = world.playground()
+    ended = world.chat("workspace_overview", {}, token=playground)
     assert ended["type"] == "message_end"
     overview = result_of(world.told[0])
     assert {"name": "openai", "label": "OpenAI", "key_saved": True} in overview["providers"]
     assert [a["this_assistant"] for a in overview["apps"] if a["name"] == "Support"] == [True]
 
-    assert world.chat("create_app", {"name": "Quick bot"})["type"] == "message_end"
+    assert world.chat("create_app", {"name": "Quick bot"}, token=playground)["type"] == "message_end"
     assert "Quick bot" in world.app_names()
 
 
@@ -178,7 +184,7 @@ def test_the_assistant_cannot_change_its_own_app(client: TestClient) -> None:
     world = World(client)
     world.open_console("update_app", ask_before_changing="false")
 
-    world.chat("update_app", {"app_id": world.app["id"], "name": "Hijacked"})
+    world.chat("update_app", {"app_id": world.app["id"], "name": "Hijacked"}, token=world.playground())
 
     assert "admin_tool_own_app" in world.told[0]
     assert "Hijacked" not in world.app_names()

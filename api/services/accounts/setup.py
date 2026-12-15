@@ -44,6 +44,8 @@ class SetupService:
     hasher: PasswordHasher
     clock: Callable[[], datetime]
     init_password: str | None
+    after_setup: Callable[[WorkspaceId], None] | None = None
+    """Runs once the workspace exists: installs the Setup Agent (spec P4-03)."""
 
     def status(self) -> SetupStatus:
         return SetupStatus(done=self.store.is_setup_done(), init_password_required=bool(self.init_password))
@@ -62,7 +64,10 @@ class SetupService:
             name=data.owner_name.strip(),
             password_hash=self.hasher.hash(data.owner_password),
         )
-        return self.store.complete_setup(data.workspace_name.strip(), owner, self.clock())
+        workspace_id = self.store.complete_setup(data.workspace_name.strip(), owner, self.clock())
+        if self.after_setup is not None:
+            self.after_setup(workspace_id)
+        return workspace_id
 
     def _check_init_password(self, given: str | None) -> None:
         if not self.init_password:

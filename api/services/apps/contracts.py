@@ -203,7 +203,7 @@ class PromptStore(Protocol):
         """Raises `PromptVersionNotFoundError`."""
         ...
 
-    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId) -> int:
+    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId | None) -> int:
         """Store `content` as the next version and point the role at it, in one transaction.
 
         Concurrency: the unique (role_id, version) constraint rejects a concurrent publish

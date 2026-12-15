@@ -222,7 +222,9 @@ class SqlKnowledgeStore:
     def list_knowledge_bases(self, workspace_id: WorkspaceId) -> list[KnowledgeBaseRecord]:
         with self._sessions() as session:
             rows = session.scalars(
-                select(KnowledgeBase).where(KnowledgeBase.workspace_id == workspace_id).order_by(KnowledgeBase.name)
+                select(KnowledgeBase)
+                .where(KnowledgeBase.workspace_id == workspace_id, KnowledgeBase.managed.is_(None))
+                .order_by(KnowledgeBase.name)
             )
             return [_kb_record(session, kb) for kb in rows]
 
@@ -327,7 +329,7 @@ class SqlKnowledgeStore:
             rows = session.execute(
                 select(AppRole.id, AppRole.app_id, App.name, AppRole.name)
                 .join(App, App.id == AppRole.app_id)
-                .where(AppRole.workspace_id == workspace_id, App.workspace_id == workspace_id)
+                .where(AppRole.workspace_id == workspace_id, App.workspace_id == workspace_id, App.managed.is_(None))
                 .order_by(App.name, AppRole.name)
             )
             return [
