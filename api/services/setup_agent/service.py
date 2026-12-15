@@ -85,6 +85,7 @@ class SetupAgentService:
             default_code=self.new_code(),
             data=ConsoleDeploymentInput(enabled=enabled, owner_role_id=role_id, admin_role_id=role_id),
         )
+        self.store.set_appearance(workspace_id, bundle.appearance)
         self._attach(workspace_id, app_id, role_id, bundle)
         guide_id = self.store.ensure_guide(workspace_id)
         self.knowledge.grant_knowledge_base_roles(workspace_id, guide_id, [role_id])

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from domain.appearance import DeploymentAppearance
 from libs.caller import AppId, RoleId, WorkspaceId
 from services.apps.contracts import ModelChoice
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
@@ -24,6 +25,9 @@ MANAGED_GUIDE = "setup_agent_guide"
 APP_NAME = "Setup Agent (built-in)"
 GUIDE_NAME = "Agent Harness guide (built-in)"
 ROLE_NAME = "admin"
+APPEARANCE = DeploymentAppearance(title="Setup Agent", launcher_label="Setup Agent")
+"""How its chat shows in the Admin UI: named, so it is not mistaken for one of the admin's chatbots. The welcome and
+starter text stay the widget's own, in the Admin UI's language."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +57,11 @@ class SetupAgentBundle:
     prompt: str
     tools: tuple[ShippedTool, ...]
     guide: tuple[GuidePage, ...]
+    appearance: DeploymentAppearance = APPEARANCE
 
     @property
     def version(self) -> str:
-        parts = [self.prompt, *(f"{t.name}:{t.fingerprint}" for t in self.tools)]
+        parts = [self.prompt, repr(self.appearance), *(f"{t.name}:{t.fingerprint}" for t in self.tools)]
         parts += [f"{page.name}:{page.content_hash}" for page in self.guide]
         return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
@@ -113,6 +118,10 @@ class SetupAgentStore(Protocol):
     def guide_documents(self, workspace_id: WorkspaceId, guide_id: KnowledgeBaseId) -> tuple[GuideDocument, ...]: ...
 
     def set_model(self, workspace_id: WorkspaceId, model: ModelChoice) -> None: ...
+
+    def set_appearance(self, workspace_id: WorkspaceId, appearance: DeploymentAppearance) -> None:
+        """Of its `console` deployment."""
+        ...
 
     def finish_install(self, workspace_id: WorkspaceId, version: str) -> None: ...
 

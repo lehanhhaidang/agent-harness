@@ -56,6 +56,8 @@ def test_setup_installs_the_agent_as_the_admin_ui_assistant(client: TestClient, 
     assert len(agent["tools"]) == 16
     active = client.get("/console/api/deployments/console/active").json()["deployment"]
     assert (active["app_id"], active["role"]) == (agent["app"], "admin")
+    shown = client.get(f"/widget/api/apps/{active['code']}").json()["appearance"]
+    assert (shown["title"], shown["launcher_label"]) == ("Setup Agent", "Setup Agent")
     session = client.post("/console/api/deployments/console/session", headers=csrf)
     assert session.json()["caller"]["roles"] == ["admin"]
 
