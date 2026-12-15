@@ -28,6 +28,7 @@ from services.apps.contracts import (
 )
 from services.deployments.contracts import (
     AdminToolsAttachedError,
+    ConsoleReservedError,
     ConsoleRoleNotMappedError,
     DeploymentLimitReachedError,
     DeploymentNotFoundError,
@@ -98,6 +99,7 @@ from services.providers.contracts import (
     UnknownProviderError,
 )
 from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
+from services.setup_agent.contracts import ProviderNotConfiguredError, SetupAgentError
 from services.tool_policy.contracts import (
     AdminToolConsoleOnlyError,
     AppToolLimitError,
@@ -131,7 +133,8 @@ from services.tools.custom_contracts import (
 from services.tools.trial import ToolNeedsChatError
 
 ConsoleError = (
-    AccountsError
+    SetupAgentError
+    | AccountsError
     | ProvidersError
     | ToolsError
     | AppsError
@@ -141,6 +144,7 @@ ConsoleError = (
     | ExternalKnowledgeError
 )
 _CONSOLE_ERRORS = (
+    SetupAgentError,
     AccountsError,
     ProvidersError,
     ToolsError,
@@ -225,6 +229,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     UnknownDeploymentRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
     InvalidDeploymentKindError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_deployment_kind"),
     AdminToolsAttachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "admin_tools_attached"),
+    ConsoleReservedError: (status.HTTP_410_GONE, "console_reserved"),
+    ProviderNotConfiguredError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "provider_not_configured"),
     AppHasAdminToolsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "admin_tools_attached"),
     ConsoleRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "console_role_not_mapped"),
     StandaloneRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "standalone_role_not_mapped"),

@@ -54,7 +54,7 @@ class SqlToolPolicyStore:
         statement = (
             select(AppToolAttachment, App.name)
             .join(App, App.id == AppToolAttachment.app_id)
-            .where(AppToolAttachment.workspace_id == workspace_id)
+            .where(AppToolAttachment.workspace_id == workspace_id, App.managed.is_(None))
             .order_by(App.name, AppToolAttachment.tool)
         )
         with self._sessions() as session:

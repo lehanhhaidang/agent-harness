@@ -608,3 +608,9 @@ class AdminToolsAttachedError(DeploymentsError):
     """An app with admin tools cannot open a channel outside the Admin UI (spec P4-02, item 6)."""
 
     message = "This app has admin tools, so it stays in the Admin UI. Detach its admin tools first."
+
+
+class ConsoleReservedError(DeploymentsError):
+    """The Admin UI assistant is the Setup Agent; no other app gets a `console` deployment (spec P4-03, item 9)."""
+
+    message = "The Admin UI assistant is the Setup Agent. Turn it on or off in the workspace settings."

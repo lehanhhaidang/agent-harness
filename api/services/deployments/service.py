@@ -28,6 +28,7 @@ from services.deployments.contracts import (
     AppRoleSummary,
     ChatPage,
     ConsoleDeploymentInput,
+    ConsoleReservedError,
     ConsoleRoleNotMappedError,
     DeploymentNotFoundError,
     DeploymentPatch,
@@ -93,16 +94,10 @@ class DeploymentService:
         return self.store.list_by_app(caller.workspace_id, app_id)
 
     def upsert_console(self, caller: AdminCaller, app_id: AppId, data: ConsoleDeploymentInput) -> DeploymentRecord:
-        if data.enabled and data.owner_role_id is None and data.admin_role_id is None:
-            raise InvalidRoleMappingError(
-                "Assign an app role to at least one workspace role before enabling the console deployment."
-            )
-        return self.store.upsert_console_deployment(
-            caller.workspace_id,
-            app_id,
-            default_code=self.new_token(CONSOLE_CODE_BYTES),
-            data=data,
-        )
+        """Refused since P4-03: the Setup Agent is the only Admin UI assistant, and its own `console` deployment is
+        written through `DeploymentStore.upsert_console_deployment`. Raises `ConsoleReservedError`."""
+        del caller, app_id, data
+        raise ConsoleReservedError
 
     def get_active_console(self, caller: AdminCaller) -> ActiveConsoleDeployment | None:
         return self.store.find_active_console(caller.workspace_id, caller.role)

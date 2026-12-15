@@ -922,6 +922,14 @@ export const zMessageStatus = z.enum([
 ]);
 
 /**
+ * ModelBody
+ */
+export const zModelBody = z.object({
+    model: z.string().min(1),
+    provider: z.string().min(1)
+});
+
+/**
  * ModelChoiceBody
  */
 export const zModelChoiceBody = z.object({
@@ -1683,6 +1691,24 @@ export const zSegmentResponse = z.object({
 export const zSegmentPageResponse = z.object({
     items: z.array(zSegmentResponse),
     total: z.int()
+});
+
+/**
+ * SetupAgentBody
+ */
+export const zSetupAgentBody = z.object({
+    enabled: z.boolean(),
+    model: zModelBody.nullish()
+});
+
+/**
+ * SetupAgentResponse
+ */
+export const zSetupAgentResponse = z.object({
+    enabled: z.boolean(),
+    model: z.string().nullable(),
+    provider: z.string().nullable(),
+    ready: z.boolean()
 });
 
 /**
@@ -3465,6 +3491,18 @@ export const zRunSetupBody = zSetupRequest;
  * Successful Response
  */
 export const zRunSetupResponse = zSetupResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetSetupAgentResponse = zSetupAgentResponse;
+
+export const zUpdateSetupAgentBody = zSetupAgentBody;
+
+/**
+ * Successful Response
+ */
+export const zUpdateSetupAgentResponse = zSetupAgentResponse;
 
 /**
  * Response List Tool Imports

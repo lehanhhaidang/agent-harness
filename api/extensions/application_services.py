@@ -14,6 +14,7 @@ from pydantic import SecretStr
 from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
 from adapters.auth.host_tokens import CompositeHostTokenVerifier
@@ -44,6 +45,8 @@ from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
 from adapters.readers.catalog import OptionalReaders, build_reader_registry
+from adapters.setup_agent.bundle import bundle_source
+from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from configs import HarnessSettings
@@ -87,6 +90,7 @@ from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.sandbox.settings_repository import SqlSandboxSettingsStore
+from repositories.setup_agent.setup_agent_repository import SqlSetupAgentStore
 from repositories.tool_calls.execution_repository import SqlExecutionStore
 from repositories.tool_policy.attachment_repository import SqlToolPolicyStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
@@ -124,6 +128,7 @@ from services.readiness.service import ReadinessService
 from services.retrieval.service import RetrievalService
 from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
+from services.setup_agent.service import SetupAgentChatConfigs, SetupAgentService
 from services.system.health import HealthService
 from services.tool_calls.ledger import ToolLedger
 from services.tool_policy.contracts import PolicyLimits
@@ -138,6 +143,9 @@ from services.widget.admission import WidgetAdmissionService
 RESUME_LOCK_MARGIN_SECONDS = 60
 INDEXING_LOCK_SECONDS = 30 * 60
 """Longer than any indexing run; a crashed worker frees its document after this."""
+
+
+SETUP_AGENT_TOOLS = (*ADMIN_TOOL_NAMES, "search_knowledge", "ask_user")
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +212,7 @@ class ApplicationServices:
     chat: ChatService
     chat_runs: ChatRunService
     approvals: ApprovalService
+    setup_agent: SetupAgentService
     audit: AuditService
     chat_transport: ChatTransportSettings
     readiness: ReadinessService
@@ -391,9 +400,10 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         new_id=new_id,
         secrets={PROVIDER_KEY_HANDLER: ProviderKeyHandler(admin_db, providers)},
     )
+    setup_agent = _setup_agent_service(session_factory, settings, providers, tools, files, knowledge_store)
     chat_runs = ChatRunService(
         runs=chat_store,
-        configs=SqlChatConfigSource(session_factory),
+        configs=SetupAgentChatConfigs(SqlChatConfigSource(session_factory), setup_agent),
         credentials=ProviderServiceCredentials(providers),
         model=PydanticAIChatRunner(
             catalog.build_model,
@@ -422,16 +432,20 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         refusals=audit,
     )
     nested_chat.use(chat_runs)
-    public_apps = SqlPublicAppDirectory(session_factory)
-    end_users = SqlEndUserStore(session_factory)
+    public_apps, end_users = SqlPublicAppDirectory(session_factory), SqlEndUserStore(session_factory)
     api_key_store = SqlApiKeyStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
     services = ApplicationServices(
+        setup_agent=setup_agent,
         resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
         setup=SetupService(
-            store=SqlSetupStore(session_factory), hasher=hasher, clock=utcnow, init_password=init_password
+            store=SqlSetupStore(session_factory),
+            hasher=hasher,
+            clock=utcnow,
+            init_password=init_password,
+            after_setup=setup_agent.ensure,
         ),
         sessions=SessionService(
             accounts=accounts,
@@ -554,6 +568,38 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     return _with_admin_tools(services, admin_tools, admin_db, settings.PUBLIC_URL)
+
+
+def _setup_agent_service(  # noqa: PLR0913 - the stores the Setup Agent is installed through
+    session_factory: sessionmaker[Session],
+    settings: HarnessSettings,
+    providers: ProviderService,
+    tools: ToolService,
+    files: FileService,
+    knowledge_store: SqlKnowledgeStore,
+) -> SetupAgentService:
+    """The Setup Agent's shipped bundle: `assets/setup_agent/prompt.md` and the user guide (spec P4-03)."""
+    api_root = Path(__file__).resolve().parents[1]
+    bundle = bundle_source(
+        api_root / "assets" / "setup_agent" / "prompt.md",
+        (api_root / "guide", api_root.parent / "guide"),
+        SETUP_AGENT_TOOLS,
+        tools.definitions,
+    )
+    return SetupAgentService(
+        store=SqlSetupAgentStore(session_factory),
+        prompts=SqlPromptStore(session_factory),
+        deployments=SqlDeploymentStore(session_factory),
+        tools=SqlToolPolicyStore(session_factory),
+        knowledge=knowledge_store,
+        app_knowledge=SqlAppKnowledgeStore(session_factory),
+        files=files.store,
+        index_queue=CeleryIndexQueue(settings.REDIS_URL),
+        models=ProviderModelOptions(providers),
+        bundle=bundle,
+        new_id=new_id,
+        new_code=lambda: secrets.token_urlsafe(9),
+    )
 
 
 def _with_admin_tools(

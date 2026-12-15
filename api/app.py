@@ -4,10 +4,12 @@ Run in development with:
     uv run uvicorn app:create_app --factory --reload
 """
 
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from fastapi.concurrency import run_in_threadpool
 from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
@@ -30,6 +32,8 @@ from controllers.console.members import router as console_members_router
 from controllers.console.providers import router as console_providers_router
 from controllers.console.retrieval import router as console_retrieval_router
 from controllers.console.setup import router as console_setup_router
+from controllers.console.setup_agent import hide_setup_agent
+from controllers.console.setup_agent import router as console_setup_agent_router
 from controllers.console.tool_imports import router as console_tool_imports_router
 from controllers.console.tool_policies import router as console_tool_policies_router
 from controllers.console.tools import router as console_tools_router
@@ -39,8 +43,19 @@ from controllers.v1.errors import register_api_error_handlers
 from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
 from controllers.widget.session import router as widget_session_router
-from extensions.application_services import build_application_services
+from extensions.application_services import ApplicationServices, build_application_services
 from extensions.logging_setup import configure_logging
+
+logger = logging.getLogger(__name__)
+
+
+def install_setup_agents(services: ApplicationServices) -> None:
+    """Bring every workspace's Setup Agent to this release (spec P4-03). A failure is logged, not fatal: the API
+    still serves, and the next start tries again."""
+    try:
+        services.setup_agent.ensure_all()
+    except Exception:
+        logger.exception("The Setup Agent could not be installed")
 
 
 def operation_id(route: APIRoute) -> str:
@@ -59,6 +74,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        await run_in_threadpool(install_setup_agents, services)
         yield
         await services.resources.aclose()
 
@@ -95,10 +111,12 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_external_knowledge_router,
         console_retrieval_router,
         console_embeddings_router,
+        console_setup_agent_router,
         widget_session_router,
         widget_chat_router,
         v1_chat_router,
     )
+    hidden = [Depends(hide_setup_agent)]
     for router in routers:
-        app.include_router(router)
+        app.include_router(router, dependencies=hidden if router.prefix.startswith("/console/api") else None)
     return app

@@ -118,7 +118,7 @@ class InMemoryApps:
             raise PromptVersionNotFoundError
         return match[0]
 
-    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId) -> int:
+    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId | None) -> int:
         role = self._role(workspace_id, role_id)
         version = len(self.versions.get(role_id, [])) + 1
         record = PromptVersionRecord(version=version, content=content, published_at=FIXED_NOW, published_by=by)

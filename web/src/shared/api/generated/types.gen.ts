@@ -2682,6 +2682,20 @@ export type MessageEnd = {
 export type MessageStatus = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
 
 /**
+ * ModelBody
+ */
+export type ModelBody = {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
  * ModelChoiceBody
  */
 export type ModelChoiceBody = {
@@ -3801,6 +3815,44 @@ export type SegmentResponse = {
      * Position
      */
     position: number;
+};
+
+/**
+ * SetupAgentBody
+ */
+export type SetupAgentBody = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Null uses the first provider with a saved key, with its suggested model.
+     */
+    model?: ModelBody | null;
+};
+
+/**
+ * SetupAgentResponse
+ */
+export type SetupAgentResponse = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Model
+     */
+    model: string | null;
+    /**
+     * Provider
+     */
+    provider: string | null;
+    /**
+     * Ready
+     *
+     * The model's provider has a saved key; otherwise the Admin UI shows the welcome.
+     */
+    ready: boolean;
 };
 
 /**
@@ -8003,6 +8055,47 @@ export type RunSetupResponses = {
 };
 
 export type RunSetupResponse = RunSetupResponses[keyof RunSetupResponses];
+
+export type GetSetupAgentData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/setup-agent';
+};
+
+export type GetSetupAgentResponses = {
+    /**
+     * Successful Response
+     */
+    200: SetupAgentResponse;
+};
+
+export type GetSetupAgentResponse = GetSetupAgentResponses[keyof GetSetupAgentResponses];
+
+export type UpdateSetupAgentData = {
+    body: SetupAgentBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/setup-agent';
+};
+
+export type UpdateSetupAgentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateSetupAgentError = UpdateSetupAgentErrors[keyof UpdateSetupAgentErrors];
+
+export type UpdateSetupAgentResponses = {
+    /**
+     * Successful Response
+     */
+    200: SetupAgentResponse;
+};
+
+export type UpdateSetupAgentResponse = UpdateSetupAgentResponses[keyof UpdateSetupAgentResponses];
 
 export type ListToolImportsData = {
     body?: never;

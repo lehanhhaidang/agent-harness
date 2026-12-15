@@ -4639,6 +4639,26 @@
         "title": "MessageStatus",
         "type": "string"
       },
+      "ModelBody": {
+        "properties": {
+          "model": {
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "ModelBody",
+        "type": "object"
+      },
       "ModelChoiceBody": {
         "properties": {
           "model": {
@@ -6437,6 +6457,73 @@
           "enabled"
         ],
         "title": "SegmentResponse",
+        "type": "object"
+      },
+      "SetupAgentBody": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null uses the first provider with a saved key, with its suggested model."
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SetupAgentBody",
+        "type": "object"
+      },
+      "SetupAgentResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "ready": {
+            "description": "The model's provider has a saved key; otherwise the Admin UI shows the welcome.",
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "provider",
+          "model",
+          "ready"
+        ],
+        "title": "SetupAgentResponse",
         "type": "object"
       },
       "SetupRequest": {
@@ -13249,6 +13336,68 @@
         "summary": "Run Setup",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/console/api/setup-agent": {
+      "get": {
+        "description": "Whether the Setup Agent is on, the model it uses, and whether it can answer.",
+        "operationId": "get_setup_agent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupAgentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Setup Agent",
+        "tags": [
+          "setup agent"
+        ]
+      },
+      "put": {
+        "description": "Turn the Setup Agent on or off and choose its model.",
+        "operationId": "update_setup_agent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupAgentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupAgentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Setup Agent",
+        "tags": [
+          "setup agent"
         ]
       }
     },
