@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from enums.tools import ToolErrorCode, ToolSource
 from libs.caller import AdminCaller, WorkspaceId
-from services.chat.contracts import RunTool, ToolCall, ToolOutcome
+from services.chat.contracts import InputAsk, RunTool, ToolCall, ToolOutcome
 from services.providers.contracts import (
     ConnectionCheck,
     CredentialCipher,
@@ -152,8 +152,11 @@ class ToolService:
                 return ToolOutcome.error(ToolErrorCode.CREDENTIALS_MISSING, CREDENTIALS_MISSING_TEXT)
             return plugin.invoke(ToolInvocation(tool, call, credentials or {}, checked, context))
 
+        def asks(call: ToolCall) -> InputAsk | ToolOutcome | None:
+            return None if missing else plugin.asks(ToolInvocation(tool, call, credentials or {}, checked, context))
+
         description = plugin.model_description(tool, context)
-        return RunTool(name=spec.name, description=description, parameters=spec.parameters, invoke=invoke)
+        return RunTool(name=spec.name, description=description, parameters=spec.parameters, invoke=invoke, asks=asks)
 
     def _load(self, workspace_id: WorkspaceId, plugin: str) -> CredentialValues | None:
         encrypted = self.store.get(workspace_id, plugin)

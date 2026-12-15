@@ -6,7 +6,7 @@ The relay is `async` (see `controllers/chat_stream.py`), so a waiting stream hol
 
 from collections.abc import Iterable
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, status
@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream
 from controllers.widget.session import WidgetCallerDep
-from enums.approvals import ApprovalDecision, ApprovalStatus
+from enums.approvals import ApprovalDecision, ApprovalStatus, InputAction, InputKind
 from enums.chat import MessageStatus, ToolCallStatus
 from enums.tools import ToolErrorCode
 from extensions.application_services import ApplicationServices
@@ -23,13 +23,14 @@ from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller
 from services.approvals.contracts import ApprovalId
 from services.chat.contracts import (
+    AnsweredQuestion,
     ConversationHistory,
     ConversationId,
     ConversationSummary,
     RunId,
     ToolCallRecord,
 )
-from services.chat.events import InputRequest, RetrievedSource
+from services.chat.events import InputOptionView, InputRequest, RetrievedSource
 from services.chat.service import shown_source
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
@@ -56,6 +57,35 @@ class ToolCallSummaryResponse(BaseModel):
         default=None, description="Set when the call failed because it was not approved."
     )
     position: int = Field(default=0, description="Characters (code points) of `answer` written before the call.")
+
+
+class AnsweredQuestionResponse(BaseModel):
+    """A question the run asked and the answer it got; secret values read `provided`."""
+
+    kind: InputKind
+    message: str
+    options: list[InputOptionView] = Field(default_factory=list)
+    multiple: bool = False
+    form: dict[str, Any] | None = None
+    action: InputAction
+    content: dict[str, Any] | None = None
+    timed_out: bool = False
+
+
+def question_summaries(questions: Iterable[AnsweredQuestion]) -> list[AnsweredQuestionResponse]:
+    return [
+        AnsweredQuestionResponse(
+            kind=q.kind,
+            message=q.message,
+            options=[InputOptionView(id=o.id, label=o.label) for o in q.options],
+            multiple=q.multiple,
+            form=None if q.form is None else dict(q.form),
+            action=q.answer.action,
+            content=None if q.answer.content is None else dict(q.answer.content),
+            timed_out=q.answer.timed_out,
+        )
+        for q in questions
+    ]
 
 
 def tool_call_summaries(calls: Iterable[ToolCallRecord]) -> list[ToolCallSummaryResponse]:
@@ -118,6 +148,25 @@ def confirm(
     return ConfirmationResponse(request_id=decided.id, status=decided.status)
 
 
+class InputAnswerRequest(BaseModel):
+    """An answer to a question, or to an approval meant for the end user (spec P4-01)."""
+
+    action: InputAction = Field(description="`accept` with `content`, `decline`, or `cancel` (questions only).")
+    content: dict[str, Any] | None = Field(
+        default=None,
+        description='With `accept`: nothing for `confirm`, `{"choice": [ids]}` for `choose`, the values for `form`. '
+        "Secret fields are sent here too, from their own dialog, and are never shown again.",
+    )
+
+
+def answer_input(
+    services: ApplicationServices, caller: ChatCaller, run_id: UUID, request_id: UUID, body: InputAnswerRequest
+) -> ConfirmationResponse:
+    run = services.chat.run(caller, RunId(run_id))
+    answered = services.approvals.answer(caller, run, ApprovalId(request_id), body.action, body.content)
+    return ConfirmationResponse(request_id=answered.id, status=answered.status)
+
+
 class ConversationSummaryResponse(BaseModel):
     id: UUID
     title: str | None
@@ -133,6 +182,7 @@ class StoredMessageResponse(BaseModel):
     error_code: str | None
     sources: list[RetrievedSource] = Field(default_factory=list)
     tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list)
+    questions: list[AnsweredQuestionResponse] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -184,6 +234,14 @@ def confirm_tool_call(
     return confirm(services, caller, run_id, request_id, body)
 
 
+@router.post("/runs/{run_id}/inputs/{request_id}", response_model=ConfirmationResponse)
+def answer_input_request(
+    run_id: UUID, request_id: UUID, body: InputAnswerRequest, caller: WidgetCallerDep, services: ServicesDep
+) -> ConfirmationResponse:
+    """Answer what the caller's own run asks. Afterwards, follow the run's events again."""
+    return answer_input(services, caller, run_id, request_id, body)
+
+
 @router.post("/runs/{run_id}/stop", status_code=status.HTTP_202_ACCEPTED)
 def stop_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> None:
     """Ask the worker to stop; the stream then ends with a `stopped` event. A waiting run stops at once."""
@@ -219,6 +277,7 @@ def get_widget_conversation_messages(
                 error_code=msg.error_code,
                 sources=[shown_source(source) for source in msg.sources],
                 tool_calls=tool_call_summaries(msg.tool_calls),
+                questions=question_summaries(msg.questions),
                 created_at=msg.created_at,
             )
             for msg in history.messages

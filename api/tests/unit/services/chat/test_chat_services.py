@@ -1,6 +1,6 @@
 """Chat run rules with fakes: start, ownership, exactly one terminal event, stop, failures."""
 
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -12,6 +12,7 @@ from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
 from services.chat.contracts import (
+    AnsweredQuestion,
     ChatConfig,
     ConversationId,
     ConversationNotFoundError,
@@ -565,6 +566,9 @@ class _NeverPaused:
 
     def cancel_conversation(self, conversation_id: ConversationId) -> None:
         return None
+
+    def answered_questions(self, run_ids: Sequence[RunId]) -> dict[RunId, tuple[AnsweredQuestion, ...]]:
+        return {}
 
 
 @pytest.mark.parametrize(("version", "can_pause"), [(3, True), (None, False)])

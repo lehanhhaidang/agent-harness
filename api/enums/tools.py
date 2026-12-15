@@ -62,6 +62,8 @@ class ToolErrorCode(StrEnum):
     APPROVAL_NOT_SUPPORTED_IN_APP_TOOL = "approval_not_supported_in_app_tool"
     """The call needs approval inside an app called as a tool, which cannot pause."""
     TOO_MANY_APPROVALS = "too_many_approvals"
+    INVALID_INPUT_REQUEST = "invalid_input_request"
+    """`ask_user` was called with a question that cannot be asked (spec P4-01, item 9)."""
     APP_TOOL_LOOP = "app_tool_loop"
     APP_TOOL_DEPTH_EXCEEDED = "app_tool_depth_exceeded"
     APP_TOOL_FAILED = "app_tool_failed"

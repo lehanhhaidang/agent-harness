@@ -1,4 +1,4 @@
-"""Paused runs, approval requests, and tool executions (spec P3-07)."""
+"""Paused runs, input requests (approvals and questions), and tool executions (specs P3-07 and P4-01)."""
 
 from datetime import datetime
 from typing import Any
@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.approvals import ApprovalDecision, ApprovalStatus, ToolExecutionStatus
+from enums.approvals import ApprovalDecision, ApprovalStatus, InputAsker, InputKind, ToolExecutionStatus
 from enums.tool_policy import ToolApprover
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
@@ -48,16 +48,20 @@ class RunState(IdMixin, TimestampMixin, TypeBase):
 
 
 class ApprovalRequest(IdMixin, TimestampMixin, TypeBase):
-    """One tool call that waits, or waited, for a person.
+    """One tool call that waits, or waited, for a person: an approval or a question (`kind`).
 
-    Invariant: `status` leaves `pending` once; `decided_by` and `decided_at` are set at that moment.
+    The class keeps its P3 name; the table is `input_requests` since P4-01.
+
+    Invariants:
+    - `status` leaves `pending` once; `decided_by` and `decided_at` are set at that moment.
+    - `answer` never holds a secret value: secret fields read `"provided"`.
     """
 
-    __tablename__ = "approval_requests"
+    __tablename__ = "input_requests"
     __table_args__ = (
         UniqueConstraint("run_id", "pause", "call_id"),
-        Index("ix_approval_requests_workspace_status_created", "workspace_id", "status", "created_at"),
-        Index("ix_approval_requests_status_expires", "status", "expires_at"),
+        Index("ix_input_requests_workspace_status_created", "workspace_id", "status", "created_at"),
+        Index("ix_input_requests_status_expires", "status", "expires_at"),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
@@ -85,6 +89,18 @@ class ApprovalRequest(IdMixin, TimestampMixin, TypeBase):
     argument_descriptions: Mapped[dict[str, str]] = mapped_column(
         JSONColumn, default_factory=dict, server_default=text("'{}'")
     )
+    kind: Mapped[InputKind] = mapped_column(
+        EnumText(InputKind), default=InputKind.APPROVAL, server_default=InputKind.APPROVAL.value
+    )
+    asker: Mapped[InputAsker] = mapped_column(
+        EnumText(InputAsker), default=InputAsker.POLICY, server_default=InputAsker.POLICY.value
+    )
+    message: Mapped[str | None] = mapped_column(LongText, nullable=True, default=None)
+    """What a question says; None for an approval."""
+    request: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """A question's `options` and `multiple`, or its `schema`, as asked (handler names included)."""
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True, default=None)
+    """A question's answer content; None for an approval and for a question not answered with values."""
 
 
 class ToolExecution(IdMixin, TimestampMixin, TypeBase):

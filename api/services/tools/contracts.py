@@ -19,7 +19,7 @@ from uuid import UUID
 
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
-from services.chat.contracts import RunTool, ToolCall, ToolOutcome
+from services.chat.contracts import InputAsk, RunTool, ToolCall, ToolOutcome
 from services.providers.contracts import ConnectionCheck, CredentialValues, FormField
 from services.retrieval.contracts import Requester
 
@@ -151,6 +151,14 @@ class ToolPlugin(Protocol):
         Never raises for expected failures (bad arguments, missing credentials, refused
         addresses, upstream errors): returns `ToolOutcome.error` with a `ToolErrorCode`. Never puts
         credentials or secret settings in the result.
+        """
+        ...
+
+    def asks(self, invocation: ToolInvocation) -> InputAsk | ToolOutcome | None:
+        """What this call must ask the person chatting before it runs, or why it cannot be asked (spec P4-01).
+
+        None to run it now. Called again with `invocation.call.answer` once answered. Cheap and without I/O.
+        Only harness tools may ask for secret fields, each naming a registered secret handler.
         """
         ...
 

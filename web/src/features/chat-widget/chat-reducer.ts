@@ -1,4 +1,5 @@
 import type {
+  AnsweredQuestionResponse,
   InputRequest,
   RetrievedSource,
   RunStateResponse,
@@ -22,8 +23,15 @@ export type ToolLine = {
   at: number;
 };
 
-/** How a request ended, as far as this chat knows. */
-export type RequestOutcome = "confirmed" | "cancelled" | "expired" | "decided";
+/** How a request ended, as far as this chat knows. The last three end questions (spec P4-01). */
+export type RequestOutcome =
+  | "confirmed"
+  | "cancelled"
+  | "expired"
+  | "decided"
+  | "answered"
+  | "declined"
+  | "dismissed";
 
 export type Waiting = {
   requests: InputRequest[];
@@ -45,6 +53,8 @@ export type ChatMessage = {
   sources?: RetrievedSource[];
   tools?: ToolLine[];
   waiting?: Waiting;
+  /** Questions the run asked and their answers, from the stored conversation. */
+  questions?: AnsweredQuestionResponse[];
   /** The run goes on, but its state is asked for instead of streamed. */
   polled?: boolean;
 };
@@ -298,6 +308,7 @@ function storedAnswerBubble(turn: StoredMessageResponse): ChatMessage {
     text: turn.answer,
     sources: turn.sources,
     tools: storedLines(turn.tool_calls, turn.answer),
+    questions: turn.questions,
   } as const;
   switch (turn.status) {
     case "succeeded":

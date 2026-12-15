@@ -113,6 +113,44 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * AnsweredQuestionResponse
+ *
+ * A question the run asked and the answer it got; secret values read `provided`.
+ */
+export type AnsweredQuestionResponse = {
+    action: InputAction;
+    /**
+     * Content
+     */
+    content?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Form
+     */
+    form?: {
+        [key: string]: unknown;
+    } | null;
+    kind: InputKind;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Multiple
+     */
+    multiple?: boolean;
+    /**
+     * Options
+     */
+    options?: Array<InputOptionView>;
+    /**
+     * Timed Out
+     */
+    timed_out?: boolean;
+};
+
+/**
  * ApiAuthType
  *
  * How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6).
@@ -541,8 +579,10 @@ export type ApprovalResponse = {
  * ApprovalStatus
  *
  * `PENDING` → one of the others. Decided states never change.
+ *
+ * `APPROVED` and `REJECTED` end an approval; `ANSWERED` and `DECLINED` end a question; `CANCELLED` ends either.
  */
-export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'answered' | 'declined' | 'cancelled';
 
 /**
  * ApproveMcpToolsRequest
@@ -713,7 +753,7 @@ export type AttachedToolResponse = {
 /**
  * AuditAction
  */
-export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
+export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'input.requested' | 'input.answered' | 'input.declined' | 'input.cancelled' | 'input.expired' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
 
 /**
  * AuditActor
@@ -2179,9 +2219,57 @@ export type ImportPreviewResponse = {
 };
 
 /**
+ * InputAction
+ *
+ * How a person answers, as in MCP elicitation: with values, with a no, or by dismissing the question.
+ */
+export type InputAction = 'accept' | 'decline' | 'cancel';
+
+/**
+ * InputAnswerRequest
+ *
+ * An answer to a question, or to an approval meant for the end user (spec P4-01).
+ */
+export type InputAnswerRequest = {
+    /**
+     * `accept` with `content`, `decline`, or `cancel` (questions only).
+     */
+    action: InputAction;
+    /**
+     * Content
+     *
+     * With `accept`: nothing for `confirm`, `{"choice": [ids]}` for `choose`, the values for `form`. Secret fields are sent here too, from their own dialog, and are never shown again.
+     */
+    content?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * InputKind
+ *
+ * What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.
+ */
+export type InputKind = 'approval' | 'confirm' | 'choose' | 'form';
+
+/**
+ * InputOptionView
+ */
+export type InputOptionView = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
  * InputRequest
  *
- * One tool call that waits for a person.
+ * One tool call that waits for a person: an approval, or a question (specs P3-07 and P4-01).
  */
 export type InputRequest = {
     approver: ToolApprover;
@@ -2202,9 +2290,28 @@ export type InputRequest = {
      */
     expires_at: string;
     /**
+     * Form
+     */
+    form?: {
+        [key: string]: unknown;
+    } | null;
+    kind?: InputKind;
+    /**
      * Label
      */
     label?: string | null;
+    /**
+     * Message
+     */
+    message?: string | null;
+    /**
+     * Multiple
+     */
+    multiple?: boolean;
+    /**
+     * Options
+     */
+    options?: Array<InputOptionView>;
     /**
      * Request Id
      */
@@ -3913,6 +4020,10 @@ export type StoredMessageResponse = {
      * Query
      */
     query: string;
+    /**
+     * Questions
+     */
+    questions?: Array<AnsweredQuestionResponse>;
     /**
      * Run Id
      */
@@ -8624,6 +8735,51 @@ export type V1ResumeEventsResponses = {
 
 export type V1ResumeEventsResponse = V1ResumeEventsResponses[keyof V1ResumeEventsResponses];
 
+export type V1AnswerInputRequestData = {
+    body: InputAnswerRequest;
+    headers?: {
+        /**
+         * X-Harness-User-Token
+         */
+        'X-Harness-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/runs/{run_id}/inputs/{request_id}';
+};
+
+export type V1AnswerInputRequestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1AnswerInputRequestError = V1AnswerInputRequestErrors[keyof V1AnswerInputRequestErrors];
+
+export type V1AnswerInputRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfirmationResponse;
+};
+
+export type V1AnswerInputRequestResponse = V1AnswerInputRequestResponses[keyof V1AnswerInputRequestResponses];
+
 export type V1StopRunData = {
     body?: never;
     headers?: {
@@ -8925,6 +9081,40 @@ export type ResumeEventsResponses = {
 };
 
 export type ResumeEventsResponse = ResumeEventsResponses[keyof ResumeEventsResponses];
+
+export type AnswerInputRequestData = {
+    body: InputAnswerRequest;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/widget/api/runs/{run_id}/inputs/{request_id}';
+};
+
+export type AnswerInputRequestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnswerInputRequestError = AnswerInputRequestErrors[keyof AnswerInputRequestErrors];
+
+export type AnswerInputRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConfirmationResponse;
+};
+
+export type AnswerInputRequestResponse = AnswerInputRequestResponses[keyof AnswerInputRequestResponses];
 
 export type StopRunData = {
     body?: never;

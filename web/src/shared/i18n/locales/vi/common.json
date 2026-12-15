@@ -465,6 +465,34 @@
         "expired": "Đã quá hạn: {{tool}}",
         "decided": "Đã được quyết định: {{tool}}"
       }
+    },
+    "ask": {
+      "yes": "Có",
+      "no": "Không",
+      "decline": "Không, cảm ơn",
+      "send": "Gửi",
+      "enterSecret": "Nhập {{field}}",
+      "changeSecret": "Đổi",
+      "secretEntered": "Đã nhập",
+      "secretHint": "Giá trị này được gửi thẳng lên máy chủ và không xuất hiện trong cuộc chat.",
+      "save": "Lưu",
+      "close": "Hủy",
+      "invalid": "Kiểm tra lại {{field}}: {{rule}}",
+      "not_approver": "Hãy đăng nhập để trả lời.",
+      "failed": "Chưa gửi được câu trả lời. Hãy thử lại.",
+      "answered": "Bạn đã trả lời: {{answer}}",
+      "said": {
+        "decline": "Bạn đã từ chối.",
+        "cancel": "Chưa trả lời.",
+        "expired": "Đã hết thời gian trả lời."
+      },
+      "outcome": {
+        "answered": "Đã trả lời: {{question}}",
+        "declined": "Đã từ chối: {{question}}",
+        "dismissed": "Chưa trả lời: {{question}}",
+        "expired": "Hết hạn: {{question}}",
+        "decided": "Đã được trả lời: {{question}}"
+      }
     }
   },
   "standalone": {
@@ -1334,7 +1362,9 @@
       "pending": "Đang chờ",
       "approved": "Đã duyệt",
       "rejected": "Đã từ chối",
-      "cancelled": "Đã hủy"
+      "cancelled": "Đã hủy",
+      "answered": "Đã trả lời",
+      "declined": "Đã từ chối"
     },
     "askedBy": "{{app}} · {{who}} hỏi với role {{role}}",
     "askedAt": "Yêu cầu lúc {{when}}",

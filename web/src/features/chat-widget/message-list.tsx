@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { cx } from "@/shared/ui";
 
-import type { ApprovalDecision } from "@/shared/api";
+import type { ApprovalDecision, InputAction } from "@/shared/api";
 
 import { AUTO_SCROLL_THRESHOLD_PX, THINKING_DOT_DELAYS } from "./chat-constants";
 import type { ChatMessage, ToolLine } from "./chat-reducer";
@@ -14,6 +14,7 @@ import { ChatMarkdown } from "./chat-markdown";
 import { MessageSources } from "./message-sources";
 import { ToolActivity } from "./tool-activity";
 import { useStreamedText } from "./use-streamed-text";
+import { AnsweredQuestions, type AnswerContent, type AnswerResult } from "./question-card";
 import { type DecisionResult, WaitingRequests } from "./waiting-requests";
 
 export type DecideRequest = (
@@ -21,6 +22,12 @@ export type DecideRequest = (
   requestId: string,
   decision: ApprovalDecision,
 ) => Promise<DecisionResult>;
+export type AnswerRequest = (
+  runId: string,
+  requestId: string,
+  action: InputAction,
+  content?: AnswerContent,
+) => Promise<AnswerResult>;
 
 /** The conversation, newest at the bottom; new text is announced politely. */
 export function MessageList({
@@ -31,6 +38,7 @@ export function MessageList({
   starterPrompts,
   onSelectPrompt,
   onDecide,
+  onAnswer,
 }: {
   messages: ChatMessage[];
   adminFixHref?: string;
@@ -39,6 +47,7 @@ export function MessageList({
   starterPrompts?: readonly string[];
   onSelectPrompt?: (prompt: string) => void;
   onDecide: DecideRequest;
+  onAnswer: AnswerRequest;
 }) {
   const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement>(null);
@@ -103,6 +112,7 @@ export function MessageList({
               message={message}
               adminFixHref={adminFixHref}
               onDecide={onDecide}
+              onAnswer={onAnswer}
             />
           ))}
         </ol>
@@ -190,10 +200,12 @@ function MessageBubble({
   message,
   adminFixHref,
   onDecide,
+  onAnswer,
 }: {
   message: ChatMessage;
   adminFixHref?: string;
   onDecide: DecideRequest;
+  onAnswer: AnswerRequest;
 }) {
   const { t } = useTranslation();
   const { runId } = message;
@@ -237,10 +249,12 @@ function MessageBubble({
         ),
       )}
       {thinking ? <ThinkingDots label={t("widget.thinking")} /> : null}
+      {message.questions?.length ? <AnsweredQuestions questions={message.questions} /> : null}
       {message.waiting && runId ? (
         <WaitingRequests
           waiting={message.waiting}
           onDecide={(requestId, decision) => onDecide(runId, requestId, decision)}
+          onAnswer={(requestId, action, content) => onAnswer(runId, requestId, action, content)}
         />
       ) : null}
       {message.sources && complete ? <MessageSources sources={message.sources} /> : null}

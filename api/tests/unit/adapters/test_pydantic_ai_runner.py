@@ -15,6 +15,7 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
 from domain.tools.calls import arguments_hash
+from enums.approvals import InputAction, InputKind
 from enums.chat import ToolCallStatus
 from enums.providers import ProviderErrorKind
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
@@ -22,6 +23,9 @@ from services.chat.contracts import (
     AgentResume,
     ChatModelError,
     DecidedCall,
+    InputAnswer,
+    InputAsk,
+    InputOption,
     MessageSource,
     ModelRequest,
     ModelResult,
@@ -348,3 +352,77 @@ def test_calls_past_the_limit_of_waiting_ones_are_refused() -> None:
     result, _ = run(world.runner, world.request)
 
     assert (result.pending, [c.error_code for c in result.tool_calls]) == ((), ["too_many_approvals"])
+
+
+class Asking:
+    """A tool that asks the person chatting to choose first, and the steps of a run that uses it (spec P4-01)."""
+
+    QUESTION = InputAsk(
+        InputKind.CHOOSE, "Which warehouse?", options=(InputOption("n", "North"), InputOption("s", "South"))
+    )
+
+    def __init__(self, *, approval: bool = False) -> None:
+        self.made: list[ToolCall] = []
+        self.runner = PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND)
+        asking = replace(tool(self._invoke), asks=lambda call: None if call.answer else self.QUESTION)
+        if approval:
+            asking = replace(asking, needs_approval=lambda _: True)
+        self.request = replace(REQUEST, tools=(asking,), can_pause=True)
+
+    def _invoke(self, call: ToolCall) -> ToolOutcome:
+        self.made.append(call)
+        return ToolOutcome.ok(f"answered {call.answer.for_model() if call.answer else None}")
+
+    def resumed(self, paused: ModelResult, answer: InputAnswer | None) -> ModelRequest:
+        decisions = tuple(
+            DecidedCall(c.call_id, c.tool, c.arguments, arguments_hash(c.arguments), answer=answer)
+            for c in paused.pending
+        )
+        state = json.loads(json.dumps(paused.state))
+        return replace(self.request, question="", resume=AgentResume(state, decisions))
+
+
+def test_a_call_that_asks_pauses_with_its_question_and_runs_with_the_answer() -> None:
+    world = Asking()
+
+    paused, events = run(world.runner, world.request)
+    assert (paused.completed, world.made) == (False, [])
+    assert [c.ask for c in paused.pending] == [Asking.QUESTION]
+    assert not [e for e in events if isinstance(e, ToolCallBegan)]
+    answer = InputAnswer(InputAction.ACCEPT, {"choice": ["s"]})
+    done, _ = run(world.runner, world.resumed(paused, answer))
+
+    assert done.completed
+    assert [(c.arguments, c.answer) for c in world.made] == [({"order_id": "A1"}, answer)]
+    assert "choice" not in json.dumps(done.tool_calls[0].arguments)
+
+
+def test_a_declined_question_still_reaches_the_tool() -> None:
+    world = Asking()
+    paused, _ = run(world.runner, world.request)
+
+    run(world.runner, world.resumed(paused, InputAnswer(InputAction.DECLINE)))
+
+    assert [c.answer for c in world.made] == [InputAnswer(InputAction.DECLINE)]
+
+
+def test_a_question_is_refused_where_the_run_cannot_wait() -> None:
+    world = Asking()
+
+    result, _ = run(world.runner, replace(world.request, can_pause=False))
+
+    assert (result.pending, world.made) == ((), [])
+    assert [c.error_code for c in result.tool_calls] == ["approval_not_supported_in_app_tool"]
+
+
+def test_a_call_needing_approval_asks_its_question_after_it_was_approved() -> None:
+    world = Asking(approval=True)
+    approval, _ = run(world.runner, world.request)
+    assert [c.ask for c in approval.pending] == [None]
+
+    question, _ = run(world.runner, world.resumed(approval, None))
+    assert [c.ask for c in question.pending] == [Asking.QUESTION]
+    done, _ = run(world.runner, world.resumed(question, InputAnswer(InputAction.ACCEPT, {"choice": ["n"]})))
+
+    assert done.completed
+    assert len(world.made) == 1

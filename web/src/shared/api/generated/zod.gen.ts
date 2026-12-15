@@ -138,11 +138,15 @@ export const zApprovalDecision = z.enum(['approve', 'reject']);
  * ApprovalStatus
  *
  * `PENDING` → one of the others. Decided states never change.
+ *
+ * `APPROVED` and `REJECTED` end an approval; `ANSWERED` and `DECLINED` end a question; `CANCELLED` ends either.
  */
 export const zApprovalStatus = z.enum([
     'pending',
     'approved',
     'rejected',
+    'answered',
+    'declined',
     'cancelled'
 ]);
 
@@ -176,6 +180,11 @@ export const zAuditAction = z.enum([
     'approval.rejected',
     'approval.expired',
     'approval.cancelled',
+    'input.requested',
+    'input.answered',
+    'input.declined',
+    'input.cancelled',
+    'input.expired',
     'config.tool_attached',
     'config.tool_detached',
     'config.tool_policy_changed',
@@ -701,6 +710,63 @@ export const zImportPreviewRequest = z.object({
     document: z.string().max(5242880).nullish(),
     name: z.string().min(1).max(100),
     url: z.string().max(2000).nullish()
+});
+
+/**
+ * InputAction
+ *
+ * How a person answers, as in MCP elicitation: with values, with a no, or by dismissing the question.
+ */
+export const zInputAction = z.enum([
+    'accept',
+    'decline',
+    'cancel'
+]);
+
+/**
+ * InputAnswerRequest
+ *
+ * An answer to a question, or to an approval meant for the end user (spec P4-01).
+ */
+export const zInputAnswerRequest = z.object({
+    action: zInputAction,
+    content: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
+ * InputKind
+ *
+ * What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.
+ */
+export const zInputKind = z.enum([
+    'approval',
+    'confirm',
+    'choose',
+    'form'
+]);
+
+/**
+ * InputOptionView
+ */
+export const zInputOptionView = z.object({
+    id: z.string(),
+    label: z.string()
+});
+
+/**
+ * AnsweredQuestionResponse
+ *
+ * A question the run asked and the answer it got; secret values read `provided`.
+ */
+export const zAnsweredQuestionResponse = z.object({
+    action: zInputAction,
+    content: z.record(z.string(), z.unknown()).nullish(),
+    form: z.record(z.string(), z.unknown()).nullish(),
+    kind: zInputKind,
+    message: z.string(),
+    multiple: z.boolean().optional().default(false),
+    options: z.array(zInputOptionView).optional(),
+    timed_out: z.boolean().optional().default(false)
 });
 
 /**
@@ -1813,14 +1879,19 @@ export const zToolApprover = z.enum(['admin', 'end_user']);
 /**
  * InputRequest
  *
- * One tool call that waits for a person.
+ * One tool call that waits for a person: an approval, or a question (specs P3-07 and P4-01).
  */
 export const zInputRequest = z.object({
     approver: zToolApprover,
     arguments: z.record(z.string(), z.unknown()).nullish(),
     descriptions: z.record(z.string(), z.string()).optional(),
     expires_at: z.iso.datetime(),
+    form: z.record(z.string(), z.unknown()).nullish(),
+    kind: zInputKind.optional().default('approval'),
     label: z.string().nullish(),
+    message: z.string().nullish(),
+    multiple: z.boolean().optional().default(false),
+    options: z.array(zInputOptionView).optional(),
     request_id: z.uuid(),
     tool: z.string()
 });
@@ -1912,6 +1983,7 @@ export const zStoredMessageResponse = z.object({
     created_at: z.iso.datetime(),
     error_code: z.string().nullable(),
     query: z.string(),
+    questions: z.array(zAnsweredQuestionResponse).optional(),
     run_id: z.uuid(),
     sources: z.array(zRetrievedSource).optional(),
     status: zMessageStatus,
@@ -3654,6 +3726,26 @@ export const zV1ResumeEventsQuery = z.object({
  */
 export const zV1ResumeEventsResponse = zStreamedEvent;
 
+export const zV1AnswerInputRequestBody = zInputAnswerRequest;
+
+export const zV1AnswerInputRequestHeaders = z.object({
+    'X-Harness-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1AnswerInputRequestPath = z.object({
+    run_id: z.uuid(),
+    request_id: z.uuid()
+});
+
+export const zV1AnswerInputRequestQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1AnswerInputRequestResponse = zConfirmationResponse;
+
 export const zV1StopRunHeaders = z.object({
     'X-Harness-User-Token': z.string().max(8192).nullish()
 });
@@ -3749,6 +3841,18 @@ export const zResumeEventsPath = z.object({
  * The run's events (docs/CHAT_STREAMING.md).
  */
 export const zResumeEventsResponse = zStreamedEvent;
+
+export const zAnswerInputRequestBody = zInputAnswerRequest;
+
+export const zAnswerInputRequestPath = z.object({
+    run_id: z.uuid(),
+    request_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAnswerInputRequestResponse = zConfirmationResponse;
 
 export const zStopRunPath = z.object({
     run_id: z.uuid()

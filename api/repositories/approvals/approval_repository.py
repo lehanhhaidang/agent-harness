@@ -1,10 +1,11 @@
-"""SQL implementation of `ApprovalStore`.
+"""SQL implementation of `ApprovalStore`: approvals and the other input requests (specs P3-07 and P4-01).
 
 Lock order in every transaction: the run's `run_states` row, then its message, then its requests. Every change of a
 request locks the state row first, so "was that the last open request?" has one answer.
 """
 
 import builtins
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
@@ -12,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.approvals import ApprovalDecision, ApprovalStatus
+from enums.approvals import ApprovalDecision, ApprovalStatus, InputKind
 from enums.audit import AuditAction, AuditActor
 from enums.chat import MessageStatus
 from enums.tool_policy import ToolApprover
@@ -37,11 +38,17 @@ from services.chat.contracts import ConversationId, NewPause, RunId, RunRecord, 
 
 RECENT_TURNS = 3
 STATUS_OF = {ApprovalDecision.APPROVE: ApprovalStatus.APPROVED, ApprovalDecision.REJECT: ApprovalStatus.REJECTED}
-ACTION_OF = {
+APPROVAL_ACTION_OF = {
     ApprovalStatus.APPROVED: AuditAction.APPROVAL_APPROVED,
     ApprovalStatus.REJECTED: AuditAction.APPROVAL_REJECTED,
     ApprovalStatus.CANCELLED: AuditAction.APPROVAL_CANCELLED,
 }
+QUESTION_ACTION_OF = {
+    ApprovalStatus.ANSWERED: AuditAction.INPUT_ANSWERED,
+    ApprovalStatus.DECLINED: AuditAction.INPUT_DECLINED,
+    ApprovalStatus.CANCELLED: AuditAction.INPUT_CANCELLED,
+}
+DECIDED_QUESTIONS = (ApprovalStatus.ANSWERED, ApprovalStatus.DECLINED, ApprovalStatus.CANCELLED)
 
 
 class SqlApprovalStore:
@@ -75,7 +82,8 @@ class SqlApprovalStore:
             for new in requests:
                 row = _new_row(run, new, number)
                 session.add(row)
-                session.add(_event(row, AuditAction.APPROVAL_REQUESTED, AuditActor.MODEL, None))
+                asked = AuditAction.APPROVAL_REQUESTED if _approves(row) else AuditAction.INPUT_REQUESTED
+                session.add(_event(row, asked, AuditActor.MODEL, None))
             return True
 
     def claim(self, run_id: RunId, now: datetime) -> ClaimedPause | None:
@@ -137,6 +145,34 @@ class SqlApprovalStore:
         with self._sessions() as session:
             return tuple(_record(row) for row in session.scalars(statement))
 
+    def find(self, request_id: ApprovalId, workspace_id: WorkspaceId, run_id: RunId) -> ApprovalRecord | None:
+        statement = select(ApprovalRequest).where(
+            ApprovalRequest.id == request_id,
+            ApprovalRequest.workspace_id == workspace_id,
+            ApprovalRequest.run_id == run_id,
+        )
+        with self._sessions() as session:
+            row = session.scalar(statement)
+            return None if row is None else _record(row)
+
+    def answered(self, run_ids: Sequence[RunId]) -> dict[RunId, tuple[ApprovalRecord, ...]]:
+        if not run_ids:
+            return {}
+        statement = (
+            select(ApprovalRequest)
+            .where(
+                ApprovalRequest.run_id.in_(run_ids),
+                ApprovalRequest.kind != InputKind.APPROVAL,
+                ApprovalRequest.status.in_(DECIDED_QUESTIONS),
+            )
+            .order_by(ApprovalRequest.run_id, ApprovalRequest.pause, ApprovalRequest.id)
+        )
+        found: dict[RunId, list[ApprovalRecord]] = {}
+        with self._sessions() as session:
+            for row in session.scalars(statement):
+                found.setdefault(RunId(row.run_id), []).append(_record(row))
+        return {run_id: tuple(records) for run_id, records in found.items()}
+
     def list(
         self, workspace_id: WorkspaceId, statuses: frozenset[ApprovalStatus], limit: int
     ) -> tuple[ApprovalView, ...]:
@@ -181,11 +217,13 @@ class SqlApprovalStore:
         if deciding.run_id is not None:
             mine.append(ApprovalRequest.run_id == deciding.run_id)
         with self._sessions.begin() as session:
-            found = session.execute(select(ApprovalRequest.run_id, ApprovalRequest.approver).where(*mine)).first()
+            found = session.execute(
+                select(ApprovalRequest.run_id, ApprovalRequest.approver, ApprovalRequest.kind).where(*mine)
+            ).first()
             if found is None:
                 raise ApprovalNotFoundError
-            run_id, approver = found
-            if approver is not deciding.approver:
+            run_id, approver, kind = found
+            if approver is not deciding.approver or (kind is not InputKind.APPROVAL) is not deciding.questions:
                 raise NotApproverError
             state = _locked_state(session, run_id)
             request = session.get(ApprovalRequest, request_id, with_for_update=True)
@@ -195,7 +233,8 @@ class SqlApprovalStore:
                 return Settled(_record(request), applied=False, resume=False)
             applied = now < request.expires_at
             if applied:
-                _settle(session, request, STATUS_OF[deciding.decision], deciding.decided_by, now, deciding.reason)
+                request.answer = None if deciding.answer is None else dict(deciding.answer)
+                _settle(session, request, deciding.status, deciding.decided_by, now, deciding.reason)
             else:
                 _time_out(session, request, now)
             return Settled(_record(request), applied=applied, resume=_must_queue(session, state, now))
@@ -278,7 +317,13 @@ def _must_queue(session: Session, state: RunState | None, now: datetime) -> bool
 
 
 def _time_out(session: Session, request: ApprovalRequest, now: datetime) -> None:
-    _settle(session, request, STATUS_OF[request.on_timeout], TIMED_OUT, now, None)
+    """An approval gets the admin's timeout outcome; a question nobody answered is cancelled."""
+    status = STATUS_OF[request.on_timeout] if _approves(request) else ApprovalStatus.CANCELLED
+    _settle(session, request, status, TIMED_OUT, now, None)
+
+
+def _approves(request: ApprovalRequest) -> bool:
+    return request.kind is InputKind.APPROVAL
 
 
 def _settle(  # noqa: PLR0913 - the columns a decision sets
@@ -290,12 +335,15 @@ def _settle(  # noqa: PLR0913 - the columns a decision sets
     reason: str | None,
 ) -> None:
     request.status, request.decided_by, request.decided_at, request.reason = status, decided_by, now, reason
-    kind, _, actor_id = decided_by.partition(":")
+    actor, _, actor_id = decided_by.partition(":")
+    approves = _approves(request)
     if decided_by == TIMED_OUT:
-        event = _event(request, AuditAction.APPROVAL_EXPIRED, AuditActor.SYSTEM, None, outcome=status.value)
+        expired = AuditAction.APPROVAL_EXPIRED if approves else AuditAction.INPUT_EXPIRED
+        event = _event(request, expired, AuditActor.SYSTEM, None, outcome=status.value)
     else:
         extra = {"reason": reason} if reason else {}
-        event = _event(request, ACTION_OF[status], AuditActor(kind), actor_id, **extra)
+        action = (APPROVAL_ACTION_OF if approves else QUESTION_ACTION_OF)[status]
+        event = _event(request, action, AuditActor(actor), actor_id, **extra)
     session.add(event)
 
 
@@ -318,14 +366,30 @@ def _event(
                 "call_id": request.call_id,
                 "approver": request.approver.value,
                 "end_user_id": str(request.end_user_id),
+                **_question_details(request),
                 **details,
             },
         )
     )
 
 
+def _question_details(request: ApprovalRequest) -> dict[str, Any]:
+    """A question's kind, who asked, and its field names; never what was answered."""
+    if _approves(request):
+        return {}
+    details: dict[str, Any] = {"kind": request.kind.value, "asker": request.asker.value}
+    schema = request.request.get("schema")
+    if isinstance(schema, dict):
+        details["fields"] = sorted(schema.get("properties", {}))
+    return details
+
+
 def _for_admins(workspace_id: WorkspaceId) -> tuple[Any, ...]:
-    return (ApprovalRequest.workspace_id == workspace_id, ApprovalRequest.approver == ToolApprover.ADMIN)
+    return (
+        ApprovalRequest.workspace_id == workspace_id,
+        ApprovalRequest.approver == ToolApprover.ADMIN,
+        ApprovalRequest.kind == InputKind.APPROVAL,
+    )
 
 
 def _recent_turns(session: Session, run_ids: set[UUID]) -> dict[UUID, tuple[Turn, ...]]:
@@ -363,6 +427,10 @@ def _new_row(run: RunRecord, new: NewApproval, pause: int) -> ApprovalRequest:
         expires_at=new.expires_at,
         label=new.label,
         argument_descriptions=dict(new.descriptions),
+        kind=new.kind,
+        asker=new.asker,
+        message=new.message,
+        request=dict(new.request),
     )
     row.id = new.id
     return row
@@ -389,4 +457,9 @@ def _record(row: ApprovalRequest) -> ApprovalRecord:
         reason=row.reason,
         label=row.label,
         descriptions=row.argument_descriptions,
+        kind=row.kind,
+        asker=row.asker,
+        message=row.message,
+        request=row.request,
+        answer=row.answer,
     )

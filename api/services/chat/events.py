@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from enums.approvals import InputKind
 from enums.chat import ChatErrorCode, ToolCallStatus
 from enums.tool_policy import ToolApprover
 
@@ -105,8 +106,15 @@ class ToolCallFinished(_Event):
     error_code: str | None = None
 
 
+class InputOptionView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    label: str
+
+
 class InputRequest(BaseModel):
-    """One tool call that waits for a person."""
+    """One tool call that waits for a person: an approval, or a question (specs P3-07 and P4-01)."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -115,10 +123,19 @@ class InputRequest(BaseModel):
     approver: ToolApprover
     expires_at: datetime
     arguments: dict[str, Any] | None = None
-    """Only when the end user decides: they must see what they confirm. Null when an admin does."""
+    """Only when the end user decides an approval: they must see what they confirm. Null otherwise."""
     label: str | None = None
     descriptions: dict[str, str] = Field(default_factory=dict)
     """What the arguments mean, by dotted path; sent together with `arguments`."""
+    kind: InputKind = InputKind.APPROVAL
+    message: str | None = None
+    """What a question says; null for an approval."""
+    options: list[InputOptionView] = Field(default_factory=list)
+    """A `choose` question's options."""
+    multiple: bool = False
+    """Whether a `choose` question allows several options."""
+    form: dict[str, Any] | None = None
+    """A `form` question's JSON Schema. A field with `format: "secret"` is entered in a separate dialog."""
 
 
 class InputRequired(_Event):

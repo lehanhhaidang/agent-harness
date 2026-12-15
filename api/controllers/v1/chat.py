@@ -21,9 +21,12 @@ from controllers.widget.chat import (
     ConfirmationResponse,
     ConversationMessagesResponse,
     ConversationSummaryResponse,
+    InputAnswerRequest,
     RunStateResponse,
     StoredMessageResponse,
+    answer_input,
     confirm,
+    question_summaries,
     run_state,
     tool_call_summaries,
 )
@@ -207,6 +210,14 @@ def v1_confirm_tool_call(
     return confirm(services, api.caller, run_id, request_id, body)
 
 
+@router.post("/runs/{run_id}/inputs/{request_id}", response_model=ConfirmationResponse)
+def v1_answer_input_request(
+    run_id: UUID, request_id: UUID, body: InputAnswerRequest, api: ApiCallerDep, services: ServicesDep
+) -> ConfirmationResponse:
+    """Answer what the run asks, for the end user the run belongs to."""
+    return answer_input(services, api.caller, run_id, request_id, body)
+
+
 @router.get("/runs/{run_id}/events", response_class=EventStreamResponse, responses=SSE_RESPONSE)
 async def v1_resume_events(
     run_id: UUID,
@@ -256,6 +267,7 @@ def v1_get_conversation_messages(
                 error_code=msg.error_code,
                 sources=[shown_source(source) for source in msg.sources],
                 tool_calls=tool_call_summaries(msg.tool_calls),
+                questions=question_summaries(msg.questions),
                 created_at=msg.created_at,
             )
             for msg in history.messages

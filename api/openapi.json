@@ -173,6 +173,69 @@
         "title": "AnonymousSessionRequest",
         "type": "object"
       },
+      "AnsweredQuestionResponse": {
+        "description": "A question the run asked and the answer it got; secret values read `provided`.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/InputAction"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InputKind"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "multiple": {
+            "default": false,
+            "title": "Multiple",
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/InputOptionView"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "timed_out": {
+            "default": false,
+            "title": "Timed Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "action"
+        ],
+        "title": "AnsweredQuestionResponse",
+        "type": "object"
+      },
       "ApiAuthType": {
         "description": "How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6).",
         "enum": [
@@ -860,11 +923,13 @@
         "type": "object"
       },
       "ApprovalStatus": {
-        "description": "`PENDING` → one of the others. Decided states never change.",
+        "description": "`PENDING` → one of the others. Decided states never change.\n\n`APPROVED` and `REJECTED` end an approval; `ANSWERED` and `DECLINED` end a question; `CANCELLED` ends either.",
         "enum": [
           "pending",
           "approved",
           "rejected",
+          "answered",
+          "declined",
           "cancelled"
         ],
         "title": "ApprovalStatus",
@@ -1179,6 +1244,11 @@
           "approval.rejected",
           "approval.expired",
           "approval.cancelled",
+          "input.requested",
+          "input.answered",
+          "input.declined",
+          "input.cancelled",
+          "input.expired",
           "config.tool_attached",
           "config.tool_detached",
           "config.tool_policy_changed",
@@ -3819,8 +3889,74 @@
         "title": "ImportPreviewResponse",
         "type": "object"
       },
+      "InputAction": {
+        "description": "How a person answers, as in MCP elicitation: with values, with a no, or by dismissing the question.",
+        "enum": [
+          "accept",
+          "decline",
+          "cancel"
+        ],
+        "title": "InputAction",
+        "type": "string"
+      },
+      "InputAnswerRequest": {
+        "description": "An answer to a question, or to an approval meant for the end user (spec P4-01).",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/InputAction",
+            "description": "`accept` with `content`, `decline`, or `cancel` (questions only)."
+          },
+          "content": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `accept`: nothing for `confirm`, `{\"choice\": [ids]}` for `choose`, the values for `form`. Secret fields are sent here too, from their own dialog, and are never shown again.",
+            "title": "Content"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "InputAnswerRequest",
+        "type": "object"
+      },
+      "InputKind": {
+        "description": "What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.",
+        "enum": [
+          "approval",
+          "confirm",
+          "choose",
+          "form"
+        ],
+        "title": "InputKind",
+        "type": "string"
+      },
+      "InputOptionView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "InputOptionView",
+        "type": "object"
+      },
       "InputRequest": {
-        "description": "One tool call that waits for a person.",
+        "description": "One tool call that waits for a person: an approval, or a question (specs P3-07 and P4-01).",
         "properties": {
           "approver": {
             "$ref": "#/components/schemas/ToolApprover"
@@ -3849,6 +3985,22 @@
             "title": "Expires At",
             "type": "string"
           },
+          "form": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InputKind",
+            "default": "approval"
+          },
           "label": {
             "anyOf": [
               {
@@ -3859,6 +4011,29 @@
               }
             ],
             "title": "Label"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "multiple": {
+            "default": false,
+            "title": "Multiple",
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/InputOptionView"
+            },
+            "title": "Options",
+            "type": "array"
           },
           "request_id": {
             "format": "uuid",
@@ -6610,6 +6785,13 @@
           "query": {
             "title": "Query",
             "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/AnsweredQuestionResponse"
+            },
+            "title": "Questions",
+            "type": "array"
           },
           "run_id": {
             "format": "uuid",
@@ -14360,6 +14542,109 @@
         ]
       }
     },
+    "/v1/runs/{run_id}/inputs/{request_id}": {
+      "post": {
+        "description": "Answer what the run asks, for the end user the run belongs to.",
+        "operationId": "v1_answer_input_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Harness-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Harness-User-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InputAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Answer Input Request",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/v1/runs/{run_id}/stop": {
       "post": {
         "description": "Ask the worker to stop; the run then ends as `stopped`.",
@@ -14886,6 +15171,75 @@
           }
         ],
         "summary": "Resume Events",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/runs/{run_id}/inputs/{request_id}": {
+      "post": {
+        "description": "Answer what the caller's own run asks. Afterwards, follow the run's events again.",
+        "operationId": "answer_input_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InputAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Answer Input Request",
         "tags": [
           "chat"
         ]

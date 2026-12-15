@@ -18,11 +18,12 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.outbound_http import OutboundRefusedError, blocked_by_policy
-from services.chat.contracts import ToolOutcome
+from services.chat.contracts import InputAsk, ToolOutcome
 from services.providers.contracts import ConnectionCheck, CredentialValues
 from services.tools.contracts import ToolContext, ToolInvocation, ToolPluginManifest
 
 type Handler = Callable[[ToolInvocation], ToolOutcome]
+type Asker = Callable[[ToolInvocation], InputAsk | ToolOutcome | None]
 
 DEFAULT_DOWNLOAD_MAX_BYTES = 2 * 1024 * 1024
 TRUNCATED_NOTE = "\n[The response was longer than the download limit and was cut here.]"
@@ -51,12 +52,15 @@ def parse_arguments[T: BaseModel](model: type[T], arguments: Mapping[str, Any]) 
 class NativeToolPlugin:
     """A plugin whose tools are Python handlers. Subclasses set `manifest` and `handlers`."""
 
-    def __init__(self, manifest: ToolPluginManifest, handlers: Mapping[str, Handler]) -> None:
+    def __init__(
+        self, manifest: ToolPluginManifest, handlers: Mapping[str, Handler], askers: Mapping[str, Asker] | None = None
+    ) -> None:
         declared = {spec.name for spec in manifest.tools}
-        if declared != set(handlers):
+        if declared != set(handlers) or not set(askers or {}) <= declared:
             raise ValueError(f"plugin {manifest.name}: handlers do not match the declared tools")
         self._manifest = manifest
         self._handlers = dict(handlers)
+        self._askers = dict(askers or {})
 
     @property
     def manifest(self) -> ToolPluginManifest:
@@ -67,6 +71,11 @@ class NativeToolPlugin:
         if handler is None:
             return ToolOutcome.error(ToolErrorCode.INVALID_ARGUMENTS, f"Unknown tool {invocation.tool}.")
         return handler(invocation)
+
+    def asks(self, invocation: ToolInvocation) -> InputAsk | ToolOutcome | None:
+        """What the call must ask before it runs (spec P4-01); None for a tool that asks nothing."""
+        asker = self._askers.get(invocation.tool)
+        return None if asker is None else asker(invocation)
 
     def check_connection(self, credentials: CredentialValues) -> ConnectionCheck:  # noqa: ARG002 - no credentials to check
         return ConnectionCheck(ok=True)
