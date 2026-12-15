@@ -97,8 +97,6 @@ def _deployment_checks(base: str, deployment: DeploymentState, role_ok: dict[str
     subject = CheckSubject("deployment", deployment.id, deployment.name)
     fix = f"{base}/deployments/{deployment.id}"
     checks: list[ReadinessCheck] = []
-    if deployment.kind is DeploymentKind.CONSOLE and deployment.replaced:
-        checks.append(ReadinessCheck("console_replaced", "warning", subject, fix))
     if not deployment.enabled:
         return checks
     unready = any(not role_ok.get(role_id, False) for role_id in deployment.role_ids)

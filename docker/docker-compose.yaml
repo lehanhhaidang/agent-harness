@@ -6,6 +6,8 @@ name: agent-harness
 x-backend: &backend
   build:
     context: ../api
+    additional_contexts:
+      guide: ../guide
   image: agent-harness-api:local
   env_file: .env
   # The generated master key (when HARNESS_SECRET_KEY is empty) lives here;
@@ -116,6 +118,8 @@ services:
     image: agent-harness-api:local
     build:
       context: ../api
+      additional_contexts:
+        guide: ../guide
     restart: unless-stopped
     environment:
       MODE: sandbox

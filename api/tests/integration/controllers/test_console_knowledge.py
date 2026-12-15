@@ -92,9 +92,15 @@ def test_upload_list_disable_and_delete_documents(client: TestClient, files_root
     assert list(files_root.rglob("*.pdf")) == []
 
 
+def stored(files_root: Path) -> set[Path]:
+    """Stored files; the Setup Agent's guide pages are there from the first setup on (spec P4-03)."""
+    return {p for p in files_root.rglob("*") if p.is_file()} if files_root.exists() else set()
+
+
 def test_uploads_are_checked(client: TestClient, files_root: Path) -> None:
     csrf = signed_in(client)
     kb = create_kb(client, csrf)
+    before = stored(files_root)
 
     renamed = upload(client, csrf, kb["id"], "evil.pdf", b"MZ\x90\x00")
     assert (renamed.status_code, renamed.json()["code"]) == (415, "file_content_mismatch")
@@ -106,7 +112,7 @@ def test_uploads_are_checked(client: TestClient, files_root: Path) -> None:
     assert (too_big.status_code, too_big.json()["code"]) == (413, "file_too_large")
     missing = upload(client, csrf, "00000000-0000-7000-8000-000000000000")
     assert missing.json()["code"] == "knowledge_base_not_found"
-    assert not files_root.exists() or not any(files_root.rglob("*.*"))
+    assert stored(files_root) == before
 
 
 def test_read_access_by_role(client: TestClient) -> None:
@@ -239,9 +245,10 @@ def test_the_wizard_uploads_previews_and_adds_files(client: TestClient) -> None:
 
 def test_a_discarded_file_is_gone_and_an_unreadable_file_is_explained(client: TestClient, files_root: Path) -> None:
     csrf = signed_in(client)
+    before = stored(files_root)
     text = client.post("/console/api/knowledge-files", files={"file": ("a.txt", b"Hello")}, headers=csrf).json()
     assert client.delete(f"/console/api/knowledge-files/{text['id']}", headers=csrf).status_code == 204
-    assert not any(p.is_file() for p in files_root.rglob("*"))
+    assert stored(files_root) == before
 
     scan = (Path(__file__).resolve().parents[2] / "fixtures" / "documents" / "scan_no_text.pdf").read_bytes()
     pdf = client.post("/console/api/knowledge-files", files={"file": ("scan.pdf", scan)}, headers=csrf).json()

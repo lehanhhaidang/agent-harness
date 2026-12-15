@@ -1,4 +1,6 @@
 # One image for every backend process. MODE selects the process: api, worker, sandbox, or migrate.
+# Build with the user guide as a second context, which the Setup Agent ships as its knowledge base:
+#   docker build --build-context guide=../guide .
 
 FROM python:3.13-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -17,6 +19,7 @@ FROM base AS runtime
 RUN groupadd --system harness && useradd --system --gid harness --home /app harness
 COPY --from=deps /app/.venv /app/.venv
 COPY . .
+COPY --from=guide . guide/
 # /app/storage holds the generated master key; mount a volume there.
 # /app/sandbox-key holds the key the sandbox process shares with api and worker.
 RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage /app/sandbox-key && chown -R harness:harness /app

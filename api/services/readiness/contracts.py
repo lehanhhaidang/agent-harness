@@ -41,8 +41,6 @@ class DeploymentState:
     """Anonymous access on, with a role and (for widgets) at least one allowed origin."""
     host_sign_in: bool
     """A signing key or JWKS URL is configured."""
-    replaced: bool = False
-    """Console only: another app's console deployment is the active one."""
 
 
 @dataclass(frozen=True, slots=True)
