@@ -11,6 +11,7 @@ from enums.approvals import ApprovalDecision, InputAction, InputAsker, InputKind
 from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from enums.tool_policy import ToolApprover
+from enums.tools import AdminToolGroup
 from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
 from services.chat.events import InputRequest, RunEvent, Usage
 from services.files.contracts import FileId
@@ -245,6 +246,8 @@ class RunTool:
     it. Called with the answer once there is one. Cheap and without I/O; None for a tool that never asks."""
     ask_timeout_seconds: int | None = None
     """How long a question of this tool waits; None uses the suggested end-user timeout."""
+    admin: AdminToolGroup | None = None
+    """Set on admin tools (spec P4-02): how much confirmation a call needs."""
 
 
 @dataclass(frozen=True, slots=True)

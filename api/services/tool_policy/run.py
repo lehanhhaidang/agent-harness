@@ -6,9 +6,10 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from domain.tools.policy import CallPolicy, combined
-from enums.tool_policy import ToolMode
-from enums.tools import ToolErrorCode, ToolSource
+from enums.tool_policy import ToolApprover, ToolMode
+from enums.tools import AdminToolGroup, ToolErrorCode, ToolSource
 from libs.rate_limits import UNLIMITED, RateLimiter, RateRule, effective_limit
+from services.admin_tools.contracts import ADMIN_DEPLOYMENTS, ASK_BEFORE_CHANGING, AdminChannels
 from services.chat.contracts import ApprovalTerms, RunRecord, RunTool, RunToolset, ToolCall, ToolNotice, ToolOutcome
 from services.mcp.run import McpToolService
 from services.retrieval.contracts import Requester
@@ -20,6 +21,7 @@ from services.tools.contracts import ToolContext, ToolsError
 WINDOW_SECONDS = 60
 MCP_UNAVAILABLE = "mcp_unavailable"
 INVALID_SETTINGS = "invalid_settings"
+ADMIN_CONSOLE_ONLY = "admin_tool_console_only"
 
 type Granted = tuple[AttachedTool, CallPolicy]
 
@@ -33,12 +35,16 @@ class RunToolsetService:
       caller's roles; the roles are those stored with the run.
     - A tool that cannot run is left out and noted; it never fails the run.
     - Every call goes through the ledger, which makes it at most once and audits it.
+    - Admin tools are offered only to runs that came through an admin channel (`console` or `playground`), and
+      their calls are confirmed by the person chatting as their group requires (spec P4-02, items 2-4 and 7).
     """
 
     policy: ToolPolicyService
     mcp: McpToolService
     limiter: RateLimiter
     ledger: ToolLedger
+    channels: AdminChannels | None = None
+    """None: no run is an admin channel, so no admin tool is ever offered."""
 
     @contextmanager
     def open(self, run: RunRecord, requester: Requester) -> Generator[RunToolset]:
@@ -85,6 +91,7 @@ class RunToolsetService:
     ) -> list[RunTool]:
         """Every usable tool that needs no session; one whose settings no longer fit is noted instead."""
         context = ToolContext(run.owner.workspace_id, run.owner.app_id, requester, run.run_id)
+        admin_channel = self._admin_channel(run)
         tools: list[RunTool] = []
         for attached, policy in usable:
             if attached.source is ToolSource.MCP:
@@ -94,15 +101,40 @@ class RunToolsetService:
             except ToolsError:
                 notices.append(ToolNotice(INVALID_SETTINGS, attached.tool))
                 continue
+            if tool.admin is not None and not admin_channel:
+                notices.append(ToolNotice(ADMIN_CONSOLE_ONLY, attached.tool))
+                continue
             tools.append(self._governed(tool, attached, policy, run))
         return tools
+
+    def _admin_channel(self, run: RunRecord) -> bool:
+        if self.channels is None:
+            return False
+        kind = self.channels.deployment_kind(run.owner.workspace_id, run.owner.deployment_id)
+        return kind in ADMIN_DEPLOYMENTS
+
+    def _confirmation(
+        self, tool: RunTool, attached: AttachedTool, policy: CallPolicy
+    ) -> tuple[Callable[[Mapping[str, Any]], bool] | None, ApprovalTerms | None]:
+        """When an admin tool asks the person chatting first: its group decides, never another approver."""
+        limits = self.policy.limits
+        seconds = attached.approval_timeout_seconds or limits.end_user_approval_timeout_seconds
+        terms = ApprovalTerms(ToolApprover.END_USER, min(seconds, limits.max_approval_timeout_seconds))
+        always = policy.mode is ToolMode.APPROVAL or tool.admin is AdminToolGroup.SENSITIVE
+        if tool.admin is AdminToolGroup.CHANGE:
+            always = always or self.policy.settings_of(attached).get(ASK_BEFORE_CHANGING, "true") != "false"
+        if tool.admin is AdminToolGroup.FORM or not always:
+            return None, None
+        return (lambda _: True), terms
 
     def _governed(self, tool: RunTool, attached: AttachedTool, policy: CallPolicy, run: RunRecord) -> RunTool:
         """`tool` with the attachment's timeouts (a question waits as an end-user approval), rate limit, and
         approval rule."""
         needs_approval: Callable[[Mapping[str, Any]], bool] | None = None
         terms: ApprovalTerms | None = None
-        if policy.mode is ToolMode.APPROVAL:
+        if tool.admin is not None:
+            needs_approval, terms = self._confirmation(tool, attached, policy)
+        elif policy.mode is ToolMode.APPROVAL:
             needs_approval, terms = policy.needs_approval, approval_terms(attached, self.policy.limits)
         limit = effective_limit(attached.calls_per_minute, UNLIMITED, self.policy.limits.calls_per_minute)
         admit = self._admission(limit, attached, run)

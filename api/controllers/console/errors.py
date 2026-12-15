@@ -27,6 +27,7 @@ from services.apps.contracts import (
     RoleNotFoundError,
 )
 from services.deployments.contracts import (
+    AdminToolsAttachedError,
     ConsoleRoleNotMappedError,
     DeploymentLimitReachedError,
     DeploymentNotFoundError,
@@ -98,6 +99,7 @@ from services.providers.contracts import (
 )
 from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
 from services.tool_policy.contracts import (
+    AdminToolConsoleOnlyError,
     AppToolLimitError,
     EndUserApprovalNeedsIdentityError,
     InvalidConditionError,
@@ -106,7 +108,7 @@ from services.tool_policy.contracts import (
     ToolNotAttachedError,
     ToolNotAvailableError,
 )
-from services.tools.app_tools import AppToolInvalidError, AppToolNotFoundError
+from services.tools.app_tools import AppHasAdminToolsError, AppToolInvalidError, AppToolNotFoundError
 from services.tools.contracts import (
     InvalidToolSettingsError,
     ToolCredentialsNotConfiguredError,
@@ -181,6 +183,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ToolAlreadyAttachedError: (status.HTTP_409_CONFLICT, "tool_already_attached"),
     ToolNotAttachedError: (status.HTTP_404_NOT_FOUND, "tool_not_attached"),
     AppToolLimitError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "app_tool_limit"),
+    AdminToolConsoleOnlyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "admin_tool_console_only"),
     InvalidConditionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_condition"),
     InvalidToolPolicyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_tool_policy"),
     EndUserApprovalNeedsIdentityError: (
@@ -221,6 +224,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidRoleMappingError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_role_mapping"),
     UnknownDeploymentRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
     InvalidDeploymentKindError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_deployment_kind"),
+    AdminToolsAttachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "admin_tools_attached"),
+    AppHasAdminToolsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "admin_tools_attached"),
     ConsoleRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "console_role_not_mapped"),
     StandaloneRoleNotMappedError: (status.HTTP_403_FORBIDDEN, "standalone_role_not_mapped"),
     InvalidRateLimitsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_rate_limits"),

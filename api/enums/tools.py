@@ -63,7 +63,26 @@ class ToolErrorCode(StrEnum):
     """The call needs approval inside an app called as a tool, which cannot pause."""
     TOO_MANY_APPROVALS = "too_many_approvals"
     INVALID_INPUT_REQUEST = "invalid_input_request"
+    ADMIN_TOOL_NOT_ALLOWED = "admin_tool_not_allowed"
+    """An admin tool was called by someone who is not, or no longer, an owner or admin chatting in the console."""
+    ADMIN_TOOL_OWN_APP = "admin_tool_own_app"
+    """An admin tool was asked to change the app its own run belongs to (spec P4-02, item 9)."""
+    ADMIN_TOOL_FAILED = "admin_tool_failed"
+    """The use case refused the change; the text says why, as the Admin UI would."""
     """`ask_user` was called with a question that cannot be asked (spec P4-01, item 9)."""
     APP_TOOL_LOOP = "app_tool_loop"
     APP_TOOL_DEPTH_EXCEEDED = "app_tool_depth_exceeded"
     APP_TOOL_FAILED = "app_tool_failed"
+
+
+class AdminToolGroup(StrEnum):
+    """How much confirmation an admin tool needs (spec P4-02). Set by native manifests only, never by MCP servers."""
+
+    READ = "read"
+    """Changes nothing: runs at once."""
+    CHANGE = "change"
+    """Creates or changes something reversible: asks the person chatting unless the admin turned that off."""
+    SENSITIVE = "sensitive"
+    """Touches live users, access, or public exposure: always asks."""
+    FORM = "form"
+    """Asks its own form, with a secret field, which is the confirmation (`save_provider_key`)."""

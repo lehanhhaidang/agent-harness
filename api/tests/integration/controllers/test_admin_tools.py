@@ -1,0 +1,222 @@
+"""Admin tools end to end (spec P4-02): real PostgreSQL and Redis, a scripted model, chats through the console.
+
+Queued resumes are held back until a test runs them, as a worker would.
+"""
+
+import json
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from typing import Any
+
+from fastapi.testclient import TestClient
+from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
+from sqlalchemy import Engine, text
+
+from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
+from extensions.application_services import ApplicationServices
+from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
+from tests.integration.controllers.test_approvals import HeldResumes
+from tests.integration.controllers.test_v1_api import guest_role_id, sign_in
+from tests.integration.controllers.test_widget_chat import InlineQueue, ready_app, sse, widget_token
+
+SECRET = "sk-or-TOP-SECRET-4242"
+
+
+def result_of(told: str) -> Any:
+    """The JSON a tool returned, from inside its `<tool_result>` block."""
+    return json.loads(told.split(">\n", 1)[1].rsplit("\n</tool_result>", 1)[0])
+
+
+class World:
+    """The `Support` app turned into an admin assistant: widget off, the owner reaches it through the console."""
+
+    def __init__(self, client: TestClient) -> None:
+        self.client = client
+        self.app = ready_app(client)
+        self.csrf = sign_in(client)
+        self.role = guest_role_id(client, self.app)
+        deployments = client.get(f"/console/api/apps/{self.app['id']}/deployments").json()
+        self.widget = next(d for d in deployments if d["kind"] == "widget")
+        self.resumes = HeldResumes()
+        self.told: list[str] = []
+        self.call: tuple[str, dict[str, Any]] = ("workspace_overview", {})
+
+    @property
+    def services(self) -> ApplicationServices:
+        return self.client.app.state.services  # pyrefly: ignore[missing-attribute]
+
+    def set_widget(self, enabled: bool):
+        path = f"/console/api/deployments/{self.widget['id']}"
+        return self.client.patch(path, json={"enabled": enabled}, headers=self.csrf)
+
+    def attach(self, tool: str, **settings: str):
+        body: dict[str, Any] = {"tool": tool, "modes": {self.role: {"mode": "allow"}}}
+        if settings:
+            body["settings"] = settings
+        return self.client.post(f"/console/api/apps/{self.app['id']}/tools", json=body, headers=self.csrf)
+
+    def open_console(self, *tools: str, **settings: str) -> None:
+        assert self.set_widget(False).status_code == 200
+        for tool in tools:
+            response = self.attach(tool, **settings)
+            assert response.status_code == 201, response.text
+        body = {"enabled": True, "owner_role_id": self.role, "admin_role_id": None}
+        put = self.client.put(f"/console/api/apps/{self.app['id']}/deployments/console", json=body, headers=self.csrf)
+        assert put.status_code == 200, put.text
+        self._install()
+
+    def _install(self) -> None:
+        async def stream(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+            returns = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+            if not returns:
+                name, args = self.call
+                yield {0: DeltaToolCall(name, json_args=json.dumps(args), tool_call_id="c0")}
+                return
+            self.told.append(str(returns[-1].content))
+            yield "Done."
+
+        runner = PydanticAIChatRunner(
+            lambda *_: FunctionModel(stream_function=stream), GuardedOutboundHttp(OutboundPolicy())
+        )
+        approvals = replace(self.services.approvals, queue=self.resumes)
+        worker = replace(self.services.chat_runs, model=runner, pauses=approvals)
+        chat = replace(self.services.chat, queue=InlineQueue(worker), pauses=approvals)
+        self.client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
+            self.services, chat=chat, chat_runs=worker, approvals=approvals
+        )
+
+    def chat(self, tool: str, args: dict[str, Any], token: dict[str, str] | None = None) -> dict:
+        """The owner asks through the console; returns the `input_required` event, or the last event."""
+        self.call = (tool, args)
+        if token is None:
+            session = self.client.post("/console/api/deployments/console/session", headers=self.csrf).json()
+            token = {"Authorization": f"Bearer {session['token']}"}
+        self.token = token
+        frames = sse(self.client.post("/widget/api/chat", json={"query": "Set it up."}, headers=token).text)
+        events = [(event, data) for _, event, data in frames if event != "ping"]
+        waiting = [data for event, data in events if event == "input_required"]
+        return waiting[0] if waiting else events[-1][1]
+
+    def work(self) -> None:
+        while self.resumes.queued:
+            assert self.services.chat_runs.resume(self.resumes.queued.pop(0))
+
+    def approve(self, asked: dict) -> None:
+        [request] = asked["requests"]
+        path = f"/widget/api/runs/{asked['run_id']}/approvals/{request['request_id']}"
+        assert self.client.post(path, json={"decision": "approve"}, headers=self.token).status_code == 200
+        self.work()
+
+    def app_names(self) -> list[str]:
+        return [app["name"] for app in self.client.get("/console/api/apps").json()]
+
+
+def test_admin_tools_attach_only_to_an_app_kept_in_the_admin_ui(client: TestClient) -> None:
+    """Items 5 and 6."""
+    world = World(client)
+
+    refused = world.attach("create_app")
+    assert (refused.status_code, refused.json()["code"]) == (422, "admin_tool_console_only")
+    assert "website widget" in refused.json()["message"]
+
+    assert world.set_widget(False).status_code == 200
+    assert world.attach("create_app").status_code == 201
+    reopened = world.set_widget(True)
+    assert (reopened.status_code, reopened.json()["code"]) == (422, "admin_tools_attached")
+
+
+def test_a_change_waits_for_the_admin_and_is_made_as_them(client: TestClient) -> None:
+    """Items 1 and 2: the admin sees the exact arguments, confirms, and the Admin UI's use case runs."""
+    world = World(client)
+    world.open_console("create_app")
+    args = {"name": "Shop bot", "provider": "openai", "model": "gpt-4o-mini"}
+
+    asked = world.chat("create_app", args)
+
+    [request] = asked["requests"]
+    assert (request["approver"], request["arguments"]) == ("end_user", args)
+    assert "Shop bot" not in world.app_names()
+    world.approve(asked)
+    assert "Shop bot" in world.app_names()
+    assert result_of(world.told[0])["name"] == "Shop bot"
+
+
+def test_reads_run_at_once_and_a_change_too_once_asking_is_off(client: TestClient) -> None:
+    """Items 2 and the read group: nothing waits."""
+    world = World(client)
+    world.open_console("workspace_overview")
+    world.attach("create_app", ask_before_changing="false")
+
+    ended = world.chat("workspace_overview", {})
+    assert ended["type"] == "message_end"
+    overview = result_of(world.told[0])
+    assert {"name": "openai", "label": "OpenAI", "key_saved": True} in overview["providers"]
+    assert [a["this_assistant"] for a in overview["apps"] if a["name"] == "Support"] == [True]
+
+    assert world.chat("create_app", {"name": "Quick bot"})["type"] == "message_end"
+    assert "Quick bot" in world.app_names()
+
+
+def test_a_sensitive_change_always_asks(client: TestClient) -> None:
+    """Item 3: publishing reaches live users, so it asks even in `allow` mode."""
+    world = World(client)
+    world.open_console("publish_prompt")
+    other = client.post("/console/api/apps", json={"name": "Other"}, headers=world.csrf).json()
+    role = client.post(f"/console/api/apps/{other['id']}/roles", json={"name": "staff"}, headers=world.csrf).json()
+    client.put(f"/console/api/apps/roles/{role['id']}/prompt/draft", json={"content": "Be kind."}, headers=world.csrf)
+
+    asked = world.chat("publish_prompt", {"role_id": role["id"]})
+
+    assert asked["type"] == "input_required"
+    world.approve(asked)
+    assert result_of(world.told[0])["published_version"] == 1
+
+
+def test_the_assistant_cannot_change_its_own_app(client: TestClient) -> None:
+    """Item 9."""
+    world = World(client)
+    world.open_console("update_app", ask_before_changing="false")
+
+    world.chat("update_app", {"app_id": world.app["id"], "name": "Hijacked"})
+
+    assert "admin_tool_own_app" in world.told[0]
+    assert "Hijacked" not in world.app_names()
+
+
+def test_a_provider_key_goes_through_the_secret_form(client: TestClient, migrated_engine: Engine) -> None:
+    """The `save_provider_key` form: the key reaches the provider settings and nothing else."""
+    world = World(client)
+    world.open_console("save_provider_key")
+
+    asked = world.chat("save_provider_key", {"provider": "openrouter"})
+
+    [request] = asked["requests"]
+    fields = request["form"]["properties"]
+    assert (request["kind"], fields["provider"]["default"]) == ("form", "openrouter")
+    assert fields["api_key"] == {"type": "string", "format": "secret", "title": "API key"}
+    path = f"/widget/api/runs/{asked['run_id']}/inputs/{request['request_id']}"
+    body = {"action": "accept", "content": {"provider": "openrouter", "api_key": SECRET}}
+    assert client.post(path, json=body, headers=world.token).status_code == 200
+    world.work()
+
+    assert result_of(world.told[0]) == {"saved": True, "provider": "openrouter"}
+    providers = {p["name"]: p for p in client.get("/console/api/providers").json()}
+    assert providers["openrouter"]["configured"] is True
+    with migrated_engine.connect() as connection:
+        for table in ("input_requests", "messages", "audit_events", "run_states", "tool_executions"):
+            dump = connection.execute(text(f"SELECT coalesce(json_agg(t)::text, '') FROM {table} t")).scalar_one()
+            assert SECRET not in dump
+
+
+def test_a_run_from_another_channel_never_gets_admin_tools(client: TestClient, migrated_engine: Engine) -> None:
+    """Item 7: even when the widget was turned on behind the harness's back."""
+    world = World(client)
+    world.open_console("create_app")
+    with migrated_engine.begin() as connection:
+        connection.execute(text("UPDATE deployments SET enabled = true WHERE id = :id"), {"id": world.widget["id"]})
+
+    ended = world.chat("create_app", {"name": "Sneaky bot"}, token=widget_token(client, world.app))
+
+    assert ended["type"] == "message_end"
+    assert "Sneaky bot" not in world.app_names()

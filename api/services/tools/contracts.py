@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 from uuid import UUID
 
-from enums.tools import ToolSource
+from enums.tools import AdminToolGroup, ToolSource
 from libs.caller import AppId, WorkspaceId
 from services.chat.contracts import InputAsk, RunTool, ToolCall, ToolOutcome
 from services.providers.contracts import ConnectionCheck, CredentialValues, FormField
@@ -48,6 +48,8 @@ class ToolSpec:
     settings_schema: tuple[FormField, ...] = ()
     """Values the admin sets per app; the model never sees or changes them."""
     hints: ToolHints = field(default_factory=ToolHints)
+    admin: AdminToolGroup | None = None
+    """Set on admin tools only (spec P4-02): they run only in the console and the playground."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +95,8 @@ class ToolDefinition:
     plugin: str
     """What provides it: a native plugin's name, or the id of the import, MCP server, or app tool."""
     hints: ToolHints
+    admin: AdminToolGroup | None = None
+    """Set on native admin tools only (spec P4-02)."""
 
     @property
     def fingerprint(self) -> str:

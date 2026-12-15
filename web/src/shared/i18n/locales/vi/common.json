@@ -113,7 +113,9 @@
     "tool_not_attached": "Công cụ này chưa được gắn vào app.",
     "tool_not_available": "Công cụ này không tồn tại hoặc chưa được duyệt.",
     "tool_not_found": "Công cụ này không tồn tại.",
-    "tool_plugin_not_found": "Nhóm công cụ này chưa được cài."
+    "tool_plugin_not_found": "Nhóm công cụ này chưa được cài.",
+    "admin_tool_console_only": "Admin tool chỉ chạy trong Admin UI. Hãy tắt các kênh khác của app này trước (widget, trang chat, API máy chủ, dùng làm tool).",
+    "admin_tools_attached": "App này có admin tool nên chỉ dùng trong Admin UI. Hãy gỡ admin tool trước."
   },
   "nav": {
     "label": "Chính",

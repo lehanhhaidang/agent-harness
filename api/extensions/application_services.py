@@ -63,9 +63,11 @@ from providers.registry import (
     build_tool_catalog,
 )
 from providers.sandbox.monty import MontySandbox
+from providers.tool.admin import ADMIN_TOOL_NAMES, PROVIDER_KEY_HANDLER
 from providers.tool.openapi_caller import OpenApiOperationCaller
 from repositories.accounts.account_repository import SqlAccountStore
 from repositories.accounts.setup_repository import SqlSetupStore
+from repositories.admin_tools.admin_repository import SqlAdminTools
 from repositories.api_keys.api_key_repository import SqlApiKeyStore
 from repositories.approvals.approval_repository import SqlApprovalStore
 from repositories.apps.app_repository import SqlAppStore
@@ -94,6 +96,7 @@ from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppD
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
+from services.admin_tools.service import AdminToolService, LateAdminTools, ProviderKeyHandler
 from services.api_keys.service import ApiAdmissionService, ApiKeyService
 from services.approvals.service import ApprovalService
 from services.apps.service import AppService, PromptService
@@ -323,11 +326,13 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     audit = AuditService(log=audit_log, reader=audit_log)
     nested_chat = LateNestedChat()
     app_tool_store = SqlAppToolStore(session_factory)
+    admin_db, admin_tools = SqlAdminTools(session_factory, ADMIN_TOOL_NAMES), LateAdminTools()
     app_tools = AppToolService(
         store=app_tool_store,
         chat=nested_chat,
         new_code=lambda: secrets.token_urlsafe(9),
         limits=AppToolLimits(max_depth=settings.APP_TOOL_MAX_DEPTH, timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS),
+        admin_tools=admin_db,
     )
     custom_tools = CustomToolService(
         store=SqlToolImportStore(session_factory),
@@ -343,7 +348,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     tools = ToolService(
-        catalog=build_tool_catalog(ToolPorts(outbound, retrieval, code_sandbox, settings.TOOL_DOWNLOAD_MAX_BYTES)),
+        catalog=build_tool_catalog(
+            ToolPorts(outbound, retrieval, code_sandbox, settings.TOOL_DOWNLOAD_MAX_BYTES, admin=admin_tools)
+        ),
         store=tool_credentials,
         cipher=tool_cipher,
         custom=(custom_tools, app_tools, mcp_tools),
@@ -355,6 +362,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         cipher=AesGcmCredentialCipher(derive_key(master_key, "app-tool-settings")),
         audit=audit_log,
         new_id=new_id,
+        channels=admin_db,
         limits=PolicyLimits(
             max_tools_per_app=settings.APP_MAX_TOOLS,
             warn_above_tools=settings.APP_WARN_ABOVE_TOOLS,
@@ -368,11 +376,20 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     toolsets = RunToolsetService(
-        tool_policies, mcp_tools, RedisSlidingWindowLimiter(redis), ToolLedger(SqlExecutionStore(session_factory))
+        tool_policies,
+        mcp_tools,
+        RedisSlidingWindowLimiter(redis),
+        ToolLedger(SqlExecutionStore(session_factory)),
+        channels=admin_db,
     )
     run_queue = CeleryRunQueue(settings.REDIS_URL)
     approvals = ApprovalService(
-        store=SqlApprovalStore(session_factory), queue=run_queue, events=run_events, clock=utcnow, new_id=new_id
+        store=SqlApprovalStore(session_factory),
+        queue=run_queue,
+        events=run_events,
+        clock=utcnow,
+        new_id=new_id,
+        secrets={PROVIDER_KEY_HANDLER: ProviderKeyHandler(admin_db, providers)},
     )
     chat_runs = ChatRunService(
         runs=chat_store,
@@ -410,7 +427,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     api_key_store = SqlApiKeyStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
-    return ApplicationServices(
+    services = ApplicationServices(
         resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
         setup=SetupService(
@@ -461,6 +478,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
             rate_limit_ceilings=rate_limit_ceilings,
             max_per_app=settings.DEPLOYMENT_MAX_PER_APP,
+            admin_tools=admin_db,
         ),
         prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
@@ -534,6 +552,31 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             access_ttl=settings.ACCESS_TOKEN_TTL_SECONDS,
             refresh_ttl=settings.REFRESH_TOKEN_TTL_SECONDS,
         ),
+    )
+    return _with_admin_tools(services, admin_tools, admin_db, settings.PUBLIC_URL)
+
+
+def _with_admin_tools(
+    services: ApplicationServices, late: LateAdminTools, callers: SqlAdminTools, public_url: str | None
+) -> ApplicationServices:
+    """The admin tools' service is built last: it calls the Admin UI's own use cases (spec P4-02)."""
+    late.use(_admin_tool_service(services, callers, public_url))
+    return services
+
+
+def _admin_tool_service(
+    services: ApplicationServices, callers: SqlAdminTools, public_url: str | None
+) -> AdminToolService:
+    return AdminToolService(
+        callers=callers,
+        apps=services.apps,
+        prompts=services.prompts,
+        providers=services.providers,
+        knowledge=services.knowledge,
+        app_knowledge=services.app_knowledge,
+        deployments=services.deployments,
+        readiness=services.readiness,
+        public_url=public_url,
     )
 
 

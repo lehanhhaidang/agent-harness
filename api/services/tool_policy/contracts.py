@@ -4,7 +4,7 @@ Invariant (the harness's central one, for tools): a run is given only tools an a
 allowed for at least one of the caller's roles; a role nobody decided about gets nothing.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Literal, NewType, Protocol
@@ -180,6 +180,17 @@ class ToolPolicyStore(Protocol):
 
 class ToolNotAvailableError(ToolsError):
     message = "This tool does not exist or is not approved."
+
+
+class AdminToolConsoleOnlyError(ToolsError):
+    """An admin tool attaches only to an app reached from admin channels (spec P4-02, item 5)."""
+
+    def __init__(self, channels: Sequence[str]) -> None:
+        super().__init__(
+            "Admin tools work only in the Admin UI. Turn off this app's other channels first: "
+            + ", ".join(channels)
+            + "."
+        )
 
 
 class ToolAlreadyAttachedError(ToolsError):

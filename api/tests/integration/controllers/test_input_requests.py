@@ -3,7 +3,7 @@ tool that asks for a secret. Queued resumes are held back until a test runs them
 """
 
 import json
-from collections.abc import AsyncIterator, Generator
+from collections.abc import AsyncIterator, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
@@ -56,7 +56,9 @@ class KeyHandler:
 
     stored: list[str] = field(default_factory=list)
 
-    def store(self, caller: ChatCaller, run: RunRecord, value: str) -> str | None:
+    def store(self, caller: ChatCaller, run: RunRecord, value: str, values: Mapping[str, Any]) -> str | None:
+        del caller, run
+        assert values == {"provider": "openai"}
         if value == "bad":
             return "invalid_credential"
         self.stored.append(value)
