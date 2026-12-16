@@ -1,0 +1,277 @@
+"""What each node type needs in its settings, and which variables it may read (spec P4-05, items 3-10).
+Pure functions.
+
+Only the shape of settings is checked here. Whether an agent, a tool, a model, or a knowledge base exists is
+checked by the service against the workspace when a workflow is published.
+"""
+
+import re
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any
+
+from domain.inputs.forms import InputProblemError, check_options, check_schema
+from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
+from domain.workflows.variables import INDEX, LOOP_NAMES, REFERENCE, Reference, references, texts_in
+from enums.workflows import NodeType
+
+OUTPUTS: Mapping[NodeType, frozenset[str]] = {
+    NodeType.START: frozenset({"inputs", "time", "trigger", "body"}),
+    NodeType.AGENT: frozenset({"answer", "sources"}),
+    NodeType.LLM: frozenset({"text", "json"}),
+    NodeType.TOOL: frozenset({"text", "json"}),
+    NodeType.KNOWLEDGE: frozenset({"passages", "text"}),
+    NodeType.CONDITION: frozenset(),
+    NodeType.FOR_EACH: frozenset({"results"}),
+    NodeType.ASK: frozenset({"decision", "answer", "answered_by"}),
+    NodeType.TEMPLATE: frozenset({"text"}),
+    NodeType.END: frozenset(),
+}
+"""The fields a node outputs, which later nodes read as `{{node_key.field}}`."""
+
+STEP_TYPES = frozenset({NodeType.AGENT, NodeType.LLM, NodeType.TOOL})
+"""What a For-each runs for each item."""
+TOOL_MODES = frozenset({"allow", "approval"})
+OPERATORS = frozenset(
+    {"equals", "not_equals", "contains", "not_contains", "greater_than", "less_than", "is_empty", "is_not_empty"}
+)
+UNARY_OPERATORS = frozenset({"is_empty", "is_not_empty"})
+ASK_KINDS = frozenset({"approval", "confirm", "choose", "form"})
+NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+MAX_RETRIES = 3
+MAX_TOP_K = 20
+MAX_RULES = 20
+MAX_OUTPUTS = 20
+MAX_ARGUMENTS = 30
+MAX_TEXT = 20_000
+MAX_WAIT_HOURS = 720
+
+type Settings = Mapping[str, Any]
+type Check = Callable[[Settings], Iterable[str | tuple[str, str]]]
+"""A node type's settings check. It yields the setting that is wrong, or `(setting, code)`."""
+
+
+def node_problems(graph: Graph) -> list[Problem]:
+    """Every node's settings and variable problems."""
+    problems: list[Problem] = []
+    for node in graph.nodes:
+        for found in settings_problems(node.type, node.settings):
+            setting, code = found if isinstance(found, tuple) else (found, "setting_invalid")
+            problems.append(Problem(code, node.key, setting))
+        problems.extend(_variable_problems(graph, node))
+    return problems
+
+
+def settings_problems(kind: NodeType, settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from CHECKS[kind](settings)
+    if kind in CAN_FAIL:
+        yield from _check_failure(settings)
+    for text in texts_in(settings):
+        if len(text) > MAX_TEXT:
+            yield ("settings", "text_too_long")
+
+
+def _missing(settings: Settings, *names: str) -> Iterable[tuple[str, str]]:
+    for name in names:
+        value = settings.get(name)
+        if value is None or (isinstance(value, str | list | Mapping) and not value):
+            yield (name, "setting_required")
+
+
+def _is_int(value: Any, low: int, high: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+
+
+def _check_model(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    model = settings.get("model")
+    if not isinstance(model, Mapping) or not model.get("provider") or not model.get("model"):
+        yield ("model", "setting_required")
+
+
+def _check_failure(settings: Settings) -> Iterable[str]:
+    if not _is_int(settings.get("retry", 0), 0, MAX_RETRIES):
+        yield "retry"
+    if settings.get("on_error", "stop") not in {"stop", ON_ERROR_BRANCH}:
+        yield "on_error"
+
+
+def _check_start(settings: Settings) -> Iterable[str]:
+    inputs = settings.get("inputs")
+    if inputs is None:
+        return
+    try:
+        check_schema(inputs, secrets_allowed=False)
+    except InputProblemError:
+        yield "inputs"
+
+
+def _check_agent(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _missing(settings, "message")
+    mode = settings.get("mode")
+    if mode == "use":
+        yield from _missing(settings, "agent_id", "role_id")
+    elif mode == "define":
+        yield from _check_model(settings)
+        yield from _missing(settings, "instructions")
+        yield from _check_tools(settings.get("tools", []))
+        if not isinstance(settings.get("knowledge_base_ids", []), list):
+            yield "knowledge_base_ids"
+    else:
+        yield ("mode", "setting_required")
+
+
+def _check_tools(tools: Any) -> Iterable[str]:
+    if not isinstance(tools, list):
+        yield "tools"
+        return
+    names = [tool.get("name") for tool in tools if isinstance(tool, Mapping)]
+    valid = all(isinstance(t, Mapping) and t.get("mode", "allow") in TOOL_MODES for t in tools)
+    if len(names) != len(tools) or len(set(names)) != len(names) or not all(names) or not valid:
+        yield "tools"
+
+
+def _check_llm(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _check_model(settings)
+    yield from _missing(settings, "message")
+    if not isinstance(settings.get("json", False), bool):
+        yield "json"
+
+
+def _check_tool(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _missing(settings, "tool")
+    arguments = settings.get("arguments", {})
+    if not isinstance(arguments, Mapping) or len(arguments) > MAX_ARGUMENTS:
+        yield "arguments"
+    if settings.get("mode", "allow") not in TOOL_MODES:
+        yield "mode"
+
+
+def _check_knowledge(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _missing(settings, "knowledge_base_ids", "query")
+    if not _is_int(settings.get("top_k", 5), 1, MAX_TOP_K):
+        yield "top_k"
+
+
+def _check_condition(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    if settings.get("match", "all") not in {"all", "any"}:
+        yield "match"
+    rules = settings.get("rules")
+    if not isinstance(rules, list) or not rules:
+        yield ("rules", "setting_required")
+        return
+    if len(rules) > MAX_RULES or not all(_rule_ok(rule) for rule in rules):
+        yield "rules"
+
+
+def _rule_ok(rule: Any) -> bool:
+    if not isinstance(rule, Mapping) or rule.get("operator") not in OPERATORS:
+        return False
+    if not isinstance(rule.get("left"), str) or not rule["left"]:
+        return False
+    return rule["operator"] in UNARY_OPERATORS or isinstance(rule.get("right"), str)
+
+
+def _check_for_each(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    listed = settings.get("list")
+    if not isinstance(listed, str) or not REFERENCE.fullmatch(listed.strip()):
+        yield ("list", "variable_required")
+    if settings.get("on_failure", "stop") not in {"stop", "skip"}:
+        yield "on_failure"
+    step = settings.get("step")
+    kind = step.get("type") if isinstance(step, Mapping) else None
+    if kind not in STEP_TYPES or not isinstance(step, Mapping):
+        yield ("step", "setting_required")
+        return
+    inner = step.get("settings", {})
+    if not isinstance(inner, Mapping):
+        yield "step"
+        return
+    for found in settings_problems(NodeType(kind), inner):
+        setting = found[0] if isinstance(found, tuple) else found
+        yield (f"step.{setting}", found[1] if isinstance(found, tuple) else "setting_invalid")
+
+
+def _check_ask(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    kind = settings.get("kind")
+    if kind not in ASK_KINDS:
+        yield ("kind", "setting_required")
+    yield from _missing(settings, "message")
+    if not _is_int(settings.get("wait_hours", 24), 1, MAX_WAIT_HOURS):
+        yield "wait_hours"
+    try:
+        if kind == "choose":
+            options = settings.get("options") or []
+            check_options([(str(o.get("id", "")), str(o.get("label", ""))) for o in options if isinstance(o, Mapping)])
+            if len(options) != len([o for o in options if isinstance(o, Mapping)]):
+                yield "options"
+        if kind == "form":
+            check_schema(settings.get("fields") or {}, secrets_allowed=False)
+    except InputProblemError:
+        yield "options" if kind == "choose" else "fields"
+
+
+def _check_template(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _missing(settings, "text")
+
+
+def _check_end(settings: Settings) -> Iterable[str]:
+    outputs = settings.get("outputs", [])
+    if not isinstance(outputs, list) or len(outputs) > MAX_OUTPUTS:
+        yield "outputs"
+        return
+    names = [o.get("name") for o in outputs if isinstance(o, Mapping) and isinstance(o.get("value"), str)]
+    if (
+        len(names) != len(outputs)
+        or len(set(names)) != len(names)
+        or not all(isinstance(name, str) and NAME.match(name) for name in names)
+    ):
+        yield "outputs"
+
+
+CHECKS: Mapping[NodeType, Check] = {
+    NodeType.START: _check_start,
+    NodeType.AGENT: _check_agent,
+    NodeType.LLM: _check_llm,
+    NodeType.TOOL: _check_tool,
+    NodeType.KNOWLEDGE: _check_knowledge,
+    NodeType.CONDITION: _check_condition,
+    NodeType.FOR_EACH: _check_for_each,
+    NodeType.ASK: _check_ask,
+    NodeType.TEMPLATE: _check_template,
+    NodeType.END: _check_end,
+}
+
+
+def outputs_of(node: Node) -> frozenset[str]:
+    fields = OUTPUTS[node.type]
+    if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
+        fields |= {ERROR}
+    return fields
+
+
+def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
+    before = upstream(graph, node.key)
+    step = node.settings.get("step") if node.type is NodeType.FOR_EACH else None
+    for setting, value in node.settings.items():
+        in_step = setting == "step" and isinstance(step, Mapping)
+        for text in texts_in(value):
+            for ref in references(text):
+                code = _reference_problem(graph, before, ref, loop=in_step)
+                if code is not None:
+                    yield Problem(code, node.key, setting)
+
+
+def _reference_problem(graph: Graph, before: set[str], ref: Reference, *, loop: bool) -> str | None:
+    if ref.node in LOOP_NAMES:
+        return None if loop and not (ref.node == INDEX and ref.path) else "unknown_variable"
+    source = graph.by_key.get(ref.node)
+    if source is None:
+        return "unknown_variable"
+    if ref.node not in before:
+        return "variable_not_upstream"
+    if not ref.path or ref.path[0] not in outputs_of(source):
+        return "unknown_field"
+    if source.type is NodeType.START and ref.path[0] == "inputs" and len(ref.path) > 1:
+        properties = (source.settings.get("inputs") or {}).get("properties", {})
+        if ref.path[1] not in properties:
+            return "unknown_field"
+    return None

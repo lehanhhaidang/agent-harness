@@ -49,6 +49,7 @@ from adapters.setup_agent.bundle import bundle_source
 from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
+from adapters.workflows.limits import CeilingWorkflowLimits
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
@@ -97,6 +98,7 @@ from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
+from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
@@ -139,6 +141,7 @@ from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
 from services.widget.admission import WidgetAdmissionService
+from services.workflows.service import WorkflowService
 
 RESUME_LOCK_MARGIN_SECONDS = 60
 INDEXING_LOCK_SECONDS = 30 * 60
@@ -213,6 +216,7 @@ class ApplicationServices:
     chat_runs: ChatRunService
     approvals: ApprovalService
     setup_agent: SetupAgentService
+    workflows: WorkflowService
     audit: AuditService
     chat_transport: ChatTransportSettings
     readiness: ReadinessService
@@ -438,6 +442,11 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
 
     services = ApplicationServices(
         setup_agent=setup_agent,
+        workflows=WorkflowService(
+            store=SqlWorkflowStore(session_factory),
+            limits=CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES),
+            audit=audit_log,
+        ),
         resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
         setup=SetupService(
