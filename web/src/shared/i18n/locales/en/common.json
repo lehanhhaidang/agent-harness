@@ -1790,6 +1790,7 @@
       "invalid_cron": "Not a valid cron expression.",
       "invalid_timezone": "Unknown time zone.",
       "schedule_too_often": "Runs too often."
-    }
+    },
+    "paletteHint": "Drag a step onto the canvas."
   }
 }

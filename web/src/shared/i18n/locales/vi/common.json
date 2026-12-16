@@ -1790,6 +1790,7 @@
       "invalid_cron": "Biểu thức cron không hợp lệ.",
       "invalid_timezone": "Múi giờ không tồn tại.",
       "schedule_too_often": "Chạy quá dày."
-    }
+    },
+    "paletteHint": "Kéo một bước thả vào canvas."
   }
 }

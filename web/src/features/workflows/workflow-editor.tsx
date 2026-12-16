@@ -13,6 +13,7 @@ import {
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
+  useReactFlow,
 } from "@xyflow/react";
 import { History, Play, Upload } from "lucide-react";
 import Link from "next/link";
@@ -53,6 +54,7 @@ import {
 
 const NODE_TYPES = { step: NodeCard };
 const SAVE_DELAY_MS = 700;
+const STEP_MIME = "application/x-workflow-step";
 
 /** The workflow canvas (spec P4-06, items 2-6). */
 export function WorkflowEditor({ workflowId }: { workflowId: string }) {
@@ -66,7 +68,7 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
       <p className="m-6 rounded-panel border border-border bg-surface p-4 text-sm text-muted lg:hidden">
         {t("workflows.wideScreen")}
       </p>
-      <div className="hidden h-[calc(100vh-1px)] min-h-0 flex-1 flex-col lg:flex">
+      <div className="hidden h-dvh min-h-0 flex-1 flex-col overflow-hidden lg:flex">
         <ReactFlowProvider>
           <Editor workflow={workflow.data} />
         </ReactFlowProvider>
@@ -104,17 +106,17 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
     (connection: Connection) => setEdges((current) => addEdge(connection, current)),
     [setEdges],
   );
-  const addNode = (kind: NodeKind) => {
+  const { screenToFlowPosition } = useReactFlow();
+  const addNode = (kind: NodeKind, at: { x: number; y: number }) => {
     const key = newKey(
       kind,
       nodes.map((item) => item.id),
     );
-    const last = nodes.at(-1)?.position ?? { x: 0, y: 0 };
     const node: GraphNode = {
       key,
       type: kind,
       title: "",
-      position: { x: last.x + 260, y: last.y + 40 },
+      position: { x: Math.round(at.x), y: Math.round(at.y) },
       settings: structuredClone(STARTER_SETTINGS[kind]),
     };
     setNodes((current) => [...current, ...toFlow({ nodes: [node], edges: [] }).nodes]);
@@ -147,8 +149,8 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
         onSelect={setSelected}
         onRun={setRunId}
       />
-      <div className="flex min-h-0 flex-1">
-        <Palette onAdd={addNode} />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <Palette />
         <div className="min-w-0 flex-1">
           <ReactFlow
             nodes={shown}
@@ -157,6 +159,16 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onDragOver={(event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              const kind = event.dataTransfer.getData(STEP_MIME) as NodeKind;
+              if (!kind) return;
+              addNode(kind, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+            }}
             onNodeClick={(_, item) => setSelected(item.id)}
             onPaneClick={() => setSelected(null)}
             snapToGrid
@@ -312,13 +324,15 @@ function TopBar({
   );
 }
 
-function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
+/** Steps are dragged onto the canvas, where they land (spec P4-06, item 2); a click adds nothing. */
+function Palette() {
   const { t } = useTranslation();
   return (
     <nav
       aria-label={t("workflows.palette")}
       className="flex w-44 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-surface p-3"
     >
+      <p className="text-xs text-muted">{t("workflows.paletteHint")}</p>
       {PALETTE.map((group) => (
         <div key={group.group} className="flex flex-col gap-1">
           <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
@@ -327,15 +341,18 @@ function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
           {group.kinds.map((kind) => {
             const Icon = ICONS[kind];
             return (
-              <button
+              <div
                 key={kind}
-                type="button"
-                onClick={() => onAdd(kind)}
-                className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm hover:bg-foreground/6"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(STEP_MIME, kind);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                className="flex cursor-grab items-center gap-2 rounded-control border border-transparent px-2 py-1.5 text-sm select-none hover:border-border hover:bg-foreground/6 active:cursor-grabbing"
               >
                 <Icon size={14} aria-hidden="true" />
                 {t(`workflows.nodes.${kind}`)}
-              </button>
+              </div>
             );
           })}
         </div>
@@ -366,7 +383,7 @@ function NodePanel({
     return found ? t(`workflows.problemCodes.${found.code}`, { defaultValue: found.code }) : null;
   };
   return (
-    <aside className="flex w-96 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-surface p-4">
+    <aside className="flex min-h-0 w-96 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain *:shrink-0 border-l border-border bg-surface p-4">
       <div className="flex flex-col gap-1.5">
         <Input
           aria-label={t("workflows.nodeTitle")}
