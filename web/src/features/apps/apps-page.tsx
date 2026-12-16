@@ -45,7 +45,7 @@ function AppsList({ apps }: { apps: AppResponse[] }) {
       {apps.map((app) => (
         <Link
           key={app.id}
-          href={`/apps/${app.id}`}
+          href={`/agents/${app.id}`}
           className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4"
         >
           <div className="flex min-w-0 flex-col gap-1">

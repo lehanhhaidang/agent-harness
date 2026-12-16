@@ -8,7 +8,7 @@ const UNSAFE_CHARACTERS = /[\\\u0000-\u001f\u007f]/;
  * accept only same-origin relative paths starting with a single `/`, with no backslashes or
  * control characters, that still resolve to the same origin once parsed as a URL.
  */
-export function safeNextPath(raw: string | null | undefined, fallback = "/apps"): string {
+export function safeNextPath(raw: string | null | undefined, fallback = "/agents"): string {
   const trimmed = raw?.trim() ?? "";
   if (!trimmed.startsWith("/") || trimmed.startsWith("//") || UNSAFE_CHARACTERS.test(trimmed)) {
     return fallback;

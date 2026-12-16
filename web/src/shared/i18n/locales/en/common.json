@@ -33,11 +33,11 @@
     "unknown_provider": "This provider is not available.",
     "credentials_not_configured": "Save credentials for this provider first.",
     "invalid_credentials_input": "Some credential values are missing or not valid.",
-    "app_not_found": "This app does not exist.",
+    "app_not_found": "This agent does not exist.",
     "role_not_found": "This role does not exist.",
     "prompt_version_not_found": "This prompt version does not exist.",
-    "app_name_taken": "Another app already uses this name.",
-    "role_name_taken": "This app already has a role with this name.",
+    "app_name_taken": "Another agent already uses this name.",
+    "role_name_taken": "This agent already has a role with this name.",
     "role_in_use": "Anonymous visitors use this role. Choose another role for them first.",
     "invalid_app_settings": "Some settings are not valid. Check the origins, the model, and the anonymous role.",
     "empty_prompt": "Write a prompt before publishing.",
@@ -69,14 +69,14 @@
     "signing_key_limit_reached": "This deployment has reached the maximum number of signing keys.",
     "invalid_role_mapping": "Assign at least one valid role mapping.",
     "invalid_deployment_kind": "This action is not supported for this deployment type.",
-    "console_role_not_mapped": "Your workspace role does not have an app role assigned for the Admin console.",
-    "standalone_role_not_mapped": "Your workspace role does not have an app role assigned on this chat page.",
+    "console_role_not_mapped": "Your workspace role does not have an agent role assigned for the Admin console.",
+    "standalone_role_not_mapped": "Your workspace role does not have an agent role assigned on this chat page.",
     "history_disabled": "Conversation history is turned off for this chat.",
     "already_decided": "This request was already decided or has expired.",
     "approval_not_found": "This request no longer exists.",
     "not_approver": "This request is not yours to decide.",
-    "app_tool_invalid": "This app and role cannot be used as a tool.",
-    "app_tool_limit": "The app has reached its limit of tools.",
+    "app_tool_invalid": "This agent and role cannot be used as a tool.",
+    "app_tool_limit": "The agent has reached its limit of tools.",
     "app_tool_not_found": "This tool does not exist.",
     "blocked_address": "This address is not allowed: it points to a private or internal network.",
     "http_tool_invalid": "Some values are not valid. Check that every {placeholder} in the URL has a path parameter.",
@@ -106,21 +106,21 @@
     "public_url_not_set": "Signing in needs PUBLIC_URL to be set by the operator.",
     "sandbox_provider_not_found": "This sandbox provider is not available.",
     "sign_in_expired": "The sign-in took too long. Try again.",
-    "tool_already_attached": "This tool is already attached to the app.",
+    "tool_already_attached": "This tool is already attached to the agent.",
     "tool_import_not_found": "This import does not exist.",
     "tool_name_taken": "Another tool or server already uses this name.",
     "tool_needs_chat": "This tool only works in a chat.",
-    "tool_not_attached": "This tool is not attached to the app.",
+    "tool_not_attached": "This tool is not attached to the agent.",
     "tool_not_available": "This tool does not exist or is not approved.",
     "tool_not_found": "This tool does not exist.",
     "tool_plugin_not_found": "This group of tools is not installed.",
-    "admin_tool_console_only": "Admin tools work only in the Admin UI. Turn off this app's other channels (widget, chat page, server API, use as a tool) first.",
-    "admin_tools_attached": "This app has admin tools, so it stays in the Admin UI. Detach its admin tools first."
+    "admin_tool_console_only": "Admin tools work only in the Admin UI. Turn off this agent's other channels (widget, chat page, server API, use as a tool) first.",
+    "admin_tools_attached": "This agent has admin tools, so it stays in the Admin UI. Detach its admin tools first."
   },
   "nav": {
     "label": "Main",
     "breadcrumb": "Breadcrumb",
-    "apps": "Apps",
+    "apps": "Agents",
     "knowledge": "Knowledge",
     "providers": "Model providers",
     "members": "Members",
@@ -132,7 +132,12 @@
     "waiting_one": "{{count}} waiting",
     "waiting_other": "{{count}} waiting",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "groups": {
+      "build": "Build",
+      "operate": "Operate",
+      "workspace": "Workspace"
+    }
   },
   "theme": {
     "darkMode": "Dark mode"
@@ -175,7 +180,7 @@
     "configure": "Configure",
     "saved": "{{provider}} credentials saved.",
     "deleteTitle": "Delete the {{provider}} credentials?",
-    "deleteDescription": "Apps and roles that use this provider stop answering until new credentials are saved.",
+    "deleteDescription": "Agents and roles that use this provider stop answering until new credentials are saved.",
     "checkModel": "Model for the connection test",
     "checkModelHint": "The test sends one tiny request to this model with the values above.",
     "testConnection": "Test connection",
@@ -201,17 +206,17 @@
     "connectProvider": "Connect provider →"
   },
   "apps": {
-    "title": "Apps",
-    "description": "Each app is one embedded chatbot with its own roles, prompts, and access settings.",
-    "listTitle": "All apps",
-    "empty": "No apps yet. Create one to get a widget.",
-    "code": "App code",
+    "title": "Agents",
+    "description": "Each agent is one embedded chatbot with its own roles, prompts, and access settings.",
+    "listTitle": "All agents",
+    "empty": "No agents yet. Create one to get a widget.",
+    "code": "Agent code",
     "created": "Created",
-    "create": "Create app",
-    "createTitle": "Create an app",
-    "createDescription": "Pick a name and a model. The app starts with a ready prompt you can edit right away.",
-    "back": "All apps",
-    "saved": "App settings saved.",
+    "create": "Create agent",
+    "createTitle": "Create an agent",
+    "createDescription": "Pick a name and a model. The agent starts with a ready prompt you can edit right away.",
+    "back": "All agents",
+    "saved": "Agent settings saved.",
     "general": "General",
     "allowedOrigins": "Allowed origins",
     "allowedOriginsHint": "One origin per line, e.g. https://example.com. Only these pages may embed the widget.",
@@ -235,13 +240,13 @@
     "rotateTitle": "Rotate the site key?",
     "rotateDescription": "Pages that use the old key stop admitting anonymous visitors until they use the new one.",
     "consoleTitle": "Admin console",
-    "consoleHint": "Embed this app inside the Agent Harness Admin UI for signed-in admins. Enabling it switches off any other app's Admin console embed.",
-    "consoleEnabled": "Show this app in the Admin console",
+    "consoleHint": "Embed this agent inside the Agent Harness Admin UI for signed-in admins. Enabling it switches off any other agent's Admin console embed.",
+    "consoleEnabled": "Show this agent in the Admin console",
     "consoleOwnerRole": "Role for workspace owners",
-    "consoleOwnerRoleHint": "App role assigned when the workspace owner opens the console chat.",
+    "consoleOwnerRoleHint": "Agent role assigned when the workspace owner opens the console chat.",
     "consoleAdminRole": "Role for workspace admins",
-    "consoleAdminRoleHint": "App role assigned when a workspace admin opens the console chat.",
-    "consoleRoleRequiredHint": "Choose an app role for at least one workspace role to finish turning this on.",
+    "consoleAdminRoleHint": "Agent role assigned when a workspace admin opens the console chat.",
+    "consoleRoleRequiredHint": "Choose an agent role for at least one workspace role to finish turning this on.",
     "historyEnabled": "Allow users to view and reload past conversations",
     "standaloneTitle": "Standalone chat page",
     "standaloneHint": "Serve a full-page chat interface with a conversation sidebar at its own /s/{code} URL.",
@@ -251,10 +256,10 @@
     "standalonePublic": "Public (anyone with the link)",
     "standalonePrivate": "Private (Agent Harness workspace accounts)",
     "standaloneVisitorRole": "Role for public visitors",
-    "standaloneVisitorRoleHint": "App role assigned to visitors when the page is public.",
-    "standaloneRoleRequiredHint": "Choose the required app role above to finish turning this page on.",
+    "standaloneVisitorRoleHint": "Agent role assigned to visitors when the page is public.",
+    "standaloneRoleRequiredHint": "Choose the required agent role above to finish turning this page on.",
     "standaloneMemberRole": "Role for members",
-    "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this app role on this page.",
+    "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this agent role on this page.",
     "deploymentsOn": "Deployments on",
     "showToolActivity": "Show tool activity in chat",
     "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown.",
@@ -265,9 +270,9 @@
     "description": "Each end-user role gets its own prompt and may use its own model.",
     "empty": "No roles yet.",
     "model": "Model",
-    "modelHint": "Leave the provider empty to use the app's model.",
+    "modelHint": "Leave the provider empty to use the agent's model.",
     "modelSaved": "Role model saved.",
-    "appModel": "App's model",
+    "appModel": "Agent's model",
     "published": "Published",
     "notPublished": "Not published",
     "version": "Version {{version}}",
@@ -275,12 +280,12 @@
     "add": "Add role",
     "deleteTitle": "Delete the role {{name}}?",
     "deleteDescription": "Its prompt and history are deleted too.",
-    "back": "Back to app",
+    "back": "Back to agent",
     "roleTitle": "Role: {{name}}",
     "effectiveModel": "Effective model",
     "usedBy": "Used by",
-    "noModel": "No model: set one here or on the app",
-    "appModelValue": "App model: {{model}}",
+    "noModel": "No model: set one here or on the agent",
+    "appModelValue": "Agent model: {{model}}",
     "providerMissing": "provider not connected",
     "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}.",
     "singleTitle": "Prompt",
@@ -290,7 +295,7 @@
     "addSecond": "Add a second role",
     "playground": {
       "title": "Try it",
-      "description": "Chat with the saved draft, using the app's knowledge and tools. Nothing here is kept, and tools that need approval are refused.",
+      "description": "Chat with the saved draft, using the agent's knowledge and tools. Nothing here is kept, and tools that need approval are refused.",
       "role": "Chat as",
       "clear": "New chat"
     }
@@ -382,7 +387,7 @@
     "excerpts_one": "{{count}} excerpt",
     "excerpts_other": "{{count}} excerpts",
     "page": "page {{page}}",
-    "openReadiness": "Open the app's readiness →",
+    "openReadiness": "Open the agent's readiness →",
     "tools": {
       "generic": {
         "name": "a tool",
@@ -546,7 +551,7 @@
     "embeddingModel": "Embedding model",
     "embeddingModelHint": "The provider's model name.",
     "retrieval": "Retrieval",
-    "retrievalHint": "Used when this base is tested on its own. Apps that use it set their own top K and threshold.",
+    "retrievalHint": "Used when this base is tested on its own. Agents that use it set their own top K and threshold.",
     "method": "Search method",
     "methods": {
       "hybrid": "Hybrid (vector and keywords)",
@@ -566,7 +571,7 @@
     "saved": "Knowledge base saved.",
     "access": "Who may read it",
     "accessHint": "End users with one of these roles get answers from this base. Documents can narrow it further.",
-    "noRoleOptions": "No app has roles yet. Add roles to an app first.",
+    "noRoleOptions": "No agent has roles yet. Add roles to an agent first.",
     "deleteTitle": "Delete knowledge base",
     "deleteHint": "Its documents, chunks, and search index are deleted. This cannot be undone.",
     "deleteCountHint_one": "{{count}} document and all of its chunks and search entries will be permanently deleted.",
@@ -719,8 +724,8 @@
       "showSources": "Show the sources under answers in the widget",
       "saved": "Knowledge settings saved.",
       "readableBy": "Readable by: {{roles}}",
-      "noReader": "No role of this app can read it.",
-      "grantRoles": "Roles of this app that can read it",
+      "noReader": "No role of this agent can read it.",
+      "grantRoles": "Roles of this agent that can read it",
       "grantRead": "Grant read access",
       "manageAccess": "Manage all access"
     },
@@ -755,7 +760,7 @@
     "empty": "No chat page is open to you yet. Ask an admin of your workspace."
   },
   "appNav": {
-    "label": "App",
+    "label": "Agent",
     "overview": "Overview",
     "roles": "Roles & prompts",
     "model": "Model",
@@ -766,8 +771,8 @@
     "tools": "Tools",
     "build": "Build",
     "ship": "Ship & monitor",
-    "switchApp": "Switch app",
-    "allApps": "All apps"
+    "switchApp": "Switch agent",
+    "allApps": "All agents"
   },
   "readiness": {
     "title": "Readiness",
@@ -802,8 +807,8 @@
         "failing": "{{name}} has no published prompt"
       },
       "knowledge_no_reader": {
-        "done": "{{name}} is readable by a role of this app",
-        "failing": "No role of this app can read {{name}}"
+        "done": "{{name}} is readable by a role of this agent",
+        "failing": "No role of this agent can read {{name}}"
       },
       "knowledge_not_indexed": {
         "done": "{{name}} has indexed documents",
@@ -837,7 +842,7 @@
         "failing": "No deployment is turned on"
       },
       "console_replaced": {
-        "failing": "{{name}} is off: another app's console assistant is active"
+        "failing": "{{name}} is off: another agent's console assistant is active"
       }
     }
   },
@@ -938,12 +943,12 @@
       "roles_claim": "Roles claim"
     },
     "mappingTitle": "Role mapping",
-    "mappingHint": "How role values in user tokens become app roles.",
+    "mappingHint": "How role values in user tokens become agent roles.",
     "mappingMode": "Mode",
     "modeDirect": "Direct: match role names",
     "modeExplicit": "Explicit: only the mappings below",
     "externalRole": "Role value in the token",
-    "appRole": "App role",
+    "appRole": "Agent role",
     "addMapping": "Add mapping",
     "workspaceRole": {
       "owner": "Role for the owner",
@@ -1026,7 +1031,7 @@
     "issuerOk": "Issuer matches",
     "audienceOk": "Audience matches",
     "rawRoles": "Roles in the token",
-    "matchedRoles": "App roles matched",
+    "matchedRoles": "Agent roles matched",
     "unmatchedRoles": "Unmatched values",
     "yes": "Yes",
     "no": "No",
@@ -1042,7 +1047,7 @@
       "wrong_issuer": "The issuer does not match.",
       "wrong_audience": "The audience does not match.",
       "missing_subject": "The token has no sub.",
-      "no_allowed_role": "No role in the token matches an app role."
+      "no_allowed_role": "No role in the token matches an agent role."
     },
     "tokenSnippets": "Sign a user token",
     "tokenSnippetsHint": "Code for your backend to sign the token that host sign-in checks."
@@ -1059,13 +1064,13 @@
   },
   "tools": {
     "title": "Tools",
-    "description": "What answers may do beyond writing text. A tool works in an app only after it is attached there.",
+    "description": "What answers may do beyond writing text. A tool works in an agent only after it is attached there.",
     "tabs": {
       "label": "Tool sources",
       "builtIn": "Built-in",
       "mcp": "MCP servers",
       "apis": "APIs",
-      "apps": "Apps as tools",
+      "apps": "Agents as tools",
       "sandbox": "Code sandbox"
     },
     "sources": {
@@ -1073,21 +1078,21 @@
       "mcp": "MCP server",
       "openapi": "OpenAPI",
       "http": "HTTP call",
-      "app": "App"
+      "app": "Agent"
     },
-    "usedBy_one": "Attached to {{count}} app",
-    "usedBy_other": "Attached to {{count}} apps",
-    "unused": "Not attached to any app",
+    "usedBy_one": "Attached to {{count}} agent",
+    "usedBy_other": "Attached to {{count}} agents",
+    "unused": "Not attached to any agent",
     "deleteTitle": "Delete {{name}}?",
     "deleteUsed_one": "{{apps}} uses it and loses these tools right away.",
-    "deleteUsed_other": "{{count}} apps use it and lose these tools right away: {{apps}}.",
-    "deleteUnused": "No app uses it.",
+    "deleteUsed_other": "{{count}} agents use it and lose these tools right away: {{apps}}.",
+    "deleteUnused": "No agent uses it.",
     "configured": "Configured",
     "needsCredentials": "Needs credentials",
     "configure": "Configure",
     "credentialsSaved": "{{name}} credentials saved.",
     "deleteCredentialsTitle": "Delete the {{name}} credentials?",
-    "deleteCredentialsDescription": "Apps cannot use these tools until new credentials are saved.",
+    "deleteCredentialsDescription": "Agents cannot use these tools until new credentials are saved.",
     "check": "Check connection",
     "checkOk": "The connection works.",
     "checkFailed": "The connection failed. Check the values and try again.",
@@ -1127,7 +1132,7 @@
       "close": "Close"
     },
     "mcp": {
-      "description": "Outside servers that offer tools. An admin reviews every tool before an app can use it.",
+      "description": "Outside servers that offer tools. An admin reviews every tool before an agent can use it.",
       "empty": "No MCP servers yet.",
       "add": "Add server",
       "addTitle": "Add an MCP server",
@@ -1221,7 +1226,7 @@
       "addTitle": "Add an HTTP call",
       "editTitle": "Edit the HTTP call",
       "description": "One request to your API that the model can make.",
-      "nameHint": "Renaming it detaches it from apps.",
+      "nameHint": "Renaming it detaches it from agents.",
       "method": "Method",
       "url": "URL",
       "urlHint": "Put path values in braces, like /orders/{id}.",
@@ -1245,16 +1250,16 @@
       "meaning": "What it means"
     },
     "apps": {
-      "description": "An app that other apps can ask a question. It answers with its own prompt and knowledge, as the role you choose.",
-      "empty": "No app is offered as a tool yet.",
-      "add": "Offer an app",
-      "addTitle": "Offer an app as a tool",
+      "description": "An agent that other agents can ask a question. It answers with its own prompt and knowledge, as the role you choose.",
+      "empty": "No agent is offered as a tool yet.",
+      "add": "Offer an agent",
+      "addTitle": "Offer an agent as a tool",
       "editTitle": "Edit the tool",
-      "app": "App",
-      "chooseApp": "Choose an app",
+      "app": "Agent",
+      "chooseApp": "Choose an agent",
       "role": "Runs as",
       "roleHint": "It can read what this role may read, whoever asks.",
-      "descriptionHint": "Say what questions this app can answer.",
+      "descriptionHint": "Say what questions this agent can answer.",
       "runsAs": "{{app}}, as {{role}}"
     },
     "sandbox": {
@@ -1267,8 +1272,8 @@
     }
   },
   "appTools": {
-    "description": "Tools the answers of this app may use, and who may use them.",
-    "empty": "No tools yet. Without tools the app only writes text.",
+    "description": "Tools the answers of this agent may use, and who may use them.",
+    "empty": "No tools yet. Without tools the agent only writes text.",
     "add": "Add tool",
     "attach": "Attach",
     "attached": "{{name}} attached.",
@@ -1284,9 +1289,9 @@
       "removed": "No longer exists"
     },
     "changed": "Changed since you last saved it",
-    "nestedApproval": "This app has tools that need approval. Those calls are refused when it is used as a tool.",
+    "nestedApproval": "This agent has tools that need approval. Those calls are refused when it is used as a tool.",
     "enabled": "Use {{name}}",
-    "detachTitle": "Remove {{name}} from this app?",
+    "detachTitle": "Remove {{name}} from this agent?",
     "detachDescription": "Its settings here are lost. Calls that wait for approval are refused.",
     "displayLabel": "Name in the chat",
     "displayLabelHint": "Users see this instead of the tool's technical name, for example \"Create a ticket\".",
@@ -1395,7 +1400,7 @@
     "empty": "No events match.",
     "more": "Show older",
     "all": "All",
-    "app": "App",
+    "app": "Agent",
     "action": "Event",
     "actor": "Done by",
     "tool": "Tool",
@@ -1528,12 +1533,12 @@
       "standaloneTitle": "Standalone chat",
       "standaloneDesc": "Dedicated full-page chat for internal staff or public docs—with workspace sign-in or open access.",
       "consoleTitle": "Admin assistant",
-      "consoleDesc": "Wire any app directly into the floating assistant inside your own Agent Harness Admin UI.",
+      "consoleDesc": "Wire any agent directly into the floating assistant inside your own Agent Harness Admin UI.",
       "apiTitle": "HTTP & SSE API",
       "apiDesc": "Scoped API keys for backend automations, custom mobile UIs, and programmatic workflows."
     },
     "cta": {
-      "title": "Ready to configure your first app?",
+      "title": "Ready to configure your first agent?",
       "subtitle": "Sign in to your self-hosted workspace or finish first-time setup in under a minute."
     },
     "footer": {
@@ -1545,7 +1550,7 @@
     "close": "Close",
     "welcome": {
       "greeting": "Hi, I'm the Setup Agent.",
-      "intro": "I can set up a chatbot for you by chat: an app, its prompt, its knowledge, and its widget. First I need an AI model to think with. Choose a provider and enter its API key.",
+      "intro": "I can set up a chatbot for you by chat: an agent, its prompt, its knowledge, and its widget. First I need an AI model to think with. Choose a provider and enter its API key.",
       "provider": "Provider",
       "apiKey": "API key",
       "whereKey": "Where do I get a key?",

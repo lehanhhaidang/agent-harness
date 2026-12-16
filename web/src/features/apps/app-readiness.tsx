@@ -107,7 +107,7 @@ export function ReadinessBadge({ appId, linked = true }: { appId: string; linked
   );
   if (!linked) return <span className={className}>{content}</span>;
   return (
-    <Link href={`/apps/${appId}`} className={className}>
+    <Link href={`/agents/${appId}`} className={className}>
       {content}
     </Link>
   );

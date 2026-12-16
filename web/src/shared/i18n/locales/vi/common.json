@@ -33,11 +33,11 @@
     "unknown_provider": "Nhà cung cấp này không khả dụng.",
     "credentials_not_configured": "Hãy lưu thông tin xác thực cho nhà cung cấp này trước.",
     "invalid_credentials_input": "Thiếu hoặc sai một số giá trị xác thực.",
-    "app_not_found": "Ứng dụng này không tồn tại.",
+    "app_not_found": "Agent này không tồn tại.",
     "role_not_found": "Vai trò này không tồn tại.",
     "prompt_version_not_found": "Phiên bản prompt này không tồn tại.",
-    "app_name_taken": "Đã có ứng dụng khác dùng tên này.",
-    "role_name_taken": "Ứng dụng đã có vai trò cùng tên.",
+    "app_name_taken": "Đã có agent khác dùng tên này.",
+    "role_name_taken": "Agent đã có vai trò cùng tên.",
     "role_in_use": "Khách ẩn danh đang dùng vai trò này. Hãy chọn vai trò khác cho họ trước.",
     "invalid_app_settings": "Một số cài đặt không hợp lệ. Kiểm tra origin, model và vai trò ẩn danh.",
     "empty_prompt": "Hãy viết prompt trước khi xuất bản.",
@@ -69,14 +69,14 @@
     "signing_key_limit_reached": "Triển khai này đã đạt giới hạn số lượng khóa ký.",
     "invalid_role_mapping": "Hãy chọn ít nhất một ánh xạ vai trò hợp lệ.",
     "invalid_deployment_kind": "Thao tác này không áp dụng cho loại triển khai này.",
-    "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trợ lý trang quản trị.",
-    "standalone_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò ứng dụng cho trang chat này.",
+    "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò agent cho trợ lý trang quản trị.",
+    "standalone_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò agent cho trang chat này.",
     "history_disabled": "Lịch sử hội thoại đang tắt trên khung chat này.",
     "already_decided": "Yêu cầu này đã được quyết định hoặc đã hết hạn.",
     "approval_not_found": "Yêu cầu này không còn tồn tại.",
     "not_approver": "Bạn không phải người quyết định yêu cầu này.",
-    "app_tool_invalid": "App và role này không dùng làm công cụ được.",
-    "app_tool_limit": "App đã đạt số công cụ tối đa.",
+    "app_tool_invalid": "Agent và role này không dùng làm công cụ được.",
+    "app_tool_limit": "Agent đã đạt số công cụ tối đa.",
     "app_tool_not_found": "Công cụ này không tồn tại.",
     "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng riêng hoặc nội bộ.",
     "http_tool_invalid": "Một số giá trị không hợp lệ. Kiểm tra xem mỗi {placeholder} trong URL đã có tham số path chưa.",
@@ -106,21 +106,21 @@
     "public_url_not_set": "Để đăng nhập, người vận hành cần đặt PUBLIC_URL.",
     "sandbox_provider_not_found": "Nhà cung cấp sandbox này không có.",
     "sign_in_expired": "Đăng nhập quá lâu. Hãy thử lại.",
-    "tool_already_attached": "Công cụ này đã được gắn vào app.",
+    "tool_already_attached": "Công cụ này đã được gắn vào agent.",
     "tool_import_not_found": "Bản nhập này không tồn tại.",
     "tool_name_taken": "Đã có công cụ hoặc server khác dùng tên này.",
     "tool_needs_chat": "Công cụ này chỉ chạy được trong chat.",
-    "tool_not_attached": "Công cụ này chưa được gắn vào app.",
+    "tool_not_attached": "Công cụ này chưa được gắn vào agent.",
     "tool_not_available": "Công cụ này không tồn tại hoặc chưa được duyệt.",
     "tool_not_found": "Công cụ này không tồn tại.",
     "tool_plugin_not_found": "Nhóm công cụ này chưa được cài.",
-    "admin_tool_console_only": "Admin tool chỉ chạy trong Admin UI. Hãy tắt các kênh khác của app này trước (widget, trang chat, API máy chủ, dùng làm tool).",
-    "admin_tools_attached": "App này có admin tool nên chỉ dùng trong Admin UI. Hãy gỡ admin tool trước."
+    "admin_tool_console_only": "Admin tool chỉ chạy trong Admin UI. Hãy tắt các kênh khác của agent này trước (widget, trang chat, API máy chủ, dùng làm tool).",
+    "admin_tools_attached": "Agent này có admin tool nên chỉ dùng trong Admin UI. Hãy gỡ admin tool trước."
   },
   "nav": {
     "label": "Chính",
     "breadcrumb": "Đường dẫn",
-    "apps": "Ứng dụng",
+    "apps": "Agent",
     "knowledge": "Kiến thức",
     "providers": "Nhà cung cấp model",
     "members": "Thành viên",
@@ -132,7 +132,12 @@
     "waiting_one": "{{count}} đang chờ",
     "waiting_other": "{{count}} đang chờ",
     "expandSidebar": "Mở rộng thanh bên",
-    "collapseSidebar": "Thu gọn thanh bên"
+    "collapseSidebar": "Thu gọn thanh bên",
+    "groups": {
+      "build": "Xây dựng",
+      "operate": "Vận hành",
+      "workspace": "Workspace"
+    }
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -175,7 +180,7 @@
     "configure": "Cấu hình",
     "saved": "Đã lưu thông tin xác thực {{provider}}.",
     "deleteTitle": "Xóa thông tin xác thực {{provider}}?",
-    "deleteDescription": "Ứng dụng và vai trò dùng nhà cung cấp này sẽ ngừng trả lời đến khi lưu thông tin mới.",
+    "deleteDescription": "Agent và vai trò dùng nhà cung cấp này sẽ ngừng trả lời đến khi lưu thông tin mới.",
     "checkModel": "Model để kiểm tra kết nối",
     "checkModelHint": "Phép kiểm tra gửi một yêu cầu rất nhỏ tới model này bằng các giá trị ở trên.",
     "testConnection": "Kiểm tra kết nối",
@@ -201,17 +206,17 @@
     "connectProvider": "Kết nối provider →"
   },
   "apps": {
-    "title": "Ứng dụng",
-    "description": "Mỗi ứng dụng là một chatbot nhúng với vai trò, prompt và cài đặt truy cập riêng.",
-    "listTitle": "Tất cả ứng dụng",
-    "empty": "Chưa có ứng dụng nào. Tạo một ứng dụng để có widget.",
-    "code": "Mã ứng dụng",
+    "title": "Agent",
+    "description": "Mỗi agent là một chatbot nhúng với vai trò, prompt và cài đặt truy cập riêng.",
+    "listTitle": "Tất cả agent",
+    "empty": "Chưa có agent nào. Tạo một agent để có widget.",
+    "code": "Mã agent",
     "created": "Ngày tạo",
-    "create": "Tạo ứng dụng",
-    "createTitle": "Tạo ứng dụng",
-    "createDescription": "Đặt tên và chọn model. App có sẵn một prompt để bạn sửa ngay.",
-    "back": "Tất cả ứng dụng",
-    "saved": "Đã lưu cài đặt ứng dụng.",
+    "create": "Tạo agent",
+    "createTitle": "Tạo agent",
+    "createDescription": "Đặt tên và chọn model. Agent có sẵn một prompt để bạn sửa ngay.",
+    "back": "Tất cả agent",
+    "saved": "Đã lưu cài đặt agent.",
     "general": "Chung",
     "allowedOrigins": "Origin được phép",
     "allowedOriginsHint": "Mỗi dòng một origin, ví dụ https://example.com. Chỉ các trang này được nhúng widget.",
@@ -235,13 +240,13 @@
     "rotateTitle": "Đổi site key?",
     "rotateDescription": "Trang dùng key cũ sẽ không nhận khách ẩn danh cho tới khi chuyển sang key mới.",
     "consoleTitle": "Trợ lý trang quản trị",
-    "consoleHint": "Nhúng ứng dụng này ngay trong trang quản trị Agent Harness cho quản trị viên đã đăng nhập. Khi bật, ứng dụng khác đang nhúng ở trang quản trị sẽ tự tắt.",
-    "consoleEnabled": "Hiện ứng dụng này trong trang quản trị",
+    "consoleHint": "Nhúng agent này ngay trong trang quản trị Agent Harness cho quản trị viên đã đăng nhập. Khi bật, agent khác đang nhúng ở trang quản trị sẽ tự tắt.",
+    "consoleEnabled": "Hiện agent này trong trang quản trị",
     "consoleOwnerRole": "Vai trò cho Chủ sở hữu",
-    "consoleOwnerRoleHint": "Vai trò ứng dụng được gán khi chủ sở hữu mở khung chat quản trị.",
+    "consoleOwnerRoleHint": "Vai trò agent được gán khi chủ sở hữu mở khung chat quản trị.",
     "consoleAdminRole": "Vai trò cho Admin",
-    "consoleAdminRoleHint": "Vai trò ứng dụng được gán khi admin mở khung chat quản trị.",
-    "consoleRoleRequiredHint": "Hãy chọn vai trò ứng dụng cho ít nhất một nhóm quản trị để hoàn tất việc bật.",
+    "consoleAdminRoleHint": "Vai trò agent được gán khi admin mở khung chat quản trị.",
+    "consoleRoleRequiredHint": "Hãy chọn vai trò agent cho ít nhất một nhóm quản trị để hoàn tất việc bật.",
     "historyEnabled": "Cho phép người dùng xem và mở lại các cuộc trò chuyện cũ",
     "standaloneTitle": "Trang chat độc lập",
     "standaloneHint": "Mở giao diện trò chuyện toàn trang kèm danh sách hội thoại tại đường dẫn riêng /s/{code}.",
@@ -251,10 +256,10 @@
     "standalonePublic": "Công khai (ai có liên kết đều vào được)",
     "standalonePrivate": "Riêng tư (tài khoản Agent Harness trong workspace)",
     "standaloneVisitorRole": "Vai trò cho khách công khai",
-    "standaloneVisitorRoleHint": "Vai trò ứng dụng gán cho khách khi trang ở chế độ công khai.",
-    "standaloneRoleRequiredHint": "Hãy chọn vai trò ứng dụng bắt buộc ở trên để hoàn tất việc bật trang.",
+    "standaloneVisitorRoleHint": "Vai trò agent gán cho khách khi trang ở chế độ công khai.",
+    "standaloneRoleRequiredHint": "Hãy chọn vai trò agent bắt buộc ở trên để hoàn tất việc bật trang.",
     "standaloneMemberRole": "Role cho thành viên",
-    "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của app trên trang này.",
+    "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của agent trên trang này.",
     "deploymentsOn": "Deployment đang bật",
     "showToolActivity": "Hiện hoạt động của công cụ trong chat",
     "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện.",
@@ -265,9 +270,9 @@
     "description": "Mỗi vai trò người dùng có prompt riêng và có thể dùng model riêng.",
     "empty": "Chưa có vai trò nào.",
     "model": "Model",
-    "modelHint": "Để trống nhà cung cấp để dùng model của ứng dụng.",
+    "modelHint": "Để trống nhà cung cấp để dùng model của agent.",
     "modelSaved": "Đã lưu model của vai trò.",
-    "appModel": "Model của ứng dụng",
+    "appModel": "Model của agent",
     "published": "Đã xuất bản",
     "notPublished": "Chưa xuất bản",
     "version": "Phiên bản {{version}}",
@@ -275,12 +280,12 @@
     "add": "Thêm vai trò",
     "deleteTitle": "Xóa vai trò {{name}}?",
     "deleteDescription": "Prompt và lịch sử của vai trò cũng bị xóa.",
-    "back": "Quay lại ứng dụng",
+    "back": "Quay lại agent",
     "roleTitle": "Vai trò: {{name}}",
     "effectiveModel": "Model đang dùng",
     "usedBy": "Deployment dùng",
-    "noModel": "Chưa có model: đặt ở đây hoặc ở app",
-    "appModelValue": "Model của app: {{model}}",
+    "noModel": "Chưa có model: đặt ở đây hoặc ở agent",
+    "appModelValue": "Model của agent: {{model}}",
     "providerMissing": "provider chưa kết nối",
     "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}.",
     "singleTitle": "Prompt",
@@ -290,7 +295,7 @@
     "addSecond": "Thêm role thứ hai",
     "playground": {
       "title": "Thử ngay",
-      "description": "Chat với bản nháp đã lưu, dùng kiến thức và công cụ thật của App. Cuộc chat ở đây không được lưu, và công cụ cần duyệt sẽ bị từ chối.",
+      "description": "Chat với bản nháp đã lưu, dùng kiến thức và công cụ thật của Agent. Cuộc chat ở đây không được lưu, và công cụ cần duyệt sẽ bị từ chối.",
       "role": "Chat với vai trò",
       "clear": "Chat mới"
     }
@@ -382,7 +387,7 @@
     "excerpts_one": "{{count}} đoạn trích",
     "excerpts_other": "{{count}} đoạn trích",
     "page": "trang {{page}}",
-    "openReadiness": "Mở mức sẵn sàng của app →",
+    "openReadiness": "Mở mức sẵn sàng của agent →",
     "tools": {
       "generic": {
         "name": "một công cụ",
@@ -499,7 +504,7 @@
   },
   "standalone": {
     "notFound": "Trang chat này không tồn tại hoặc đang tắt.",
-    "roleNotMapped": "Tài khoản quản trị của bạn chưa được gán vai trò ứng dụng cho trang chat này."
+    "roleNotMapped": "Tài khoản quản trị của bạn chưa được gán vai trò agent cho trang chat này."
   },
   "knowledge": {
     "title": "Kiến thức",
@@ -546,7 +551,7 @@
     "embeddingModel": "Model embedding",
     "embeddingModelHint": "Tên model của nhà cung cấp.",
     "retrieval": "Truy xuất",
-    "retrievalHint": "Dùng khi thử riêng knowledge base này. App dùng nó có top K và ngưỡng riêng.",
+    "retrievalHint": "Dùng khi thử riêng knowledge base này. Agent dùng nó có top K và ngưỡng riêng.",
     "method": "Cách tìm",
     "methods": {
       "hybrid": "Kết hợp (vector và từ khoá)",
@@ -566,7 +571,7 @@
     "saved": "Đã lưu knowledge base.",
     "access": "Ai được đọc",
     "accessHint": "Người dùng có một trong các role này nhận câu trả lời từ knowledge base này. Từng tài liệu có thể thu hẹp thêm.",
-    "noRoleOptions": "Chưa app nào có role. Hãy thêm role cho app trước.",
+    "noRoleOptions": "Chưa agent nào có role. Hãy thêm role cho agent trước.",
     "deleteTitle": "Xoá knowledge base",
     "deleteHint": "Tài liệu, các đoạn và chỉ mục tìm kiếm bị xoá. Không thể hoàn tác.",
     "deleteCountHint_one": "{{count}} tài liệu cùng toàn bộ các đoạn và chỉ mục tìm kiếm sẽ bị xoá vĩnh viễn.",
@@ -719,8 +724,8 @@
       "showSources": "Hiện nguồn dưới câu trả lời trong widget",
       "saved": "Đã lưu cài đặt kiến thức.",
       "readableBy": "Đọc được bởi: {{roles}}",
-      "noReader": "Không role nào của app này đọc được.",
-      "grantRoles": "Role của app này được đọc",
+      "noReader": "Không role nào của agent này đọc được.",
+      "grantRoles": "Role của agent này được đọc",
       "grantRead": "Cấp quyền đọc",
       "manageAccess": "Quản lý mọi quyền"
     },
@@ -755,7 +760,7 @@
     "empty": "Chưa có trang chat nào mở cho bạn. Hãy hỏi admin của workspace."
   },
   "appNav": {
-    "label": "App",
+    "label": "Agent",
     "overview": "Tổng quan",
     "roles": "Role & prompt",
     "model": "Model",
@@ -766,8 +771,8 @@
     "tools": "Công cụ",
     "build": "Xây dựng",
     "ship": "Triển khai & theo dõi",
-    "switchApp": "Đổi app",
-    "allApps": "Tất cả app"
+    "switchApp": "Đổi agent",
+    "allApps": "Tất cả agent"
   },
   "readiness": {
     "title": "Mức sẵn sàng",
@@ -800,8 +805,8 @@
         "failing": "{{name}} chưa publish prompt"
       },
       "knowledge_no_reader": {
-        "done": "{{name}} có role của app này đọc được",
-        "failing": "Không role nào của app này đọc được {{name}}"
+        "done": "{{name}} có role của agent này đọc được",
+        "failing": "Không role nào của agent này đọc được {{name}}"
       },
       "knowledge_not_indexed": {
         "done": "{{name}} đã có tài liệu được index",
@@ -835,7 +840,7 @@
         "failing": "Chưa bật deployment nào"
       },
       "console_replaced": {
-        "failing": "{{name}} đang tắt: trợ lý console của app khác đang hoạt động"
+        "failing": "{{name}} đang tắt: trợ lý console của agent khác đang hoạt động"
       }
     },
     "toFix_one": "{{count}} mục cần sửa",
@@ -938,12 +943,12 @@
       "roles_claim": "Claim chứa role"
     },
     "mappingTitle": "Ánh xạ role",
-    "mappingHint": "Cách giá trị role trong token người dùng thành role của app.",
+    "mappingHint": "Cách giá trị role trong token người dùng thành role của agent.",
     "mappingMode": "Chế độ",
     "modeDirect": "Direct: khớp theo tên role",
     "modeExplicit": "Explicit: chỉ theo bảng bên dưới",
     "externalRole": "Giá trị role trong token",
-    "appRole": "Role của app",
+    "appRole": "Role của agent",
     "addMapping": "Thêm dòng",
     "workspaceRole": {
       "owner": "Role cho owner",
@@ -1026,7 +1031,7 @@
     "issuerOk": "Issuer khớp",
     "audienceOk": "Audience khớp",
     "rawRoles": "Role trong token",
-    "matchedRoles": "Role của app khớp được",
+    "matchedRoles": "Role của agent khớp được",
     "unmatchedRoles": "Giá trị không khớp",
     "yes": "Có",
     "no": "Không",
@@ -1042,7 +1047,7 @@
       "wrong_issuer": "Issuer không khớp.",
       "wrong_audience": "Audience không khớp.",
       "missing_subject": "Token không có sub.",
-      "no_allowed_role": "Không role nào trong token khớp role của app."
+      "no_allowed_role": "Không role nào trong token khớp role của agent."
     },
     "tokenSnippets": "Ký token người dùng",
     "tokenSnippetsHint": "Code để backend của bạn ký token mà phần đăng nhập qua host sẽ kiểm tra."
@@ -1059,13 +1064,13 @@
   },
   "tools": {
     "title": "Công cụ",
-    "description": "Những việc câu trả lời có thể làm ngoài viết chữ. Một công cụ chỉ chạy trong app sau khi được gắn vào app đó.",
+    "description": "Những việc câu trả lời có thể làm ngoài viết chữ. Một công cụ chỉ chạy trong agent sau khi được gắn vào agent đó.",
     "tabs": {
       "label": "Nguồn công cụ",
       "builtIn": "Có sẵn",
       "mcp": "MCP server",
       "apis": "API",
-      "apps": "App làm công cụ",
+      "apps": "Agent làm công cụ",
       "sandbox": "Sandbox chạy mã"
     },
     "sources": {
@@ -1073,21 +1078,21 @@
       "mcp": "MCP server",
       "openapi": "OpenAPI",
       "http": "Lệnh gọi HTTP",
-      "app": "App"
+      "app": "Agent"
     },
-    "usedBy_one": "Gắn vào {{count}} app",
-    "usedBy_other": "Gắn vào {{count}} app",
-    "unused": "Chưa gắn vào app nào",
+    "usedBy_one": "Gắn vào {{count}} agent",
+    "usedBy_other": "Gắn vào {{count}} agent",
+    "unused": "Chưa gắn vào agent nào",
     "deleteTitle": "Xóa {{name}}?",
     "deleteUsed_one": "{{apps}} đang dùng và sẽ mất các công cụ này ngay.",
-    "deleteUsed_other": "{{count}} app đang dùng và sẽ mất các công cụ này ngay: {{apps}}.",
-    "deleteUnused": "Không app nào đang dùng.",
+    "deleteUsed_other": "{{count}} agent đang dùng và sẽ mất các công cụ này ngay: {{apps}}.",
+    "deleteUnused": "Không agent nào đang dùng.",
     "configured": "Đã cấu hình",
     "needsCredentials": "Cần thông tin kết nối",
     "configure": "Cấu hình",
     "credentialsSaved": "Đã lưu thông tin kết nối của {{name}}.",
     "deleteCredentialsTitle": "Xóa thông tin kết nối của {{name}}?",
-    "deleteCredentialsDescription": "App không dùng được các công cụ này cho đến khi lưu thông tin mới.",
+    "deleteCredentialsDescription": "Agent không dùng được các công cụ này cho đến khi lưu thông tin mới.",
     "check": "Kiểm tra kết nối",
     "checkOk": "Kết nối hoạt động.",
     "checkFailed": "Kết nối thất bại. Kiểm tra lại các giá trị rồi thử lại.",
@@ -1127,7 +1132,7 @@
       "close": "Đóng"
     },
     "mcp": {
-      "description": "Server bên ngoài cung cấp công cụ. Admin xem từng công cụ trước khi app được dùng.",
+      "description": "Server bên ngoài cung cấp công cụ. Admin xem từng công cụ trước khi agent được dùng.",
       "empty": "Chưa có MCP server nào.",
       "add": "Thêm server",
       "addTitle": "Thêm MCP server",
@@ -1221,7 +1226,7 @@
       "addTitle": "Thêm lệnh gọi HTTP",
       "editTitle": "Sửa lệnh gọi HTTP",
       "description": "Một yêu cầu tới API của bạn mà model có thể gọi.",
-      "nameHint": "Đổi tên sẽ gỡ công cụ khỏi các app.",
+      "nameHint": "Đổi tên sẽ gỡ công cụ khỏi các agent.",
       "method": "Phương thức",
       "url": "URL",
       "urlHint": "Đặt giá trị trong đường dẫn vào ngoặc nhọn, ví dụ /orders/{id}.",
@@ -1245,16 +1250,16 @@
       "meaning": "Ý nghĩa"
     },
     "apps": {
-      "description": "Một app mà app khác có thể hỏi. Nó trả lời bằng prompt và tài liệu riêng, theo role bạn chọn.",
-      "empty": "Chưa có app nào làm công cụ.",
-      "add": "Thêm app",
-      "addTitle": "Dùng một app làm công cụ",
+      "description": "Một agent mà agent khác có thể hỏi. Nó trả lời bằng prompt và tài liệu riêng, theo role bạn chọn.",
+      "empty": "Chưa có agent nào làm công cụ.",
+      "add": "Thêm agent",
+      "addTitle": "Dùng một agent làm công cụ",
       "editTitle": "Sửa công cụ",
-      "app": "App",
-      "chooseApp": "Chọn app",
+      "app": "Agent",
+      "chooseApp": "Chọn agent",
       "role": "Chạy với role",
       "roleHint": "Nó đọc được những gì role này được đọc, bất kể ai hỏi.",
-      "descriptionHint": "Nói app này trả lời được những câu hỏi nào.",
+      "descriptionHint": "Nói agent này trả lời được những câu hỏi nào.",
       "runsAs": "{{app}}, với role {{role}}"
     },
     "sandbox": {
@@ -1267,8 +1272,8 @@
     }
   },
   "appTools": {
-    "description": "Các công cụ mà câu trả lời của app được dùng, và ai được dùng.",
-    "empty": "Chưa có công cụ. Khi không có công cụ, app chỉ viết chữ.",
+    "description": "Các công cụ mà câu trả lời của agent được dùng, và ai được dùng.",
+    "empty": "Chưa có công cụ. Khi không có công cụ, agent chỉ viết chữ.",
     "add": "Thêm công cụ",
     "attach": "Gắn",
     "attached": "Đã gắn {{name}}.",
@@ -1284,9 +1289,9 @@
       "removed": "Không còn tồn tại"
     },
     "changed": "Đã thay đổi từ lần lưu gần nhất",
-    "nestedApproval": "App này có công cụ cần phê duyệt. Các lượt gọi đó bị từ chối khi nó được dùng làm công cụ.",
+    "nestedApproval": "Agent này có công cụ cần phê duyệt. Các lượt gọi đó bị từ chối khi nó được dùng làm công cụ.",
     "enabled": "Dùng {{name}}",
-    "detachTitle": "Gỡ {{name}} khỏi app này?",
+    "detachTitle": "Gỡ {{name}} khỏi agent này?",
     "detachDescription": "Cài đặt ở đây sẽ mất. Các lượt gọi đang chờ duyệt sẽ bị từ chối.",
     "displayLabel": "Tên hiện trong chat",
     "displayLabelHint": "Người dùng thấy tên này thay cho tên kỹ thuật, ví dụ \"Tạo phiếu hỗ trợ\".",
@@ -1395,7 +1400,7 @@
     "empty": "Không có sự kiện nào khớp.",
     "more": "Xem cũ hơn",
     "all": "Tất cả",
-    "app": "App",
+    "app": "Agent",
     "action": "Sự kiện",
     "actor": "Thực hiện bởi",
     "tool": "Công cụ",
@@ -1528,12 +1533,12 @@
       "standaloneTitle": "Trang chat độc lập",
       "standaloneDesc": "Trang chat toàn màn hình cho đội ngũ nội bộ hoặc tài liệu công khai, đăng nhập workspace hoặc mở tự do.",
       "consoleTitle": "Trợ lý trong Console",
-      "consoleDesc": "Gắn bất kỳ app nào làm nút chat nổi ngay bên trong giao diện quản trị Agent Harness.",
+      "consoleDesc": "Gắn bất kỳ agent nào làm nút chat nổi ngay bên trong giao diện quản trị Agent Harness.",
       "apiTitle": "HTTP & SSE API",
       "apiDesc": "API key phân quyền riêng cho tự động hóa backend, app mobile hoặc quy trình lập trình."
     },
     "cta": {
-      "title": "Sẵn sàng cấu hình ứng dụng đầu tiên?",
+      "title": "Sẵn sàng cấu hình agent đầu tiên?",
       "subtitle": "Đăng nhập vào workspace self-hosted của bạn hoặc hoàn tất thiết lập ban đầu chưa đầy một phút."
     },
     "footer": {
@@ -1545,7 +1550,7 @@
     "close": "Đóng",
     "welcome": {
       "greeting": "Chào bạn, mình là Setup Agent.",
-      "intro": "Mình có thể dựng chatbot cho bạn ngay trong khung chat: app, prompt, knowledge base và widget. Trước hết mình cần một model AI để làm việc. Hãy chọn provider và nhập API key.",
+      "intro": "Mình có thể dựng chatbot cho bạn ngay trong khung chat: agent, prompt, knowledge base và widget. Trước hết mình cần một model AI để làm việc. Hãy chọn provider và nhập API key.",
       "provider": "Provider",
       "apiKey": "API key",
       "whereKey": "Lấy key ở đâu?",

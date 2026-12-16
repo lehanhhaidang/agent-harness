@@ -37,7 +37,7 @@ class ReadinessService:
 
 def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) -> list[ReadinessCheck]:
     """Checks of the app's enabled tools (spec P3-06, item 10)."""
-    page = f"/apps/{app_id}/tools"
+    page = f"/agents/{app_id}/tools"
     checks: list[ReadinessCheck] = []
     for tool in tools:
         fix = f"{page}#{tool.name}"
@@ -56,7 +56,7 @@ def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) ->
 
 
 def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness:
-    base = f"/apps/{state.app_id}"
+    base = f"/agents/{state.app_id}"
     used_roles = frozenset().union(*(d.role_ids for d in state.deployments if d.enabled))
     role_ok = {role.id: _has_model(state, role) and role.published for role in state.roles}
     checks: list[ReadinessCheck] = []

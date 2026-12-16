@@ -11,27 +11,27 @@ describe("Breadcrumbs", () => {
     render(
       <Breadcrumbs
         ariaLabel="Breadcrumb"
-        backHref="/apps"
+        backHref="/agents"
         backLabel="All apps"
         items={[
-          { label: "Apps", href: "/apps" },
-          { label: "Support Bot", href: "/apps/1" },
-          { label: "VIP", href: "/apps/1/roles/2" },
+          { label: "Apps", href: "/agents" },
+          { label: "Support Bot", href: "/agents/1" },
+          { label: "VIP", href: "/agents/1/roles/2" },
         ]}
       />,
     );
 
     const back = screen.getByRole("link", { name: "All apps" });
-    expect(back.getAttribute("href")).toBe("/apps");
+    expect(back.getAttribute("href")).toBe("/agents");
 
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav).toBeDefined();
 
     const appsLink = screen.getByRole("link", { name: "Apps" });
-    expect(appsLink.getAttribute("href")).toBe("/apps");
+    expect(appsLink.getAttribute("href")).toBe("/agents");
 
     const appLink = screen.getByRole("link", { name: "Support Bot" });
-    expect(appLink.getAttribute("href")).toBe("/apps/1");
+    expect(appLink.getAttribute("href")).toBe("/agents/1");
 
     // The final item is the current page even if an href was passed.
     expect(screen.queryByRole("link", { name: "VIP" })).toBeNull();

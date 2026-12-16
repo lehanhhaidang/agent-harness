@@ -4,7 +4,7 @@ Some actions should not happen without a person's yes, such as sending an email 
 
 ## Deciding what needs approval
 
-In the app, open **Tools** and click **Edit** on a tool. For a role set to **Needs approval**, choose:
+In the agent, open **Tools** and click **Edit** on a tool. For a role set to **Needs approval**, choose:
 
 - **Every time:** every call waits.
 - **Only when rules match:** for example, only when `amount` is greater than 100, or when `to` does not end with `@example.com`. If a value is missing, approval is required anyway.
@@ -19,7 +19,7 @@ Then choose:
 
 A number on the **Approvals** menu item shows how many requests wait. Each request shows:
 
-- the app, the person who asked, and their role;
+- the agent, the person who asked, and their role;
 - exactly what will happen if you approve;
 - the last messages of the conversation, so you can see why the call was made.
 
@@ -27,7 +27,7 @@ Click **Approve** or **Reject**. When you reject, you can add a note; the model 
 
 If two admins decide at the same time, the first decision counts.
 
-A call is refused even after your approval when the tool was removed from the app or blocked for the role in the meantime.
+A call is refused even after your approval when the tool was removed from the agent or blocked for the role in the meantime.
 
 ## Confirming as a user
 
@@ -35,7 +35,7 @@ When the user is the approver, the chat shows a card with the details and the bu
 
 ## Questions in the chat
 
-An app with **Ask the user**, and the Setup Agent, can ask the person chatting a question in the middle of an answer:
+An agent with **Ask the user**, and the Setup Agent, can ask the person chatting a question in the middle of an answer:
 
 - **Yes or no:** the buttons **Yes** and **No**.
 - **A choice:** one button per option, or tick boxes and **Send** when several may be chosen. **No, thanks** declines.
@@ -49,7 +49,7 @@ A form may ask for a key or a password only when Agent Harness itself asks, such
 
 **Audit log** records every tool call, every approval, and every change of a tool's settings: when, by whom, with which values, and how it ended. It never contains passwords or keys, and nobody can edit or delete events.
 
-- Filter by app, event, person, tool, or date.
+- Filter by agent, event, person, tool, or date.
 - Open an event to see its details.
 - **Export CSV** downloads the filtered events, up to 10,000 rows.
 

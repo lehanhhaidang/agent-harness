@@ -1,6 +1,6 @@
 # Model Providers
 
-A chatbot needs an AI provider to answer, and a knowledge base needs one to understand the meaning of documents (embeddings). You save the provider's API key once, on **Model providers**, and every app and knowledge base in the workspace can use it.
+A chatbot needs an AI provider to answer, and a knowledge base needs one to understand the meaning of documents (embeddings). You save the provider's API key once, on **Model providers**, and every agent and knowledge base in the workspace can use it.
 
 ## Supported providers
 
@@ -18,7 +18,7 @@ A chatbot needs an AI provider to answer, and a knowledge base needs one to unde
 
 Keys are encrypted before they are stored and are always shown masked afterwards. When you edit a provider later, leave the masked key as it is to keep the stored one.
 
-Deleting a provider's credentials makes every app, role, and knowledge base that uses it stop working until new credentials are saved.
+Deleting a provider's credentials makes every agent, role, and knowledge base that uses it stop working until new credentials are saved.
 
 ## What the test results mean
 
@@ -38,7 +38,7 @@ You do not enter a separate key for embeddings. When a knowledge base uses OpenA
 
 ## Where a model is chosen
 
-- **App model:** the default for the whole app, on the app's **Model** page.
+- **Agent model:** the default for the whole agent, on the agent's **Model** page.
 - **Role model:** optional, on a role's page, to give one role a different model.
 
-If a provider is not connected, the app shows **Connect provider →**, which opens this page.
+If a provider is not connected, the agent shows **Connect provider →**, which opens this page.

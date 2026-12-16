@@ -1,10 +1,10 @@
 # Putting the Chat on Your Website (Widget)
 
-A widget deployment adds a chat window to your website. It can serve **anonymous visitors**, **signed-in users** of your website with their own roles, or both. You set it up in the app's **Deployments**: click **Manage** on a widget card (or **Add deployment → Widget** for another website).
+A widget deployment adds a chat window to your website. It can serve **anonymous visitors**, **signed-in users** of your website with their own roles, or both. You set it up in the agent's **Deployments**: click **Manage** on a widget card (or **Add deployment → Widget** for another website).
 
 ## Before you start
 
-- The app has a model (see [03-apps-roles-and-prompts.md](03-apps-roles-and-prompts.md)).
+- The agent has a model (see [03-agents-roles-and-prompts.md](03-agents-roles-and-prompts.md)).
 - The roles people will get exist and have a **published** prompt.
 - You know your website's address, for example `https://www.example.com`.
 
@@ -14,7 +14,7 @@ Use this for public pages where visitors do not sign in, such as a help center o
 
 1. **Setup** tab: add your website's origin to **Allowed origins**, one per line, for example `https://www.example.com`. Make sure **Turned on** is on.
 2. **Identity & roles** tab: turn on **Allow anonymous visitors** and choose the **Role for anonymous visitors**, for example `guest`.
-3. **Connect** tab: copy the **Website (HTML)** code and give it to whoever edits your website. It already contains your **App code** and **Site key**.
+3. **Connect** tab: copy the **Website (HTML)** code and give it to whoever edits your website. It already contains your **Agent code** and **Site key**.
 
 Anonymous visitors always get that one role and cannot claim another. Give that role access only to public knowledge.
 
@@ -53,7 +53,7 @@ How it works: your website's server tells Agent Harness who the user is with a s
    - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity & roles** tab.
 3. **Identity & roles** tab:
    - Under **Host sign-in (JWT)**, optionally set **Issuer** and **Audience**. When set, tokens must carry the same values. **Roles claim** is the name of the token field that lists the user's roles (default `roles`).
-   - Under **Role mapping**, keep **Direct: match role names** if your website's role names are the same as the app's, or choose **Explicit: only the mappings below** and add each mapping from a **Role value in the token** to an **App role**.
+   - Under **Role mapping**, keep **Direct: match role names** if your website's role names are the same as the agent's, or choose **Explicit: only the mappings below** and add each mapping from a **Role value in the token** to an **Agent role**.
 4. **Connect** tab: copy **User token (Node.js)** or **User token (Python)** for your developer, or use **Copy prompt for AI** to brief a coding assistant. The brief contains no secrets.
 5. Before going live, paste a real token into the **Token Inspector** on the **Connect** tab and click **Check**. It shows whether the token would be admitted, the roles it matched, and, if not, why. Nothing is stored.
 
@@ -72,7 +72,7 @@ How it works: your website's server tells Agent Harness who the user is with a s
 
 ### How roles are matched
 
-- Token roles that do not match any app role (after mapping) are ignored.
+- Token roles that do not match any agent role (after mapping) are ignored.
 - If none match, the widget shows "Your account cannot use this chat".
 - If several match, the user can read knowledge allowed to any of them, and gets the prompt and model of the first matching role.
 

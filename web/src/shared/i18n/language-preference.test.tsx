@@ -12,7 +12,7 @@ import {
 
 function SampleLabel() {
   const { t } = useTranslation();
-  return <span>{t("nav.apps")}</span>;
+  return <span>{t("nav.members")}</span>;
 }
 
 beforeEach(() => {
@@ -41,13 +41,13 @@ describe("language preference", () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByText("Apps")).toBeTruthy();
+    expect(screen.getByText("Members")).toBeTruthy();
 
     act(() => {
       setLanguagePreference("vi");
     });
 
-    expect(screen.getByText("Ứng dụng")).toBeTruthy();
+    expect(screen.getByText("Thành viên")).toBeTruthy();
     expect(document.documentElement.lang).toBe("vi");
   });
 });

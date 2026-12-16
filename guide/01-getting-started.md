@@ -6,10 +6,10 @@ Agent Harness lets you build chatbots that answer from your own documents and pu
 
 The main ideas:
 
-- **App:** one chatbot. Each app has its own model, prompts, knowledge, and ways to reach it.
-- **Role:** a type of end user of an app, such as `guest`, `customer`, or `staff`. Each role has its own prompt and can read only the knowledge you allow it to.
+- **Agent:** one chatbot. Each agent has its own model, prompts, knowledge, and ways to reach it.
+- **Role:** a type of end user of an agent, such as `guest`, `customer`, or `staff`. Each role has its own prompt and can read only the knowledge you allow it to.
 - **Knowledge base:** a set of documents the chatbot answers from.
-- **Deployment:** one way people reach an app: a website widget, a standalone chat page, or the API for servers.
+- **Deployment:** one way people reach an agent: a website widget, a standalone chat page, or the API for servers.
 - **Setup Agent:** the assistant inside the Admin UI. It sets things up with you by chat and answers questions from this guide. See [13-setup-agent.md](13-setup-agent.md).
 
 ## Installing Agent Harness
@@ -42,15 +42,21 @@ After you sign in, the **Setup Agent** opens in the bottom-right corner. It firs
 
 ## Finding your way around
 
-The sidebar on the left has:
+The sidebar on the left is grouped by what the workspace holds:
 
-- **Apps:** your chatbots. Opening an app shows its own menu: **Overview**, **Roles & prompts**, **Model**, **Knowledge**, **Tools**, **Deployments**, **Usage**, and **Settings**.
-- **Knowledge:** knowledge bases and their documents, and **External connections**.
-- **Tools:** the tools apps can use. See [11-tools.md](11-tools.md).
-- **Model providers:** the AI provider keys (OpenAI, OpenRouter), and the Setup Agent's settings.
-- **Approvals:** tool calls that wait for an admin. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
-- **Audit log:** every tool call and decision.
-- **Members:** the people who can sign in to this workspace.
+- **Build**
+  - **Agents:** your chatbots. Opening an agent shows its own menu: **Overview**, **Roles & prompts**, **Model**, **Knowledge**, **Tools**, **Deployments**, **Usage**, and **Settings**.
+  - **Knowledge:** knowledge bases and their documents, and **External connections**.
+  - **Tools:** the tools agents can use. See [11-tools.md](11-tools.md).
+- **Operate**
+  - **Approvals:** tool calls that wait for an admin. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
+  - **Audit log:** every tool call and decision.
+- **Workspace**
+  - **Model providers:** the AI provider keys (OpenAI, OpenRouter), and the Setup Agent's settings.
+  - **Members:** the people who can sign in to this workspace.
+
+Below the groups:
+
 - **Language:** switches the Admin UI between English and Vietnamese. Widgets on the same site follow the same language.
 - **Dark mode** and **Sign out**.
 
@@ -63,10 +69,10 @@ Open **Members** and click **Add member** to give someone an account. Enter thei
 | Workspace role | What they can do |
 |---|---|
 | **Owner** | Everything. Only the owner adds or removes admins. |
-| **Admin** | Configure providers, apps, knowledge, and deployments; add or remove members. |
+| **Admin** | Configure providers, agents, knowledge, and deployments; add or remove members. |
 | **Member** | Chat only, on private chat pages that give them a role. Members never see the Admin UI. See [06-chat-pages-and-members.md](06-chat-pages-and-members.md). |
 
-Workspace roles (owner, admin, member) are about who may use Agent Harness itself. They are separate from the app roles (such as `guest` or `staff`) that end users of your chatbots get.
+Workspace roles (owner, admin, member) are about who may use Agent Harness itself. They are separate from the agent roles (such as `guest` or `staff`) that end users of your chatbots get.
 
 ## What Agent Harness does not do yet
 

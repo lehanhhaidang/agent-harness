@@ -12,7 +12,7 @@ const TABS = [
   { href: "/tools", label: "tools.tabs.builtIn" },
   { href: "/tools/mcp", label: "tools.tabs.mcp" },
   { href: "/tools/apis", label: "tools.tabs.apis" },
-  { href: "/tools/apps", label: "tools.tabs.apps" },
+  { href: "/tools/agents", label: "tools.tabs.apps" },
   { href: "/tools/sandbox", label: "tools.tabs.sandbox" },
 ] as const;
 

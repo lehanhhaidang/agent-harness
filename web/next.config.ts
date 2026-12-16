@@ -14,6 +14,14 @@ const nextConfig: NextConfig = {
     // API_BLOCKING_TIMEOUT_SECONDS (default 120) with no bytes, so allow more (milliseconds).
     proxyTimeout: 150_000,
   },
+  // Apps were renamed to agents (spec P4-04): old bookmarks and links keep working.
+  async redirects() {
+    return [
+      { source: "/apps", destination: "/agents", permanent: true },
+      { source: "/apps/:path*", destination: "/agents/:path*", permanent: true },
+      { source: "/tools/apps", destination: "/tools/agents", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

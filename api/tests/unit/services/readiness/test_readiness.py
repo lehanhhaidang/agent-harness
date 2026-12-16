@@ -82,7 +82,7 @@ def test_widget_without_an_entry_and_no_enabled_deployment() -> None:
 
     assert ("widget_no_entry", "blocked", "d-widget") in failing(closed)
     assert failing(off) == {("no_deployment", "missing", str(APP))}
-    assert next(c.fix for c in evaluate(off).checks if c.code == "no_deployment") == f"/apps/{APP}/deployments"
+    assert next(c.fix for c in evaluate(off).checks if c.code == "no_deployment") == f"/agents/{APP}/deployments"
 
 
 def tool(**changes: object) -> ToolState:

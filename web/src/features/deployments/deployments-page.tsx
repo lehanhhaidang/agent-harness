@@ -26,7 +26,7 @@ const CREATABLE = ["widget", "standalone", "api"] as const;
 type Creatable = (typeof CREATABLE)[number];
 
 export function deploymentHref(appId: string, deployment: DeploymentResponse): string {
-  return `/apps/${appId}/deployments/${deployment.id}`;
+  return `/agents/${appId}/deployments/${deployment.id}`;
 }
 
 /** Every channel of the app as a divided list, with a dialog to add another channel. */

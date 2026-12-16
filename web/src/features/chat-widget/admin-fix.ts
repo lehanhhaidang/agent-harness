@@ -12,7 +12,7 @@ export function adminFixHref(token: string | undefined): string | undefined {
       app?: unknown;
     };
     return typeof json.app === "string" && /^[0-9a-f-]{36}$/i.test(json.app)
-      ? `/apps/${json.app}`
+      ? `/agents/${json.app}`
       : undefined;
   } catch {
     return undefined;
