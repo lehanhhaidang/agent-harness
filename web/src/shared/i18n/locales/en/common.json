@@ -1812,6 +1812,44 @@
     "choose": "Choose…",
     "deleteTitle": "Delete \"{{name}}\"?",
     "deleteDescription": "Its versions and runs are deleted too, and its schedule and webhook stop. This cannot be undone.",
-    "deleteWorkflow": "Delete workflow"
+    "deleteWorkflow": "Delete workflow",
+    "settingNames": {
+      "model": "Model",
+      "message": "Message",
+      "instructions": "Instructions",
+      "agent_id": "Agent",
+      "role_id": "Role",
+      "mode": "Where the agent comes from",
+      "tools": "Tools",
+      "tool": "Tool",
+      "arguments": "Arguments",
+      "knowledge_base_ids": "Knowledge bases",
+      "query": "Query",
+      "top_k": "Passages",
+      "rules": "Rules",
+      "match": "Match",
+      "list": "List",
+      "on_failure": "If an item fails",
+      "step": "Step for each item",
+      "kind": "Ask for",
+      "options": "Options",
+      "fields": "Form fields",
+      "wait_hours": "Wait (hours)",
+      "text": "Text",
+      "outputs": "Outputs",
+      "retry": "Retries",
+      "on_error": "On error",
+      "inputs": "Input fields",
+      "schedule": "Schedule",
+      "webhook": "Webhook",
+      "json": "Answer as JSON",
+      "settings": "Settings"
+    },
+    "checklist": {
+      "title": "Checklist",
+      "empty": "Nothing blocks publishing.",
+      "hint": "Fix these before publishing. Choose one to open its step.",
+      "workflow": "Workflow"
+    }
   }
 }
