@@ -33,6 +33,7 @@ class AuditAction(StrEnum):
     WORKFLOW_PUBLISHED = "workflow.published"
     WORKFLOW_TURNED_ON = "workflow.turned_on"
     WORKFLOW_TURNED_OFF = "workflow.turned_off"
+    WORKFLOW_RUN_STARTED = "workflow.run_started"
     TOOL_ATTACHED = "config.tool_attached"
     TOOL_DETACHED = "config.tool_detached"
     TOOL_POLICY_CHANGED = "config.tool_policy_changed"

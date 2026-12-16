@@ -4,12 +4,13 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.clock import utcnow
 from models.base import IdMixin, TimestampMixin, TypeBase
-from models.types import JSONColumn, LongText, StringUUID
+from models.types import EnumText, JSONColumn, LongText, StringUUID
 
 WORKFLOW_NAME_LENGTH = 100
 
@@ -47,3 +48,52 @@ class WorkflowVersion(IdMixin, TimestampMixin, TypeBase):
     published_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
+
+
+class WorkflowRun(IdMixin, TimestampMixin, TypeBase):
+    """One run. Invariants: `graph` is the graph it started with and never changes; a run in a terminal status
+    never changes again."""
+
+    __tablename__ = "workflow_runs"
+    __table_args__ = (
+        Index("ix_workflow_runs_workspace_id_workflow_id_created_at", "workspace_id", "workflow_id", "created_at"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    workflow_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflows.id", ondelete="CASCADE"))
+    version: Mapped[int | None] = mapped_column(Integer)
+    trigger: Mapped[RunTrigger] = mapped_column(EnumText(RunTrigger))
+    status: Mapped[WorkflowRunStatus] = mapped_column(EnumText(WorkflowRunStatus))
+    graph: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
+    start: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
+    outputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    started_by: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
+    )
+    error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    error_message: Mapped[str | None] = mapped_column(LongText, default=None)
+    stop_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    working_ms: Mapped[int] = mapped_column(Integer, default=0)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+class WorkflowNodeRun(IdMixin, TimestampMixin, TypeBase):
+    """A node of a run: one row per run and node key."""
+
+    __tablename__ = "workflow_node_runs"
+    __table_args__ = (UniqueConstraint("run_id", "node_key"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflow_runs.id", ondelete="CASCADE"))
+    node_key: Mapped[str] = mapped_column(String(40))
+    status: Mapped[NodeRunStatus] = mapped_column(EnumText(NodeRunStatus))
+    handle: Mapped[str | None] = mapped_column(String(32), default=None)
+    inputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    outputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    error_message: Mapped[str | None] = mapped_column(LongText, default=None)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

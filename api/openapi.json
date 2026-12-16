@@ -1252,6 +1252,7 @@
           "workflow.published",
           "workflow.turned_on",
           "workflow.turned_off",
+          "workflow.run_started",
           "config.tool_attached",
           "config.tool_detached",
           "config.tool_policy_changed",
@@ -4803,6 +4804,17 @@
         "title": "NewSigningKeyBody",
         "type": "object"
       },
+      "NodeRunStatus": {
+        "enum": [
+          "running",
+          "waiting",
+          "succeeded",
+          "failed",
+          "skipped"
+        ],
+        "title": "NodeRunStatus",
+        "type": "string"
+      },
       "OperationDiffResponse": {
         "properties": {
           "added": {
@@ -6233,6 +6245,16 @@
         ],
         "title": "RunStateResponse",
         "type": "object"
+      },
+      "RunTrigger": {
+        "enum": [
+          "manual",
+          "test",
+          "schedule",
+          "webhook"
+        ],
+        "title": "RunTrigger",
+        "type": "string"
       },
       "SandboxLimitsModel": {
         "properties": {
@@ -8179,6 +8201,112 @@
         "title": "WorkflowInfoBody",
         "type": "object"
       },
+      "WorkflowNodeRunResponse": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NodeRunStatus"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "handle",
+          "inputs",
+          "outputs",
+          "error_code",
+          "error_message",
+          "attempts",
+          "started_at",
+          "finished_at",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "WorkflowNodeRunResponse",
+        "type": "object"
+      },
       "WorkflowResponse": {
         "properties": {
           "description": {
@@ -8237,6 +8365,287 @@
           "draft_updated_at"
         ],
         "title": "WorkflowResponse",
+        "type": "object"
+      },
+      "WorkflowRunBody": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A sample webhook body, for a test run.",
+            "title": "Body"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "description": "Values for the Start node's input fields.",
+            "title": "Inputs",
+            "type": "object"
+          },
+          "test": {
+            "default": false,
+            "description": "Run the draft instead of the published version.",
+            "title": "Test",
+            "type": "boolean"
+          }
+        },
+        "title": "WorkflowRunBody",
+        "type": "object"
+      },
+      "WorkflowRunResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "graph": {
+            "additionalProperties": true,
+            "description": "The graph this run started with.",
+            "title": "Graph",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowNodeRunResponse"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "start": {
+            "additionalProperties": true,
+            "title": "Start",
+            "type": "object"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkflowRunStatus"
+          },
+          "stop_requested": {
+            "title": "Stop Requested",
+            "type": "boolean"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RunTrigger"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a test run of the draft.",
+            "title": "Version"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "working_ms": {
+            "title": "Working Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "version",
+          "trigger",
+          "status",
+          "started_by",
+          "created_at",
+          "finished_at",
+          "working_ms",
+          "error_code",
+          "graph",
+          "start",
+          "outputs",
+          "error_message",
+          "stop_requested",
+          "nodes"
+        ],
+        "title": "WorkflowRunResponse",
+        "type": "object"
+      },
+      "WorkflowRunStartedResponse": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "WorkflowRunStartedResponse",
+        "type": "object"
+      },
+      "WorkflowRunStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "waiting",
+          "succeeded",
+          "failed",
+          "stopped"
+        ],
+        "title": "WorkflowRunStatus",
+        "type": "string"
+      },
+      "WorkflowRunSummaryResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkflowRunStatus"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/RunTrigger"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a test run of the draft.",
+            "title": "Version"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "working_ms": {
+            "title": "Working Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "version",
+          "trigger",
+          "status",
+          "started_by",
+          "created_at",
+          "finished_at",
+          "working_ms",
+          "error_code"
+        ],
+        "title": "WorkflowRunSummaryResponse",
         "type": "object"
       },
       "WorkflowSummaryResponse": {
@@ -14317,6 +14726,87 @@
         ]
       }
     },
+    "/console/api/workflows/runs/{run_id}": {
+      "get": {
+        "description": "A run with the graph it ran and each node's inputs, outputs, and state.",
+        "operationId": "get_workflow_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Run",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/runs/{run_id}/stop": {
+      "post": {
+        "description": "Stop a run: at once when still queued, otherwise after the node that is running.",
+        "operationId": "stop_workflow_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Workflow Run",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflows/{workflow_id}": {
       "delete": {
         "description": "Delete the workflow with its versions.",
@@ -14449,7 +14939,7 @@
     "/console/api/workflows/{workflow_id}/draft": {
       "put": {
         "description": "Save the draft as the admin edits; the last save wins. `422 invalid_graph` when it is not a graph.",
-        "operationId": "save_draft",
+        "operationId": "save_workflow_draft",
         "parameters": [
           {
             "in": "path",
@@ -14494,7 +14984,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Save Draft",
+        "summary": "Save Workflow Draft",
         "tags": [
           "workflows"
         ]
@@ -14503,7 +14993,7 @@
     "/console/api/workflows/{workflow_id}/enabled": {
       "put": {
         "description": "Turn the workflow on or off. `422 workflow_not_published` when it has no published version.",
-        "operationId": "set_enabled",
+        "operationId": "set_workflow_enabled",
         "parameters": [
           {
             "in": "path",
@@ -14548,7 +15038,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Set Enabled",
+        "summary": "Set Workflow Enabled",
         "tags": [
           "workflows"
         ]
@@ -14598,10 +15088,136 @@
         ]
       }
     },
+    "/console/api/workflows/{workflow_id}/runs": {
+      "get": {
+        "description": "Runs of the workflow, newest first.",
+        "operationId": "list_workflow_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkflowRunStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowRunSummaryResponse"
+                  },
+                  "title": "Response List Workflow Runs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Runs",
+        "tags": [
+          "workflows"
+        ]
+      },
+      "post": {
+        "description": "Queue a run of the published version, or of the draft with `test`. `422 invalid_inputs` when the inputs do\nnot match the Start fields, `429 too_many_runs` when many runs already wait.",
+        "operationId": "start_workflow_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowRunBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRunStartedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Workflow Run",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflows/{workflow_id}/versions": {
       "get": {
         "description": "Published versions, newest first.",
-        "operationId": "list_versions",
+        "operationId": "list_workflow_versions",
         "parameters": [
           {
             "in": "path",
@@ -14622,7 +15238,7 @@
                   "items": {
                     "$ref": "#/components/schemas/VersionSummaryResponse"
                   },
-                  "title": "Response List Versions",
+                  "title": "Response List Workflow Versions",
                   "type": "array"
                 }
               }
@@ -14640,7 +15256,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "List Versions",
+        "summary": "List Workflow Versions",
         "tags": [
           "workflows"
         ]
@@ -14648,7 +15264,7 @@
     },
     "/console/api/workflows/{workflow_id}/versions/{version}": {
       "get": {
-        "operationId": "get_version",
+        "operationId": "get_workflow_version",
         "parameters": [
           {
             "in": "path",
@@ -14692,7 +15308,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get Version",
+        "summary": "Get Workflow Version",
         "tags": [
           "workflows"
         ]
@@ -14701,7 +15317,7 @@
     "/console/api/workflows/{workflow_id}/versions/{version}/restore": {
       "post": {
         "description": "Copy a published version back to the draft.",
-        "operationId": "restore_version",
+        "operationId": "restore_workflow_version",
         "parameters": [
           {
             "in": "path",
@@ -14745,7 +15361,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Restore Version",
+        "summary": "Restore Workflow Version",
         "tags": [
           "workflows"
         ]

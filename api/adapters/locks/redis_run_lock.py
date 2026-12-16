@@ -6,23 +6,23 @@ exceed the longest run.
 
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
+from uuid import UUID
 
 from redis import Redis
 from redis.exceptions import LockError
-
-from services.chat.contracts import RunId
 
 KEY_PREFIX = "chat:resume"
 
 
 class RedisRunLock:
-    def __init__(self, redis: Redis, timeout_seconds: int) -> None:
+    def __init__(self, redis: Redis, timeout_seconds: int, key_prefix: str = KEY_PREFIX) -> None:
         self._redis = redis
         self._timeout = timeout_seconds
+        self._prefix = key_prefix
 
     @contextmanager
-    def hold(self, run_id: RunId) -> Generator[bool]:
-        lock = self._redis.lock(f"{KEY_PREFIX}:{run_id}", timeout=self._timeout, blocking=False)
+    def hold(self, run_id: UUID) -> Generator[bool]:
+        lock = self._redis.lock(f"{self._prefix}:{run_id}", timeout=self._timeout, blocking=False)
         held = bool(lock.acquire(blocking=False))
         try:
             yield held

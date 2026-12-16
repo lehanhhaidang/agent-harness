@@ -1,0 +1,242 @@
+"""Records, ports, and errors of workflow runs (spec P4-05, items 11-15).
+
+Invariants:
+- A run keeps the graph it started with, so a later publish or edit never changes it.
+- Each node runs at most once per run (one node-run row per run and node key). A node found `running` when a worker
+  takes the run over is run again, except a Tool node, whose outcome is then unknown: it fails rather than act twice.
+- A run ends once: `finish` is a conditional write from `running`.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, NewType, Protocol
+from uuid import UUID
+
+from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
+from libs.caller import AccountId, WorkspaceId
+from services.workflows.contracts import WorkflowId, WorkflowsError
+
+WorkflowRunId = NewType("WorkflowRunId", UUID)
+
+TERMINAL = frozenset({WorkflowRunStatus.SUCCEEDED, WorkflowRunStatus.FAILED, WorkflowRunStatus.STOPPED})
+
+# ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class NewRun:
+    workflow_id: WorkflowId
+    version: int | None
+    """None for a test run of the draft."""
+    trigger: RunTrigger
+    graph: Mapping[str, Any]
+    start: Mapping[str, Any]
+    """The Start node's outputs: `inputs`, `body`, `time`, `trigger`."""
+    started_by: AccountId | None
+
+
+@dataclass(frozen=True, slots=True)
+class RunSummary:
+    id: "WorkflowRunId"
+    workflow_id: WorkflowId
+    version: int | None
+    trigger: RunTrigger
+    status: WorkflowRunStatus
+    started_by: AccountId | None
+    created_at: datetime
+    finished_at: datetime | None
+    working_ms: int
+    """Time spent running nodes, without time spent waiting."""
+    error_code: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class RunRecord:
+    summary: RunSummary
+    workspace_id: WorkspaceId
+    graph: Mapping[str, Any]
+    start: Mapping[str, Any]
+    outputs: Mapping[str, Any]
+    """What the End nodes reached returned, merged."""
+    error_message: str | None
+    stop_requested: bool
+
+
+@dataclass(frozen=True, slots=True)
+class NodeRun:
+    key: str
+    status: NodeRunStatus
+    handle: str | None
+    """The output handle it finished on."""
+    inputs: Mapping[str, Any]
+    """Its settings with the variables filled in."""
+    outputs: Mapping[str, Any]
+    error_code: str | None
+    error_message: str | None
+    attempts: int
+    started_at: datetime | None
+    finished_at: datetime | None
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class NodeResult:
+    outputs: Mapping[str, Any]
+    handle: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ModelAnswer:
+    text: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Passage:
+    document: str
+    text: str
+    score: float
+
+
+@dataclass(frozen=True, slots=True)
+class RunLimits:
+    max_items: int
+    """Items one For-each may run."""
+    max_working_seconds: int
+    max_queued: int
+    """Runs of one workflow that may wait in the queue."""
+    retry_seconds: int = 10
+
+
+@dataclass(frozen=True, slots=True)
+class StartRequest:
+    inputs: Mapping[str, Any] = field(default_factory=dict)
+    body: Mapping[str, Any] | None = None
+    test: bool = False
+    """Run the draft instead of the published version."""
+
+
+# ---------- ports ----------
+
+
+class WorkflowRunStore(Protocol):
+    """Runs and their node runs. Calls from the Admin UI are scoped by `workspace_id`; the worker reaches a run by
+    the id it got from the queue."""
+
+    def create(self, workspace_id: WorkspaceId, new: NewRun) -> WorkflowRunId: ...
+
+    def count_queued(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> int: ...
+
+    def get(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> RunRecord:
+        """Raises `RunNotFoundError`."""
+        ...
+
+    def load(self, run_id: WorkflowRunId) -> RunRecord | None: ...
+
+    def recent(
+        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, status: WorkflowRunStatus | None, limit: int
+    ) -> list[RunSummary]:
+        """Newest first."""
+        ...
+
+    def node_runs(self, run_id: WorkflowRunId) -> list[NodeRun]: ...
+
+    def mark_running(self, run_id: WorkflowRunId) -> bool:
+        """`queued` or `running` becomes `running`; False when the run ended."""
+        ...
+
+    def begin_node(self, run: RunRecord, key: str, inputs: Mapping[str, Any]) -> None:
+        """Write the node run as `running` (one row per run and key) and count the attempt."""
+        ...
+
+    def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
+        """Store a For-each's results so far."""
+        ...
+
+    def finish_node(self, run_id: WorkflowRunId, key: str, result: NodeResult) -> None: ...
+
+    def fail_node(self, run_id: WorkflowRunId, key: str, error: "NodeFailedError", handle: str | None) -> None: ...
+
+    def skip_nodes(self, run: RunRecord, keys: Sequence[str]) -> None: ...
+
+    def add_working_ms(self, run_id: WorkflowRunId, ms: int) -> None: ...
+
+    def finish(
+        self,
+        run_id: WorkflowRunId,
+        status: WorkflowRunStatus,
+        outputs: Mapping[str, Any],
+        error: "NodeFailedError | None" = None,
+    ) -> bool:
+        """End a `running` run; False when it already ended."""
+        ...
+
+    def request_stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
+        """Raises `RunNotFoundError`. A queued run stops at once; a running one after its current node."""
+        ...
+
+
+class RunQueue(Protocol):
+    def enqueue(self, run_id: WorkflowRunId) -> None: ...
+
+
+class RunLock(Protocol):
+    def hold(self, run_id: WorkflowRunId) -> Any:
+        """A context manager giving whether this worker now holds the run."""
+        ...
+
+
+class WorkflowModels(Protocol):
+    def complete(
+        self, workspace_id: WorkspaceId, model: Mapping[str, str], instructions: str, message: str
+    ) -> ModelAnswer:
+        """One model answer. Raises `NodeFailedError` (`model_not_configured`, `model_unavailable`, ...)."""
+        ...
+
+
+class WorkflowTools(Protocol):
+    def call(
+        self, workspace_id: WorkspaceId, run_id: WorkflowRunId, tool: str, arguments: Mapping[str, Any], key: str
+    ) -> str:
+        """Call a workspace tool with the idempotency key `key` and record it in the audit log. Returns its text.
+
+        Raises `NodeFailedError` with the tool's error code."""
+        ...
+
+
+class WorkflowKnowledge(Protocol):
+    def search(
+        self, workspace_id: WorkspaceId, knowledge_base_ids: Sequence[str], query: str, top_k: int
+    ) -> list[Passage]:
+        """Passages of the bases, best first. The workflow's builder chose the bases, so no role filter is applied
+        beyond the workspace's own roles. Raises `NodeFailedError` (`knowledge_base_not_found`)."""
+        ...
+
+
+# ---------- errors ----------
+
+
+class NodeFailedError(Exception):
+    """A node could not finish. `code` is stable; `message` is safe to show to the admin."""
+
+    def __init__(self, code: str, message: str = "") -> None:
+        super().__init__(code)
+        self.code = code
+        self.message = message or code.replace("_", " ").capitalize() + "."
+
+
+class RunNotFoundError(WorkflowsError):
+    message = "This run does not exist."
+
+
+class TooManyRunsError(WorkflowsError):
+    message = "This workflow already has many runs waiting. Try again when some have finished."
+
+
+class InvalidInputsError(WorkflowsError):
+    message = "The inputs do not match the workflow's Start fields."
