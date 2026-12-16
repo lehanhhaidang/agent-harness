@@ -13,6 +13,7 @@ import {
 } from "@/shared/api";
 import { CheckboxField, Input } from "@/shared/ui";
 
+import type { FieldIssue } from "./field-issues";
 import { canFail, type GraphNode, type NodeKind } from "./graph";
 import {
   ChoiceSetting,
@@ -29,7 +30,8 @@ export type SettingsProps = {
   node: GraphNode;
   settings: Settings;
   variables: string[];
-  problemOf: (setting: string) => string | null;
+  /** Each setting's problem as its field shows it. */
+  issueOf: (setting: string) => FieldIssue;
   onChange: (settings: Settings) => void;
   /** Distinguishes nested settings (a For-each step) from the node's own, for editor state. */
   path?: string;
@@ -62,7 +64,7 @@ function text(props: SettingsProps, name: string, label: string, multiline = fal
       variables={props.variables}
       onChange={(value) => set(name, value)}
       multiline={multiline}
-      problem={props.problemOf(name)}
+      issue={props.issueOf(name)}
     />
   );
 }
@@ -82,7 +84,7 @@ function StartSettings(props: SettingsProps) {
       <Row
         label={t("workflows.start.inputs")}
         hint={t("workflows.start.inputsHint")}
-        problem={props.problemOf("inputs")}
+        issue={props.issueOf("inputs")}
       >
         <RowList
           items={fields}
@@ -170,7 +172,7 @@ function ScheduleSettings(props: SettingsProps & { schedule: Settings }) {
       <Row
         label={t("workflows.start.cron")}
         hint={t("workflows.start.cronHint")}
-        problem={props.problemOf("schedule")}
+        issue={props.issueOf("schedule")}
       >
         <Input
           value={String(props.schedule.cron ?? "")}
@@ -210,7 +212,7 @@ function ModelSetting(props: SettingsProps) {
     model: null,
   };
   return (
-    <Row label={t("workflows.fields.model")} problem={props.problemOf("model")}>
+    <Row label={t("workflows.fields.model")} issue={props.issueOf("model")}>
       <ModelChoiceFields
         key={`${props.node.key}:${props.path ?? ""}:model`}
         value={model}
@@ -235,7 +237,7 @@ function AgentSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.agent.source")}
-        problem={props.problemOf("mode")}
+        issue={props.issueOf("mode")}
         value={mode}
         options={[
           { value: "use", label: t("workflows.agent.use") },
@@ -247,7 +249,7 @@ function AgentSettings(props: SettingsProps) {
         <>
           <ChoiceSetting
             label={t("workflows.agent.agent")}
-            problem={props.problemOf("agent_id")}
+            issue={props.issueOf("agent_id")}
             value={agentId || null}
             options={(apps.data ?? []).map((app) => ({ value: app.id, label: app.name }))}
             onChange={(value) =>
@@ -256,7 +258,7 @@ function AgentSettings(props: SettingsProps) {
           />
           <ChoiceSetting
             label={t("workflows.agent.role")}
-            problem={props.problemOf("role_id")}
+            issue={props.issueOf("role_id")}
             value={props.settings.role_id ?? null}
             options={(roles.data ?? []).map((role) => ({ value: role.id, label: role.name }))}
             onChange={(value) => set("role_id", value)}
@@ -279,7 +281,7 @@ function ToolsSetting(props: SettingsProps) {
   const set = setterOf(props);
   const tools = (props.settings.tools as { name: string; mode: string }[] | undefined) ?? [];
   return (
-    <Row label={t("workflows.agent.tools")} problem={props.problemOf("tools")}>
+    <Row label={t("workflows.agent.tools")} issue={props.issueOf("tools")}>
       <RowList
         items={tools}
         blank={{ name: "", mode: "allow" }}
@@ -350,13 +352,13 @@ function ToolSettings(props: SettingsProps) {
   );
   return (
     <>
-      <Row label={t("workflows.tool.tool")} problem={props.problemOf("tool")}>
+      <Row label={t("workflows.tool.tool")} issue={props.issueOf("tool")}>
         <ToolNameInput
           value={String(props.settings.tool ?? "")}
           onChange={(name) => set("tool", name)}
         />
       </Row>
-      <Row label={t("workflows.tool.arguments")} problem={props.problemOf("arguments")}>
+      <Row label={t("workflows.tool.arguments")} issue={props.issueOf("arguments")}>
         <RowList
           items={args}
           blank={{ name: "", value: "" }}
@@ -399,7 +401,7 @@ function KnowledgeSettings(props: SettingsProps) {
   const chosen = new Set((props.settings.knowledge_base_ids as string[] | undefined) ?? []);
   return (
     <>
-      <Row label={t("workflows.knowledge.bases")} problem={props.problemOf("knowledge_base_ids")}>
+      <Row label={t("workflows.knowledge.bases")} issue={props.issueOf("knowledge_base_ids")}>
         {(bases.data ?? []).map((base) => (
           <CheckboxField
             key={base.id}
@@ -421,7 +423,7 @@ function KnowledgeSettings(props: SettingsProps) {
         min={1}
         max={20}
         onChange={(value) => set("top_k", value)}
-        problem={props.problemOf("top_k")}
+        issue={props.issueOf("top_k")}
       />
     </>
   );
@@ -448,7 +450,7 @@ function ConditionSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.condition.match")}
-        problem={props.problemOf("match")}
+        issue={props.issueOf("match")}
         value={props.settings.match ?? "all"}
         options={[
           { value: "all", label: t("workflows.condition.all") },
@@ -456,7 +458,7 @@ function ConditionSettings(props: SettingsProps) {
         ]}
         onChange={(value) => set("match", value)}
       />
-      <Row label={t("workflows.condition.rules")} problem={props.problemOf("rules")}>
+      <Row label={t("workflows.condition.rules")} issue={props.issueOf("rules")}>
         <RowList
           items={rules}
           blank={{ left: "", operator: "equals", right: "" }}
@@ -508,7 +510,7 @@ function ForEachSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.forEach.list")}
-        problem={props.problemOf("list")}
+        issue={props.issueOf("list")}
         value={props.settings.list ?? null}
         options={props.variables
           .filter((name) => name.includes("."))
@@ -517,7 +519,7 @@ function ForEachSettings(props: SettingsProps) {
       />
       <ChoiceSetting
         label={t("workflows.forEach.onFailure")}
-        problem={props.problemOf("on_failure")}
+        issue={props.issueOf("on_failure")}
         value={props.settings.on_failure ?? "stop"}
         options={[
           { value: "stop", label: t("workflows.forEach.stop") },
@@ -527,7 +529,7 @@ function ForEachSettings(props: SettingsProps) {
       />
       <ChoiceSetting
         label={t("workflows.forEach.step")}
-        problem={props.problemOf("step")}
+        issue={props.issueOf("step")}
         value={step.type}
         options={(["agent", "llm", "tool"] as const).map((kind) => ({
           value: kind,
@@ -541,7 +543,7 @@ function ForEachSettings(props: SettingsProps) {
           settings={step.settings}
           path={`step:${step.type}`}
           variables={["item", "index", ...props.variables]}
-          problemOf={(name) => props.problemOf(`step.${name}`)}
+          issueOf={(name) => props.issueOf(`step.${name}`)}
           onChange={(settings) => set("step", { type: step.type, settings })}
         />
       </div>
@@ -557,7 +559,7 @@ function AskSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.ask.kind")}
-        problem={props.problemOf("kind")}
+        issue={props.issueOf("kind")}
         value={props.settings.kind ?? "approval"}
         options={(["approval", "confirm", "choose"] as const).map((kind) => ({
           value: kind,
@@ -567,7 +569,7 @@ function AskSettings(props: SettingsProps) {
       />
       {text(props, "message", t("workflows.fields.message"), true)}
       {props.settings.kind === "choose" ? (
-        <Row label={t("workflows.ask.options")} problem={props.problemOf("options")}>
+        <Row label={t("workflows.ask.options")} issue={props.issueOf("options")}>
           <RowList
             items={options}
             blank={{ id: "", label: "" }}
@@ -595,7 +597,7 @@ function AskSettings(props: SettingsProps) {
         min={1}
         max={720}
         onChange={(value) => set("wait_hours", value)}
-        problem={props.problemOf("wait_hours")}
+        issue={props.issueOf("wait_hours")}
       />
     </>
   );
@@ -616,7 +618,7 @@ function EndSettings(props: SettingsProps) {
     <Row
       label={t("workflows.end.outputs")}
       hint={t("workflows.end.outputsHint")}
-      problem={props.problemOf("outputs")}
+      issue={props.issueOf("outputs")}
     >
       <RowList
         items={outputs}
@@ -656,11 +658,11 @@ function FailureSettings(props: SettingsProps) {
         min={0}
         max={3}
         onChange={(value) => set("retry", value)}
-        problem={props.problemOf("retry")}
+        issue={props.issueOf("retry")}
       />
       <ChoiceSetting
         label={t("workflows.failure.onError")}
-        problem={props.problemOf("on_error")}
+        issue={props.issueOf("on_error")}
         value={props.settings.on_error ?? "stop"}
         options={[
           { value: "stop", label: t("workflows.failure.stop") },

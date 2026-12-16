@@ -1,0 +1,1549 @@
+{
+  "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order.",
+  "cases": [
+    {
+      "name": "starter draft",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "news workflow",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "title": "Topic"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "key": "fetch",
+            "type": "tool",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "tool": "fetch_page",
+              "arguments": {
+                "url": "https://x/{{start.inputs.topic}}"
+              }
+            }
+          },
+          {
+            "key": "links",
+            "type": "llm",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "model": {
+                "provider": "openai",
+                "model": "gpt-test"
+              },
+              "message": "Links {{fetch.text}}",
+              "json": true
+            }
+          },
+          {
+            "key": "each",
+            "type": "for_each",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "list": "{{links.json}}",
+              "step": {
+                "type": "agent",
+                "settings": {
+                  "mode": "use",
+                  "agent_id": "a",
+                  "role_id": "r",
+                  "message": "{{item}} {{index}}"
+                }
+              }
+            }
+          },
+          {
+            "key": "post",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{each.results}}"
+            }
+          },
+          {
+            "key": "check",
+            "type": "ask",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "kind": "approval",
+              "message": "Post? {{post.text}}"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "post",
+                  "value": "{{post.text}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "fetch"
+          },
+          {
+            "source": "fetch",
+            "handle": "out",
+            "target": "links"
+          },
+          {
+            "source": "links",
+            "handle": "out",
+            "target": "each"
+          },
+          {
+            "source": "each",
+            "handle": "out",
+            "target": "post"
+          },
+          {
+            "source": "post",
+            "handle": "out",
+            "target": "check"
+          },
+          {
+            "source": "check",
+            "handle": "approved",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "no start, no end, cycle",
+      "graph": {
+        "nodes": [
+          {
+            "key": "a",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            }
+          },
+          {
+            "key": "b",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "y"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "a",
+            "handle": "out",
+            "target": "b"
+          },
+          {
+            "source": "b",
+            "handle": "out",
+            "target": "a"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "one_start_needed",
+          "node": null,
+          "setting": null
+        },
+        {
+          "code": "end_needed",
+          "node": null,
+          "setting": null
+        },
+        {
+          "code": "cycle",
+          "node": null,
+          "setting": null
+        }
+      ]
+    },
+    {
+      "name": "unreachable step",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "lost",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "unreachable",
+          "node": "lost",
+          "setting": null
+        }
+      ]
+    },
+    {
+      "name": "edge rules",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "t",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "t"
+          },
+          {
+            "source": "t",
+            "handle": "out",
+            "target": "end"
+          },
+          {
+            "source": "t",
+            "handle": "out",
+            "target": "end"
+          },
+          {
+            "source": "t",
+            "handle": "out",
+            "target": "start"
+          },
+          {
+            "source": "t",
+            "handle": "maybe",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "duplicate_edge",
+          "node": "t",
+          "setting": null
+        },
+        {
+          "code": "invalid_edge",
+          "node": "start",
+          "setting": null
+        },
+        {
+          "code": "unknown_handle",
+          "node": "t",
+          "setting": "maybe"
+        },
+        {
+          "code": "cycle",
+          "node": null,
+          "setting": null
+        }
+      ]
+    },
+    {
+      "name": "error branch handle needs on_error",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "ask",
+            "type": "llm",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "model": {
+                "provider": "openai",
+                "model": "gpt-test"
+              },
+              "message": "hi"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "ask"
+          },
+          {
+            "source": "ask",
+            "handle": "out",
+            "target": "end"
+          },
+          {
+            "source": "ask",
+            "handle": "error",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "unknown_handle",
+          "node": "ask",
+          "setting": "error"
+        }
+      ]
+    },
+    {
+      "name": "new LLM step",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "llm",
+            "type": "llm",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "message": "",
+              "instructions": "",
+              "json": false
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "llm"
+          },
+          {
+            "source": "llm",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "llm",
+          "setting": "model"
+        },
+        {
+          "code": "setting_required",
+          "node": "llm",
+          "setting": "message"
+        }
+      ]
+    },
+    {
+      "name": "new agent step, use",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "agent",
+            "type": "agent",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "mode": "use",
+              "message": ""
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "agent"
+          },
+          {
+            "source": "agent",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "agent",
+          "setting": "message"
+        },
+        {
+          "code": "setting_required",
+          "node": "agent",
+          "setting": "agent_id"
+        },
+        {
+          "code": "setting_required",
+          "node": "agent",
+          "setting": "role_id"
+        }
+      ]
+    },
+    {
+      "name": "agent step chosen",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "agent",
+            "type": "agent",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "mode": "use",
+              "message": "Hi",
+              "agent_id": "a",
+              "role_id": "r"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "agent"
+          },
+          {
+            "source": "agent",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "agent defined here",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "agent",
+            "type": "agent",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "mode": "define",
+              "message": "Hi",
+              "tools": [
+                {
+                  "name": "t",
+                  "mode": "never"
+                }
+              ]
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "agent"
+          },
+          {
+            "source": "agent",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "agent",
+          "setting": "model"
+        },
+        {
+          "code": "setting_required",
+          "node": "agent",
+          "setting": "instructions"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "agent",
+          "setting": "tools"
+        }
+      ]
+    },
+    {
+      "name": "new tool step",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "tool",
+            "type": "tool",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "tool": "",
+              "arguments": {},
+              "mode": "allow",
+              "retry": 9
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "tool"
+          },
+          {
+            "source": "tool",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "tool",
+          "setting": "tool"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "tool",
+          "setting": "retry"
+        }
+      ]
+    },
+    {
+      "name": "knowledge",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "kb",
+            "type": "knowledge",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "knowledge_base_ids": [],
+              "query": "",
+              "top_k": 99
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "kb"
+          },
+          {
+            "source": "kb",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "kb",
+          "setting": "knowledge_base_ids"
+        },
+        {
+          "code": "setting_required",
+          "node": "kb",
+          "setting": "query"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "kb",
+          "setting": "top_k"
+        }
+      ]
+    },
+    {
+      "name": "condition",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "if",
+            "type": "condition",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "match": "all",
+              "rules": [
+                {
+                  "left": "",
+                  "operator": "equals",
+                  "right": ""
+                }
+              ]
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "if"
+          },
+          {
+            "source": "if",
+            "handle": "true",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "if",
+          "setting": "rules"
+        }
+      ]
+    },
+    {
+      "name": "condition without rules",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "if",
+            "type": "condition",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "rules": []
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "if"
+          },
+          {
+            "source": "if",
+            "handle": "false",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "if",
+          "setting": "rules"
+        }
+      ]
+    },
+    {
+      "name": "for each new",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "each",
+            "type": "for_each",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "list": "",
+              "on_failure": "stop",
+              "step": {
+                "type": "llm",
+                "settings": {
+                  "message": ""
+                }
+              }
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "each"
+          },
+          {
+            "source": "each",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "variable_required",
+          "node": "each",
+          "setting": "list"
+        },
+        {
+          "code": "setting_required",
+          "node": "each",
+          "setting": "step.model"
+        },
+        {
+          "code": "setting_required",
+          "node": "each",
+          "setting": "step.message"
+        }
+      ]
+    },
+    {
+      "name": "ask choose one option",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "ask",
+            "type": "ask",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "kind": "choose",
+              "message": "Pick",
+              "options": [
+                {
+                  "id": "a",
+                  "label": "A"
+                }
+              ],
+              "wait_hours": 24
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "ask"
+          },
+          {
+            "source": "ask",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "ask",
+          "setting": "options"
+        }
+      ]
+    },
+    {
+      "name": "ask new",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "ask",
+            "type": "ask",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "kind": "approval",
+              "message": "",
+              "wait_hours": 0
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "ask"
+          },
+          {
+            "source": "ask",
+            "handle": "approved",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "ask",
+          "setting": "message"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "ask",
+          "setting": "wait_hours"
+        }
+      ]
+    },
+    {
+      "name": "template empty",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "t",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": ""
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "t"
+          },
+          {
+            "source": "t",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "t",
+          "setting": "text"
+        }
+      ]
+    },
+    {
+      "name": "end outputs",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "x",
+                  "value": "1"
+                },
+                {
+                  "name": "x",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "end",
+          "setting": "outputs"
+        }
+      ]
+    },
+    {
+      "name": "end output name",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "1bad",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "end",
+          "setting": "outputs"
+        }
+      ]
+    },
+    {
+      "name": "variables",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "a",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{b.text}} {{start.nothing}} {{ghost.text}} {{start.inputs.topic}} {{item}}"
+            }
+          },
+          {
+            "key": "b",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "ok"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "a"
+          },
+          {
+            "source": "a",
+            "handle": "out",
+            "target": "b"
+          },
+          {
+            "source": "b",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "variable_not_upstream",
+          "node": "a",
+          "setting": "text"
+        },
+        {
+          "code": "unknown_field",
+          "node": "a",
+          "setting": "text"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "a",
+          "setting": "text"
+        },
+        {
+          "code": "unknown_field",
+          "node": "a",
+          "setting": "text"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "a",
+          "setting": "text"
+        }
+      ]
+    },
+    {
+      "name": "start inputs and schedule",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "bad name": {
+                    "type": "string"
+                  }
+                }
+              },
+              "schedule": {
+                "cron": "0 8 * * *",
+                "timezone": "Mars/Base"
+              }
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "inputs"
+        },
+        {
+          "code": "invalid_timezone",
+          "node": "start",
+          "setting": "schedule"
+        }
+      ]
+    },
+    {
+      "name": "schedule without cron",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "schedule": {
+                "cron": " "
+              }
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "start",
+          "setting": "schedule"
+        }
+      ]
+    }
+  ]
+}

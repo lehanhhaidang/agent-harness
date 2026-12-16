@@ -6,11 +6,15 @@ on:
     paths:
       - "web/**"
       - "api/openapi.json"
+      # Workflow checks the canvas shares with the API (features/workflows/checks.test.ts).
+      - "api/tests/fixtures/workflow_checks.json"
       - ".github/workflows/ci-web.yml"
   pull_request:
     paths:
       - "web/**"
       - "api/openapi.json"
+      # Workflow checks the canvas shares with the API (features/workflows/checks.test.ts).
+      - "api/tests/fixtures/workflow_checks.json"
       - ".github/workflows/ci-web.yml"
 
 permissions:

@@ -6,32 +6,40 @@ import { useTranslation } from "react-i18next";
 
 import { Button, CheckboxField, Input, SelectField, type SelectOption } from "@/shared/ui";
 
+import { type FieldIssue, useLeaveSetting } from "./field-issues";
 import { VariableInput } from "./variable-input";
 
-/** A labelled row of the settings panel, with the setting's problem under it. */
+/**
+ * A labelled row of the settings panel, with the setting's problem under it. `data-setting` tells the panel which
+ * setting the admin leaves when focus moves out of the row.
+ */
 export function Row({
   label,
   hint,
-  problem,
+  issue,
   children,
 }: {
   label: string;
   hint?: string;
-  problem?: string | null;
+  issue?: FieldIssue;
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-setting={issue?.setting}>
       <span className="text-sm font-medium">{label}</span>
       {children}
       {hint ? <span className="text-xs text-muted">{hint}</span> : null}
-      {problem ? (
-        <span role="alert" className="text-xs text-danger">
-          {problem}
-        </span>
-      ) : null}
+      <IssueText issue={issue} />
     </div>
   );
+}
+
+function IssueText({ issue }: { issue?: FieldIssue }) {
+  return issue?.message ? (
+    <span role="alert" className="text-xs text-danger">
+      {issue.message}
+    </span>
+  ) : null;
 }
 
 export function TextSetting({
@@ -40,7 +48,7 @@ export function TextSetting({
   variables,
   onChange,
   multiline,
-  problem,
+  issue,
   hint,
   inputKey,
 }: {
@@ -49,20 +57,20 @@ export function TextSetting({
   variables: string[];
   onChange: (value: string) => void;
   multiline?: boolean;
-  problem?: string | null;
+  issue?: FieldIssue;
   hint?: string;
   /** Changes when another node is shown, so the editor starts from that node's text. */
   inputKey: string;
 }) {
   return (
-    <Row label={label} hint={hint} problem={problem}>
+    <Row label={label} hint={hint} issue={issue}>
       <VariableInput
         key={inputKey}
         value={typeof value === "string" ? value : ""}
         variables={variables}
         onChange={onChange}
         multiline={multiline}
-        invalid={Boolean(problem)}
+        invalid={Boolean(issue?.message)}
       />
     </Row>
   );
@@ -74,31 +82,32 @@ export function ChoiceSetting({
   options,
   onChange,
   placeholder,
-  problem,
+  issue,
 }: {
   label: string;
   value: unknown;
   options: SelectOption[];
   onChange: (value: string) => void;
   placeholder?: string;
-  problem?: string | null;
+  issue?: FieldIssue;
 }) {
   const { t } = useTranslation();
+  const leave = useLeaveSetting();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5" data-setting={issue?.setting}>
       <SelectField
         label={label}
         options={options}
         // Always controlled: `null` until something is chosen, so the select never switches modes.
         value={typeof value === "string" && value ? value : null}
         placeholder={placeholder ?? t("workflows.choose")}
-        onValueChange={onChange}
+        onValueChange={(next) => {
+          onChange(next);
+          // Choosing commits the value: its problem, if any, shows now (and a fixed one is gone already).
+          if (issue) leave(issue.setting);
+        }}
       />
-      {problem ? (
-        <span role="alert" className="text-xs text-danger">
-          {problem}
-        </span>
-      ) : null}
+      <IssueText issue={issue} />
     </div>
   );
 }
@@ -109,17 +118,17 @@ export function NumberSetting({
   min,
   max,
   onChange,
-  problem,
+  issue,
 }: {
   label: string;
   value: unknown;
   min: number;
   max: number;
   onChange: (value: number) => void;
-  problem?: string | null;
+  issue?: FieldIssue;
 }) {
   return (
-    <Row label={label} problem={problem}>
+    <Row label={label} issue={issue}>
       <Input
         type="number"
         min={min}
