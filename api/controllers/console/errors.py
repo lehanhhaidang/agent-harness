@@ -142,7 +142,13 @@ from services.workflows.contracts import (
     WorkflowsError,
 )
 from services.workflows.request_contracts import AlreadyDecidedError, InvalidAnswerError, RequestNotFoundError
-from services.workflows.run_contracts import InvalidInputsError, RunNotFoundError, TooManyRunsError
+from services.workflows.run_contracts import (
+    InvalidInputsError,
+    RunNotFoundError,
+    TooManyRunsError,
+    WebhookBodyError,
+    WebhookNotFoundError,
+)
 
 ConsoleError = (
     SetupAgentError
@@ -238,6 +244,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     AlreadyDecidedError: (status.HTTP_409_CONFLICT, "already_decided"),
     InvalidAnswerError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_answer"),
     TooManyRunsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_runs"),
+    WebhookNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
+    WebhookBodyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_body"),
     InvalidInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_inputs"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),

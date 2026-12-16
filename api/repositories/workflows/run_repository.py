@@ -5,10 +5,11 @@ the row. Ending a run is a conditional write from `running` (or `queued`, for a 
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import CursorResult, delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.workflows import NodeRunStatus, WorkflowRunStatus
@@ -235,6 +236,20 @@ class SqlWorkflowRunStore:
         )
         with self._sessions.begin() as session:
             return _changed(session, statement) == 1
+
+    def has_open(self, workflow_id: WorkflowId) -> bool:
+        with self._sessions() as session:
+            found = session.scalar(
+                select(WorkflowRun.id)
+                .where(WorkflowRun.workflow_id == workflow_id, WorkflowRun.status.in_(OPEN))
+                .limit(1)
+            )
+            return found is not None
+
+    def forget_before(self, cutoff: datetime) -> int:
+        statement = delete(WorkflowRun).where(WorkflowRun.finished_at.is_not(None), WorkflowRun.finished_at < cutoff)
+        with self._sessions.begin() as session:
+            return _changed(session, statement)
 
     def request_stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
         with self._sessions.begin() as session:

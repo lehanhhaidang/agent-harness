@@ -1,16 +1,20 @@
 """Creating, editing, and publishing workflows (spec P4-05, items 1, 2, and 10)."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from domain.workflows.checks import publish_problems
-from domain.workflows.graph import Graph, GraphShapeError, dump, parse
+from domain.workflows.graph import Graph, GraphShapeError, Problem, dump, parse
 from enums.audit import AuditAction, AuditActor
+from enums.workflows import NodeType
 from libs.caller import AdminCaller
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.contracts import (
     MAX_DESCRIPTION,
     MAX_NAME,
+    CronSchedules,
     DraftSaved,
     InvalidGraphError,
     InvalidWorkflowError,
@@ -25,6 +29,16 @@ from services.workflows.contracts import (
     WorkflowSummary,
 )
 
+HOOK_PATH = "/hooks/workflows"
+
+
+@dataclass(frozen=True, slots=True)
+class WebhookAddress:
+    path: str
+    url: str | None
+    """The full address; None while `PUBLIC_URL` is not set."""
+
+
 STARTER_DRAFT: Mapping[str, Any] = {
     "nodes": [
         {"key": "start", "type": "start", "title": "Start", "position": {"x": 0, "y": 0}, "settings": {}},
@@ -35,13 +49,16 @@ STARTER_DRAFT: Mapping[str, Any] = {
 """A new workflow opens with a Start node joined to an End node (spec P4-06, item 1)."""
 
 
+@dataclass(frozen=True, slots=True)
 class WorkflowService:
     """Use cases of workflows. Every caller is an owner or admin, admitted by the transport layer."""
 
-    def __init__(self, store: WorkflowStore, limits: WorkflowLimits, audit: AuditLog) -> None:
-        self.store = store
-        self.limits = limits
-        self.audit = audit
+    store: WorkflowStore
+    limits: WorkflowLimits
+    audit: AuditLog
+    schedules: CronSchedules
+    clock: Callable[[], datetime]
+    public_url: str | None = None
 
     def all(self, caller: AdminCaller) -> list[WorkflowSummary]:
         return self.store.all(caller.workspace_id)
@@ -65,16 +82,18 @@ class WorkflowService:
         graph = self._parse(caller, raw)
         self.store.get(caller.workspace_id, workflow_id)
         saved_at = self.store.save_draft(caller.workspace_id, workflow_id, dump(graph))
-        return DraftSaved(updated_at=saved_at, problems=tuple(publish_problems(graph)))
+        return DraftSaved(updated_at=saved_at, problems=tuple(self._problems(caller, graph)))
 
     def publish(self, caller: AdminCaller, workflow_id: WorkflowId) -> VersionSummary:
         """Store the draft as the next version. Raises `InvalidWorkflowError` with every problem found."""
         record = self.store.get(caller.workspace_id, workflow_id)
         graph = self._parse(caller, record.draft)
-        problems = publish_problems(graph)
+        problems = self._problems(caller, graph)
         if problems:
             raise InvalidWorkflowError(problems)
         version = self.store.publish(caller.workspace_id, workflow_id, dump(graph), caller.account_id)
+        if record.summary.enabled:
+            self.store.set_next_run(caller.workspace_id, workflow_id, self.next_run(graph))
         self._audit(caller, AuditAction.WORKFLOW_PUBLISHED, workflow_id, version=version.version)
         return version
 
@@ -94,12 +113,46 @@ class WorkflowService:
     def set_enabled(self, caller: AdminCaller, workflow_id: WorkflowId, enabled: bool) -> WorkflowRecord:
         """Raises `NotPublishedError` when turning on a workflow never published."""
         self.store.set_enabled(caller.workspace_id, workflow_id, enabled)
+        next_run = None
+        if enabled:
+            published = self.store.get(caller.workspace_id, workflow_id).summary.published_version
+            version = self.store.version(caller.workspace_id, workflow_id, published or 0)
+            next_run = self.next_run(self._parse(caller, version.graph))
+        self.store.set_next_run(caller.workspace_id, workflow_id, next_run)
         action = AuditAction.WORKFLOW_TURNED_ON if enabled else AuditAction.WORKFLOW_TURNED_OFF
         self._audit(caller, action, workflow_id)
         return self.store.get(caller.workspace_id, workflow_id)
 
     def delete(self, caller: AdminCaller, workflow_id: WorkflowId) -> None:
         self.store.delete(caller.workspace_id, workflow_id)
+
+    def webhook(self, caller: AdminCaller, workflow_id: WorkflowId, rotate: bool = False) -> WebhookAddress:
+        """The address that starts the workflow; `rotate` cuts off the old one. Made on first use."""
+        token = self.store.webhook_token(caller.workspace_id, workflow_id, rotate)
+        path = f"{HOOK_PATH}/{token}"
+        base = (self.public_url or "").rstrip("/")
+        return WebhookAddress(path=path, url=f"{base}{path}" if base else None)
+
+    def next_run(self, graph: Graph, after: datetime | None = None) -> datetime | None:
+        """When the Start node's schedule fires next, or None without a schedule."""
+        schedule = start_schedule(graph)
+        if schedule is None:
+            return None
+        return self.schedules.next_after(schedule["cron"], schedule.get("timezone", "UTC"), after or self.clock())
+
+    def _problems(self, caller: AdminCaller, graph: Graph) -> list[Problem]:
+        problems = publish_problems(graph)
+        schedule = start_schedule(graph)
+        if schedule is None or any(p.setting == "schedule" for p in problems):
+            return problems
+        cron, zone = str(schedule["cron"]), str(schedule.get("timezone", "UTC"))
+        if not self.schedules.valid(cron):
+            return [*problems, Problem("invalid_cron", start_key_of(graph), "schedule")]
+        first = self.schedules.next_after(cron, zone, self.clock())
+        second = self.schedules.next_after(cron, zone, first)
+        if second - first < timedelta(minutes=self.limits.min_schedule_minutes(caller.workspace_id)):
+            return [*problems, Problem("schedule_too_often", start_key_of(graph), "schedule")]
+        return problems
 
     def _parse(self, caller: AdminCaller, raw: Any) -> Graph:
         try:
@@ -117,6 +170,16 @@ class WorkflowService:
                 details={"workflow_id": str(workflow_id), **details},
             )
         )
+
+
+def start_schedule(graph: Graph) -> Mapping[str, Any] | None:
+    start = next((node for node in graph.nodes if node.type is NodeType.START), None)
+    schedule = start.settings.get("schedule") if start else None
+    return schedule if isinstance(schedule, Mapping) and schedule.get("cron") else None
+
+
+def start_key_of(graph: Graph) -> str:
+    return next((node.key for node in graph.nodes if node.type is NodeType.START), "start")
 
 
 def _checked_info(name: str, description: str) -> tuple[str, str]:

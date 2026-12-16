@@ -111,6 +111,9 @@ class RunLimits:
     max_queued: int
     """Runs of one workflow that may wait in the queue."""
     retry_seconds: int = 10
+    retention_days: int = 30
+    webhook_calls_per_minute: int = 30
+    max_body_bytes: int = 256 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +191,14 @@ class WorkflowRunStore(Protocol):
         """End a `running` run; False when it already ended."""
         ...
 
+    def has_open(self, workflow_id: WorkflowId) -> bool:
+        """Whether a run of the workflow is queued, running, or waiting."""
+        ...
+
+    def forget_before(self, cutoff: datetime) -> int:
+        """Delete runs that ended before `cutoff`; returns how many."""
+        ...
+
     def request_stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
         """Raises `RunNotFoundError`. A queued run stops at once; a running one after its current node."""
         ...
@@ -248,6 +259,16 @@ class RunNotFoundError(WorkflowsError):
 
 class TooManyRunsError(WorkflowsError):
     message = "This workflow already has many runs waiting. Try again when some have finished."
+
+
+class WebhookNotFoundError(WorkflowsError):
+    """Unknown token, or a workflow that is off, unpublished, or has no webhook: the same answer for all."""
+
+    message = "Not found."
+
+
+class WebhookBodyError(WorkflowsError):
+    message = "The body must be a JSON object of at most 256 KB."
 
 
 class InvalidInputsError(WorkflowsError):

@@ -1,5 +1,6 @@
 """SQL implementation of `WorkflowStore`. Every statement filters by `workspace_id`."""
 
+import secrets
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, cast
@@ -14,6 +15,7 @@ from models import Workflow, WorkflowVersion
 from services.workflows.contracts import (
     NewWorkflow,
     NotPublishedError,
+    TriggerTarget,
     VersionNotFoundError,
     VersionRecord,
     VersionSummary,
@@ -24,6 +26,8 @@ from services.workflows.contracts import (
     WorkflowSummary,
 )
 
+TOKEN_BYTES = 24
+"""32 URL-safe characters."""
 PUBLISH_ATTEMPTS = 3
 """Two publishes at once pick the same next number; the loser tries again with the next one."""
 
@@ -147,6 +151,61 @@ class SqlWorkflowStore:
             if _changed(session, statement) == 0:
                 raise WorkflowNotFoundError
 
+    def set_next_run(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, at: datetime | None) -> None:
+        with self._sessions.begin() as session:
+            session.execute(
+                update(Workflow)
+                .where(Workflow.workspace_id == workspace_id, Workflow.id == workflow_id)
+                .values(next_run_at=at)
+            )
+
+    def webhook_token(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, rotate: bool) -> str:
+        with self._sessions.begin() as session:
+            row = session.scalar(
+                select(Workflow)
+                .where(Workflow.workspace_id == workspace_id, Workflow.id == workflow_id)
+                .with_for_update()
+            )
+            if row is None:
+                raise WorkflowNotFoundError
+            token = row.webhook_token
+            if rotate or token is None:
+                token = secrets.token_urlsafe(TOKEN_BYTES)
+                row.webhook_token = token
+            return token
+
+    def by_token(self, token: str) -> TriggerTarget | None:
+        with self._sessions() as session:
+            row = session.scalar(select(Workflow).where(Workflow.webhook_token == token))
+            return None if row is None else _target(row)
+
+    def due(self, now: datetime, limit: int) -> list[TriggerTarget]:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(Workflow)
+                .where(Workflow.enabled.is_(True), Workflow.next_run_at <= now)
+                .order_by(Workflow.next_run_at)
+                .limit(limit)
+            ).all()
+            return [_target(row) for row in rows]
+
+    def move_next_run(self, workflow_id: WorkflowId, expected: datetime, at: datetime | None) -> bool:
+        statement = (
+            update(Workflow).where(Workflow.id == workflow_id, Workflow.next_run_at == expected).values(next_run_at=at)
+        )
+        with self._sessions.begin() as session:
+            return _changed(session, statement) == 1
+
+
+def _target(row: Workflow) -> TriggerTarget:
+    return TriggerTarget(
+        workspace_id=WorkspaceId(row.workspace_id),
+        workflow_id=WorkflowId(row.id),
+        enabled=row.enabled,
+        published_version=row.published_version,
+        next_run_at=row.next_run_at,
+    )
+
 
 def _changed(session: Session, statement: Any) -> int:
     return cast(CursorResult[Any], session.execute(statement)).rowcount
@@ -167,6 +226,7 @@ def _summary(row: Workflow) -> WorkflowSummary:
         enabled=row.enabled,
         published_version=row.published_version,
         updated_at=row.updated_at,
+        next_run_at=row.next_run_at,
     )
 
 
