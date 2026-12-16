@@ -11,8 +11,7 @@ import { useCreateApp } from "./app-queries";
 
 /**
  * Creates an app that can answer at once: a name, a model (the first configured provider is
- * chosen for the admin), and a `default` role whose starter prompt, in the admin's language, is
- * already published. The admin lands on that prompt (spec UI-01, smart defaults).
+ * chosen for the admin), and a starter prompt in the admin's language, already published. The admin lands on that prompt (spec UI-01, smart defaults).
  */
 export function CreateAppDialog() {
   const { t } = useTranslation();
@@ -39,7 +38,7 @@ export function CreateAppDialog() {
               starter_prompt: t("apps.starterPrompt", { appName: formText(form, "name").trim() }),
             },
           },
-          { onSuccess: (app) => router.push(`/agents/${app.id}/roles`) },
+          { onSuccess: (app) => router.push(`/agents/${app.id}/prompt`) },
         )
       }
     >

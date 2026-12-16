@@ -8,7 +8,6 @@ const base = {
   id: "d1",
   signing_keys: [],
   jwks_url: null,
-  role_match_mode: "direct",
 } as unknown as DeploymentResponse;
 
 function check(code: string, status: "done" | "blocked", id = "d1") {
@@ -20,9 +19,8 @@ describe("usesAdvancedSettings", () => {
     expect(usesAdvancedSettings(base)).toBe(false);
   });
 
-  it("is true once host sign-in or explicit mapping is set up", () => {
+  it("is true once host sign-in is set up", () => {
     expect(usesAdvancedSettings({ ...base, jwks_url: "https://host/jwks" })).toBe(true);
-    expect(usesAdvancedSettings({ ...base, role_match_mode: "explicit" })).toBe(true);
     expect(
       usesAdvancedSettings({
         ...base,
@@ -36,10 +34,7 @@ describe("needsAttention", () => {
   it("flags a blocked deployment check for this deployment only", () => {
     const readiness: ReadinessResponse = {
       ready: false,
-      checks: [
-        check("widget_no_entry", "blocked"),
-        check("deployment_role_unready", "blocked", "d2"),
-      ],
+      checks: [check("widget_no_entry", "blocked"), check("widget_no_entry", "blocked", "d2")],
     };
     expect(needsAttention(readiness, "d1")).toBe(true);
     expect(needsAttention(readiness, "d3")).toBe(false);

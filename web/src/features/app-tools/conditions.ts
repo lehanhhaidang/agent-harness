@@ -1,11 +1,5 @@
 import type { FieldKind, SchemaField } from "@/features/tools";
-import type {
-  ConditionModel,
-  RoleModeModel,
-  RuleModel,
-  RuleOperator,
-  ToolMode,
-} from "@/shared/api";
+import type { ConditionModel, PolicyModel, RuleModel, RuleOperator, ToolMode } from "@/shared/api";
 
 /** One rule while it is being edited: the value is text until it is saved. */
 export type RuleDraft = { key: number; argument: string; operator: RuleOperator; value: string };
@@ -71,8 +65,8 @@ function valueOf(rule: RuleDraft, field: SchemaField | undefined): unknown {
   return field?.kind === "boolean" ? text === "true" : text;
 }
 
-/** What is saved for a role, or `null` when a rule has no usable value. */
-export function toMode(draft: ModeDraft, fields: SchemaField[]): RoleModeModel | null {
+/** What is saved for the tool, or `null` when a rule has no usable value. */
+export function toMode(draft: ModeDraft, fields: SchemaField[]): PolicyModel | null {
   if (draft.mode !== "approval" || !draft.conditional) return { mode: draft.mode };
   if (!draft.rules.length) return null;
   try {
@@ -90,7 +84,7 @@ export function toMode(draft: ModeDraft, fields: SchemaField[]): RoleModeModel |
   }
 }
 
-export function toDraft(saved: RoleModeModel | undefined): ModeDraft {
+export function toDraft(saved: PolicyModel | undefined): ModeDraft {
   const condition: ConditionModel | null | undefined = saved?.condition;
   return {
     mode: saved?.mode ?? "blocked",

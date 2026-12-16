@@ -1,10 +1,10 @@
 # Approvals and the Audit Log
 
-Some actions should not happen without a person's yes, such as sending an email or cancelling an order. Set the tool to **Needs approval** for a role, and the answer waits until someone decides.
+Some actions should not happen without a person's yes, such as sending an email or cancelling an order. Set the tool to **Needs approval**, and the answer waits until someone decides.
 
 ## Deciding what needs approval
 
-In the agent, open **Tools** and click **Edit** on a tool. For a role set to **Needs approval**, choose:
+In the agent, open **Tools** and click **Edit** on a tool. When it is set to **Needs approval**, choose:
 
 - **Every time:** every call waits.
 - **Only when rules match:** for example, only when `amount` is greater than 100, or when `to` does not end with `@example.com`. If a value is missing, approval is required anyway.
@@ -19,7 +19,7 @@ Then choose:
 
 A number on the **Approvals** menu item shows how many requests wait. Each request shows:
 
-- the agent, the person who asked, and their role;
+- the agent and the person who asked;
 - exactly what will happen if you approve;
 - the last messages of the conversation, so you can see why the call was made.
 
@@ -27,7 +27,7 @@ Click **Approve** or **Reject**. When you reject, you can add a note; the model 
 
 If two admins decide at the same time, the first decision counts.
 
-A call is refused even after your approval when the tool was removed from the agent or blocked for the role in the meantime.
+A call is refused even after your approval when the tool was removed from the agent or blocked in the meantime.
 
 ## Confirming as a user
 

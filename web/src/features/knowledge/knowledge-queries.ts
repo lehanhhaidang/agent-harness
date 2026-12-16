@@ -15,7 +15,6 @@ import {
   listSegmentsQueryKey,
   reindexDocumentMutation,
   setDocumentEnabledMutation,
-  setDocumentRolesMutation,
   setSegmentEnabledMutation,
   uploadDocumentMutation,
   createExternalApiMutation,
@@ -26,7 +25,6 @@ import {
   type DocumentResponse,
   getKnowledgeBaseOptions,
   getKnowledgeBaseQueryKey,
-  grantKnowledgeBaseRolesMutation,
   type KnowledgeBaseResponse,
   listDocumentsOptions,
   listEmbeddingProvidersOptions,
@@ -34,10 +32,8 @@ import {
   listExternalApisQueryKey,
   listKnowledgeBasesOptions,
   listKnowledgeBasesQueryKey,
-  listKnowledgeRoleOptionsOptions,
   listReaderStatusesOptions,
   previewKnowledgeFileChunksMutation,
-  setKnowledgeBaseRolesMutation,
   updateExternalApiMutation,
   updateKnowledgeBaseMutation,
   uploadKnowledgeFileMutation,
@@ -61,10 +57,6 @@ export function useReaderStatuses() {
 
 export function useEmbeddingProviders() {
   return useQuery(listEmbeddingProvidersOptions());
-}
-
-export function useRoleOptions() {
-  return useQuery(listKnowledgeRoleOptionsOptions());
 }
 
 export function useExternalApis() {
@@ -102,17 +94,6 @@ export function useCreateKnowledgeBase() {
 export function useUpdateKnowledgeBase() {
   const store = useStoreKnowledgeBase();
   return useMutation({ ...updateKnowledgeBaseMutation(), onSuccess: store });
-}
-
-export function useSetKnowledgeBaseRoles() {
-  const store = useStoreKnowledgeBase();
-  return useMutation({ ...setKnowledgeBaseRolesMutation(), onSuccess: store });
-}
-
-/** Adds readers without removing any, so an app page never drops another app's grants. */
-export function useGrantKnowledgeBaseRoles() {
-  const store = useStoreKnowledgeBase();
-  return useMutation({ ...grantKnowledgeBaseRolesMutation(), onSuccess: store });
 }
 
 export function useDeleteKnowledgeBase() {
@@ -205,11 +186,6 @@ export function useUploadDocument(kbId: string) {
 export function useSetDocumentEnabled(kbId: string) {
   const refresh = useRefreshDocuments(kbId);
   return useMutation({ ...setDocumentEnabledMutation(), onSuccess: refresh });
-}
-
-export function useSetDocumentRoles(kbId: string) {
-  const refresh = useRefreshDocuments(kbId);
-  return useMutation({ ...setDocumentRolesMutation(), onSuccess: refresh });
 }
 
 export function useReindexDocument(kbId: string) {

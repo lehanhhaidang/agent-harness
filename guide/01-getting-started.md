@@ -7,7 +7,6 @@ Agent Harness lets you build chatbots that answer from your own documents and pu
 The main ideas:
 
 - **Agent:** one chatbot. Each agent has its own model, prompts, knowledge, and ways to reach it.
-- **Role:** a type of end user of an agent, such as `guest`, `customer`, or `staff`. Each role has its own prompt and can read only the knowledge you allow it to.
 - **Knowledge base:** a set of documents the chatbot answers from.
 - **Deployment:** one way people reach an agent: a website widget, a standalone chat page, or the API for servers.
 - **Setup Agent:** the assistant inside the Admin UI. It sets things up with you by chat and answers questions from this guide. See [13-setup-agent.md](13-setup-agent.md).
@@ -45,7 +44,7 @@ After you sign in, the **Setup Agent** opens in the bottom-right corner. It firs
 The sidebar on the left is grouped by what the workspace holds:
 
 - **Build**
-  - **Agents:** your chatbots. Opening an agent shows its own menu: **Overview**, **Roles & prompts**, **Model**, **Knowledge**, **Tools**, **Deployments**, **Usage**, and **Settings**.
+  - **Agents:** your chatbots. Opening an agent shows its own menu: **Overview**, **Prompt**, **Model**, **Knowledge**, **Tools**, **Deployments**, **Usage**, and **Settings**.
   - **Knowledge:** knowledge bases and their documents, and **External connections**.
   - **Tools:** the tools agents can use. See [11-tools.md](11-tools.md).
 - **Operate**
@@ -70,9 +69,9 @@ Open **Members** and click **Add member** to give someone an account. Enter thei
 |---|---|
 | **Owner** | Everything. Only the owner adds or removes admins. |
 | **Admin** | Configure providers, agents, knowledge, and deployments; add or remove members. |
-| **Member** | Chat only, on private chat pages that give them a role. Members never see the Admin UI. See [06-chat-pages-and-members.md](06-chat-pages-and-members.md). |
+| **Member** | Chat only, on the workspace's private chat pages. Members never see the Admin UI. See [06-chat-pages-and-members.md](06-chat-pages-and-members.md). |
 
-Workspace roles (owner, admin, member) are about who may use Agent Harness itself. They are separate from the agent roles (such as `guest` or `staff`) that end users of your chatbots get.
+Workspace roles (owner, admin, member) are about who may use Agent Harness itself. End users of your chatbots have no role: everyone who can chat with an agent gets the same prompt, knowledge, and tools.
 
 ## What Agent Harness does not do yet
 

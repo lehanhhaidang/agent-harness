@@ -19,10 +19,10 @@ The assistant inside the Admin UI is the Setup Agent, not one of your agents. Se
 **Manage** opens these tabs. Some only appear for some kinds.
 
 - **Setup:** the name, **Turned on**, and **Allow users to view and reload past conversations**. A widget also has **Allowed origins** here. You can delete the deployment from this tab.
-- **Identity & roles:** who may chat and which agent role they get.
-  - Widget: anonymous visitors, sign-in from your website, and role mapping.
-  - Standalone page: public or private, and the role for each kind of visitor.
-  - API: role mapping for user tokens.
+- **Identity:** who may chat.
+  - Widget: anonymous visitors and sign-in from your website.
+  - Standalone page: public or private.
+  - API: the identity of each API key.
 - **Keys:** the values and keys the deployment needs.
   - Widget: the **Agent code**, the **Site key**, and **Signing keys**.
   - API: **API keys**.
@@ -30,10 +30,10 @@ The assistant inside the Admin UI is the Setup Agent, not one of your agents. Se
 - **Limits:** how fast people may chat. See [09-access-and-security.md](09-access-and-security.md).
 - **Connect:** ready-to-copy code filled in with this deployment's values, **Copy prompt for AI**, and the **Token Inspector**. For a standalone page it shows the page address.
 
-## Roles a deployment gives
+## What people get
 
-A deployment decides which agent role each person gets. A role must have a published prompt to work. When a deployment gives a role without one, the role is shown as "prompt not published", and chats with it fail until you publish. The agent's readiness checklist also flags it.
+Everyone who reaches the agent through any of its deployments gets the same prompt, knowledge, and tools. To give an audience something different, create another agent and deploy it on its own. See [09-access-and-security.md](09-access-and-security.md).
 
 ## Turning a deployment off
 
-Turn off **Turned on** on the **Setup** tab to stop a deployment without deleting it. Deleting a deployment also deletes its conversations, keys, and role mappings.
+Turn off **Turned on** on the **Setup** tab to stop a deployment without deleting it. Deleting a deployment also deletes its conversations and keys.

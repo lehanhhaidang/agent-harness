@@ -5,23 +5,23 @@
 A standalone page is a full-page chat with a conversation list, at its own address (`/s/…`). Use it when you do not want to embed anything: share the link, or give it to your team.
 
 1. In the agent, open **Deployments**, click **Add deployment**, and choose **Standalone page**.
-2. On **Identity & roles**, choose **Who may open this page**:
-   - **Public (anyone with the link):** choose the **Role for public visitors**. Anyone with the address can chat with that role.
-   - **Private (Agent Harness workspace accounts):** only people signed in to this workspace can open it. Choose the agent role for each workspace role: **Role for the owner**, **Role for admins**, and **Role for members**. A workspace role without an agent role cannot use the page.
+2. On **Identity**, choose **Who may open this page**:
+   - **Public (anyone with the link):** anyone with the address can chat.
+   - **Private (Agent Harness workspace accounts):** only people signed in to this workspace can open it: the owner, admins, and members.
 3. On **Setup**, make sure **Turned on** is on.
 4. On **Connect**, copy the **Page address** or click **Open**.
 
-A public page needs no code and no allowed origin. Give its role only public knowledge.
+A public page needs no code and no allowed origin. Attach only public knowledge to its agent.
 
 ## Chat-only members
 
 Members are workspace accounts that can only chat. They are useful for an internal assistant, for example an HR bot for employees.
 
 1. Add the person on **Members** with the role **Member** (see [01-getting-started.md](01-getting-started.md)).
-2. Create a private standalone page and set its **Role for members**.
-3. The member signs in and lands on **Your chats**, which lists every chat page that gives them a role. They never see the Admin UI.
+2. Create a private standalone page for the agent they should use.
+3. The member signs in and lands on **Your chats**, which lists every private chat page of the workspace. They never see the Admin UI.
 
-If **Your chats** is empty, no private page gives members a role yet.
+If **Your chats** is empty, no private page is turned on yet.
 
 ## Conversation history
 

@@ -7,7 +7,6 @@ import { type ApiKeyResponse, type DeploymentResponse, useApiErrorText } from "@
 import { useFormat } from "@/shared/i18n";
 import {
   Button,
-  CheckboxField,
   ConfirmButton,
   DialogClose,
   DialogContent,
@@ -22,12 +21,12 @@ import {
 } from "@/shared/ui";
 
 import { CodeBlock } from "./code-block";
-import { useApiKeys, useAppRoles, useCreateApiKey, useRevokeApiKey } from "./deployment-queries";
+import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "./deployment-queries";
 
-type Props = { appId: string; deployment: DeploymentResponse };
+type Props = { deployment: DeploymentResponse };
 
 /** API keys of an `api` deployment (spec P2-08 example 9). */
-export function ApiKeys({ appId, deployment }: Props) {
+export function ApiKeys({ deployment }: Props) {
   const { t } = useTranslation();
   const format = useFormat();
   const errorText = useApiErrorText();
@@ -38,7 +37,7 @@ export function ApiKeys({ appId, deployment }: Props) {
       layout="split"
       title={t("deployments.apiKeys")}
       description={t("deployments.apiKeysHint")}
-      actions={<CreateApiKeyButton appId={appId} deployment={deployment} />}
+      actions={<CreateApiKeyButton deployment={deployment} />}
     >
       {keys.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("deployments.noApiKeys")}</p>
@@ -78,13 +77,11 @@ export function ApiKeys({ appId, deployment }: Props) {
   );
 }
 
-function CreateApiKeyButton({ appId, deployment }: Props) {
+function CreateApiKeyButton({ deployment }: Props) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const create = useCreateApiKey(deployment.id);
-  const roles = useAppRoles(appId);
-  const [mode, setMode] = useState<"fixed_roles" | "verified_user">("fixed_roles");
-  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [mode, setMode] = useState<"server_key" | "verified_user">("server_key");
   const [secret, setSecret] = useState<string | null>(null);
   return (
     <>
@@ -94,10 +91,7 @@ function CreateApiKeyButton({ appId, deployment }: Props) {
         cancelLabel={t("common.cancel")}
         error={create.isError ? errorText(create.error) : null}
         pending={create.isPending}
-        onOpen={() => {
-          create.reset();
-          setRoleIds([]);
-        }}
+        onOpen={create.reset}
         onSubmit={(form, close) =>
           create.mutate(
             {
@@ -105,7 +99,6 @@ function CreateApiKeyButton({ appId, deployment }: Props) {
               body: {
                 name: formText(form, "name").trim(),
                 identity_mode: mode,
-                role_ids: mode === "fixed_roles" ? roleIds : [],
               },
             },
             {
@@ -125,37 +118,18 @@ function CreateApiKeyButton({ appId, deployment }: Props) {
           label={t("deployments.identityMode")}
           value={mode}
           onValueChange={(next) =>
-            setMode(next === "verified_user" ? "verified_user" : "fixed_roles")
+            setMode(next === "verified_user" ? "verified_user" : "server_key")
           }
           options={[
-            { value: "fixed_roles", label: t("deployments.identityModes.fixed_roles") },
+            { value: "server_key", label: t("deployments.identityModes.server_key") },
             { value: "verified_user", label: t("deployments.identityModes.verified_user") },
           ]}
         />
-        {mode === "fixed_roles" ? (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{t("deployments.keyRoles")}</legend>
-            {roles.data?.map((role) => (
-              <CheckboxField
-                key={role.id}
-                name={`role_${role.id}`}
-                label={
-                  role.published_version === null
-                    ? t("deployments.roleUnpublished", { name: role.name })
-                    : role.name
-                }
-                checked={roleIds.includes(role.id)}
-                onCheckedChange={(checked) =>
-                  setRoleIds(
-                    checked ? [...roleIds, role.id] : roleIds.filter((id) => id !== role.id),
-                  )
-                }
-              />
-            ))}
-          </fieldset>
-        ) : (
-          <p className="text-sm text-muted">{t("deployments.verifiedUserHint")}</p>
-        )}
+        <p className="text-sm text-muted">
+          {mode === "server_key"
+            ? t("deployments.serverKeyHint")
+            : t("deployments.verifiedUserHint")}
+        </p>
       </FormDialog>
       <DialogRoot open={secret !== null} onOpenChange={(open) => (open ? null : setSecret(null))}>
         <DialogContent

@@ -207,7 +207,7 @@ function LandingCapabilities() {
       tone: "bg-primary/12 text-primary",
       title: t("landing.features.ragTitle"),
       desc: t("landing.features.ragDesc"),
-      footer: "hybrid_search(q) WHERE role_ids && ['anonymous']",
+      footer: "hybrid_search(q) WHERE knowledge_base_id IN agent.bases",
     },
     {
       icon: Clock,

@@ -12,10 +12,8 @@ import {
   listApiKeysOptions,
   listApiKeysQueryKey,
   listAppDeploymentsOptions,
-  listRolesOptions,
   revokeApiKeyMutation,
   rotateDeploymentSiteKeyMutation,
-  setDeploymentRoleMappingMutation,
   setRateLimitsMutation,
   updateDeploymentMutation,
   verifyDeploymentTokenMutation,
@@ -26,10 +24,6 @@ const RATE_LIMITS = [{ _id: "getRateLimits" }];
 
 export function useDeployments(appId: string) {
   return useQuery(listAppDeploymentsOptions({ path: { app_id: appId } }));
-}
-
-export function useAppRoles(appId: string) {
-  return useQuery(listRolesOptions({ path: { app_id: appId } }));
 }
 
 /** Writes that change a deployment refresh every deployment list. */
@@ -61,14 +55,6 @@ export function useRotateDeploymentSiteKey() {
   const queryClient = useQueryClient();
   return useMutation({
     ...rotateDeploymentSiteKeyMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: DEPLOYMENTS }),
-  });
-}
-
-export function useSetRoleMapping() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    ...setDeploymentRoleMappingMutation(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEPLOYMENTS }),
   });
 }

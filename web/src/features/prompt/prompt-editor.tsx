@@ -7,23 +7,23 @@ import { type PromptStateResponse, useApiErrorText } from "@/shared/api";
 import { Button, FormError, Panel, TextareaField, useSaveIndicator, useToast } from "@/shared/ui";
 
 import { PromptVariables } from "./prompt-variables";
-import { usePublishPrompt, useSavePromptDraft } from "./role-queries";
+import { usePublishPrompt, useSavePromptDraft } from "./prompt-queries";
 
 const MAX_PROMPT_LENGTH = 50_000;
 
 /**
- * The role's draft prompt. Blurring the editor auto-saves the draft; publishing
+ * The agent's draft prompt. Blurring the editor auto-saves the draft; publishing
  * explicitly saves and promotes it to the next numbered version end users receive.
  */
-export function PromptEditor({ appId, state }: { appId: string; state: PromptStateResponse }) {
+export function PromptEditor({ state }: { state: PromptStateResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const toast = useToast();
   const indicator = useSaveIndicator();
   const [content, setContent] = useState(state.draft);
-  const saveDraft = useSavePromptDraft(appId);
-  const publish = usePublishPrompt(appId);
-  const path = { role_id: state.role.id };
+  const saveDraft = useSavePromptDraft();
+  const publish = usePublishPrompt();
+  const path = { app_id: state.app_id };
   const unsaved = content !== state.draft;
   const failure = saveDraft.error ?? publish.error;
 

@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { SchemaField } from "@/features/tools";
-import type { PolicyLimitsResponse, RoleResponse, ToolApprover } from "@/shared/api";
+import type { PolicyLimitsResponse, ToolApprover } from "@/shared/api";
 import { Disclosure, Field, FieldControl, SelectField } from "@/shared/ui";
 
 import { ConditionEditor } from "./condition-editor";
@@ -15,7 +15,7 @@ export const MINUTE = 60;
 /** True when the tool already has a setting under Advanced, so the section opens by default. */
 export function hasAdvancedValues(tool: PolicyTool): boolean {
   return (
-    Object.values(tool.modes).some((mode) => Boolean(mode?.condition)) ||
+    Boolean(tool.policy.condition) ||
     tool.timeout_seconds != null ||
     tool.calls_per_minute != null ||
     tool.approval_timeout_seconds != null ||
@@ -32,8 +32,7 @@ export function AdvancedPolicy({
   limits,
   approver,
   fields,
-  askingRoles,
-  draftOf,
+  draft,
   onDraft,
   open,
   onOpenChange,
@@ -42,9 +41,8 @@ export function AdvancedPolicy({
   limits: PolicyLimitsResponse;
   approver: ToolApprover;
   fields: SchemaField[];
-  askingRoles: RoleResponse[];
-  draftOf: (role: RoleResponse) => ModeDraft;
-  onDraft: (roleId: string, change: Partial<ModeDraft>) => void;
+  draft: ModeDraft;
+  onDraft: (change: Partial<ModeDraft>) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -57,20 +55,14 @@ export function AdvancedPolicy({
       open={open}
       onOpenChange={onOpenChange}
     >
-      {askingRoles.map((role) => (
-        <fieldset key={role.id} className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">
-            {t("appTools.conditionFor", { role: role.name })}
-          </legend>
-          <ConditionEditor
-            draft={draftOf(role)}
-            fields={fields}
-            onChange={(change) => onDraft(role.id, change)}
-          />
-        </fieldset>
-      ))}
-      {askingRoles.length ? (
-        <ApprovalWaitFields tool={tool} limits={limits} approver={approver} />
+      {draft.mode === "approval" ? (
+        <>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium">{t("appTools.condition")}</legend>
+            <ConditionEditor draft={draft} fields={fields} onChange={onDraft} />
+          </fieldset>
+          <ApprovalWaitFields tool={tool} limits={limits} approver={approver} />
+        </>
       ) : null}
       <LimitFields tool={tool} limits={limits} />
     </Disclosure>

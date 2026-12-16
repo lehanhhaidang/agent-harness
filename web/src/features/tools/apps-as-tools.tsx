@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useRoles } from "@/features/roles";
 import { type AppResponse, type AppToolResponse, useApiErrorText } from "@/shared/api";
 import {
   Field,
@@ -65,9 +64,7 @@ function AppToolRow({ tool, apps }: { tool: AppToolResponse; apps: AppResponse[]
           />
         </span>
       </div>
-      <p className="text-sm text-muted">
-        {t("tools.apps.runsAs", { app: tool.app_name, role: tool.run_as_role })}
-      </p>
+      <p className="text-sm text-muted">{t("tools.apps.asks", { app: tool.app_name })}</p>
       <p className="text-sm whitespace-pre-wrap text-muted">{tool.description}</p>
     </li>
   );
@@ -96,7 +93,6 @@ function AppToolDialog({ apps, tool }: { apps: AppResponse[]; tool?: AppToolResp
       onSubmit={(form, close) => {
         const body = {
           app_id: appId,
-          run_as_role_id: formText(form, "role"),
           name: formText(form, "name").trim(),
           description: formText(form, "description").trim(),
         };
@@ -114,7 +110,6 @@ function AppToolDialog({ apps, tool }: { apps: AppResponse[]; tool?: AppToolResp
         placeholder={t("tools.apps.chooseApp")}
         options={apps.map((app) => ({ value: app.id, label: app.name }))}
       />
-      {appId ? <RoleField key={appId} appId={appId} value={tool?.run_as_role_id} /> : null}
       <Field label={t("fields.name")}>
         <FieldControl name="name" required maxLength={60} defaultValue={tool?.name} />
       </Field>
@@ -127,21 +122,5 @@ function AppToolDialog({ apps, tool }: { apps: AppResponse[]; tool?: AppToolResp
         defaultValue={tool?.description}
       />
     </FormDialog>
-  );
-}
-
-function RoleField({ appId, value }: { appId: string; value: string | undefined }) {
-  const { t } = useTranslation();
-  const roles = useRoles(appId);
-  if (!roles.data) return <SkeletonLines rows={1} label={t("common.loading")} />;
-  return (
-    <SelectField
-      name="role"
-      label={t("tools.apps.role")}
-      description={t("tools.apps.roleHint")}
-      required
-      defaultValue={value ?? roles.data[0]?.id}
-      options={roles.data.map((role) => ({ value: role.id, label: role.name }))}
-    />
   );
 }

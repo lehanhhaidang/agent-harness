@@ -1,24 +1,25 @@
 # Access and Security
 
-Agent Harness keeps one rule everywhere: **an end user only gets answers and sources from knowledge their role is allowed to read.**
+Agent Harness keeps one rule everywhere: **an end user only gets answers and sources from the knowledge of the agent they talk to.**
 
 ## Who can read which knowledge
 
-Access is set in two places:
+An agent searches only the knowledge bases attached to it, and everyone who can chat with the agent can read all of them. There is no per-user access inside an agent yet.
 
-1. **Knowledge base:** on its **Settings**, **Who may read it** lists the agent roles allowed to read it. A new knowledge base allows nobody.
-2. **Document:** by default a document follows its knowledge base. To keep a sensitive document from some of those roles (for example a management policy inside an HR knowledge base), set the document's **Who may read it** to fewer roles.
+To keep audiences apart, for example staff and customers:
 
-You cannot remove a role from a knowledge base while a document is limited to that role. Change the document first.
+1. Put internal documents in their own knowledge base, and public documents in another.
+2. Create one agent per audience and attach only the knowledge base that audience may read.
+3. Give each agent its own deployment: the staff agent a private chat page or a widget on your staff site with sign-in, the customer agent a public widget.
 
-At chat time, documents a user may not read are filtered out during the search itself. The model never sees them, and they never appear as sources. A user with several roles may read what any of their roles may read.
+At chat time, documents of other knowledge bases are filtered out during the search itself. The model never sees them, and they never appear as sources.
 
 ## How end users are identified
 
-- **Anonymous visitors** of a widget or a public chat page get the single role chosen for them. Give that role public knowledge only, such as FAQs and public product information.
-- **Signed-in users** of your website get their roles from a short-lived token signed by your website's server. Nothing typed in the chat can change a user's identity or role.
-- **Workspace accounts** on a private chat page get the agent role chosen for their workspace role. The Setup Agent acts as the owner or admin who chats with it, with no more rights than they have.
-- **Servers** using the API get roles from their API key or from the user token they send.
+- **Anonymous visitors** of a widget or a public chat page are admitted only when the deployment allows them. They get everything the agent has, so attach public knowledge only to an agent that admits them.
+- **Signed-in users** of your website are identified by a short-lived token signed by your website's server. Nothing typed in the chat can change a user's identity.
+- **Workspace accounts** open private chat pages after signing in. The Setup Agent acts as the owner or admin who chats with it, with no more rights than they have.
+- **Servers** using the API call with an API key, as themselves or with the user token they send.
 
 ## Allowed origins
 

@@ -3,7 +3,7 @@
 import { AppToolsSection } from "@/features/app-tools";
 import { AuditLogPage } from "@/features/audit";
 import { AppKnowledgePanel } from "@/features/knowledge";
-import { RolesPage } from "@/features/roles";
+import { PromptPage } from "@/features/prompt";
 import { AppsAsToolsPage } from "@/features/tools";
 import { UsagePanel } from "@/features/usage";
 
@@ -17,8 +17,8 @@ export function AppOverviewPage({ appId }: { appId: string }) {
   return <ReadinessPanel appId={appId} />;
 }
 
-export function AppRolesPage({ appId }: { appId: string }) {
-  return <RolesPage appId={appId} />;
+export function AppPromptPage({ appId }: { appId: string }) {
+  return <PromptPage appId={appId} />;
 }
 
 export function AppModelPage({ appId }: { appId: string }) {

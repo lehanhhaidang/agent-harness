@@ -2,7 +2,7 @@
 
 A knowledge base is a set of documents a chatbot answers from. When someone asks a question, Agent Harness searches the knowledge bases attached to the agent, gives the best matching excerpts to the model, and the widget can show them as **Sources** under the answer.
 
-Nobody can read a new knowledge base until you allow roles to (see "Who may read it" below).
+Everyone who can chat with an agent can read every knowledge base attached to it (see "Who may read it" below).
 
 ## Creating a knowledge base
 
@@ -48,7 +48,7 @@ Changing the embedding model or the chunking settings indexes every document aga
 
 ## Who may read it
 
-On **Settings**, **Who may read it** lists the agent roles that may get answers from this base. Roles belong to agents: `staff` in one agent and `staff` in another are different roles. A single document can be narrowed further to a subset of those roles. See [09-access-and-security.md](09-access-and-security.md).
+A knowledge base is read by the agents it is attached to, and by everyone who can chat with those agents. Keep internal documents in their own knowledge base and attach it only to an agent that only staff can reach. See [09-access-and-security.md](09-access-and-security.md).
 
 ## Using a knowledge base in an agent
 
@@ -58,22 +58,21 @@ Open the agent and choose **Knowledge**:
 2. Set **Top K** (how many excerpts the model gets per question, 1 to 20, default 4) and an optional **Score threshold**.
 3. **Show the sources under answers in the widget** is on by default.
 
-Each base shows **Readable by:** with the agent's roles that may read it. If none can, it says so with a **Grant access →** link. Every question searches each base with the asker's roles; each base uses its own search method, and the agent keeps the best results overall.
+Every question searches each attached base; each base uses its own search method, and the agent keeps the best results overall.
 
 ## Testing search
 
 The **Retrieval test** tab searches a knowledge base the way an end user would:
 
 1. Enter a **Question** in any supported language (English, Vietnamese, Chinese, or Japanese).
-2. Under **Search as**, tick the roles to test. Roles without access are marked "no access" and find nothing.
-3. Click **Search**. Each result shows its score, its vector and keyword scores, the document, and the page.
+2. Click **Search**. Each result shows its score, its vector and keyword scores, the document, and the page.
 
-Use it to check a role's access and to tune the search settings before trying the chat.
+Use it to tune the search settings before trying the chat.
 
 ## External knowledge
 
 If another service already holds your documents and follows the external retrieval contract, you can search it without uploading anything:
 
-1. On **Knowledge**, open **External connections** and click **Add connection**. Enter the **Endpoint** (requests go to that address followed by `/retrieval`), the **API key** (stored encrypted), the **Timeout (seconds)**, and the **Identity sent**: what the service is told about who is asking (**User id and roles**, **Nothing**, or **User id, roles, and other claims (name, email)**). The endpoint is called once before saving.
+1. On **Knowledge**, open **External connections** and click **Add connection**. Enter the **Endpoint** (requests go to that address followed by `/retrieval`), the **API key** (stored encrypted), the **Timeout (seconds)**, and the **Identity sent**: what the service is told about who is asking (**User id**, **Nothing**, or **User id and other claims (name, email)**). The endpoint is called once before saving.
 2. Click **Connect external knowledge**, choose the connection, and enter the **Knowledge id** the service uses.
-3. Attach it to agents and set who may read it, like any knowledge base. Agent Harness only asks the service when the user's role may read that base.
+3. Attach it to agents like any knowledge base.

@@ -6,7 +6,7 @@ import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
 import { Disclosure, FormError, PageHeader, Skeleton } from "@/shared/ui";
 
 import { useAppReadiness } from "../apps/app-readiness";
-import { AnonymousAccess, HostSignIn, RoleMappingEditor, StandaloneAccess } from "./access";
+import { AnonymousAccess, HostSignIn, StandaloneAccess } from "./access";
 import { ApiKeys } from "./api-keys";
 import { AppearanceSettings } from "./appearance-settings";
 import {
@@ -45,7 +45,7 @@ export function DeploymentManagePage({
   return (
     <>
       <PageHeader title={deployment.name} description={t(`deployments.kinds.${deployment.kind}`)} />
-      <BasicSections appId={appId} deployment={deployment} />
+      <BasicSections deployment={deployment} />
       <AdvancedSections
         appId={appId}
         deployment={deployment}
@@ -58,17 +58,13 @@ export function DeploymentManagePage({
 type Props = { appId: string; deployment: DeploymentResponse };
 
 /** What a deployment needs to start: on/off, name, who may chat, and what to paste. */
-function BasicSections({ appId, deployment }: Props) {
+function BasicSections({ deployment }: { deployment: DeploymentResponse }) {
   return (
     <>
       <GeneralSettings deployment={deployment} />
-      {deployment.kind === "widget" ? (
-        <AnonymousAccess appId={appId} deployment={deployment} />
-      ) : null}
-      {deployment.kind === "standalone" ? (
-        <StandaloneAccess appId={appId} deployment={deployment} />
-      ) : null}
-      {deployment.kind === "api" ? <ApiKeys appId={appId} deployment={deployment} /> : null}
+      {deployment.kind === "widget" ? <AnonymousAccess deployment={deployment} /> : null}
+      {deployment.kind === "standalone" ? <StandaloneAccess deployment={deployment} /> : null}
+      {deployment.kind === "api" ? <ApiKeys deployment={deployment} /> : null}
       {deployment.kind === "widget" || deployment.kind === "standalone" ? (
         <AppearanceSettings deployment={deployment} />
       ) : null}
@@ -97,13 +93,12 @@ function AdvancedSections({ appId, deployment, deletable }: Props & { deletable:
     >
       {deployment.kind === "widget" ? <HostSignIn deployment={deployment} /> : null}
       {hostSignIn ? <SigningKeys deployment={deployment} /> : null}
-      {hostSignIn ? <RoleMappingEditor appId={appId} deployment={deployment} /> : null}
       {hostSignIn ? <TokenSnippets deployment={deployment} /> : null}
       {hostSignIn ? <TokenInspector deployment={deployment} /> : null}
       {deployment.kind === "widget" ? <SiteKey deployment={deployment} /> : null}
       <LimitsPanel deployment={deployment} />
       <HistorySetting deployment={deployment} />
-      {hostSignIn ? <CopyPromptPanel appId={appId} deployment={deployment} /> : null}
+      {hostSignIn ? <CopyPromptPanel deployment={deployment} /> : null}
       {deletable ? <DeleteDeployment appId={appId} deployment={deployment} /> : null}
     </Disclosure>
   );

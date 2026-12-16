@@ -72,14 +72,12 @@ describe("snippets", () => {
   it("signs tokens with the kid and reads the private key from the environment", () => {
     const input = {
       kid: "key_abc",
-      rolesClaim: "realm_access.roles",
       issuer: "https://idp",
       audience: null,
     };
     for (const code of [tokenNode(input), tokenPython(input)]) {
       expect(code).toContain("key_abc");
       expect(code).toContain("HARNESS_SIGNING_KEY");
-      expect(code).toContain("realm_access.roles");
       expect(code).toContain("https://idp");
     }
     expect(apiCurl("https://chat.example", true)).toContain('"response_mode": "streaming"');
@@ -92,9 +90,6 @@ describe("buildAiPrompt", () => {
     origin: "https://chat.example",
     code: "abc",
     kids: ["key_abc"],
-    rolesClaim: "roles",
-    roleMode: "explicit" as const,
-    roles: ["guest", "staff"],
     issuer: null,
     audience: "harness",
   };
@@ -103,7 +98,6 @@ describe("buildAiPrompt", () => {
     const prompt = buildAiPrompt("en", input);
     expect(prompt).toContain("abc");
     expect(prompt).toContain("key_abc");
-    expect(prompt).toContain("guest, staff");
     expect(prompt).toContain('aud = "harness"');
     expect(prompt).toContain("chat.destroy()");
     expect(prompt).not.toMatch(/pk_|harness_sk_|BEGIN PRIVATE KEY/);

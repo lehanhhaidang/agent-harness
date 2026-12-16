@@ -4,48 +4,37 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type RoleResponse, startPlaygroundSession, useApiErrorText } from "@/shared/api";
-import { Button, FormError, Panel, SelectField } from "@/shared/ui";
+import { startPlaygroundSession, useApiErrorText } from "@/shared/api";
+import { Button, FormError, Panel } from "@/shared/ui";
 
 /**
- * Chats with a role's saved draft prompt, using the app's real knowledge and tools (spec UI-02).
- * The chat runs in the same widget as everywhere else, on the app's hidden playground deployment.
+ * Chats with the agent's saved draft prompt, using its real knowledge and tools (spec UI-02).
+ * The chat runs in the same widget as everywhere else, on the agent's hidden playground deployment.
  */
-export function RolePlayground({ roles, roleId }: { roles: RoleResponse[]; roleId: string }) {
+export function PromptPlayground({ appId }: { appId: string }) {
   const { t } = useTranslation();
-  const [chosen, setChosen] = useState(roleId);
   // A new chat remounts the widget; history is off there, so it starts empty.
   const [chat, setChat] = useState(0);
-  const role = roles.some((r) => r.id === chosen) ? chosen : roleId;
 
   return (
-    <Panel title={t("roles.playground.title")} description={t("roles.playground.description")}>
-      <div className="flex flex-wrap items-end gap-3">
-        {roles.length > 1 ? (
-          <SelectField
-            className="min-w-40 flex-1"
-            label={t("roles.playground.role")}
-            options={roles.map((r) => ({ value: r.id, label: r.name }))}
-            value={role}
-            onValueChange={setChosen}
-          />
-        ) : null}
+    <Panel title={t("prompt.playground.title")} description={t("prompt.playground.description")}>
+      <div className="flex justify-end">
         <Button variant="secondary" onClick={() => setChat((current) => current + 1)}>
-          {t("roles.playground.clear")}
+          {t("prompt.playground.clear")}
         </Button>
       </div>
-      <PlaygroundChat key={`${role}:${chat}`} roleId={role} />
+      <PlaygroundChat key={chat} appId={appId} />
     </Panel>
   );
 }
 
-function PlaygroundChat({ roleId }: { roleId: string }) {
+function PlaygroundChat({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const container = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const title = t("roles.playground.title");
+  const title = t("prompt.playground.title");
 
   useEffect(() => {
     const element = container.current;
@@ -53,7 +42,7 @@ function PlaygroundChat({ roleId }: { roleId: string }) {
     const chat = window.HarnessChat;
     let widget: { destroy: () => void } | null = null;
     let cancelled = false;
-    const session = () => startPlaygroundSession({ path: { role_id: roleId }, throwOnError: true });
+    const session = () => startPlaygroundSession({ path: { app_id: appId }, throwOnError: true });
     session().then(
       (first) => {
         if (cancelled) return;
@@ -77,7 +66,7 @@ function PlaygroundChat({ roleId }: { roleId: string }) {
       cancelled = true;
       widget?.destroy();
     };
-  }, [loaded, roleId, title]);
+  }, [loaded, appId, title]);
 
   return (
     <>
