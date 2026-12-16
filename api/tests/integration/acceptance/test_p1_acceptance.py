@@ -1,9 +1,9 @@
-"""P1 acceptance: user A cannot retrieve user B's documents, and answers cite their sources.
+"""P1 acceptance: an agent's users never retrieve another agent's documents, and answers cite their sources.
 
-Two end users sign in through host-signed JWTs with different roles. Each role has its own
-knowledge base. Everything runs end to end (admission, retrieval inside the SQL query, the
-system prompt, the SSE stream, the stored message) with a scripted model that records the prompt
-it was given, so the test checks what the model saw as well as what the user saw.
+Since spec AC-00 audiences are separated by agent: the intranet agent reads the HR handbook, and the sales plan
+belongs to another agent. Users sign in through host-signed JWTs. Everything runs end to end (admission,
+retrieval inside the SQL query, the system prompt, the SSE stream, the stored message) with a scripted model that
+records the prompt it was given, so the test checks what the model saw as well as what the user saw.
 """
 
 from collections.abc import Iterator
@@ -70,10 +70,9 @@ class Console:
         assert response.status_code < 300, response.text
         return response.json() if response.content else {}
 
-    def base(self, name: str, role_id: str, text: str) -> str:
-        """A keyword-searched knowledge base readable by one role, with one document indexed inline."""
+    def base(self, name: str, text: str) -> str:
+        """A keyword-searched knowledge base with one document indexed inline."""
         kb = self.call("POST", "/knowledge-bases", json={"name": name})
-        self.call("PUT", f"/knowledge-bases/{kb['id']}/roles", json={"role_ids": [role_id]})
         doc = self.call(
             "POST", f"/knowledge-bases/{kb['id']}/documents", files={"file": (f"{name}.txt", text.encode())}
         )
@@ -83,16 +82,15 @@ class Console:
 
 
 def acceptance_app(client: TestClient, host: HostIdentity) -> dict:
-    """An app whose host signs users in with role `hr` or `sales`, each role reading its own base."""
+    """The intranet agent, reading the HR handbook; the sales plan belongs to the sales agent."""
     console = Console(client)
     console.call("PUT", "/providers/openai/credentials", json={"values": {"api_key": "sk-test-000000"}})
-    app = console.call("POST", "/apps", json={"name": "Intranet", "model": {"provider": "openai", "model": "gpt-test"}})
-    roles = {}
-    for name in ("hr", "sales"):
-        role = console.call("POST", f"/apps/{app['id']}/roles", json={"name": name})
-        console.call("PUT", f"/apps/roles/{role['id']}/prompt/draft", json={"content": "You answer staff questions."})
-        console.call("POST", f"/apps/roles/{role['id']}/prompt/publish")
-        roles[name] = role["id"]
+    model = {"provider": "openai", "model": "gpt-test"}
+    app = console.call("POST", "/apps", json={"name": "Intranet", "model": model})
+    sales = console.call("POST", "/apps", json={"name": "Sales", "model": model})
+    for agent in (app, sales):
+        console.call("PUT", f"/apps/{agent['id']}/prompt/draft", json={"content": "You answer staff questions."})
+        console.call("POST", f"/apps/{agent['id']}/prompt/publish")
     settings = {
         "name": "Intranet",
         "model": {"provider": "openai", "model": "gpt-test"},
@@ -102,15 +100,18 @@ def acceptance_app(client: TestClient, host: HostIdentity) -> dict:
         "allowed_origins": ["https://intranet.example"],
     }
     app = console.call("PUT", f"/apps/{app['id']}", json=settings)
-    bases = [console.base("hr-handbook", roles["hr"], HR_TEXT), console.base("sales-plan", roles["sales"], SALES_TEXT)]
-    console.call("PUT", f"/apps/{app['id']}/knowledge", json={"knowledge_base_ids": bases})
+    console.call(
+        "PUT", f"/apps/{app['id']}/knowledge", json={"knowledge_base_ids": [console.base("hr-handbook", HR_TEXT)]}
+    )
+    sales_plan = console.base("sales-plan", SALES_TEXT)
+    console.call("PUT", f"/apps/{sales['id']}/knowledge", json={"knowledge_base_ids": [sales_plan]})
     client.cookies.clear()
     return app
 
 
-def ask(client: TestClient, host: HostIdentity, app: dict, user: str, role: str, query: str) -> dict:
+def ask(client: TestClient, host: HostIdentity, app: dict, user: str, query: str) -> dict:
     """Sign `user` in through the host, ask once, and return the retrieval event and the answer."""
-    host_token = host.sign({"sub": user, "roles": [role], "name": user})
+    host_token = host.sign({"sub": user, "name": user})
     session = client.post("/widget/api/session", json={"app_code": app["app_code"], "host_token": host_token})
     assert session.status_code == 200, session.text
     auth = {"Authorization": f"Bearer {session.json()['token']}"}
@@ -120,35 +121,30 @@ def ask(client: TestClient, host: HostIdentity, app: dict, user: str, role: str,
     return {"sources": events["retrieval"]["sources"], "run_id": events["run_started"]["run_id"]}
 
 
-def test_a_user_never_retrieves_another_roles_documents_and_answers_cite_their_own(
+def test_users_never_retrieve_another_agents_documents_and_answers_cite_their_own(
     client: TestClient, host: HostIdentity, model: ScriptedRunner, session_factory: sessionmaker[Session]
 ) -> None:
     app = acceptance_app(client, host)
 
-    # Each user asks about the other role's document, using its own words: nothing comes back.
-    hr_asks_sales = ask(client, host, app, "an", "hr", "hoa hồng bán hàng quý này")
-    sales_asks_hr = ask(client, host, app, "binh", "sales", "nghỉ phép bao nhiêu ngày")
-    assert hr_asks_sales["sources"] == []
-    assert sales_asks_hr["sources"] == []
+    # Users ask about the sales agent's document, using its own words: nothing comes back.
+    an_asks_sales = ask(client, host, app, "an", "hoa hồng bán hàng quý này")
+    binh_asks_sales = ask(client, host, app, "binh", "销售佣金")
+    assert an_asks_sales["sources"] == []
+    assert binh_asks_sales["sources"] == []
 
-    # Each user asks about their own document: the answer cites it.
-    hr_asks_hr = ask(client, host, app, "an", "hr", "nghỉ phép bao nhiêu ngày")
-    sales_asks_sales = ask(client, host, app, "binh", "sales", "销售佣金")
-    assert [(s["position"], s["document_name"]) for s in hr_asks_hr["sources"]] == [(1, "hr-handbook.txt")]
-    assert [(s["position"], s["document_name"]) for s in sales_asks_sales["sources"]] == [(1, "sales-plan.txt")]
+    # Asking about the agent's own document: the answer cites it.
+    an_asks_hr = ask(client, host, app, "an", "nghỉ phép bao nhiêu ngày")
+    assert [(s["position"], s["document_name"]) for s in an_asks_hr["sources"]] == [(1, "hr-handbook.txt")]
 
-    # The model saw only what each user may read.
+    # The model never saw the other agent's document.
     prompts = [request.system_prompt for request in model.requests]
-    assert len(prompts) == 4
-    assert all(SALES_TEXT not in p for p in prompts[0:1] + prompts[2:3])
-    assert all(HR_TEXT not in p for p in prompts[1:2] + prompts[3:4])
+    assert len(prompts) == 3
+    assert all(SALES_TEXT not in p for p in prompts)
     assert HR_TEXT in prompts[2]
-    assert SALES_TEXT in prompts[3]
 
-    # The stored messages keep the same sources, and nothing from the other role.
+    # The stored messages keep the same sources.
     with session_factory() as session:
         stored = {str(m.id): m.sources for m in session.scalars(select(Message))}
-    assert stored[hr_asks_sales["run_id"]] == []
-    assert stored[sales_asks_hr["run_id"]] == []
-    assert [s["content"] for s in stored[hr_asks_hr["run_id"]]] == [HR_TEXT]
-    assert [s["content"] for s in stored[sales_asks_sales["run_id"]]] == [SALES_TEXT]
+    assert stored[an_asks_sales["run_id"]] == []
+    assert stored[binh_asks_sales["run_id"]] == []
+    assert [s["content"] for s in stored[an_asks_hr["run_id"]]] == [HR_TEXT]

@@ -1,9 +1,8 @@
-"""Console deployment signing keys, explicit role mappings, and dry-run token inspector end to end."""
+"""Console deployment signing keys and the dry-run token inspector end to end."""
 
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import uuid4
 
 import jwt
 import sqlalchemy as sa
@@ -35,11 +34,7 @@ def _sign(
     return jwt.encode(payload, private_key, algorithm="ES256", headers={"kid": kid})
 
 
-def _setup_app(
-    client: TestClient,
-    *,
-    roles_claim: str = "roles",
-) -> tuple[dict[str, str], dict[str, Any], dict[str, Any], dict[str, str]]:
+def _setup_app(client: TestClient) -> tuple[dict[str, str], dict[str, Any], dict[str, Any]]:
     client.post("/console/api/setup", json=OWNER)
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
@@ -47,19 +42,12 @@ def _setup_app(
     assert created.status_code == 201, created.text
     app = created.json()
 
-    role_ids: dict[str, str] = {}
-    for role_name in ("admin", "employee"):
-        res = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": role_name}, headers=csrf)
-        assert res.status_code == 201, res.text
-        role_ids[role_name] = res.json()["id"]
-
     updated = client.put(
         f"/console/api/apps/{app['id']}",
         json={
             "name": "Support",
             "jwt_issuer": ISSUER,
             "jwt_audience": AUDIENCE,
-            "roles_claim": roles_claim,
             "allowed_origins": ["https://portal.acme.example"],
         },
         headers=csrf,
@@ -67,11 +55,11 @@ def _setup_app(
     assert updated.status_code == 200, updated.text
     deployments = client.get(f"/console/api/apps/{app['id']}/deployments").json()
     assert len(deployments) == 1
-    return csrf, updated.json(), deployments[0], role_ids
+    return csrf, updated.json(), deployments[0]
 
 
 def test_signing_key_lifecycle_rotation_dedup_and_limits(client: TestClient) -> None:
-    csrf, app, dep, _ = _setup_app(client, roles_claim="https://acme.example/claims/roles")
+    csrf, app, dep = _setup_app(client)
     dep_id = dep["id"]
 
     assert client.get(f"/widget/api/apps/{app['app_code']}").json()["host_sign_in"] is False
@@ -112,8 +100,8 @@ def test_signing_key_lifecycle_rotation_dedup_and_limits(client: TestClient) -> 
         headers=csrf,
     ).json()
 
-    t1 = _sign(k1_priv, k1_body["kid"], {"sub": "u-1", "https://acme.example/claims/roles": ["  EMPLOYEE "]})
-    t2 = _sign(k2_priv, k2_body["kid"], {"sub": "u-2", "https://acme.example/claims/roles": ["EMPLOYEE"]})
+    t1 = _sign(k1_priv, k1_body["kid"], {"sub": "u-1"})
+    t2 = _sign(k2_priv, k2_body["kid"], {"sub": "u-2"})
     assert client.post("/widget/api/session", json={"app_code": app["app_code"], "host_token": t1}).status_code == 200
     assert client.post("/widget/api/session", json={"app_code": app["app_code"], "host_token": t2}).status_code == 200
 
@@ -141,8 +129,8 @@ def test_signing_key_lifecycle_rotation_dedup_and_limits(client: TestClient) -> 
     assert client.post("/widget/api/session", json={"app_code": app["app_code"], "host_token": t2}).status_code == 200
 
 
-def test_explicit_role_mapping_cascade_and_dry_run_token_inspector(client: TestClient, migrated_engine: Engine) -> None:
-    csrf, app, dep, role_ids = _setup_app(client, roles_claim="realm_access.roles")
+def test_dry_run_token_inspector_writes_nothing(client: TestClient, migrated_engine: Engine) -> None:
+    csrf, app, dep = _setup_app(client)
     dep_id = dep["id"]
     priv, pub_jwk = _keypair()
     key = client.post(
@@ -150,85 +138,21 @@ def test_explicit_role_mapping_cascade_and_dry_run_token_inspector(client: TestC
         json={"label": "Keycloak", "public_jwk": pub_jwk},
         headers=csrf,
     ).json()
+    valid_token = _sign(priv, key["kid"], {"sub": "dry-run-user", "name": "Minh"})
 
-    # Reject unknown role_id and duplicate normalized external_role.
-    bad_role = client.put(
-        f"/console/api/deployments/{dep_id}/role-mapping",
-        json={"role_match_mode": "explicit", "mappings": [{"external_role": "staff", "role_id": str(uuid4())}]},
-        headers=csrf,
-    )
-    assert (bad_role.status_code, bad_role.json()["code"]) == (422, "unknown_roles")
-
-    dup_ext = client.put(
-        f"/console/api/deployments/{dep_id}/role-mapping",
-        json={
-            "role_match_mode": "explicit",
-            "mappings": [
-                {"external_role": "Role_Staff", "role_id": role_ids["employee"]},
-                {"external_role": "  role_staff ", "role_id": role_ids["admin"]},
-            ],
-        },
-        headers=csrf,
-    )
-    assert (dup_ext.status_code, dup_ext.json()["code"]) == (422, "invalid_role_mapping")
-
-    # Configure explicit mapping: "Role_Staff" and integer 10 -> employee; "admin" is intentionally unmapped.
-    mapped = client.put(
-        f"/console/api/deployments/{dep_id}/role-mapping",
-        json={
-            "role_match_mode": "explicit",
-            "mappings": [
-                {"external_role": "  Role_Staff ", "role_id": role_ids["employee"]},
-                {"external_role": "10", "role_id": role_ids["employee"]},
-            ],
-        },
-        headers=csrf,
-    )
-    assert mapped.status_code == 200, mapped.text
-    assert mapped.json()["role_match_mode"] == "explicit"
-
-    # Dry-run inspect before publishing prompt: valid=True, prompt_published=False, zero end_users written!
-    valid_token = _sign(
-        priv,
-        key["kid"],
-        {"sub": "dry-run-user", "name": "Minh", "realm_access": {"roles": ["admin", "ROLE_STAFF", 10]}},
-    )
     inspected = client.post(
         f"/console/api/deployments/{dep_id}/verify-token",
         json={"token": valid_token},
         headers=csrf,
     )
+
     assert inspected.status_code == 200, inspected.text
     report = inspected.json()
     assert (report["valid"], report["failure_reason"], report["key_source"]) == (True, None, "signing_key")
-    assert report["raw_roles"] == ["admin", "role_staff", "10"]
-    assert report["matched_roles"] == [{"id": role_ids["employee"], "name": "employee", "prompt_published": False}]
-    assert report["unmatched_roles"] == ["admin"]
-
+    assert (report["subject"], report["attributes"]) == ("dry-run-user", {"name": "Minh"})
     with migrated_engine.connect() as conn:
         assert conn.execute(sa.text("SELECT count(*) FROM end_users")).scalar_one() == 0
 
-    # Publish employee prompt -> prompt_published flips to True.
-    prompt_base = f"/console/api/apps/roles/{role_ids['employee']}/prompt"
-    client.put(f"{prompt_base}/draft", json={"content": "You assist employees."}, headers=csrf)
-    client.post(f"{prompt_base}/publish", headers=csrf)
-    after_publish = client.post(
-        f"/console/api/deployments/{dep_id}/verify-token",
-        json={"token": valid_token},
-        headers=csrf,
-    ).json()
-    assert after_publish["matched_roles"][0]["prompt_published"] is True
-
-    # Admission in explicit mode ignores colliding unmapped "admin" role.
-    admin_only = _sign(priv, key["kid"], {"sub": "u-admin", "realm_access": {"roles": ["admin"]}})
-    refused = client.post("/widget/api/session", json={"app_code": app["app_code"], "host_token": admin_only})
-    assert (refused.status_code, refused.json()["code"]) == (403, "no_allowed_role")
-
     admitted = client.post("/widget/api/session", json={"app_code": app["app_code"], "host_token": valid_token})
     assert admitted.status_code == 200, admitted.text
-    assert admitted.json()["caller"]["roles"] == ["employee"]
-
-    # Deleting employee role cascades its deployment_role_mappings rows.
-    assert client.delete(f"/console/api/apps/roles/{role_ids['employee']}", headers=csrf).status_code == 204
-    refreshed = client.get(f"/console/api/apps/{app['id']}/deployments").json()[0]
-    assert refreshed["role_mappings"] == []
+    assert admitted.json()["caller"]["attributes"]["name"] == "Minh"

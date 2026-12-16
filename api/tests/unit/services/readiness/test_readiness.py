@@ -5,18 +5,15 @@ from uuid import uuid4
 
 from enums.deployments import DeploymentKind
 from libs.caller import AppId
-from services.readiness.contracts import AppState, DeploymentState, KnowledgeState, RoleState, ToolState
+from services.readiness.contracts import AppState, DeploymentState, KnowledgeState, ToolState
 from services.readiness.service import evaluate, tool_checks
 
 APP = AppId(uuid4())
-GUEST = RoleState(id="r-guest", name="guest", model_provider=None, model_name=None, published=True)
-STAFF = RoleState(id="r-staff", name="staff", model_provider=None, model_name=None, published=False)
 WIDGET = DeploymentState(
     id="d-widget",
     name="Website",
     kind=DeploymentKind.WIDGET,
     enabled=True,
-    role_ids=frozenset({"r-guest"}),
     anonymous_ready=True,
     host_sign_in=False,
 )
@@ -25,8 +22,8 @@ READY = AppState(
     model_provider="openai",
     model_name="gpt-test",
     configured_providers=frozenset({"openai"}),
-    roles=(GUEST,),
-    knowledge=(KnowledgeState(id="kb", name="FAQ", reader_role_ids=frozenset({"r-guest"}), indexed=True),),
+    prompt_published=True,
+    knowledge=(KnowledgeState(id="kb", name="FAQ", indexed=True),),
     deployments=(WIDGET,),
 )
 
@@ -42,38 +39,35 @@ def test_a_complete_app_is_ready() -> None:
     assert {c.status for c in result.checks} == {"done"}
 
 
-def test_unpublished_role_blocks_only_when_a_deployment_uses_it() -> None:
-    unused = replace(READY, roles=(GUEST, STAFF))
-    used = replace(unused, deployments=(replace(WIDGET, role_ids=frozenset({"r-guest", "r-staff"})),))
+def test_an_unpublished_prompt_blocks_only_while_a_deployment_is_on() -> None:
+    used = replace(READY, prompt_published=False)
+    unused = replace(used, deployments=(replace(WIDGET, enabled=False),))
 
-    assert evaluate(unused).ready
-    assert failing(unused) == {("role_prompt_unpublished", "warning", "r-staff")}
     assert not evaluate(used).ready
-    assert failing(used) == {
-        ("role_prompt_unpublished", "blocked", "r-staff"),
-        ("deployment_role_unready", "blocked", "d-widget"),
-    }
+    assert failing(used) == {("prompt_unpublished", "blocked", str(APP))}
+    assert ("prompt_unpublished", "warning", str(APP)) in failing(unused)
+    fix = next(c.fix for c in evaluate(used).checks if c.code == "prompt_unpublished")
+    assert fix == f"/agents/{APP}/prompt"
 
 
 def test_missing_model_or_unconfigured_provider() -> None:
     no_model = replace(READY, model_provider=None, model_name=None)
     unconfigured = replace(READY, configured_providers=frozenset())
-    own_model = replace(no_model, roles=(replace(GUEST, model_provider="openai", model_name="gpt-role"),))
 
-    assert ("model_missing", "missing", "r-guest") in failing(no_model)
+    assert ("model_missing", "missing", str(APP)) in failing(no_model)
+    assert not evaluate(no_model).ready
     unconfigured_check = next(c for c in evaluate(unconfigured).checks if c.code == "model_missing")
     assert (unconfigured_check.status, unconfigured_check.fix) == ("missing", "/providers")
-    assert evaluate(own_model).ready
 
 
 def test_knowledge_warnings_do_not_block() -> None:
     state = replace(
         READY,
-        knowledge=(KnowledgeState(id="kb", name="Internal", reader_role_ids=frozenset({"other"}), indexed=False),),
+        knowledge=(KnowledgeState(id="kb", name="Internal", indexed=False),),
     )
 
     assert evaluate(state).ready
-    assert failing(state) == {("knowledge_no_reader", "warning", "kb"), ("knowledge_not_indexed", "warning", "kb")}
+    assert failing(state) == {("knowledge_not_indexed", "warning", "kb")}
 
 
 def test_widget_without_an_entry_and_no_enabled_deployment() -> None:
@@ -99,7 +93,7 @@ def test_a_tool_that_cannot_run_blocks_and_other_findings_warn() -> None:
     assert evaluate(READY, working).ready
     assert not evaluate(READY, broken).ready
     assert {(c.code, c.status) for c in odd[1:]} == {
-        ("tool_blocked_for_all_roles", "warning"),
+        ("tool_blocked", "warning"),
         ("tool_changed", "warning"),
         ("tool_nested_approval", "warning"),
     }

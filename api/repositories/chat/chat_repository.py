@@ -10,12 +10,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus, ToolCallStatus
 from enums.deployments import DeploymentKind
-from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
 from models import (
     App,
     AppRetrievalSettings,
-    AppRole,
     Conversation,
     Deployment,
     Message,
@@ -56,8 +55,6 @@ def run_record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -
             deployment_id=DeploymentId(message.deployment_id),
             end_user_id=EndUserId(message.end_user_id),
         ),
-        role=message.role,
-        role_ids=tuple(RoleId(UUID(r)) for r in message.role_ids),
         query=message.query,
         variables={str(k): str(v) for k, v in message.variables.items()},
         status=message.status,
@@ -190,14 +187,13 @@ class SqlChatStore:
 
     # ConversationStore
 
-    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId:
+    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId:
         with self._sessions.begin() as session:
             row = Conversation(
                 workspace_id=owner.workspace_id,
                 app_id=owner.app_id,
                 deployment_id=owner.deployment_id,
                 end_user_id=owner.end_user_id,
-                role=role,
                 title=title,
             )
             session.add(row)
@@ -253,8 +249,6 @@ class SqlChatStore:
                 deployment_id=owner.deployment_id,
                 conversation_id=conversation_id,
                 end_user_id=owner.end_user_id,
-                role=run.role,
-                role_ids=[str(role_id) for role_id in run.role_ids],
                 query=run.query,
                 variables=dict(run.variables),
                 parent_run_id=run.parent_run_id,
@@ -442,7 +436,7 @@ class SqlChatConfigSource:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
-    def resolve(self, owner: Owner, role: str) -> ChatConfig:
+    def resolve(self, owner: Owner) -> ChatConfig:
         with self._sessions() as session:
             kind = session.scalar(
                 select(Deployment.kind).where(
@@ -451,27 +445,22 @@ class SqlChatConfigSource:
                     Deployment.id == owner.deployment_id,
                 )
             )
-            found = session.execute(
-                select(App, AppRole)
-                .join(AppRole, AppRole.app_id == App.id)
-                .where(App.workspace_id == owner.workspace_id, App.id == owner.app_id, AppRole.name == role)
-            ).first()
-            if found is None:
+            app = session.scalar(select(App).where(App.workspace_id == owner.workspace_id, App.id == owner.app_id))
+            if app is None:
                 raise ChatNotConfiguredError
-            app, app_role = found
             if kind is DeploymentKind.PLAYGROUND:
-                template, version = app_role.draft_prompt, None
+                template, version = app.draft_prompt, None
             else:
                 published = session.scalar(
                     select(PromptVersion).where(
-                        PromptVersion.role_id == app_role.id, PromptVersion.version == app_role.published_version
+                        PromptVersion.app_id == app.id, PromptVersion.version == app.published_version
                     )
                 )
                 if published is None:
                     raise ChatNotConfiguredError
                 template, version = published.content, published.version
-        provider = app_role.model_provider or app.model_provider
-        model = app_role.model_name or app.model_name
+        provider = app.model_provider
+        model = app.model_name
         if not template.strip() or not provider or not model:
             raise ChatNotConfiguredError
         return ChatConfig(prompt_template=template, prompt_version=version, provider=provider, model=model)

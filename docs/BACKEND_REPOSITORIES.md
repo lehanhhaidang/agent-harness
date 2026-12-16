@@ -22,8 +22,8 @@
 ### Enforce the permission filter inside retrieval repositories
 
 - Category: security
-- Description: Retrieval is where a permission leak happens. The vector-store and chunk repositories must apply the role filter derived from the verified caller inside the query itself (pre-filter), never after results are returned.
-- Suggested fix: The retrieval port takes a required, non-optional permission scope built from the caller identity (`workspace_id`, knowledge base, allowed roles). There is no overload or default that searches without it. Document on the port that results never include chunks outside that scope.
+- Description: Retrieval is where a leak happens. The vector-store and chunk repositories must apply the scope filter (workspace, knowledge base, enabled flags) inside the query itself (pre-filter), never after results are returned.
+- Suggested fix: The retrieval port takes a required, non-optional scope (`workspace_id`, knowledge base). There is no overload or default that searches without it. Document on the port that results never include chunks outside that scope.
 - Example:
   - Bad: `search(query, top_k)` followed by `[c for c in results if allowed(c)]`. Filtering afterwards returns fewer than `top_k` results and leaks through scores, counts, and timing.
   - Good: `search(scope, query, top_k)` where `scope` becomes a metadata condition in the vector query.

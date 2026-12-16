@@ -4,8 +4,8 @@ Invariants:
 - A key's secret is returned once at creation and never stored; lookups compare SHA-256 digests.
 - Every failure to authenticate a key raises the same `InvalidApiKeyError`, so callers cannot tell a revoked
   key from an unknown one or from a key of a disabled deployment.
-- Identity follows the key's mode only: fixed roles never come from the request, and a verified user's roles
-  come only from their host-signed token, checked exactly as widget host tokens are.
+- Identity follows the key's mode only: a server key acts as itself (optionally naming its own user), and a
+  verified user comes only from their host-signed token, checked exactly as widget host tokens are.
 - End users belong to the deployment, not the key, so rotating a key keeps each user's history.
 """
 
@@ -16,9 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from domain.deployments.roles import resolve_roles
 from enums.deployments import ApiKeyIdentityMode
-from libs.caller import AdminCaller, DeploymentId, EndUserCaller, RoleId
+from libs.caller import AdminCaller, DeploymentId, EndUserCaller
 from services.api_keys.contracts import (
     ApiKeyId,
     ApiKeyPrincipal,
@@ -31,14 +30,12 @@ from services.api_keys.contracts import (
     InvalidExternalUserIdError,
     InvalidUserTokenError,
     NewApiKey,
-    fixed_role_ids,
 )
 from services.widget.contracts import (
     EndUserStore,
     HostAuthNotConfiguredError,
     HostTokenVerifier,
     InvalidHostTokenError,
-    NoAllowedRoleError,
     PublicAppDirectory,
 )
 
@@ -73,14 +70,11 @@ class ApiKeyService:
         *,
         name: str,
         identity_mode: ApiKeyIdentityMode,
-        role_ids: tuple[RoleId, ...],
     ) -> CreatedApiKey:
-        """Raises `InvalidApiKeySettingsError`, `UnknownApiKeyRolesError`, `ApiKeyLimitReachedError`,
-        `DeploymentNotFoundError`, or `InvalidDeploymentKindError`."""
+        """Raises `InvalidApiKeySettingsError`, `ApiKeyLimitReachedError`, `DeploymentNotFoundError`, or
+        `InvalidDeploymentKindError`."""
         cleaned = name.strip()
-        unique_roles = tuple(dict.fromkeys(role_ids))
-        fixed = identity_mode is ApiKeyIdentityMode.FIXED_ROLES
-        if not 0 < len(cleaned) <= MAX_NAME_LENGTH or fixed != bool(unique_roles):
+        if not 0 < len(cleaned) <= MAX_NAME_LENGTH:
             raise InvalidApiKeySettingsError
         secret = self.make_secret()
         record = self.store.create(
@@ -89,7 +83,6 @@ class ApiKeyService:
             NewApiKey(
                 name=cleaned,
                 identity_mode=identity_mode,
-                role_ids=unique_roles,
                 key_prefix=secret[:DISPLAY_PREFIX_LENGTH],
                 key_hash=digest(secret),
             ),
@@ -121,27 +114,25 @@ class ApiAdmissionService:
     clock: Callable[[], datetime]
 
     def admit(self, secret: str | None, *, external_user_id: str | None, user_token: str | None) -> ApiCaller:
-        """Raises `InvalidApiKeyError`, `IdentityModeMismatchError`, `InvalidExternalUserIdError`,
-        `InvalidUserTokenError`, or `NoAllowedRoleError`."""
+        """Raises `InvalidApiKeyError`, `IdentityModeMismatchError`, `InvalidExternalUserIdError`, or
+        `InvalidUserTokenError`."""
         principal = self.store.find_by_hash(digest(secret)) if secret else None
         if principal is None:
             raise InvalidApiKeyError
         now = self.clock()
         if principal.last_used_at is None or principal.last_used_at < now - TOUCH_INTERVAL:
             self.store.touch(principal.key_id, now, now - TOUCH_INTERVAL)
-        if principal.identity_mode is ApiKeyIdentityMode.FIXED_ROLES:
+        if principal.identity_mode is ApiKeyIdentityMode.SERVER_KEY:
             if user_token is not None:
                 raise IdentityModeMismatchError
-            caller = self._fixed_roles_caller(principal, external_user_id)
+            caller = self._server_caller(principal, external_user_id)
         else:
             if external_user_id is not None:
                 raise IdentityModeMismatchError
             caller = self._verified_user_caller(principal, user_token)
         return ApiCaller(caller=caller, api_key_id=principal.key_id)
 
-    def _fixed_roles_caller(self, principal: ApiKeyPrincipal, external_user_id: str | None) -> EndUserCaller:
-        if not principal.roles:
-            raise NoAllowedRoleError
+    def _server_caller(self, principal: ApiKeyPrincipal, external_user_id: str | None) -> EndUserCaller:
         if external_user_id is not None:
             _check_external_user_id(external_user_id)
             subject = EXTERNAL_SUBJECT_PREFIX + external_user_id
@@ -155,8 +146,6 @@ class ApiAdmissionService:
             app_id=principal.app_id,
             deployment_id=principal.deployment_id,
             end_user_id=end_user_id,
-            roles=tuple(name for _, name in principal.roles),
-            role_ids=fixed_role_ids(principal.roles),
             attributes=attributes,
         )
 
@@ -170,22 +159,12 @@ class ApiAdmissionService:
             claims = self.host_tokens.verify(user_token, app)
         except (InvalidHostTokenError, HostAuthNotConfiguredError) as error:
             raise InvalidUserTokenError from error
-        resolved = resolve_roles(
-            claims.roles,
-            mode=app.role_match_mode,
-            app_roles=app.role_ids,
-            explicit_mappings=app.role_mappings,
-        )
-        if not resolved.role_ids:
-            raise NoAllowedRoleError
         end_user_id = self.end_users.upsert(principal, claims.subject, is_anonymous=False)
         return EndUserCaller(
             workspace_id=principal.workspace_id,
             app_id=principal.app_id,
             deployment_id=principal.deployment_id,
             end_user_id=end_user_id,
-            roles=resolved.role_names,
-            role_ids=resolved.role_ids,
             attributes={"id": claims.subject, **claims.attributes},
         )
 

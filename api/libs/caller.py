@@ -17,8 +17,6 @@ WorkspaceId = NewType("WorkspaceId", UUID)
 AppId = NewType("AppId", UUID)
 DeploymentId = NewType("DeploymentId", UUID)
 EndUserId = NewType("EndUserId", UUID)
-RoleId = NewType("RoleId", UUID)
-"""An end-user role defined on an app (`app_roles.id`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,41 +39,24 @@ class AdminCaller:
 
 @dataclass(frozen=True, slots=True)
 class EndUserCaller:
-    """A verified end user admitted to a deployment.
-
-    Invariant: `roles` is non-empty and contains only roles defined on the app, in the order the
-    caller's source listed them; `roles[0]` is the role whose prompt and model apply. `role_ids[i]`
-    is the ID of `roles[i]`, matched at admission; knowledge access is checked by ID.
-    """
+    """A verified end user admitted to a deployment."""
 
     workspace_id: WorkspaceId
     app_id: AppId
     deployment_id: DeploymentId
     end_user_id: EndUserId
-    roles: tuple[str, ...]
-    role_ids: tuple[RoleId, ...]
     attributes: Mapping[str, str] = field(default_factory=dict)
     """Verified claims available to prompt templates as `user.<name>` (for example `user.name`)."""
-
-    @property
-    def role(self) -> str:
-        return self.roles[0]
 
 
 @dataclass(frozen=True, slots=True)
 class AnonymousCaller:
-    """An unauthenticated visitor admitted to a deployment; gets that deployment's anonymous role."""
+    """An unauthenticated visitor admitted to a deployment."""
 
     workspace_id: WorkspaceId
     app_id: AppId
     deployment_id: DeploymentId
     end_user_id: EndUserId
-    role: str
-    role_id: RoleId
-
-    @property
-    def role_ids(self) -> tuple[RoleId, ...]:
-        return (self.role_id,)
 
 
 ChatCaller = EndUserCaller | AnonymousCaller

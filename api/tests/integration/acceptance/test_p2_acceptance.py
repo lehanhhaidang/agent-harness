@@ -1,10 +1,10 @@
 """P2 acceptance (spec P2-09): one app served through every surface at once.
 
-An app has roles `staff` and `guest`, each reading its own knowledge base. It is reached through a widget
-(anonymous visitors and host-signed users), a public and a private standalone page, and the
-headless API (a fixed-roles key in blocking and streaming modes, and a verified-user key). Runs execute inline
-with a scripted model that records the prompt it saw, so the checks cover what the model saw and what each caller
-got: permissions, identity per surface, rate limits per deployment, and the two API modes. The n8n example
+An app reads two knowledge bases. It is reached through a widget (anonymous visitors and host-signed users), a
+public and a private standalone page, and the headless API (a server key in blocking and streaming modes, and a
+verified-user key). Runs execute inline with a scripted model that records the prompt it saw, so the checks cover
+what the model saw and what each caller got: the same knowledge on every surface (spec AC-00), identity per
+surface, rate limits per deployment, and the two API modes. The n8n example
 workflow is checked against the API's request schema. The Admin UI console was one more surface until P4-03 made
 it the Setup Agent's alone.
 """
@@ -63,7 +63,7 @@ def model(client: TestClient) -> ScriptedRunner:
 
 
 class World:
-    """The app, its roles and deployments, and the keys callers use."""
+    """The app, its deployments, and the keys callers use."""
 
     def __init__(self, client: TestClient, host: HostIdentity) -> None:
         self.client = client
@@ -74,16 +74,9 @@ class World:
         model = {"provider": "openai", "model": "gpt-test"}
         self.app = console.call("POST", "/apps", json={"name": "Company", "model": model})
         app_id = self.app["id"]
-        self.roles: dict[str, str] = {}
-        for name in ("staff", "guest"):
-            role = console.call("POST", f"/apps/{app_id}/roles", json={"name": name})
-            console.call("PUT", f"/apps/roles/{role['id']}/prompt/draft", json={"content": "You answer questions."})
-            console.call("POST", f"/apps/roles/{role['id']}/prompt/publish")
-            self.roles[name] = role["id"]
-        bases = [
-            console.base("staff-handbook", self.roles["staff"], STAFF_TEXT),
-            console.base("store-faq", self.roles["guest"], GUEST_TEXT),
-        ]
+        console.call("PUT", f"/apps/{app_id}/prompt/draft", json={"content": "You answer questions."})
+        console.call("POST", f"/apps/{app_id}/prompt/publish")
+        bases = [console.base("staff-handbook", STAFF_TEXT), console.base("store-faq", GUEST_TEXT)]
         console.call("PUT", f"/apps/{app_id}/knowledge", json={"knowledge_base_ids": bases})
 
         deployments = console.call("GET", f"/apps/{app_id}/deployments")
@@ -92,7 +85,6 @@ class World:
             self.widget,
             allowed_origins=[HOST_ORIGIN],
             anonymous_enabled=True,
-            anonymous_role_id=self.roles["guest"],
             jwks_url=host.jwks_url,
             jwt_issuer=ISSUER,
             jwt_audience=AUDIENCE,
@@ -102,19 +94,15 @@ class World:
             self.create("standalone", "Store help"),
             enabled=True,
             access_mode="public",
-            anonymous_role_id=self.roles["guest"],
         )
         self.private_page = self.patch(
             self.create("standalone", "Staff help"),
             enabled=True,
             access_mode="private",
-            member_role_id=self.roles["staff"],
         )
         api = console.call("PUT", f"/apps/{app_id}/deployments/api", json={"enabled": True, "name": "n8n"})
-        self.fixed_key = console.call(
-            "POST",
-            f"/deployments/{api['id']}/api-keys",
-            json={"name": "Telegram", "identity_mode": "fixed_roles", "role_ids": [self.roles["guest"]]},
+        self.server_key = console.call(
+            "POST", f"/deployments/{api['id']}/api-keys", json={"name": "Telegram", "identity_mode": "server_key"}
         )["secret"]
         portal = self.patch(self.create("api", "Portal"), enabled=True)
         public_jwk = json.loads(ECAlgorithm.to_jwk(host.private_key.public_key())) | {"kid": KEY_ID}
@@ -168,7 +156,7 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     results["widget anonymous"] = widget_chat(client, anonymous.json()["token"])
     host_session = client.post(
         "/widget/api/session",
-        json={"app_code": world.widget["code"], "host_token": host.sign({"sub": "u-1", "roles": ["staff"]})},
+        json={"app_code": world.widget["code"], "host_token": host.sign({"sub": "u-1"})},
     )
     results["widget signed in"] = widget_chat(client, host_session.json()["token"])
 
@@ -183,7 +171,7 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     blocking = client.post(
         "/v1/chat/messages",
         json={"query": QUESTION, "external_user_id": "tg-1", "conversation_id": "latest"},
-        headers=bearer(world.fixed_key),
+        headers=bearer(world.server_key),
     )
     assert blocking.status_code == 200, blocking.text
     results["api blocking"] = {
@@ -193,14 +181,14 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     streaming = client.post(
         "/v1/chat/messages",
         json={"query": QUESTION, "external_user_id": "tg-1", "response_mode": "streaming"},
-        headers=bearer(world.fixed_key),
+        headers=bearer(world.server_key),
     )
     events = sse(streaming.text)
     results["api streaming"] = {
         "documents": sorted(s["document_name"] for _, e, d in events if e == "retrieval" for s in d["sources"]),
         "answer": "".join(d["text"] for _, e, d in events if e == "text_delta"),
     }
-    user_token = host.sign({"sub": "u-1", "roles": ["staff"]})
+    user_token = host.sign({"sub": "u-1"})
     verified = client.post(
         "/v1/chat/messages",
         json={"query": QUESTION},
@@ -211,30 +199,19 @@ def callers(world: World, host: HostIdentity) -> dict[str, dict]:
     return results
 
 
-def test_every_surface_keeps_its_permissions_identity_and_limits(
+def test_every_surface_keeps_its_knowledge_identity_and_limits(
     client: TestClient, host: HostIdentity, model: ScriptedRunner
 ) -> None:
     world = World(client, host)
 
     results = callers(world, host)
 
-    # Permissions: each caller gets only its role's document, and the model saw only that.
-    staff = ["staff-handbook.txt"]
-    guest = ["store-faq.txt"]
-    expected = {
-        "widget anonymous": guest,
-        "widget signed in": staff,
-        "public page": guest,
-        "private page": staff,
-        "api blocking": guest,
-        "api streaming": guest,
-        "api verified user": staff,
-    }
-    assert {name: result["documents"] for name, result in results.items()} == expected
+    # Knowledge: every caller gets the app's documents, and the model saw them.
+    both = ["staff-handbook.txt", "store-faq.txt"]
+    assert {name: result["documents"] for name, result in results.items()} == dict.fromkeys(results, both)
     prompts = [request.system_prompt for request in model.requests]
-    assert len(prompts) == len(expected)
-    for prompt, documents in zip(prompts, expected.values(), strict=True):
-        assert (STAFF_TEXT in prompt, GUEST_TEXT in prompt) == (documents == staff, documents == guest)
+    assert len(prompts) == len(results)
+    assert all(STAFF_TEXT in prompt and GUEST_TEXT in prompt for prompt in prompts)
 
     # The API's two modes give the same answer and sources.
     assert results["api blocking"] == results["api streaming"]
@@ -242,7 +219,7 @@ def test_every_surface_keeps_its_permissions_identity_and_limits(
     # Identity: the same host user on the widget and on the API is two end users with separate histories.
     widget_conversations = client.get("/widget/api/conversations", headers=bearer(results["widget signed in"]["token"]))
     assert len(widget_conversations.json()) == 1
-    user_token = host.sign({"sub": "u-1", "roles": ["staff"]})
+    user_token = host.sign({"sub": "u-1"})
     api_conversations = client.get(
         "/v1/conversations", headers={**bearer(world.verified_key), "X-Harness-User-Token": user_token}
     )

@@ -1,9 +1,9 @@
 """Knowledge tool: let the agent search the app's knowledge bases itself (spec P3-02, item 10).
 
-Invariant (central): the search uses the run caller's verified roles from `ToolContext.requester`,
-exactly as automatic retrieval does, so the tool finds nothing chat retrieval would not show
-that caller. The chunks it returns become message sources, so citations work as for automatic
-retrieval. The tool's description for a run names only the bases that caller may read.
+Invariant: the search goes through the same retrieval as automatic retrieval, with the run's
+`ToolContext.requester`, so the tool finds nothing chat retrieval would not show. The chunks it
+returns become message sources, so citations work as for automatic retrieval. The tool's
+description for a run names the app's bases.
 """
 
 from collections.abc import Sequence
@@ -34,13 +34,13 @@ class AppKnowledgeSearch(Protocol):
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        """Chunks from the app's knowledge bases that one of the requester's roles may read, best first."""
+        """Chunks from the app's knowledge bases, best first."""
         ...
 
     def readable_knowledge_bases(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester
     ) -> list[KnowledgeBaseSummary]:
-        """The app's bases that one of the requester's roles may read (`SearchIndex.can_read`), in the app's order."""
+        """The app's bases, in the app's order."""
         ...
 
 

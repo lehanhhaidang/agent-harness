@@ -40,21 +40,16 @@ def calculating_model(client: TestClient) -> list[list[str]]:
     return offered
 
 
-def guest_role(client: TestClient, app: dict) -> str:
-    roles = client.get(f"/console/api/apps/{app['id']}/roles").json()
-    return next(r["id"] for r in roles if r["name"] == "guest")
-
-
 def last_calls(engine: Engine) -> list[dict]:
     with engine.connect() as conn:
         stored = conn.execute(text("SELECT tool_calls FROM messages ORDER BY created_at DESC LIMIT 1")).scalar_one()
     return stored if isinstance(stored, list) else json.loads(stored)
 
 
-def test_a_role_gets_a_tool_only_when_an_admin_allows_it(client: TestClient, migrated_engine: Engine) -> None:
+def test_a_tool_is_used_only_as_its_policy_allows(client: TestClient, migrated_engine: Engine) -> None:
     app = ready_app(client)
     csrf = signed_in(client)
-    guest, path = guest_role(client, app), f"/console/api/apps/{app['id']}/tools"
+    path = f"/console/api/apps/{app['id']}/tools"
     offered = calculating_model(client)
 
     def ask() -> list[str]:
@@ -62,14 +57,14 @@ def test_a_role_gets_a_tool_only_when_an_admin_allows_it(client: TestClient, mig
         return [event for _, event, _ in sse(answer.text)]
 
     ask()
-    attached = client.post(path, json={"tool": "calculate"}, headers=csrf)
+    attached = client.post(path, json={"tool": "calculate", "policy": {"mode": "blocked"}}, headers=csrf)
     assert attached.status_code == 201
-    assert attached.json()["modes"] == {guest: {"mode": "blocked", "condition": None}}
+    assert attached.json()["policy"] == {"mode": "blocked", "condition": None}
     ask()
     assert offered == [[], []]
 
-    allowed = client.patch(f"{path}/calculate", json={"modes": {guest: {"mode": "allow"}}}, headers=csrf)
-    assert allowed.json()["modes"][guest]["mode"] == "allow"
+    allowed = client.patch(f"{path}/calculate", json={"policy": {"mode": "allow"}}, headers=csrf)
+    assert allowed.json()["policy"]["mode"] == "allow"
     events = ask()
     assert offered[2] == ["calculate"]
     assert [e for e in events if e.startswith("tool_")] == ["tool_call_started", "tool_call_finished"]
@@ -77,8 +72,8 @@ def test_a_role_gets_a_tool_only_when_an_admin_allows_it(client: TestClient, mig
     assert (call["tool"], call["status"], "42" in call["result"]) == ("calculate", "succeeded", True)
 
     condition = {"match": "any", "rules": [{"argument": "expression", "operator": "contains", "value": "*"}]}
-    waits = {"modes": {guest: {"mode": "approval", "condition": condition}}}
-    assert client.patch(f"{path}/calculate", json=waits, headers=csrf).json()["modes"][guest]["condition"] == condition
+    waits = {"policy": {"mode": "approval", "condition": condition}}
+    assert client.patch(f"{path}/calculate", json=waits, headers=csrf).json()["policy"]["condition"] == condition
     events_of_a_waiting_run = ask()
     assert last_calls(migrated_engine) == []
     assert events_of_a_waiting_run[-1] == "input_required"
@@ -94,7 +89,7 @@ def test_a_role_gets_a_tool_only_when_an_admin_allows_it(client: TestClient, mig
 def test_policy_errors_readiness_and_suggestions(client: TestClient) -> None:
     app = ready_app(client)
     csrf = signed_in(client)
-    guest, path = guest_role(client, app), f"/console/api/apps/{app['id']}/tools"
+    path = f"/console/api/apps/{app['id']}/tools"
 
     def code(body: dict) -> tuple[int, str]:
         answer = client.post(path, json=body, headers=csrf)
@@ -104,10 +99,10 @@ def test_policy_errors_readiness_and_suggestions(client: TestClient) -> None:
     asks = {"mode": "approval", "condition": {"match": "any", "rules": [rule]}}
     assert code({"tool": "nope"}) == (422, "tool_not_available")
     assert code({"tool": "http_request"}) == (422, "invalid_tool_settings")
-    assert code({"tool": "calculate", "modes": {guest: asks}}) == (422, "invalid_condition")
+    assert code({"tool": "calculate", "policy": asks}) == (422, "invalid_condition")
     assert code({"tool": "calculate", "timeout_seconds": 31}) == (422, "invalid_tool_policy")
-    confirm = {"tool": "calculate", "approver": "end_user", "modes": {guest: {"mode": "approval"}}}
-    assert code(confirm) == (422, "end_user_approval_needs_identity")
+    confirm = {"tool": "calculate", "approver": "end_user", "policy": {"mode": "approval"}}
+    assert code(confirm) == (422, "end_user_approval_needs_identity")  # the widget lets visitors in
     assert client.patch(f"{path}/calculate", json={}, headers=csrf).json()["code"] == "tool_not_attached"
 
     headers = "X-Key: 1234567890"
@@ -129,7 +124,7 @@ def test_policy_errors_readiness_and_suggestions(client: TestClient) -> None:
     assert ("tool_unavailable", "done", "http_request") in found
     available = {t["tool"]: t for t in client.get(f"{path}/available").json()}
     assert available["http_request"]["attached"]
-    assert available["wikipedia_search"]["suggested_modes"][guest]["mode"] == "blocked"
+    assert available["wikipedia_search"]["suggested_policy"]["mode"] == "approval"
 
 
 def test_deleting_an_import_detaches_its_tools(client: TestClient) -> None:

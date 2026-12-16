@@ -1,7 +1,6 @@
 """Unit tests for `DeploymentService`, including single-pass dry-run token inspection."""
 
 import json
-from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -15,34 +14,29 @@ from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from enums.accounts import WorkspaceRole
-from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
-from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
+from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
 from services.accounts.contracts import NewAccount
-from services.apps.contracts import RoleNotFoundError
+from services.apps.contracts import AppNotFoundError
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
-    AppRoleSummary,
     ChatPage,
+    ConsoleAdminsOnlyError,
     ConsoleDeploymentInput,
     ConsoleReservedError,
-    ConsoleRoleNotMappedError,
     DeploymentRecord,
     InvalidDeploymentKindError,
     InvalidRateLimitsError,
-    InvalidRoleMappingError,
     LimitAboveCeilingError,
     NewDeployment,
     PlaygroundTarget,
     PrivateStandaloneTarget,
     RateLimitCeilings,
     RateLimitValues,
-    RoleMappingEntry,
-    RoleMappingInput,
     SigningKeyId,
     SigningKeyRecord,
     StandaloneDeploymentInput,
-    StandaloneRoleNotMappedError,
     ValidatedSigningKey,
     WidgetSettingsInput,
 )
@@ -58,9 +52,8 @@ CALLER = AdminCaller(
 
 
 class FakeDeploymentStore:
-    def __init__(self, deployment: DeploymentRecord, roles: Sequence[AppRoleSummary]) -> None:
+    def __init__(self, deployment: DeploymentRecord) -> None:
         self.deployment = deployment
-        self.roles = list(roles)
         self.rate_limits = RateLimitValues()
 
     def list_by_app(self, workspace_id: WorkspaceId, app_id: AppId) -> list[DeploymentRecord]:
@@ -68,9 +61,6 @@ class FakeDeploymentStore:
 
     def get_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> DeploymentRecord:
         return self.deployment
-
-    def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]:
-        return self.roles
 
     def create_deployment(
         self, workspace_id: WorkspaceId, app_id: AppId, new: NewDeployment, *, max_per_app: int
@@ -94,7 +84,7 @@ class FakeDeploymentStore:
     def delete_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> None:
         raise NotImplementedError
 
-    def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
+    def list_chat_pages(self, workspace_id: WorkspaceId) -> list[ChatPage]:
         return []
 
     def upsert_api_deployment(
@@ -125,23 +115,6 @@ class FakeDeploymentStore:
     def delete_signing_key(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, key_id: SigningKeyId) -> None:
         raise NotImplementedError
 
-    def set_role_mapping(
-        self,
-        workspace_id: WorkspaceId,
-        deployment_id: DeploymentId,
-        *,
-        mode: RoleMatchMode,
-        mappings: Sequence[RoleMappingInput],
-    ) -> DeploymentRecord:
-        self.deployment = replace(
-            self.deployment,
-            role_match_mode=mode,
-            role_mappings=tuple(
-                RoleMappingEntry(external_role=m.external_role, role_id=m.role_id, role_name="mapped") for m in mappings
-            ),
-        )
-        return self.deployment
-
     def upsert_console_deployment(
         self,
         workspace_id: WorkspaceId,
@@ -152,39 +125,18 @@ class FakeDeploymentStore:
     ) -> DeploymentRecord:
         raise NotImplementedError
 
-    def find_active_console(
-        self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole
-    ) -> ActiveConsoleDeployment | None:
+    def find_active_console(self, workspace_id: WorkspaceId) -> ActiveConsoleDeployment | None:
         if self.deployment.kind is not DeploymentKind.CONSOLE or not self.deployment.enabled:
             return None
-        by_id = {r.id: r.name for r in self.roles}
-        for m in self.deployment.role_mappings:
-            if m.external_role == workspace_role.value and m.role_id in by_id:
-                return ActiveConsoleDeployment(
-                    id=self.deployment.id,
-                    app_id=self.deployment.app_id,
-                    app_name="App",
-                    code=self.deployment.code,
-                    role=by_id[m.role_id],
-                    role_id=m.role_id,
-                )
-        return None
-
-    def has_enabled_console(self, workspace_id: WorkspaceId) -> bool:
-        return self.deployment.kind is DeploymentKind.CONSOLE and self.deployment.enabled
-
-    def ensure_playground(self, workspace_id: WorkspaceId, role_id: RoleId, *, default_code: str) -> PlaygroundTarget:
-        role = next((r for r in self.roles if r.id == role_id), None)
-        if role is None:
-            raise RoleNotFoundError
-        self.playground_code = getattr(self, "playground_code", default_code)
-        return PlaygroundTarget(
-            id=DeploymentId(uuid4()),
-            app_id=self.deployment.app_id,
-            code=self.playground_code,
-            role=role.name,
-            role_id=role.id,
+        return ActiveConsoleDeployment(
+            id=self.deployment.id, app_id=self.deployment.app_id, app_name="App", code=self.deployment.code
         )
+
+    def ensure_playground(self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str) -> PlaygroundTarget:
+        if app_id != self.deployment.app_id:
+            raise AppNotFoundError
+        self.playground_code = getattr(self, "playground_code", default_code)
+        return PlaygroundTarget(id=DeploymentId(uuid4()), app_id=app_id, code=self.playground_code)
 
     def upsert_account_end_user(
         self,
@@ -205,38 +157,14 @@ class FakeDeploymentStore:
     ) -> DeploymentRecord:
         raise NotImplementedError
 
-    def find_standalone_for_account(
-        self,
-        workspace_id: WorkspaceId,
-        code: str,
-        workspace_role: WorkspaceRole,
-    ) -> PrivateStandaloneTarget | None:
+    def find_standalone_for_account(self, workspace_id: WorkspaceId, code: str) -> PrivateStandaloneTarget | None:
         if self.deployment.kind is not DeploymentKind.STANDALONE or self.deployment.code != code:
             return None
         mode = StandaloneAccessMode.PUBLIC if self.deployment.anonymous_enabled else StandaloneAccessMode.PRIVATE
-        by_id = {r.id: r.name for r in self.roles}
-        mapped = next(
-            (
-                (by_id[m.role_id], m.role_id)
-                for m in self.deployment.role_mappings
-                if m.external_role == workspace_role.value and m.role_id in by_id
-            ),
-            (None, None),
-        )
-        return PrivateStandaloneTarget(
-            id=self.deployment.id,
-            app_id=self.deployment.app_id,
-            access_mode=mode,
-            mapped_role=mapped[0],
-            mapped_role_id=mapped[1],
-        )
+        return PrivateStandaloneTarget(id=self.deployment.id, app_id=self.deployment.app_id, access_mode=mode)
 
 
-def _build_fixture(
-    *,
-    mode: RoleMatchMode = RoleMatchMode.DIRECT,
-    mappings: tuple[RoleMappingEntry, ...] = (),
-) -> tuple[DeploymentService, ec.EllipticCurvePrivateKey, str, AppRoleSummary, AppRoleSummary]:
+def _build_fixture() -> tuple[DeploymentService, ec.EllipticCurvePrivateKey, str]:
     priv = ec.generate_private_key(ec.SECP256R1())
     validated = PyJwkSigningKeyValidator(lambda: "key_static123456").validate(
         json.loads(ECAlgorithm.to_jwk(priv.public_key()))
@@ -249,8 +177,6 @@ def _build_fixture(
         public_jwk=validated.public_jwk,
         created_at=NOW,
     )
-    vip_role = AppRoleSummary(id=RoleId(uuid4()), name="vip", prompt_published=True)
-    draft_role = AppRoleSummary(id=RoleId(uuid4()), name="staff", prompt_published=False)
     dep = DeploymentRecord(
         id=DeploymentId(uuid4()),
         app_id=AppId(uuid4()),
@@ -261,20 +187,16 @@ def _build_fixture(
         site_key="pk_1",
         allowed_origins=("https://host.example",),
         anonymous_enabled=False,
-        anonymous_role_id=None,
         jwt_issuer="https://host.example",
         jwt_audience="harness",
         jwks_url=None,
-        roles_claim="roles",
-        role_match_mode=mode,
         signing_keys=(key_record,),
-        role_mappings=mappings,
         created_at=NOW,
     )
     accounts = InMemoryAccounts()
     accounts.complete_setup("W", NewAccount("owner@example.com", "Owner", "h"), NOW)
     service = DeploymentService(
-        store=FakeDeploymentStore(dep, (vip_role, draft_role)),
+        store=FakeDeploymentStore(dep),
         accounts=accounts,
         key_validator=PyJwkSigningKeyValidator(),
         inspector=CompositeHostTokenVerifier(),
@@ -284,11 +206,11 @@ def _build_fixture(
         widget_token_ttl=3600,
         rate_limit_ceilings=RateLimitCeilings(),
     )
-    return service, priv, validated.kid, vip_role, draft_role
+    return service, priv, validated.kid
 
 
-def test_verify_token_reports_valid_token_and_unpublished_prompt_warning() -> None:
-    service, priv, kid, vip_role, draft_role = _build_fixture()
+def test_verify_token_reports_a_valid_token() -> None:
+    service, priv, kid = _build_fixture()
     token = jwt.encode(
         {
             "iss": "https://host.example",
@@ -296,7 +218,6 @@ def test_verify_token_reports_valid_token_and_unpublished_prompt_warning() -> No
             "sub": "user-9",
             "exp": int((NOW + timedelta(minutes=10)).timestamp()),
             "name": "Linh",
-            "roles": ["  STAFF ", "VIP", "unknown"],
         },
         priv,
         algorithm="ES256",
@@ -311,16 +232,10 @@ def test_verify_token_reports_valid_token_and_unpublished_prompt_warning() -> No
     assert report.failure_reason is None
     assert (report.key_source, report.subject, report.expires_in_seconds) == (KeySource.SIGNING_KEY, "user-9", 600)
     assert (report.issuer_ok, report.audience_ok, dict(report.attributes)) == (True, True, {"name": "Linh"})
-    assert report.raw_roles == ("staff", "vip", "unknown")
-    assert [(r.id, r.name, r.prompt_published) for r in report.matched_roles] == [
-        (draft_role.id, "staff", False),
-        (vip_role.id, "vip", True),
-    ]
-    assert report.unmatched_roles == ("unknown",)
 
 
-def test_verify_token_still_evaluates_roles_when_sample_token_is_expired() -> None:
-    service, priv, kid, vip_role, _ = _build_fixture()
+def test_verify_token_still_evaluates_claims_when_sample_token_is_expired() -> None:
+    service, priv, kid = _build_fixture()
     dep_id = service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id
     expired_token = jwt.encode(
         {
@@ -328,7 +243,6 @@ def test_verify_token_still_evaluates_roles_when_sample_token_is_expired() -> No
             "aud": ["other", "harness"],
             "sub": "user-9",
             "exp": int((NOW - timedelta(minutes=5)).timestamp()),
-            "roles": ["VIP"],
         },
         priv,
         algorithm="ES256",
@@ -340,15 +254,14 @@ def test_verify_token_still_evaluates_roles_when_sample_token_is_expired() -> No
     assert (report.valid, report.failure_reason) == (False, TokenFailureReason.EXPIRED)
     assert report.expires_in_seconds == -300
     assert (report.issuer_ok, report.audience_ok) == (True, True)
-    assert [r.id for r in report.matched_roles] == [vip_role.id]
 
 
 def test_verify_token_returns_empty_claims_when_signature_or_header_fails() -> None:
-    service, _, kid, _, _ = _build_fixture()
+    service, _, kid = _build_fixture()
     dep_id = service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id
     wrong_key = ec.generate_private_key(ec.SECP256R1())
     forged = jwt.encode(
-        {"sub": "attacker", "roles": ["vip"], "exp": int((NOW + timedelta(minutes=5)).timestamp())},
+        {"sub": "attacker", "exp": int((NOW + timedelta(minutes=5)).timestamp())},
         wrong_key,
         algorithm="ES256",
         headers={"kid": kid},
@@ -360,34 +273,18 @@ def test_verify_token_returns_empty_claims_when_signature_or_header_fails() -> N
     )
 
     bad_sig = service.verify_token(CALLER, dep_id, forged)
-    assert (bad_sig.valid, bad_sig.failure_reason, bad_sig.subject, bad_sig.raw_roles) == (
+    assert (bad_sig.valid, bad_sig.failure_reason, bad_sig.subject, dict(bad_sig.attributes)) == (
         False,
         TokenFailureReason.INVALID_SIGNATURE,
         None,
-        (),
+        {},
     )
     no_kid = service.verify_token(CALLER, dep_id, missing_kid)
     assert (no_kid.valid, no_kid.failure_reason) == (False, TokenFailureReason.MISSING_KID)
 
 
-def test_set_role_mapping_normalizes_and_rejects_duplicates() -> None:
-    service, _, _, vip_role, _ = _build_fixture()
-    dep_id = service.store.get_deployment(CALLER.workspace_id, DeploymentId(uuid4())).id
-
-    with pytest.raises(InvalidRoleMappingError):
-        service.set_role_mapping(
-            CALLER,
-            dep_id,
-            mode=RoleMatchMode.EXPLICIT,
-            mappings=[
-                RoleMappingInput(external_role="VIP", role_id=vip_role.id),
-                RoleMappingInput(external_role="  vip  ", role_id=vip_role.id),
-            ],
-        )
-
-
-def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace_role() -> None:
-    service, _, _, vip_role, _ = _build_fixture()
+def test_console_is_for_owners_and_admins_and_private_pages_for_every_member() -> None:
+    service, _, _ = _build_fixture()
     store = service.store
     accounts = service.accounts
     assert isinstance(store, FakeDeploymentStore)
@@ -404,7 +301,6 @@ def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace
         kind=DeploymentKind.CONSOLE,
         enabled=True,
         signing_keys=(),
-        role_mappings=(RoleMappingEntry(external_role="owner", role_id=vip_role.id, role_name="vip"),),
     )
 
     with pytest.raises(InvalidDeploymentKindError):
@@ -414,47 +310,44 @@ def test_console_deployment_rejects_jwt_operations_and_enforces_mapped_workspace
         service.upsert_console(owner_caller, store.deployment.app_id, ConsoleDeploymentInput(enabled=True))
 
     owner_session = service.issue_console_session(owner_caller)
-    assert owner_session.caller.role == "vip"
+    assert owner_session.caller.deployment_id == store.deployment.id
 
-    admin_member = accounts.add_member(
-        accounts.setup_workspace, NewAccount("admin@example.com", "Admin", "h"), WorkspaceRole.ADMIN
+    member = accounts.add_member(
+        accounts.setup_workspace, NewAccount("member@example.com", "Member", "h"), WorkspaceRole.MEMBER
     )
-    admin_caller = AdminCaller(
-        account_id=admin_member.account.id,
+    member_caller = AdminCaller(
+        account_id=member.account.id,
         workspace_id=accounts.setup_workspace,
-        role=WorkspaceRole.ADMIN,
+        role=WorkspaceRole.MEMBER,
     )
-    with pytest.raises(ConsoleRoleNotMappedError):
-        service.issue_console_session(admin_caller)
+    with pytest.raises(ConsoleAdminsOnlyError):
+        service.issue_console_session(member_caller)
 
     store.deployment = replace(
-        store.deployment,
-        kind=DeploymentKind.STANDALONE,
-        anonymous_enabled=False,
-        code="priv-page",
-        role_mappings=(RoleMappingEntry(external_role="owner", role_id=vip_role.id, role_name="vip"),),
+        store.deployment, kind=DeploymentKind.STANDALONE, anonymous_enabled=False, code="priv-page"
     )
-    assert service.issue_standalone_session(owner_caller, "priv-page").caller.role == "vip"
-    with pytest.raises(StandaloneRoleNotMappedError):
-        service.issue_standalone_session(admin_caller, "priv-page")
+    assert service.issue_standalone_session(owner_caller, "priv-page").caller.deployment_id == store.deployment.id
+    member_session = service.issue_standalone_session(member_caller, "priv-page").caller
+    assert isinstance(member_session, EndUserCaller)
+    assert member_session.attributes["email"] == "member@example.com"
 
 
-def test_playground_session_chats_as_the_chosen_role_on_one_hidden_deployment() -> None:
-    service, _, _, vip_role, _ = _build_fixture()
+def test_playground_session_chats_with_the_app_on_one_hidden_deployment() -> None:
+    service, _, _ = _build_fixture()
     accounts = service.accounts
     assert isinstance(accounts, InMemoryAccounts)
     assert accounts.setup_workspace is not None
     owner = accounts.list_members(accounts.setup_workspace)[0].account
     caller = AdminCaller(account_id=owner.id, workspace_id=accounts.setup_workspace, role=WorkspaceRole.OWNER)
 
-    first = service.issue_playground_session(caller, vip_role.id)
-    second = service.issue_playground_session(caller, vip_role.id)
+    app_id = service.store.get_deployment(caller.workspace_id, DeploymentId(uuid4())).app_id
+    first = service.issue_playground_session(caller, app_id)
+    second = service.issue_playground_session(caller, app_id)
 
-    assert first.session.caller.role == "vip"
-    assert first.session.caller.role_ids == (vip_role.id,)
+    assert first.session.caller.app_id == app_id
     assert first.code == second.code
-    with pytest.raises(RoleNotFoundError):
-        service.issue_playground_session(caller, RoleId(uuid4()))
+    with pytest.raises(AppNotFoundError):
+        service.issue_playground_session(caller, AppId(uuid4()))
 
 
 def _admin() -> AdminCaller:

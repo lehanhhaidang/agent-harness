@@ -18,7 +18,6 @@ from libs.caller import (
     DeploymentId,
     EndUserCaller,
     EndUserId,
-    RoleId,
     WorkspaceId,
 )
 from services.widget.contracts import InvalidWidgetTokenError
@@ -28,7 +27,7 @@ ISSUER = "agent-harness"
 TOKEN_TYPE = "widget"
 KIND_USER = "user"
 KIND_ANONYMOUS = "anonymous"
-REQUIRED_CLAIMS = ["exp", "iat", "iss", "sub", "wid", "app", "dep", "typ", "kind", "roles", "rids"]
+REQUIRED_CLAIMS = ["exp", "iat", "iss", "sub", "wid", "app", "dep", "typ", "kind"]
 
 
 class JwtWidgetTokenCodec:
@@ -48,12 +47,11 @@ class JwtWidgetTokenCodec:
             "dep": str(caller.deployment_id),
             "iat": now,
             "exp": now + self._ttl,
-            "rids": [str(role_id) for role_id in caller.role_ids],
         }
         if isinstance(caller, EndUserCaller):
-            payload |= {"kind": KIND_USER, "roles": list(caller.roles), "attrs": dict(caller.attributes)}
+            payload |= {"kind": KIND_USER, "attrs": dict(caller.attributes)}
         else:
-            payload |= {"kind": KIND_ANONYMOUS, "roles": [caller.role]}
+            payload |= {"kind": KIND_ANONYMOUS}
         return jwt.encode(payload, self._key, algorithm=ALGORITHM)
 
     def decode(self, token: str) -> ChatCaller:
@@ -77,18 +75,9 @@ def _caller(payload: dict[str, Any]) -> ChatCaller:
     app_id = AppId(UUID(payload["app"]))
     deployment_id = DeploymentId(UUID(payload["dep"]))
     end_user_id = EndUserId(UUID(payload["sub"]))
-    roles = tuple(str(role) for role in payload["roles"])
-    role_ids = tuple(RoleId(UUID(str(role_id))) for role_id in payload["rids"])
-    if not roles or len(role_ids) != len(roles):
-        raise ValueError("token has no role or mismatched role IDs")
     if payload["kind"] == KIND_ANONYMOUS:
         return AnonymousCaller(
-            workspace_id=workspace_id,
-            app_id=app_id,
-            deployment_id=deployment_id,
-            end_user_id=end_user_id,
-            role=roles[0],
-            role_id=role_ids[0],
+            workspace_id=workspace_id, app_id=app_id, deployment_id=deployment_id, end_user_id=end_user_id
         )
     attributes = {str(k): str(v) for k, v in dict(payload.get("attrs", {})).items()}
     return EndUserCaller(
@@ -96,7 +85,5 @@ def _caller(payload: dict[str, Any]) -> ChatCaller:
         app_id=app_id,
         deployment_id=deployment_id,
         end_user_id=end_user_id,
-        roles=roles,
-        role_ids=role_ids,
         attributes=attributes,
     )

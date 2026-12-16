@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from enums.deployments import DeploymentKind
 from enums.tools import ToolSource
-from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, AppTool, Deployment, EndUser
+from models import App, AppTool, Deployment, EndUser
 from repositories.tool_policy.attachment_repository import detach_source
 from services.tools.app_tools import (
     AppToolId,
@@ -71,7 +71,6 @@ class SqlAppToolStore:
                 row = AppTool(
                     workspace_id=workspace_id,
                     app_id=data.app_id,
-                    run_as_role_id=data.run_as_role_id,
                     deployment_id=deployment.id,
                     end_user_id=end_user.id,
                     name=name,
@@ -91,7 +90,6 @@ class SqlAppToolStore:
                 _check_target(session, workspace_id, data)
                 if UUID(str(row.app_id)) != UUID(str(data.app_id)):
                     raise AppToolInvalidError("The app of an app tool cannot change; create a new tool instead.")
-                row.run_as_role_id = data.run_as_role_id
                 row.name = name
                 row.label = data.label.strip()
                 row.description = data.description.strip()
@@ -129,21 +127,15 @@ class SqlAppToolStore:
 
 
 def _joined():
-    return (
-        select(AppTool, App.name, AppRole.name)
-        .join(App, App.id == AppTool.app_id)
-        .join(AppRole, AppRole.id == AppTool.run_as_role_id)
-    )
+    return select(AppTool, App.name).join(App, App.id == AppTool.app_id)
 
 
-def _record(row: AppTool, app_name: str, role_name: str) -> AppToolRecord:
+def _record(row: AppTool, app_name: str) -> AppToolRecord:
     return AppToolRecord(
         id=AppToolId(row.id),
         workspace_id=WorkspaceId(row.workspace_id),
         app_id=AppId(row.app_id),
         app_name=app_name,
-        run_as_role_id=RoleId(row.run_as_role_id),
-        role_name=role_name,
         deployment_id=DeploymentId(row.deployment_id),
         end_user_id=EndUserId(row.end_user_id),
         name=row.name,
@@ -153,13 +145,11 @@ def _record(row: AppTool, app_name: str, role_name: str) -> AppToolRecord:
 
 
 def _check_target(session: Session, workspace_id: WorkspaceId, data: AppToolInput) -> None:
-    """The app is in the workspace and the role is one of its roles."""
-    role_app = session.scalar(
-        select(AppRole.app_id)
-        .join(App, App.id == AppRole.app_id)
-        .where(App.workspace_id == workspace_id, AppRole.id == data.run_as_role_id)
+    """The app is in the workspace and is not one the harness manages."""
+    found = session.scalar(
+        select(App.id).where(App.workspace_id == workspace_id, App.id == data.app_id, App.managed.is_(None))
     )
-    if role_app is None or UUID(str(role_app)) != UUID(str(data.app_id)):
+    if found is None:
         raise AppToolInvalidError
 
 

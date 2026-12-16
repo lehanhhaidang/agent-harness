@@ -5,17 +5,15 @@ public and globally unique, and the result carries the app's workspace and the
 deployment's id, which scope everything after admission.
 """
 
-from uuid import UUID
-
 from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from domain.appearance import appearance_from_dict
 from enums.deployments import DeploymentKind, StandaloneAccessMode
-from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, Deployment, DeploymentRoleMapping, DeploymentSigningKey
+from models import App, Deployment, DeploymentSigningKey
 from models.end_users import EndUser
 from services.widget.contracts import EmbedSettings, EndUserTarget, PublicApp, StandaloneInfo
 
@@ -79,18 +77,6 @@ class SqlPublicAppDirectory:
                     history_enabled=deployment.history_enabled,
                     appearance=appearance_from_dict(deployment.appearance),
                 )
-            has_anon_role = bool(
-                deployment.anonymous_role_id
-                and session.scalar(
-                    select(
-                        exists().where(
-                            AppRole.workspace_id == deployment.workspace_id,
-                            AppRole.app_id == deployment.app_id,
-                            AppRole.id == deployment.anonymous_role_id,
-                        )
-                    )
-                )
-            )
             has_static_key = bool(
                 session.scalar(
                     select(
@@ -103,7 +89,7 @@ class SqlPublicAppDirectory:
             )
             return EmbedSettings(
                 allowed_origins=tuple(deployment.allowed_origins),
-                anonymous_enabled=deployment.anonymous_enabled and has_anon_role,
+                anonymous_enabled=deployment.anonymous_enabled,
                 host_sign_in=bool(has_static_key or deployment.jwks_url),
                 allow_same_origin=False,
                 console_sign_in=False,
@@ -126,17 +112,6 @@ class SqlPublicAppDirectory:
             if found is None:
                 return None
             deployment, app = found
-            anon_role_name = (
-                session.scalar(
-                    select(AppRole.name).where(
-                        AppRole.workspace_id == app.workspace_id,
-                        AppRole.app_id == app.id,
-                        AppRole.id == deployment.anonymous_role_id,
-                    )
-                )
-                if deployment.anonymous_role_id
-                else None
-            )
             mode = StandaloneAccessMode.PUBLIC if deployment.anonymous_enabled else StandaloneAccessMode.PRIVATE
             return StandaloneInfo(
                 workspace_id=WorkspaceId(app.workspace_id),
@@ -145,10 +120,6 @@ class SqlPublicAppDirectory:
                 app_name=app.name,
                 deployment_name=deployment.name,
                 access_mode=mode,
-                anonymous_role=anon_role_name,
-                anonymous_role_id=RoleId(deployment.anonymous_role_id)
-                if anon_role_name and deployment.anonymous_role_id
-                else None,
                 history_enabled=deployment.history_enabled,
                 appearance=appearance_from_dict(deployment.appearance),
             )
@@ -201,24 +172,10 @@ class SqlEndUserStore:
 
 
 def _public_app(session: Session, deployment: Deployment, app: App) -> PublicApp:
-    role_rows = session.execute(
-        select(AppRole.name, AppRole.id)
-        .where(AppRole.workspace_id == app.workspace_id, AppRole.app_id == app.id)
-        .order_by(AppRole.created_at)
-    ).all()
-    role_ids = {name: RoleId(role_id) for name, role_id in role_rows}
-    names_by_id: dict[UUID, str] = {role_id: name for name, role_id in role_rows}
-    anonymous_role = names_by_id.get(deployment.anonymous_role_id) if deployment.anonymous_role_id else None
     key_rows = session.execute(
         select(DeploymentSigningKey.kid, DeploymentSigningKey.public_jwk).where(
             DeploymentSigningKey.workspace_id == app.workspace_id,
             DeploymentSigningKey.deployment_id == deployment.id,
-        )
-    ).all()
-    mapping_rows = session.execute(
-        select(DeploymentRoleMapping.external_role, DeploymentRoleMapping.role_id).where(
-            DeploymentRoleMapping.workspace_id == app.workspace_id,
-            DeploymentRoleMapping.deployment_id == deployment.id,
         )
     ).all()
     return PublicApp(
@@ -226,15 +183,10 @@ def _public_app(session: Session, deployment: Deployment, app: App) -> PublicApp
         app_id=AppId(app.id),
         deployment_id=DeploymentId(deployment.id),
         site_key=deployment.site_key or "",
-        role_ids=role_ids,
         anonymous_enabled=deployment.anonymous_enabled,
-        anonymous_role=anonymous_role,
         jwt_issuer=deployment.jwt_issuer,
         jwt_audience=deployment.jwt_audience,
         jwks_url=deployment.jwks_url,
-        roles_claim=deployment.roles_claim,
         allowed_origins=tuple(deployment.allowed_origins),
         signing_keys={kid: dict(jwk) for kid, jwk in key_rows},
-        role_match_mode=deployment.role_match_mode,
-        role_mappings={ext: RoleId(role_id) for ext, role_id in mapping_rows},
     )

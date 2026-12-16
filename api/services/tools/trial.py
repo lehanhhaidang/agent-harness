@@ -57,12 +57,12 @@ class ToolTrialService:
         result with its error code.
         """
         definition = next((d for d in self.tools.definitions(caller.workspace_id) if d.name == tool), None)
-        if definition is None:
+        if definition is None or definition.admin is not None:
             raise UnknownToolError
         if tool in NEEDS_CALLER or definition.source is ToolSource.APP:
             raise ToolNeedsChatError
         call_id = self.new_id()
-        context = ToolContext(caller.workspace_id, NO_APP, Requester(role_ids=()), call_id)
+        context = ToolContext(caller.workspace_id, NO_APP, Requester(), call_id)
         runnable = self.tools.run_tool(tool, trial.settings, context)
         started = time.monotonic()
         error_code: str | None = "tool_error"

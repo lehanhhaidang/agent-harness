@@ -51,6 +51,7 @@ class ToolService:
     """Workspace-defined tools (imports, HTTP tools, apps); their names contain `__`, native ones never do."""
 
     def list_plugins(self, caller: AdminCaller) -> list[ToolPluginSummary]:
+        """Installed plugins, without the admin tools only the Setup Agent uses (spec AC-00, item 17a)."""
         configured = self.store.configured_providers(caller.workspace_id)
         return [
             ToolPluginSummary(
@@ -58,6 +59,7 @@ class ToolService:
                 configured=not p.manifest.credential_schema or p.manifest.name in configured,
             )
             for p in self.catalog.all()
+            if not any(spec.admin is not None for spec in p.manifest.tools)
         ]
 
     def definitions(self, workspace_id: WorkspaceId | None = None) -> list[ToolDefinition]:

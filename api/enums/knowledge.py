@@ -54,7 +54,7 @@ class IdentityMode(StrEnum):
     """What an external knowledge service is told about who is asking. Chosen per connection by the admin."""
 
     NONE = "none"
-    ID_AND_ROLES = "id_and_roles"
-    """The host's user id (none for anonymous visitors) and the caller's role names."""
+    ID = "id"
+    """The host's user id (none for anonymous visitors)."""
     FULL = "full"
     """Also the other verified claims, such as name and email."""

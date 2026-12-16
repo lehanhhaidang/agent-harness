@@ -1,4 +1,4 @@
-"""Tools of an app and what each role may do with them (spec P3-06)."""
+"""Tools of an app and what the app may do with each (spec P3-06)."""
 
 from typing import Any, Literal
 from uuid import UUID
@@ -8,12 +8,12 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from controllers.console.providers import FormFieldResponse, field_response
-from domain.tools.policy import ApprovalCondition, ApprovalRule, RoleMode
+from domain.tools.policy import ApprovalCondition, ApprovalRule, CallPolicy
 from enums.approvals import ApprovalDecision
 from enums.tool_policy import RuleMatch, RuleOperator, ToolApprover, ToolMode
 from enums.tools import ToolSource
 from extensions.dependencies import ServicesDep
-from libs.caller import AppId, RoleId
+from libs.caller import AppId
 from services.providers.contracts import FormField
 from services.tool_policy.contracts import (
     AppToolsView,
@@ -41,14 +41,14 @@ class ConditionModel(BaseModel):
         return ApprovalCondition(self.match, tuple(ApprovalRule(r.argument, r.operator, r.value) for r in self.rules))
 
 
-class RoleModeModel(BaseModel):
+class PolicyModel(BaseModel):
     mode: ToolMode
     condition: ConditionModel | None = Field(
         default=None, description="Only for `approval`: calls that do not match run at once. Omit to ask every time."
     )
 
-    def to_mode(self) -> RoleMode:
-        return RoleMode(self.mode, self.condition.to_condition() if self.condition else None)
+    def to_policy(self) -> CallPolicy:
+        return CallPolicy(self.mode, self.condition.to_condition() if self.condition else None)
 
 
 class ToolPolicyFields(BaseModel):
@@ -56,8 +56,8 @@ class ToolPolicyFields(BaseModel):
 
     enabled: bool = True
     settings: dict[str, str] = Field(default_factory=dict, description="Send a masked value back to keep it.")
-    modes: dict[UUID, RoleModeModel] = Field(
-        default_factory=dict, description="By role id; roles left out keep their mode (or get the suggested one)."
+    policy: PolicyModel | None = Field(
+        default=None, description="Left out: the attachment keeps its policy (a new one gets the suggested policy)."
     )
     approver: ToolApprover = ToolApprover.ADMIN
     display_label: str | None = Field(default=None, max_length=100, description="Shown in the chat for this tool.")
@@ -72,8 +72,11 @@ class ToolPolicyFields(BaseModel):
 
     def to_input(self) -> AttachmentInput:
         sent = {name: getattr(self, name) for name in ToolPolicyFields.model_fields if name in self.model_fields_set}
-        if "modes" in sent:
-            sent["modes"] = {RoleId(role): mode.to_mode() for role, mode in self.modes.items()}
+        if "policy" in sent:
+            if self.policy is None:
+                del sent["policy"]
+            else:
+                sent["policy"] = self.policy.to_policy()
         return AttachmentInput(**sent)
 
 
@@ -93,7 +96,7 @@ class AttachedToolResponse(BaseModel):
     enabled: bool
     settings: dict[str, str] = Field(description="Secret values are masked.")
     settings_schema: list[FormFieldResponse]
-    modes: dict[UUID, RoleModeModel] = Field(description="By role id; a role that is missing is blocked.")
+    policy: PolicyModel
     approver: ToolApprover
     display_label: str | None
     timeout_seconds: int | None
@@ -131,15 +134,15 @@ class AvailableToolResponse(BaseModel):
     settings_schema: list[FormFieldResponse]
     attached: bool
     unavailable: Unavailable | None
-    suggested_modes: dict[UUID, RoleModeModel]
+    suggested_policy: PolicyModel
 
 
-def _mode(mode: RoleMode) -> RoleModeModel:
-    condition = mode.condition
+def _policy(policy: CallPolicy) -> PolicyModel:
+    condition = policy.condition
     if condition is None:
-        return RoleModeModel(mode=mode.mode)
+        return PolicyModel(mode=policy.mode)
     rules = [RuleModel(argument=r.argument, operator=r.operator, value=r.value) for r in condition.rules]
-    return RoleModeModel(mode=mode.mode, condition=ConditionModel(match=condition.match, rules=rules))
+    return PolicyModel(mode=policy.mode, condition=ConditionModel(match=condition.match, rules=rules))
 
 
 def _attached(view: AttachedToolView, schema: tuple[FormField, ...]) -> AttachedToolResponse:
@@ -152,7 +155,7 @@ def _attached(view: AttachedToolView, schema: tuple[FormField, ...]) -> Attached
         enabled=attached.enabled,
         settings=dict(view.settings),
         settings_schema=[field_response(f) for f in schema],
-        modes={role: _mode(mode) for role, mode in attached.modes.items()},
+        policy=_policy(attached.policy),
         approver=attached.approver,
         display_label=attached.display_label,
         timeout_seconds=attached.timeout_seconds,
@@ -194,7 +197,7 @@ def _available(tool: AvailableTool, services: ServicesDep) -> AvailableToolRespo
         settings_schema=[field_response(f) for f in services.tools.settings_schema(definition.name)],
         attached=tool.attached,
         unavailable=tool.unavailable,
-        suggested_modes={role: _mode(mode) for role, mode in tool.suggested_modes.items()},
+        suggested_policy=_policy(tool.suggested_policy),
     )
 
 
@@ -205,7 +208,7 @@ def list_attached_tools(app_id: UUID, caller: AdminDep, services: ServicesDep) -
 
 @router.get("/available", response_model=list[AvailableToolResponse])
 def list_available_tools(app_id: UUID, caller: AdminDep, services: ServicesDep) -> list[AvailableToolResponse]:
-    """Every tool of the workspace that can be attached, with the modes suggested for this app's roles."""
+    """Every tool of the workspace that can be attached, with the suggested policy. Admin tools are not listed."""
     return [_available(tool, services) for tool in services.tool_policies.available(caller, AppId(app_id))]
 
 
@@ -216,7 +219,7 @@ def set_tool_limits(app_id: UUID, body: ToolLimitsRequest, caller: AdminDep, ser
 
 @router.post("", response_model=AttachedToolResponse, status_code=status.HTTP_201_CREATED)
 def attach_tool(app_id: UUID, body: AttachToolRequest, caller: AdminDep, services: ServicesDep) -> AttachedToolResponse:
-    """Roles without a mode in the request get the suggested one."""
+    """Without a policy in the request the tool gets the suggested one."""
     view = services.tool_policies.attach(caller, AppId(app_id), body.tool, body.to_input())
     return _attached(view, services.tools.settings_schema(body.tool))
 

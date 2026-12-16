@@ -1,7 +1,7 @@
 """Records, ports, and errors of the Setup Agent slice (spec P4-03).
 
 Invariants:
-- Each workspace has at most one Setup Agent: a managed app (`apps.managed = "setup_agent"`) with one role, a
+- Each workspace has at most one Setup Agent: a managed app (`apps.managed = "setup_agent"`) with a
   `console` deployment, its tools, and a managed guide knowledge base. Nothing but this slice writes them, and no
   admin list or endpoint reaches them.
 - Bringing a workspace to the shipped version overwrites everything of the Setup Agent except the admin's two
@@ -16,7 +16,7 @@ from typing import Protocol
 from uuid import UUID
 
 from domain.appearance import DeploymentAppearance
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.apps.contracts import ModelChoice
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
 
@@ -24,7 +24,6 @@ MANAGED_APP = "setup_agent"
 MANAGED_GUIDE = "setup_agent_guide"
 APP_NAME = "Setup Agent (built-in)"
 GUIDE_NAME = "Agent Harness guide (built-in)"
-ROLE_NAME = "admin"
 APPEARANCE = DeploymentAppearance(title="Setup Agent", launcher_label="Setup Agent")
 """How its chat shows in the Admin UI: named, so it is not mistaken for one of the admin's chatbots. The welcome and
 starter text stay the widget's own, in the Admin UI's language."""
@@ -69,7 +68,6 @@ class SetupAgentBundle:
 @dataclass(frozen=True, slots=True)
 class SetupAgentState:
     app_id: AppId
-    role_id: RoleId
     guide_id: KnowledgeBaseId | None
     """None until the first install finished creating the guide."""
     version: str | None
@@ -104,8 +102,8 @@ class SetupAgentStore(Protocol):
 
     def state(self, workspace_id: WorkspaceId) -> SetupAgentState | None: ...
 
-    def ensure_app(self, workspace_id: WorkspaceId, default_model: ModelChoice) -> tuple[AppId, RoleId]:
-        """The managed app and its role, created when missing (no widget, unlike apps the admin creates).
+    def ensure_app(self, workspace_id: WorkspaceId, default_model: ModelChoice) -> AppId:
+        """The managed app, created when missing (no widget, unlike apps the admin creates).
 
         Locks the workspace, so two processes installing at once create one app.
         """
@@ -126,8 +124,7 @@ class SetupAgentStore(Protocol):
     def finish_install(self, workspace_id: WorkspaceId, version: str) -> None: ...
 
     def hides(self, kind: str, resource_id: UUID) -> bool:
-        """Whether the id belongs to a managed app or knowledge base. `kind` is `app`, `role`, `deployment`, or
-        `kb`."""
+        """Whether the id belongs to a managed app or knowledge base. `kind` is `app`, `deployment`, or `kb`."""
         ...
 
 

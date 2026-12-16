@@ -1,4 +1,4 @@
-"""Deployment surface kinds, role-matching modes, and token inspection codes."""
+"""Deployment surface kinds, access modes, and token inspection codes."""
 
 from enum import StrEnum
 
@@ -21,20 +21,15 @@ HIDDEN_DEPLOYMENT_KINDS = (DeploymentKind.APP_TOOL, DeploymentKind.PLAYGROUND, D
 """Deployments the platform makes for itself; admins never see or edit them."""
 
 
-class RoleMatchMode(StrEnum):
-    DIRECT = "direct"
-    EXPLICIT = "explicit"
-
-
 class StandaloneAccessMode(StrEnum):
     PUBLIC = "public"
     PRIVATE = "private"
 
 
 class ApiKeyIdentityMode(StrEnum):
-    """How an API key's caller gets their roles: bound on the key, or from a verified user token."""
+    """Who an API key's caller is: the server itself (optionally naming its own user), or a verified user token."""
 
-    FIXED_ROLES = "fixed_roles"
+    SERVER_KEY = "server_key"
     VERIFIED_USER = "verified_user"
 
 
@@ -55,4 +50,3 @@ class TokenFailureReason(StrEnum):
     WRONG_ISSUER = "wrong_issuer"
     WRONG_AUDIENCE = "wrong_audience"
     MISSING_SUBJECT = "missing_subject"
-    NO_ALLOWED_ROLE = "no_allowed_role"

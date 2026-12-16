@@ -31,7 +31,7 @@ from services.chat.contracts import (
 )
 from services.retrieval.contracts import Requester
 from tests.integration.controllers.test_approvals import HeldResumes
-from tests.integration.controllers.test_v1_api import api_deployment, bearer, create_key, guest_role_id, sign_in
+from tests.integration.controllers.test_v1_api import api_deployment, bearer, create_key, sign_in
 from tests.integration.controllers.test_widget_chat import InlineQueue, ready_app, sse, widget_token
 
 SECRET = "sk-TOP-SECRET-4242"
@@ -90,21 +90,19 @@ class WithKeyTool:
 
 
 class World:
-    """An app whose `staff` role may use `ask_user`, chatted with through a `/v1` key."""
+    """An app that may use `ask_user`, chatted with through a `/v1` key."""
 
     def __init__(self, client: TestClient, tool: str = "ask_user", arguments: dict[str, Any] | None = None) -> None:
         self.client = client
         self.app = ready_app(client)
         self.csrf = sign_in(client)
-        role = self._post(f"/console/api/apps/{self.app['id']}/roles", {"name": "staff"})
-        prompt = f"/console/api/apps/roles/{role['id']}/prompt"
+        prompt = f"/console/api/apps/{self.app['id']}/prompt"
         client.put(f"{prompt}/draft", json={"content": "You help."}, headers=self.csrf)
         client.post(f"{prompt}/publish", headers=self.csrf)
         tools = f"/console/api/apps/{self.app['id']}/tools"
-        allowed = {role["id"]: {"mode": "allow"}, guest_role_id(client, self.app): {"mode": "allow"}}
-        self._post(tools, {"tool": "ask_user", "modes": allowed})
+        self._post(tools, {"tool": "ask_user", "policy": {"mode": "allow"}})
         deployment = api_deployment(client, self.app, self.csrf)
-        key = create_key(client, deployment, self.csrf, name="Bot", identity_mode="fixed_roles", role_ids=[role["id"]])
+        key = create_key(client, deployment, self.csrf, name="Bot", identity_mode="server_key")
         self.key = bearer(key)
         self.resumes = HeldResumes()
         self.handler = KeyHandler()

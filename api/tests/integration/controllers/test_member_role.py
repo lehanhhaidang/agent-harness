@@ -14,31 +14,23 @@ def sign_in(client: TestClient, email: str, password: str) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies["csrf_token"]}
 
 
-def setup_workspace(client: TestClient) -> tuple[dict, dict, dict]:
-    """Owner, an admin, an app with roles `internal` and `staff`, and a private page mapping all three roles."""
+def setup_workspace(client: TestClient) -> tuple[dict, dict]:
+    """Owner, an admin, an app, and its private page, which every member of the workspace may open."""
     client.post("/console/api/setup", json=OWNER)
     csrf = sign_in(client, OWNER["email"], OWNER["password"])
     assert client.post("/console/api/members", json=ADMIN, headers=csrf).status_code == 201
     app = client.post("/console/api/apps", json={"name": "HR Bot"}, headers=csrf).json()
-    internal = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "internal"}, headers=csrf).json()
-    staff = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "staff"}, headers=csrf).json()
     page = client.put(
         f"/console/api/apps/{app['id']}/deployments/standalone",
-        json={
-            "enabled": True,
-            "access_mode": "private",
-            "owner_role_id": internal["id"],
-            "admin_role_id": internal["id"],
-            "member_role_id": staff["id"],
-        },
+        json={"enabled": True, "access_mode": "private"},
         headers=csrf,
     )
     assert page.status_code == 200, page.text
-    return app, staff, page.json()
+    return app, page.json()
 
 
 def test_admin_adds_a_member_who_chats_on_the_private_page(client: TestClient) -> None:
-    app, _, page = setup_workspace(client)
+    app, page = setup_workspace(client)
     admin_csrf = sign_in(client, ADMIN["email"], ADMIN["password"])
     added = client.post("/console/api/members", json=STAFF, headers=admin_csrf)
     assert (added.status_code, added.json()["role"]) == (201, "member")
@@ -49,13 +41,13 @@ def test_admin_adds_a_member_who_chats_on_the_private_page(client: TestClient) -
     assert pages == [{"app_name": "HR Bot", "deployment_name": page["name"], "code": page["code"]}]
     session = client.post(f"/console/api/deployments/standalone/{page['code']}/session", headers=csrf)
     assert session.status_code == 200, session.text
-    assert session.json()["caller"]["roles"] == ["staff"]
+    assert session.json()["caller"]["app_id"] == app["id"]
     assert session.json()["caller"]["attributes"]["email"] == STAFF["email"]
     assert client.post("/console/api/logout", headers=csrf).status_code == 204
 
 
 def test_members_are_refused_everywhere_else(client: TestClient) -> None:
-    app, _, _ = setup_workspace(client)
+    app, _ = setup_workspace(client)
     owner_csrf = sign_in(client, OWNER["email"], OWNER["password"])
     client.post("/console/api/members", json=STAFF, headers=owner_csrf)
     csrf = sign_in(client, STAFF["email"], STAFF["password"])
@@ -97,13 +89,14 @@ def test_who_may_manage_whom(client: TestClient) -> None:
     assert client.delete(f"/console/api/members/{admin_id}", headers=owner_csrf).status_code == 204
 
 
-def test_unmapped_member_and_deleted_role(client: TestClient) -> None:
-    app, staff_role, page = setup_workspace(client)
+def test_a_page_turned_off_is_gone_for_members(client: TestClient) -> None:
+    _, page = setup_workspace(client)
     owner_csrf = sign_in(client, OWNER["email"], OWNER["password"])
     client.post("/console/api/members", json=STAFF, headers=owner_csrf)
-    assert client.delete(f"/console/api/apps/roles/{staff_role['id']}", headers=owner_csrf).status_code == 204
+    off = client.patch(f"/console/api/deployments/{page['id']}", json={"enabled": False}, headers=owner_csrf)
+    assert off.status_code == 200, off.text
 
     csrf = sign_in(client, STAFF["email"], STAFF["password"])
     assert client.get("/console/api/me/chat-pages").json() == []
     refused = client.post(f"/console/api/deployments/standalone/{page['code']}/session", headers=csrf)
-    assert (refused.status_code, refused.json()["code"]) == (403, "standalone_role_not_mapped")
+    assert (refused.status_code, refused.json()["code"]) == (404, "deployment_not_found")

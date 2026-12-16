@@ -23,7 +23,7 @@ from domain.ingestion.text import normalize_text
 from domain.ingestion.tokens import tokenize
 from domain.retrieval.scoring import keyword_scores, weighted_score
 from enums.knowledge import ChunkMode, RetrievalMethod, SearchMode
-from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
+from libs.caller import AdminCaller, AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddingError, EmbeddingUnavailableError
 from services.external_knowledge.contracts import ExternalApiNotFoundError, ExternalCallError, ExternalQuery
 from services.knowledge.contracts import (
@@ -65,8 +65,7 @@ class _Request:
 
 @dataclass(frozen=True, slots=True)
 class RetrievalService:
-    """Invariant: every search is scoped to the workspace and pre-filtered by the given role IDs
-    (see `SearchIndex`); no role IDs find nothing."""
+    """Invariant: every search is scoped to the workspace and the knowledge base (see `SearchIndex`)."""
 
     knowledge_bases: KnowledgeBases
     apps: AppKnowledgeSource
@@ -75,22 +74,19 @@ class RetrievalService:
     external: ExternalSearch
     reranker: Reranker | None = None
 
-    def test(
-        self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId], query: str
-    ) -> RetrievalResult:
-        """Retrieval as an end user with `role_ids` would get it, for an admin trying out a base.
+    def test(self, caller: AdminCaller, kb_id: KnowledgeBaseId, query: str) -> RetrievalResult:
+        """Retrieval as an end user would get it, for an admin trying out a base.
 
-        Any admin of the workspace may test. Raises `KnowledgeBaseNotFoundError`. A role from
-        another workspace, or one without access, finds nothing.
+        Any admin of the workspace may test. Raises `KnowledgeBaseNotFoundError`.
         """
-        return self.retrieve(caller.workspace_id, kb_id, Requester(role_ids=tuple(role_ids)), query)
+        return self.retrieve(caller.workspace_id, kb_id, Requester(), query)
 
     def retrieve(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, requester: Requester, query: str
     ) -> RetrievalResult:
-        """Chunks of `kb_id` that one of the requester's roles may read, best first, cut by the base's own settings.
+        """Chunks of `kb_id`, best first, cut by the base's own settings.
 
-        Raises `KnowledgeBaseNotFoundError`. No roles, or an empty question, finds nothing.
+        Raises `KnowledgeBaseNotFoundError`. An empty question finds nothing.
         """
         kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
         settings = kb.settings.retrieval
@@ -99,7 +95,7 @@ class RetrievalService:
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        """Chunks from every knowledge base of the app that one of the requester's roles may read, best first.
+        """Chunks from every knowledge base of the app, best first.
 
         Each base searches with its own method and weights and returns up to the app's `top_k`;
         the merged list is cut by the app's threshold and `top_k` (sources: an established
@@ -134,39 +130,35 @@ class RetrievalService:
         )
 
     def readable_knowledge_bases(
-        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        requester: Requester,  # noqa: ARG002 - who asks matters again with the Access module (spec AC-01)
     ) -> list[KnowledgeBaseSummary]:
-        """The app's knowledge bases that one of the requester's roles may read, in the app's order.
+        """The app's knowledge bases, in the app's order.
 
-        Read access is checked as a search checks it (`SearchIndex.can_read`), so a base the
-        requester may not read is never returned and its name never reaches the model (spec P3-02,
-        item 10). No roles, or an app without bases, gives an empty list. A base deleted after the
-        app settings were read is left out. Raises `AppNotFoundError`.
+        An app without bases gives an empty list. A base deleted after the app settings were read is
+        left out. Raises `AppNotFoundError`.
         """
         knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
-        role_ids = tuple(dict.fromkeys(requester.role_ids))
-        if not role_ids:
-            return []
         readable: list[KnowledgeBaseSummary] = []
         for kb_id in dict.fromkeys(knowledge.knowledge_base_ids):
             try:
                 kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
             except KnowledgeBaseNotFoundError:
                 continue
-            if self.index.can_read(SearchScope(workspace_id=workspace_id, knowledge_base_id=kb.id, role_ids=role_ids)):
-                readable.append(KnowledgeBaseSummary(kb.id, kb.settings.name, kb.settings.description))
+            readable.append(KnowledgeBaseSummary(kb.id, kb.settings.name, kb.settings.description))
         return readable
 
     def _search(self, kb: KnowledgeBaseRecord, request: "_Request") -> RetrievalResult:
         settings = kb.settings.retrieval
         method = settings.method if kb.search_mode is SearchMode.HYBRID else RetrievalMethod.FULL_TEXT
         text = normalize_text(request.query)[:MAX_QUERY_CHARS]
-        role_ids = tuple(dict.fromkeys(request.requester.role_ids))
-        if not role_ids or not text:
+        if not text:
             return RetrievalResult(chunks=(), method=method)
-        scope = SearchScope(workspace_id=request.workspace_id, knowledge_base_id=kb.id, role_ids=role_ids)
+        scope = SearchScope(workspace_id=request.workspace_id, knowledge_base_id=kb.id)
         if kb.settings.external is not None:
-            return self._search_external(kb, kb.settings.external, scope, request, text)
+            return self._search_external(kb, kb.settings.external, request, text)
 
         warnings: list[RetrievalWarning] = []
         vector: Sequence[float] | None = None
@@ -188,11 +180,9 @@ class RetrievalService:
         return RetrievalResult(chunks=tuple(chunks), method=method, warnings=tuple(warnings))
 
     def _search_external(
-        self, kb: KnowledgeBaseRecord, source: ExternalSource, scope: SearchScope, request: "_Request", text: str
+        self, kb: KnowledgeBaseRecord, source: ExternalSource, request: "_Request", text: str
     ) -> RetrievalResult:
-        """Ask the external service only when a role may read the base, so it never learns of other askers."""
-        if not self.index.can_read(scope):
-            return RetrievalResult(chunks=(), method=None)
+        """Ask the external service."""
         query = ExternalQuery(
             knowledge_id=source.knowledge_id,
             query=text,

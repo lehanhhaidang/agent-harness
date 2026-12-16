@@ -63,8 +63,6 @@ class CallerResponse(BaseModel):
     kind: str
     app_id: UUID
     end_user_id: UUID
-    role: str
-    roles: list[str]
     attributes: dict[str, str]
 
 
@@ -80,16 +78,12 @@ def _caller(caller: ChatCaller) -> CallerResponse:
             kind="user",
             app_id=caller.app_id,
             end_user_id=caller.end_user_id,
-            role=caller.role,
-            roles=list(caller.roles),
             attributes=dict(caller.attributes),
         )
     return CallerResponse(
         kind="anonymous",
         app_id=caller.app_id,
         end_user_id=caller.end_user_id,
-        role=caller.role,
-        roles=[caller.role],
         attributes={},
     )
 

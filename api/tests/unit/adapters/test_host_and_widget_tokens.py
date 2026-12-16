@@ -19,7 +19,7 @@ from adapters.auth.host_tokens import JWKS_FAILURE_BACKOFF_SECONDS, CompositeHos
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from enums.deployments import TokenFailureReason
-from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
 from services.widget.contracts import InvalidHostTokenError, InvalidWidgetTokenError, PublicApp
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 
@@ -36,13 +36,10 @@ def app(host: HostIdentity, **overrides: Any) -> PublicApp:
         app_id=AppId(uuid4()),
         deployment_id=DeploymentId(uuid4()),
         site_key="pk_x",
-        role_ids={"customer": RoleId(uuid4())},
         anonymous_enabled=False,
-        anonymous_role=None,
         jwt_issuer=ISSUER,
         jwt_audience=AUDIENCE,
         jwks_url=host.jwks_url,
-        roles_claim="roles",
     )
     return replace(base, **overrides)
 
@@ -54,20 +51,12 @@ def unsigned(header: dict, payload: dict) -> str:
     return f"{part(header)}.{part(payload)}."
 
 
-def test_valid_token_yields_subject_roles_and_attributes(host: HostIdentity) -> None:
+def test_valid_token_yields_subject_and_attributes(host: HostIdentity) -> None:
     token = host.sign({"sub": "u-1", "roles": ["customer", "vip"], "name": "An", "admin": True})
 
     claims = JwksHostTokenVerifier().verify(token, app(host))
 
-    assert (claims.subject, claims.roles, dict(claims.attributes)) == ("u-1", ("customer", "vip"), {"name": "An"})
-
-
-def test_roles_claim_can_be_a_space_or_comma_separated_string(host: HostIdentity) -> None:
-    token = host.sign({"sub": "u-1", "groups": "customer, staff"})
-
-    claims = JwksHostTokenVerifier().verify(token, app(host, roles_claim="groups"))
-
-    assert claims.roles == ("customer", "staff")
+    assert (claims.subject, dict(claims.attributes)) == ("u-1", {"name": "An"})
 
 
 @pytest.mark.parametrize(
@@ -129,7 +118,7 @@ def test_composite_verifier_checks_static_keys_before_jwks_fallback(host: HostId
     t_oidc = host.sign({"sub": "u-oidc", "roles": ["customer"]})
 
     verifier = CompositeHostTokenVerifier()
-    assert verifier.verify(t1, static_only_app).roles == ("customer", "99")
+    assert verifier.verify(t1, static_only_app).subject == "u-k1"
     assert verifier.verify(t2, static_only_app).subject == "u-k2"
     assert verifier.verify(t_oidc, hybrid_app).subject == "u-oidc"
 
@@ -161,10 +150,8 @@ def test_widget_tokens_round_trip_both_caller_kinds() -> None:
         "deployment_id": DeploymentId(uuid4()),
         "end_user_id": EndUserId(uuid4()),
     }
-    user = EndUserCaller(
-        **ids, roles=("customer", "vip"), role_ids=(RoleId(uuid4()), RoleId(uuid4())), attributes={"name": "An"}
-    )
-    anonymous = AnonymousCaller(**ids, role="guest", role_id=RoleId(uuid4()))
+    user = EndUserCaller(**ids, attributes={"name": "An"})
+    anonymous = AnonymousCaller(**ids)
 
     assert codec().decode(codec().issue(user)) == user
     assert codec().decode(codec().issue(anonymous)) == anonymous
@@ -176,8 +163,6 @@ def test_expired_tampered_or_pre_deployment_widget_tokens_are_rejected() -> None
         app_id=AppId(uuid4()),
         deployment_id=DeploymentId(uuid4()),
         end_user_id=EndUserId(uuid4()),
-        role="guest",
-        role_id=RoleId(uuid4()),
     )
     token = codec().issue(caller)
     other_key = JwtWidgetTokenCodec(b"o" * 32, 60, lambda: datetime.now(UTC))
@@ -191,8 +176,6 @@ def test_expired_tampered_or_pre_deployment_widget_tokens_are_rejected() -> None
             "iat": datetime.now(UTC),
             "exp": datetime.now(UTC) + timedelta(minutes=5),
             "kind": "anonymous",
-            "roles": ["guest"],
-            "rids": [str(caller.role_id)],
         },
         b"k" * 32,
         algorithm="HS256",

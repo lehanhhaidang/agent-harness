@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from enums.approvals import InputAction, InputKind
 from enums.providers import FieldType
 from enums.tools import AdminToolGroup, ToolErrorCode
-from libs.caller import AppId, RoleId
+from libs.caller import AppId
 from providers.tool.base import Handler, NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.admin_tools.contracts import ASK_BEFORE_CHANGING, AdminToolRefusedError
 from services.admin_tools.service import AdminToolService
@@ -65,18 +65,9 @@ class UpdateAppArgs(ToolArguments):
     model: str | None = None
 
 
-class AddRoleArgs(ToolArguments):
-    app_id: UUID
-    name: str = Field(min_length=1, max_length=64, description="A short role name, such as staff or guest.")
-
-
 class DraftArgs(ToolArguments):
-    role_id: UUID
-    content: str = Field(min_length=1, description="The whole system prompt of the role.")
-
-
-class RoleArgs(ToolArguments):
-    role_id: UUID
+    app_id: UUID = Field(description="The agent's id, from workspace_overview.")
+    content: str = Field(min_length=1, description="The whole system prompt of the agent.")
 
 
 class CreateKnowledgeArgs(ToolArguments):
@@ -93,21 +84,13 @@ class AttachKnowledgeArgs(ToolArguments):
     knowledge_base_ids: list[UUID] = Field(min_length=1, max_length=10)
 
 
-class GrantArgs(ToolArguments):
-    knowledge_base_id: UUID
-    role_ids: list[UUID] = Field(min_length=1, max_length=20, description="Agent roles that may read it.")
-
-
 class WidgetArgs(ToolArguments):
     app_id: UUID
     enabled: bool | None = Field(default=None, description="Turn the widget on or off.")
     allowed_origins: list[str] | None = Field(
         default=None, max_length=20, description="Every site that may embed it, such as https://shop.example.com."
     )
-    anonymous_role: str | None = Field(
-        default=None,
-        description="The role visitors who do not sign in get; an empty string turns visitor access off.",
-    )
+    anonymous_access: bool | None = Field(default=None, description="Let visitors chat without signing in on the site.")
 
 
 class ProviderKeyArgs(ToolArguments):
@@ -156,7 +139,7 @@ MANIFEST = ToolPluginManifest(
             "app_details",
             "Agent details",
             READ,
-            "See an agent's settings, roles, prompts, knowledge, and channels.",
+            "See an agent's settings, prompt, knowledge, and channels.",
             AppArgs,
         ),
         _spec(
@@ -173,19 +156,18 @@ MANIFEST = ToolPluginManifest(
             "create_app", "Create an agent", CHANGE, "Create a chatbot agent with a name and a model.", CreateAppArgs
         ),
         _spec("update_app", "Change an agent", CHANGE, "Change an agent's name or model.", UpdateAppArgs),
-        _spec("add_role", "Add a role", CHANGE, "Add a role to an agent; each role has its own prompt.", AddRoleArgs),
         _spec(
             "save_prompt_draft",
             "Save a prompt draft",
             CHANGE,
-            "Save a role's draft system prompt. Users see it only after publish_prompt.",
+            "Save an agent's draft system prompt. Users see it only after publish_prompt.",
             DraftArgs,
         ),
         _spec(
             "create_knowledge_base",
             "Create a knowledge base",
             CHANGE,
-            "Create an empty knowledge base. Nobody may read it until grant_knowledge_roles.",
+            "Create an empty knowledge base. Agents use it once attach_knowledge attaches it.",
             CreateKnowledgeArgs,
         ),
         _spec(
@@ -199,15 +181,8 @@ MANIFEST = ToolPluginManifest(
             "publish_prompt",
             "Publish a prompt",
             SENSITIVE,
-            "Publish a role's draft prompt; its users get it at once.",
-            RoleArgs,
-        ),
-        _spec(
-            "grant_knowledge_roles",
-            "Let roles read knowledge",
-            SENSITIVE,
-            "Let agent roles read a knowledge base. Roles that may read already keep that.",
-            GrantArgs,
+            "Publish an agent's draft prompt; its users get it at once.",
+            AppArgs,
         ),
         _spec(
             "set_widget_access",
@@ -248,8 +223,7 @@ ACTIONS: dict[str, tuple[type[ToolArguments], Action]] = {
         UpdateAppArgs,
         lambda s, c, a: s.update_app(c, AppId(a.app_id), a.name, _model(a.provider, a.model)),
     ),
-    "add_role": (AddRoleArgs, lambda s, c, a: s.add_role(c, AppId(a.app_id), a.name)),
-    "save_prompt_draft": (DraftArgs, lambda s, c, a: s.save_prompt_draft(c, RoleId(a.role_id), a.content)),
+    "save_prompt_draft": (DraftArgs, lambda s, c, a: s.save_prompt_draft(c, AppId(a.app_id), a.content)),
     "create_knowledge_base": (
         CreateKnowledgeArgs,
         lambda s, c, a: s.create_knowledge_base(
@@ -260,16 +234,10 @@ ACTIONS: dict[str, tuple[type[ToolArguments], Action]] = {
         AttachKnowledgeArgs,
         lambda s, c, a: s.attach_knowledge(c, AppId(a.app_id), [KnowledgeBaseId(k) for k in a.knowledge_base_ids]),
     ),
-    "publish_prompt": (RoleArgs, lambda s, c, a: s.publish_prompt(c, RoleId(a.role_id))),
-    "grant_knowledge_roles": (
-        GrantArgs,
-        lambda s, c, a: s.grant_knowledge_roles(
-            c, KnowledgeBaseId(a.knowledge_base_id), [RoleId(r) for r in a.role_ids]
-        ),
-    ),
+    "publish_prompt": (AppArgs, lambda s, c, a: s.publish_prompt(c, AppId(a.app_id))),
     "set_widget_access": (
         WidgetArgs,
-        lambda s, c, a: s.set_widget_access(c, AppId(a.app_id), a.enabled, a.allowed_origins, a.anonymous_role),
+        lambda s, c, a: s.set_widget_access(c, AppId(a.app_id), a.enabled, a.allowed_origins, a.anonymous_access),
     ),
 }
 

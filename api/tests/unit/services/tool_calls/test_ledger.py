@@ -13,7 +13,7 @@ from services.tool_calls.ledger import ToolLedger
 from tests.fakes.audit import MemoryExecutions
 
 OWNER = Owner(WorkspaceId(uuid4()), AppId(uuid4()), DeploymentId(uuid4()), EndUserId(uuid4()))
-RUN = RunRecord(RunId(uuid4()), ConversationId(uuid4()), OWNER, "staff", (), "Q", {}, MessageStatus.RUNNING, "", None)
+RUN = RunRecord(RunId(uuid4()), ConversationId(uuid4()), OWNER, "Q", {}, MessageStatus.RUNNING, "", None)
 
 
 class Mailer:

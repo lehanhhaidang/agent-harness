@@ -33,10 +33,10 @@ def test_create_update_rotate_and_delete_deployments(client: TestClient) -> None
         True,
         "Docs site",
     )
-    wrong_kind = client.patch(f"/console/api/deployments/{dep['id']}", json={"member_role_id": None}, headers=csrf)
+    wrong_kind = client.patch(f"/console/api/deployments/{dep['id']}", json={"access_mode": "public"}, headers=csrf)
     assert (wrong_kind.status_code, wrong_kind.json()["code"]) == (422, "invalid_deployment_settings")
-    no_role = client.patch(f"/console/api/deployments/{dep['id']}", json={"anonymous_enabled": True}, headers=csrf)
-    assert (no_role.status_code, no_role.json()["code"]) == (422, "invalid_deployment_settings")
+    visitors = client.patch(f"/console/api/deployments/{dep['id']}", json={"anonymous_enabled": True}, headers=csrf)
+    assert visitors.json()["anonymous_enabled"] is True
 
     rotated = client.post(f"/console/api/deployments/{dep['id']}/site-key", headers=csrf)
     assert rotated.json()["site_key"] != dep["site_key"]
@@ -53,19 +53,11 @@ def test_create_update_rotate_and_delete_deployments(client: TestClient) -> None
 def test_standalone_and_api_deployments_from_the_generic_endpoints(client: TestClient) -> None:
     app = ready_app(client)
     csrf = sign_in(client)
-    roles = client.get(f"/console/api/apps/{app['id']}/roles").json()
-    guest = next(role["id"] for role in roles if role["name"] == "guest")
     base = f"/console/api/apps/{app['id']}/deployments"
 
     page = client.post(base, json={"kind": "standalone", "name": "Help page"}, headers=csrf).json()
-    refused = client.patch(
-        f"/console/api/deployments/{page['id']}", json={"enabled": True, "access_mode": "public"}, headers=csrf
-    )
-    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_role_mapping")
     public = client.patch(
-        f"/console/api/deployments/{page['id']}",
-        json={"enabled": True, "access_mode": "public", "anonymous_role_id": guest},
-        headers=csrf,
+        f"/console/api/deployments/{page['id']}", json={"enabled": True, "access_mode": "public"}, headers=csrf
     )
     assert (public.status_code, public.json()["anonymous_enabled"]) == (200, True)
     assert client.get(f"/widget/api/standalone/{page['code']}").json()["access_mode"] == "public"
@@ -83,22 +75,14 @@ def test_readiness_reports_what_blocks_chat(client: TestClient) -> None:
     ready = client.get(url).json()
     assert ready["ready"] is True, ready
 
-    role = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "staff"}, headers=csrf).json()
     page = client.post(
-        f"/console/api/apps/{app['id']}/deployments", json={"kind": "standalone", "name": "Staff"}, headers=csrf
+        f"/console/api/apps/{app['id']}/deployments", json={"kind": "widget", "name": "Docs"}, headers=csrf
     ).json()
-    client.patch(
-        f"/console/api/deployments/{page['id']}",
-        json={"enabled": True, "access_mode": "private", "owner_role_id": role["id"]},
-        headers=csrf,
-    )
+    client.patch(f"/console/api/deployments/{page['id']}", json={"enabled": True}, headers=csrf)
     blocked = client.get(url).json()
 
     assert blocked["ready"] is False
     failing = {(c["code"], c["status"], c["subject"]["name"]) for c in blocked["checks"] if c["status"] != "done"}
-    assert failing == {
-        ("role_prompt_unpublished", "blocked", "staff"),
-        ("deployment_role_unready", "blocked", "Staff"),
-    }
-    fix = next(c["fix"] for c in blocked["checks"] if c["code"] == "deployment_role_unready" and c["status"] != "done")
+    assert failing == {("widget_no_entry", "blocked", "Docs")}
+    fix = next(c["fix"] for c in blocked["checks"] if c["code"] == "widget_no_entry" and c["status"] != "done")
     assert fix == f"/agents/{app['id']}/deployments/{page['id']}"

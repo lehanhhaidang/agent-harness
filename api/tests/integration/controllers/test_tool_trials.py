@@ -35,8 +35,8 @@ def test_an_admin_tries_a_tool_and_it_is_audited(client: TestClient) -> None:
 def test_an_app_as_a_tool_cannot_be_tried_and_lists_where_it_is_used(client: TestClient) -> None:
     support = ready_app(client)
     csrf = signed_in(client)
-    app, role = hr_app(client, csrf)
-    body = {"app_id": app["id"], "run_as_role_id": role["id"], "name": "HR", "description": "Ask HR."}
+    app = hr_app(client, csrf)
+    body = {"app_id": app["id"], "name": "HR", "description": "Ask HR."}
     tool = client.post("/console/api/app-tools", json=body, headers=csrf).json()
     client.post(f"/console/api/apps/{support['id']}/tools", json={"tool": tool["tool_name"]}, headers=csrf)
 

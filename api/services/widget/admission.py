@@ -3,7 +3,6 @@
 import hmac
 from dataclasses import dataclass
 
-from domain.deployments.roles import resolve_roles
 from enums.deployments import StandaloneAccessMode
 from libs.caller import AnonymousCaller, ChatCaller, EndUserCaller
 from services.widget.contracts import (
@@ -12,7 +11,6 @@ from services.widget.contracts import (
     EndUserStore,
     HostAuthNotConfiguredError,
     HostTokenVerifier,
-    NoAllowedRoleError,
     OriginNotAllowedError,
     PublicApp,
     PublicAppDirectory,
@@ -33,10 +31,9 @@ MAX_SESSION_ID_LENGTH = 128
 @dataclass(frozen=True, slots=True)
 class WidgetAdmissionService:
     """Invariants:
-    - End-user identity and roles come only from a verified host token, never from the request body.
-    - An end user gets only roles defined on the app; with none, admission fails.
+    - End-user identity comes only from a verified host token, never from the request body.
     - Anonymous visitors need anonymous access on, the current site key, and a host page origin on the
-      deployment's allowlist, and always get the deployment's anonymous role.
+      deployment's allowlist.
     """
 
     directory: PublicAppDirectory
@@ -47,29 +44,18 @@ class WidgetAdmissionService:
     gate: SessionStartGate
 
     def admit_host_user(self, app_code: str, host_token: str, *, client_ip: str) -> WidgetSession:
-        """Raises `UnknownAppError`, `RateLimitedError`, `HostAuthNotConfiguredError`, `InvalidHostTokenError`,
-        or `NoAllowedRoleError`."""
+        """Raises `UnknownAppError`, `RateLimitedError`, `HostAuthNotConfiguredError`, or `InvalidHostTokenError`."""
         app = self._app(app_code)
         self.gate.check_session_start(app.workspace_id, app.deployment_id, client_ip)
         if not app.has_host_auth:
             raise HostAuthNotConfiguredError
         claims = self.host_tokens.verify(host_token, app)
-        resolved = resolve_roles(
-            claims.roles,
-            mode=app.role_match_mode,
-            app_roles=app.role_ids,
-            explicit_mappings=app.role_mappings,
-        )
-        if not resolved.role_ids:
-            raise NoAllowedRoleError
         end_user_id = self.end_users.upsert(app, claims.subject, is_anonymous=False)
         caller = EndUserCaller(
             workspace_id=app.workspace_id,
             app_id=app.app_id,
             deployment_id=app.deployment_id,
             end_user_id=end_user_id,
-            roles=resolved.role_names,
-            role_ids=resolved.role_ids,
             attributes={"id": claims.subject, **claims.attributes},
         )
         return self._session(caller)
@@ -101,12 +87,7 @@ class WidgetAdmissionService:
             raise UnknownAppError
         self.gate.check_session_start(found.workspace_id, found.deployment_id, client_ip)
         valid_session = MIN_SESSION_ID_LENGTH <= len(session_id) <= MAX_SESSION_ID_LENGTH
-        if (
-            found.access_mode is not StandaloneAccessMode.PUBLIC
-            or not found.anonymous_role
-            or found.anonymous_role_id is None
-            or not valid_session
-        ):
+        if found.access_mode is not StandaloneAccessMode.PUBLIC or not valid_session:
             raise AnonymousAccessDeniedError
         end_user_id = self.end_users.upsert(found, ANONYMOUS_SUBJECT_PREFIX + session_id, is_anonymous=True)
         caller = AnonymousCaller(
@@ -114,8 +95,6 @@ class WidgetAdmissionService:
             app_id=found.app_id,
             deployment_id=found.deployment_id,
             end_user_id=end_user_id,
-            role=found.anonymous_role,
-            role_id=found.anonymous_role_id,
         )
         return self._session(caller)
 
@@ -134,8 +113,7 @@ class WidgetAdmissionService:
             raise OriginNotAllowedError
         key_ok = bool(app.site_key) and hmac.compare_digest(site_key.encode(), app.site_key.encode())
         valid_session = MIN_SESSION_ID_LENGTH <= len(session_id) <= MAX_SESSION_ID_LENGTH
-        role_id = app.role_ids.get(app.anonymous_role) if app.anonymous_role else None
-        if not (app.anonymous_enabled and app.anonymous_role and role_id and key_ok and valid_session):
+        if not (app.anonymous_enabled and key_ok and valid_session):
             raise AnonymousAccessDeniedError
         end_user_id = self.end_users.upsert(app, ANONYMOUS_SUBJECT_PREFIX + session_id, is_anonymous=True)
         caller = AnonymousCaller(
@@ -143,8 +121,6 @@ class WidgetAdmissionService:
             app_id=app.app_id,
             deployment_id=app.deployment_id,
             end_user_id=end_user_id,
-            role=app.anonymous_role,
-            role_id=role_id,
         )
         return self._session(caller)
 

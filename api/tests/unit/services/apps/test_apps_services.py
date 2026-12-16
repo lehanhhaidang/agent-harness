@@ -1,4 +1,4 @@
-"""App, role, and prompt rules, tested through in-memory fakes of their ports."""
+"""App and prompt rules, tested through in-memory fakes of their ports."""
 
 from uuid import uuid4
 
@@ -12,8 +12,6 @@ from services.apps.contracts import (
     InvalidAppSettingsError,
     ModelChoice,
     PromptVersionNotFoundError,
-    RoleInUseError,
-    RoleNameTakenError,
 )
 from services.apps.service import AppService, AppSettingsInput, PromptService
 from services.apps.validation import normalize_origin
@@ -40,7 +38,7 @@ def apps(store: InMemoryApps) -> AppService:
 
 @pytest.fixture
 def prompts(store: InMemoryApps) -> PromptService:
-    return PromptService(apps=store, prompts=store)
+    return PromptService(prompts=store)
 
 
 # ---------- apps ----------
@@ -75,39 +73,6 @@ def test_model_choice_needs_an_installed_provider_and_both_parts(apps: AppServic
         apps.create(admin(), AppSettingsInput(name="A", model=ModelChoice(provider="fake")))
 
 
-def test_anonymous_access_needs_an_existing_role(apps: AppService) -> None:
-    caller = admin()
-    app = apps.create(caller, AppSettingsInput(name="A"))
-
-    with pytest.raises(InvalidAppSettingsError, match="existing role"):
-        apps.update(caller, app.id, AppSettingsInput(name="A", anonymous_enabled=True, anonymous_role="guest"))
-
-    apps.add_role(caller, app.id, "Guest", ModelChoice())
-    updated = apps.update(caller, app.id, AppSettingsInput(name="A", anonymous_enabled=True, anonymous_role="guest"))
-    assert updated.settings.anonymous_role == "guest"
-
-
-def test_anonymous_role_cannot_be_deleted(apps: AppService) -> None:
-    caller = admin()
-    app = apps.create(caller, AppSettingsInput(name="A"))
-    guest = apps.add_role(caller, app.id, "guest", ModelChoice())
-    apps.update(caller, app.id, AppSettingsInput(name="A", anonymous_enabled=True, anonymous_role="guest"))
-
-    with pytest.raises(RoleInUseError):
-        apps.delete_role(caller, guest.id)
-
-
-def test_role_names_are_slugs_and_unique(apps: AppService) -> None:
-    caller = admin()
-    app = apps.create(caller, AppSettingsInput(name="A"))
-    apps.add_role(caller, app.id, "Accountant", ModelChoice())
-
-    with pytest.raises(RoleNameTakenError):
-        apps.add_role(caller, app.id, "accountant", ModelChoice())
-    with pytest.raises(InvalidAppSettingsError):
-        apps.add_role(caller, app.id, "has space", ModelChoice())
-
-
 def test_apps_of_another_workspace_are_invisible(apps: AppService) -> None:
     app = apps.create(admin(), AppSettingsInput(name="A"))
 
@@ -128,52 +93,58 @@ def test_rotating_the_site_key_changes_it(apps: AppService) -> None:
 def test_publish_rollback_and_history(apps: AppService, prompts: PromptService) -> None:
     caller = admin()
     app = apps.create(caller, AppSettingsInput(name="A"))
-    role = apps.add_role(caller, app.id, "customer", ModelChoice())
 
-    prompts.save_draft(caller, role.id, "v1 text")
-    first = prompts.publish(caller, role.id)
-    prompts.save_draft(caller, role.id, "v2 text")
-    second = prompts.publish(caller, role.id)
+    prompts.save_draft(caller, app.id, "v1 text")
+    first = prompts.publish(caller, app.id)
+    prompts.save_draft(caller, app.id, "v2 text")
+    second = prompts.publish(caller, app.id)
 
-    assert (first.role.published_version, second.role.published_version) == (1, 2)
+    assert (first.published_version, second.published_version) == (1, 2)
     assert [v.version for v in second.history] == [2, 1]
 
-    rolled = prompts.rollback(caller, role.id, 1)
+    rolled = prompts.rollback(caller, app.id, 1)
     assert rolled.draft == "v1 text"
-    assert rolled.role.published_version == 2
+    assert rolled.published_version == 2
 
 
 def test_empty_drafts_cannot_be_published_and_unknown_versions_fail(apps: AppService, prompts: PromptService) -> None:
     caller = admin()
     app = apps.create(caller, AppSettingsInput(name="A"))
-    role = apps.add_role(caller, app.id, "customer", ModelChoice())
 
     with pytest.raises(EmptyPromptError):
-        prompts.publish(caller, role.id)
+        prompts.publish(caller, app.id)
     with pytest.raises(PromptVersionNotFoundError):
-        prompts.rollback(caller, role.id, 3)
+        prompts.rollback(caller, app.id, 3)
 
 
-# ---------- starter role (spec UI-01, smart defaults) ----------
+def test_prompts_of_another_workspace_are_invisible(apps: AppService, prompts: PromptService) -> None:
+    app = apps.create(admin(), AppSettingsInput(name="A"))
+
+    with pytest.raises(AppNotFoundError):
+        prompts.save_draft(admin(), app.id, "text")
 
 
-def test_create_with_a_starter_prompt_publishes_the_default_role(apps: AppService, prompts: PromptService) -> None:
+# ---------- starter prompt (spec UI-01, smart defaults) ----------
+
+
+def test_create_with_a_starter_prompt_publishes_it(apps: AppService, prompts: PromptService) -> None:
     caller = admin()
     app = apps.create(caller, AppSettingsInput(name="A"), starter_prompt="You are a helpful assistant.")
 
-    [role] = apps.list_roles(caller, app.id)
-    assert (role.name, role.published_version, role.model) == ("default", 1, ModelChoice())
-    state = prompts.state(caller, role.id)
+    state = prompts.state(caller, app.id)
+    assert state.published_version == 1
     assert state.draft == "You are a helpful assistant."
     assert [v.content for v in state.history] == ["You are a helpful assistant."]
     assert app.settings.anonymous_enabled is False
 
 
 @pytest.mark.parametrize("starter", [None, "", "   "])
-def test_create_without_a_starter_prompt_has_no_roles(apps: AppService, starter: str | None) -> None:
+def test_create_without_a_starter_prompt_publishes_nothing(
+    apps: AppService, prompts: PromptService, starter: str | None
+) -> None:
     caller = admin()
     app = apps.create(caller, AppSettingsInput(name="A"), starter_prompt=starter)
-    assert apps.list_roles(caller, app.id) == []
+    assert prompts.state(caller, app.id).published_version is None
 
 
 def test_a_too_long_starter_prompt_creates_nothing(apps: AppService) -> None:

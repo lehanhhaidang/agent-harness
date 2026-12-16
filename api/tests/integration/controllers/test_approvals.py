@@ -38,21 +38,22 @@ class WorkerDiedError(BaseException):
 
 
 class World:
-    """An app whose `staff` role needs approval for `calculate`, chatted with through a `/v1` key."""
+    """An app whose `calculate` tool needs approval, chatted with through a `/v1` key. Its widget lets no visitor in
+    without signing in, so its users may confirm calls themselves."""
 
     def __init__(self, client: TestClient, calls: int = 1, **policy: Any) -> None:
         self.client = client
         self.app = ready_app(client)
         self.csrf = sign_in(client)
-        role = self._post(f"/console/api/apps/{self.app['id']}/roles", {"name": "staff"})
-        prompt = f"/console/api/apps/roles/{role['id']}/prompt"
+        widget = next(d for d in client.get(f"/console/api/apps/{self.app['id']}/deployments").json())
+        client.patch(f"/console/api/deployments/{widget['id']}", json={"anonymous_enabled": False}, headers=self.csrf)
+        prompt = f"/console/api/apps/{self.app['id']}/prompt"
         client.put(f"{prompt}/draft", json={"content": "You calculate."}, headers=self.csrf)
         client.post(f"{prompt}/publish", headers=self.csrf)
-        self.role = role["id"]
         self.tools = f"/console/api/apps/{self.app['id']}/tools"
-        self._post(self.tools, {"tool": "calculate", "modes": {self.role: {"mode": "approval"}}, **policy})
+        self._post(self.tools, {"tool": "calculate", "policy": {"mode": "approval"}, **policy})
         deployment = api_deployment(client, self.app, self.csrf)
-        key = create_key(client, deployment, self.csrf, name="Bot", identity_mode="fixed_roles", role_ids=[self.role])
+        key = create_key(client, deployment, self.csrf, name="Bot", identity_mode="server_key")
         self.key = bearer(key)
         self.resumes = HeldResumes()
         self.told: list[list[str]] = []
@@ -147,11 +148,7 @@ def test_an_admin_approves_and_the_same_run_continues(client: TestClient) -> Non
     listed = world.inbox()
     [request] = listed["approvals"]
     assert listed["pending"] == 1
-    assert (request["id"], request["arguments"], request["role"]) == (
-        asked["request_id"],
-        {"expression": "6 * 7"},
-        "staff",
-    )
+    assert (request["id"], request["arguments"]) == (asked["request_id"], {"expression": "6 * 7"})
     assert (request["app_name"], request["user_subject"]) == ("Support", "external:an")
     assert request["recent"] == [{"query": "How much?", "answer": "Let me calculate. "}]
 
@@ -336,7 +333,7 @@ def test_an_approved_call_that_is_no_longer_allowed_is_refused(client: TestClien
         "detach": lambda: client.delete(f"{world.tools}/calculate", headers=world.csrf),
         "disable": lambda: client.patch(f"{world.tools}/calculate", json={"enabled": False}, headers=world.csrf),
         "block": lambda: client.patch(
-            f"{world.tools}/calculate", json={"modes": {world.role: {"mode": "blocked"}}}, headers=world.csrf
+            f"{world.tools}/calculate", json={"policy": {"mode": "blocked"}}, headers=world.csrf
         ),
     }
     changes[change]()

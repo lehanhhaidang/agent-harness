@@ -6,8 +6,8 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.deployments import DeploymentKind
-from libs.caller import AppId, DeploymentId, RoleId, WorkspaceId
-from models import AppRole, Deployment, DeploymentApiKey, DeploymentApiKeyRole
+from libs.caller import AppId, DeploymentId, WorkspaceId
+from models import Deployment, DeploymentApiKey
 from services.api_keys.contracts import (
     ApiKeyId,
     ApiKeyLimitReachedError,
@@ -15,7 +15,6 @@ from services.api_keys.contracts import (
     ApiKeyPrincipal,
     ApiKeyRecord,
     NewApiKey,
-    UnknownApiKeyRolesError,
 )
 from services.deployments.contracts import DeploymentNotFoundError, InvalidDeploymentKindError
 
@@ -36,18 +35,6 @@ class SqlApiKeyStore:
             )
             if (count or 0) >= max_keys:
                 raise ApiKeyLimitReachedError
-            if key.role_ids:
-                found = set(
-                    session.scalars(
-                        select(AppRole.id).where(
-                            AppRole.workspace_id == workspace_id,
-                            AppRole.app_id == dep.app_id,
-                            AppRole.id.in_(key.role_ids),
-                        )
-                    )
-                )
-                if found != set(key.role_ids):
-                    raise UnknownApiKeyRolesError
             row = DeploymentApiKey(
                 workspace_id=workspace_id,
                 app_id=dep.app_id,
@@ -59,10 +46,7 @@ class SqlApiKeyStore:
             )
             session.add(row)
             session.flush()
-            for role_id in key.role_ids:
-                session.add(DeploymentApiKeyRole(workspace_id=workspace_id, api_key_id=row.id, role_id=role_id))
-            session.flush()
-            return _record(row, key.role_ids)
+            return _record(row)
 
     def list_keys(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> list[ApiKeyRecord]:
         with self._sessions() as session:
@@ -74,8 +58,7 @@ class SqlApiKeyStore:
                     .order_by(DeploymentApiKey.created_at)
                 )
             )
-            roles = _roles_by_key(session, workspace_id, [ApiKeyId(row.id) for row in rows])
-            return [_record(row, tuple(role_id for role_id, _ in roles.get(ApiKeyId(row.id), ()))) for row in rows]
+            return [_record(row) for row in rows]
 
     def delete(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, key_id: ApiKeyId) -> None:
         with self._sessions.begin() as session:
@@ -107,15 +90,12 @@ class SqlApiKeyStore:
             row = session.scalar(statement)
             if row is None:
                 return None
-            workspace_id = WorkspaceId(row.workspace_id)
-            roles = _roles_by_key(session, workspace_id, [ApiKeyId(row.id)]).get(ApiKeyId(row.id), ())
             return ApiKeyPrincipal(
                 key_id=ApiKeyId(row.id),
-                workspace_id=workspace_id,
+                workspace_id=WorkspaceId(row.workspace_id),
                 app_id=AppId(row.app_id),
                 deployment_id=DeploymentId(row.deployment_id),
                 identity_mode=row.identity_mode,
-                roles=tuple(roles),
                 last_used_at=row.last_used_at,
             )
 
@@ -145,30 +125,12 @@ def _api_deployment(
     return dep
 
 
-def _roles_by_key(
-    session: Session, workspace_id: WorkspaceId, key_ids: list[ApiKeyId]
-) -> dict[ApiKeyId, list[tuple[RoleId, str]]]:
-    if not key_ids:
-        return {}
-    rows = session.execute(
-        select(DeploymentApiKeyRole.api_key_id, AppRole.id, AppRole.name)
-        .join(AppRole, (AppRole.id == DeploymentApiKeyRole.role_id) & (AppRole.workspace_id == workspace_id))
-        .where(DeploymentApiKeyRole.workspace_id == workspace_id, DeploymentApiKeyRole.api_key_id.in_(key_ids))
-        .order_by(DeploymentApiKeyRole.created_at)
-    ).all()
-    result: dict[ApiKeyId, list[tuple[RoleId, str]]] = {}
-    for key_id, role_id, name in rows:
-        result.setdefault(ApiKeyId(key_id), []).append((RoleId(role_id), name))
-    return result
-
-
-def _record(row: DeploymentApiKey, role_ids: tuple[RoleId, ...]) -> ApiKeyRecord:
+def _record(row: DeploymentApiKey) -> ApiKeyRecord:
     return ApiKeyRecord(
         id=ApiKeyId(row.id),
         deployment_id=DeploymentId(row.deployment_id),
         name=row.name,
         identity_mode=row.identity_mode,
-        role_ids=role_ids,
         key_prefix=row.key_prefix,
         created_at=row.created_at,
         last_used_at=row.last_used_at,

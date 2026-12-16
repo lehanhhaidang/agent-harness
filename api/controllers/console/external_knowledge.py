@@ -25,8 +25,8 @@ class ExternalApiBody(BaseModel):
     """Base URL; requests go to `{endpoint}/retrieval`."""
     api_key: str = Field(min_length=1, max_length=4096)
     """Sent as a bearer token. On update, the masked key as returned keeps the stored one."""
-    identity_mode: IdentityMode = IdentityMode.ID_AND_ROLES
-    """What the service is told about who asks: `none`, `id_and_roles`, or `full` (also name, email, …)."""
+    identity_mode: IdentityMode = IdentityMode.ID
+    """What the service is told about who asks: `none`, `id`, or `full` (also name, email, …)."""
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
 
 

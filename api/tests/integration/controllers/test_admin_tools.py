@@ -2,13 +2,16 @@
 
 Changes that wait for a confirmation are chatted through the console, whose assistant is the Setup Agent since
 P4-03 (it has every admin tool). Runs that never wait use an ordinary app with admin tools in its playground,
-where drafts are tried and nothing pauses (spec UI-02). Queued resumes are held back until a test runs them.
+where drafts are tried and nothing pauses (spec UI-02). Admin UI requests cannot attach admin tools (spec AC-00,
+item 17a), so the tests attach them through the store, as the platform does for the Setup Agent. Queued resumes
+are held back until a test runs them.
 """
 
 import json
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelMessage, ToolReturnPart
@@ -16,10 +19,15 @@ from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls
 from sqlalchemy import Engine, text
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
+from domain.tools.policy import CallPolicy
+from enums.tool_policy import ToolMode
+from enums.tools import ToolSource
 from extensions.application_services import ApplicationServices
+from libs.caller import AppId, WorkspaceId
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
+from services.tool_policy.contracts import AttachedTool, AttachmentId
 from tests.integration.controllers.test_approvals import HeldResumes
-from tests.integration.controllers.test_v1_api import guest_role_id, sign_in
+from tests.integration.controllers.test_v1_api import sign_in
 from tests.integration.controllers.test_widget_chat import InlineQueue, ready_app, sse, widget_token
 
 SECRET = "sk-or-TOP-SECRET-4242"
@@ -37,7 +45,7 @@ class World:
         self.client = client
         self.app = ready_app(client)
         self.csrf = sign_in(client)
-        self.role = guest_role_id(client, self.app)
+        self.workspace_id = WorkspaceId(UUID(client.get("/console/api/me").json()["workspace_id"]))
         deployments = client.get(f"/console/api/apps/{self.app['id']}/deployments").json()
         self.widget = next(d for d in deployments if d["kind"] == "widget")
         self.resumes = HeldResumes()
@@ -52,23 +60,34 @@ class World:
         path = f"/console/api/deployments/{self.widget['id']}"
         return self.client.patch(path, json={"enabled": enabled}, headers=self.csrf)
 
-    def attach(self, tool: str, **settings: str):
-        body: dict[str, Any] = {"tool": tool, "modes": {self.role: {"mode": "allow"}}}
-        if settings:
-            body["settings"] = settings
-        return self.client.post(f"/console/api/apps/{self.app['id']}/tools", json=body, headers=self.csrf)
+    def attach(self, tool: str, **settings: str) -> None:
+        """Attach an admin tool to the `Support` app through the store, `allow`, with `settings`."""
+        policies = self.services.tool_policies
+        definition = next(d for d in policies.tools.definitions(self.workspace_id) if d.name == tool)
+        attached = AttachedTool(
+            id=AttachmentId(uuid4()),
+            workspace_id=self.workspace_id,
+            app_id=AppId(UUID(self.app["id"])),
+            tool=tool,
+            source=ToolSource.NATIVE,
+            source_id=definition.plugin,
+            fingerprint=definition.fingerprint,
+            policy=CallPolicy(ToolMode.ALLOW),
+        )
+        context = f"app-tool-settings:{attached.workspace_id}:{attached.id}"
+        encrypted = policies.cipher.encrypt(json.dumps(settings), context) if settings else None
+        policies.store.create(replace(attached, encrypted_settings=encrypted), max_tools=50)
 
     def open_console(self, *tools: str, **settings: str) -> None:
         """Attach `tools` to the `Support` app (widget off); chats go to the Setup Agent unless `playground()`."""
         assert self.set_widget(False).status_code == 200
         for tool in tools:
-            response = self.attach(tool, **settings)
-            assert response.status_code == 201, response.text
+            self.attach(tool, **settings)
         self._install()
 
     def playground(self) -> dict[str, str]:
         """A session on the `Support` app's playground, as the owner."""
-        path = f"/console/api/apps/roles/{self.role}/playground/session"
+        path = f"/console/api/apps/{self.app['id']}/playground/session"
         return {"Authorization": f"Bearer {self.client.post(path, headers=self.csrf).json()['token']}"}
 
     def _install(self) -> None:
@@ -117,16 +136,18 @@ class World:
         return [app["name"] for app in self.client.get("/console/api/apps").json()]
 
 
-def test_admin_tools_attach_only_to_an_app_kept_in_the_admin_ui(client: TestClient) -> None:
-    """Items 5 and 6."""
+def test_admin_tools_are_not_attached_through_the_admin_ui_and_keep_their_app_there(client: TestClient) -> None:
+    """Item 6, and spec AC-00 item 17a."""
     world = World(client)
+    path = f"/console/api/apps/{world.app['id']}/tools"
 
-    refused = world.attach("create_app")
-    assert (refused.status_code, refused.json()["code"]) == (422, "admin_tool_console_only")
-    assert "website widget" in refused.json()["message"]
+    refused = client.post(path, json={"tool": "create_app"}, headers=world.csrf)
+    listed = [t["tool"] for t in client.get(f"{path}/available").json()]
 
+    assert (refused.status_code, refused.json()["code"]) == (422, "tool_not_available")
+    assert "create_app" not in listed
     assert world.set_widget(False).status_code == 200
-    assert world.attach("create_app").status_code == 201
+    world.attach("create_app")
     reopened = world.set_widget(True)
     assert (reopened.status_code, reopened.json()["code"]) == (422, "admin_tools_attached")
 
@@ -169,10 +190,9 @@ def test_a_sensitive_change_always_asks(client: TestClient) -> None:
     world = World(client)
     world.open_console("publish_prompt")
     other = client.post("/console/api/apps", json={"name": "Other"}, headers=world.csrf).json()
-    role = client.post(f"/console/api/apps/{other['id']}/roles", json={"name": "staff"}, headers=world.csrf).json()
-    client.put(f"/console/api/apps/roles/{role['id']}/prompt/draft", json={"content": "Be kind."}, headers=world.csrf)
+    client.put(f"/console/api/apps/{other['id']}/prompt/draft", json={"content": "Be kind."}, headers=world.csrf)
 
-    asked = world.chat("publish_prompt", {"role_id": role["id"]})
+    asked = world.chat("publish_prompt", {"app_id": other["id"]})
 
     assert asked["type"] == "input_required"
     world.approve(asked)

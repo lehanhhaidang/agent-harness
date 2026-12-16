@@ -303,7 +303,7 @@ def test_an_unreachable_server_is_left_out_and_marked_after_three_runs(mcp) -> N
 
 def test_a_single_tool_checks_its_pin_on_every_call(mcp) -> None:
     mcp.approved()
-    context = ToolContext(mcp.admin.workspace_id, AppId(uuid4()), Requester(role_ids=()), uuid4())
+    context = ToolContext(mcp.admin.workspace_id, AppId(uuid4()), Requester(), uuid4())
     tool = mcp.tools.run_tool("crm__create_ticket", context)
     assert tool is not None
 

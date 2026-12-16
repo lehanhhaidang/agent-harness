@@ -1,13 +1,10 @@
 """Validation and normalization of app settings. Pure functions."""
 
-import re
 from urllib.parse import urlsplit
 
 from services.apps.contracts import InvalidAppSettingsError, ModelChoice
 from services.providers.contracts import ModelPluginCatalog, UnknownProviderError
 
-ROLE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-CLAIM_NAME = re.compile(r"^[A-Za-z0-9_.:/-]{1,255}$")
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 
 
@@ -23,19 +20,6 @@ def normalize_origin(origin: str) -> str:
 
 def normalize_origins(origins: list[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(normalize_origin(origin) for origin in origins if origin.strip()))
-
-
-def check_role_name(name: str) -> str:
-    normalized = name.strip().lower()
-    if not ROLE_NAME.match(normalized):
-        raise InvalidAppSettingsError("Role names use a-z, 0-9, '-' and '_' (up to 64 characters).")
-    return normalized
-
-
-def check_claim_name(name: str) -> str:
-    if not CLAIM_NAME.match(name.strip()):
-        raise InvalidAppSettingsError("The roles claim must be a JWT claim name.")
-    return name.strip()
 
 
 def check_model(catalog: ModelPluginCatalog, choice: ModelChoice) -> ModelChoice:

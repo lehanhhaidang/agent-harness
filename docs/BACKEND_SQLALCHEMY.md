@@ -40,7 +40,7 @@ Persistence is synchronous (see [backend architecture](BACKEND_ARCHITECTURE.md#e
 - Owner chains in this project. Every chain starts with `workspace_id`; a self-hosted install has one default workspace, but queries still filter by it so multi-tenant hosting needs no query rewrite:
   - Admin-managed configuration (apps, prompts, knowledge bases, tools, provider credentials): `workspace_id`, plus `app_id` where the entity belongs to an app.
   - End-user data (conversations, messages, approval requests): `workspace_id`, `app_id`, `end_user_id`.
-  - Knowledge (documents, chunks): `workspace_id`, `knowledge_base_id`, plus the role permission filter at retrieval time.
+  - Knowledge (documents, chunks): `workspace_id` and `knowledge_base_id`.
 - Suggested fix: Put every owner identifier in the `WHERE` clause and make the repository method require them as arguments. The `workspace_id` always comes from the admitted caller identity.
 - Example:
   - Bad:

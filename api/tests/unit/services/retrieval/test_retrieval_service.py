@@ -7,7 +7,7 @@ import pytest
 
 from enums.knowledge import RetrievalMethod
 from enums.providers import ProviderErrorKind
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts, EmbeddingError
 from services.external_knowledge.contracts import ExternalApiId, ExternalCallError, ExternalQuery, ExternalRecord
 from services.knowledge.contracts import (
@@ -35,7 +35,6 @@ from services.retrieval.contracts import (
 from services.retrieval.service import RetrievalService
 
 WORKSPACE, KB = WorkspaceId(uuid4()), KnowledgeBaseId(uuid4())
-ROLE = RoleId(uuid4())
 DOC = DocumentId(uuid4())
 
 
@@ -64,7 +63,6 @@ def base(
         id=KB,
         settings=settings,
         embedding_dimension=embedding_dimension,
-        role_ids=(ROLE,),
         document_count=1,
         created_at=datetime.now(UTC),
     )
@@ -76,11 +74,6 @@ class FakeIndex:
     keyword_hits: list[Candidate] = field(default_factory=list)
     parent_rows: list[ParentSegment] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
-    readable: bool = True
-
-    def can_read(self, scope: SearchScope) -> bool:
-        self.calls.append("can_read")
-        return self.readable
 
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
         self.calls.append("vector")
@@ -153,7 +146,7 @@ def test_hybrid_unions_candidates_once_and_scores_both_on_one_scale() -> None:
     keyword_only = candidate("nghỉ phép", 0.1)
     index = FakeIndex(vector_hits=[vector_only, both], keyword_hits=[both, keyword_only])
 
-    result = service(index).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "nghỉ phép")
+    result = service(index).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
 
     assert index.calls == ["vector", "keyword+vector"]
     assert len(result.chunks) == 3
@@ -171,7 +164,7 @@ def test_the_threshold_applies_to_the_fused_score_not_to_vector_hits() -> None:
     index = FakeIndex(vector_hits=[weak, lifted], keyword_hits=[lifted])
     record = base(RetrievalSettings(score_threshold=0.6))
 
-    result = service(index, record).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "nghỉ phép")
+    result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
 
     assert [c.content for c in result.chunks] == ["nghỉ phép"]
 
@@ -181,7 +174,7 @@ def test_top_k_keeps_the_best_after_scoring() -> None:
     index = FakeIndex(vector_hits=hits)
     record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=2))
 
-    result = service(index, record).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "câu hỏi")
+    result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "câu hỏi")
 
     assert index.calls == ["vector"]
     assert [c.vector_score for c in result.chunks] == [0.5, 0.4]
@@ -195,25 +188,24 @@ def test_without_vectors_or_with_a_failing_embedder_only_keywords_are_searched()
     failing = service(FakeIndex(keyword_hits=[hit]), fail=True)
 
     for svc, warning in ((no_vectors, RetrievalWarning.NO_VECTORS), (failing, RetrievalWarning.QUERY_EMBEDDING_FAILED)):
-        result = svc.retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "nghỉ phép")
+        result = svc.retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
         assert result.method is RetrievalMethod.FULL_TEXT
         assert result.warnings == (warning,)
         assert result.chunks[0].score == pytest.approx(1.0)
         assert result.chunks[0].vector_score is None
 
 
-def test_no_roles_or_an_empty_question_searches_nothing() -> None:
+def test_an_empty_question_searches_nothing() -> None:
     index = FakeIndex(vector_hits=[candidate("x", 0.9)])
 
-    assert service(index).retrieve(WORKSPACE, KB, Requester(role_ids=()), "nghỉ phép").chunks == ()
-    assert service(index).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), " ​ ").chunks == ()
+    assert service(index).retrieve(WORKSPACE, KB, Requester(), " ​ ").chunks == ()
     assert index.calls == []
 
 
 def test_a_question_without_keywords_still_searches_vectors() -> None:
     index = FakeIndex(vector_hits=[candidate("x", 0.9)])
 
-    result = service(index).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "?!")
+    result = service(index).retrieve(WORKSPACE, KB, Requester(), "?!")
 
     assert index.calls == ["vector"]
     assert result.warnings == (RetrievalWarning.NO_KEYWORDS,)
@@ -231,7 +223,7 @@ def test_parent_child_returns_each_parent_once_scored_by_its_best_child() -> Non
         retrieval=RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=3),
     )
 
-    result = service(index, base(settings=settings)).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "q")
+    result = service(index, base(settings=settings)).retrieve(WORKSPACE, KB, Requester(), "q")
 
     assert [c.content for c in result.chunks] == ["parent one", "parent two"]
     one = result.chunks[0]
@@ -250,7 +242,7 @@ def test_top_k_counts_children_so_parents_can_be_fewer() -> None:
     )
     index = FakeIndex(vector_hits=children, parent_rows=[ParentSegment(parent, "p", 0, None)])
 
-    result = service(index, base(settings=settings)).retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "q")
+    result = service(index, base(settings=settings)).retrieve(WORKSPACE, KB, Requester(), "q")
 
     assert len(result.chunks) == 1
     assert len(result.chunks[0].children) == 4
@@ -268,7 +260,7 @@ def test_an_enabled_rerank_model_reorders_the_results() -> None:
         FakeBases(record), FakeApps(), FakeIndex(vector_hits=hits), FakeEmbedder(), FakeExternal(), reranker=Reverse()
     )
 
-    assert [c.content for c in svc.retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "q").chunks] == ["b", "a"]
+    assert [c.content for c in svc.retrieve(WORKSPACE, KB, Requester(), "q").chunks] == ["b", "a"]
 
 
 @dataclass
@@ -308,7 +300,7 @@ def test_an_app_merges_its_bases_by_score_and_cuts_with_its_own_settings() -> No
     apps = FakeApps(AppKnowledge((first, second), AppRetrievalSettings(top_k=2, score_threshold=0.5)))
     svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder(), FakeExternal())
 
-    result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,)), "q")
+    result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "q")
 
     assert index.limits == [2, 2]  # each base returns the app's top_k; its own top_k and threshold do not apply
     assert [c.content for c in result.chunks] == ["b1", "a1"]
@@ -319,69 +311,36 @@ def test_an_app_merges_its_bases_by_score_and_cuts_with_its_own_settings() -> No
 def test_an_app_without_bases_searches_nothing() -> None:
     index = FakeIndex(vector_hits=[candidate("x", 0.9)])
 
-    result = service(index).retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,)), "q")
+    result = service(index).retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "q")
 
     assert (result.chunks, result.searched, index.calls) == ((), False, [])
-
-
-@dataclass
-class ReadableBy:
-    """`SearchIndex` whose `can_read` answers from a table of base and role, and records each question."""
-
-    readers: dict[KnowledgeBaseId, set[RoleId]]
-    asked: list[SearchScope] = field(default_factory=list)
-
-    def can_read(self, scope: SearchScope) -> bool:
-        self.asked.append(scope)
-        return bool(self.readers.get(scope.knowledge_base_id, set()) & set(scope.role_ids))
-
-    def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
-        raise AssertionError("listing bases searches nothing")
-
-    def keyword_search(
-        self, scope: SearchScope, query_tokens: Sequence[str], query_vector: Sequence[float] | None, limit: int
-    ) -> list[Candidate]:
-        raise AssertionError("listing bases searches nothing")
-
-    def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
-        return []
 
 
 def named_base(kb_id: KnowledgeBaseId, name: str, description: str = "") -> KnowledgeBaseRecord:
     return replace(base(settings=KnowledgeBaseSettings(name=name, description=description)), id=kb_id)
 
 
-def test_an_app_lists_only_the_bases_the_requesters_roles_may_read_in_its_own_order() -> None:
+def test_an_app_lists_its_bases_in_its_own_order() -> None:
     warranty, pricing, payroll = (KnowledgeBaseId(uuid4()) for _ in range(3))
-    other_role = RoleId(uuid4())
     records = {
         warranty: named_base(warranty, "Warranty", "terms and duration per model"),
         pricing: named_base(pricing, "Pricing"),
         payroll: named_base(payroll, "Payroll", "salaries"),
     }
-    index = ReadableBy({warranty: {ROLE}, pricing: {other_role}, payroll: {ROLE, other_role}})
     apps = FakeApps(AppKnowledge((payroll, pricing, warranty)))
-    svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder(), FakeExternal())
+    svc = RetrievalService(ManyBases(records), apps, FakeIndex(), FakeEmbedder(), FakeExternal())
 
-    listed = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE, ROLE)))
+    listed = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester())
 
     assert [(b.id, b.name, b.description) for b in listed] == [
         (payroll, "Payroll", "salaries"),
+        (pricing, "Pricing", ""),
         (warranty, "Warranty", "terms and duration per model"),
     ]
-    assert {(s.workspace_id, s.role_ids) for s in index.asked} == {(WORKSPACE, (ROLE,))}
 
 
-def test_listing_bases_without_roles_or_bases_names_nothing() -> None:
-    kb = KnowledgeBaseId(uuid4())
-    index = ReadableBy({kb: {ROLE}})
-    with_base = RetrievalService(
-        ManyBases({kb: named_base(kb, "HR")}), FakeApps(AppKnowledge((kb,))), index, FakeEmbedder(), FakeExternal()
-    )
-
-    assert with_base.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=())) == []
-    assert index.asked == []
-    assert service(FakeIndex()).readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,))) == []
+def test_listing_bases_of_an_app_without_bases_names_nothing() -> None:
+    assert service(FakeIndex()).readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester()) == []
 
 
 def test_listing_bases_skips_a_base_deleted_after_the_app_settings_were_read() -> None:
@@ -394,9 +353,9 @@ def test_listing_bases_skips_a_base_deleted_after_the_app_settings_were_read() -
             return named_base(kb_id, "Kept")
 
     apps = FakeApps(AppKnowledge((deleted, kept)))
-    svc = RetrievalService(SomeBases(), apps, ReadableBy({kept: {ROLE}}), FakeEmbedder(), FakeExternal())
+    svc = RetrievalService(SomeBases(), apps, FakeIndex(), FakeEmbedder(), FakeExternal())
 
-    listed = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester(role_ids=(ROLE,)))
+    listed = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester())
 
     assert [b.id for b in listed] == [kept]
 
@@ -415,11 +374,11 @@ def test_an_external_base_asks_its_service_with_the_requester_and_cuts_the_recor
     external = FakeExternal(records=records)
     index = FakeIndex()
     svc = RetrievalService(FakeBases(external_base(top_k=2)), FakeApps(), index, FakeEmbedder(), external)
-    requester = Requester(role_ids=(ROLE,), subject="user-1", attributes={"name": "An"})
+    requester = Requester(subject="user-1", attributes={"name": "An"})
 
     result = svc.retrieve(WORKSPACE, KB, requester, "  nghỉ phép  ")
 
-    assert index.calls == ["can_read"]
+    assert index.calls == []
     query, asked = external.asked[0]
     assert (query.knowledge_id, query.query, query.top_k, query.score_threshold) == ("docs", "nghỉ phép", 2, 0.0)
     assert asked == requester
@@ -430,18 +389,10 @@ def test_an_external_base_asks_its_service_with_the_requester_and_cuts_the_recor
     assert result.method is None
 
 
-def test_an_external_base_is_not_asked_without_read_access() -> None:
-    external = FakeExternal(records=[ExternalRecord("secret", 1.0, None)])
-    svc = RetrievalService(FakeBases(external_base()), FakeApps(), FakeIndex(readable=False), FakeEmbedder(), external)
-
-    assert svc.retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "q").chunks == ()
-    assert external.asked == []
-
-
 def test_a_failing_external_service_finds_nothing_with_a_warning() -> None:
     external = FakeExternal(fail=True)
     svc = RetrievalService(FakeBases(external_base()), FakeApps(), FakeIndex(), FakeEmbedder(), external)
 
-    result = svc.retrieve(WORKSPACE, KB, Requester(role_ids=(ROLE,)), "q")
+    result = svc.retrieve(WORKSPACE, KB, Requester(), "q")
 
     assert (result.chunks, result.warnings) == ((), (RetrievalWarning.EXTERNAL_FAILED,))

@@ -1,9 +1,9 @@
 """Agents as workflow steps (spec P4-05, item 5).
 
-An Agent node runs an ordinary chat run of the agent on the agent's hidden `workflow` channel, as the chosen role,
-queued like a chat message. The workflow waits meanwhile and goes on when that run ends. A node that defines its
-agent in place gets a hidden agent of the workflow (`managed = "workflow_agent"`) with one role, whose prompt and
-tools follow the node's settings each time it runs.
+An Agent node runs an ordinary chat run of the agent on the agent's hidden `workflow` channel, queued like a chat
+message. The workflow waits meanwhile and goes on when that run ends. A node that defines its agent in place gets a
+hidden agent of the workflow (`managed = "workflow_agent"`), whose prompt and tools follow the node's settings each
+time it runs.
 """
 
 from collections.abc import Callable, Sequence
@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-from domain.tools.policy import RoleMode
+from domain.tools.policy import CallPolicy
 from enums.chat import MessageStatus
 from enums.tool_policy import ToolApprover, ToolMode
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.apps.contracts import PromptStore
 from services.chat.contracts import NestedRunStore, NewRun, Owner, RunId, RunQueue, RunStore
 from services.tool_policy.contracts import AttachedTool, AttachmentId, ToolPolicyStore
@@ -22,7 +22,6 @@ from services.tools.contracts import ToolDefinition
 from services.workflows.run_contracts import AgentState, DefinedAgent, NodeFailedError
 
 MANAGED_WORKFLOW_AGENT = "workflow_agent"
-ROLE_NAME = "agent"
 MAX_TOOLS = 50
 TITLE_LENGTH = 80
 ENDED = {MessageStatus.SUCCEEDED, MessageStatus.FAILED, MessageStatus.STOPPED}
@@ -32,17 +31,16 @@ ENDED = {MessageStatus.SUCCEEDED, MessageStatus.FAILED, MessageStatus.STOPPED}
 class AgentChannel:
     owner: Owner
     """The agent's hidden `workflow` deployment and its technical end user."""
-    role: str
 
 
 class AgentStore(Protocol):
-    def channel(self, workspace_id: WorkspaceId, app_id: UUID, role_id: UUID) -> AgentChannel:
-        """Raises `NodeFailedError` (`agent_not_found`, `role_not_found`)."""
+    def channel(self, workspace_id: WorkspaceId, app_id: UUID) -> AgentChannel:
+        """Raises `NodeFailedError` (`agent_not_found`)."""
         ...
 
     def ensure_defined(
         self, workspace_id: WorkspaceId, workflow_id: UUID, node_key: str, model: tuple[str, str]
-    ) -> tuple[AppId, RoleId]: ...
+    ) -> AppId: ...
 
 
 class ToolDefinitions(Protocol):
@@ -62,20 +60,18 @@ class WorkflowAgentService:
     tools: ToolDefinitions
     new_id: Callable[[], UUID]
 
-    def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> tuple[UUID, UUID]:
+    def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> UUID:
         model = (str(agent.model.get("provider", "")), str(agent.model.get("model", "")))
-        app_id, role_id = self.store.ensure_defined(workspace_id, agent.workflow_id, agent.node_key, model)
-        history = self.prompts.history(workspace_id, role_id)
+        app_id = self.store.ensure_defined(workspace_id, agent.workflow_id, agent.node_key, model)
+        history = self.prompts.history(workspace_id, app_id)
         if not history or history[0].content != agent.instructions:
-            self.prompts.save_draft(workspace_id, role_id, agent.instructions)
-            self.prompts.publish(workspace_id, role_id, agent.instructions, None)
-        self._attach(workspace_id, app_id, role_id, agent.tools)
-        return app_id, role_id
+            self.prompts.save_draft(workspace_id, app_id, agent.instructions)
+            self.prompts.publish(workspace_id, app_id, agent.instructions, None)
+        self._attach(workspace_id, app_id, agent.tools)
+        return app_id
 
-    def _attach(
-        self, workspace_id: WorkspaceId, app_id: AppId, role_id: RoleId, tools: Sequence[tuple[str, str]]
-    ) -> None:
-        """Exactly the node's tools, each `allow` or `approval` for the agent's one role."""
+    def _attach(self, workspace_id: WorkspaceId, app_id: AppId, tools: Sequence[tuple[str, str]]) -> None:
+        """Exactly the node's tools, each `allow` or `approval`."""
         wanted = dict(tools)
         definitions = {d.name: d for d in self.tools.definitions(workspace_id)}
         attached = {a.tool: a for a in self.attachments.list(workspace_id, app_id)}
@@ -93,7 +89,7 @@ class WorkflowAgentService:
                 source=definition.source,
                 source_id=definition.plugin,
                 fingerprint=definition.fingerprint,
-                modes={role_id: RoleMode(ToolMode.APPROVAL if mode == "approval" else ToolMode.ALLOW)},
+                policy=CallPolicy(ToolMode.APPROVAL if mode == "approval" else ToolMode.ALLOW),
                 approver=ToolApprover.ADMIN,
             )
             if name in attached:
@@ -101,20 +97,10 @@ class WorkflowAgentService:
             else:
                 self.attachments.create(fresh, MAX_TOOLS)
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, role_id: UUID, message: str) -> UUID:
-        channel = self.store.channel(workspace_id, agent_id, role_id)
-        conversation = self.nested.start_conversation(channel.owner, channel.role, message[:TITLE_LENGTH] or None)
-        run_id = self.nested.create_run(
-            channel.owner,
-            conversation,
-            NewRun(
-                role=channel.role,
-                role_ids=(RoleId(role_id),),
-                query=message,
-                variables={"user.role": channel.role},
-            ),
-        )
-        return run_id
+    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str) -> UUID:
+        channel = self.store.channel(workspace_id, agent_id)
+        conversation = self.nested.start_conversation(channel.owner, message[:TITLE_LENGTH] or None)
+        return self.nested.create_run(channel.owner, conversation, NewRun(query=message, variables={}))
 
     def launch(self, chat_run_id: UUID) -> None:
         self.queue.enqueue(RunId(chat_run_id))

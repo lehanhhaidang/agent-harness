@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -7,7 +6,7 @@ import pytest
 
 from enums.accounts import WorkspaceRole
 from enums.knowledge import IdentityMode
-from libs.caller import AccountId, AdminCaller, RoleId, WorkspaceId
+from libs.caller import AccountId, AdminCaller, WorkspaceId
 from services.external_knowledge.contracts import (
     Asker,
     ExternalApiId,
@@ -42,7 +41,6 @@ class ReversingCipher:
 @dataclass
 class MemoryStore:
     rows: dict[ExternalApiId, StoredExternalApi] = field(default_factory=dict)
-    roles: dict[RoleId, str] = field(default_factory=dict)
 
     def list_apis(self, workspace_id: WorkspaceId) -> list[tuple[ExternalApiId, StoredExternalApi, int, datetime]]:
         return [(i, row, 0, datetime.now(UTC)) for i, row in self.rows.items()]
@@ -62,9 +60,6 @@ class MemoryStore:
 
     def delete_api(self, workspace_id: WorkspaceId, api_id: ExternalApiId) -> None:
         del self.rows[api_id]
-
-    def role_names(self, workspace_id: WorkspaceId, role_ids: Sequence[RoleId]) -> tuple[str, ...]:
-        return tuple(self.roles[r] for r in role_ids if r in self.roles)
 
 
 @dataclass
@@ -97,7 +92,7 @@ def test_create_normalizes_probes_encrypts_and_masks() -> None:
     assert (record.name, record.endpoint, record.identity_mode) == (
         "Docs",
         "https://kb.example.com/api",
-        IdentityMode.ID_AND_ROLES,
+        IdentityMode.ID,
     )
     assert record.masked_api_key.startswith("sk-s")
     assert "secret" not in record.masked_api_key
@@ -148,9 +143,8 @@ def test_the_masked_key_keeps_the_stored_key_on_update() -> None:
     assert svc.get(CALLER, created.id).name == "Docs 2"
 
 
-def test_search_sends_role_names_read_from_the_store() -> None:
-    staff, gone = RoleId(uuid4()), RoleId(uuid4())
-    gateway, store = FakeGateway(), MemoryStore(roles={staff: "staff"})
+def test_search_sends_the_verified_identity() -> None:
+    gateway, store = FakeGateway(), MemoryStore()
     svc = service(gateway, store)
     api = svc.create(CALLER, replace(SETTINGS, identity_mode=IdentityMode.FULL))
     query = ExternalQuery(knowledge_id="docs", query="q", top_k=3, score_threshold=0.0)
@@ -159,9 +153,9 @@ def test_search_sends_role_names_read_from_the_store() -> None:
         CALLER.workspace_id,
         ExternalSource(api_id=api.id, knowledge_id="docs"),
         query,
-        Requester(role_ids=(staff, gone), subject="user-1", attributes={"name": "An"}),
+        Requester(subject="user-1", attributes={"name": "An"}),
     )
 
     connection, sent_query, asker = gateway.asked[0]
     assert (connection.api_key, connection.identity_mode, sent_query) == ("sk-secret-123456", IdentityMode.FULL, query)
-    assert asker == Asker(subject="user-1", role_names=("staff",), attributes={"name": "An"})
+    assert asker == Asker(subject="user-1", attributes={"name": "An"})

@@ -19,7 +19,7 @@ from services.external_knowledge.contracts import (
 )
 
 Handler = Callable[[httpx.Request], httpx.Response]
-ASKER = Asker(subject="user-1", role_names=("staff",), attributes={"name": "An", "email": "an@example.com"})
+ASKER = Asker(subject="user-1", attributes={"name": "An", "email": "an@example.com"})
 QUERY = ExternalQuery(knowledge_id="docs", query="nghỉ phép", top_k=2, score_threshold=0.5)
 
 
@@ -39,7 +39,7 @@ class MockOutbound:
         raise NotImplementedError
 
 
-def connection(mode: IdentityMode = IdentityMode.ID_AND_ROLES) -> ExternalConnection:
+def connection(mode: IdentityMode = IdentityMode.ID) -> ExternalConnection:
     return ExternalConnection(
         id=ExternalApiId(uuid4()),
         endpoint="https://kb.example.com/api",
@@ -71,7 +71,7 @@ def test_the_request_follows_the_contract_and_records_are_validated() -> None:
         "query": "nghỉ phép",
         "retrieval_setting": {"top_k": 2, "score_threshold": 0.5},
         "metadata_condition": None,
-        "user": {"id": "user-1", "anonymous": False, "roles": ["staff"]},
+        "user": {"id": "user-1", "anonymous": False},
     }
     assert [(r.content, r.score, r.title) for r in found] == [
         ("Mười hai ngày.", 0.9, "Policy"),
@@ -86,9 +86,9 @@ def test_the_request_follows_the_contract_and_records_are_validated() -> None:
         (
             IdentityMode.FULL,
             ASKER,
-            {**{"id": "user-1", "anonymous": False, "roles": ["staff"]}, "attributes": dict(ASKER.attributes)},
+            {"id": "user-1", "anonymous": False, "attributes": dict(ASKER.attributes)},
         ),
-        (IdentityMode.ID_AND_ROLES, Asker(role_names=("guest",)), {"id": None, "anonymous": True, "roles": ["guest"]}),
+        (IdentityMode.ID, Asker(), {"id": None, "anonymous": True}),
     ],
 )
 def test_the_identity_mode_decides_what_is_sent(mode: IdentityMode, asker: Asker, user: dict | None) -> None:

@@ -1,4 +1,4 @@
-"""SQL implementation of `SetupAgentStore` (spec P4-03): the managed app, its role, and its guide knowledge base."""
+"""SQL implementation of `SetupAgentStore` (spec P4-03): the managed app and its guide knowledge base."""
 
 from uuid import UUID
 
@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from domain.appearance import DeploymentAppearance, appearance_to_dict
 from enums.deployments import DeploymentKind
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, Deployment, Document, KnowledgeBase, UploadedFile, Workspace
+from models import App, Deployment, Document, KnowledgeBase, UploadedFile, Workspace
 from repositories.knowledge.knowledge_repository import _columns
 from services.apps.contracts import ModelChoice
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, KnowledgeBaseSettings
@@ -18,7 +18,6 @@ from services.setup_agent.contracts import (
     GUIDE_NAME,
     MANAGED_APP,
     MANAGED_GUIDE,
-    ROLE_NAME,
     GuideDocument,
     SetupAgentState,
 )
@@ -37,22 +36,18 @@ class SqlSetupAgentStore:
             app = _app(session, workspace_id)
             if app is None:
                 return None
-            role_id = session.scalar(select(AppRole.id).where(AppRole.app_id == app.id, AppRole.name == ROLE_NAME))
-            if role_id is None:
-                return None
             enabled = session.scalar(
                 select(Deployment.enabled).where(Deployment.app_id == app.id, Deployment.kind == DeploymentKind.CONSOLE)
             )
             return SetupAgentState(
                 app_id=AppId(app.id),
-                role_id=RoleId(role_id),
                 guide_id=_guide_id(session, workspace_id),
                 version=app.managed_version,
                 enabled=bool(enabled),
                 model=ModelChoice(provider=app.model_provider, model=app.model_name),
             )
 
-    def ensure_app(self, workspace_id: WorkspaceId, default_model: ModelChoice) -> tuple[AppId, RoleId]:
+    def ensure_app(self, workspace_id: WorkspaceId, default_model: ModelChoice) -> AppId:
         with self._sessions.begin() as session:
             session.scalar(select(Workspace.id).where(Workspace.id == workspace_id).with_for_update())
             app = _app(session, workspace_id)
@@ -66,13 +61,7 @@ class SqlSetupAgentStore:
                 )
                 session.add(app)
                 session.flush()
-            role_id = session.scalar(select(AppRole.id).where(AppRole.app_id == app.id, AppRole.name == ROLE_NAME))
-            if role_id is None:
-                role = AppRole(workspace_id=workspace_id, app_id=app.id, name=ROLE_NAME)
-                session.add(role)
-                session.flush()
-                role_id = role.id
-            return AppId(app.id), RoleId(role_id)
+            return AppId(app.id)
 
     def ensure_guide(self, workspace_id: WorkspaceId) -> KnowledgeBaseId:
         with self._sessions.begin() as session:
@@ -130,7 +119,6 @@ class SqlSetupAgentStore:
         managed_app = App.managed.is_not(None)
         conditions = {
             "app": exists().where(App.id == resource_id, managed_app),
-            "role": exists().where(AppRole.id == resource_id, AppRole.app_id == App.id, managed_app),
             "deployment": exists().where(Deployment.id == resource_id, Deployment.app_id == App.id, managed_app),
             "kb": exists().where(KnowledgeBase.id == resource_id, KnowledgeBase.managed.is_not(None)),
         }

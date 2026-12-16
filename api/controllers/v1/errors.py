@@ -12,7 +12,6 @@ from services.api_keys.contracts import (
     InvalidApiKeySettingsError,
     InvalidExternalUserIdError,
     InvalidUserTokenError,
-    UnknownApiKeyRolesError,
 )
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
@@ -20,7 +19,6 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidUserTokenError: (status.HTTP_401_UNAUTHORIZED, "invalid_user_token"),
     ApiKeyNotFoundError: (status.HTTP_404_NOT_FOUND, "api_key_not_found"),
     InvalidApiKeySettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_api_key_settings"),
-    UnknownApiKeyRolesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_roles"),
     ApiKeyLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "api_key_limit_reached"),
     IdentityModeMismatchError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "identity_mode_mismatch"),
     InvalidExternalUserIdError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_external_user_id"),

@@ -27,7 +27,6 @@ def managed(engine: Engine) -> dict:
     """The Setup Agent's rows, read around every admin API."""
     with engine.connect() as connection:
         app = connection.execute(text("SELECT id, managed_version FROM apps WHERE managed = 'setup_agent'")).one()
-        role = connection.execute(text("SELECT id FROM app_roles WHERE app_id = :a"), {"a": app.id}).scalar_one()
         guide = connection.execute(text("SELECT id FROM knowledge_bases WHERE managed IS NOT NULL")).scalar_one()
         deployment = connection.execute(
             text("SELECT id, enabled FROM deployments WHERE app_id = :a AND kind = 'console'"), {"a": app.id}
@@ -36,7 +35,6 @@ def managed(engine: Engine) -> dict:
     return {
         "app": str(app.id),
         "version": app.managed_version,
-        "role": str(role),
         "guide": str(guide),
         "deployment": str(deployment.id),
         "enabled": deployment.enabled,
@@ -45,7 +43,7 @@ def managed(engine: Engine) -> dict:
 
 
 def test_setup_installs_the_agent_as_the_admin_ui_assistant(client: TestClient, migrated_engine: Engine) -> None:
-    """Items 3 and 8: a new workspace gets it, on, with its role, tools, and guide."""
+    """Items 3 and 8: a new workspace gets it, on, with its tools and guide."""
     ready_app(client)
     csrf = sign_in(client)
 
@@ -53,13 +51,13 @@ def test_setup_installs_the_agent_as_the_admin_ui_assistant(client: TestClient, 
 
     assert agent["enabled"] is True
     assert {"create_app", "save_provider_key", "search_knowledge", "ask_user"} <= set(agent["tools"])
-    assert len(agent["tools"]) == 16
+    assert len(agent["tools"]) == 14
     active = client.get("/console/api/deployments/console/active").json()["deployment"]
-    assert (active["app_id"], active["role"]) == (agent["app"], "admin")
+    assert active["app_id"] == agent["app"]
     shown = client.get(f"/widget/api/apps/{active['code']}").json()["appearance"]
     assert (shown["title"], shown["launcher_label"]) == ("Setup Agent", "Setup Agent")
     session = client.post("/console/api/deployments/console/session", headers=csrf)
-    assert session.json()["caller"]["roles"] == ["admin"]
+    assert session.json()["caller"]["app_id"] == agent["app"]
 
 
 def test_nothing_in_the_admin_api_reaches_it(client: TestClient, migrated_engine: Engine) -> None:
@@ -70,13 +68,11 @@ def test_nothing_in_the_admin_api_reaches_it(client: TestClient, migrated_engine
 
     assert "Setup Agent (built-in)" not in [a["name"] for a in client.get("/console/api/apps").json()]
     assert [kb for kb in client.get("/console/api/knowledge-bases").json() if kb["id"] == agent["guide"]] == []
-    options = client.get("/console/api/knowledge-bases/role-options").json()
-    assert agent["role"] not in [o["id"] for o in options]
     for path, code in (
         (f"/console/api/apps/{agent['app']}", "app_not_found"),
         (f"/console/api/apps/{agent['app']}/deployments", "app_not_found"),
         (f"/console/api/apps/{agent['app']}/tools", "app_not_found"),
-        (f"/console/api/apps/roles/{agent['role']}/prompt", "role_not_found"),
+        (f"/console/api/apps/{agent['app']}/prompt", "app_not_found"),
         (f"/console/api/knowledge-bases/{agent['guide']}", "knowledge_base_not_found"),
         (f"/console/api/knowledge-bases/{agent['guide']}/documents", "knowledge_base_not_found"),
     ):
@@ -84,7 +80,7 @@ def test_nothing_in_the_admin_api_reaches_it(client: TestClient, migrated_engine
         assert (response.status_code, response.json()["code"]) == (404, code), path
     changed = client.patch(f"/console/api/deployments/{agent['deployment']}", json={"enabled": False}, headers=csrf)
     assert (changed.status_code, changed.json()["code"]) == (404, "deployment_not_found")
-    played = client.post(f"/console/api/apps/roles/{agent['role']}/playground/session", headers=csrf)
+    played = client.post(f"/console/api/apps/{agent['app']}/playground/session", headers=csrf)
     assert played.status_code == 404
 
 
@@ -161,8 +157,8 @@ def test_a_release_overwrites_the_agent_but_keeps_the_admins_choices(
     assert first["02-apps.md"] != second["02-apps.md"]
     with migrated_engine.connect() as connection:
         prompts = connection.execute(
-            text("SELECT content FROM prompt_versions WHERE role_id = :r ORDER BY version"),
-            {"r": managed(migrated_engine)["role"]},
+            text("SELECT content FROM prompt_versions WHERE app_id = :a ORDER BY version"),
+            {"a": managed(migrated_engine)["app"]},
         ).scalars()
         assert list(prompts)[-2:] == ["Version one.", "Version two."]
     assert client.get("/console/api/setup-agent").json()["enabled"] is False

@@ -34,14 +34,6 @@ def signed_in(client: TestClient) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies["csrf_token"]}
 
 
-def role_ids(client: TestClient, csrf: dict[str, str], *names: str) -> list[str]:
-    app = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf).json()
-    for name in names:
-        client.post(f"/console/api/apps/{app['id']}/roles", json={"name": name}, headers=csrf)
-    options = client.get("/console/api/knowledge-bases/role-options").json()
-    return [next(o["id"] for o in options if o["name"] == name) for name in names]
-
-
 def create_kb(client: TestClient, csrf: dict[str, str], name: str = "HR") -> dict:
     response = client.post("/console/api/knowledge-bases", json={"name": name}, headers=csrf)
     assert response.status_code == 201, response.text
@@ -58,7 +50,7 @@ def test_create_update_and_list(client: TestClient) -> None:
 
     assert kb["chunking"] == {"mode": "general", "max_chars": 500, "overlap_chars": 50}
     assert kb["retrieval"]["top_k"] == 4
-    assert (kb["role_ids"], kb["document_count"]) == ([], 0)
+    assert kb["document_count"] == 0
 
     body = {**kb, "name": "HR policies", "chunking": {"mode": "general", "max_chars": 800, "overlap_chars": 80}}
     updated = client.put(f"/console/api/knowledge-bases/{kb['id']}", json=body, headers=csrf).json()
@@ -80,7 +72,7 @@ def test_upload_list_disable_and_delete_documents(client: TestClient, files_root
     response = upload(client, csrf, kb["id"], "C:\\Users\\me\\Báo cáo.pdf")
     assert response.status_code == 201, response.text
     doc = response.json()
-    assert (doc["name"], doc["extension"], doc["status"], doc["role_ids"]) == ("Báo cáo.pdf", "pdf", "queued", [])
+    assert (doc["name"], doc["extension"], doc["status"]) == ("Báo cáo.pdf", "pdf", "queued")
     assert len(list(files_root.rglob("*.pdf"))) == 1
 
     base = f"/console/api/knowledge-bases/{kb['id']}/documents/{doc['id']}"
@@ -113,28 +105,6 @@ def test_uploads_are_checked(client: TestClient, files_root: Path) -> None:
     missing = upload(client, csrf, "00000000-0000-7000-8000-000000000000")
     assert missing.json()["code"] == "knowledge_base_not_found"
     assert stored(files_root) == before
-
-
-def test_read_access_by_role(client: TestClient) -> None:
-    csrf = signed_in(client)
-    staff, manager = role_ids(client, csrf, "staff", "manager")
-    kb = create_kb(client, csrf)
-    doc = upload(client, csrf, kb["id"], "salaries.pdf").json()
-    kb_roles = f"/console/api/knowledge-bases/{kb['id']}/roles"
-    doc_roles = f"/console/api/knowledge-bases/{kb['id']}/documents/{doc['id']}/roles"
-
-    outside = client.put(doc_roles, json={"role_ids": [manager]}, headers=csrf)
-    assert (outside.status_code, outside.json()["code"]) == (422, "roles_outside_knowledge_base")
-
-    assert client.put(kb_roles, json={"role_ids": [staff, manager]}, headers=csrf).status_code == 200
-    assert client.put(doc_roles, json={"role_ids": [manager]}, headers=csrf).json()["role_ids"] == [manager]
-
-    narrowed = client.put(kb_roles, json={"role_ids": [staff]}, headers=csrf)
-    assert (narrowed.status_code, narrowed.json()["code"]) == (409, "knowledge_base_roles_in_use")
-    assert "salaries.pdf" in narrowed.json()["message"]
-
-    unknown = client.put(kb_roles, json={"role_ids": ["00000000-0000-7000-8000-000000000000"]}, headers=csrf)
-    assert (unknown.status_code, unknown.json()["code"]) == (422, "unknown_roles")
 
 
 def test_workspace_upload_limits(client: TestClient) -> None:
@@ -175,21 +145,18 @@ def test_search_mode_and_reindex(client: TestClient) -> None:
     assert (reindexed.status_code, reindexed.json()["status"]) == (200, "queued")
 
 
-def test_retrieval_test_searches_as_the_given_roles(client: TestClient) -> None:
+def test_retrieval_test_checks_its_question(client: TestClient) -> None:
     csrf = signed_in(client)
     kb = create_kb(client, csrf)
-    staff, outsider = role_ids(client, csrf, "staff", "outsider")
-    client.put(f"/console/api/knowledge-bases/{kb['id']}/roles", json={"role_ids": [staff]}, headers=csrf)
     url = f"/console/api/knowledge-bases/{kb['id']}/retrieval-test"
 
-    found = client.post(url, json={"query": "nghỉ phép", "role_ids": [outsider]}, headers=csrf)
+    found = client.post(url, json={"query": "nghỉ phép"}, headers=csrf)
     assert found.status_code == 200
     assert found.json() == {"method": "full_text", "warnings": [], "chunks": []}
 
-    assert client.post(url, json={"query": "", "role_ids": [staff]}, headers=csrf).status_code == 422
-    assert client.post(url, json={"query": "x", "role_ids": []}, headers=csrf).status_code == 422
+    assert client.post(url, json={"query": ""}, headers=csrf).status_code == 422
     missing = f"/console/api/knowledge-bases/{uuid4()}/retrieval-test"
-    assert client.post(missing, json={"query": "x", "role_ids": [staff]}, headers=csrf).status_code == 404
+    assert client.post(missing, json={"query": "x"}, headers=csrf).status_code == 404
 
 
 WIZARD_TEXT = "\n\n".join(f"Đoạn {i}. Nhân viên được nghỉ phép theo quy định số {i}." for i in range(30))

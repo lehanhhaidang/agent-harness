@@ -1,4 +1,4 @@
-"""Apps, their end-user roles, and each role's versioned prompt."""
+"""Apps and their versioned prompt."""
 
 from datetime import date, datetime
 from typing import Annotated
@@ -15,8 +15,6 @@ from services.apps.contracts import (
     ModelChoice,
     PromptState,
     PromptVersionRecord,
-    RoleId,
-    RoleRecord,
 )
 from services.apps.service import AppSettingsInput
 from services.chat.usage import DailyUsage
@@ -34,11 +32,9 @@ class AppSettingsBody(BaseModel):
     allowed_origins: list[str] = Field(default_factory=list, max_length=50)
     model: ModelChoiceBody = Field(default_factory=ModelChoiceBody)
     anonymous_enabled: bool = False
-    anonymous_role: str | None = None
     jwt_issuer: str | None = Field(default=None, max_length=2048)
     jwt_audience: str | None = Field(default=None, max_length=2048)
     jwks_url: str | None = Field(default=None, max_length=2048)
-    roles_claim: str = Field(default="roles", max_length=255)
     history_enabled: bool = True
     show_tool_activity: bool = Field(default=True, description="Show end users which tools an answer used.")
 
@@ -47,8 +43,7 @@ class CreateAppBody(AppSettingsBody):
     starter_prompt: str | None = Field(
         default=None,
         description=(
-            "Non-blank: the app starts with the role `default` and this prompt published. "
-            "The Admin UI sends one in the admin's language."
+            "Non-blank: the app starts with this prompt published. The Admin UI sends one in the admin's language."
         ),
     )
 
@@ -61,27 +56,12 @@ class AppResponse(BaseModel):
     allowed_origins: list[str]
     model: ModelChoiceBody
     anonymous_enabled: bool
-    anonymous_role: str | None
     jwt_issuer: str | None
     jwt_audience: str | None
     jwks_url: str | None
-    roles_claim: str
     history_enabled: bool
     show_tool_activity: bool
     created_at: datetime
-
-
-class NewRoleBody(BaseModel):
-    name: str = Field(min_length=1, max_length=64)
-    model: ModelChoiceBody = Field(default_factory=ModelChoiceBody)
-
-
-class RoleResponse(BaseModel):
-    id: UUID
-    app_id: UUID
-    name: str
-    model: ModelChoiceBody
-    published_version: int | None
 
 
 class DraftBody(BaseModel):
@@ -100,7 +80,7 @@ class PromptVersionResponse(BaseModel):
 
 
 class PromptStateResponse(BaseModel):
-    role: RoleResponse
+    app_id: UUID
     draft: str
     published_version: int | None
     history: list[PromptVersionResponse]
@@ -120,11 +100,9 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         allowed_origins=body.allowed_origins,
         model=_choice(body.model),
         anonymous_enabled=body.anonymous_enabled,
-        anonymous_role=body.anonymous_role,
         jwt_issuer=body.jwt_issuer,
         jwt_audience=body.jwt_audience,
         jwks_url=body.jwks_url,
-        roles_claim=body.roles_claim,
         history_enabled=body.history_enabled,
         show_tool_activity=body.show_tool_activity,
     )
@@ -140,24 +118,12 @@ def _app(record: AppRecord) -> AppResponse:
         allowed_origins=list(settings.allowed_origins),
         model=_choice_body(settings.model),
         anonymous_enabled=settings.anonymous_enabled,
-        anonymous_role=settings.anonymous_role,
         jwt_issuer=settings.jwt_issuer,
         jwt_audience=settings.jwt_audience,
         jwks_url=settings.jwks_url,
-        roles_claim=settings.roles_claim,
         history_enabled=settings.history_enabled,
         show_tool_activity=settings.show_tool_activity,
         created_at=record.created_at,
-    )
-
-
-def _role(record: RoleRecord) -> RoleResponse:
-    return RoleResponse(
-        id=record.id,
-        app_id=record.app_id,
-        name=record.name,
-        model=_choice_body(record.model),
-        published_version=record.published_version,
     )
 
 
@@ -172,9 +138,9 @@ def _version(record: PromptVersionRecord) -> PromptVersionResponse:
 
 def _prompt(state: PromptState) -> PromptStateResponse:
     return PromptStateResponse(
-        role=_role(state.role),
+        app_id=state.app_id,
         draft=state.draft,
-        published_version=state.role.published_version,
+        published_version=state.published_version,
         history=[_version(v) for v in state.history],
     )
 
@@ -205,45 +171,25 @@ def rotate_site_key(app_id: UUID, caller: AdminDep, services: ServicesDep) -> Ap
     return _app(services.apps.rotate_site_key(caller, AppId(app_id)))
 
 
-@router.get("/{app_id}/roles", response_model=list[RoleResponse])
-def list_roles(app_id: UUID, caller: AdminDep, services: ServicesDep) -> list[RoleResponse]:
-    return [_role(role) for role in services.apps.list_roles(caller, AppId(app_id))]
+@router.get("/{app_id}/prompt", response_model=PromptStateResponse)
+def get_prompt(app_id: UUID, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
+    return _prompt(services.prompts.state(caller, AppId(app_id)))
 
 
-@router.post("/{app_id}/roles", response_model=RoleResponse, status_code=status.HTTP_201_CREATED)
-def add_role(app_id: UUID, body: NewRoleBody, caller: AdminDep, services: ServicesDep) -> RoleResponse:
-    return _role(services.apps.add_role(caller, AppId(app_id), body.name, _choice(body.model)))
+@router.put("/{app_id}/prompt/draft", response_model=PromptStateResponse)
+def save_prompt_draft(app_id: UUID, body: DraftBody, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
+    return _prompt(services.prompts.save_draft(caller, AppId(app_id), body.content))
 
 
-@router.put("/roles/{role_id}/model", response_model=RoleResponse)
-def set_role_model(role_id: UUID, body: ModelChoiceBody, caller: AdminDep, services: ServicesDep) -> RoleResponse:
-    return _role(services.apps.set_role_model(caller, RoleId(role_id), _choice(body)))
+@router.post("/{app_id}/prompt/publish", response_model=PromptStateResponse)
+def publish_prompt(app_id: UUID, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
+    return _prompt(services.prompts.publish(caller, AppId(app_id)))
 
 
-@router.delete("/roles/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_role(role_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
-    services.apps.delete_role(caller, RoleId(role_id))
-
-
-@router.get("/roles/{role_id}/prompt", response_model=PromptStateResponse)
-def get_prompt(role_id: UUID, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
-    return _prompt(services.prompts.state(caller, RoleId(role_id)))
-
-
-@router.put("/roles/{role_id}/prompt/draft", response_model=PromptStateResponse)
-def save_prompt_draft(role_id: UUID, body: DraftBody, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
-    return _prompt(services.prompts.save_draft(caller, RoleId(role_id), body.content))
-
-
-@router.post("/roles/{role_id}/prompt/publish", response_model=PromptStateResponse)
-def publish_prompt(role_id: UUID, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
-    return _prompt(services.prompts.publish(caller, RoleId(role_id)))
-
-
-@router.post("/roles/{role_id}/prompt/rollback", response_model=PromptStateResponse)
-def rollback_prompt(role_id: UUID, body: RollbackBody, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
+@router.post("/{app_id}/prompt/rollback", response_model=PromptStateResponse)
+def rollback_prompt(app_id: UUID, body: RollbackBody, caller: AdminDep, services: ServicesDep) -> PromptStateResponse:
     """Copy an old version into the draft. Nothing changes for end users until the draft is published."""
-    return _prompt(services.prompts.rollback(caller, RoleId(role_id), body.version))
+    return _prompt(services.prompts.rollback(caller, AppId(app_id), body.version))
 
 
 class DailyUsageResponse(BaseModel):

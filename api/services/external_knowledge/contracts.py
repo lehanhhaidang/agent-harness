@@ -10,14 +10,14 @@ token that the harness verified, so the external service may filter by it; it au
 harness itself through the bearer key.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import NewType, Protocol
 from uuid import UUID
 
 from enums.knowledge import IdentityMode
-from libs.caller import AccountId, RoleId, WorkspaceId
+from libs.caller import AccountId, WorkspaceId
 
 ExternalApiId = NewType("ExternalApiId", UUID)
 
@@ -35,7 +35,7 @@ class ExternalApiSettings:
     """Base URL; the harness appends `/retrieval`."""
     api_key: str
     """Plain text on the way in; a masked echo of the stored key keeps it."""
-    identity_mode: IdentityMode = IdentityMode.ID_AND_ROLES
+    identity_mode: IdentityMode = IdentityMode.ID
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
 
 
@@ -70,7 +70,6 @@ class Asker:
 
     subject: str | None = None
     """The host's user id; None for anonymous visitors and for admins testing retrieval."""
-    role_names: tuple[str, ...] = ()
     attributes: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -160,10 +159,6 @@ class ExternalApiStore(Protocol):
 
     def delete_api(self, workspace_id: WorkspaceId, api_id: ExternalApiId) -> None:
         """Raises `ExternalApiNotFoundError` or `ExternalApiInUseError`."""
-        ...
-
-    def role_names(self, workspace_id: WorkspaceId, role_ids: Sequence[RoleId]) -> tuple[str, ...]:
-        """Names of the roles that still exist, in the order given."""
         ...
 
 

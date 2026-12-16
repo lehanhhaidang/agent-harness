@@ -49,7 +49,7 @@ class ToolImport(IdMixin, TimestampMixin, TypeBase):
 class AppTool(IdMixin, TimestampMixin, TypeBase):
     """An app offered as a tool (spec P3-04, items 9-12).
 
-    Invariants: `name` is unique in the workspace; `run_as_role_id` is a role of `app_id`; the hidden
+    Invariants: `name` is unique in the workspace; the hidden
     `app_tool` deployment and its one technical end user belong to `app_id` and are deleted with this row.
     """
 
@@ -58,7 +58,6 @@ class AppTool(IdMixin, TimestampMixin, TypeBase):
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"), index=True)
-    run_as_role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="RESTRICT"))
     deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
     end_user_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("end_users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(TOOL_NAME_LENGTH))

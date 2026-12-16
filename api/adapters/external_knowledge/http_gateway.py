@@ -104,7 +104,7 @@ def identity(mode: IdentityMode, asker: Asker) -> dict[str, Any] | None:
     """The `user` field for the identity mode; None means the field is left out."""
     if mode is IdentityMode.NONE:
         return None
-    user: dict[str, Any] = {"id": asker.subject, "anonymous": asker.subject is None, "roles": list(asker.role_names)}
+    user: dict[str, Any] = {"id": asker.subject, "anonymous": asker.subject is None}
     if mode is IdentityMode.FULL:
         user["attributes"] = dict(asker.attributes)
     return user

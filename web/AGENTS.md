@@ -2,7 +2,7 @@
 
 `web/` holds two surfaces built with Next.js (App Router), React, and TypeScript:
 
-- **Admin UI**: runs as its own `web` container. Admins configure providers, prompts, knowledge bases, roles, tools, approvals, and evaluation here.
+- **Admin UI**: runs as its own `web` container. Admins configure providers, prompts, knowledge bases, tools, approvals, and evaluation here.
 - **Widget**: the chat UI loaded inside a cross-origin iframe by a small script loader on the host page.
 
 ## Data fetching

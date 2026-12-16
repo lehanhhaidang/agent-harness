@@ -1,21 +1,21 @@
-"""Attaching tools, role modes, and the toolset of a run (spec P3-06)."""
+"""Attaching tools, their policy, and the toolset of a run (spec P3-06)."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
 import pytest
 
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
-from domain.tools.policy import ApprovalCondition, ApprovalRule, RoleMode
+from domain.tools.policy import ApprovalCondition, ApprovalRule, CallPolicy
 from enums.accounts import WorkspaceRole
 from enums.chat import MessageStatus
 from enums.mcp import McpFailure
 from enums.providers import FieldType
 from enums.tool_policy import RuleMatch, RuleOperator, ToolApprover, ToolMode
-from enums.tools import ToolSource
-from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from enums.tools import AdminToolGroup, ToolSource
+from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.rate_limits import RateDecision, RateRule
 from providers.registry import ToolCatalog
 from services.chat.contracts import ConversationId, Owner, RunId, RunRecord, RunTool, ToolCall, ToolNotice, ToolOutcome
@@ -25,7 +25,6 @@ from services.providers.credentials import mask_secret
 from services.retrieval.contracts import Requester
 from services.tool_calls.ledger import ToolLedger
 from services.tool_policy.contracts import (
-    AppRoleInfo,
     AppToolLimitError,
     AttachedTool,
     AttachmentInput,
@@ -56,9 +55,7 @@ from tests.fakes.tools import KEYED, OPEN, VALID_KEY, RecordingToolPlugin
 from tests.unit.services.mcp.test_mcp_services import Harness as McpHarness
 
 APP, OTHER_APP = AppId(uuid4()), AppId(uuid4())
-STAFF, ADMIN, GUEST = RoleId(uuid4()), RoleId(uuid4()), RoleId(uuid4())
-ROLES = (AppRoleInfo(STAFF, "staff", False), AppRoleInfo(ADMIN, "admin", False), AppRoleInfo(GUEST, "guest", True))
-ALLOW, APPROVAL, BLOCKED = (RoleMode(m) for m in (ToolMode.ALLOW, ToolMode.APPROVAL, ToolMode.BLOCKED))
+ALLOW, APPROVAL, BLOCKED = (CallPolicy(m) for m in (ToolMode.ALLOW, ToolMode.APPROVAL, ToolMode.BLOCKED))
 HTTP = ToolPluginManifest(
     name="http",
     label="HTTP",
@@ -79,15 +76,32 @@ HTTP = ToolPluginManifest(
         ),
     ),
 )
+ADMIN_TOOLS = ToolPluginManifest(
+    name="admin",
+    label="Admin",
+    description="Configure the workspace.",
+    credential_schema=(),
+    tools=(
+        ToolSpec(
+            name="workspace_overview",
+            label="Overview",
+            description="Overview.",
+            model_description="See the workspace.",
+            parameters={"type": "object"},
+            admin=AdminToolGroup.READ,
+        ),
+    ),
+)
 
 
 class MemoryPolicyStore:
     def __init__(self) -> None:
         self.rows: dict[tuple[AppId, str], AttachedTool] = {}
         self.calls: dict[AppId, int | None] = {}
+        self.visitors = False
 
-    def roles(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AppRoleInfo, ...]:
-        return ROLES
+    def visitors_allowed(self, workspace_id: WorkspaceId, app_id: AppId) -> bool:
+        return self.visitors
 
     def list(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AttachedTool, ...]:
         return tuple(a for (app, _), a in self.rows.items() if app == app_id and a.workspace_id == workspace_id)
@@ -169,14 +183,16 @@ class Harness:
     def __init__(self, limits: PolicyLimits | None = None) -> None:
         self.mcp = McpHarness()
         self.admin: AdminCaller = self.mcp.admin
-        self.keyed, self.open, self.http = (RecordingToolPlugin(m) for m in (KEYED, OPEN, HTTP))
+        self.keyed, self.open, self.http, self.admin_tools = (
+            RecordingToolPlugin(m) for m in (KEYED, OPEN, HTTP, ADMIN_TOOLS)
+        )
         self.custom = WorkspaceTools()
         self.store = MemoryPolicyStore()
         self.app_tools = AppTools()
         self.limiter = CountingLimiter()
         self.executions = MemoryExecutions()
         self.tools = ToolService(
-            catalog=ToolCatalog([self.keyed, self.open, self.http]),
+            catalog=ToolCatalog([self.keyed, self.open, self.http, self.admin_tools]),
             store=InMemoryCredentialStore(),
             cipher=AesGcmCredentialCipher(b"t" * 32),
             custom=(self.custom, self.mcp.tools),
@@ -198,14 +214,12 @@ class Harness:
     def edit(self, tool: str, **data: Any):
         return self.service.edit(self.admin, APP, tool, AttachmentInput(**data))
 
-    def run(self, *roles: RoleId, end_user: EndUserId | None = None) -> RunRecord:
+    def run(self, end_user: EndUserId | None = None) -> RunRecord:
         owner = Owner(self.admin.workspace_id, APP, DeploymentId(uuid4()), end_user or EndUserId(uuid4()))
-        return RunRecord(
-            RunId(uuid4()), ConversationId(uuid4()), owner, "staff", roles, "Q", {}, MessageStatus.RUNNING, "", None
-        )
+        return RunRecord(RunId(uuid4()), ConversationId(uuid4()), owner, "Q", {}, MessageStatus.RUNNING, "", None)
 
-    def offered(self, *roles: RoleId) -> tuple[list[str], list[ToolNotice]]:
-        with self.toolsets.open(self.run(*roles), Requester(role_ids=roles)) as toolset:
+    def offered(self) -> tuple[list[str], list[ToolNotice]]:
+        with self.toolsets.open(self.run(), Requester()) as toolset:
             return sorted(t.name for t in toolset.tools), list(toolset.notices)
 
 
@@ -214,31 +228,33 @@ def app() -> Harness:
     return Harness()
 
 
-def amount_over(limit: float) -> RoleMode:
+def amount_over(limit: float) -> CallPolicy:
     rule = ApprovalRule("amount", RuleOperator.GREATER, limit)
-    return RoleMode(ToolMode.APPROVAL, ApprovalCondition(RuleMatch.ANY, (rule,)))
+    return CallPolicy(ToolMode.APPROVAL, ApprovalCondition(RuleMatch.ANY, (rule,)))
 
 
 # ---------- attaching ----------
 
 
-def test_attaching_suggests_modes_from_the_hints(app) -> None:
-    app.custom.offered = [imported(), replace(imported(read_only=True), name="shop__list")]
+def test_attaching_suggests_approval_for_every_tool(app) -> None:
+    app.custom.offered = [imported(read_only=True)]
 
-    read_only = app.attach("call_host", settings={"allowed_hosts": "a.example"})
-    destructive, unknown, listed = (app.attach(t) for t in ("open_echo", "shop__get", "shop__list"))
+    views = [app.attach("call_host", settings={"allowed_hosts": "a.example"}), app.attach("shop__get")]
 
-    assert read_only.attached.modes == {STAFF: ALLOW, ADMIN: ALLOW, GUEST: BLOCKED}
-    for view in (destructive, unknown):
-        assert view.attached.modes == {STAFF: APPROVAL, ADMIN: APPROVAL, GUEST: BLOCKED}
-    assert listed.attached.modes[STAFF] == ALLOW
-    assert destructive.attached.approver is ToolApprover.ADMIN
+    assert [v.attached.policy for v in views] == [APPROVAL, APPROVAL]
+    assert views[0].attached.approver is ToolApprover.ADMIN
 
 
-def test_modes_sent_with_the_attachment_win_over_the_suggestion(app) -> None:
-    view = app.attach("open_echo", modes={STAFF: ALLOW})
+def test_the_policy_sent_with_the_attachment_wins_over_the_suggestion(app) -> None:
+    assert app.attach("open_echo", policy=ALLOW).attached.policy == ALLOW
 
-    assert view.attached.modes == {STAFF: ALLOW, ADMIN: APPROVAL, GUEST: BLOCKED}
+
+def test_admin_tools_are_neither_listed_nor_attachable(app) -> None:
+    listed = {t.definition.name for t in app.service.available(app.admin, APP)}
+
+    assert "workspace_overview" not in listed
+    with pytest.raises(ToolNotAvailableError):
+        app.attach("workspace_overview")
 
 
 def test_only_available_tools_can_be_attached_and_only_once(app) -> None:
@@ -271,7 +287,7 @@ def test_settings_are_validated_encrypted_and_masked(app) -> None:
     assert view.settings == {"allowed_hosts": "a.example", "headers": masked}
     assert "1234567890" not in (view.attached.encrypted_settings or "")
     app.edit("call_host", settings={"allowed_hosts": "b.example", "headers": masked})
-    with app.toolsets.open(app.run(STAFF), Requester(role_ids=(STAFF,))) as toolset:
+    with app.toolsets.open(app.run(), Requester()) as toolset:
         toolset.tools[0].invoke(ToolCall("c1", {}))
     assert dict(app.http.invocations[0].settings) == {"allowed_hosts": "b.example", "headers": "X-Key: 1234567890"}
 
@@ -279,21 +295,19 @@ def test_settings_are_validated_encrypted_and_masked(app) -> None:
 def test_editing_changes_only_the_sent_fields(app) -> None:
     app.attach("open_echo", display_label="Echo", timeout_seconds=10, calls_per_minute=5)
 
-    view = app.edit("open_echo", modes={ADMIN: ALLOW}, timeout_seconds=None)
+    view = app.edit("open_echo", policy=ALLOW, timeout_seconds=None)
 
     attached = view.attached
     assert (attached.display_label, attached.timeout_seconds, attached.calls_per_minute) == ("Echo", None, 5)
-    assert attached.modes == {STAFF: APPROVAL, ADMIN: ALLOW, GUEST: BLOCKED}
+    assert attached.policy == ALLOW
 
 
 @pytest.mark.parametrize(
     ("data", "error"),
     [
-        ({"modes": {RoleId(uuid4()): ALLOW}}, InvalidToolPolicyError),
-        ({"modes": {STAFF: RoleMode(ToolMode.ALLOW, amount_over(1).condition)}}, InvalidConditionError),
-        ({"modes": {STAFF: amount_over(1)}}, InvalidConditionError),
+        ({"policy": CallPolicy(ToolMode.ALLOW, amount_over(1).condition)}, InvalidConditionError),
+        ({"policy": amount_over(1)}, InvalidConditionError),
         ({"timeout_seconds": 31}, InvalidToolPolicyError),
-        ({"approver": ToolApprover.END_USER, "modes": {GUEST: APPROVAL}}, EndUserApprovalNeedsIdentityError),
     ],
 )
 def test_invalid_policies_are_refused(app, data, error) -> None:
@@ -301,6 +315,14 @@ def test_invalid_policies_are_refused(app, data, error) -> None:
 
     with pytest.raises(error):
         app.attach("shop__get", **data)
+
+
+def test_visitors_without_sign_in_cannot_confirm_calls_themselves(app) -> None:
+    app.store.visitors = True
+
+    with pytest.raises(EndUserApprovalNeedsIdentityError):
+        app.attach("open_echo", approver=ToolApprover.END_USER)
+    assert app.attach("open_echo", approver=ToolApprover.END_USER, policy=ALLOW).attached.policy == ALLOW
 
 
 def test_calls_per_minute_stay_under_the_operators_ceiling() -> None:
@@ -317,8 +339,6 @@ def hr_tool(app: Harness) -> AppToolRecord:
         workspace_id=app.admin.workspace_id,
         app_id=OTHER_APP,
         app_name="HR",
-        run_as_role_id=STAFF,
-        role_name="staff",
         deployment_id=DeploymentId(uuid4()),
         end_user_id=EndUserId(uuid4()),
         name="app__hr",
@@ -331,12 +351,12 @@ def hr_tool(app: Harness) -> AppToolRecord:
     return record
 
 
-def test_an_app_as_a_tool_may_take_as_long_as_a_run_and_is_suggested_as_harmless(app) -> None:
+def test_an_app_as_a_tool_may_take_as_long_as_a_run(app) -> None:
     hr_tool(app)
 
     view = app.attach("app__hr", timeout_seconds=300)
 
-    assert view.attached.modes[STAFF] == ALLOW
+    assert view.attached.policy == APPROVAL
     assert view.warnings == ()
     with pytest.raises(InvalidToolPolicyError):
         app.edit("app__hr", timeout_seconds=301)
@@ -356,32 +376,29 @@ def test_available_tools_come_with_suggestions_and_what_they_lack(app) -> None:
 
     assert found["open_echo"].attached
     assert (found["keyed_lookup"].attached, found["keyed_lookup"].unavailable) == (False, "missing_credentials")
-    assert found["call_host"].suggested_modes[GUEST] == BLOCKED
+    assert found["call_host"].suggested_policy == APPROVAL
 
 
 # ---------- the toolset of a run ----------
 
 
-def test_the_model_only_gets_tools_the_callers_roles_may_use(app) -> None:
-    app.attach("open_echo", modes={STAFF: ALLOW, ADMIN: BLOCKED})
-    app.attach("call_host", settings={"allowed_hosts": "a"}, modes={STAFF: BLOCKED, ADMIN: ALLOW}, enabled=False)
-    app.attach("keyed_lookup", settings={"mode": "a"}, modes={STAFF: BLOCKED})
+def test_the_model_only_gets_enabled_tools_that_are_not_blocked(app) -> None:
+    app.attach("open_echo", policy=ALLOW)
+    app.attach("call_host", settings={"allowed_hosts": "a"}, policy=ALLOW, enabled=False)
+    app.attach("keyed_lookup", settings={"mode": "a"}, policy=BLOCKED)
 
-    assert app.offered(STAFF) == (["open_echo"], [])
-    assert app.offered(ADMIN, STAFF)[0] == ["open_echo"]
-    assert app.offered(GUEST) == ([], [])
-    assert app.offered() == ([], [])
-    assert app.offered(RoleId(uuid4())) == ([], [])
+    assert app.offered() == (["open_echo"], [])
 
 
-def test_approval_rules_of_every_role_are_combined(app) -> None:
-    app.attach("call_host", settings={"allowed_hosts": "a"}, modes={STAFF: amount_over(100), ADMIN: ALLOW})
+def test_an_approval_condition_decides_which_calls_wait(app) -> None:
+    app.attach("call_host", settings={"allowed_hosts": "a"}, policy=amount_over(100))
 
-    with app.toolsets.open(app.run(STAFF), Requester(role_ids=(STAFF,))) as toolset:
+    with app.toolsets.open(app.run(), Requester()) as toolset:
         needs_approval = toolset.tools[0].needs_approval
         assert needs_approval is not None
         assert [needs_approval(a) for a in ({"amount": 5}, {"amount": 500}, {})] == [False, True, True]
-    with app.toolsets.open(app.run(STAFF, ADMIN), Requester(role_ids=(STAFF, ADMIN))) as toolset:
+    app.edit("call_host", policy=ALLOW)
+    with app.toolsets.open(app.run(), Requester()) as toolset:
         assert toolset.tools[0].needs_approval is None
 
 
@@ -390,12 +407,12 @@ def test_tools_that_cannot_run_are_left_out_and_noted(app) -> None:
     app.tools.save_credentials(app.admin, "keyed", {"api_key": VALID_KEY})
     app.attach("keyed_lookup", settings={"mode": "a"})
     app.attach("shop__get")
-    assert app.offered(STAFF) == (["keyed_lookup", "shop__get"], [])
+    assert app.offered() == (["keyed_lookup", "shop__get"], [])
 
     app.tools.delete_credentials(app.admin, "keyed")
     app.custom.offered = []
 
-    assert app.offered(STAFF) == (
+    assert app.offered() == (
         [],
         [ToolNotice("missing_credentials", "keyed_lookup"), ToolNotice("removed", "shop__get")],
     )
@@ -407,33 +424,33 @@ def test_another_tool_that_takes_over_the_name_is_not_used(app) -> None:
 
     app.custom.offered = [imported(read_only=True, plugin="import-2")]
 
-    assert app.offered(STAFF) == ([], [ToolNotice("removed", "shop__get")])
+    assert app.offered() == ([], [ToolNotice("removed", "shop__get")])
 
 
 def test_mcp_tools_share_the_runs_session_and_drop_out_when_changed_or_unreachable(app) -> None:
     app.mcp.approved("create_ticket", "search")
-    app.attach("crm__create_ticket", modes={STAFF: ALLOW})
+    app.attach("crm__create_ticket", policy=ALLOW)
     app.attach("crm__search")
 
-    with app.toolsets.open(app.run(STAFF), Requester(role_ids=(STAFF,))) as toolset:
+    with app.toolsets.open(app.run(), Requester()) as toolset:
         assert sorted(t.name for t in toolset.tools) == ["crm__create_ticket", "crm__search"]
         assert app.mcp.connector.open_now == 1
     assert app.mcp.connector.open_now == 0
 
     app.mcp.connector.session.definitions[0]["description"] = "changed"
-    assert app.offered(STAFF) == (["crm__search"], [])
-    assert app.offered(STAFF) == (["crm__search"], [ToolNotice("not_approved", "crm__create_ticket")])
+    assert app.offered() == (["crm__search"], [])
+    assert app.offered() == (["crm__search"], [ToolNotice("not_approved", "crm__create_ticket")])
 
     app.mcp.connector.failures = [McpConnectionError(McpFailure.HANDSHAKE, "down")]
-    assert ToolNotice("mcp_unavailable", "crm") in app.offered(STAFF)[1]
+    assert ToolNotice("mcp_unavailable", "crm") in app.offered()[1]
 
 
 def test_calls_are_limited_per_end_user(app) -> None:
-    app.attach("open_echo", modes={STAFF: ALLOW}, calls_per_minute=2)
+    app.attach("open_echo", policy=ALLOW, calls_per_minute=2)
     an, binh = EndUserId(uuid4()), EndUserId(uuid4())
 
     def call(end_user: EndUserId) -> ToolOutcome:
-        with app.toolsets.open(app.run(STAFF, end_user=end_user), Requester(role_ids=(STAFF,))) as toolset:
+        with app.toolsets.open(app.run(end_user=end_user), Requester()) as toolset:
             return toolset.tools[0].invoke(ToolCall("c", {}))
 
     assert [call(an).error_code for _ in range(3)] == [None, None, "tool_rate_limited"]
@@ -445,20 +462,20 @@ def test_calls_are_limited_per_end_user(app) -> None:
 def test_the_attachments_timeout_replaces_the_tools_own(app) -> None:
     app.mcp.approved("search")
     app.attach("crm__search")
-    app.attach("open_echo", modes={STAFF: ALLOW}, timeout_seconds=7)
+    app.attach("open_echo", policy=ALLOW, timeout_seconds=7)
 
-    with app.toolsets.open(app.run(STAFF), Requester(role_ids=(STAFF,))) as toolset:
+    with app.toolsets.open(app.run(), Requester()) as toolset:
         assert {t.name: t.timeout_seconds for t in toolset.tools} == {"open_echo": 7, "crm__search": 30}
 
 
 def test_tool_calls_per_run_are_set_per_app_under_the_ceiling(app) -> None:
-    app.attach("open_echo", modes={STAFF: ALLOW})
+    app.attach("open_echo", policy=ALLOW)
 
     assert app.service.overview(app.admin, APP).max_tool_calls == 10
     assert app.service.set_max_tool_calls(app.admin, APP, 3).max_tool_calls == 3
     with pytest.raises(InvalidToolPolicyError):
         app.service.set_max_tool_calls(app.admin, APP, 11)
-    with app.toolsets.open(app.run(STAFF), Requester(role_ids=(STAFF,))) as toolset:
+    with app.toolsets.open(app.run(), Requester()) as toolset:
         assert toolset.max_tool_calls == 3
 
 
@@ -472,12 +489,12 @@ def test_a_changed_import_is_flagged_until_the_attachment_is_saved_again(app) ->
 
     [view] = app.service.overview(app.admin, APP).tools
     assert (view.changed, view.unavailable) == (True, None)
-    assert app.offered(STAFF)[0] == ["shop__get"]
+    assert app.offered()[0] == ["shop__get"]
     assert not app.edit("shop__get", enabled=True).changed
 
 
 def test_readiness_sees_only_enabled_tools(app) -> None:
-    app.attach("keyed_lookup", settings={"mode": "a"}, modes={STAFF: BLOCKED, ADMIN: BLOCKED})
+    app.attach("keyed_lookup", settings={"mode": "a"}, policy=BLOCKED)
     app.attach("open_echo", enabled=False)
 
     [state] = AppToolStates(app.service).of_app(app.admin.workspace_id, APP)

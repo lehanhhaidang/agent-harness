@@ -145,13 +145,12 @@ def test_a_request_nobody_answers_in_time_follows_rejected(client: TestClient) -
 def test_an_agent_node_runs_an_existing_agent_and_waits_for_its_answer(client: TestClient) -> None:
     csrf = setup(client, "Agent says hi")
     agent = client.post("/console/api/apps", json={"name": "Editor", "model": MODEL}, headers=csrf).json()
-    role = client.post(f"/console/api/apps/{agent['id']}/roles", json={"name": "staff"}, headers=csrf).json()
-    prompt = f"/console/api/apps/roles/{role['id']}/prompt"
+    prompt = f"/console/api/apps/{agent['id']}/prompt"
     client.put(f"{prompt}/draft", json={"content": "You edit news."}, headers=csrf)
     client.post(f"{prompt}/publish", headers=csrf)
     nodes = [
         node("start", "start"),
-        node("edit", "agent", mode="use", agent_id=agent["id"], role_id=role["id"], message="Edit this"),
+        node("edit", "agent", mode="use", agent_id=agent["id"], message="Edit this"),
         node("end", "end", outputs=[{"name": "answer", "value": "{{edit.answer}}"}]),
     ]
     run_id = run_of(client, csrf, nodes, [edge("start", "edit"), edge("edit", "end")])

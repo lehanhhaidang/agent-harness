@@ -25,11 +25,6 @@ def sign_in(client: TestClient) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies["csrf_token"]}
 
 
-def guest_role_id(client: TestClient, app: dict) -> str:
-    roles = client.get(f"/console/api/apps/{app['id']}/roles").json()
-    return next(role["id"] for role in roles if role["name"] == "guest")
-
-
 def api_deployment(client: TestClient, app: dict, csrf: dict[str, str]) -> dict:
     response = client.put(f"/console/api/apps/{app['id']}/deployments/api", json={"enabled": True}, headers=csrf)
     assert response.status_code == 200, response.text
@@ -48,8 +43,8 @@ def bearer(key: dict) -> dict[str, str]:
 
 
 @pytest.fixture
-def fixed_key(client: TestClient) -> tuple[dict, dict, dict]:
-    """(app, api deployment, fixed-roles key with the `guest` role)."""
+def server_key(client: TestClient) -> tuple[dict, dict, dict]:
+    """(app, api deployment, server key)."""
     app = ready_app(client)
     csrf = sign_in(client)
     deployment = api_deployment(client, app, csrf)
@@ -58,15 +53,14 @@ def fixed_key(client: TestClient) -> tuple[dict, dict, dict]:
         deployment,
         csrf,
         name="Telegram bot",
-        identity_mode="fixed_roles",
-        role_ids=[guest_role_id(client, app)],
+        identity_mode="server_key",
     )
     client.cookies.clear()
     return app, deployment, key
 
 
-def test_key_is_shown_once_and_stored_as_a_hash(client: TestClient, fixed_key: tuple[dict, dict, dict]) -> None:
-    _, deployment, key = fixed_key
+def test_key_is_shown_once_and_stored_as_a_hash(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    _, deployment, key = server_key
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
 
     assert key["secret"].startswith("harness_sk_")
@@ -82,9 +76,9 @@ def test_key_is_shown_once_and_stored_as_a_hash(client: TestClient, fixed_key: t
 
 
 def test_blocking_chat_answers_and_latest_continues_the_conversation(
-    client: TestClient, fixed_key: tuple[dict, dict, dict]
+    client: TestClient, server_key: tuple[dict, dict, dict]
 ) -> None:
-    _, _, key = fixed_key
+    _, _, key = server_key
     use_scripted_model(client, ["Twelve", " days."])
     body = {"query": "How many leave days?", "external_user_id": "tg-1", "conversation_id": "latest"}
 
@@ -100,8 +94,8 @@ def test_blocking_chat_answers_and_latest_continues_the_conversation(
     assert other.json()["conversation_id"] != first.json()["conversation_id"]
 
 
-def test_streaming_returns_the_widget_event_stream(client: TestClient, fixed_key: tuple[dict, dict, dict]) -> None:
-    _, _, key = fixed_key
+def test_streaming_returns_the_widget_event_stream(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    _, _, key = server_key
     use_scripted_model(client, ["Hi"])
 
     response = client.post(
@@ -113,17 +107,15 @@ def test_streaming_returns_the_widget_event_stream(client: TestClient, fixed_key
 
 
 def test_rotating_a_key_keeps_history_and_revoked_keys_fail_at_once(
-    client: TestClient, fixed_key: tuple[dict, dict, dict]
+    client: TestClient, server_key: tuple[dict, dict, dict]
 ) -> None:
-    app, deployment, old_key = fixed_key
+    app, deployment, old_key = server_key
     use_scripted_model(client, ["Hi"])
     body = {"query": "Hello", "external_user_id": "tg-1", "conversation_id": "latest"}
     first = client.post("/v1/chat/messages", json=body, headers=bearer(old_key)).json()
 
     csrf = sign_in(client)
-    new_key = create_key(
-        client, deployment, csrf, name="Rotated", identity_mode="fixed_roles", role_ids=[guest_role_id(client, app)]
-    )
+    new_key = create_key(client, deployment, csrf, name="Rotated", identity_mode="server_key")
     revoked = client.delete(f"/console/api/deployments/{deployment['id']}/api-keys/{old_key['id']}", headers=csrf)
     client.cookies.clear()
 
@@ -139,9 +131,9 @@ def test_rotating_a_key_keeps_history_and_revoked_keys_fail_at_once(
 
 
 def test_unknown_key_and_disabled_deployment_look_the_same(
-    client: TestClient, fixed_key: tuple[dict, dict, dict]
+    client: TestClient, server_key: tuple[dict, dict, dict]
 ) -> None:
-    app, _, key = fixed_key
+    app, _, key = server_key
     unknown = client.post("/v1/chat/messages", json={"query": "Hi"}, headers={"Authorization": "Bearer harness_sk_x"})
     csrf = sign_in(client)
     client.put(f"/console/api/apps/{app['id']}/deployments/api", json={"enabled": False}, headers=csrf)
@@ -152,8 +144,8 @@ def test_unknown_key_and_disabled_deployment_look_the_same(
     assert {(r.status_code, r.json()["code"]) for r in (unknown, disabled, missing)} == {(401, "invalid_api_key")}
 
 
-def test_identity_mismatches_are_refused(client: TestClient, fixed_key: tuple[dict, dict, dict]) -> None:
-    _, _, key = fixed_key
+def test_identity_mismatches_are_refused(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    _, _, key = server_key
     with_token = client.post(
         "/v1/chat/messages", json={"query": "Hi"}, headers={**bearer(key), "X-Harness-User-Token": "a.b.c"}
     )
@@ -163,7 +155,7 @@ def test_identity_mismatches_are_refused(client: TestClient, fixed_key: tuple[di
     assert (bad_user.status_code, bad_user.json()["code"]) == (422, "invalid_external_user_id")
 
 
-def test_verified_user_key_takes_roles_from_the_host_token(client: TestClient, host: HostIdentity) -> None:
+def test_verified_user_key_takes_identity_from_the_host_token(client: TestClient, host: HostIdentity) -> None:
     app = ready_app(client)
     csrf = sign_in(client)
     deployment = api_deployment(client, app, csrf)
@@ -178,21 +170,16 @@ def test_verified_user_key_takes_roles_from_the_host_token(client: TestClient, h
     client.cookies.clear()
     use_scripted_model(client, ["Hi"])
 
-    token = host.sign({"sub": "u-42", "roles": ["guest"], "email": "u42@example.com"})
+    token = host.sign({"sub": "u-42", "email": "u42@example.com"})
     ok = client.post("/v1/chat/messages", json={"query": "Hi"}, headers={**bearer(key), "X-Harness-User-Token": token})
     no_token = client.post("/v1/chat/messages", json={"query": "Hi"}, headers=bearer(key))
     forged = HostIdentity(private_key=ec.generate_private_key(ec.SECP256R1()), jwks_url=host.jwks_url).sign(
-        {"sub": "u-42", "roles": ["guest"]}
+        {"sub": "u-42"}
     )
     bad = client.post(
         "/v1/chat/messages",
         json={"query": "Hi"},
         headers={**bearer(key), "X-Harness-User-Token": forged},
-    )
-    no_role = client.post(
-        "/v1/chat/messages",
-        json={"query": "Hi"},
-        headers={**bearer(key), "X-Harness-User-Token": host.sign({"sub": "u-42", "roles": ["admin"]})},
     )
     with_external = client.post(
         "/v1/chat/messages",
@@ -203,7 +190,6 @@ def test_verified_user_key_takes_roles_from_the_host_token(client: TestClient, h
     assert ok.status_code == 200, ok.text
     assert (no_token.status_code, no_token.json()["code"]) == (401, "invalid_user_token")
     assert (bad.status_code, bad.json()["code"]) == (401, "invalid_user_token")
-    assert (no_role.status_code, no_role.json()["code"]) == (403, "no_allowed_role")
     assert (with_external.status_code, with_external.json()["code"]) == (422, "identity_mode_mismatch")
 
 
@@ -211,9 +197,7 @@ def test_model_errors_use_their_http_status_in_blocking_mode(client: TestClient)
     app = ready_app(client, publish=False)
     csrf = sign_in(client)
     deployment = api_deployment(client, app, csrf)
-    key = create_key(
-        client, deployment, csrf, name="Bot", identity_mode="fixed_roles", role_ids=[guest_role_id(client, app)]
-    )
+    key = create_key(client, deployment, csrf, name="Bot", identity_mode="server_key")
     client.cookies.clear()
     use_scripted_model(client, ["unused"])
 
@@ -224,8 +208,8 @@ def test_model_errors_use_their_http_status_in_blocking_mode(client: TestClient)
     assert {"run_id", "conversation_id"} <= set(response.json())
 
 
-def test_blocking_times_out_with_504_and_the_run_id(client: TestClient, fixed_key: tuple[dict, dict, dict]) -> None:
-    _, _, key = fixed_key
+def test_blocking_times_out_with_504_and_the_run_id(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    _, _, key = server_key
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     never_runs = replace(services.chat, queue=type("Queue", (), {"enqueue": lambda self, run_id: None})())
     client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
@@ -239,8 +223,8 @@ def test_blocking_times_out_with_504_and_the_run_id(client: TestClient, fixed_ke
     assert state.json()["status"] == "pending"
 
 
-def test_each_key_has_its_own_message_limit(client: TestClient, fixed_key: tuple[dict, dict, dict]) -> None:
-    _, deployment, key = fixed_key
+def test_each_key_has_its_own_message_limit(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    _, deployment, key = server_key
     csrf = sign_in(client)
     client.put(
         f"/console/api/deployments/{deployment['id']}/rate-limits",
@@ -255,16 +239,11 @@ def test_each_key_has_its_own_message_limit(client: TestClient, fixed_key: tuple
     assert (second.status_code, second.json()["code"]) == (429, "rate_limited")
 
 
-def test_key_settings_are_validated(client: TestClient, fixed_key: tuple[dict, dict, dict]) -> None:
-    app, deployment, _ = fixed_key
+def test_key_settings_are_validated(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    app, deployment, _ = server_key
     csrf = sign_in(client)
     url = f"/console/api/deployments/{deployment['id']}/api-keys"
-    no_roles = client.post(url, json={"name": "x", "identity_mode": "fixed_roles", "role_ids": []}, headers=csrf)
-    verified_with_roles = client.post(
-        url,
-        json={"name": "x", "identity_mode": "verified_user", "role_ids": [guest_role_id(client, app)]},
-        headers=csrf,
-    )
+    blank = client.post(url, json={"name": " ", "identity_mode": "server_key"}, headers=csrf)
     widget = next(d for d in client.get(f"/console/api/apps/{app['id']}/deployments").json() if d["kind"] == "widget")
     on_widget = client.post(
         f"/console/api/deployments/{widget['id']}/api-keys",
@@ -272,6 +251,5 @@ def test_key_settings_are_validated(client: TestClient, fixed_key: tuple[dict, d
         headers=csrf,
     )
 
-    assert (no_roles.status_code, no_roles.json()["code"]) == (422, "invalid_api_key_settings")
-    assert verified_with_roles.json()["code"] == "invalid_api_key_settings"
+    assert (blank.status_code, blank.json()["code"]) == (422, "invalid_api_key_settings")
     assert (on_widget.status_code, on_widget.json()["code"]) == (422, "invalid_deployment_kind")

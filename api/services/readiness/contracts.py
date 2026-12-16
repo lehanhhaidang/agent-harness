@@ -8,23 +8,13 @@ from libs.caller import AppId, WorkspaceId
 
 CheckStatus = Literal["done", "missing", "blocked", "warning"]
 """Statuses of Stripe's TaskList pattern; `missing` and `blocked` make an app not ready."""
-SubjectKind = Literal["app", "role", "knowledge_base", "deployment", "tool"]
-
-
-@dataclass(frozen=True, slots=True)
-class RoleState:
-    id: str
-    name: str
-    model_provider: str | None
-    model_name: str | None
-    published: bool
+SubjectKind = Literal["app", "knowledge_base", "deployment", "tool"]
 
 
 @dataclass(frozen=True, slots=True)
 class KnowledgeState:
     id: str
     name: str
-    reader_role_ids: frozenset[str]
     indexed: bool
     """An external base counts as indexed; an internal one needs at least one ready document."""
 
@@ -35,10 +25,8 @@ class DeploymentState:
     name: str
     kind: DeploymentKind
     enabled: bool
-    role_ids: frozenset[str]
-    """Roles the deployment may give: anonymous role, mapped roles, fixed roles of its API keys."""
     anonymous_ready: bool
-    """Anonymous access on, with a role and (for widgets) at least one allowed origin."""
+    """Anonymous access on, with (for widgets) at least one allowed origin."""
     host_sign_in: bool
     """A signing key or JWKS URL is configured."""
 
@@ -71,7 +59,7 @@ class AppState:
     model_provider: str | None
     model_name: str | None
     configured_providers: frozenset[str]
-    roles: tuple[RoleState, ...]
+    prompt_published: bool
     knowledge: tuple[KnowledgeState, ...]
     deployments: tuple[DeploymentState, ...]
 

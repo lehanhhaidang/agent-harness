@@ -4,7 +4,7 @@ from enum import StrEnum
 
 
 class ToolMode(StrEnum):
-    """What a role may do with a tool attached to its app. A role without a saved mode is `blocked`."""
+    """What an app may do with a tool attached to it."""
 
     ALLOW = "allow"
     APPROVAL = "approval"
