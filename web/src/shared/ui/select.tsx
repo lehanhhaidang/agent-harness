@@ -112,7 +112,8 @@ export type SelectFieldProps = {
   description?: ReactNode;
   options: readonly SelectOption[];
   name?: string;
-  value?: string;
+  /** Controlled value; `null` means nothing chosen yet, so the placeholder shows. */
+  value?: string | null;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   onOpenChange?: (open: boolean) => void;

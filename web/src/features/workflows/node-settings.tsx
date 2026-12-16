@@ -41,7 +41,8 @@ export function NodeSettings(props: SettingsProps) {
   return (
     <div className="flex flex-col gap-4">
       <Form {...props} />
-      {canFail(props.node.type) ? <FailureSettings {...props} /> : null}
+      {/* A For-each step has no retry or error branch of its own: the For-each decides per item. */}
+      {canFail(props.node.type) && !props.path ? <FailureSettings {...props} /> : null}
     </div>
   );
 }
@@ -233,7 +234,8 @@ function AgentSettings(props: SettingsProps) {
   return (
     <>
       <ChoiceSetting
-        label={t("workflows.agent.mode")}
+        label={t("workflows.agent.source")}
+        problem={props.problemOf("mode")}
         value={mode}
         options={[
           { value: "use", label: t("workflows.agent.use") },
@@ -245,6 +247,7 @@ function AgentSettings(props: SettingsProps) {
         <>
           <ChoiceSetting
             label={t("workflows.agent.agent")}
+            problem={props.problemOf("agent_id")}
             value={agentId || null}
             options={(apps.data ?? []).map((app) => ({ value: app.id, label: app.name }))}
             onChange={(value) =>
@@ -253,6 +256,7 @@ function AgentSettings(props: SettingsProps) {
           />
           <ChoiceSetting
             label={t("workflows.agent.role")}
+            problem={props.problemOf("role_id")}
             value={props.settings.role_id ?? null}
             options={(roles.data ?? []).map((role) => ({ value: role.id, label: role.name }))}
             onChange={(value) => set("role_id", value)}
@@ -444,6 +448,7 @@ function ConditionSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.condition.match")}
+        problem={props.problemOf("match")}
         value={props.settings.match ?? "all"}
         options={[
           { value: "all", label: t("workflows.condition.all") },
@@ -503,6 +508,7 @@ function ForEachSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.forEach.list")}
+        problem={props.problemOf("list")}
         value={props.settings.list ?? null}
         options={props.variables
           .filter((name) => name.includes("."))
@@ -511,6 +517,7 @@ function ForEachSettings(props: SettingsProps) {
       />
       <ChoiceSetting
         label={t("workflows.forEach.onFailure")}
+        problem={props.problemOf("on_failure")}
         value={props.settings.on_failure ?? "stop"}
         options={[
           { value: "stop", label: t("workflows.forEach.stop") },
@@ -520,6 +527,7 @@ function ForEachSettings(props: SettingsProps) {
       />
       <ChoiceSetting
         label={t("workflows.forEach.step")}
+        problem={props.problemOf("step")}
         value={step.type}
         options={(["agent", "llm", "tool"] as const).map((kind) => ({
           value: kind,
@@ -549,6 +557,7 @@ function AskSettings(props: SettingsProps) {
     <>
       <ChoiceSetting
         label={t("workflows.ask.kind")}
+        problem={props.problemOf("kind")}
         value={props.settings.kind ?? "approval"}
         options={(["approval", "confirm", "choose"] as const).map((kind) => ({
           value: kind,
@@ -651,6 +660,7 @@ function FailureSettings(props: SettingsProps) {
       />
       <ChoiceSetting
         label={t("workflows.failure.onError")}
+        problem={props.problemOf("on_error")}
         value={props.settings.on_error ?? "stop"}
         options={[
           { value: "stop", label: t("workflows.failure.stop") },

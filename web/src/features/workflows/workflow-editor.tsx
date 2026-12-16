@@ -17,16 +17,27 @@ import {
 } from "@xyflow/react";
 import { History, Play, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   type DraftSavedResponse,
+  apiErrorCode,
   type ProblemResponse,
   useApiErrorText,
   type WorkflowResponse,
 } from "@/shared/api";
-import { Button, cx, FormError, Input, PanelSkeleton, Switch, useToast } from "@/shared/ui";
+import {
+  Button,
+  ConfirmButton,
+  cx,
+  FormError,
+  Input,
+  PanelSkeleton,
+  Switch,
+  useToast,
+} from "@/shared/ui";
 
 import {
   type FlowNode,
@@ -45,7 +56,9 @@ import { NodeSettings } from "./node-settings";
 import { LastRun, RunDialog, useRunStates } from "./run-panel";
 import { VersionsDialog } from "./versions-dialog";
 import { WebhookAddress } from "./webhook-address";
+import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import {
+  useDeleteWorkflow,
   usePublishWorkflow,
   useSaveWorkflowDraft,
   useSetWorkflowEnabled,
@@ -55,6 +68,15 @@ import {
 const NODE_TYPES = { step: NodeCard };
 const SAVE_DELAY_MS = 700;
 const STEP_MIME = "application/x-workflow-step";
+/** Problems about how a step is connected, not about one of its settings. */
+const STRUCTURE_CODES = new Set([
+  "unknown_handle",
+  "invalid_edge",
+  "duplicate_edge",
+  "unknown_node",
+]);
+/** About half a step card, so a dropped step lands centred under the pointer. */
+const DROP_OFFSET = { x: 88, y: 24 };
 
 /** The workflow canvas (spec P4-06, items 2-6). */
 export function WorkflowEditor({ workflowId }: { workflowId: string }) {
@@ -70,7 +92,7 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
       <p className="m-6 rounded-panel border border-border bg-surface p-4 text-sm text-muted lg:hidden">
         {t("workflows.wideScreen")}
       </p>
-      <div className="hidden h-dvh min-h-0 flex-1 flex-col overflow-hidden lg:flex">
+      <div className="hidden h-dvh max-h-dvh min-h-0 shrink-0 flex-col overflow-hidden lg:flex">
         <ReactFlowProvider>
           <Editor
             key={revision}
@@ -91,7 +113,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const graph = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
-  const { problems: found, status } = useAutosave(workflow.id, graph);
+  const { problems: found, status, report } = useAutosave(workflow.id, graph);
   const [checked, setChecked] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   // A problem shows once its setting was edited, and every problem once the admin tried to publish:
@@ -124,6 +146,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         (edge.sourceHandle ?? "out") === (connection.sourceHandle ?? "out"),
     );
   const { screenToFlowPosition, deleteElements } = useReactFlow();
+  const colorMode = useCanvasColorMode();
   const addNode = (kind: NodeKind, at: { x: number; y: number }) => {
     const key = newKey(
       kind,
@@ -163,6 +186,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         problems={problems}
         allProblems={found}
         onCheck={() => setChecked(true)}
+        onProblems={report}
         onSelect={setSelected}
         onRun={setRunId}
         onRestored={onRestored}
@@ -171,8 +195,19 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
       />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Palette />
-        <div className="min-w-0 flex-1">
+        <div
+          className="min-w-0 flex-1"
+          // The canvas does not take focus on its own: without this, a text setting keeps it and Delete
+          // edits that text instead of deleting the selected step.
+          onPointerDownCapture={() => {
+            const active = document.activeElement;
+            if (active instanceof HTMLElement && active.closest("aside")) active.blur();
+          }}
+        >
           <ReactFlow
+            forceColorMode={colorMode}
+            style={EDGE_COLORS}
+            defaultEdgeOptions={EDGE_OPTIONS}
             nodes={shown}
             edges={edges}
             nodeTypes={NODE_TYPES}
@@ -192,16 +227,25 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
               event.preventDefault();
               const kind = event.dataTransfer.getData(STEP_MIME) as NodeKind;
               if (!kind) return;
-              addNode(kind, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
+              const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+              // Land the step centred under the pointer, not by its top-left corner.
+              addNode(kind, { x: at.x - DROP_OFFSET.x, y: at.y - DROP_OFFSET.y });
             }}
             onNodeClick={(_, item) => setSelected(item.id)}
             onPaneClick={() => setSelected(null)}
             snapToGrid
             snapGrid={[20, 20]}
             fitView
+            fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
           >
             <Background gap={20} />
-            <MiniMap pannable zoomable />
+            <MiniMap
+              pannable
+              zoomable
+              position="top-right"
+              style={{ width: 140, height: 90 }}
+              className="max-xl:hidden"
+            />
             <Controls />
           </ReactFlow>
         </div>
@@ -222,34 +266,71 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   );
 }
 
-/** Saves the draft a moment after each change; the problems that block publishing come back with it. */
+/**
+ * Saves the draft a moment after each change; the problems that block publishing come back with it.
+ * Nothing is saved until the graph differs from the one loaded or last saved, so opening the canvas never
+ * writes over the draft.
+ */
 function useAutosave(workflowId: string, graph: Graph) {
   const save = useSaveWorkflowDraft();
   const [saved, setSaved] = useState<DraftSavedResponse | null>(null);
-  const first = useRef(true);
   const serialized = JSON.stringify(graph);
+  const lastSaved = useRef(serialized);
   const { mutate } = save;
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
+    if (serialized === lastSaved.current) return;
+    const timer = setTimeout(() => {
+      lastSaved.current = serialized;
       mutate(
         { path: { workflow_id: workflowId }, body: { graph: JSON.parse(serialized) } },
         { onSuccess: setSaved },
       );
-      return;
-    }
-    const timer = setTimeout(
-      () =>
-        mutate(
-          { path: { workflow_id: workflowId }, body: { graph: JSON.parse(serialized) } },
-          { onSuccess: setSaved },
-        ),
-      SAVE_DELAY_MS,
-    );
+    }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [serialized, workflowId, mutate]);
   const status = save.isPending ? "saving" : save.isError ? "error" : saved ? "saved" : "idle";
-  return { problems: saved?.problems ?? [], status };
+  /** Problems the server reported otherwise, such as when publishing a draft not saved since it was opened. */
+  const report = (problems: ProblemResponse[]) =>
+    setSaved((old) => ({ updated_at: old?.updated_at ?? "", problems }));
+  return { problems: saved?.problems ?? [], status, report };
+}
+
+/** Deletes the workflow with its versions and runs, after a confirmation, and goes back to the list. */
+function DeleteWorkflowButton({ workflow }: { workflow: WorkflowResponse }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const toast = useToast();
+  const router = useRouter();
+  const remove = useDeleteWorkflow();
+  return (
+    <ConfirmButton
+      variant="ghost"
+      title={t("workflows.deleteTitle", { name: workflow.name })}
+      description={t("workflows.deleteDescription")}
+      confirmLabel={t("common.delete")}
+      cancelLabel={t("common.cancel")}
+      disabled={remove.isPending}
+      onConfirm={() =>
+        remove.mutate(
+          { path: { workflow_id: workflow.id } },
+          {
+            onSuccess: () => router.push("/workflows"),
+            onError: (error) => toast.add({ title: errorText(error) }),
+          },
+        )
+      }
+    >
+      <Trash2 size={14} aria-hidden="true" />
+      <span className="sr-only">{t("workflows.deleteWorkflow")}</span>
+    </ConfirmButton>
+  );
+}
+
+/** The problems a `422 invalid_workflow` lists, or null for any other error. */
+function invalidWorkflowProblems(error: unknown): ProblemResponse[] | null {
+  if (apiErrorCode(error) !== "invalid_workflow") return null;
+  const problems = (error as { problems?: unknown }).problems;
+  return Array.isArray(problems) ? (problems as ProblemResponse[]) : null;
 }
 
 function TopBar({
@@ -258,6 +339,7 @@ function TopBar({
   problems,
   allProblems,
   onCheck,
+  onProblems,
   onSelect,
   onRun,
   onRestored,
@@ -269,6 +351,7 @@ function TopBar({
   problems: ProblemResponse[];
   allProblems: ProblemResponse[];
   onCheck: () => void;
+  onProblems: (problems: ProblemResponse[]) => void;
   onSelect: (key: string | null) => void;
   onRun: (runId: string) => void;
   onRestored: () => void;
@@ -322,7 +405,14 @@ function TopBar({
               {
                 onSuccess: (version) =>
                   toast.add({ title: t("workflows.published", { version: version.version }) }),
-                onError: (error) => toast.add({ title: errorText(error) }),
+                onError: (error) => {
+                  const reported = invalidWorkflowProblems(error);
+                  if (reported) {
+                    onProblems(reported);
+                    onSelect(reported.find((problem) => problem.node)?.node ?? null);
+                  }
+                  toast.add({ title: errorText(error) });
+                },
               },
             );
           }}
@@ -331,6 +421,7 @@ function TopBar({
           {t("workflows.publish")}
         </Button>
         <VersionsDialog workflowId={workflow.id} onRestored={onRestored} />
+        <DeleteWorkflowButton workflow={workflow} />
         <Link
           href={`/workflows/${workflow.id}/runs`}
           className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground"
@@ -338,7 +429,7 @@ function TopBar({
           <History size={14} aria-hidden="true" />
           {t("workflows.runs")}
         </Link>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
           <Switch
             checked={workflow.enabled}
             disabled={enable.isPending}
@@ -418,7 +509,7 @@ function NodePanel({
     return found ? t(`workflows.problemCodes.${found.code}`, { defaultValue: found.code }) : null;
   };
   return (
-    <aside className="nokey flex min-h-0 w-96 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain *:shrink-0 border-l border-border bg-surface p-4">
+    <aside className="nokey flex min-h-0 w-96 shrink-0 flex-col pb-24 gap-4 overflow-y-auto overscroll-contain *:shrink-0 border-l border-border bg-surface p-4">
       <div className="flex flex-col gap-1.5">
         <Input
           aria-label={t("workflows.nodeTitle")}
@@ -456,7 +547,8 @@ function NodePanel({
       {tab === "settings" ? (
         <>
           {problems
-            .filter((problem) => !problem.setting || !(problem.setting in node.settings))
+            // Problems of a setting show under it; the rest (how the step is connected) show here.
+            .filter((problem) => !problem.setting || STRUCTURE_CODES.has(problem.code))
             .map((problem) => (
               <p
                 key={`${problem.code}:${problem.setting}`}

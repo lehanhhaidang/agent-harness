@@ -115,7 +115,19 @@
     "tool_not_found": "This tool does not exist.",
     "tool_plugin_not_found": "This group of tools is not installed.",
     "admin_tool_console_only": "Admin tools work only in the Admin UI. Turn off this agent's other channels (widget, chat page, server API, use as a tool) first.",
-    "admin_tools_attached": "This agent has admin tools, so it stays in the Admin UI. Detach its admin tools first."
+    "admin_tools_attached": "This agent has admin tools, so it stays in the Admin UI. Detach its admin tools first.",
+    "workflow_not_found": "This workflow does not exist.",
+    "workflow_version_not_found": "This version does not exist.",
+    "workflow_name_taken": "Another workflow already uses this name.",
+    "invalid_workflow_name": "A workflow needs a name of at most 100 characters.",
+    "invalid_graph": "The draft is not a valid workflow and was not saved.",
+    "invalid_workflow": "Fix the marked problems before publishing.",
+    "workflow_not_published": "Publish the workflow first.",
+    "workflow_run_not_found": "This run does not exist.",
+    "workflow_request_not_found": "This request does not exist.",
+    "invalid_answer": "The answer does not fit the question.",
+    "too_many_runs": "Many runs of this workflow are already waiting. Try again when some have finished.",
+    "invalid_inputs": "Fill in the Start fields correctly."
   },
   "nav": {
     "label": "Main",
@@ -1694,12 +1706,12 @@
       "publicUrlHint": "Set PUBLIC_URL to get the full address."
     },
     "agent": {
-      "mode": "Agent",
       "use": "Use an agent",
       "define": "Define here",
       "agent": "Agent",
       "role": "Role",
-      "tools": "Tools"
+      "tools": "Tools",
+      "source": "Where the agent comes from"
     },
     "llm": {
       "json": "Answer as JSON"
@@ -1793,6 +1805,13 @@
     },
     "paletteHint": "Drag a step onto the canvas.",
     "deleteHint": "To delete a step or a connection, select it and press Delete.",
-    "deleteStep": "Delete step"
+    "deleteStep": "Delete step",
+    "noVariables": "No variables yet: connect a step before this one to use what it outputs.",
+    "noMatchingVariable": "No variable matches.",
+    "close": "Close",
+    "choose": "Choose…",
+    "deleteTitle": "Delete \"{{name}}\"?",
+    "deleteDescription": "Its versions and runs are deleted too, and its schedule and webhook stop. This cannot be undone.",
+    "deleteWorkflow": "Delete workflow"
   }
 }

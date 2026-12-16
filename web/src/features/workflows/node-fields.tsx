@@ -73,19 +73,33 @@ export function ChoiceSetting({
   value,
   options,
   onChange,
+  placeholder,
+  problem,
 }: {
   label: string;
   value: unknown;
   options: SelectOption[];
   onChange: (value: string) => void;
+  placeholder?: string;
+  problem?: string | null;
 }) {
+  const { t } = useTranslation();
   return (
-    <SelectField
-      label={label}
-      options={options}
-      value={typeof value === "string" ? value : undefined}
-      onValueChange={onChange}
-    />
+    <div className="flex flex-col gap-1.5">
+      <SelectField
+        label={label}
+        options={options}
+        // Always controlled: `null` until something is chosen, so the select never switches modes.
+        value={typeof value === "string" && value ? value : null}
+        placeholder={placeholder ?? t("workflows.choose")}
+        onValueChange={onChange}
+      />
+      {problem ? (
+        <span role="alert" className="text-xs text-danger">
+          {problem}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

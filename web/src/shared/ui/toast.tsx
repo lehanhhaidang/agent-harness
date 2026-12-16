@@ -9,7 +9,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <BaseToast.Provider>
       {children}
       <BaseToast.Portal>
-        <BaseToast.Viewport className="fixed right-4 bottom-4 z-50 flex w-80 flex-col gap-2">
+        {/* Above the Setup Agent launcher, which sits in the same corner. */}
+        <BaseToast.Viewport className="fixed right-4 bottom-20 z-50 flex w-80 flex-col gap-2">
           <ToastList />
         </BaseToast.Viewport>
       </BaseToast.Portal>

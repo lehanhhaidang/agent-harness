@@ -42,7 +42,8 @@ export function ConfirmButton({
               {cancelLabel}
             </Button>
             <Button
-              variant={variant}
+              // A quiet trigger (an icon) still confirms with a button that looks like what it does.
+              variant={variant === "ghost" ? "danger" : variant}
               onClick={() => {
                 onConfirm();
                 setOpen(false);

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { Button, DialogContent, DialogRoot, FormError } from "@/shared/ui";
+import { Button, DialogClose, DialogContent, DialogRoot, FormError } from "@/shared/ui";
 
 import { useRestoreWorkflowVersion, useWorkflowVersions } from "./workflow-queries";
 
@@ -36,6 +36,11 @@ export function VersionsDialog({
               }}
             />
           ) : null}
+          <div className="mt-4 flex justify-end">
+            <DialogClose render={<Button variant="secondary" />}>
+              {t("workflows.close")}
+            </DialogClose>
+          </div>
         </DialogContent>
       </DialogRoot>
     </>

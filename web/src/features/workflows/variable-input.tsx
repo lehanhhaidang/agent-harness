@@ -24,6 +24,7 @@ import {
 } from "lexical";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 
 import { cx } from "@/shared/ui";
 
@@ -106,6 +107,9 @@ function triggerOf(text: string): MenuTextMatch | null {
 }
 
 function VariableMenu({ variables }: { variables: string[] }) {
+  const { t } = useTranslation();
+  const noVariables = t("workflows.noVariables");
+  const noMatch = t("workflows.noMatchingVariable");
   const [query, setQuery] = useState<string | null>(null);
   const options = useMemo(
     () =>
@@ -121,40 +125,52 @@ function VariableMenu({ variables }: { variables: string[] }) {
       onQueryChange={setQuery}
       triggerFn={triggerOf}
       onSelectOption={(option, replaced, close) => {
-        replaced?.replace($createVariableNode(`{{${option.name}}}`));
+        const chip = $createVariableNode(`{{${option.name}}}`);
+        replaced?.replace(chip);
+        // A chip is one piece: with the caret left inside it, the next key would replace it. Go on after a space.
+        const after = $createTextNode(" ");
+        chip.insertAfter(after);
+        after.select(1, 1);
         close();
       }}
-      menuRenderFn={(anchor, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) =>
-        anchor.current && options.length
-          ? createPortal(
-              <ul
-                role="listbox"
-                className="z-50 mt-6 max-h-60 w-64 overflow-auto rounded-control border border-border bg-surface p-1 text-xs shadow-lg"
+      menuRenderFn={(anchor, { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex }) => {
+        if (!anchor.current) return null;
+        if (!options.length) {
+          return createPortal(
+            <p className="z-50 mt-6 w-64 rounded-control border border-border bg-surface p-2 text-xs text-muted shadow-lg">
+              {variables.length ? noMatch : noVariables}
+            </p>,
+            anchor.current,
+          );
+        }
+        return createPortal(
+          <ul
+            role="listbox"
+            className="z-50 mt-6 max-h-60 w-64 overflow-auto rounded-control border border-border bg-surface p-1 text-xs shadow-lg"
+          >
+            {options.map((option, index) => (
+              <li
+                key={option.key}
+                role="option"
+                aria-selected={index === selectedIndex}
+                ref={(element) => option.setRefElement(element)}
+                onMouseEnter={() => setHighlightedIndex(index)}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  selectOptionAndCleanUp(option);
+                }}
+                className={cx(
+                  "cursor-pointer rounded px-2 py-1 font-mono",
+                  index === selectedIndex && "bg-foreground/8",
+                )}
               >
-                {options.map((option, index) => (
-                  <li
-                    key={option.key}
-                    role="option"
-                    aria-selected={index === selectedIndex}
-                    ref={(element) => option.setRefElement(element)}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      selectOptionAndCleanUp(option);
-                    }}
-                    className={cx(
-                      "cursor-pointer rounded px-2 py-1 font-mono",
-                      index === selectedIndex && "bg-foreground/8",
-                    )}
-                  >
-                    {option.name}
-                  </li>
-                ))}
-              </ul>,
-              anchor.current,
-            )
-          : null
-      }
+                {option.name}
+              </li>
+            ))}
+          </ul>,
+          anchor.current,
+        );
+      }}
     />
   );
 }
