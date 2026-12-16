@@ -29,3 +29,12 @@ def advance_workflow(self: Task, run_id: str) -> None:
         raise
     if not moved:
         raise self.retry(countdown=BUSY_RETRY_SECONDS)
+
+
+@shared_task(base=HarnessTask, name="workflows.tick")
+def tick_workflows() -> int:
+    """Sent by `beat` every minute: requests nobody decided in time end, and their runs go on."""
+    expired = task_services().workflow_requests.expire_due()
+    if expired:
+        logger.info("expired %d workflow requests", expired)
+    return expired

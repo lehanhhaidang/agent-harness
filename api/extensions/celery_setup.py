@@ -21,7 +21,12 @@ BEAT_SCHEDULE = {
         "schedule": EXPIRE_APPROVALS_SECONDS,
         # A message no worker picked up before the next one is dropped, so they do not pile up.
         "options": {"queue": DEFAULT_QUEUE, "expires": EXPIRE_APPROVALS_SECONDS},
-    }
+    },
+    "workflows-tick": {
+        "task": "workflows.tick",
+        "schedule": EXPIRE_APPROVALS_SECONDS,
+        "options": {"queue": DEFAULT_QUEUE, "expires": EXPIRE_APPROVALS_SECONDS},
+    },
 }
 
 

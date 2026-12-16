@@ -12,9 +12,12 @@ class DeploymentKind(StrEnum):
     """Hidden channel through which another app calls this one as a tool (spec P3-04); never listed or edited."""
     PLAYGROUND = "playground"
     """Hidden channel where admins chat with a role's draft prompt (spec UI-02); one per app, never listed or edited."""
+    WORKFLOW = "workflow"
+    """Hidden channel through which workflows run the agent (spec P4-05, item 5); one per app, never listed or edited.
+    Nobody chats there, so approvals go to admins."""
 
 
-HIDDEN_DEPLOYMENT_KINDS = (DeploymentKind.APP_TOOL, DeploymentKind.PLAYGROUND)
+HIDDEN_DEPLOYMENT_KINDS = (DeploymentKind.APP_TOOL, DeploymentKind.PLAYGROUND, DeploymentKind.WORKFLOW)
 """Deployments the platform makes for itself; admins never see or edit them."""
 
 

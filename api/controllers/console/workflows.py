@@ -1,7 +1,7 @@
 """Workflows of the workspace: drafts, publishing, versions, and turning them on (spec P4-05, items 1, 2, 10)."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, status
@@ -299,3 +299,55 @@ def get_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> W
 def stop_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     """Stop a run: at once when still queued, otherwise after the node that is running."""
     services.workflow_runs.stop(caller, WorkflowRunId(run_id))
+
+
+requests_router = APIRouter(prefix="/console/api/workflow-requests", tags=["workflows"])
+
+
+class WorkflowRequestResponse(BaseModel):
+    id: UUID
+    workflow_id: UUID
+    workflow_name: str
+    run_id: UUID
+    node_key: str
+    kind: str = Field(description="`approval`, `confirm`, `choose`, `form`, or `tool` (a tool step to approve).")
+    message: str
+    details: dict[str, Any] = Field(description="Options, form fields, or the tool and its arguments.")
+    created_at: datetime
+    expires_at: datetime
+
+
+class WorkflowAnswerBody(BaseModel):
+    action: Literal["accept", "decline"]
+    content: dict[str, Any] | None = Field(
+        default=None, description='For a choice `{"choice": [id]}`; for a form, its values.'
+    )
+
+
+@requests_router.get("", response_model=list[WorkflowRequestResponse])
+def list_workflow_requests(caller: AdminDep, services: ServicesDep) -> list[WorkflowRequestResponse]:
+    """What running workflows ask owners and admins, oldest first."""
+    return [
+        WorkflowRequestResponse(
+            id=item.id,
+            workflow_id=item.workflow_id,
+            workflow_name=item.workflow_name,
+            run_id=item.run_id,
+            node_key=item.node_key,
+            kind=item.kind,
+            message=item.message,
+            details=dict(item.details),
+            created_at=item.created_at,
+            expires_at=item.expires_at,
+        )
+        for item in services.workflow_requests.open(caller)
+    ]
+
+
+@requests_router.post("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
+def answer_workflow_request(
+    request_id: UUID, body: WorkflowAnswerBody, caller: AdminDep, services: ServicesDep
+) -> None:
+    """Accept (with the answer a question needs) or decline; the run goes on. `409 already_decided` when someone
+    answered first, `422 invalid_answer` when the answer does not fit."""
+    services.workflow_requests.answer(caller, request_id, body.action == "accept", body.content)

@@ -2650,7 +2650,8 @@
           "standalone",
           "api",
           "app_tool",
-          "playground"
+          "playground",
+          "workflow"
         ],
         "title": "DeploymentKind",
         "type": "string"
@@ -8180,6 +8181,36 @@
         "title": "VersionSummaryResponse",
         "type": "object"
       },
+      "WorkflowAnswerBody": {
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "decline"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a choice `{\"choice\": [id]}`; for a form, its values.",
+            "title": "Content"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "WorkflowAnswerBody",
+        "type": "object"
+      },
       "WorkflowInfoBody": {
         "properties": {
           "description": {
@@ -8305,6 +8336,72 @@
           "output_tokens"
         ],
         "title": "WorkflowNodeRunResponse",
+        "type": "object"
+      },
+      "WorkflowRequestResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Options, form fields, or the tool and its arguments.",
+            "title": "Details",
+            "type": "object"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`approval`, `confirm`, `choose`, `form`, or `tool` (a tool step to approve).",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "node_key": {
+            "title": "Node Key",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "workflow_name": {
+            "title": "Workflow Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "workflow_name",
+          "run_id",
+          "node_key",
+          "kind",
+          "message",
+          "details",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "WorkflowRequestResponse",
         "type": "object"
       },
       "WorkflowResponse": {
@@ -14657,6 +14754,79 @@
         "summary": "Try Tool",
         "tags": [
           "tools"
+        ]
+      }
+    },
+    "/console/api/workflow-requests": {
+      "get": {
+        "description": "What running workflows ask owners and admins, oldest first.",
+        "operationId": "list_workflow_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowRequestResponse"
+                  },
+                  "title": "Response List Workflow Requests",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Workflow Requests",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-requests/{request_id}": {
+      "post": {
+        "description": "Accept (with the answer a question needs) or decline; the run goes on. `409 already_decided` when someone\nanswered first, `422 invalid_answer` when the answer does not fit.",
+        "operationId": "answer_workflow_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowAnswerBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Workflow Request",
+        "tags": [
+          "workflows"
         ]
       }
     },

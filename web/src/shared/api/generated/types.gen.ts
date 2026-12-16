@@ -1542,7 +1542,7 @@ export type DeploymentAppearanceSchema = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool' | 'playground';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool' | 'playground' | 'workflow';
 
 /**
  * DeploymentPatchBody
@@ -4867,6 +4867,24 @@ export type VersionSummaryResponse = {
 };
 
 /**
+ * WorkflowAnswerBody
+ */
+export type WorkflowAnswerBody = {
+    /**
+     * Action
+     */
+    action: 'accept' | 'decline';
+    /**
+     * Content
+     *
+     * For a choice `{"choice": [id]}`; for a form, its values.
+     */
+    content?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
  * WorkflowInfoBody
  */
 export type WorkflowInfoBody = {
@@ -4933,6 +4951,58 @@ export type WorkflowNodeRunResponse = {
      */
     started_at: string | null;
     status: NodeRunStatus;
+};
+
+/**
+ * WorkflowRequestResponse
+ */
+export type WorkflowRequestResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Details
+     *
+     * Options, form fields, or the tool and its arguments.
+     */
+    details: {
+        [key: string]: unknown;
+    };
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     *
+     * `approval`, `confirm`, `choose`, `form`, or `tool` (a tool step to approve).
+     */
+    kind: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Node Key
+     */
+    node_key: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Workflow Id
+     */
+    workflow_id: string;
+    /**
+     * Workflow Name
+     */
+    workflow_name: string;
 };
 
 /**
@@ -8876,6 +8946,54 @@ export type TryToolResponses = {
 };
 
 export type TryToolResponse2 = TryToolResponses[keyof TryToolResponses];
+
+export type ListWorkflowRequestsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-requests';
+};
+
+export type ListWorkflowRequestsResponses = {
+    /**
+     * Response List Workflow Requests
+     *
+     * Successful Response
+     */
+    200: Array<WorkflowRequestResponse>;
+};
+
+export type ListWorkflowRequestsResponse = ListWorkflowRequestsResponses[keyof ListWorkflowRequestsResponses];
+
+export type AnswerWorkflowRequestData = {
+    body: WorkflowAnswerBody;
+    path: {
+        /**
+         * Request Id
+         */
+        request_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-requests/{request_id}';
+};
+
+export type AnswerWorkflowRequestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnswerWorkflowRequestError = AnswerWorkflowRequestErrors[keyof AnswerWorkflowRequestErrors];
+
+export type AnswerWorkflowRequestResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AnswerWorkflowRequestResponse = AnswerWorkflowRequestResponses[keyof AnswerWorkflowRequestResponses];
 
 export type ListWorkflowsData = {
     body?: never;

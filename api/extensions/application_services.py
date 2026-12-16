@@ -51,6 +51,7 @@ from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from adapters.workflows.limits import CeilingWorkflowLimits
+from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
 from adapters.workflows.steps import ChatWorkflowModels, RetrievalWorkflowKnowledge, ServiceWorkflowTools
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
@@ -100,6 +101,8 @@ from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
+from repositories.workflows.agent_repository import SqlWorkflowAgentStore
+from repositories.workflows.request_repository import SqlWorkflowRequests
 from repositories.workflows.run_repository import SqlWorkflowRunStore
 from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
@@ -144,6 +147,8 @@ from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
 from services.widget.admission import WidgetAdmissionService
+from services.workflows.agents import WorkflowAgentService
+from services.workflows.requests import WorkflowRequestService
 from services.workflows.run_contracts import RunLimits
 from services.workflows.runs import WorkflowRunService
 from services.workflows.service import WorkflowService
@@ -224,6 +229,7 @@ class ApplicationServices:
     setup_agent: SetupAgentService
     workflows: WorkflowService
     workflow_runs: WorkflowRunService
+    workflow_requests: WorkflowRequestService
     audit: AuditService
     chat_transport: ChatTransportSettings
     readiness: ReadinessService
@@ -412,7 +418,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     )
     setup_agent = _setup_agent_service(session_factory, settings, providers, tools, files, knowledge_store)
     chat_runs = ChatRunService(
-        runs=chat_store,
+        runs=WorkflowNotifyingRunStore(chat_store, run_ended := LateRunEnd()),
         configs=SetupAgentChatConfigs(SqlChatConfigSource(session_factory), setup_agent),
         credentials=ProviderServiceCredentials(providers),
         model=PydanticAIChatRunner(
@@ -446,26 +452,26 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     api_key_store = SqlApiKeyStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
-    workflow_store, workflow_limits = (
-        SqlWorkflowStore(session_factory),
-        CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES),
+    workflow = _workflow_slice(
+        settings,
+        session_factory,
+        redis,
+        WorkflowParts(
+            chat_runs=chat_runs,
+            chat_store=chat_store,
+            chat_queue=run_queue,
+            tools=tools,
+            retrieval=retrieval,
+            knowledge_store=knowledge_store,
+            audit=audit_log,
+        ),
+        run_ended,
     )
     services = ApplicationServices(
         setup_agent=setup_agent,
-        workflows=WorkflowService(store=workflow_store, limits=workflow_limits, audit=audit_log),
-        workflow_runs=_workflow_run_service(
-            settings,
-            session_factory,
-            redis,
-            workflow_store,
-            StepTools(
-                models=ChatWorkflowModels(chat_runs.model, chat_runs.credentials),
-                tools=ServiceWorkflowTools(tools, audit_log),
-                knowledge=RetrievalWorkflowKnowledge(retrieval, knowledge_store),
-                limits=_run_limits(settings),
-            ),
-            audit_log,
-        ),
+        workflows=workflow.workflows,
+        workflow_runs=workflow.runs,
+        workflow_requests=workflow.requests,
         resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
         setup=SetupService(
@@ -680,22 +686,69 @@ def _run_limits(settings: HarnessSettings) -> RunLimits:
     )
 
 
-def _workflow_run_service(  # noqa: PLR0913 - the stores and adapters a run moves through
+@dataclass(frozen=True, slots=True)
+class WorkflowParts:
+    """What workflows reuse from the rest of the harness."""
+
+    chat_runs: ChatRunService
+    chat_store: SqlChatStore
+    chat_queue: CeleryRunQueue
+    tools: ToolService
+    retrieval: RetrievalService
+    knowledge_store: SqlKnowledgeStore
+    audit: SqlAuditLog
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowSlice:
+    workflows: WorkflowService
+    runs: WorkflowRunService
+    requests: WorkflowRequestService
+
+
+def _workflow_slice(
     settings: HarnessSettings,
     session_factory: sessionmaker[Session],
     redis: Redis,
-    workflows: SqlWorkflowStore,
-    steps: StepTools,
-    audit: SqlAuditLog,
-) -> WorkflowRunService:
-    """Runs move in workers, one worker per run at a time (spec P4-05, item 11)."""
-    return WorkflowRunService(
-        workflows=workflows,
+    parts: WorkflowParts,
+    run_ended: LateRunEnd,
+) -> WorkflowSlice:
+    """Workflows, their runs, and what they ask people (spec P4-05). Runs move in workers, one worker per run at a
+    time; a chat run that ends queues the workflow run waiting on it (`run_ended`)."""
+    store, limits = SqlWorkflowStore(session_factory), CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES)
+    requests = SqlWorkflowRequests(session_factory)
+    agents = WorkflowAgentService(
+        store=SqlWorkflowAgentStore(session_factory),
+        nested=parts.chat_store,
+        runs=parts.chat_store,
+        queue=parts.chat_queue,
+        prompts=SqlPromptStore(session_factory),
+        attachments=SqlToolPolicyStore(session_factory),
+        tools=parts.tools,
+        new_id=new_id,
+    )
+    steps = StepTools(
+        models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
+        tools=ServiceWorkflowTools(parts.tools, parts.audit),
+        knowledge=RetrievalWorkflowKnowledge(parts.retrieval, parts.knowledge_store),
+        limits=_run_limits(settings),
+        agents=agents,
+        requests=requests,
+        clock=utcnow,
+    )
+    runs = WorkflowRunService(
+        workflows=store,
         runs=SqlWorkflowRunStore(session_factory),
         queue=CeleryWorkflowQueue(settings.REDIS_URL),
         lock=RedisRunLock(redis, settings.WORKFLOW_RUN_MAX_SECONDS + RESUME_LOCK_MARGIN_SECONDS, "workflow:run"),
         steps=steps,
-        graph_limits=CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES),
-        audit=audit,
+        graph_limits=limits,
+        audit=parts.audit,
         clock=utcnow,
+    )
+    run_ended.target = runs.continue_after
+    return WorkflowSlice(
+        workflows=WorkflowService(store=store, limits=limits, audit=parts.audit),
+        runs=runs,
+        requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
     )

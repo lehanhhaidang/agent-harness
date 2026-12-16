@@ -7,7 +7,7 @@ Invariants:
 - A run ends once: `finish` is a conditional write from `running`.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NewType, Protocol
@@ -154,6 +154,18 @@ class WorkflowRunStore(Protocol):
         """Write the node run as `running` (one row per run and key) and count the attempt."""
         ...
 
+    def rerun_node(self, run_id: WorkflowRunId, key: str) -> None:
+        """A node that waited runs again: `running`, keeping what it stored, without counting an attempt."""
+        ...
+
+    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID, outputs: Mapping[str, Any]) -> None:
+        """The node and its run wait on an agent run or a request, in one transaction."""
+        ...
+
+    def run_waiting_on(self, waiting_on: UUID) -> WorkflowRunId | None:
+        """The waiting run whose node waits on `waiting_on`."""
+        ...
+
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
         """Store a For-each's results so far."""
         ...
@@ -240,3 +252,84 @@ class TooManyRunsError(WorkflowsError):
 
 class InvalidInputsError(WorkflowsError):
     message = "The inputs do not match the workflow's Start fields."
+
+
+# ---------- waiting for agents and people (spec P4-05, items 5, 9, and 12) ----------
+
+
+class NodeWaitingError(Exception):
+    """The node waits for an agent run or a person; the run waits too and holds no worker."""
+
+    def __init__(self, waiting_on: UUID, outputs: Mapping[str, Any], then: Callable[[], None] | None = None) -> None:
+        super().__init__(str(waiting_on))
+        self.waiting_on = waiting_on
+        self.outputs = dict(outputs)
+        self.then = then
+        """Done once the wait is stored, such as queueing the agent run, so that its end cannot come first."""
+
+
+@dataclass(frozen=True, slots=True)
+class AgentState:
+    finished: bool
+    answer: str = ""
+    sources: tuple[str, ...] = ()
+    """Names of the documents the answer used."""
+    error_code: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class DefinedAgent:
+    """An agent defined in a node: a hidden agent of the workflow with one role."""
+
+    workflow_id: WorkflowId
+    node_key: str
+    model: Mapping[str, str]
+    instructions: str
+    tools: tuple[tuple[str, str], ...]
+    """Each tool's name and mode, `allow` or `approval`."""
+
+
+class WorkflowAgents(Protocol):
+    def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> tuple[UUID, UUID]:
+        """The hidden agent and role for `agent`, created or brought up to date. Raises `NodeFailedError`."""
+        ...
+
+    def create(self, workspace_id: WorkspaceId, agent_id: UUID, role_id: UUID, message: str) -> UUID:
+        """A run of the agent as `role_id` on its hidden `workflow` channel, not queued yet; returns its id.
+
+        Raises `NodeFailedError` (`agent_not_found`, `role_not_found`)."""
+        ...
+
+    def launch(self, chat_run_id: UUID) -> None:
+        """Queue the run `create` made."""
+        ...
+
+    def state(self, chat_run_id: UUID) -> AgentState: ...
+
+
+@dataclass(frozen=True, slots=True)
+class NewRequest:
+    run_id: WorkflowRunId
+    node_key: str
+    kind: str
+    """`approval`, `confirm`, `choose`, `form`, or `tool` (a Tool step in Needs approval mode)."""
+    message: str
+    details: Mapping[str, Any]
+    """Options, form fields, or the tool and its arguments."""
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RequestState:
+    status: str
+    """`pending`, `answered`, `declined`, or `expired`."""
+    answer: Mapping[str, Any] | None
+    decided_by: str | None
+
+
+class WorkflowRequests(Protocol):
+    def create(self, workspace_id: WorkspaceId, new: NewRequest) -> UUID: ...
+
+    def state(self, request_id: UUID) -> RequestState: ...

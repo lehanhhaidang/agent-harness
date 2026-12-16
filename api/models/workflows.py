@@ -97,3 +97,25 @@ class WorkflowNodeRun(IdMixin, TimestampMixin, TypeBase):
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    waiting_on: Mapped[UUID | None] = mapped_column(StringUUID, default=None, index=True)
+    """The agent run or the request a `waiting` node waits on."""
+
+
+class WorkflowRequest(IdMixin, TimestampMixin, TypeBase):
+    """What a waiting node asks owners and admins (spec P4-05, item 9). Deciding is a conditional write from
+    `pending`, so two admins cannot both decide."""
+
+    __tablename__ = "workflow_requests"
+    __table_args__ = (Index("ix_workflow_requests_workspace_id_status", "workspace_id", "status"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflow_runs.id", ondelete="CASCADE"), index=True)
+    node_key: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(32))
+    message: Mapped[str] = mapped_column(LongText)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(32), default="pending")
+    answer: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
+    decided_by: Mapped[str | None] = mapped_column(String(64), default=None)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

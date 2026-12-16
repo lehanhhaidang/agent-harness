@@ -46,6 +46,12 @@ class App(IdMixin, TimestampMixin, TypeBase):
     """Set on apps the harness creates and keeps up to date (`setup_agent`, spec P4-03): never listed or edited."""
     managed_version: Mapped[str | None] = mapped_column(String(64), default=None)
     """The shipped version a managed app was last brought to."""
+    workflow_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("workflows.id", ondelete="CASCADE"), default=None, index=True
+    )
+    """For an agent defined in a workflow node (`managed = "workflow_agent"`): its workflow; deleted with it."""
+    workflow_node: Mapped[str | None] = mapped_column(String(40), default=None)
+    """The key of the node that defines it."""
 
 
 class AppRole(IdMixin, TimestampMixin, TypeBase):
