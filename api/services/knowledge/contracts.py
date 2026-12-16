@@ -1,8 +1,7 @@
 """Records, ports, and errors of the knowledge slice.
 
-Who may read what: a knowledge base lists the app roles that may read it; a document
-may narrow that to a subset, and without its own list it inherits the knowledge base's.
-Roles are `app_roles` IDs, never names.
+Every caller of an app reads all of the app's knowledge bases; per-user access comes later with the
+Access module (spec AC-01).
 """
 
 from collections.abc import Sequence
@@ -14,7 +13,6 @@ from uuid import UUID
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
-from services.apps.contracts import RoleId
 from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import FileId, FileKey, StoredFile
 from services.ingestion.contracts import ReaderStatus
@@ -124,8 +122,6 @@ class KnowledgeBaseRecord:
     settings: KnowledgeBaseSettings
     embedding_dimension: int | None
     """None until the first document is embedded with the current model."""
-    role_ids: tuple[RoleId, ...]
-    """Roles that may read it. Empty: nobody."""
     document_count: int
     created_at: datetime
 
@@ -149,8 +145,6 @@ class DocumentRecord:
     enabled: bool
     char_count: int
     segment_count: int
-    role_ids: tuple[RoleId, ...]
-    """The document's own roles. Empty: it inherits the knowledge base's roles."""
     created_at: datetime
     warnings: tuple[str, ...] = ()
     """From the last indexing: a legacy font (`legacy_vietnamese_font`), no embedding model (`no_embedding_model`)."""
@@ -172,16 +166,6 @@ class SegmentRecord:
 class SegmentPage:
     items: list[SegmentRecord]
     total: int
-
-
-@dataclass(frozen=True, slots=True)
-class RoleOption:
-    """An app role an admin can grant read access to."""
-
-    id: RoleId
-    app_id: AppId
-    app_name: str
-    name: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,14 +231,6 @@ class InvalidKnowledgeSettingsError(KnowledgeError):
     message = "Some knowledge base settings are invalid."
 
 
-class UnknownRolesError(KnowledgeError):
-    message = "Some roles do not exist in this workspace."
-
-
-class RolesOutsideKnowledgeBaseError(KnowledgeError):
-    message = "A document can only be limited to roles that may read its knowledge base."
-
-
 class PendingFileNotFoundError(KnowledgeError):
     message = "This uploaded file does not exist or is already part of a knowledge base."
 
@@ -271,31 +247,17 @@ class ExternalKnowledgeBaseError(KnowledgeError):
     message = "External knowledge bases have no documents or segments; their service holds the content."
 
 
-class KnowledgeBaseRolesInUseError(KnowledgeError):
-    """Narrowing a knowledge base's roles would leave documents limited to roles it no longer has."""
-
-    def __init__(self, document_names: Sequence[str]) -> None:
-        shown = ", ".join(document_names[:5]) + (", ..." if len(document_names) > 5 else "")
-        super().__init__(f"Remove these roles from the documents first: {shown}.")
-        self.document_names = tuple(document_names)
-
-
 # ---------- ports ----------
 
 
 class KnowledgeStore(Protocol):
-    """Knowledge bases, documents, segments, and their read access, scoped by workspace.
+    """Knowledge bases, documents, and segments, scoped by workspace.
 
     Every method filters by `workspace_id` and, below a knowledge base, by its id, and raises
     the matching `...NotFoundError` when a target is outside that scope. Each call is one
     transaction.
 
-    Invariants kept atomically (the knowledge base row is locked with `SELECT ... FOR UPDATE`
-    while access changes):
-    - Every granted role is an app role of the same workspace (`UnknownRolesError`).
-    - A document's own roles are a subset of its knowledge base's roles
-      (`RolesOutsideKnowledgeBaseError`, `KnowledgeBaseRolesInUseError`).
-    - Changing the embedding provider or model resets `embedding_dimension` and puts every
+    Invariant: changing the embedding provider or model resets `embedding_dimension` and puts every
       document back to `QUEUED`, so each is embedded again with the new model.
     """
 
@@ -314,21 +276,7 @@ class KnowledgeStore(Protocol):
         ...
 
     def delete_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> RemovedFiles:
-        """Deletes its documents, segments, grants, and file rows."""
-        ...
-
-    def set_knowledge_base_roles(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
-    ) -> KnowledgeBaseRecord: ...
-
-    def grant_knowledge_base_roles(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
-    ) -> KnowledgeBaseRecord:
-        """Adds read access for `role_ids` and keeps every role already granted, of any app.
-
-        Roles already granted are skipped. Raises `KnowledgeBaseNotFoundError` or `UnknownRolesError`
-        (a role outside the workspace); nothing changes on failure.
-        """
+        """Deletes its documents, segments, and file rows."""
         ...
 
     def add_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, document: NewDocument) -> DocumentRecord:
@@ -364,12 +312,6 @@ class KnowledgeStore(Protocol):
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
     ) -> DocumentRecord: ...
 
-    def set_document_roles(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, role_ids: Sequence[RoleId]
-    ) -> DocumentRecord:
-        """Empty `role_ids`: the document inherits the knowledge base's roles."""
-        ...
-
     def delete_document(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId
     ) -> RemovedFiles: ...
@@ -390,8 +332,6 @@ class KnowledgeStore(Protocol):
         segment_id: SegmentId,
         enabled: bool,
     ) -> SegmentRecord: ...
-
-    def list_role_options(self, workspace_id: WorkspaceId) -> list[RoleOption]: ...
 
 
 class EmbeddingProviders(Protocol):

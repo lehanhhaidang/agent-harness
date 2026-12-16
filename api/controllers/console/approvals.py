@@ -41,7 +41,6 @@ class ApprovalResponse(BaseModel):
     descriptions: dict[str, str] = Field(description="What the arguments mean, by dotted path.")
     arguments: dict[str, Any] = Field(description="Exactly what the tool receives when the call is approved.")
     run_id: UUID
-    role: str
     user_name: str | None = Field(description="The verified `name` claim, when the host sends one.")
     user_subject: str
     created_at: datetime
@@ -110,7 +109,6 @@ def _approval(view: ApprovalView) -> ApprovalResponse:
         descriptions=dict(request.descriptions),
         arguments=dict(request.arguments),
         run_id=request.run_id,
-        role=view.role,
         user_name=view.user_name,
         user_subject=view.user_subject,
         created_at=request.created_at,

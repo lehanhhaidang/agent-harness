@@ -84,7 +84,6 @@ class ApprovalView:
 
     request: ApprovalRecord
     app_name: str
-    role: str
     user_name: str | None
     """The verified `name` claim, when the host sends one."""
     user_subject: str

@@ -9,9 +9,8 @@ import { Button, Checkbox, ConfirmButton } from "@/shared/ui";
 
 import { DocumentStatusBadge } from "../document-status-badge";
 import { useDeleteDocument, useReindexDocument, useSetDocumentEnabled } from "../knowledge-queries";
-import { DocumentRolesDialog } from "./document-roles-dialog";
 
-/** One document: status (with its error and warnings), size, who may read it, and its actions. */
+/** One document: status (with its error and warnings), size, and its actions. */
 export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: DocumentResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
@@ -43,9 +42,6 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
         {format.bytes(doc.size_bytes)}
         <br />
         {t("knowledge.documents.chunks", { count: doc.segment_count })}
-      </td>
-      <td className="py-2 pr-3 whitespace-nowrap">
-        <DocumentRolesDialog kb={kb} doc={doc} />
       </td>
       <td className="py-2 pr-3 whitespace-nowrap">
         <Checkbox

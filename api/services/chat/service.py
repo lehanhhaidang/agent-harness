@@ -116,9 +116,9 @@ def owner_of(caller: ChatCaller) -> Owner:
 
 
 def prompt_variables(caller: ChatCaller) -> dict[str, str]:
-    """Verified values a prompt template may use, as `user.<name>` and `user.role`."""
+    """Verified values a prompt template may use, as `user.<name>`."""
     attributes = caller.attributes if isinstance(caller, EndUserCaller) else {}
-    return {f"user.{name}": value for name, value in attributes.items()} | {"user.role": caller.role}
+    return {f"user.{name}": value for name, value in attributes.items()}
 
 
 def conversation_title(question: str) -> str | None:
@@ -164,8 +164,8 @@ class ChatService:
             raise ConversationNotFoundError
         self.gate.check_message(owner, api_key_id=api_key_id)
         if conversation_id is None:
-            conversation_id = self.conversations.start_conversation(owner, caller.role, title=conversation_title(text))
-        run = NewRun(role=caller.role, role_ids=caller.role_ids, query=text, variables=prompt_variables(caller))
+            conversation_id = self.conversations.start_conversation(owner, title=conversation_title(text))
+        run = NewRun(query=text, variables=prompt_variables(caller))
         run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)
         self.queue.enqueue(run_id)
@@ -230,8 +230,6 @@ class ChatRunService:
       at a time continues it, under the run's lock; a call that was already made is not made again (`ToolLedger`).
     - Every claimed run ends with exactly one terminal event and a terminal status, even on failure.
     - The message row is written before the terminal event is published.
-    - Knowledge is searched only with the role IDs stored on the message row, so an end user's answer
-      and its `retrieval` event contain only chunks those roles may read.
     """
 
     runs: RunStore
@@ -298,22 +296,20 @@ class ChatRunService:
         """Run another app as a tool: a fresh conversation on its hidden `app_tool` deployment, executed here,
         in the calling run's worker, not through the queue (spec P3-04, item 10).
 
-        The called app sees only `request.question`, answers with its own prompt, model, and knowledge, as
-        `request.role_ids`, and stores its run linked to `request.parent_run_id`. The run always ends: an
+        The called app sees only `request.question`, answers with its own prompt, model, and knowledge, and
+        stores its run linked to `request.parent_run_id`. The run always ends: an
         unexpected error fails it before the error propagates to the calling tool.
         """
         if self.nested is None:
             raise ChatNotConfiguredError
         owner = request.owner
-        conversation_id = self.nested.start_conversation(owner, request.role, conversation_title(request.question))
+        conversation_id = self.nested.start_conversation(owner, conversation_title(request.question))
         run_id = self.nested.create_run(
             owner,
             conversation_id,
             NewRun(
-                role=request.role,
-                role_ids=request.role_ids,
                 query=request.question,
-                variables={"user.role": request.role},
+                variables={},
                 parent_run_id=request.parent_run_id,
             ),
         )
@@ -346,7 +342,7 @@ class ChatRunService:
         return nullcontext(RunToolset()) if self.toolsets is None else self.toolsets.open(run, _requester(run))
 
     def _answer(self, run: RunRecord, started: float) -> None:
-        config = self.configs.resolve(run.owner, run.role)
+        config = self.configs.resolve(run.owner)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
         sources, show_sources = self._retrieve(run)
         block = knowledge_block([Passage(s.document_name, s.page, s.content) for s in sources])
@@ -471,8 +467,7 @@ class ChatRunService:
             self.pauses.cancel(run.run_id)
 
     def _retrieve(self, run: RunRecord) -> tuple[tuple[MessageSource, ...], bool]:
-        """Search the app's knowledge bases with the run's role IDs (read back from the message row)
-        and announce the sources. Nothing is sent when the app has no knowledge bases.
+        """Search the app's knowledge bases and announce the sources. Nothing is sent when the app has none.
 
         Returns the sources and whether the app shows them to the end user."""
         result = self.knowledge.retrieve_for_app(run.owner.workspace_id, run.owner.app_id, _requester(run), run.query)
@@ -575,11 +570,10 @@ def _still_allowed(resume: AgentResume | None, toolset: RunToolset) -> AgentResu
 
 
 def _requester(run: RunRecord) -> Requester:
-    """Who asks, from the message row: role IDs and the verified claims captured when the run started."""
+    """Who asks, from the message row: the verified claims captured when the run started."""
     claims = {k.removeprefix("user."): v for k, v in run.variables.items() if k.startswith("user.")}
     subject = claims.pop("id", None)
-    claims.pop("role", None)
-    return Requester(role_ids=run.role_ids, subject=subject, attributes=claims)
+    return Requester(subject=subject, attributes=claims)
 
 
 def merged_sources(current: tuple[MessageSource, ...], found: tuple[MessageSource, ...]) -> tuple[MessageSource, ...]:

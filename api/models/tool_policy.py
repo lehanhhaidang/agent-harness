@@ -1,4 +1,4 @@
-"""Tools attached to apps and what each role may do with them (spec P3-06)."""
+"""Tools attached to apps and what the app may do with them (spec P3-06)."""
 
 from typing import Any
 from uuid import UUID
@@ -34,6 +34,8 @@ class AppToolAttachment(IdMixin, TimestampMixin, TypeBase):
     """Hash of the tool's definition when the admin last saved this row, to flag a later change."""
     enabled: Mapped[bool] = mapped_column(Boolean)
     approver: Mapped[ToolApprover] = mapped_column(EnumText(ToolApprover))
+    mode: Mapped[ToolMode] = mapped_column(EnumText(ToolMode), default=ToolMode.APPROVAL)
+    condition: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True, default=None)
     encrypted_settings: Mapped[str | None] = mapped_column(LongText, nullable=True, default=None)
     display_label: Mapped[str | None] = mapped_column(String(DISPLAY_LABEL_LENGTH), default=None)
     timeout_seconds: Mapped[int | None] = mapped_column(Integer, default=None)
@@ -42,16 +44,3 @@ class AppToolAttachment(IdMixin, TimestampMixin, TypeBase):
     on_approval_timeout: Mapped[ApprovalDecision] = mapped_column(
         EnumText(ApprovalDecision), default=ApprovalDecision.REJECT, server_default=ApprovalDecision.REJECT.value
     )
-
-
-class AppToolRoleMode(IdMixin, TimestampMixin, TypeBase):
-    """What one role may do with an attached tool. A role without a row is blocked."""
-
-    __tablename__ = "app_tool_role_modes"
-    __table_args__ = (UniqueConstraint("attachment_id", "role_id"),)
-
-    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
-    attachment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_tool_attachments.id", ondelete="CASCADE"))
-    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
-    mode: Mapped[ToolMode] = mapped_column(EnumText(ToolMode))
-    condition: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True, default=None)

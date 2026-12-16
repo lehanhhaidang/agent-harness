@@ -10,10 +10,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
-from domain.tools.policy import RoleMode
+from domain.tools.policy import CallPolicy
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import ToolSource
-from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
+from libs.caller import AdminCaller, AppId, WorkspaceId
 from services.apps.contracts import ModelChoice, PromptStore
 from services.chat.contracts import ChatConfig, ChatConfigSource, ChatNotConfiguredError, Owner
 from services.deployments.contracts import ConsoleDeploymentInput, DeploymentStore
@@ -76,33 +76,32 @@ class SetupAgentService:
         current = self.store.state(workspace_id)
         if current is not None and current.version == bundle.version:
             return
-        app_id, role_id = self.store.ensure_app(workspace_id, self._default_model(workspace_id))
-        self._publish(workspace_id, role_id, bundle.prompt)
+        app_id = self.store.ensure_app(workspace_id, self._default_model(workspace_id))
+        self._publish(workspace_id, app_id, bundle.prompt)
         enabled = True if current is None else current.enabled
         self.deployments.upsert_console_deployment(
             workspace_id,
             app_id,
             default_code=self.new_code(),
-            data=ConsoleDeploymentInput(enabled=enabled, owner_role_id=role_id, admin_role_id=role_id),
+            data=ConsoleDeploymentInput(enabled=enabled),
         )
         self.store.set_appearance(workspace_id, bundle.appearance)
-        self._attach(workspace_id, app_id, role_id, bundle)
+        self._attach(workspace_id, app_id, bundle)
         guide_id = self.store.ensure_guide(workspace_id)
-        self.knowledge.grant_knowledge_base_roles(workspace_id, guide_id, [role_id])
         self.app_knowledge.set_app_knowledge(workspace_id, app_id, AppKnowledge(knowledge_base_ids=(guide_id,)))
         self._replace_guide(workspace_id, guide_id, bundle.guide)
         self.store.finish_install(workspace_id, bundle.version)
         logger.info("Setup Agent of workspace %s is at version %s", workspace_id, bundle.version[:12])
 
-    def _publish(self, workspace_id: WorkspaceId, role_id: RoleId, prompt: str) -> None:
-        history = self.prompts.history(workspace_id, role_id)
+    def _publish(self, workspace_id: WorkspaceId, app_id: AppId, prompt: str) -> None:
+        history = self.prompts.history(workspace_id, app_id)
         if history and history[0].content == prompt:
             return
-        self.prompts.save_draft(workspace_id, role_id, prompt)
-        self.prompts.publish(workspace_id, role_id, prompt, None)
+        self.prompts.save_draft(workspace_id, app_id, prompt)
+        self.prompts.publish(workspace_id, app_id, prompt, None)
 
-    def _attach(self, workspace_id: WorkspaceId, app_id: AppId, role_id: RoleId, bundle: SetupAgentBundle) -> None:
-        """Exactly the shipped tools, `allow` for the role, with the suggested settings."""
+    def _attach(self, workspace_id: WorkspaceId, app_id: AppId, bundle: SetupAgentBundle) -> None:
+        """Exactly the shipped tools, `allow`, with the suggested settings."""
         shipped = {tool.name: tool for tool in bundle.tools}
         attached = {a.tool: a for a in self.tools.list(workspace_id, app_id)}
         for name in attached.keys() - shipped.keys():
@@ -116,7 +115,7 @@ class SetupAgentService:
                 source=ToolSource.NATIVE,
                 source_id=tool.source_id,
                 fingerprint=tool.fingerprint,
-                modes={role_id: RoleMode(ToolMode.ALLOW)},
+                policy=CallPolicy(ToolMode.ALLOW),
                 approver=ToolApprover.END_USER,
             )
             if name in attached:
@@ -165,7 +164,7 @@ class SetupAgentService:
             workspace_id,
             state.app_id,
             default_code=self.new_code(),
-            data=ConsoleDeploymentInput(enabled=enabled, owner_role_id=state.role_id, admin_role_id=state.role_id),
+            data=ConsoleDeploymentInput(enabled=enabled),
         )
         return SetupAgentSettings(enabled, chosen, self._ready(workspace_id, chosen))
 
@@ -216,10 +215,10 @@ class SetupAgentChatConfigs:
     inner: ChatConfigSource
     agent: SetupAgentService
 
-    def resolve(self, owner: Owner, role: str) -> ChatConfig:
+    def resolve(self, owner: Owner) -> ChatConfig:
         try:
-            return self.inner.resolve(owner, role)
+            return self.inner.resolve(owner)
         except ChatNotConfiguredError:
             if not self.agent.fill_model(owner.workspace_id, owner.app_id):
                 raise
-            return self.inner.resolve(owner, role)
+            return self.inner.resolve(owner)

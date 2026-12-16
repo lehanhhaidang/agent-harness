@@ -1,20 +1,20 @@
 """Records, ports, and errors of the tool policy slice (spec P3-06).
 
-Invariant (the harness's central one, for tools): a run is given only tools an admin attached to its app and
-allowed for at least one of the caller's roles; a role nobody decided about gets nothing.
+Invariant (the harness's central one, for tools): a run is given only tools an admin attached to its app and did
+not block.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Literal, NewType, Protocol
 from uuid import UUID
 
-from domain.tools.policy import RoleMode
+from domain.tools.policy import CallPolicy
 from enums.approvals import ApprovalDecision
-from enums.tool_policy import ToolApprover
+from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import ToolSource
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.tools.contracts import ToolDefinition, ToolsError
 
 AttachmentId = NewType("AttachmentId", UUID)
@@ -34,14 +34,6 @@ UNSET = Unset.UNSET
 
 
 @dataclass(frozen=True, slots=True)
-class AppRoleInfo:
-    id: RoleId
-    name: str
-    anonymous: bool
-    """Some deployment of the app gives this role to visitors who did not sign in."""
-
-
-@dataclass(frozen=True, slots=True)
 class AttachedTool:
     id: AttachmentId
     workspace_id: WorkspaceId
@@ -52,7 +44,7 @@ class AttachedTool:
     """What provided the tool when it was attached (`ToolDefinition.plugin`)."""
     fingerprint: str
     """The definition's hash when an admin last saved this attachment."""
-    modes: Mapping[RoleId, RoleMode] = field(default_factory=dict)
+    policy: CallPolicy = field(default_factory=lambda: CallPolicy(ToolMode.APPROVAL))
     enabled: bool = True
     approver: ToolApprover = ToolApprover.ADMIN
     encrypted_settings: str | None = None
@@ -73,8 +65,7 @@ class AttachmentInput:
     enabled: bool | Unset = UNSET
     settings: Mapping[str, str] | Unset = UNSET
     """Secret values sent back masked keep the stored ones."""
-    modes: Mapping[RoleId, RoleMode] | Unset = UNSET
-    """Only the roles named here change."""
+    policy: CallPolicy | Unset = UNSET
     approver: ToolApprover | Unset = UNSET
     display_label: str | None | Unset = UNSET
     timeout_seconds: int | None | Unset = UNSET
@@ -120,7 +111,7 @@ class AvailableTool:
     definition: ToolDefinition
     attached: bool
     unavailable: UnavailableReason | None
-    suggested_modes: Mapping[RoleId, RoleMode]
+    suggested_policy: CallPolicy
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,8 +136,8 @@ class ToolUse:
 class ToolPolicyStore(Protocol):
     """Every method is scoped to one workspace."""
 
-    def roles(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AppRoleInfo, ...]:
-        """Raises `AppNotFoundError`."""
+    def visitors_allowed(self, workspace_id: WorkspaceId, app_id: AppId) -> bool:
+        """Whether some deployment of the app lets visitors in without signing in. Raises `AppNotFoundError`."""
         ...
 
     def list(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AttachedTool, ...]: ...
@@ -162,7 +153,7 @@ class ToolPolicyStore(Protocol):
         ...
 
     def save(self, attached: AttachedTool) -> None:
-        """Replace the attachment and its modes. Raises `ToolNotAttachedError`."""
+        """Replace the attachment. Raises `ToolNotAttachedError`."""
         ...
 
     def delete(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> None: ...
@@ -180,17 +171,6 @@ class ToolPolicyStore(Protocol):
 
 class ToolNotAvailableError(ToolsError):
     message = "This tool does not exist or is not approved."
-
-
-class AdminToolConsoleOnlyError(ToolsError):
-    """An admin tool attaches only to an app reached from admin channels (spec P4-02, item 5)."""
-
-    def __init__(self, channels: Sequence[str]) -> None:
-        super().__init__(
-            "Admin tools work only in the Admin UI. Turn off this app's other channels first: "
-            + ", ".join(channels)
-            + "."
-        )
 
 
 class ToolAlreadyAttachedError(ToolsError):
@@ -214,4 +194,7 @@ class InvalidToolPolicyError(ToolsError):
 
 
 class EndUserApprovalNeedsIdentityError(ToolsError):
-    message = "A role for visitors who did not sign in cannot confirm calls itself. Choose an admin as approver."
+    message = (
+        "Visitors who did not sign in cannot confirm calls themselves. Choose an admin as approver, or turn off"
+        " visitors without sign-in on this agent's deployments."
+    )

@@ -34,20 +34,14 @@
     "credentials_not_configured": "Save credentials for this provider first.",
     "invalid_credentials_input": "Some credential values are missing or not valid.",
     "app_not_found": "This agent does not exist.",
-    "role_not_found": "This role does not exist.",
     "prompt_version_not_found": "This prompt version does not exist.",
     "app_name_taken": "Another agent already uses this name.",
-    "role_name_taken": "This agent already has a role with this name.",
-    "role_in_use": "Anonymous visitors use this role. Choose another role for them first.",
-    "invalid_app_settings": "Some settings are not valid. Check the origins, the model, and the anonymous role.",
+    "invalid_app_settings": "Some settings are not valid. Check the origins and the model.",
     "empty_prompt": "Write a prompt before publishing.",
     "prompt_conflict": "Someone else published at the same time. Reload and try again.",
     "knowledge_base_not_found": "This knowledge base does not exist.",
     "knowledge_base_name_taken": "Another knowledge base already has this name.",
     "invalid_knowledge_settings": "Some settings are invalid.",
-    "unknown_roles": "Some roles no longer exist.",
-    "roles_outside_knowledge_base": "Documents can only use roles of their knowledge base.",
-    "knowledge_base_roles_in_use": "Some documents are limited to a role you removed. Change them first.",
     "external_knowledge_base": "External knowledge bases have no documents.",
     "pending_file_not_found": "This uploaded file is gone or already used.",
     "unreadable_file": "The file could not be read.",
@@ -67,15 +61,12 @@
     "invalid_signing_key": "The signing key must be a valid ES256 (EC P-256) public key.",
     "signing_key_conflict": "This signing key or key ID is already registered.",
     "signing_key_limit_reached": "This deployment has reached the maximum number of signing keys.",
-    "invalid_role_mapping": "Assign at least one valid role mapping.",
     "invalid_deployment_kind": "This action is not supported for this deployment type.",
-    "console_role_not_mapped": "Your workspace role does not have an agent role assigned for the Admin console.",
-    "standalone_role_not_mapped": "Your workspace role does not have an agent role assigned on this chat page.",
     "history_disabled": "Conversation history is turned off for this chat.",
     "already_decided": "This request was already decided or has expired.",
     "approval_not_found": "This request no longer exists.",
     "not_approver": "This request is not yours to decide.",
-    "app_tool_invalid": "This agent and role cannot be used as a tool.",
+    "app_tool_invalid": "This agent cannot be used as a tool.",
     "app_tool_limit": "The agent has reached its limit of tools.",
     "app_tool_not_found": "This tool does not exist.",
     "blocked_address": "This address is not allowed: it points to a private or internal network.",
@@ -127,7 +118,8 @@
     "workflow_request_not_found": "This request does not exist.",
     "invalid_answer": "The answer does not fit the question.",
     "too_many_runs": "Many runs of this workflow are already waiting. Try again when some have finished.",
-    "invalid_inputs": "Fill in the Start fields correctly."
+    "invalid_inputs": "Fill in the Start fields correctly.",
+    "console_admins_only": "The Setup Agent is for owners and admins of the workspace."
   },
   "nav": {
     "label": "Main",
@@ -183,7 +175,7 @@
     "removeDescription": "They lose access to the console right away.",
     "adminDescription": "You can add or remove members, who can only chat on private pages. Only the owner manages admins.",
     "member": "Member",
-    "roleHint": "Admins configure the workspace. Members can only chat on private standalone pages that give them a role."
+    "roleHint": "Admins configure the workspace. Members can only chat on private standalone pages."
   },
   "providers": {
     "title": "Model providers",
@@ -193,7 +185,7 @@
     "configure": "Configure",
     "saved": "{{provider}} credentials saved.",
     "deleteTitle": "Delete the {{provider}} credentials?",
-    "deleteDescription": "Agents and roles that use this provider stop answering until new credentials are saved.",
+    "deleteDescription": "Agents that use this provider stop answering until new credentials are saved.",
     "checkModel": "Model for the connection test",
     "checkModelHint": "The test sends one tiny request to this model with the values above.",
     "testConnection": "Test connection",
@@ -220,7 +212,7 @@
   },
   "apps": {
     "title": "Agents",
-    "description": "Each agent is one embedded chatbot with its own roles, prompts, and access settings.",
+    "description": "Each agent is one chatbot with its own prompt, model, knowledge, and tools.",
     "listTitle": "All agents",
     "empty": "No agents yet. Create one to get a widget.",
     "code": "Agent code",
@@ -238,14 +230,9 @@
     "jwksUrl": "JWKS URL",
     "jwtIssuer": "Issuer",
     "jwtAudience": "Audience",
-    "rolesClaim": "Roles claim",
-    "rolesClaimHint": "Token claim that lists the user's roles.",
     "anonymous": "Anonymous visitors",
     "anonymousHint": "Visitors who are not signed in on the host site.",
     "anonymousEnabled": "Allow anonymous visitors",
-    "anonymousRole": "Role for anonymous visitors",
-    "anonymousRoleHint": "Required when anonymous visitors are allowed.",
-    "noRole": "No role",
     "widgetAccess": "Widget access",
     "widgetAccessHint": "The host page passes these values to the widget loader.",
     "siteKey": "Site key",
@@ -255,11 +242,6 @@
     "consoleTitle": "Admin console",
     "consoleHint": "Embed this agent inside the Agent Harness Admin UI for signed-in admins. Enabling it switches off any other agent's Admin console embed.",
     "consoleEnabled": "Show this agent in the Admin console",
-    "consoleOwnerRole": "Role for workspace owners",
-    "consoleOwnerRoleHint": "Agent role assigned when the workspace owner opens the console chat.",
-    "consoleAdminRole": "Role for workspace admins",
-    "consoleAdminRoleHint": "Agent role assigned when a workspace admin opens the console chat.",
-    "consoleRoleRequiredHint": "Choose an agent role for at least one workspace role to finish turning this on.",
     "historyEnabled": "Allow users to view and reload past conversations",
     "standaloneTitle": "Standalone chat page",
     "standaloneHint": "Serve a full-page chat interface with a conversation sidebar at its own /s/{code} URL.",
@@ -268,50 +250,10 @@
     "standaloneAccessMode": "Who may open this page",
     "standalonePublic": "Public (anyone with the link)",
     "standalonePrivate": "Private (Agent Harness workspace accounts)",
-    "standaloneVisitorRole": "Role for public visitors",
-    "standaloneVisitorRoleHint": "Agent role assigned to visitors when the page is public.",
-    "standaloneRoleRequiredHint": "Choose the required agent role above to finish turning this page on.",
-    "standaloneMemberRole": "Role for members",
-    "standaloneMemberRoleHint": "Workspace members (chat-only accounts) get this agent role on this page.",
     "deploymentsOn": "Deployments on",
     "showToolActivity": "Show tool activity in chat",
     "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown.",
     "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing."
-  },
-  "roles": {
-    "title": "Roles",
-    "description": "Each end-user role gets its own prompt and may use its own model.",
-    "empty": "No roles yet.",
-    "model": "Model",
-    "modelHint": "Leave the provider empty to use the agent's model.",
-    "modelSaved": "Role model saved.",
-    "appModel": "Agent's model",
-    "published": "Published",
-    "notPublished": "Not published",
-    "version": "Version {{version}}",
-    "newRole": "New role name",
-    "add": "Add role",
-    "deleteTitle": "Delete the role {{name}}?",
-    "deleteDescription": "Its prompt and history are deleted too.",
-    "back": "Back to agent",
-    "roleTitle": "Role: {{name}}",
-    "effectiveModel": "Effective model",
-    "usedBy": "Used by",
-    "noModel": "No model: set one here or on the agent",
-    "appModelValue": "Agent model: {{model}}",
-    "providerMissing": "provider not connected",
-    "deleteAffects": "These deployments use this role and will stop giving it: {{deployments}}.",
-    "singleTitle": "Prompt",
-    "singleDescription": "What the assistant is told before every chat. Publish to make a change live.",
-    "secondTitle": "Different answers for different users",
-    "secondDescription": "Add a second role when some users need another prompt or other tools.",
-    "addSecond": "Add a second role",
-    "playground": {
-      "title": "Try it",
-      "description": "Chat with the saved draft, using the agent's knowledge and tools. Nothing here is kept, and tools that need approval are refused.",
-      "role": "Chat as",
-      "clear": "New chat"
-    }
   },
   "prompt": {
     "title": "Prompt",
@@ -332,7 +274,16 @@
     "restoreTitle": "Restore version {{version}} to the draft?",
     "restoreDescription": "The current draft is replaced. What end users get does not change until you publish.",
     "variables": "Variables you can use:",
-    "variablesSignedIn": "* Only for visitors signed in on the host site; empty for anonymous visitors."
+    "variablesSignedIn": "* Only for visitors signed in on the host site; empty for anonymous visitors.",
+    "pageTitle": "Prompt",
+    "pageDescription": "What the assistant is told before every chat. Publish to make a change live.",
+    "notPublished": "Not published",
+    "version": "Version {{version}}",
+    "playground": {
+      "title": "Try it",
+      "description": "Chat with the saved draft, using the agent's knowledge and tools. Nothing here is kept, and tools that need approval are refused.",
+      "clear": "New chat"
+    }
   },
   "usage": {
     "title": "Usage",
@@ -392,7 +343,6 @@
       "origin_not_allowed": "This chat cannot be used on this site.",
       "anonymous_access_denied": "Sign in on this site to use the chat.",
       "invalid_host_token": "Your sign-in has expired. Reload the page.",
-      "no_allowed_role": "Your account cannot use this chat.",
       "host_auth_not_configured": "This chat is not set up for signed-in users."
     },
     "sources": "Sources",
@@ -516,8 +466,7 @@
     }
   },
   "standalone": {
-    "notFound": "This chat page does not exist or is turned off.",
-    "roleNotMapped": "Your workspace account does not have a role assigned for this chat page."
+    "notFound": "This chat page does not exist or is turned off."
   },
   "knowledge": {
     "title": "Knowledge",
@@ -531,7 +480,6 @@
     "descriptionField": "Description",
     "documentCount_one": "{{count}} document",
     "documentCount_other": "{{count}} documents",
-    "noRoles": "no role may read it yet",
     "general": "General",
     "chunking": "Chunking",
     "chunkingHint": "How documents are cut into chunks. The mode is fixed once the base exists.",
@@ -582,9 +530,6 @@
       "external": "External service"
     },
     "saved": "Knowledge base saved.",
-    "access": "Who may read it",
-    "accessHint": "End users with one of these roles get answers from this base. Documents can narrow it further.",
-    "noRoleOptions": "No agent has roles yet. Add roles to an agent first.",
     "deleteTitle": "Delete knowledge base",
     "deleteHint": "Its documents, chunks, and search index are deleted. This cannot be undone.",
     "deleteCountHint_one": "{{count}} document and all of its chunks and search entries will be permanently deleted.",
@@ -677,9 +622,9 @@
       "identityMode": "Identity sent",
       "identityHint": "What the service is told about who is asking. The identity comes from a verified token.",
       "identity": {
-        "id_and_roles": "User id and roles",
         "none": "Nothing",
-        "full": "User id, roles, and other claims (name, email)"
+        "full": "User id and other claims (name, email)",
+        "id": "User id"
       },
       "timeout": "Timeout (seconds)",
       "usedBy_one": "used by {{count}} knowledge base",
@@ -701,7 +646,6 @@
       "upload": "Upload files",
       "status": "Status",
       "size": "Size",
-      "access": "Who may read it",
       "enabled": "Enabled",
       "enabledFor": "{{name}} is used in answers",
       "chunks_one": "{{count}} chunk",
@@ -709,12 +653,7 @@
       "reindex": "Index again",
       "deleteTitle": "Delete {{name}}?",
       "deleteHint": "The file, its chunks, and its search entries are deleted. This cannot be undone.",
-      "inherits": "Same as the base",
-      "limited_one": "Limited to {{count}} role",
-      "limited_other": "Limited to {{count}} roles",
-      "rolesTitle": "Who may read {{name}}",
-      "rolesHint": "Tick roles to narrow this document to them. Tick none to follow the knowledge base.",
-      "noBaseRoles": "The knowledge base grants no roles yet. Set them in its settings first."
+      "inherits": "Same as the base"
     },
     "segments": {
       "summary": "{{total}} chunks",
@@ -730,28 +669,23 @@
     },
     "app": {
       "title": "Knowledge",
-      "hint": "Every question searches these bases with the asker's roles. Each base uses its own search method; top K and the threshold below cut the merged results.",
+      "hint": "Every question searches these bases. Everyone who can chat with this agent can read them, so keep internal documents on an agent of their own. Each base uses its own search method; top K and the threshold below cut the merged results.",
       "bases": "Knowledge bases",
       "noBases": "No knowledge bases yet.",
       "topKHint": "Chunks given to the model per question (1 to 20).",
       "showSources": "Show the sources under answers in the widget",
       "saved": "Knowledge settings saved.",
-      "readableBy": "Readable by: {{roles}}",
-      "noReader": "No role of this agent can read it.",
-      "grantRoles": "Roles of this agent that can read it",
       "grantRead": "Grant read access",
       "manageAccess": "Manage all access"
     },
     "test": {
       "title": "Retrieval test",
-      "hint": "Search as an end user with the ticked roles would. Roles without access find nothing.",
+      "hint": "Search as an end user of an agent with this base would.",
       "query": "Question",
-      "roles": "Search as",
-      "noAccess": "no access",
       "run": "Search",
       "results_one": "{{count}} result",
       "results_other": "{{count}} results",
-      "nothing": "Nothing found for these roles.",
+      "nothing": "Nothing found.",
       "score": "score {{score}}",
       "vector": "vector {{score}}",
       "keyword": "keywords {{score}}",
@@ -775,7 +709,6 @@
   "appNav": {
     "label": "Agent",
     "overview": "Overview",
-    "roles": "Roles & prompts",
     "model": "Model",
     "knowledge": "Knowledge",
     "deployments": "Deployments",
@@ -785,7 +718,8 @@
     "build": "Build",
     "ship": "Ship & monitor",
     "switchApp": "Switch agent",
-    "allApps": "All agents"
+    "allApps": "All agents",
+    "prompt": "Prompt"
   },
   "readiness": {
     "title": "Readiness",
@@ -799,10 +733,10 @@
     "fix": "Fix",
     "groups": {
       "model": "Model",
-      "roles": "Roles",
       "knowledge": "Knowledge",
       "tools": "Tools",
-      "deployments": "Deployments"
+      "deployments": "Deployments",
+      "prompt": "Prompt"
     },
     "status": {
       "done": "Done",
@@ -815,14 +749,6 @@
         "done": "{{name}} has a model",
         "failing": "{{name}} has no model, or its provider is not connected"
       },
-      "role_prompt_unpublished": {
-        "done": "{{name}} has a published prompt",
-        "failing": "{{name}} has no published prompt"
-      },
-      "knowledge_no_reader": {
-        "done": "{{name}} is readable by a role of this agent",
-        "failing": "No role of this agent can read {{name}}"
-      },
       "knowledge_not_indexed": {
         "done": "{{name}} has indexed documents",
         "failing": "{{name}} has no indexed document yet"
@@ -830,9 +756,6 @@
       "tool_unavailable": {
         "done": "{{name}} can be used",
         "failing": "{{name}} cannot run: it needs credentials, approval, or no longer exists"
-      },
-      "tool_blocked_for_all_roles": {
-        "failing": "No role may use {{name}}"
       },
       "tool_changed": {
         "failing": "{{name}} changed since you last saved it"
@@ -843,10 +766,6 @@
       "many_tools": {
         "failing": "{{name}} tools are on; models choose worse with many tools"
       },
-      "deployment_role_unready": {
-        "done": "{{name}} gives only ready roles",
-        "failing": "{{name}} gives a role that is not ready"
-      },
       "widget_no_entry": {
         "done": "{{name}} lets visitors in",
         "failing": "{{name}} has neither anonymous access with an origin nor host sign-in"
@@ -856,6 +775,13 @@
       },
       "console_replaced": {
         "failing": "{{name}} is off: another agent's console assistant is active"
+      },
+      "prompt_unpublished": {
+        "done": "The prompt is published",
+        "failing": "The prompt is not published yet"
+      },
+      "tool_blocked": {
+        "failing": "{{name}} is blocked"
       }
     }
   },
@@ -902,7 +828,7 @@
       "connect": "Connect",
       "history": "Chat history",
       "advanced": "Advanced settings",
-      "advancedHint": "Host sign-in, signing keys, role mapping, limits, and tools for debugging. Most deployments do not need them.",
+      "advancedHint": "Host sign-in, signing keys, limits, and tools for debugging. Most deployments do not need them.",
       "needsAttention": "Needs attention",
       "appearance": "Appearance",
       "appearanceHint": "Customize theme, accent color, welcome copy, and starter prompts. Changes apply live to every embedded or standalone chat."
@@ -945,29 +871,13 @@
       "preview": "Live preview"
     },
     "deleteTitle": "Delete deployment",
-    "deleteHint": "Its conversations, keys, and role mappings are deleted with it.",
+    "deleteHint": "Its conversations and keys are deleted with it.",
     "deleteConfirm": "Delete {{name}}?",
-    "roleUnpublished": "{{name}} — prompt not published",
-    "roleUnpublishedWarning": "This role has no published prompt: chats that get it will fail until it is published.",
     "hostSignInHint": "For users who are signed in on your site: your server signs a short-lived ES256 token.",
     "fields": {
       "jwks_url": "JWKS URL (optional with signing keys)",
       "jwt_issuer": "Issuer",
-      "jwt_audience": "Audience",
-      "roles_claim": "Roles claim"
-    },
-    "mappingTitle": "Role mapping",
-    "mappingHint": "How role values in user tokens become agent roles.",
-    "mappingMode": "Mode",
-    "modeDirect": "Direct: match role names",
-    "modeExplicit": "Explicit: only the mappings below",
-    "externalRole": "Role value in the token",
-    "appRole": "Agent role",
-    "addMapping": "Add mapping",
-    "workspaceRole": {
-      "owner": "Role for the owner",
-      "admin": "Role for admins",
-      "member": "Role for members"
+      "jwt_audience": "Audience"
     },
     "signingKeys": "Signing keys",
     "signingKeysHint": "Public keys that verify user tokens signed by your server. Keep at most a few for rotation.",
@@ -996,11 +906,10 @@
     "createApiKey": "Create API key",
     "identityMode": "Identity",
     "identityModes": {
-      "fixed_roles": "Fixed roles",
-      "verified_user": "Verified user token"
+      "verified_user": "Verified user token",
+      "server_key": "Server key"
     },
-    "keyRoles": "Roles the key gives",
-    "verifiedUserHint": "Each request also sends the user's token signed by your server; roles come from it.",
+    "verifiedUserHint": "Each request also sends the user's token signed by your server.",
     "lastUsed": "last used {{when}}",
     "neverUsed": "never used",
     "revoke": "Revoke",
@@ -1044,9 +953,6 @@
     "seconds_other": "{{count}} seconds",
     "issuerOk": "Issuer matches",
     "audienceOk": "Audience matches",
-    "rawRoles": "Roles in the token",
-    "matchedRoles": "Agent roles matched",
-    "unmatchedRoles": "Unmatched values",
     "yes": "Yes",
     "no": "No",
     "reasons": {
@@ -1060,11 +966,14 @@
       "expired": "The token has expired.",
       "wrong_issuer": "The issuer does not match.",
       "wrong_audience": "The audience does not match.",
-      "missing_subject": "The token has no sub.",
-      "no_allowed_role": "No role in the token matches an agent role."
+      "missing_subject": "The token has no sub."
     },
     "tokenSnippets": "Sign a user token",
-    "tokenSnippetsHint": "Code for your backend to sign the token that host sign-in checks."
+    "tokenSnippetsHint": "Code for your backend to sign the token that host sign-in checks.",
+    "serverKeyHint": "Your server calls as itself. It may name its own user with external_user_id, for example a Telegram chat id.",
+    "publicHint": "Anyone with the link can chat without signing in.",
+    "privateHint": "Members of this workspace chat after signing in.",
+    "attributes": "Claims passed to the prompt"
   },
   "toolArguments": {
     "none": "No details.",
@@ -1264,17 +1173,15 @@
       "meaning": "What it means"
     },
     "apps": {
-      "description": "An agent that other agents can ask a question. It answers with its own prompt and knowledge, as the role you choose.",
+      "description": "An agent that other agents can ask a question. It answers with its own prompt, knowledge, and tools.",
       "empty": "No agent is offered as a tool yet.",
       "add": "Offer an agent",
       "addTitle": "Offer an agent as a tool",
       "editTitle": "Edit the tool",
       "app": "Agent",
       "chooseApp": "Choose an agent",
-      "role": "Runs as",
-      "roleHint": "It can read what this role may read, whoever asks.",
       "descriptionHint": "Say what questions this agent can answer.",
-      "runsAs": "{{app}}, as {{role}}"
+      "asks": "Asks {{app}}"
     },
     "sandbox": {
       "description": "Where the run_code tool runs Python that a model writes.",
@@ -1310,7 +1217,6 @@
     "displayLabel": "Name in the chat",
     "displayLabelHint": "Users see this instead of the tool's technical name, for example \"Create a ticket\".",
     "who": "Who may use it",
-    "modeFor": "Access of {{role}}",
     "modes": {
       "allow": "Allow",
       "approval": "Needs approval",
@@ -1351,7 +1257,7 @@
       "admin": "Approved by an admin",
       "end_user": "Confirmed by the user"
     },
-    "visitorsCannotConfirm": "Visitors who did not sign in cannot confirm.",
+    "visitorsCannotConfirm": "Visitors who do not sign in cannot confirm calls themselves, so an admin approves.",
     "approvalMinutes": "Time to decide (minutes)",
     "suggestedUpTo": "Empty: {{suggested}}. Up to {{max}}.",
     "onTimeout": "When nobody decides",
@@ -1366,7 +1272,8 @@
     "maxToolCalls": "Tool calls in one answer",
     "advanced": "Advanced",
     "advancedHint": "Approve only for some arguments, how long to wait for approval, and call limits.",
-    "conditionFor": "When {{role}} needs approval"
+    "mode": "What the agent may do with it",
+    "condition": "When it needs approval"
   },
   "approvals": {
     "title": "Approvals",
@@ -1387,7 +1294,7 @@
       "answered": "Answered",
       "declined": "Declined"
     },
-    "askedBy": "{{app}} · asked by {{who}} as {{role}}",
+    "askedBy": "{{app}} · asked by {{who}}",
     "askedAt": "Asked {{when}}",
     "conversation": "Last messages",
     "user": "User:",
@@ -1460,7 +1367,7 @@
     "hero": {
       "badge": "Self-hosted · Docker Compose · Permission-aware RAG & Approvals",
       "title": "Drop a production AI agent next to any app.",
-      "subtitle": "Add one service to your docker-compose.yml and one script tag to your site. Manage prompts per role, permission-filtered RAG, human tool approvals, and audit logs from a single self-hosted console.",
+      "subtitle": "Add one service to your docker-compose.yml and one script tag to your site. Manage agents and their prompts, scoped RAG, human tool approvals, and audit logs from a single self-hosted console.",
       "ctaPrimary": "Open Admin Console",
       "ctaSecondary": "2-minute Quickstart"
     },
@@ -1472,7 +1379,7 @@
       },
       "approval": {
         "title": "Issue refund",
-        "meta": "Requested by Support Assistant · caller: minh@company.io (role: staff)",
+        "meta": "Requested by Support Assistant · caller: minh@company.io",
         "paused": "Paused · Expires in 24m",
         "approved": "Approved · Run resumed",
         "rejected": "Rejected · Model notified",
@@ -1484,13 +1391,13 @@
         "reset": "Reset demo"
       },
       "rag": {
-        "title": "Retrieval test · Role-filtered query",
-        "badge": "role = anonymous",
+        "title": "Retrieval test · Scoped query",
+        "badge": "agent = Support",
         "allowed": "allowed",
         "filtered": "filtered out",
         "doc1": "Annual plans include a 14-day pro-rata refund window…",
         "doc2": "Workspace owners can invite admins or members…",
-        "doc3": "Excluded in vector WHERE clause (requires role: staff)"
+        "doc3": "Excluded in the vector WHERE clause (another agent's knowledge base)"
       },
       "embed": {
         "title": "Web widget · Cross-origin embed",
@@ -1505,9 +1412,9 @@
       "title": "Not another prompt wrapper. A governed agent runtime.",
       "subtitle": "Policies are never hard-coded. Your host backend proves who the user is; Agent Harness enforces what they can read and which tools need human sign-off.",
       "identityTitle": "Verified end-user identity",
-      "identityDesc": "Your backend signs a short-lived JWT verified via JWKS or browser-generated ES256 keys, complete with explicit role mapping and a dry-run token inspector.",
+      "identityDesc": "Your backend signs a short-lived JWT verified via JWKS or browser-generated ES256 keys, with a dry-run token inspector.",
       "ragTitle": "Permission-aware hybrid RAG",
-      "ragDesc": "Docling parsing, parent-child chunking, weighted vector + full-text search, and spotlighting—filtered by caller role inside the database query itself.",
+      "ragDesc": "Docling parsing, parent-child chunking, weighted vector + full-text search, and spotlighting, limited to the agent's own knowledge inside the database query itself.",
       "approvalTitle": "Human approval per tool call",
       "approvalDesc": "Powered by Pydantic AI with MCP over HTTP (pinned descriptions), OpenAPI, HTTP tools, and isolated code sandboxes. Side-effecting calls pause with idempotency until approved.",
       "opsTitle": "Draft playground, rate limits & audit log",
@@ -1516,7 +1423,7 @@
     "arch": {
       "eyebrow": "Composable self-hosted architecture",
       "title": "One Docker image. Pluggable at every layer.",
-      "subtitle": "Only your master encryption key and infrastructure URLs live in environment variables. Every provider, prompt, role, and policy is stored in PostgreSQL and edited in the Admin UI.",
+      "subtitle": "Only your master encryption key and infrastructure URLs live in environment variables. Every provider, prompt, and policy is stored in PostgreSQL and edited in the Admin UI.",
       "edgeTitle": "Host & Surfaces",
       "edgeDesc": "Iframe widget, /s/:code standalone chat, Console assistant, REST/SSE API",
       "apiTitle": "FastAPI + SSE Relay",
@@ -1709,7 +1616,6 @@
       "use": "Use an agent",
       "define": "Define here",
       "agent": "Agent",
-      "role": "Role",
       "tools": "Tools",
       "source": "Where the agent comes from"
     },
@@ -1818,7 +1724,6 @@
       "message": "Message",
       "instructions": "Instructions",
       "agent_id": "Agent",
-      "role_id": "Role",
       "mode": "Where the agent comes from",
       "tools": "Tools",
       "tool": "Tool",

@@ -150,10 +150,10 @@ def _agent(step: Step, deps: StepTools) -> NodeResult:
         raise NodeFailedError("agent_unavailable")
     chat_run = step.earlier.get("chat_run_id")
     if chat_run is None:
-        agent_id, role_id = _agent_of(step, deps.agents)
+        agent_id = _agent_of(step, deps.agents)
         message = fill(str(step.settings["message"]), step.scope)
         agents = deps.agents
-        started = agents.create(step.workspace_id, agent_id, role_id, message)
+        started = agents.create(step.workspace_id, agent_id, message)
         raise NodeWaitingError(started, {"chat_run_id": str(started)}, then=lambda: agents.launch(started))
     state = deps.agents.state(UUID(str(chat_run)))
     if not state.finished:
@@ -164,11 +164,11 @@ def _agent(step: Step, deps: StepTools) -> NodeResult:
     return NodeResult(outputs, OUT, state.input_tokens, state.output_tokens)
 
 
-def _agent_of(step: Step, agents: WorkflowAgents) -> tuple[UUID, UUID]:
+def _agent_of(step: Step, agents: WorkflowAgents) -> UUID:
     settings = step.settings
     if settings.get("mode") == "use":
         try:
-            return UUID(str(settings["agent_id"])), UUID(str(settings["role_id"]))
+            return UUID(str(settings["agent_id"]))
         except ValueError as error:
             raise NodeFailedError("agent_not_found", "The chosen agent no longer exists.") from error
     if step.workflow_id is None:

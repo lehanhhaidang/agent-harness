@@ -257,7 +257,7 @@ function startProblems(settings: Settings): Found[] {
 
 function agentProblems(settings: Settings): Found[] {
   const found = missing(settings, "message");
-  if (settings.mode === "use") return [...found, ...missing(settings, "agent_id", "role_id")];
+  if (settings.mode === "use") return [...found, ...missing(settings, "agent_id")];
   if (settings.mode !== "define") return [...found, ["mode", "setting_required"]];
   found.push(
     ...modelProblems(settings),

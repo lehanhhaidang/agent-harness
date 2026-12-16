@@ -1,4 +1,4 @@
-"""Knowledge bases, their documents and segments, read access by role, and workspace upload limits."""
+"""Knowledge bases, their documents and segments, and workspace upload limits."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from extensions.dependencies import ServicesDep
-from services.apps.contracts import RoleId
 from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
 from services.knowledge.contracts import (
@@ -84,10 +83,6 @@ class KnowledgeBaseBody(BaseModel):
     """Set to create an external knowledge base, searched by that connection. Fixed at creation."""
 
 
-class RolesBody(BaseModel):
-    role_ids: list[UUID] = Field(max_length=200)
-
-
 class EnabledBody(BaseModel):
     enabled: bool
 
@@ -119,7 +114,6 @@ class KnowledgeBaseResponse(KnowledgeBaseBody):
     search_mode: SearchMode
     """`external` for an external base; else `full_text` until an embedding model is chosen."""
     embedding_dimension: int | None
-    role_ids: list[UUID]
     document_count: int
     created_at: datetime
 
@@ -135,8 +129,6 @@ class DocumentResponse(BaseModel):
     enabled: bool
     char_count: int
     segment_count: int
-    role_ids: list[UUID]
-    """Empty: the document inherits the knowledge base's roles."""
     warnings: list[str]
     """From the last indexing, for example `legacy_vietnamese_font` or `no_embedding_model`."""
     created_at: datetime
@@ -155,13 +147,6 @@ class SegmentResponse(BaseModel):
 class SegmentPageResponse(BaseModel):
     items: list[SegmentResponse]
     total: int
-
-
-class RoleOptionResponse(BaseModel):
-    id: UUID
-    app_id: UUID
-    app_name: str
-    name: str
 
 
 class ReaderStatusResponse(BaseModel):
@@ -244,7 +229,6 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
         ),
         search_mode=record.search_mode,
         embedding_dimension=record.embedding_dimension,
-        role_ids=list(record.role_ids),
         document_count=record.document_count,
         created_at=record.created_at,
     )
@@ -262,7 +246,6 @@ def document_response(record: DocumentRecord) -> DocumentResponse:
         enabled=record.enabled,
         char_count=record.char_count,
         segment_count=record.segment_count,
-        role_ids=list(record.role_ids),
         warnings=list(record.warnings),
         created_at=record.created_at,
     )
@@ -289,10 +272,6 @@ def _limits(limits: UploadLimits, ceiling_bytes: int, supported: frozenset[str])
     )
 
 
-def _roles(body: RolesBody) -> list[RoleId]:
-    return [RoleId(r) for r in body.role_ids]
-
-
 # ---------- knowledge bases ----------
 
 
@@ -303,17 +282,7 @@ def list_knowledge_bases(caller: AdminDep, services: ServicesDep) -> list[Knowle
 
 @router.post("/knowledge-bases", response_model=KnowledgeBaseResponse, status_code=status.HTTP_201_CREATED)
 def create_knowledge_base(body: KnowledgeBaseBody, caller: AdminDep, services: ServicesDep) -> KnowledgeBaseResponse:
-    """New knowledge bases grant no roles; nobody can read them until roles are set."""
     return _knowledge_base(services.knowledge.create(caller, _settings(body)))
-
-
-@router.get("/knowledge-bases/role-options", response_model=list[RoleOptionResponse])
-def list_knowledge_role_options(caller: AdminDep, services: ServicesDep) -> list[RoleOptionResponse]:
-    """Every app role in the workspace, to choose who may read a knowledge base."""
-    return [
-        RoleOptionResponse(id=o.id, app_id=o.app_id, app_name=o.app_name, name=o.name)
-        for o in services.knowledge.role_options(caller)
-    ]
 
 
 @router.get("/readers", response_model=list[ReaderStatusResponse])
@@ -341,25 +310,6 @@ def update_knowledge_base(
 @router.delete("/knowledge-bases/{kb_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_knowledge_base(kb_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     services.knowledge.delete(caller, KnowledgeBaseId(kb_id))
-
-
-@router.put("/knowledge-bases/{kb_id}/roles", response_model=KnowledgeBaseResponse)
-def set_knowledge_base_roles(
-    kb_id: UUID, body: RolesBody, caller: AdminDep, services: ServicesDep
-) -> KnowledgeBaseResponse:
-    """Replace the roles that may read the knowledge base. Refused while documents are limited to a removed role."""
-    return _knowledge_base(services.knowledge.set_roles(caller, KnowledgeBaseId(kb_id), _roles(body)))
-
-
-@router.post("/knowledge-bases/{kb_id}/roles/grant", response_model=KnowledgeBaseResponse)
-def grant_knowledge_base_roles(
-    kb_id: UUID, body: RolesBody, caller: AdminDep, services: ServicesDep
-) -> KnowledgeBaseResponse:
-    """Add roles that may read the knowledge base, keeping the roles it already has."""
-    return _knowledge_base(services.knowledge.grant_roles(caller, KnowledgeBaseId(kb_id), _roles(body)))
-
-
-# ---------- documents ----------
 
 
 @router.get("/knowledge-bases/{kb_id}/documents", response_model=list[DocumentResponse])
@@ -390,15 +340,6 @@ def set_document_enabled(
     kb_id: UUID, doc_id: UUID, body: EnabledBody, caller: AdminDep, services: ServicesDep
 ) -> DocumentResponse:
     record = services.knowledge.set_document_enabled(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id), body.enabled)
-    return document_response(record)
-
-
-@router.put("/knowledge-bases/{kb_id}/documents/{doc_id}/roles", response_model=DocumentResponse)
-def set_document_roles(
-    kb_id: UUID, doc_id: UUID, body: RolesBody, caller: AdminDep, services: ServicesDep
-) -> DocumentResponse:
-    """Limit the document to some of its knowledge base's roles. An empty list means it inherits them."""
-    record = services.knowledge.set_document_roles(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id), _roles(body))
     return document_response(record)
 
 

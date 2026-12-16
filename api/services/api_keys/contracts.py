@@ -1,13 +1,12 @@
 """Records, ports, and errors of the API keys slice (headless `/v1` API)."""
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import NewType, Protocol
 from uuid import UUID
 
 from enums.deployments import ApiKeyIdentityMode
-from libs.caller import AppId, DeploymentId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, WorkspaceId
 
 ApiKeyId = NewType("ApiKeyId", UUID)
 
@@ -23,7 +22,6 @@ class ApiKeyRecord:
     deployment_id: DeploymentId
     name: str
     identity_mode: ApiKeyIdentityMode
-    role_ids: tuple[RoleId, ...]
     key_prefix: str
     created_at: datetime
     last_used_at: datetime | None
@@ -40,7 +38,6 @@ class CreatedApiKey:
 class NewApiKey:
     name: str
     identity_mode: ApiKeyIdentityMode
-    role_ids: tuple[RoleId, ...]
     key_prefix: str
     key_hash: str
 
@@ -54,8 +51,6 @@ class ApiKeyPrincipal:
     app_id: AppId
     deployment_id: DeploymentId
     identity_mode: ApiKeyIdentityMode
-    roles: tuple[tuple[RoleId, str], ...]
-    """Fixed roles bound on the key, as (id, name), in creation order."""
     last_used_at: datetime | None
 
 
@@ -82,11 +77,7 @@ class ApiKeyNotFoundError(ApiKeysError):
 
 
 class InvalidApiKeySettingsError(ApiKeysError):
-    message = "Give the key a name of 1 to 128 characters, and fixed roles only to a fixed-roles key."
-
-
-class UnknownApiKeyRolesError(ApiKeysError):
-    message = "Every role must belong to this deployment's app."
+    message = "Give the key a name of 1 to 128 characters."
 
 
 class ApiKeyLimitReachedError(ApiKeysError):
@@ -114,8 +105,8 @@ class ApiKeyStore(Protocol):
     def create(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, key: NewApiKey, *, max_keys: int
     ) -> ApiKeyRecord:
-        """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (not an `api` deployment),
-        `UnknownApiKeyRolesError`, or `ApiKeyLimitReachedError`."""
+        """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (not an `api` deployment), or
+        `ApiKeyLimitReachedError`."""
         ...
 
     def list_keys(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> list[ApiKeyRecord]:
@@ -133,7 +124,3 @@ class ApiKeyStore(Protocol):
     def touch(self, key_id: ApiKeyId, now: datetime, older_than: datetime) -> None:
         """Set `last_used_at = now` unless it is already after `older_than`."""
         ...
-
-
-def fixed_role_ids(roles: Sequence[tuple[RoleId, str]]) -> tuple[RoleId, ...]:
-    return tuple(role_id for role_id, _ in roles)

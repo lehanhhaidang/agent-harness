@@ -1,6 +1,6 @@
-"""Integration tests for P2-01: deployment isolation, disabled deployments, role restrict, and attachments."""
+"""Integration tests for P2-01: deployment isolation, disabled deployments, and attachments."""
 
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,19 +9,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.deployments import DeploymentKind
-from libs.caller import AppId, DeploymentId, RoleId, WorkspaceId
-from models import App, AppRole, Conversation, Deployment, MessageAttachment, UploadedFile, Workspace
-from repositories.apps.app_repository import SqlAppStore
+from libs.caller import AppId, DeploymentId, WorkspaceId
+from models import App, Conversation, Deployment, MessageAttachment, UploadedFile, Workspace
 from repositories.chat.chat_repository import SqlChatStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
-from services.apps.contracts import RoleInUseError
 from services.chat.contracts import NewRun, Owner, RunNotFoundError
 from services.files.contracts import FileId
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 
 
-def _seed_workspace_and_app(session_factory: sessionmaker[Session]) -> tuple[WorkspaceId, AppId, RoleId]:
+def _seed_workspace_and_app(session_factory: sessionmaker[Session]) -> tuple[WorkspaceId, AppId]:
     with session_factory.begin() as session:
         ws = Workspace(name=f"ws-{uuid4()}")
         session.add(ws)
@@ -29,10 +27,7 @@ def _seed_workspace_and_app(session_factory: sessionmaker[Session]) -> tuple[Wor
         app = App(workspace_id=ws.id, name="Support")
         session.add(app)
         session.flush()
-        role = AppRole(workspace_id=ws.id, app_id=app.id, name="guest")
-        session.add(role)
-        session.flush()
-        return WorkspaceId(ws.id), AppId(app.id), RoleId(role.id)
+        return WorkspaceId(ws.id), AppId(app.id)
 
 
 def _add_widget_deployment(
@@ -42,7 +37,6 @@ def _add_widget_deployment(
     code: str,
     *,
     enabled: bool = True,
-    anonymous_role_id: UUID | None = None,
 ) -> DeploymentId:
     with session_factory.begin() as session:
         dep = Deployment(
@@ -54,8 +48,7 @@ def _add_widget_deployment(
             enabled=enabled,
             site_key=f"pk_{code}",
             allowed_origins=["https://host.example"],
-            anonymous_enabled=anonymous_role_id is not None,
-            anonymous_role_id=anonymous_role_id,
+            anonymous_enabled=True,
         )
         session.add(dep)
         session.flush()
@@ -63,9 +56,9 @@ def _add_widget_deployment(
 
 
 def test_end_users_and_conversations_are_isolated_per_deployment(session_factory: sessionmaker[Session]) -> None:
-    workspace_id, app_id, role_id = _seed_workspace_and_app(session_factory)
-    dep1 = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-one", anonymous_role_id=role_id)
-    dep2 = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-two", anonymous_role_id=role_id)
+    workspace_id, app_id = _seed_workspace_and_app(session_factory)
+    dep1 = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-one")
+    dep2 = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-two")
 
     directory = SqlPublicAppDirectory(session_factory)
     end_users = SqlEndUserStore(session_factory)
@@ -83,8 +76,8 @@ def test_end_users_and_conversations_are_isolated_per_deployment(session_factory
     owner2 = Owner(workspace_id=workspace_id, app_id=app_id, deployment_id=dep2, end_user_id=user2)
     same_user_wrong_dep = Owner(workspace_id=workspace_id, app_id=app_id, deployment_id=dep2, end_user_id=user1)
 
-    conv1 = chat.start_conversation(owner1, "guest", title="Hello")
-    run1 = chat.create_run(owner1, conv1, NewRun(role="guest", role_ids=(role_id,), query="Hello", variables={}))
+    conv1 = chat.start_conversation(owner1, title="Hello")
+    run1 = chat.create_run(owner1, conv1, NewRun(query="Hello", variables={}))
 
     assert chat.conversation_exists(owner1, conv1) is True
     assert chat.conversation_exists(owner2, conv1) is False
@@ -98,8 +91,8 @@ def test_end_users_and_conversations_are_isolated_per_deployment(session_factory
 def test_message_attachments_persist_order_restrict_file_delete_and_cascade(
     session_factory: sessionmaker[Session],
 ) -> None:
-    workspace_id, app_id, role_id = _seed_workspace_and_app(session_factory)
-    dep_id = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-files", anonymous_role_id=role_id)
+    workspace_id, app_id = _seed_workspace_and_app(session_factory)
+    dep_id = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-files")
     directory = SqlPublicAppDirectory(session_factory)
     pub = directory.find_by_code("dep-files")
     assert pub is not None
@@ -128,11 +121,11 @@ def test_message_attachments_persist_order_restrict_file_delete_and_cascade(
 
     chat = SqlChatStore(session_factory)
     owner = Owner(workspace_id=workspace_id, app_id=app_id, deployment_id=dep_id, end_user_id=user_id)
-    conv_id = chat.start_conversation(owner, "guest", title="Files")
+    conv_id = chat.start_conversation(owner, title="Files")
     run_id = chat.create_run(
         owner,
         conv_id,
-        NewRun(role="guest", role_ids=(role_id,), query="See attached", variables={}, attachment_file_ids=file_ids),
+        NewRun(query="See attached", variables={}, attachment_file_ids=file_ids),
     )
 
     assert chat.get_run(owner, run_id).attachment_file_ids == file_ids
@@ -150,18 +143,6 @@ def test_message_attachments_persist_order_restrict_file_delete_and_cascade(
         assert session.scalars(select(MessageAttachment)).all() == []
 
 
-def test_deleting_role_used_by_secondary_deployment_raises_role_in_use(
-    session_factory: sessionmaker[Session],
-) -> None:
-    workspace_id, app_id, role_id = _seed_workspace_and_app(session_factory)
-    _add_widget_deployment(session_factory, workspace_id, app_id, "primary", anonymous_role_id=None)
-    _add_widget_deployment(session_factory, workspace_id, app_id, "secondary", anonymous_role_id=role_id)
-
-    store = SqlAppStore(session_factory)
-    with pytest.raises(RoleInUseError):
-        store.delete_role(workspace_id, role_id)
-
-
 def test_disabled_widget_deployment_behaves_as_unknown_app(
     client: TestClient, session_factory: sessionmaker[Session]
 ) -> None:
@@ -173,14 +154,12 @@ def test_disabled_widget_deployment_behaves_as_unknown_app(
         json={"name": "Support", "allowed_origins": ["https://host.example"]},
         headers=csrf,
     ).json()
-    guest = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "guest"}, headers=csrf).json()
     client.put(
         f"/console/api/apps/{app['id']}",
         json={
             "name": "Support",
             "allowed_origins": ["https://host.example"],
             "anonymous_enabled": True,
-            "anonymous_role": guest["name"],
         },
         headers=csrf,
     )

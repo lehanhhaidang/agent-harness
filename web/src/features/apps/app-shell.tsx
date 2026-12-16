@@ -20,12 +20,7 @@ import { usePathname } from "next/navigation";
 import { type MouseEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  type AppResponse,
-  listAppDeploymentsOptions,
-  listRolesOptions,
-  useApiErrorText,
-} from "@/shared/api";
+import { type AppResponse, listAppDeploymentsOptions, useApiErrorText } from "@/shared/api";
 import {
   Breadcrumbs,
   type BreadcrumbItem,
@@ -44,7 +39,7 @@ const APP_NAV_GROUPS = [
     label: "appNav.build",
     items: [
       { segment: "", label: "appNav.overview", icon: Activity },
-      { segment: "roles", label: "appNav.roles", icon: Sparkles },
+      { segment: "prompt", label: "appNav.prompt", icon: Sparkles },
       { segment: "model", label: "appNav.model", icon: Cpu },
       { segment: "knowledge", label: "appNav.knowledge", icon: BookOpen },
       { segment: "tools", label: "appNav.tools", icon: Wrench },
@@ -61,7 +56,7 @@ const APP_NAV_GROUPS = [
 ] as const;
 const APP_NAV = [...APP_NAV_GROUPS[0].items, ...APP_NAV_GROUPS[1].items] as const;
 
-/** Top-level section of the current app path, e.g. `roles` for `/agents/1/roles/2`. */
+/** Top-level section of the current app path, e.g. `deployments` for `/agents/1/deployments/2`. */
 function sectionOf(pathname: string, base: string): string {
   if (!pathname.startsWith(`${base}/`)) return "";
   return pathname.slice(base.length + 1).split("/")[0] ?? "";
@@ -78,7 +73,7 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
   const pathname = usePathname();
   useRefreshReadinessOnChange(appId);
   const base = `/agents/${appId}`;
-  const widthClass = sectionOf(pathname, base) === "roles" ? "max-w-6xl" : "max-w-5xl";
+  const widthClass = sectionOf(pathname, base) === "prompt" ? "max-w-6xl" : "max-w-5xl";
 
   return (
     <div className="flex min-h-screen flex-1 flex-col md:flex-row">
@@ -240,7 +235,6 @@ function AppTopBar({
   const pathname = usePathname();
   const base = `/agents/${appId}`;
   const deploymentId = pathname.match(/^\/agents\/[^/]+\/deployments\/([^/]+)/)?.[1];
-  const roleId = pathname.match(/^\/agents\/[^/]+\/roles\/([^/]+)/)?.[1];
   const segment = sectionOf(pathname, base);
   const section = segment ? APP_NAV.find((item) => item.segment === segment) : undefined;
 
@@ -255,14 +249,6 @@ function AppTopBar({
       { label: appLabel, href: base },
       { label: t("appNav.deployments"), href: backHref },
       { label: <DeploymentCrumbLabel appId={appId} deploymentId={deploymentId} /> },
-    );
-  } else if (roleId) {
-    backHref = `${base}/roles`;
-    backLabel = t("roles.back");
-    items.push(
-      { label: appLabel, href: base },
-      { label: t("appNav.roles"), href: backHref },
-      { label: <RoleCrumbLabel appId={appId} roleId={roleId} /> },
     );
   } else if (section) {
     items.push({ label: appLabel, href: base }, { label: t(section.label) });
@@ -297,12 +283,6 @@ function DeploymentCrumbLabel({ appId, deploymentId }: { appId: string; deployme
   const match = deployments.data?.find((d) => d.id === deploymentId);
   if (match?.kind === "console") return t("deployments.kinds.console");
   return match ? match.name : <Skeleton className="h-4 w-24" />;
-}
-
-function RoleCrumbLabel({ appId, roleId }: { appId: string; roleId: string }) {
-  const roles = useQuery(listRolesOptions({ path: { app_id: appId } }));
-  const match = roles.data?.find((r) => r.id === roleId);
-  return match ? match.name : <Skeleton className="h-4 w-20" />;
 }
 
 /** Renders `children` with the loaded app, or a skeleton while it loads. */

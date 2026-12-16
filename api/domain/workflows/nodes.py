@@ -132,7 +132,7 @@ def _check_agent(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _missing(settings, "message")
     mode = settings.get("mode")
     if mode == "use":
-        yield from _missing(settings, "agent_id", "role_id")
+        yield from _missing(settings, "agent_id")
     elif mode == "define":
         yield from _check_model(settings)
         yield from _missing(settings, "instructions")

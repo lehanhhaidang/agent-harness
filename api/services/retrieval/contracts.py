@@ -1,8 +1,7 @@
 """Records and ports of retrieval.
 
-Access is decided inside the search itself: the index returns only chunks of enabled
-documents and segments that one of the caller's roles may read (pre-filter), so `top_k`,
-scores, and timing never reveal what is hidden.
+The index returns only chunks of enabled documents and segments of the searched knowledge base
+(pre-filter), so `top_k`, scores, and timing never reveal what is disabled.
 """
 
 from collections.abc import Mapping, Sequence
@@ -11,7 +10,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from enums.knowledge import RetrievalMethod
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts
 from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
 from services.knowledge.contracts import (
@@ -32,10 +31,9 @@ MAX_QUERY_CHARS = 2000
 
 @dataclass(frozen=True, slots=True)
 class Requester:
-    """Who is asking, from verified state only: role IDs for access, and the identity an external
-    knowledge service may be told (see `IdentityMode`)."""
+    """Who is asking, from verified state only: the identity an external knowledge service may be told
+    (see `IdentityMode`)."""
 
-    role_ids: tuple[RoleId, ...]
     subject: str | None = None
     """The host's user id; None for anonymous visitors and for admins testing retrieval."""
     attributes: Mapping[str, str] = field(default_factory=dict)
@@ -44,11 +42,10 @@ class Requester:
 
 @dataclass(frozen=True, slots=True)
 class SearchScope:
-    """Where to search and for whom; every index query is limited to it."""
+    """Where to search; every index query is limited to it."""
 
     workspace_id: WorkspaceId
     knowledge_base_id: KnowledgeBaseId
-    role_ids: tuple[RoleId, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,16 +159,11 @@ class ExternalSearch(Protocol):
     def search(
         self, workspace_id: WorkspaceId, source: ExternalSource, query: ExternalQuery, requester: Requester
     ) -> list[ExternalRecord]:
-        """Ask the external service. Raises `ExternalCallError` or `ExternalApiNotFoundError`.
-        Callers check read access first: the service is never asked for a requester without it."""
+        """Ask the external service. Raises `ExternalCallError` or `ExternalApiNotFoundError`."""
         ...
 
 
 class SearchIndex(Protocol):
-    def can_read(self, scope: SearchScope) -> bool:
-        """Whether one of the scope's roles may read the knowledge base itself."""
-        ...
-
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
         """Nearest chunks by cosine similarity, best first. Empty when the base has no vectors."""
         ...

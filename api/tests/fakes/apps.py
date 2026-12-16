@@ -1,6 +1,6 @@
 """In-memory fakes of the apps ports."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from uuid import uuid4
 
 from libs.caller import AccountId, WorkspaceId
@@ -10,23 +10,11 @@ from services.apps.contracts import (
     AppNotFoundError,
     AppRecord,
     AppSettings,
-    ModelChoice,
     PromptVersionNotFoundError,
     PromptVersionRecord,
-    RoleId,
-    RoleNameTakenError,
-    RoleNotFoundError,
-    RoleRecord,
-    StarterRole,
+    StarterPrompt,
 )
 from tests.fakes.accounts import FIXED_NOW
-
-
-@dataclass
-class _Role:
-    workspace_id: WorkspaceId
-    record: RoleRecord
-    draft: str = ""
 
 
 class InMemoryApps:
@@ -34,8 +22,8 @@ class InMemoryApps:
 
     def __init__(self) -> None:
         self.apps: dict[AppId, tuple[WorkspaceId, AppRecord]] = {}
-        self.roles: dict[RoleId, _Role] = {}
-        self.versions: dict[RoleId, list[PromptVersionRecord]] = {}
+        self.drafts: dict[AppId, str] = {}
+        self.versions: dict[AppId, list[PromptVersionRecord]] = {}
 
     # AppStore
     def create_app(
@@ -44,7 +32,7 @@ class InMemoryApps:
         settings: AppSettings,
         app_code: str,
         site_key: str,
-        starter: StarterRole | None = None,
+        starter: StarterPrompt | None = None,
     ) -> AppRecord:
         if any(ws == workspace_id and app.settings.name == settings.name for ws, app in self.apps.values()):
             raise AppNameTakenError
@@ -53,9 +41,8 @@ class InMemoryApps:
         )
         self.apps[record.id] = (workspace_id, record)
         if starter is not None:
-            role = self.add_role(workspace_id, record.id, starter.name, ModelChoice())
-            self.save_draft(workspace_id, role.id, starter.prompt)
-            self.publish(workspace_id, role.id, starter.prompt, by=starter.published_by)
+            self.save_draft(workspace_id, record.id, starter.prompt)
+            self.publish(workspace_id, record.id, starter.prompt, by=starter.published_by)
         return record
 
     def list_apps(self, workspace_id: WorkspaceId) -> list[AppRecord]:
@@ -77,57 +64,29 @@ class InMemoryApps:
         self.apps[app_id] = (workspace_id, app)
         return app
 
-    def list_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[RoleRecord]:
-        return [r.record for r in self.roles.values() if r.workspace_id == workspace_id and r.record.app_id == app_id]
-
-    def add_role(self, workspace_id: WorkspaceId, app_id: AppId, name: str, model: ModelChoice) -> RoleRecord:
-        self.get_app(workspace_id, app_id)
-        if any(r.name == name for r in self.list_roles(workspace_id, app_id)):
-            raise RoleNameTakenError
-        record = RoleRecord(id=RoleId(uuid4()), app_id=app_id, name=name, model=model, published_version=None)
-        self.roles[record.id] = _Role(workspace_id=workspace_id, record=record)
-        return record
-
-    def update_role_model(self, workspace_id: WorkspaceId, role_id: RoleId, model: ModelChoice) -> RoleRecord:
-        role = self._role(workspace_id, role_id)
-        role.record = replace(role.record, model=model)
-        return role.record
-
-    def delete_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> None:
-        self._role(workspace_id, role_id)
-        del self.roles[role_id]
-        self.versions.pop(role_id, None)
-
-    def get_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> RoleRecord:
-        return self._role(workspace_id, role_id).record
-
     # PromptStore
-    def get_draft(self, workspace_id: WorkspaceId, role_id: RoleId) -> str:
-        return self._role(workspace_id, role_id).draft
+    def get_draft(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[str, int | None]:
+        self.get_app(workspace_id, app_id)
+        versions = self.versions.get(app_id, [])
+        return self.drafts.get(app_id, ""), len(versions) or None
 
-    def save_draft(self, workspace_id: WorkspaceId, role_id: RoleId, content: str) -> None:
-        self._role(workspace_id, role_id).draft = content
+    def save_draft(self, workspace_id: WorkspaceId, app_id: AppId, content: str) -> None:
+        self.get_app(workspace_id, app_id)
+        self.drafts[app_id] = content
 
-    def history(self, workspace_id: WorkspaceId, role_id: RoleId) -> list[PromptVersionRecord]:
-        self._role(workspace_id, role_id)
-        return sorted(self.versions.get(role_id, []), key=lambda v: v.version, reverse=True)
+    def history(self, workspace_id: WorkspaceId, app_id: AppId) -> list[PromptVersionRecord]:
+        self.get_app(workspace_id, app_id)
+        return sorted(self.versions.get(app_id, []), key=lambda v: v.version, reverse=True)
 
-    def get_version(self, workspace_id: WorkspaceId, role_id: RoleId, version: int) -> PromptVersionRecord:
-        match = [v for v in self.history(workspace_id, role_id) if v.version == version]
+    def get_version(self, workspace_id: WorkspaceId, app_id: AppId, version: int) -> PromptVersionRecord:
+        match = [v for v in self.history(workspace_id, app_id) if v.version == version]
         if not match:
             raise PromptVersionNotFoundError
         return match[0]
 
-    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId | None) -> int:
-        role = self._role(workspace_id, role_id)
-        version = len(self.versions.get(role_id, [])) + 1
+    def publish(self, workspace_id: WorkspaceId, app_id: AppId, content: str, by: AccountId | None) -> int:
+        self.get_app(workspace_id, app_id)
+        version = len(self.versions.get(app_id, [])) + 1
         record = PromptVersionRecord(version=version, content=content, published_at=FIXED_NOW, published_by=by)
-        self.versions.setdefault(role_id, []).append(record)
-        role.record = replace(role.record, published_version=version)
+        self.versions.setdefault(app_id, []).append(record)
         return version
-
-    def _role(self, workspace_id: WorkspaceId, role_id: RoleId) -> _Role:
-        role = self.roles.get(role_id)
-        if role is None or role.workspace_id != workspace_id:
-            raise RoleNotFoundError
-        return role

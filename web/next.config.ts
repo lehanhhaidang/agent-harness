@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
       { source: "/apps", destination: "/agents", permanent: true },
       { source: "/apps/:path*", destination: "/agents/:path*", permanent: true },
       { source: "/tools/apps", destination: "/tools/agents", permanent: true },
+      { source: "/agents/:appId/roles", destination: "/agents/:appId/prompt", permanent: true },
+      {
+        source: "/agents/:appId/roles/:path*",
+        destination: "/agents/:appId/prompt",
+        permanent: true,
+      },
     ];
   },
 };

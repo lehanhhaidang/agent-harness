@@ -39,7 +39,7 @@ def use_scripted_model(client: TestClient, chunks: list[str]) -> None:
 
 
 def ready_app(client: TestClient, *, publish: bool = True) -> dict:
-    """An app with OpenAI credentials, a default model, a `guest` role with a published prompt, anonymous on."""
+    """An app with OpenAI credentials, a default model, a published prompt, and anonymous access on."""
     client.post("/console/api/setup", json=OWNER)
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
@@ -48,8 +48,7 @@ def ready_app(client: TestClient, *, publish: bool = True) -> dict:
     )
     body = {"name": "Support", "model": {"provider": "openai", "model": "gpt-test"}}
     app = client.post("/console/api/apps", json=body, headers=csrf).json()
-    role = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "guest"}, headers=csrf).json()
-    prompt = f"/console/api/apps/roles/{role['id']}/prompt"
+    prompt = f"/console/api/apps/{app['id']}/prompt"
     client.put(f"{prompt}/draft", json={"content": "You are a helpful assistant."}, headers=csrf)
     if publish:
         client.post(f"{prompt}/publish", headers=csrf)
@@ -57,7 +56,6 @@ def ready_app(client: TestClient, *, publish: bool = True) -> dict:
         "name": "Support",
         "model": body["model"],
         "anonymous_enabled": True,
-        "anonymous_role": "guest",
         "allowed_origins": [HOST_ORIGIN],
     }
     app = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf).json()

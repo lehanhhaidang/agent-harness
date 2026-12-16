@@ -90,9 +90,6 @@ function KnowledgeBaseRow({ kb }: { kb: KnowledgeBaseResponse }) {
         {kb.external ? null : (
           <span>{t("knowledge.documentCount", { count: kb.document_count })}</span>
         )}
-        {kb.role_ids.length ? null : (
-          <span className="font-medium text-danger">{t("knowledge.noRoles")}</span>
-        )}
         <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
       </div>
     </Link>

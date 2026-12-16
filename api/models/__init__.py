@@ -8,11 +8,8 @@ from models.accounts import Account, SetupState, Workspace, WorkspaceMember
 from models.approvals import ApprovalRequest, RunState, ToolExecution
 from models.apps import (
     App,
-    AppRole,
     Deployment,
     DeploymentApiKey,
-    DeploymentApiKeyRole,
-    DeploymentRoleMapping,
     DeploymentSigningKey,
     PromptVersion,
 )
@@ -25,10 +22,8 @@ from models.knowledge import (
     AppKnowledgeBase,
     AppRetrievalSettings,
     Document,
-    DocumentRole,
     ExternalKnowledgeApi,
     KnowledgeBase,
-    KnowledgeBaseRole,
     Segment,
     UploadedFile,
     WorkspaceUploadLimits,
@@ -36,7 +31,7 @@ from models.knowledge import (
 from models.mcp import McpServer, McpTool
 from models.providers import ProviderCredential
 from models.sandbox import CodeSandboxSetting
-from models.tool_policy import AppToolAttachment, AppToolRoleMode
+from models.tool_policy import AppToolAttachment
 from models.tools import AppTool, ToolCredential, ToolImport
 from models.workflows import Workflow, WorkflowNodeRun, WorkflowRequest, WorkflowRun, WorkflowVersion
 
@@ -45,27 +40,21 @@ __all__ = [
     "App",
     "AppKnowledgeBase",
     "AppRetrievalSettings",
-    "AppRole",
     "AppTool",
     "AppToolAttachment",
-    "AppToolRoleMode",
     "ApprovalRequest",
     "AuditEvent",
     "CodeSandboxSetting",
     "Conversation",
     "Deployment",
     "DeploymentApiKey",
-    "DeploymentApiKeyRole",
-    "DeploymentRoleMapping",
     "DeploymentSigningKey",
     "Document",
-    "DocumentRole",
     "EmbeddingCacheEntry",
     "EmbeddingUsage",
     "EndUser",
     "ExternalKnowledgeApi",
     "KnowledgeBase",
-    "KnowledgeBaseRole",
     "McpServer",
     "McpTool",
     "Message",

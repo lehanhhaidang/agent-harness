@@ -1,4 +1,4 @@
-"""Chat with knowledge end to end: the app's knowledge bases are searched with the visitor's roles."""
+"""Chat with knowledge end to end: the app's knowledge bases are searched, and no others."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -33,10 +33,9 @@ def sign_in(client: TestClient) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies["csrf_token"]}
 
 
-def indexed_base(client: TestClient, csrf: dict[str, str], name: str, role_id: str, text: str) -> str:
-    """A full-text knowledge base readable by one role, with one document indexed inline."""
+def indexed_base(client: TestClient, csrf: dict[str, str], name: str, text: str) -> str:
+    """A full-text knowledge base with one document indexed inline."""
     kb = client.post("/console/api/knowledge-bases", json={"name": name}, headers=csrf).json()
-    client.put(f"/console/api/knowledge-bases/{kb['id']}/roles", json={"role_ids": [role_id]}, headers=csrf)
     files = {"file": (f"{name}.txt", text.encode())}
     doc = client.post(f"/console/api/knowledge-bases/{kb['id']}/documents", files=files, headers=csrf).json()
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
@@ -45,19 +44,15 @@ def indexed_base(client: TestClient, csrf: dict[str, str], name: str, role_id: s
     return kb["id"]
 
 
-def test_sources_come_only_from_bases_the_visitor_may_read(
-    client: TestClient, session_factory: sessionmaker[Session]
-) -> None:
+def test_sources_come_only_from_the_apps_own_bases(client: TestClient, session_factory: sessionmaker[Session]) -> None:
     app = ready_app(client)
     csrf = sign_in(client)
-    roles = {r["name"]: r["id"] for r in client.get(f"/console/api/apps/{app['id']}/roles").json()}
-    staff = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "staff"}, headers=csrf).json()
-    public = indexed_base(client, csrf, "public", roles["guest"], GUEST_TEXT)
-    internal = indexed_base(client, csrf, "internal", staff["id"], STAFF_TEXT)
-    body = {"knowledge_base_ids": [public, internal], "retrieval": {"top_k": 4}}
+    public = indexed_base(client, csrf, "public", GUEST_TEXT)
+    indexed_base(client, csrf, "internal", STAFF_TEXT)
+    body = {"knowledge_base_ids": [public], "retrieval": {"top_k": 4}}
     saved = client.put(f"/console/api/apps/{app['id']}/knowledge", json=body, headers=csrf)
     assert saved.status_code == 200
-    assert saved.json()["knowledge_base_ids"] == [public, internal]
+    assert saved.json()["knowledge_base_ids"] == [public]
     client.cookies.clear()
     use_scripted_model(client, ["Mười hai ngày."])
     auth = widget_token(client, app)
@@ -73,7 +68,6 @@ def test_sources_come_only_from_bases_the_visitor_may_read(
     with session_factory() as session:
         stored = session.scalars(select(Message)).one()
     assert [s["content"] for s in stored.sources] == [GUEST_TEXT]
-    assert stored.role_ids == [roles["guest"]]
 
 
 def test_an_app_without_knowledge_sends_no_retrieval_event(client: TestClient) -> None:
@@ -106,8 +100,7 @@ def test_app_knowledge_refuses_bases_and_apps_it_cannot_see(client: TestClient) 
 def test_the_run_state_returns_sources_unless_the_app_hides_them(client: TestClient) -> None:
     app = ready_app(client)
     csrf = sign_in(client)
-    roles = {r["name"]: r["id"] for r in client.get(f"/console/api/apps/{app['id']}/roles").json()}
-    public = indexed_base(client, csrf, "public", roles["guest"], GUEST_TEXT)
+    public = indexed_base(client, csrf, "public", GUEST_TEXT)
     url = f"/console/api/apps/{app['id']}/knowledge"
     client.put(url, json={"knowledge_base_ids": [public]}, headers=csrf)
     use_scripted_model(client, ["Mười hai ngày."])

@@ -8,10 +8,8 @@ import { Button, FormError, Panel, Tabs, TextareaField } from "@/shared/ui";
 
 import { buildAiPrompt } from "./ai-prompt";
 import { CodeBlock } from "./code-block";
-import { useAppRoles, useVerifyToken } from "./deployment-queries";
+import { useVerifyToken } from "./deployment-queries";
 import { apiCurl, apiNode, apiPython, tokenNode, tokenPython, widgetHtml } from "./snippets";
-
-type Props = { appId: string; deployment: DeploymentResponse };
 
 function useOrigin(): string {
   return typeof window === "undefined" ? "" : window.location.origin;
@@ -81,7 +79,6 @@ export function TokenSnippets({ deployment }: { deployment: DeploymentResponse }
   const { t } = useTranslation();
   const token = {
     kid: deployment.signing_keys[0]?.kid ?? "<kid>",
-    rolesClaim: deployment.roles_claim,
     issuer: deployment.jwt_issuer,
     audience: deployment.jwt_audience,
   };
@@ -117,19 +114,15 @@ function SnippetTabs({ label, snippets }: { label: string; snippets: readonly Sn
 }
 
 /** Copies a prompt that teaches a coding assistant how to connect this deployment (spec P2-08 example 11). */
-export function CopyPromptPanel({ appId, deployment }: Props) {
+export function CopyPromptPanel({ deployment }: { deployment: DeploymentResponse }) {
   const { t, i18n } = useTranslation();
   const origin = useOrigin();
-  const roles = useAppRoles(appId);
   const [copied, setCopied] = useState(false);
   const prompt = buildAiPrompt(i18n.language, {
     kind: deployment.kind === "api" ? "api" : "widget",
     origin,
     code: deployment.code,
     kids: deployment.signing_keys.map((key) => key.kid),
-    rolesClaim: deployment.roles_claim,
-    roleMode: deployment.role_match_mode,
-    roles: roles.data?.map((role) => role.name) ?? [],
     issuer: deployment.jwt_issuer,
     audience: deployment.jwt_audience,
   });
@@ -217,22 +210,12 @@ function InspectionReport({ report }: { report: VerifyTokenResponse }) {
         <dd>{yesNo(report.issuer_ok)}</dd>
         <dt className="text-muted">{t("deployments.audienceOk")}</dt>
         <dd>{yesNo(report.audience_ok)}</dd>
-        <dt className="text-muted">{t("deployments.rawRoles")}</dt>
-        <dd className="font-mono">{report.raw_roles.join(", ") || "—"}</dd>
-        <dt className="text-muted">{t("deployments.matchedRoles")}</dt>
-        <dd>
-          {report.matched_roles.length === 0
-            ? "—"
-            : report.matched_roles
-                .map((role) =>
-                  role.prompt_published
-                    ? role.name
-                    : t("deployments.roleUnpublished", { name: role.name }),
-                )
-                .join(", ")}
+        <dt className="text-muted">{t("deployments.attributes")}</dt>
+        <dd className="font-mono">
+          {Object.entries(report.attributes)
+            .map(([name, value]) => `${name}=${value}`)
+            .join(", ") || "—"}
         </dd>
-        <dt className="text-muted">{t("deployments.unmatchedRoles")}</dt>
-        <dd className="font-mono">{report.unmatched_roles.join(", ") || "—"}</dd>
       </dl>
     </div>
   );

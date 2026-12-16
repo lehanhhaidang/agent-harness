@@ -90,7 +90,7 @@ class InMemoryChatStore:
         self.history_enabled = True
         self.parents: dict[RunId, RunId | None] = {}
 
-    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId:
+    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId:
         conversation_id = ConversationId(uuid4())
         self.conversations[conversation_id] = owner
         self.titles[conversation_id] = title
@@ -109,8 +109,6 @@ class InMemoryChatStore:
             run_id=run_id,
             conversation_id=conversation_id,
             owner=owner,
-            role=run.role,
-            role_ids=run.role_ids,
             query=run.query,
             variables=dict(run.variables),
             status=MessageStatus.PENDING,
@@ -210,7 +208,7 @@ class FixedConfig:
     def __init__(self, config: ChatConfig | None) -> None:
         self.config = config
 
-    def resolve(self, owner: object, role: str) -> ChatConfig:
+    def resolve(self, owner: object) -> ChatConfig:
         if self.config is None:
             raise ChatNotConfiguredError
         return self.config

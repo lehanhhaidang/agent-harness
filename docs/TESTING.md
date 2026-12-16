@@ -23,7 +23,7 @@ The unit tree mirrors the source tree: `api/services/accounts/setup.py` is teste
 - Integration tests use testcontainers: one PostgreSQL and one Redis container per test session, tables truncated (`TRUNCATE … RESTART IDENTITY CASCADE`) and Redis flushed between tests. They need Docker.
 - No test reaches the internet. Live provider checks are manual (the Admin UI "test connection").
 - Every bug fix starts with a test that reproduces it.
-- Security invariants get explicit tests: owner scoping, role filters, JWT validation failures, CSRF rejection, origin allowlist.
+- Security invariants get explicit tests: owner scoping, retrieval scope filters, JWT validation failures, CSRF rejection, origin allowlist.
 
 ## Commands
 

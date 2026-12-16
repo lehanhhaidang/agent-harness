@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from enums.deployments import ApiKeyIdentityMode
 from extensions.dependencies import ServicesDep
-from libs.caller import DeploymentId, RoleId
+from libs.caller import DeploymentId
 from services.api_keys.contracts import ApiKeyId, ApiKeyRecord
 
 router = APIRouter(prefix="/console/api", tags=["api keys"])
@@ -18,14 +18,12 @@ router = APIRouter(prefix="/console/api", tags=["api keys"])
 class ApiKeyBody(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     identity_mode: ApiKeyIdentityMode
-    role_ids: list[UUID] = Field(default_factory=list, description="Required for `fixed_roles`; empty otherwise.")
 
 
 class ApiKeyResponse(BaseModel):
     id: UUID
     name: str
     identity_mode: ApiKeyIdentityMode
-    role_ids: list[UUID]
     key_prefix: str
     created_at: datetime
     last_used_at: datetime | None
@@ -40,7 +38,6 @@ def _key(record: ApiKeyRecord) -> ApiKeyResponse:
         id=record.id,
         name=record.name,
         identity_mode=record.identity_mode,
-        role_ids=list(record.role_ids),
         key_prefix=record.key_prefix,
         created_at=record.created_at,
         last_used_at=record.last_used_at,
@@ -61,7 +58,6 @@ def create_api_key(
         DeploymentId(deployment_id),
         name=body.name,
         identity_mode=body.identity_mode,
-        role_ids=tuple(RoleId(role_id) for role_id in body.role_ids),
     )
     return CreatedApiKeyResponse(**_key(created.record).model_dump(), secret=created.secret)
 

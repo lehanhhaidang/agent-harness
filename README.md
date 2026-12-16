@@ -1,13 +1,13 @@
 # Agent Harness
 
-A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, prompts per role, knowledge bases with per-role access, and (as the roadmap progresses) tools with human approval and evaluation.
+A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, agents and their prompts, knowledge bases, and (as the roadmap progresses) tools with human approval and evaluation.
 
 > **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge and permissions) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](#roadmap).
 
 ## Why
 
 - **Verified end-user identity.** Your backend signs a short-lived ES256 JWT; the harness checks it against your JWKS and never trusts identity typed into the chat.
-- **Permission-aware retrieval.** Every search is filtered by the caller's roles inside the SQL query, so a user never receives a chunk they may not read, and the model never sees one either.
+- **Scoped retrieval.** Every search is limited to the agent's own knowledge bases inside the SQL query, so a user never receives a chunk from another agent's documents, and the model never sees one either. Separate audiences get separate agents until per-user access arrives.
 - **Answers that cite their sources.** The widget shows which documents an answer drew on, with numbered excerpts and pages.
 - **Self-hosted now, a hosted service later.** Every row and every query already carries its workspace, so one install can become a multi-tenant service (P8) without rewriting the data model.
 - **Measured, not guessed** (P2). Evaluation, tracing, and cost are meant to be first-class features of the self-hosted product.
@@ -16,13 +16,12 @@ A chatbot harness you can run yourself next to your own project, or (later) offe
 
 | Area | Features |
 |---|---|
-| Chat | Streaming over SSE with reconnect, conversations, per-role prompts with draft, publish, and history, token usage per app |
+| Chat | Streaming over SSE with reconnect, conversations, prompts with draft, publish, and history, token usage per app |
 | Widget | Script loader and cross-origin iframe, origin allowlist, anonymous visitors with a public site key, signed-in visitors with a host JWT, sources under each answer |
 | Models | OpenAI and OpenRouter plugins; provider keys encrypted with the master key; an SSRF-safe client for every call to an admin-set URL |
 | Knowledge | Knowledge bases with general or parent-child chunks; a built-in reader for PDF, DOCX, XLSX, CSV, TXT, Markdown, and HTML; optional Docling and Unstructured readers with OCR; background indexing |
 | Search | Vector (pgvector, HNSW), keyword (our own tokenizer for Vietnamese, English, Chinese, and Japanese), and weighted hybrid scoring; score threshold and top K; external knowledge services over a simple HTTP contract |
-| Access | Read access per knowledge base and per document by app role, checked inside every query |
-| Admin UI | Setup and sign-in, members, providers, apps and roles, prompt editor, knowledge base wizard with chunk preview, documents and chunks, external connections, a retrieval playground |
+| Admin UI | Setup and sign-in, members, providers, agents, prompt editor, knowledge base wizard with chunk preview, documents and chunks, external connections, a retrieval playground |
 
 ## Quick start
 
@@ -39,8 +38,8 @@ Then open <http://localhost:3000>:
 
 1. Create the owner account (first-run setup).
 2. Add a provider key under **Model providers**.
-3. Create an app, add a role, write and publish its prompt, and choose a model.
-4. Optionally create a knowledge base under **Knowledge**, give a role read access, and attach it to the app.
+3. Create an agent, write and publish its prompt, and choose a model.
+4. Optionally create a knowledge base under **Knowledge** and attach it to the agent.
 5. Embed the widget (below), or try it on the dev host page: `docker compose --profile dev up -d`, then open <http://localhost:8080>.
 
 `HARNESS_SECRET_KEY` is generated on first start and kept in the `harness-storage` volume. Back that volume up with the database: losing the key makes stored provider keys unreadable.
@@ -73,7 +72,7 @@ Both images are large (several GB). For scanned Vietnamese text, Unstructured ga
 </script>
 ```
 
-Add your page's origin to the app's allowed origins. For signed-in visitors, your backend returns a short-lived ES256 JWT with the issuer, audience, and roles claim configured on the app, and serves its public key as a JWKS. Details: [docs/WIDGET_EMBED.md](docs/WIDGET_EMBED.md).
+Add your page's origin to the app's allowed origins. For signed-in visitors, your backend returns a short-lived ES256 JWT with the issuer and audience configured on the app, and serves its public key as a JWKS. Details: [docs/WIDGET_EMBED.md](docs/WIDGET_EMBED.md).
 
 ## Architecture
 
@@ -121,7 +120,7 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 | Phase | Scope | Status |
 |---|---|---|
 | P0 | Running skeleton: chat, widget, JWT, Admin UI | Done |
-| P1 | Knowledge bases, hybrid search, per-role access, citations | Done |
+| P1 | Knowledge bases, hybrid search, citations | Done |
 | P2 | Deployments and API: headless API, standalone chat page, rate limits | Done |
 | P3 | Tools, agent, and human approval (MCP over HTTP) | Next |
 | P4 | Agents everywhere: setup agent, scheduled agents, canvas workflows, channel connectors, Agent Harness as an MCP server | |

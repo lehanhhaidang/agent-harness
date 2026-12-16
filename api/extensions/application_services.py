@@ -388,7 +388,6 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         cipher=AesGcmCredentialCipher(derive_key(master_key, "app-tool-settings")),
         audit=audit_log,
         new_id=new_id,
-        channels=admin_db,
         limits=PolicyLimits(
             max_tools_per_app=settings.APP_MAX_TOOLS,
             warn_above_tools=settings.APP_WARN_ABOVE_TOOLS,
@@ -529,7 +528,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             max_per_app=settings.DEPLOYMENT_MAX_PER_APP,
             admin_tools=admin_db,
         ),
-        prompts=PromptService(apps=app_store, prompts=SqlPromptStore(session_factory)),
+        prompts=PromptService(prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
             directory=public_apps,
             end_users=end_users,
@@ -735,7 +734,7 @@ def _workflow_slice(
     steps = StepTools(
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
         tools=ServiceWorkflowTools(parts.tools, parts.audit),
-        knowledge=RetrievalWorkflowKnowledge(parts.retrieval, parts.knowledge_store),
+        knowledge=RetrievalWorkflowKnowledge(parts.retrieval),
         limits=_run_limits(settings),
         agents=agents,
         requests=requests,

@@ -8,7 +8,6 @@ import {
   type AppResponse,
   type AvailableToolResponse,
   type PolicyLimitsResponse,
-  type RoleResponse,
   type ToolSource,
   useApiErrorText,
 } from "@/shared/api";
@@ -28,9 +27,9 @@ import { PolicyForm } from "./policy-form";
 
 const SOURCES: readonly ToolSource[] = ["native", "mcp", "openapi", "http", "app"];
 
-type DialogProps = { app: AppResponse; roles: RoleResponse[]; limits: PolicyLimitsResponse };
+type DialogProps = { app: AppResponse; limits: PolicyLimitsResponse };
 
-/** Pick a tool, then decide who may use it. Nothing is attached before that decision is saved. */
+/** Pick a tool, then decide what the agent may do with it. Nothing is attached before that decision is saved. */
 export function AddToolDialog(props: DialogProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -46,7 +45,7 @@ export function AddToolDialog(props: DialogProps) {
   );
 }
 
-function AddToolSteps({ app, roles, limits, onClose }: DialogProps & { onClose: () => void }) {
+function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => void }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const toast = useToast();
@@ -77,11 +76,10 @@ function AddToolSteps({ app, roles, limits, onClose }: DialogProps & { onClose: 
         tool={{
           ...picked,
           description: picked.description,
-          modes: picked.suggested_modes,
+          policy: picked.suggested_policy,
           unavailable: null,
         }}
-        roles={roles}
-        anonymousRole={app.anonymous_role}
+        visitors={app.anonymous_enabled}
         limits={limits}
         submitLabel={t("appTools.attach")}
         pending={attach.isPending}

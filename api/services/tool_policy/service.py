@@ -5,13 +5,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from uuid import UUID
 
-from domain.tools.policy import RoleMode, condition_problems
+from domain.tools.policy import CallPolicy, condition_problems
 from enums.audit import AuditAction, AuditActor
-from enums.deployments import DeploymentKind
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import ToolSource
-from libs.caller import AdminCaller, AppId, RoleId, WorkspaceId
-from services.admin_tools.contracts import AdminChannels
+from libs.caller import AdminCaller, AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.chat.contracts import ApprovalTerms
 from services.providers.contracts import CredentialCipher, InvalidCredentialsInputError
@@ -19,8 +17,6 @@ from services.providers.credentials import mask_values, merge_and_validate
 from services.readiness.contracts import ToolState
 from services.tool_policy.contracts import (
     UNSET,
-    AdminToolConsoleOnlyError,
-    AppRoleInfo,
     AppToolsView,
     AttachedTool,
     AttachedToolView,
@@ -42,16 +38,10 @@ from services.tools.contracts import InvalidToolSettingsError, ToolDefinition
 from services.tools.service import ToolService
 
 NESTED_APPROVAL = "nested_approval_refused"
-"""The attached app has tools that need approval for the role it runs as; those calls will be refused."""
+"""The attached app has tools that need approval; those calls will be refused."""
 MIN_APPROVAL_TIMEOUT = 60
 """Expiry is checked once a minute, so less would mean nothing."""
 CHANGEABLE = frozenset({ToolSource.OPENAPI, ToolSource.HTTP})
-CHANNEL_NAMES = {
-    DeploymentKind.WIDGET: "the website widget",
-    DeploymentKind.STANDALONE: "the chat page",
-    DeploymentKind.API: "the server API",
-    DeploymentKind.APP_TOOL: "its use as a tool by other apps",
-}
 """Sources whose tools can change after attaching without a review of their own."""
 
 
@@ -60,7 +50,7 @@ class ToolPolicyService:
     """Every admin (owner or admin) may attach tools and set policies.
 
     Invariants:
-    - Only an available tool can be attached, and modes exist only for roles of the app.
+    - Only an available tool can be attached.
     - Saved settings satisfy the tool's schema, are stored encrypted, and are only returned masked.
     - A saved condition names arguments the tool has, with operators that fit their types.
     """
@@ -72,13 +62,11 @@ class ToolPolicyService:
     audit: AuditLog
     new_id: Callable[[], UUID]
     limits: PolicyLimits = PolicyLimits()
-    channels: AdminChannels | None = None
-    """For keeping admin tools on admin-only apps; None refuses every admin tool."""
 
     def overview(self, caller: AdminCaller, app_id: AppId) -> AppToolsView:
         """Raises `AppNotFoundError`."""
         workspace_id = caller.workspace_id
-        self.store.roles(workspace_id, app_id)
+        self.store.visitors_allowed(workspace_id, app_id)
         saved = self.store.max_tool_calls(workspace_id, app_id)
         ceiling = self.limits.max_tool_calls
         return AppToolsView(
@@ -92,9 +80,12 @@ class ToolPolicyService:
         return self.store.uses(caller.workspace_id)
 
     def available(self, caller: AdminCaller, app_id: AppId) -> list[AvailableTool]:
-        """Every tool of the workspace, with the modes suggested for this app's roles. Raises `AppNotFoundError`."""
+        """Every tool of the workspace an admin may attach, with the suggested policy. Raises `AppNotFoundError`.
+
+        Admin tools are left out: they belong to the Setup Agent, which the platform keeps (spec AC-00, item 17a).
+        """
         workspace_id = caller.workspace_id
-        roles = self.store.roles(workspace_id, app_id)
+        self.store.visitors_allowed(workspace_id, app_id)
         attached = {a.tool for a in self.store.list(workspace_id, app_id)}
         unconfigured = self.tools.unconfigured_plugins(workspace_id)
         return [
@@ -102,24 +93,23 @@ class ToolPolicyService:
                 definition=d,
                 attached=d.name in attached,
                 unavailable="missing_credentials" if d.plugin in unconfigured else None,
-                suggested_modes=suggested_modes(d, roles),
+                suggested_policy=SUGGESTED_POLICY,
             )
             for d in self.tools.definitions(workspace_id)
+            if d.admin is None
         ]
 
     def attach(self, caller: AdminCaller, app_id: AppId, tool: str, data: AttachmentInput) -> AttachedToolView:
-        """Attach with the suggested modes, overridden by those in `data`.
+        """Attach with the suggested policy, overridden by the one in `data`.
 
-        Raises `AppNotFoundError`, `ToolNotAvailableError`, `ToolAlreadyAttachedError`, `AppToolLimitError`, and
-        the errors of `edit`.
+        Admin tools cannot be attached here (spec AC-00, item 17a). Raises `AppNotFoundError`,
+        `ToolNotAvailableError`, `ToolAlreadyAttachedError`, `AppToolLimitError`, and the errors of `edit`.
         """
         workspace_id = caller.workspace_id
-        roles = self.store.roles(workspace_id, app_id)
+        visitors = self.store.visitors_allowed(workspace_id, app_id)
         definition = self._definitions(workspace_id).get(tool)
-        if definition is None:
+        if definition is None or definition.admin is not None:
             raise ToolNotAvailableError
-        if definition.admin is not None:
-            self._admin_only(workspace_id, app_id)
         fresh = AttachedTool(
             id=AttachmentId(self.new_id()),
             workspace_id=workspace_id,
@@ -128,10 +118,10 @@ class ToolPolicyService:
             source=definition.source,
             source_id=definition.plugin,
             fingerprint=definition.fingerprint,
-            modes=suggested_modes(definition, roles),
+            policy=SUGGESTED_POLICY,
         )
         settings = {} if data.settings is UNSET else data.settings
-        attached = self._edited(fresh, replace(data, settings=settings), definition, roles)
+        attached = self._edited(fresh, replace(data, settings=settings), definition, visitors=visitors)
         self.store.create(attached, self.limits.max_tools_per_app)
         self._record(caller, AuditAction.TOOL_ATTACHED, attached, data)
         return self._view(attached)
@@ -143,10 +133,10 @@ class ToolPolicyService:
         `InvalidToolPolicyError`, or `EndUserApprovalNeedsIdentityError`. While the tool is not available, its
         settings and conditions cannot change (`ToolNotAvailableError`).
         """
-        roles = self.store.roles(caller.workspace_id, app_id)
+        visitors = self.store.visitors_allowed(caller.workspace_id, app_id)
         current = self.store.get(caller.workspace_id, app_id, tool)
         definition = current_definition(current, self._definitions(caller.workspace_id))
-        attached = self._edited(current, data, definition, roles)
+        attached = self._edited(current, data, definition, visitors=visitors)
         if definition is not None:
             attached = replace(attached, fingerprint=definition.fingerprint)
         self.store.save(attached)
@@ -164,7 +154,7 @@ class ToolPolicyService:
 
     def set_max_tool_calls(self, caller: AdminCaller, app_id: AppId, value: int | None) -> AppToolsView:
         """None goes back to the operator's ceiling. Raises `AppNotFoundError` or `InvalidToolPolicyError`."""
-        self.store.roles(caller.workspace_id, app_id)
+        self.store.visitors_allowed(caller.workspace_id, app_id)
         if value is not None and not 0 <= value <= self.limits.max_tool_calls:
             raise InvalidToolPolicyError(f"Tool calls per run must be between 0 and {self.limits.max_tool_calls}.")
         self.store.set_max_tool_calls(caller.workspace_id, app_id, value)
@@ -188,15 +178,6 @@ class ToolPolicyService:
 
     # ---------- helpers ----------
 
-    def _admin_only(self, workspace_id: WorkspaceId, app_id: AppId) -> None:
-        """Raises `AdminToolConsoleOnlyError` while another channel reaches the app. A channel opened at the same
-        moment is still kept from admin tools: runs check their channel too."""
-        if self.channels is None:
-            raise AdminToolConsoleOnlyError(["every channel"])
-        opened = self.channels.open_channels(workspace_id, app_id)
-        if opened:
-            raise AdminToolConsoleOnlyError([CHANNEL_NAMES.get(kind, kind.value) for kind in opened])
-
     def _record(self, caller: AdminCaller, action: AuditAction, attached: AttachedTool, data: AttachmentInput) -> None:
         """Names the changed fields. Setting values stay out of the log: they may be secrets."""
         changed = [f.name for f in fields(data) if getattr(data, f.name) is not UNSET]
@@ -204,7 +185,7 @@ class ToolPolicyService:
             "changed": changed,
             "enabled": attached.enabled,
             "approver": attached.approver.value,
-            "modes": {str(role): mode.mode.value for role, mode in attached.modes.items()},
+            "mode": attached.policy.mode.value,
         }
         self.audit.record(
             NewAuditEvent(
@@ -226,7 +207,8 @@ class ToolPolicyService:
         current: AttachedTool,
         data: AttachmentInput,
         definition: ToolDefinition | None,
-        roles: tuple[AppRoleInfo, ...],
+        *,
+        visitors: bool,
     ) -> AttachedTool:
         edited = replace(
             current,
@@ -239,12 +221,12 @@ class ToolPolicyService:
             on_approval_timeout=(
                 current.on_approval_timeout if data.on_approval_timeout is UNSET else data.on_approval_timeout
             ),
-            modes=_modes(current, data, definition, roles),
+            policy=_policy(current, data, definition),
         )
         if data.settings is not UNSET:
             edited = replace(edited, encrypted_settings=self._settings(current, data.settings, definition))
-        confirming = {r for r, m in edited.modes.items() if m.mode is ToolMode.APPROVAL}
-        if edited.approver is ToolApprover.END_USER and any(r.anonymous and r.id in confirming for r in roles):
+        confirming = edited.policy.mode is ToolMode.APPROVAL
+        if edited.approver is ToolApprover.END_USER and confirming and visitors:
             raise EndUserApprovalNeedsIdentityError
         return edited
 
@@ -317,13 +299,8 @@ class ToolPolicyService:
         called = next((t for t in self.app_tools.list(attached.workspace_id) if str(t.id) == attached.source_id), None)
         if called is None:
             return ()
-        blocked = RoleMode(ToolMode.BLOCKED)
-        modes = (
-            a.modes.get(called.run_as_role_id, blocked)
-            for a in self.store.list(attached.workspace_id, called.app_id)
-            if a.enabled
-        )
-        return (NESTED_APPROVAL,) if any(m.mode is ToolMode.APPROVAL for m in modes) else ()
+        policies = (a.policy for a in self.store.list(attached.workspace_id, called.app_id) if a.enabled)
+        return (NESTED_APPROVAL,) if any(p.mode is ToolMode.APPROVAL for p in policies) else ()
 
 
 def current_definition(attached: AttachedTool, definitions: Mapping[str, ToolDefinition]) -> ToolDefinition | None:
@@ -342,11 +319,8 @@ def unavailable_reason(
     return "missing_credentials" if definition.plugin in unconfigured else None
 
 
-def suggested_modes(definition: ToolDefinition, roles: tuple[AppRoleInfo, ...]) -> dict[RoleId, RoleMode]:
-    """From the tool's untrusted hints; only a starting point for the admin (item 5)."""
-    harmless = definition.source is ToolSource.APP or (definition.hints.read_only and not definition.hints.destructive)
-    signed_in = RoleMode(ToolMode.ALLOW if harmless else ToolMode.APPROVAL)
-    return {r.id: RoleMode(ToolMode.BLOCKED) if r.anonymous else signed_in for r in roles}
+SUGGESTED_POLICY = CallPolicy(ToolMode.APPROVAL)
+"""Every call waits for approval until the admin loosens it (spec AC-00, decision 1)."""
 
 
 def timeout_ceiling(source: ToolSource, limits: PolicyLimits) -> int:
@@ -361,26 +335,18 @@ def approval_terms(attached: AttachedTool, limits: PolicyLimits) -> ApprovalTerm
     return ApprovalTerms(attached.approver, seconds, attached.on_approval_timeout)
 
 
-def _modes(
-    current: AttachedTool,
-    data: AttachmentInput,
-    definition: ToolDefinition | None,
-    roles: tuple[AppRoleInfo, ...],
-) -> Mapping[RoleId, RoleMode]:
-    if data.modes is UNSET:
-        return current.modes
-    if not {r.id for r in roles} >= set(data.modes):
-        raise InvalidToolPolicyError("A mode names a role this app does not have.")
-    for mode in data.modes.values():
-        if mode.condition is None:
-            continue
-        if mode.mode is not ToolMode.APPROVAL:
+def _policy(current: AttachedTool, data: AttachmentInput, definition: ToolDefinition | None) -> CallPolicy:
+    if data.policy is UNSET:
+        return current.policy
+    policy = data.policy
+    if policy.condition is not None:
+        if policy.mode is not ToolMode.APPROVAL:
             raise InvalidConditionError("A condition only applies to the mode `approval`.")
         if definition is None:
             raise ToolNotAvailableError
-        if problems := condition_problems(mode.condition, definition.parameters):
+        if problems := condition_problems(policy.condition, definition.parameters):
             raise InvalidConditionError(" ".join(problems))
-    return {**current.modes, **data.modes}
+    return policy
 
 
 def _label(text: str | None) -> str | None:
@@ -406,7 +372,7 @@ class AppToolStates:
             ToolState(
                 name=view.attached.tool,
                 usable=view.unavailable is None,
-                blocked_for_all=all(m.mode is ToolMode.BLOCKED for m in view.attached.modes.values()),
+                blocked_for_all=view.attached.policy.mode is ToolMode.BLOCKED,
                 changed=view.changed,
                 nested_approval=NESTED_APPROVAL in view.warnings,
             )

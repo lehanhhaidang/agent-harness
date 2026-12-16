@@ -12,7 +12,6 @@ from dataclasses import dataclass, replace
 
 from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller
-from services.apps.contracts import RoleId
 from services.files.contracts import Upload
 from services.files.service import FileService
 from services.ingestion.contracts import ReaderStatus
@@ -31,7 +30,6 @@ from services.knowledge.contracts import (
     NewDocument,
     PendingFile,
     ReaderAvailability,
-    RoleOption,
     SegmentId,
     SegmentPage,
     SegmentRecord,
@@ -52,7 +50,6 @@ class KnowledgeService:
     # ---------- knowledge bases ----------
 
     def create(self, caller: AdminCaller, settings: KnowledgeBaseSettings) -> KnowledgeBaseRecord:
-        """New knowledge bases grant no roles: nobody reads them until an admin says who may."""
         return self.store.create_knowledge_base(caller.workspace_id, self._checked(caller, settings))
 
     def list_knowledge_bases(self, caller: AdminCaller) -> list[KnowledgeBaseRecord]:
@@ -84,23 +81,10 @@ class KnowledgeService:
         removed = self.store.delete_knowledge_base(caller.workspace_id, kb_id)
         self.files.delete(removed.keys)
 
-    def set_roles(self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]) -> KnowledgeBaseRecord:
-        return self.store.set_knowledge_base_roles(caller.workspace_id, kb_id, _unique(role_ids))
-
-    def grant_roles(
-        self, caller: AdminCaller, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
-    ) -> KnowledgeBaseRecord:
-        """Let more roles read the knowledge base without removing any it has, so an app page can
-        grant its own roles without touching other apps' grants (spec UI-01, knowledge)."""
-        return self.store.grant_knowledge_base_roles(caller.workspace_id, kb_id, _unique(role_ids))
-
     def reader_statuses(self, caller: AdminCaller) -> list[ReaderStatus]:
         """Which readers this install offers and whether they answer, for choosing a knowledge base's reader."""
         del caller
         return self.readers.statuses()
-
-    def role_options(self, caller: AdminCaller) -> list[RoleOption]:
-        return self.store.list_role_options(caller.workspace_id)
 
     def _checked(self, caller: AdminCaller, settings: KnowledgeBaseSettings) -> KnowledgeBaseSettings:
         """Validate settings without network calls.
@@ -186,12 +170,6 @@ class KnowledgeService:
         self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
     ) -> DocumentRecord:
         return self.store.set_document_enabled(caller.workspace_id, kb_id, doc_id, enabled)
-
-    def set_document_roles(
-        self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, role_ids: Sequence[RoleId]
-    ) -> DocumentRecord:
-        """Empty `role_ids`: the document inherits its knowledge base's roles."""
-        return self.store.set_document_roles(caller.workspace_id, kb_id, doc_id, _unique(role_ids))
 
     def delete_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         removed = self.store.delete_document(caller.workspace_id, kb_id, doc_id)

@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from domain.appearance import DeploymentAppearance
-from enums.deployments import RoleMatchMode, StandaloneAccessMode
-from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, RoleId, WorkspaceId
+from enums.deployments import StandaloneAccessMode
+from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, WorkspaceId
 
 # ---------- records ----------
 
@@ -19,21 +19,14 @@ class PublicApp:
     app_id: AppId
     deployment_id: DeploymentId
     site_key: str
-    role_ids: Mapping[str, RoleId]
-    """Roles defined on the app, name to ID, in creation order."""
     anonymous_enabled: bool
-    anonymous_role: str | None
     jwt_issuer: str | None
     jwt_audience: str | None
     jwks_url: str | None
-    roles_claim: str
     allowed_origins: tuple[str, ...] = ()
     """Host page origins that may embed the widget (`scheme://host[:port]`)."""
     signing_keys: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     """Active static ES256 public JWKs on this deployment, keyed by `kid`."""
-    role_match_mode: RoleMatchMode = RoleMatchMode.DIRECT
-    role_mappings: Mapping[str, RoleId] = field(default_factory=dict)
-    """Normalized `external_role` to `RoleId` used when `role_match_mode` is `EXPLICIT`."""
 
     @property
     def has_host_auth(self) -> bool:
@@ -45,8 +38,6 @@ class HostClaims:
     """Claims from a verified host token."""
 
     subject: str
-    roles: tuple[str, ...]
-    """Values of the deployment's roles claim, in the host's order; unknown roles included."""
     attributes: Mapping[str, str]
     """Other string claims exposed to prompt templates (`name`, `email`)."""
 
@@ -74,8 +65,6 @@ class StandaloneInfo:
     app_name: str
     deployment_name: str
     access_mode: StandaloneAccessMode
-    anonymous_role: str | None
-    anonymous_role_id: RoleId | None
     history_enabled: bool
     appearance: DeploymentAppearance = DeploymentAppearance()
 
@@ -121,10 +110,6 @@ class OriginNotAllowedError(WidgetError):
 
 class InvalidHostTokenError(WidgetError):
     message = "The sign-in token from the host site is invalid or expired."
-
-
-class NoAllowedRoleError(WidgetError):
-    message = "Your account has no role that may use this chat."
 
 
 class InvalidWidgetTokenError(WidgetError):

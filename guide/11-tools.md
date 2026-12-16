@@ -5,18 +5,18 @@ Tools let an agent do more than write text: look up the time, search the web, re
 A tool works in an agent only after two steps:
 
 1. It is set up for the workspace, on the **Tools** page.
-2. It is attached to the agent, on the agent's own **Tools** page, where you decide which role may use it.
+2. It is attached to the agent, on the agent's own **Tools** page, where you decide what the agent may do with it.
 
 ## Where tools come from
 
 The **Tools** page has one tab per source.
 
-- **Built-in:** tools that ship with Agent Harness, such as time, web pages, web search, Wikipedia, calculation, email, **Ask the user**, and **Workspace admin**. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
+- **Built-in:** tools that ship with Agent Harness, such as time, web pages, web search, Wikipedia, calculation, email, and **Ask the user**. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
 - **MCP servers:** outside servers that offer tools (see below).
 - **APIs:** your own HTTP APIs.
   - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.
   - **Add HTTP call** describes a single request by hand: its URL, and the values the model fills in.
-- **Agents as tools:** another agent of the workspace that can be asked a question. It answers as the role you choose, whoever asks.
+- **Agents as tools:** another agent of the workspace that can be asked a question. It answers with its own prompt, knowledge, and tools.
 - **Code sandbox:** where the `run_code` tool runs Python written by the model, and its limits.
 
 Each entry shows how many agents use it. Deleting one names the agents that lose it.
@@ -34,7 +34,7 @@ A tool that changes after your approval is blocked at once, and the **Tools** me
 
 Click **Try it** next to a tool, fill in the values, and click **Run**. The call is real and uses the workspace's credentials, so a tool marked **Changes things** asks first. The call is written to the audit log.
 
-`search_knowledge` and agents as tools only work in a chat, because they need a real person's role. Try them on **Your chats**.
+`search_knowledge` and agents as tools only work in a chat. Try them on **Your chats** or in an agent's **Try it** panel.
 
 When an agent has `search_knowledge`, the model is told the name and **Description** of each of the agent's knowledge bases that the user may read, up to 20. A short description, such as "terms and duration per model", helps it choose when to search. A base the user may not read is never named.
 
@@ -42,14 +42,14 @@ When an agent has `search_knowledge`, the model is told the name and **Descripti
 
 1. In the agent, open **Tools** and click **Add tool**.
 2. Choose a tool. If it is greyed out, follow the link to set it up first.
-3. Choose what each role may do:
+3. Choose what the agent may do with it:
    - **Allow:** the agent uses the tool by itself.
    - **Needs approval:** every call, or only calls that match your rules, waits for a person. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
-   - **Blocked:** the agent does not know the tool exists when it answers this role.
+   - **Blocked:** the agent does not know the tool exists.
 4. Give it a **Name in the chat**, for example "Create a ticket". Users see this name, never the technical one.
 5. Click **Attach**.
 
-The first choices are suggested from the tool's own hints. Check them, especially for tools of outside servers. Visitors who did not sign in start as **Blocked**.
+A new tool starts as **Needs approval**; loosen it once you trust it, especially for tools of outside servers. Visitors who did not sign in cannot confirm calls themselves, so when a deployment admits them, an admin approves.
 
 The switch next to a tool turns it off without losing its settings. Under **Limits** you set how many tool calls one answer may make.
 
@@ -61,11 +61,11 @@ The model can never ask for passwords, keys, or other secrets this way. It is no
 
 ## Admin tools
 
-**Workspace admin** holds the tools the Setup Agent uses to set up the workspace: see the providers, agents, and knowledge bases; create and change agents, roles, prompts, and knowledge bases; publish prompts; let roles read knowledge; turn a widget on; and save a provider key through a secure form.
+The Setup Agent has its own tools to set up the workspace: see the providers, agents, and knowledge bases; create and change agents, prompts, and knowledge bases; publish prompts; turn a widget on; and save a provider key through a secure form. They are not listed on **Tools** and cannot be attached to your agents.
 
 - They act as the owner or admin who is chatting, and can do nothing that person could not do in the Admin UI.
-- They work only inside the Admin UI: they can be attached only to an agent whose other ways in (widget, chat page, API, use as a tool) are all turned off, and those cannot be turned on while they are attached.
-- Changes ask the person chatting to confirm. For each change tool, **Ask before changing** can be turned off. Publishing a prompt, letting roles read knowledge, and opening a widget always ask.
+- They work only inside the Admin UI.
+- Changes ask the person chatting to confirm. For each change tool, **Ask before changing** can be turned off. Publishing a prompt and opening a widget always ask.
 - No admin tool deletes anything, manages members, tools, keys, or limits, or shows a key.
 
 ## What users see
@@ -74,4 +74,4 @@ Users see a short line for each tool, such as "Searched the web". To hide these 
 
 ## When a tool does not work
 
-Open the agent's **Overview**. The readiness checklist says when a tool needs credentials, was not approved, no longer exists, or is blocked for every role, and links to the tool.
+Open the agent's **Overview**. The readiness checklist says when a tool needs credentials, was not approved, no longer exists, or is blocked, and links to the tool.

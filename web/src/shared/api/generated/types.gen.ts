@@ -24,10 +24,6 @@ export type ActiveConsoleDeploymentResponse = {
      * Id
      */
     id: string;
-    /**
-     * Role
-     */
-    role: string;
 };
 
 /**
@@ -184,20 +180,14 @@ export type ApiKeyBody = {
      * Name
      */
     name: string;
-    /**
-     * Role Ids
-     *
-     * Required for `fixed_roles`; empty otherwise.
-     */
-    role_ids?: Array<string>;
 };
 
 /**
  * ApiKeyIdentityMode
  *
- * How an API key's caller gets their roles: bound on the key, or from a verified user token.
+ * Who an API key's caller is: the server itself (optionally naming its own user), or a verified user token.
  */
-export type ApiKeyIdentityMode = 'fixed_roles' | 'verified_user';
+export type ApiKeyIdentityMode = 'server_key' | 'verified_user';
 
 /**
  * ApiKeyResponse
@@ -224,10 +214,6 @@ export type ApiKeyResponse = {
      * Name
      */
     name: string;
-    /**
-     * Role Ids
-     */
-    role_ids: Array<string>;
 };
 
 /**
@@ -253,10 +239,6 @@ export type AppResponse = {
      * Anonymous Enabled
      */
     anonymous_enabled: boolean;
-    /**
-     * Anonymous Role
-     */
-    anonymous_role: string | null;
     /**
      * App Code
      */
@@ -290,10 +272,6 @@ export type AppResponse = {
      * Name
      */
     name: string;
-    /**
-     * Roles Claim
-     */
-    roles_claim: string;
     /**
      * Show Tool Activity
      */
@@ -339,10 +317,6 @@ export type AppSettingsBody = {
      */
     anonymous_enabled?: boolean;
     /**
-     * Anonymous Role
-     */
-    anonymous_role?: string | null;
-    /**
      * History Enabled
      */
     history_enabled?: boolean;
@@ -363,10 +337,6 @@ export type AppSettingsBody = {
      * Name
      */
     name: string;
-    /**
-     * Roles Claim
-     */
-    roles_claim?: string;
     /**
      * Show Tool Activity
      *
@@ -397,12 +367,6 @@ export type AppToolRequest = {
      * The tool becomes app__<name>.
      */
     name: string;
-    /**
-     * Run As Role Id
-     *
-     * The called app's role the call runs as.
-     */
-    run_as_role_id: string;
 };
 
 /**
@@ -429,14 +393,6 @@ export type AppToolResponse = {
      * Name
      */
     name: string;
-    /**
-     * Run As Role
-     */
-    run_as_role: string;
-    /**
-     * Run As Role Id
-     */
-    run_as_role_id: string;
     /**
      * Tool Name
      */
@@ -551,10 +507,6 @@ export type ApprovalResponse = {
      */
     recent: Array<TurnResponse>;
     /**
-     * Role
-     */
-    role: string;
-    /**
      * Run Id
      */
     run_id: string;
@@ -640,17 +592,13 @@ export type AttachToolRequest = {
      */
     enabled?: boolean;
     /**
-     * Modes
-     *
-     * By role id; roles left out keep their mode (or get the suggested one).
-     */
-    modes?: {
-        [key: string]: RoleModeModel;
-    };
-    /**
      * What happens to a call nobody decides about in time.
      */
     on_approval_timeout?: ApprovalDecision;
+    /**
+     * Left out: the attachment keeps its policy (a new one gets the suggested policy).
+     */
+    policy?: PolicyModel | null;
     /**
      * Settings
      *
@@ -704,14 +652,6 @@ export type AttachedToolResponse = {
      * Enabled
      */
     enabled: boolean;
-    /**
-     * Modes
-     *
-     * By role id; a role that is missing is blocked.
-     */
-    modes: {
-        [key: string]: RoleModeModel;
-    };
     on_approval_timeout: ApprovalDecision;
     /**
      * Parameters
@@ -719,6 +659,7 @@ export type AttachedToolResponse = {
     parameters: {
         [key: string]: unknown;
     } | null;
+    policy: PolicyModel;
     /**
      * Settings
      *
@@ -888,12 +829,7 @@ export type AvailableToolResponse = {
      */
     settings_schema: Array<FormFieldResponse>;
     source: ToolSource;
-    /**
-     * Suggested Modes
-     */
-    suggested_modes: {
-        [key: string]: RoleModeModel;
-    };
+    suggested_policy: PolicyModel;
     /**
      * Tool
      */
@@ -943,14 +879,6 @@ export type CallerResponse = {
      * Kind
      */
     kind: string;
-    /**
-     * Role
-     */
-    role: string;
-    /**
-     * Roles
-     */
-    roles: Array<string>;
 };
 
 /**
@@ -973,7 +901,7 @@ export type ChatMessageRequest = {
     /**
      * External User Id
      *
-     * Fixed-roles keys only: who is asking (for example a Telegram chat id).
+     * Server keys only: who is asking (for example a Telegram chat id).
      */
     external_user_id?: string | null;
     /**
@@ -1083,7 +1011,7 @@ export type CheckSubjectResponse = {
     /**
      * Kind
      */
-    kind: 'app' | 'role' | 'knowledge_base' | 'deployment' | 'tool';
+    kind: 'app' | 'knowledge_base' | 'deployment' | 'tool';
     /**
      * Name
      */
@@ -1220,17 +1148,9 @@ export type ConnectionCheckResponse = {
  */
 export type ConsoleDeploymentBody = {
     /**
-     * Admin Role Id
-     */
-    admin_role_id?: string | null;
-    /**
      * Enabled
      */
     enabled: boolean;
-    /**
-     * Owner Role Id
-     */
-    owner_role_id?: string | null;
 };
 
 /**
@@ -1255,14 +1175,6 @@ export type ConsoleSessionCallerResponse = {
      * Kind
      */
     kind: string;
-    /**
-     * Role
-     */
-    role: string;
-    /**
-     * Roles
-     */
-    roles: Array<string>;
 };
 
 /**
@@ -1326,10 +1238,6 @@ export type CreateAppBody = {
      */
     anonymous_enabled?: boolean;
     /**
-     * Anonymous Role
-     */
-    anonymous_role?: string | null;
-    /**
      * History Enabled
      */
     history_enabled?: boolean;
@@ -1351,10 +1259,6 @@ export type CreateAppBody = {
      */
     name: string;
     /**
-     * Roles Claim
-     */
-    roles_claim?: string;
-    /**
      * Show Tool Activity
      *
      * Show end users which tools an answer used.
@@ -1363,7 +1267,7 @@ export type CreateAppBody = {
     /**
      * Starter Prompt
      *
-     * Non-blank: the app starts with the role `default` and this prompt published. The Admin UI sends one in the admin's language.
+     * Non-blank: the app starts with this prompt published. The Admin UI sends one in the admin's language.
      */
     starter_prompt?: string | null;
 };
@@ -1393,10 +1297,6 @@ export type CreatedApiKeyResponse = {
      * Name
      */
     name: string;
-    /**
-     * Role Ids
-     */
-    role_ids: Array<string>;
     /**
      * Secret
      *
@@ -1552,10 +1452,6 @@ export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_
 export type DeploymentPatchBody = {
     access_mode?: StandaloneAccessMode | null;
     /**
-     * Admin Role Id
-     */
-    admin_role_id?: string | null;
-    /**
      * Allowed Origins
      */
     allowed_origins?: Array<string> | null;
@@ -1563,10 +1459,6 @@ export type DeploymentPatchBody = {
      * Anonymous Enabled
      */
     anonymous_enabled?: boolean | null;
-    /**
-     * Anonymous Role Id
-     */
-    anonymous_role_id?: string | null;
     appearance?: DeploymentAppearanceSchema | null;
     /**
      * Enabled
@@ -1589,21 +1481,9 @@ export type DeploymentPatchBody = {
      */
     jwt_issuer?: string | null;
     /**
-     * Member Role Id
-     */
-    member_role_id?: string | null;
-    /**
      * Name
      */
     name?: string | null;
-    /**
-     * Owner Role Id
-     */
-    owner_role_id?: string | null;
-    /**
-     * Roles Claim
-     */
-    roles_claim?: string | null;
 };
 
 /**
@@ -1618,10 +1498,6 @@ export type DeploymentResponse = {
      * Anonymous Enabled
      */
     anonymous_enabled: boolean;
-    /**
-     * Anonymous Role Id
-     */
-    anonymous_role_id: string | null;
     /**
      * App Id
      */
@@ -1664,15 +1540,6 @@ export type DeploymentResponse = {
      * Name
      */
     name: string;
-    /**
-     * Role Mappings
-     */
-    role_mappings: Array<RoleMappingEntryResponse>;
-    role_match_mode: RoleMatchMode;
-    /**
-     * Roles Claim
-     */
-    roles_claim: string;
     /**
      * Signing Keys
      */
@@ -1737,10 +1604,6 @@ export type DocumentResponse = {
      * Name
      */
     name: string;
-    /**
-     * Role Ids
-     */
-    role_ids: Array<string>;
     /**
      * Segment Count
      */
@@ -2184,7 +2047,7 @@ export type HttpToolRequest = {
  *
  * What an external knowledge service is told about who is asking. Chosen per connection by the admin.
  */
-export type IdentityMode = 'none' | 'id_and_roles' | 'full';
+export type IdentityMode = 'none' | 'id' | 'full';
 
 /**
  * ImportPreviewRequest
@@ -2445,10 +2308,6 @@ export type KnowledgeBaseResponse = {
      */
     reader_fallback?: boolean;
     retrieval?: RetrievalBody;
-    /**
-     * Role Ids
-     */
-    role_ids: Array<string>;
     search_mode: SearchMode;
 };
 
@@ -2468,24 +2327,6 @@ export type MatchedChildResponse = {
      * Segment Id
      */
     segment_id: string;
-};
-
-/**
- * MatchedRoleResponse
- */
-export type MatchedRoleResponse = {
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Prompt Published
-     */
-    prompt_published: boolean;
 };
 
 /**
@@ -2764,17 +2605,6 @@ export type NewMemberRequest = {
 };
 
 /**
- * NewRoleBody
- */
-export type NewRoleBody = {
-    model?: ModelChoiceBody;
-    /**
-     * Name
-     */
-    name: string;
-};
-
-/**
  * NewSigningKeyBody
  */
 export type NewSigningKeyBody = {
@@ -2975,6 +2805,17 @@ export type PolicyLimitsResponse = {
 };
 
 /**
+ * PolicyModel
+ */
+export type PolicyModel = {
+    /**
+     * Only for `approval`: calls that do not match run at once. Omit to ask every time.
+     */
+    condition?: ConditionModel | null;
+    mode: ToolMode;
+};
+
+/**
  * PreviewChunkResponse
  */
 export type PreviewChunkResponse = {
@@ -3023,6 +2864,10 @@ export type ProblemResponse = {
  */
 export type PromptStateResponse = {
     /**
+     * App Id
+     */
+    app_id: string;
+    /**
      * Draft
      */
     draft: string;
@@ -3034,7 +2879,6 @@ export type PromptStateResponse = {
      * Published Version
      */
     published_version: number | null;
-    role: RoleResponse;
 };
 
 /**
@@ -3294,10 +3138,6 @@ export type RetrievalTestBody = {
      * Query
      */
     query: string;
-    /**
-     * Role Ids
-     */
-    role_ids: Array<string>;
 };
 
 /**
@@ -3404,120 +3244,6 @@ export type RetrievedSource = {
      * Segment Id
      */
     segment_id: string | null;
-};
-
-/**
- * RoleMappingBody
- */
-export type RoleMappingBody = {
-    /**
-     * Mappings
-     */
-    mappings?: Array<RoleMappingItemBody>;
-    role_match_mode: RoleMatchMode;
-};
-
-/**
- * RoleMappingEntryResponse
- */
-export type RoleMappingEntryResponse = {
-    /**
-     * External Role
-     */
-    external_role: string;
-    /**
-     * Role Id
-     */
-    role_id: string;
-    /**
-     * Role Name
-     */
-    role_name: string;
-};
-
-/**
- * RoleMappingItemBody
- */
-export type RoleMappingItemBody = {
-    /**
-     * External Role
-     */
-    external_role: string;
-    /**
-     * Role Id
-     */
-    role_id: string;
-};
-
-/**
- * RoleMatchMode
- */
-export type RoleMatchMode = 'direct' | 'explicit';
-
-/**
- * RoleModeModel
- */
-export type RoleModeModel = {
-    /**
-     * Only for `approval`: calls that do not match run at once. Omit to ask every time.
-     */
-    condition?: ConditionModel | null;
-    mode: ToolMode;
-};
-
-/**
- * RoleOptionResponse
- */
-export type RoleOptionResponse = {
-    /**
-     * App Id
-     */
-    app_id: string;
-    /**
-     * App Name
-     */
-    app_name: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Name
-     */
-    name: string;
-};
-
-/**
- * RoleResponse
- */
-export type RoleResponse = {
-    /**
-     * App Id
-     */
-    app_id: string;
-    /**
-     * Id
-     */
-    id: string;
-    model: ModelChoiceBody;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Published Version
-     */
-    published_version: number | null;
-};
-
-/**
- * RolesBody
- */
-export type RolesBody = {
-    /**
-     * Role Ids
-     */
-    role_ids: Array<string>;
 };
 
 /**
@@ -4011,14 +3737,6 @@ export type StandaloneAccessMode = 'public' | 'private';
  */
 export type StandaloneDeploymentBody = {
     access_mode: StandaloneAccessMode;
-    /**
-     * Admin Role Id
-     */
-    admin_role_id?: string | null;
-    /**
-     * Anonymous Role Id
-     */
-    anonymous_role_id?: string | null;
     appearance?: DeploymentAppearanceSchema | null;
     /**
      * Enabled
@@ -4028,14 +3746,6 @@ export type StandaloneDeploymentBody = {
      * History Enabled
      */
     history_enabled?: boolean;
-    /**
-     * Member Role Id
-     */
-    member_role_id?: string | null;
-    /**
-     * Owner Role Id
-     */
-    owner_role_id?: string | null;
 };
 
 /**
@@ -4193,7 +3903,7 @@ export type TextDelta = {
 /**
  * TokenFailureReason
  */
-export type TokenFailureReason = 'malformed_token' | 'host_auth_not_configured' | 'wrong_algorithm' | 'missing_kid' | 'unknown_kid' | 'jwks_unreachable' | 'invalid_signature' | 'expired' | 'wrong_issuer' | 'wrong_audience' | 'missing_subject' | 'no_allowed_role';
+export type TokenFailureReason = 'malformed_token' | 'host_auth_not_configured' | 'wrong_algorithm' | 'missing_kid' | 'unknown_kid' | 'jwks_unreachable' | 'invalid_signature' | 'expired' | 'wrong_issuer' | 'wrong_audience' | 'missing_subject';
 
 /**
  * TokenHeaderResponse
@@ -4471,7 +4181,7 @@ export type ToolLimitsRequest = {
 /**
  * ToolMode
  *
- * What a role may do with a tool attached to its app. A role without a saved mode is `blocked`.
+ * What an app may do with a tool attached to it.
  */
 export type ToolMode = 'allow' | 'approval' | 'blocked';
 
@@ -4537,17 +4247,13 @@ export type ToolPolicyFields = {
      */
     enabled?: boolean;
     /**
-     * Modes
-     *
-     * By role id; roles left out keep their mode (or get the suggested one).
-     */
-    modes?: {
-        [key: string]: RoleModeModel;
-    };
-    /**
      * What happens to a call nobody decides about in time.
      */
     on_approval_timeout?: ApprovalDecision;
+    /**
+     * Left out: the attachment keeps its policy (a new one gets the suggested policy).
+     */
+    policy?: PolicyModel | null;
     /**
      * Settings
      *
@@ -4813,21 +4519,9 @@ export type VerifyTokenResponse = {
     issuer_ok: boolean | null;
     key_source: KeySource | null;
     /**
-     * Matched Roles
-     */
-    matched_roles: Array<MatchedRoleResponse>;
-    /**
-     * Raw Roles
-     */
-    raw_roles: Array<string>;
-    /**
      * Subject
      */
     subject: string | null;
-    /**
-     * Unmatched Roles
-     */
-    unmatched_roles: Array<string>;
     /**
      * Valid
      */
@@ -5565,216 +5259,6 @@ export type CreateAppResponses = {
 
 export type CreateAppResponse = CreateAppResponses[keyof CreateAppResponses];
 
-export type DeleteRoleData = {
-    body?: never;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}';
-};
-
-export type DeleteRoleErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type DeleteRoleError = DeleteRoleErrors[keyof DeleteRoleErrors];
-
-export type DeleteRoleResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-
-export type DeleteRoleResponse = DeleteRoleResponses[keyof DeleteRoleResponses];
-
-export type SetRoleModelData = {
-    body: ModelChoiceBody;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}/model';
-};
-
-export type SetRoleModelErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SetRoleModelError = SetRoleModelErrors[keyof SetRoleModelErrors];
-
-export type SetRoleModelResponses = {
-    /**
-     * Successful Response
-     */
-    200: RoleResponse;
-};
-
-export type SetRoleModelResponse = SetRoleModelResponses[keyof SetRoleModelResponses];
-
-export type StartPlaygroundSessionData = {
-    body?: never;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}/playground/session';
-};
-
-export type StartPlaygroundSessionErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type StartPlaygroundSessionError = StartPlaygroundSessionErrors[keyof StartPlaygroundSessionErrors];
-
-export type StartPlaygroundSessionResponses = {
-    /**
-     * Successful Response
-     */
-    200: PlaygroundSessionResponse;
-};
-
-export type StartPlaygroundSessionResponse = StartPlaygroundSessionResponses[keyof StartPlaygroundSessionResponses];
-
-export type GetPromptData = {
-    body?: never;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}/prompt';
-};
-
-export type GetPromptErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetPromptError = GetPromptErrors[keyof GetPromptErrors];
-
-export type GetPromptResponses = {
-    /**
-     * Successful Response
-     */
-    200: PromptStateResponse;
-};
-
-export type GetPromptResponse = GetPromptResponses[keyof GetPromptResponses];
-
-export type SavePromptDraftData = {
-    body: ControllersConsoleAppsDraftBody;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}/prompt/draft';
-};
-
-export type SavePromptDraftErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SavePromptDraftError = SavePromptDraftErrors[keyof SavePromptDraftErrors];
-
-export type SavePromptDraftResponses = {
-    /**
-     * Successful Response
-     */
-    200: PromptStateResponse;
-};
-
-export type SavePromptDraftResponse = SavePromptDraftResponses[keyof SavePromptDraftResponses];
-
-export type PublishPromptData = {
-    body?: never;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}/prompt/publish';
-};
-
-export type PublishPromptErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type PublishPromptError = PublishPromptErrors[keyof PublishPromptErrors];
-
-export type PublishPromptResponses = {
-    /**
-     * Successful Response
-     */
-    200: PromptStateResponse;
-};
-
-export type PublishPromptResponse = PublishPromptResponses[keyof PublishPromptResponses];
-
-export type RollbackPromptData = {
-    body: RollbackBody;
-    path: {
-        /**
-         * Role Id
-         */
-        role_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/roles/{role_id}/prompt/rollback';
-};
-
-export type RollbackPromptErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type RollbackPromptError = RollbackPromptErrors[keyof RollbackPromptErrors];
-
-export type RollbackPromptResponses = {
-    /**
-     * Successful Response
-     */
-    200: PromptStateResponse;
-};
-
-export type RollbackPromptResponse = RollbackPromptResponses[keyof RollbackPromptResponses];
-
 export type GetAppData = {
     body?: never;
     path: {
@@ -6047,6 +5531,156 @@ export type SetAppKnowledgeResponses = {
 
 export type SetAppKnowledgeResponse = SetAppKnowledgeResponses[keyof SetAppKnowledgeResponses];
 
+export type StartPlaygroundSessionData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/playground/session';
+};
+
+export type StartPlaygroundSessionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartPlaygroundSessionError = StartPlaygroundSessionErrors[keyof StartPlaygroundSessionErrors];
+
+export type StartPlaygroundSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlaygroundSessionResponse;
+};
+
+export type StartPlaygroundSessionResponse = StartPlaygroundSessionResponses[keyof StartPlaygroundSessionResponses];
+
+export type GetPromptData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/prompt';
+};
+
+export type GetPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPromptError = GetPromptErrors[keyof GetPromptErrors];
+
+export type GetPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type GetPromptResponse = GetPromptResponses[keyof GetPromptResponses];
+
+export type SavePromptDraftData = {
+    body: ControllersConsoleAppsDraftBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/prompt/draft';
+};
+
+export type SavePromptDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SavePromptDraftError = SavePromptDraftErrors[keyof SavePromptDraftErrors];
+
+export type SavePromptDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type SavePromptDraftResponse = SavePromptDraftResponses[keyof SavePromptDraftResponses];
+
+export type PublishPromptData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/prompt/publish';
+};
+
+export type PublishPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PublishPromptError = PublishPromptErrors[keyof PublishPromptErrors];
+
+export type PublishPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type PublishPromptResponse = PublishPromptResponses[keyof PublishPromptResponses];
+
+export type RollbackPromptData = {
+    body: RollbackBody;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/prompt/rollback';
+};
+
+export type RollbackPromptErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RollbackPromptError = RollbackPromptErrors[keyof RollbackPromptErrors];
+
+export type RollbackPromptResponses = {
+    /**
+     * Successful Response
+     */
+    200: PromptStateResponse;
+};
+
+export type RollbackPromptResponse = RollbackPromptResponses[keyof RollbackPromptResponses];
+
 export type GetAppReadinessData = {
     body?: never;
     path: {
@@ -6076,68 +5710,6 @@ export type GetAppReadinessResponses = {
 };
 
 export type GetAppReadinessResponse = GetAppReadinessResponses[keyof GetAppReadinessResponses];
-
-export type ListRolesData = {
-    body?: never;
-    path: {
-        /**
-         * App Id
-         */
-        app_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/{app_id}/roles';
-};
-
-export type ListRolesErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type ListRolesError = ListRolesErrors[keyof ListRolesErrors];
-
-export type ListRolesResponses = {
-    /**
-     * Response List Roles
-     *
-     * Successful Response
-     */
-    200: Array<RoleResponse>;
-};
-
-export type ListRolesResponse = ListRolesResponses[keyof ListRolesResponses];
-
-export type AddRoleData = {
-    body: NewRoleBody;
-    path: {
-        /**
-         * App Id
-         */
-        app_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/{app_id}/roles';
-};
-
-export type AddRoleErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type AddRoleError = AddRoleErrors[keyof AddRoleErrors];
-
-export type AddRoleResponses = {
-    /**
-     * Successful Response
-     */
-    201: RoleResponse;
-};
-
-export type AddRoleResponse = AddRoleResponses[keyof AddRoleResponses];
 
 export type RotateSiteKeyData = {
     body?: never;
@@ -6868,36 +6440,6 @@ export type SetRateLimitsResponses = {
 
 export type SetRateLimitsResponse = SetRateLimitsResponses[keyof SetRateLimitsResponses];
 
-export type SetDeploymentRoleMappingData = {
-    body: RoleMappingBody;
-    path: {
-        /**
-         * Deployment Id
-         */
-        deployment_id: string;
-    };
-    query?: never;
-    url: '/console/api/deployments/{deployment_id}/role-mapping';
-};
-
-export type SetDeploymentRoleMappingErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SetDeploymentRoleMappingError = SetDeploymentRoleMappingErrors[keyof SetDeploymentRoleMappingErrors];
-
-export type SetDeploymentRoleMappingResponses = {
-    /**
-     * Successful Response
-     */
-    200: DeploymentResponse;
-};
-
-export type SetDeploymentRoleMappingResponse = SetDeploymentRoleMappingResponses[keyof SetDeploymentRoleMappingResponses];
-
 export type AddDeploymentSigningKeyData = {
     body: NewSigningKeyBody;
     path: {
@@ -7301,24 +6843,6 @@ export type CreateKnowledgeBaseResponses = {
 
 export type CreateKnowledgeBaseResponse = CreateKnowledgeBaseResponses[keyof CreateKnowledgeBaseResponses];
 
-export type ListKnowledgeRoleOptionsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/console/api/knowledge-bases/role-options';
-};
-
-export type ListKnowledgeRoleOptionsResponses = {
-    /**
-     * Response List Knowledge Role Options
-     *
-     * Successful Response
-     */
-    200: Array<RoleOptionResponse>;
-};
-
-export type ListKnowledgeRoleOptionsResponse = ListKnowledgeRoleOptionsResponses[keyof ListKnowledgeRoleOptionsResponses];
-
 export type DeleteKnowledgeBaseData = {
     body?: never;
     path: {
@@ -7639,40 +7163,6 @@ export type ReindexDocumentResponses = {
 
 export type ReindexDocumentResponse = ReindexDocumentResponses[keyof ReindexDocumentResponses];
 
-export type SetDocumentRolesData = {
-    body: RolesBody;
-    path: {
-        /**
-         * Kb Id
-         */
-        kb_id: string;
-        /**
-         * Doc Id
-         */
-        doc_id: string;
-    };
-    query?: never;
-    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/roles';
-};
-
-export type SetDocumentRolesErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SetDocumentRolesError = SetDocumentRolesErrors[keyof SetDocumentRolesErrors];
-
-export type SetDocumentRolesResponses = {
-    /**
-     * Successful Response
-     */
-    200: DocumentResponse;
-};
-
-export type SetDocumentRolesResponse = SetDocumentRolesResponses[keyof SetDocumentRolesResponses];
-
 export type ListSegmentsData = {
     body?: never;
     path: {
@@ -7783,66 +7273,6 @@ export type TestRetrievalResponses = {
 };
 
 export type TestRetrievalResponse = TestRetrievalResponses[keyof TestRetrievalResponses];
-
-export type SetKnowledgeBaseRolesData = {
-    body: RolesBody;
-    path: {
-        /**
-         * Kb Id
-         */
-        kb_id: string;
-    };
-    query?: never;
-    url: '/console/api/knowledge-bases/{kb_id}/roles';
-};
-
-export type SetKnowledgeBaseRolesErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SetKnowledgeBaseRolesError = SetKnowledgeBaseRolesErrors[keyof SetKnowledgeBaseRolesErrors];
-
-export type SetKnowledgeBaseRolesResponses = {
-    /**
-     * Successful Response
-     */
-    200: KnowledgeBaseResponse;
-};
-
-export type SetKnowledgeBaseRolesResponse = SetKnowledgeBaseRolesResponses[keyof SetKnowledgeBaseRolesResponses];
-
-export type GrantKnowledgeBaseRolesData = {
-    body: RolesBody;
-    path: {
-        /**
-         * Kb Id
-         */
-        kb_id: string;
-    };
-    query?: never;
-    url: '/console/api/knowledge-bases/{kb_id}/roles/grant';
-};
-
-export type GrantKnowledgeBaseRolesErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GrantKnowledgeBaseRolesError = GrantKnowledgeBaseRolesErrors[keyof GrantKnowledgeBaseRolesErrors];
-
-export type GrantKnowledgeBaseRolesResponses = {
-    /**
-     * Successful Response
-     */
-    200: KnowledgeBaseResponse;
-};
-
-export type GrantKnowledgeBaseRolesResponse = GrantKnowledgeBaseRolesResponses[keyof GrantKnowledgeBaseRolesResponses];
 
 export type UploadKnowledgeFileData = {
     body: BodyUploadKnowledgeFile;

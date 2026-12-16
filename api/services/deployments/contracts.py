@@ -1,15 +1,14 @@
 """Records, ports, and errors of the deployments slice."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
 from domain.appearance import DeploymentAppearance
-from enums.accounts import WorkspaceRole
-from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
-from libs.caller import AccountId, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
+from libs.caller import AccountId, AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.rate_limits import effective_limit
 from services.widget.contracts import WidgetSession
 
@@ -105,47 +104,21 @@ class SigningKeyRecord:
 
 
 @dataclass(frozen=True, slots=True)
-class RoleMappingInput:
-    external_role: str
-    role_id: RoleId
-
-
-@dataclass(frozen=True, slots=True)
-class RoleMappingEntry:
-    external_role: str
-    role_id: RoleId
-    role_name: str
-
-
-@dataclass(frozen=True, slots=True)
-class AppRoleSummary:
-    id: RoleId
-    name: str
-    prompt_published: bool
-
-
-@dataclass(frozen=True, slots=True)
 class ConsoleDeploymentInput:
     enabled: bool
-    owner_role_id: RoleId | None = None
-    admin_role_id: RoleId | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class StandaloneDeploymentInput:
     enabled: bool
     access_mode: StandaloneAccessMode
-    anonymous_role_id: RoleId | None = None
-    owner_role_id: RoleId | None = None
-    admin_role_id: RoleId | None = None
     history_enabled: bool = True
-    member_role_id: RoleId | None = None
     appearance: DeploymentAppearance = DeploymentAppearance()
 
 
 @dataclass(frozen=True, slots=True)
 class ChatPage:
-    """A private standalone page the signed-in account may open."""
+    """A private standalone page a member of the workspace may open."""
 
     app_name: str
     deployment_name: str
@@ -169,11 +142,9 @@ class WidgetSettingsInput:
     history_enabled: bool
     allowed_origins: tuple[str, ...]
     anonymous_enabled: bool
-    anonymous_role_id: RoleId | None
     jwt_issuer: str | None
     jwt_audience: str | None
     jwks_url: str | None
-    roles_claim: str
     appearance: DeploymentAppearance = DeploymentAppearance()
 
 
@@ -187,15 +158,10 @@ class DeploymentPatch:
     history_enabled: bool | None = None
     allowed_origins: tuple[str, ...] | None = None
     anonymous_enabled: bool | None = None
-    anonymous_role_id: RoleId | None = None
     jwt_issuer: str | None = None
     jwt_audience: str | None = None
     jwks_url: str | None = None
-    roles_claim: str | None = None
     access_mode: StandaloneAccessMode | None = None
-    owner_role_id: RoleId | None = None
-    admin_role_id: RoleId | None = None
-    member_role_id: RoleId | None = None
     appearance: DeploymentAppearance | None = None
 
 
@@ -205,15 +171,12 @@ FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
     | {
         "allowed_origins",
         "anonymous_enabled",
-        "anonymous_role_id",
         "jwt_issuer",
         "jwt_audience",
         "jwks_url",
-        "roles_claim",
         "appearance",
     },
-    DeploymentKind.STANDALONE: COMMON_FIELDS
-    | {"access_mode", "anonymous_role_id", "owner_role_id", "admin_role_id", "member_role_id", "appearance"},
+    DeploymentKind.STANDALONE: COMMON_FIELDS | {"access_mode", "appearance"},
     DeploymentKind.API: COMMON_FIELDS,
 }
 CREATABLE_KINDS = frozenset(FIELDS_BY_KIND)
@@ -232,19 +195,15 @@ class ActiveConsoleDeployment:
     app_id: AppId
     app_name: str
     code: str
-    role: str
-    role_id: RoleId
 
 
 @dataclass(frozen=True, slots=True)
 class PlaygroundTarget:
-    """An app's hidden `playground` deployment and the role an admin chats as there (spec UI-02)."""
+    """An app's hidden `playground` deployment, where an admin chats with the draft prompt (spec UI-02)."""
 
     id: DeploymentId
     app_id: AppId
     code: str
-    role: str
-    role_id: RoleId
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,8 +218,6 @@ class PrivateStandaloneTarget:
     id: DeploymentId
     app_id: AppId
     access_mode: StandaloneAccessMode
-    mapped_role: str | None
-    mapped_role_id: RoleId | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,14 +231,10 @@ class DeploymentRecord:
     site_key: str | None
     allowed_origins: tuple[str, ...]
     anonymous_enabled: bool
-    anonymous_role_id: RoleId | None
     jwt_issuer: str | None
     jwt_audience: str | None
     jwks_url: str | None
-    roles_claim: str
-    role_match_mode: RoleMatchMode
     signing_keys: tuple[SigningKeyRecord, ...]
-    role_mappings: tuple[RoleMappingEntry, ...]
     created_at: datetime
     history_enabled: bool = True
     appearance: DeploymentAppearance = DeploymentAppearance()
@@ -291,13 +244,6 @@ class DeploymentRecord:
 class TokenHeaderInfo:
     alg: str | None
     kid: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class MatchedRoleInfo:
-    id: RoleId
-    name: str
-    prompt_published: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,9 +276,6 @@ class TokenInspectionReport:
     issuer_ok: bool | None
     audience_ok: bool | None
     attributes: Mapping[str, str]
-    raw_roles: tuple[str, ...]
-    matched_roles: tuple[MatchedRoleInfo, ...]
-    unmatched_roles: tuple[str, ...]
 
 
 # ---------- errors ----------
@@ -369,24 +312,12 @@ class SigningKeyLimitReachedError(DeploymentsError):
     message = "This deployment has reached the maximum number of active signing keys."
 
 
-class InvalidRoleMappingError(DeploymentsError):
-    message = "Some role mappings are invalid or contain duplicate external roles."
-
-
-class UnknownDeploymentRolesError(DeploymentsError):
-    message = "Every mapped role must belong to this deployment's app."
-
-
 class InvalidDeploymentKindError(DeploymentsError):
     message = "This operation is not supported for this deployment kind."
 
 
-class ConsoleRoleNotMappedError(DeploymentsError):
-    message = "Your workspace role does not have an app role assigned on the active console deployment."
-
-
-class StandaloneRoleNotMappedError(DeploymentsError):
-    message = "Your workspace role does not have an app role assigned on this standalone chat page."
+class ConsoleAdminsOnlyError(DeploymentsError):
+    message = "The Setup Agent is for owners and admins of the workspace."
 
 
 class InvalidDeploymentSettingsError(DeploymentsError):
@@ -447,8 +378,6 @@ class DeploymentStore(Protocol):
         """Raises `DeploymentNotFoundError`."""
         ...
 
-    def list_app_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[AppRoleSummary]: ...
-
     def create_deployment(
         self, workspace_id: WorkspaceId, app_id: AppId, new: NewDeployment, *, max_per_app: int
     ) -> DeploymentRecord:
@@ -458,13 +387,13 @@ class DeploymentStore(Protocol):
     def save_widget(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: WidgetSettingsInput
     ) -> DeploymentRecord:
-        """Replace a widget's settings. Raises `DeploymentNotFoundError` or `UnknownDeploymentRolesError`."""
+        """Replace a widget's settings. Raises `DeploymentNotFoundError`."""
         ...
 
     def save_standalone(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, name: str, data: StandaloneDeploymentInput
     ) -> DeploymentRecord:
-        """Replace a standalone page's settings and role mappings."""
+        """Replace a standalone page's settings."""
         ...
 
     def save_api(
@@ -481,8 +410,8 @@ class DeploymentStore(Protocol):
         """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (console), or `PrimaryDeploymentError`."""
         ...
 
-    def list_chat_pages(self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole) -> list[ChatPage]:
-        """Enabled private standalone pages of the workspace that map `workspace_role` to an app role."""
+    def list_chat_pages(self, workspace_id: WorkspaceId) -> list[ChatPage]:
+        """Enabled private standalone pages of the workspace."""
         ...
 
     def upsert_api_deployment(
@@ -523,22 +452,6 @@ class DeploymentStore(Protocol):
         """Raises `DeploymentNotFoundError` or `SigningKeyNotFoundError`."""
         ...
 
-    def set_role_mapping(
-        self,
-        workspace_id: WorkspaceId,
-        deployment_id: DeploymentId,
-        *,
-        mode: RoleMatchMode,
-        mappings: Sequence[RoleMappingInput],
-    ) -> DeploymentRecord:
-        """Replace `role_match_mode` and `deployment_role_mappings` in one transaction.
-
-        Concurrency: locks the `deployments` row with `SELECT ... FOR UPDATE` while verifying
-        every target `role_id` belongs to the deployment's app and replacing the mappings.
-        Raises `DeploymentNotFoundError` or `UnknownDeploymentRolesError`.
-        """
-        ...
-
     def upsert_console_deployment(
         self,
         workspace_id: WorkspaceId,
@@ -547,29 +460,25 @@ class DeploymentStore(Protocol):
         default_code: str,
         data: ConsoleDeploymentInput,
     ) -> DeploymentRecord:
-        """Create or update `app_id`'s single `console` deployment and its `owner`/`admin` role mappings.
+        """Create or update `app_id`'s single `console` deployment.
 
         Concurrency: locks the `workspaces` row (`SELECT ... FOR UPDATE`), disables any previously
         enabled `console` deployment in `workspace_id` when `data.enabled` is true, and relies on
         PostgreSQL partial unique indexes (`uq_deployments_workspace_app_console` and
         `uq_deployments_workspace_active_console`) as database-level guards.
-        Raises `AppNotFoundError` or `UnknownDeploymentRolesError`.
+        Raises `AppNotFoundError`.
         """
         ...
 
-    def find_active_console(
-        self, workspace_id: WorkspaceId, workspace_role: WorkspaceRole
-    ) -> ActiveConsoleDeployment | None:
-        """Return the active `console` deployment and the app role mapped to `workspace_role`, or None."""
+    def find_active_console(self, workspace_id: WorkspaceId) -> ActiveConsoleDeployment | None:
+        """Return the active `console` deployment, or None."""
         ...
 
-    def has_enabled_console(self, workspace_id: WorkspaceId) -> bool: ...
-
-    def ensure_playground(self, workspace_id: WorkspaceId, role_id: RoleId, *, default_code: str) -> PlaygroundTarget:
-        """The role's app's `playground` deployment, created with `default_code` the first time.
+    def ensure_playground(self, workspace_id: WorkspaceId, app_id: AppId, *, default_code: str) -> PlaygroundTarget:
+        """The app's `playground` deployment, created with `default_code` the first time.
 
         Concurrency: locks the app row, and the partial unique index `uq_deployments_app_playground` keeps
-        one per app. Raises `RoleNotFoundError` when the role is not in `workspace_id`.
+        one per app. Raises `AppNotFoundError` when the app is not in `workspace_id`.
         """
         ...
 
@@ -598,7 +507,6 @@ class DeploymentStore(Protocol):
         self,
         workspace_id: WorkspaceId,
         code: str,
-        workspace_role: WorkspaceRole,
     ) -> PrivateStandaloneTarget | None:
         """Return the enabled `standalone` deployment with `code` in `workspace_id`, or None."""
         ...

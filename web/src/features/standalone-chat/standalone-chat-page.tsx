@@ -41,18 +41,9 @@ export function StandaloneChatPage({ code }: { code: string }) {
     }
   }, [router, sessionError, signInHref]);
 
-  if (settings.isError) return <StandaloneNotice kind="not_found" signInHref={signInHref} />;
+  if (settings.isError) return <StandaloneNotice kind="not_found" />;
   if (sessionError === INVALID_SESSION) return <StandaloneSkeleton />;
-  if (session.isError) {
-    const unmapped = sessionError === "standalone_role_not_mapped";
-    return (
-      <StandaloneNotice
-        kind={unmapped ? "role_not_mapped" : "unavailable"}
-        signInHref={signInHref}
-        showSignOut={unmapped}
-      />
-    );
-  }
+  if (session.isError) return <StandaloneNotice kind="unavailable" />;
   if (!settings.data || !session.data) return <StandaloneSkeleton />;
 
   return (
@@ -300,19 +291,10 @@ function StandaloneSkeleton() {
   );
 }
 
-function StandaloneNotice({
-  kind,
-  signInHref,
-  showSignOut = false,
-}: {
-  kind: "not_found" | "role_not_mapped" | "unavailable";
-  signInHref: string;
-  showSignOut?: boolean;
-}) {
+function StandaloneNotice({ kind }: { kind: "not_found" | "unavailable" }) {
   const { t } = useTranslation();
   const messages = {
     not_found: t("standalone.notFound"),
-    role_not_mapped: t("standalone.roleNotMapped"),
     unavailable: t("widget.unavailable.unknown"),
   };
   const message = messages[kind];
@@ -322,7 +304,6 @@ function StandaloneNotice({
       <p role="alert" className="max-w-md text-sm text-foreground">
         {message}
       </p>
-      {showSignOut ? <SignOutButton redirectTo={signInHref} /> : null}
     </main>
   );
 }

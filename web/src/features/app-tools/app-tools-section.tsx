@@ -4,13 +4,11 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useRoles } from "@/features/roles";
 import {
   type AppResponse,
   type AppToolsResponse,
   type AttachedToolResponse,
   type PolicyLimitsResponse,
-  type RoleResponse,
   useApiErrorText,
 } from "@/shared/api";
 import {
@@ -42,10 +40,8 @@ export function AppToolsSection({ app }: { app: AppResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const tools = useAttachedTools(app.id);
-  const roles = useRoles(app.id);
-  const failed = tools.isError ? tools.error : roles.error;
-  if (failed) return <FormError>{errorText(failed)}</FormError>;
-  if (!tools.data || !roles.data) {
+  if (tools.isError) return <FormError>{errorText(tools.error)}</FormError>;
+  if (!tools.data) {
     return (
       <>
         <PageHeader title={t("appNav.tools")} description={t("appTools.description")} />
@@ -59,7 +55,7 @@ export function AppToolsSection({ app }: { app: AppResponse }) {
       <PageHeader
         title={t("appNav.tools")}
         description={t("appTools.description")}
-        actions={<AddToolDialog app={app} roles={roles.data} limits={limits} />}
+        actions={<AddToolDialog app={app} limits={limits} />}
       />
       <Panel>
         {tools.data.tools.length === 0 ? (
@@ -67,13 +63,7 @@ export function AppToolsSection({ app }: { app: AppResponse }) {
         ) : null}
         <ul className="flex flex-col">
           {tools.data.tools.map((tool) => (
-            <AttachedToolRow
-              key={tool.tool}
-              app={app}
-              tool={tool}
-              roles={roles.data}
-              limits={limits}
-            />
+            <AttachedToolRow key={tool.tool} app={app} tool={tool} limits={limits} />
           ))}
         </ul>
       </Panel>
@@ -85,12 +75,10 @@ export function AppToolsSection({ app }: { app: AppResponse }) {
 function AttachedToolRow({
   app,
   tool,
-  roles,
   limits,
 }: {
   app: AppResponse;
   tool: AttachedToolResponse;
-  roles: RoleResponse[];
   limits: PolicyLimitsResponse;
 }) {
   const { t } = useTranslation();
@@ -101,12 +89,8 @@ function AttachedToolRow({
   const [editing, setEditing] = useState(false);
   const path = { app_id: app.id, tool: tool.tool };
   const name = tool.display_label ?? tool.tool;
-  const modes = roles.map((role) => {
-    const mode = tool.modes[role.id];
-    const key = mode?.condition ? "conditional" : (mode?.mode ?? "blocked");
-    return `${role.name}: ${t(`appTools.modes.${key}`)}`;
-  });
-  const asks = Object.values(tool.modes).some((mode) => mode.mode === "approval");
+  const mode = tool.policy.condition ? "conditional" : tool.policy.mode;
+  const asks = tool.policy.mode === "approval";
 
   return (
     // The readiness list links here by the tool's name.
@@ -148,7 +132,7 @@ function AttachedToolRow({
         </span>
       </div>
       <p className="text-sm text-muted">
-        {modes.join(" · ")}
+        {t(`appTools.modes.${mode}`)}
         {asks ? ` · ${t(`appTools.approvedBy.${tool.approver}`)}` : ""}
       </p>
       {tool.warnings.length ? (
@@ -160,8 +144,7 @@ function AttachedToolRow({
         <div className="rounded-control border border-border p-4">
           <PolicyForm
             tool={tool}
-            roles={roles}
-            anonymousRole={app.anonymous_role}
+            visitors={app.anonymous_enabled}
             limits={limits}
             submitLabel={t("common.save")}
             pending={edit.isPending}

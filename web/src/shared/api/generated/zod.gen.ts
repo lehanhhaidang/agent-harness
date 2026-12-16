@@ -9,8 +9,7 @@ export const zActiveConsoleDeploymentResponse = z.object({
     app_id: z.uuid(),
     app_name: z.string(),
     code: z.string(),
-    id: z.uuid(),
-    role: z.string()
+    id: z.uuid()
 });
 
 /**
@@ -61,17 +60,16 @@ export const zApiDeploymentBody = z.object({
 /**
  * ApiKeyIdentityMode
  *
- * How an API key's caller gets their roles: bound on the key, or from a verified user token.
+ * Who an API key's caller is: the server itself (optionally naming its own user), or a verified user token.
  */
-export const zApiKeyIdentityMode = z.enum(['fixed_roles', 'verified_user']);
+export const zApiKeyIdentityMode = z.enum(['server_key', 'verified_user']);
 
 /**
  * ApiKeyBody
  */
 export const zApiKeyBody = z.object({
     identity_mode: zApiKeyIdentityMode,
-    name: z.string().min(1).max(128),
-    role_ids: z.array(z.uuid()).optional()
+    name: z.string().min(1).max(128)
 });
 
 /**
@@ -83,8 +81,7 @@ export const zApiKeyResponse = z.object({
     identity_mode: zApiKeyIdentityMode,
     key_prefix: z.string(),
     last_used_at: z.iso.datetime().nullable(),
-    name: z.string(),
-    role_ids: z.array(z.uuid())
+    name: z.string()
 });
 
 /**
@@ -111,8 +108,7 @@ export const zAppKnowledgeBody = z.object({
 export const zAppToolRequest = z.object({
     app_id: z.uuid(),
     description: z.string().min(1).max(2000),
-    name: z.string().min(1).max(60),
-    run_as_role_id: z.uuid()
+    name: z.string().min(1).max(60)
 });
 
 /**
@@ -124,8 +120,6 @@ export const zAppToolResponse = z.object({
     description: z.string(),
     id: z.uuid(),
     name: z.string(),
-    run_as_role: z.string(),
-    run_as_role_id: z.uuid(),
     tool_name: z.string()
 });
 
@@ -246,9 +240,7 @@ export const zCallerResponse = z.object({
     app_id: z.uuid(),
     attributes: z.record(z.string(), z.string()),
     end_user_id: z.uuid(),
-    kind: z.string(),
-    role: z.string(),
-    roles: z.array(z.string())
+    kind: z.string()
 });
 
 /**
@@ -312,7 +304,6 @@ export const zCheckSubjectResponse = z.object({
     id: z.string(),
     kind: z.enum([
         'app',
-        'role',
         'knowledge_base',
         'deployment',
         'tool'
@@ -356,9 +347,7 @@ export const zConnectionCheckResponse = z.object({
  * ConsoleDeploymentBody
  */
 export const zConsoleDeploymentBody = z.object({
-    admin_role_id: z.uuid().nullish(),
-    enabled: z.boolean(),
-    owner_role_id: z.uuid().nullish()
+    enabled: z.boolean()
 });
 
 /**
@@ -368,9 +357,7 @@ export const zConsoleSessionCallerResponse = z.object({
     app_id: z.uuid(),
     attributes: z.record(z.string(), z.string()),
     end_user_id: z.uuid(),
-    kind: z.string(),
-    role: z.string(),
-    roles: z.array(z.string())
+    kind: z.string()
 });
 
 /**
@@ -402,7 +389,6 @@ export const zCreatedApiKeyResponse = z.object({
     key_prefix: z.string(),
     last_used_at: z.iso.datetime().nullable(),
     name: z.string(),
-    role_ids: z.array(z.uuid()),
     secret: z.string()
 });
 
@@ -521,7 +507,6 @@ export const zDocumentResponse = z.object({
     id: z.uuid(),
     knowledge_base_id: z.uuid(),
     name: z.string(),
-    role_ids: z.array(z.uuid()),
     segment_count: z.int(),
     size_bytes: z.int(),
     status: zDocumentStatus,
@@ -679,7 +664,7 @@ export const zHttpToolParameterRequest = z.object({
  */
 export const zIdentityMode = z.enum([
     'none',
-    'id_and_roles',
+    'id',
     'full'
 ]);
 
@@ -689,7 +674,7 @@ export const zIdentityMode = z.enum([
 export const zExternalApiBody = z.object({
     api_key: z.string().min(1).max(4096),
     endpoint: z.string().min(1).max(2048),
-    identity_mode: zIdentityMode.optional().default('id_and_roles'),
+    identity_mode: zIdentityMode.optional().default('id'),
     name: z.string().min(1).max(255),
     timeout_seconds: z.int().optional().default(10)
 });
@@ -786,15 +771,6 @@ export const zMatchedChildResponse = z.object({
     content: z.string(),
     score: z.number(),
     segment_id: z.uuid()
-});
-
-/**
- * MatchedRoleResponse
- */
-export const zMatchedRoleResponse = z.object({
-    id: z.uuid(),
-    name: z.string(),
-    prompt_published: z.boolean()
 });
 
 /**
@@ -948,7 +924,6 @@ export const zModelChoiceBody = z.object({
 export const zAppResponse = z.object({
     allowed_origins: z.array(z.string()),
     anonymous_enabled: z.boolean(),
-    anonymous_role: z.string().nullable(),
     app_code: z.string(),
     created_at: z.iso.datetime(),
     history_enabled: z.boolean(),
@@ -958,7 +933,6 @@ export const zAppResponse = z.object({
     jwt_issuer: z.string().nullable(),
     model: zModelChoiceBody,
     name: z.string(),
-    roles_claim: z.string(),
     show_tool_activity: z.boolean(),
     site_key: z.string()
 });
@@ -969,14 +943,12 @@ export const zAppResponse = z.object({
 export const zAppSettingsBody = z.object({
     allowed_origins: z.array(z.string()).max(50).optional(),
     anonymous_enabled: z.boolean().optional().default(false),
-    anonymous_role: z.string().nullish(),
     history_enabled: z.boolean().optional().default(true),
     jwks_url: z.string().max(2048).nullish(),
     jwt_audience: z.string().max(2048).nullish(),
     jwt_issuer: z.string().max(2048).nullish(),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
-    roles_claim: z.string().max(255).optional().default('roles'),
     show_tool_activity: z.boolean().optional().default(true)
 });
 
@@ -986,14 +958,12 @@ export const zAppSettingsBody = z.object({
 export const zCreateAppBody = z.object({
     allowed_origins: z.array(z.string()).max(50).optional(),
     anonymous_enabled: z.boolean().optional().default(false),
-    anonymous_role: z.string().nullish(),
     history_enabled: z.boolean().optional().default(true),
     jwks_url: z.string().max(2048).nullish(),
     jwt_audience: z.string().max(2048).nullish(),
     jwt_issuer: z.string().max(2048).nullish(),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
-    roles_claim: z.string().max(255).optional().default('roles'),
     show_tool_activity: z.boolean().optional().default(true),
     starter_prompt: z.string().nullish()
 });
@@ -1018,14 +988,6 @@ export const zNewMemberRequest = z.object({
     name: z.string().min(1).max(255),
     password: z.string().min(8).max(128),
     role: z.enum(['admin', 'member']).optional().default('admin')
-});
-
-/**
- * NewRoleBody
- */
-export const zNewRoleBody = z.object({
-    model: zModelChoiceBody.optional(),
-    name: z.string().min(1).max(64)
 });
 
 /**
@@ -1232,6 +1194,16 @@ export const zPromptVersionResponse = z.object({
 });
 
 /**
+ * PromptStateResponse
+ */
+export const zPromptStateResponse = z.object({
+    app_id: z.uuid(),
+    draft: z.string(),
+    history: z.array(zPromptVersionResponse),
+    published_version: z.int().nullable()
+});
+
+/**
  * ProviderErrorKind
  *
  * Categories every plugin maps provider failures to. Fallback and load balancing rely on them.
@@ -1394,8 +1366,7 @@ export const zKnowledgeBaseBody = z.object({
  * RetrievalTestBody
  */
 export const zRetrievalTestBody = z.object({
-    query: z.string().min(1).max(2000),
-    role_ids: z.array(z.uuid()).min(1).max(50)
+    query: z.string().min(1).max(2000)
 });
 
 /**
@@ -1461,74 +1432,6 @@ export const zRetrieval = z.object({
     run_id: z.uuid(),
     sources: z.array(zRetrievedSource),
     type: z.literal('retrieval').optional().default('retrieval')
-});
-
-/**
- * RoleMappingEntryResponse
- */
-export const zRoleMappingEntryResponse = z.object({
-    external_role: z.string(),
-    role_id: z.uuid(),
-    role_name: z.string()
-});
-
-/**
- * RoleMappingItemBody
- */
-export const zRoleMappingItemBody = z.object({
-    external_role: z.string().min(1).max(128),
-    role_id: z.uuid()
-});
-
-/**
- * RoleMatchMode
- */
-export const zRoleMatchMode = z.enum(['direct', 'explicit']);
-
-/**
- * RoleMappingBody
- */
-export const zRoleMappingBody = z.object({
-    mappings: z.array(zRoleMappingItemBody).max(100).optional(),
-    role_match_mode: zRoleMatchMode
-});
-
-/**
- * RoleOptionResponse
- */
-export const zRoleOptionResponse = z.object({
-    app_id: z.uuid(),
-    app_name: z.string(),
-    id: z.uuid(),
-    name: z.string()
-});
-
-/**
- * RoleResponse
- */
-export const zRoleResponse = z.object({
-    app_id: z.uuid(),
-    id: z.uuid(),
-    model: zModelChoiceBody,
-    name: z.string(),
-    published_version: z.int().nullable()
-});
-
-/**
- * PromptStateResponse
- */
-export const zPromptStateResponse = z.object({
-    draft: z.string(),
-    history: z.array(zPromptVersionResponse),
-    published_version: z.int().nullable(),
-    role: zRoleResponse
-});
-
-/**
- * RolesBody
- */
-export const zRolesBody = z.object({
-    role_ids: z.array(z.uuid()).max(200)
 });
 
 /**
@@ -1711,7 +1614,6 @@ export const zKnowledgeBaseResponse = z.object({
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
     retrieval: zRetrievalBody.optional(),
-    role_ids: z.array(z.uuid()),
     search_mode: zSearchMode
 });
 
@@ -1806,7 +1708,6 @@ export const zSigningKeyResponse = z.object({
 export const zDeploymentResponse = z.object({
     allowed_origins: z.array(z.string()),
     anonymous_enabled: z.boolean(),
-    anonymous_role_id: z.uuid().nullable(),
     app_id: z.uuid(),
     appearance: zDeploymentAppearanceSchema,
     code: z.string(),
@@ -1819,9 +1720,6 @@ export const zDeploymentResponse = z.object({
     jwt_issuer: z.string().nullable(),
     kind: zDeploymentKind,
     name: z.string(),
-    role_mappings: z.array(zRoleMappingEntryResponse),
-    role_match_mode: zRoleMatchMode,
-    roles_claim: z.string(),
     signing_keys: z.array(zSigningKeyResponse),
     site_key: z.string().nullable()
 });
@@ -1838,20 +1736,15 @@ export const zStandaloneAccessMode = z.enum(['public', 'private']);
  */
 export const zDeploymentPatchBody = z.object({
     access_mode: zStandaloneAccessMode.nullish(),
-    admin_role_id: z.uuid().nullish(),
     allowed_origins: z.array(z.string()).nullish(),
     anonymous_enabled: z.boolean().nullish(),
-    anonymous_role_id: z.uuid().nullish(),
     appearance: zDeploymentAppearanceSchema.nullish(),
     enabled: z.boolean().nullish(),
     history_enabled: z.boolean().nullish(),
     jwks_url: z.string().max(2048).nullish(),
     jwt_audience: z.string().max(2048).nullish(),
     jwt_issuer: z.string().max(2048).nullish(),
-    member_role_id: z.uuid().nullish(),
-    name: z.string().min(1).max(128).nullish(),
-    owner_role_id: z.uuid().nullish(),
-    roles_claim: z.string().max(255).nullish()
+    name: z.string().min(1).max(128).nullish()
 });
 
 /**
@@ -1859,13 +1752,9 @@ export const zDeploymentPatchBody = z.object({
  */
 export const zStandaloneDeploymentBody = z.object({
     access_mode: zStandaloneAccessMode,
-    admin_role_id: z.uuid().nullish(),
-    anonymous_role_id: z.uuid().nullish(),
     appearance: zDeploymentAppearanceSchema.nullish(),
     enabled: z.boolean(),
-    history_enabled: z.boolean().optional().default(true),
-    member_role_id: z.uuid().nullish(),
-    owner_role_id: z.uuid().nullish()
+    history_enabled: z.boolean().optional().default(true)
 });
 
 /**
@@ -1928,8 +1817,7 @@ export const zTokenFailureReason = z.enum([
     'expired',
     'wrong_issuer',
     'wrong_audience',
-    'missing_subject',
-    'no_allowed_role'
+    'missing_subject'
 ]);
 
 /**
@@ -2128,7 +2016,7 @@ export const zToolLimitsRequest = z.object({
 /**
  * ToolMode
  *
- * What a role may do with a tool attached to its app. A role without a saved mode is `blocked`.
+ * What an app may do with a tool attached to it.
  */
 export const zToolMode = z.enum([
     'allow',
@@ -2137,9 +2025,9 @@ export const zToolMode = z.enum([
 ]);
 
 /**
- * RoleModeModel
+ * PolicyModel
  */
-export const zRoleModeModel = z.object({
+export const zPolicyModel = z.object({
     condition: zConditionModel.nullish(),
     mode: zToolMode
 });
@@ -2153,8 +2041,8 @@ export const zAttachToolRequest = z.object({
     calls_per_minute: z.int().gte(1).nullish(),
     display_label: z.string().max(100).nullish(),
     enabled: z.boolean().optional().default(true),
-    modes: z.record(z.string(), zRoleModeModel).optional(),
     on_approval_timeout: zApprovalDecision.optional().default('reject'),
+    policy: zPolicyModel.nullish(),
     settings: z.record(z.string(), z.string()).optional(),
     timeout_seconds: z.int().gte(1).nullish(),
     tool: z.string().min(1).max(64)
@@ -2171,8 +2059,8 @@ export const zToolPolicyFields = z.object({
     calls_per_minute: z.int().gte(1).nullish(),
     display_label: z.string().max(100).nullish(),
     enabled: z.boolean().optional().default(true),
-    modes: z.record(z.string(), zRoleModeModel).optional(),
     on_approval_timeout: zApprovalDecision.optional().default('reject'),
+    policy: zPolicyModel.nullish(),
     settings: z.record(z.string(), z.string()).optional(),
     timeout_seconds: z.int().gte(1).nullish()
 });
@@ -2267,7 +2155,6 @@ export const zApprovalResponse = z.object({
     label: z.string().nullable(),
     reason: z.string().nullable(),
     recent: z.array(zTurnResponse),
-    role: z.string(),
     run_id: z.uuid(),
     status: zApprovalStatus,
     tool: z.string(),
@@ -2300,9 +2187,9 @@ export const zAttachedToolResponse = z.object({
     description: z.string().nullable(),
     display_label: z.string().nullable(),
     enabled: z.boolean(),
-    modes: z.record(z.string(), zRoleModeModel),
     on_approval_timeout: zApprovalDecision,
     parameters: z.record(z.string(), z.unknown()).nullable(),
+    policy: zPolicyModel,
     settings: z.record(z.string(), z.string()),
     settings_schema: z.array(zFormFieldResponse),
     source: zToolSource,
@@ -2330,7 +2217,7 @@ export const zAvailableToolResponse = z.object({
     parameters: z.record(z.string(), z.unknown()),
     settings_schema: z.array(zFormFieldResponse),
     source: zToolSource,
-    suggested_modes: z.record(z.string(), zRoleModeModel),
+    suggested_policy: zPolicyModel,
     tool: z.string(),
     unavailable: zUnavailable.nullable()
 });
@@ -2442,10 +2329,7 @@ export const zVerifyTokenResponse = z.object({
     header: zTokenHeaderResponse.nullable(),
     issuer_ok: z.boolean().nullable(),
     key_source: zKeySource.nullable(),
-    matched_roles: z.array(zMatchedRoleResponse),
-    raw_roles: z.array(z.string()),
     subject: z.string().nullable(),
-    unmatched_roles: z.array(z.string()),
     valid: z.boolean()
 });
 
@@ -2728,75 +2612,6 @@ export const zCreateAppBody2 = zCreateAppBody;
  */
 export const zCreateAppResponse = zAppResponse;
 
-export const zDeleteRolePath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zDeleteRoleResponse = z.void();
-
-export const zSetRoleModelBody = zModelChoiceBody;
-
-export const zSetRoleModelPath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zSetRoleModelResponse = zRoleResponse;
-
-export const zStartPlaygroundSessionPath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zStartPlaygroundSessionResponse = zPlaygroundSessionResponse;
-
-export const zGetPromptPath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zGetPromptResponse = zPromptStateResponse;
-
-export const zSavePromptDraftBody = zControllersConsoleAppsDraftBody;
-
-export const zSavePromptDraftPath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zSavePromptDraftResponse = zPromptStateResponse;
-
-export const zPublishPromptPath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zPublishPromptResponse = zPromptStateResponse;
-
-export const zRollbackPromptBody = zRollbackBody;
-
-export const zRollbackPromptPath = z.object({
-    role_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zRollbackPromptResponse = zPromptStateResponse;
-
 export const zGetAppPath = z.object({
     app_id: z.uuid()
 });
@@ -2892,6 +2707,55 @@ export const zSetAppKnowledgePath = z.object({
  */
 export const zSetAppKnowledgeResponse = zAppKnowledgeBody;
 
+export const zStartPlaygroundSessionPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStartPlaygroundSessionResponse = zPlaygroundSessionResponse;
+
+export const zGetPromptPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetPromptResponse = zPromptStateResponse;
+
+export const zSavePromptDraftBody = zControllersConsoleAppsDraftBody;
+
+export const zSavePromptDraftPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSavePromptDraftResponse = zPromptStateResponse;
+
+export const zPublishPromptPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublishPromptResponse = zPromptStateResponse;
+
+export const zRollbackPromptBody = zRollbackBody;
+
+export const zRollbackPromptPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRollbackPromptResponse = zPromptStateResponse;
+
 export const zGetAppReadinessPath = z.object({
     app_id: z.uuid()
 });
@@ -2900,28 +2764,6 @@ export const zGetAppReadinessPath = z.object({
  * Successful Response
  */
 export const zGetAppReadinessResponse = zReadinessResponse;
-
-export const zListRolesPath = z.object({
-    app_id: z.uuid()
-});
-
-/**
- * Response List Roles
- *
- * Successful Response
- */
-export const zListRolesResponse = z.array(zRoleResponse);
-
-export const zAddRoleBody = zNewRoleBody;
-
-export const zAddRolePath = z.object({
-    app_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zAddRoleResponse = zRoleResponse;
 
 export const zRotateSiteKeyPath = z.object({
     app_id: z.uuid()
@@ -3157,17 +2999,6 @@ export const zSetRateLimitsPath = z.object({
  */
 export const zSetRateLimitsResponse = zRateLimitsResponse;
 
-export const zSetDeploymentRoleMappingBody = zRoleMappingBody;
-
-export const zSetDeploymentRoleMappingPath = z.object({
-    deployment_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zSetDeploymentRoleMappingResponse = zDeploymentResponse;
-
 export const zAddDeploymentSigningKeyBody = zNewSigningKeyBody;
 
 export const zAddDeploymentSigningKeyPath = z.object({
@@ -3302,13 +3133,6 @@ export const zCreateKnowledgeBaseBody = zKnowledgeBaseBody;
  */
 export const zCreateKnowledgeBaseResponse = zKnowledgeBaseResponse;
 
-/**
- * Response List Knowledge Role Options
- *
- * Successful Response
- */
-export const zListKnowledgeRoleOptionsResponse = z.array(zRoleOptionResponse);
-
 export const zDeleteKnowledgeBasePath = z.object({
     kb_id: z.uuid()
 });
@@ -3415,18 +3239,6 @@ export const zReindexDocumentPath = z.object({
  */
 export const zReindexDocumentResponse = zDocumentResponse;
 
-export const zSetDocumentRolesBody = zRolesBody;
-
-export const zSetDocumentRolesPath = z.object({
-    kb_id: z.uuid(),
-    doc_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zSetDocumentRolesResponse = zDocumentResponse;
-
 export const zListSegmentsPath = z.object({
     kb_id: z.uuid(),
     doc_id: z.uuid()
@@ -3465,28 +3277,6 @@ export const zTestRetrievalPath = z.object({
  * Successful Response
  */
 export const zTestRetrievalResponse = zRetrievalTestResponse;
-
-export const zSetKnowledgeBaseRolesBody = zRolesBody;
-
-export const zSetKnowledgeBaseRolesPath = z.object({
-    kb_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zSetKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
-
-export const zGrantKnowledgeBaseRolesBody = zRolesBody;
-
-export const zGrantKnowledgeBaseRolesPath = z.object({
-    kb_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zGrantKnowledgeBaseRolesResponse = zKnowledgeBaseResponse;
 
 export const zUploadKnowledgeFileBody = zBodyUploadKnowledgeFile;
 

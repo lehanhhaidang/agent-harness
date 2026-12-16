@@ -13,7 +13,7 @@ from typing import Any
 
 from enums.deployments import DeploymentKind
 from enums.tools import ToolErrorCode
-from libs.caller import AdminCaller, AppId, ChatCaller, RoleId
+from libs.caller import AdminCaller, AppId, ChatCaller
 from services.admin_tools.contracts import AdminCallers, AdminToolRefusedError
 from services.apps.contracts import AppRecord, AppsError, ModelChoice
 from services.apps.service import AppService, AppSettingsInput, PromptService
@@ -66,7 +66,6 @@ class AdminToolService:
                     "name": kb.settings.name,
                     "documents": kb.document_count,
                     "search": kb.search_mode.value,
-                    "readable_by_role_ids": [str(r) for r in kb.role_ids],
                 }
                 for kb in self.knowledge.list_knowledge_bases(caller)
             ]
@@ -76,14 +75,14 @@ class AdminToolService:
         caller = self._admin(context)
         with _refusals():
             app = self.apps.get(caller, app_id)
-            roles = [self._role(caller, role.id) for role in self.apps.list_roles(caller, app_id)]
+            prompt = self._prompt(caller, app_id)
             knowledge = self.app_knowledge.get(caller, app_id)
             deployments = [_deployment(d) for d in self.deployments.list_by_app(caller, app_id)]
         return {
             "id": str(app.id),
             "name": app.settings.name,
             "model": _model(app.settings.model),
-            "roles": roles,
+            "prompt": prompt,
             "knowledge_base_ids": [str(kb) for kb in knowledge.knowledge_base_ids],
             "deployments": deployments,
             "this_assistant": app.id == context.app_id,
@@ -130,30 +129,21 @@ class AdminToolService:
                 allowed_origins=list(current.allowed_origins),
                 model=model if model is not None else current.model,
                 anonymous_enabled=current.anonymous_enabled,
-                anonymous_role=current.anonymous_role,
                 jwt_issuer=current.jwt_issuer,
                 jwt_audience=current.jwt_audience,
                 jwks_url=current.jwks_url,
-                roles_claim=current.roles_claim,
                 history_enabled=current.history_enabled,
                 show_tool_activity=current.show_tool_activity,
             )
             app = self.apps.update(caller, app_id, data)
         return {"id": str(app.id), "name": app.settings.name, "model": _model(app.settings.model)}
 
-    def add_role(self, context: ToolContext, app_id: AppId, name: str) -> dict[str, Any]:
+    def save_prompt_draft(self, context: ToolContext, app_id: AppId, content: str) -> dict[str, Any]:
         caller = self._admin(context)
         _not_own(context, app_id)
         with _refusals():
-            role = self.apps.add_role(caller, app_id, name, ModelChoice())
-        return {"id": str(role.id), "name": role.name, "app_id": str(role.app_id)}
-
-    def save_prompt_draft(self, context: ToolContext, role_id: RoleId, content: str) -> dict[str, Any]:
-        caller = self._admin(context)
-        with _refusals():
-            self._not_own_role(caller, context, role_id)
-            state = self.prompts.save_draft(caller, role_id, content)
-        return {"role_id": str(role_id), "draft_saved": True, "published_version": state.role.published_version}
+            state = self.prompts.save_draft(caller, app_id, content)
+        return {"app_id": str(app_id), "draft_saved": True, "published_version": state.published_version}
 
     def create_knowledge_base(
         self, context: ToolContext, name: str, description: str, embedding: EmbeddingChoice
@@ -162,7 +152,7 @@ class AdminToolService:
         with _refusals():
             settings = KnowledgeBaseSettings(name=name, description=description, embedding=embedding)
             kb = self.knowledge.create(caller, settings)
-        return {"id": str(kb.id), "name": kb.settings.name, "search": kb.search_mode.value, "readable_by": []}
+        return {"id": str(kb.id), "name": kb.settings.name, "search": kb.search_mode.value}
 
     def attach_knowledge(
         self, context: ToolContext, app_id: AppId, knowledge_base_ids: Sequence[KnowledgeBaseId]
@@ -178,23 +168,12 @@ class AdminToolService:
 
     # ---------- group C: always confirmed ----------
 
-    def publish_prompt(self, context: ToolContext, role_id: RoleId) -> dict[str, Any]:
+    def publish_prompt(self, context: ToolContext, app_id: AppId) -> dict[str, Any]:
         caller = self._admin(context)
+        _not_own(context, app_id)
         with _refusals():
-            self._not_own_role(caller, context, role_id)
-            state = self.prompts.publish(caller, role_id)
-        return {"role_id": str(role_id), "published_version": state.role.published_version}
-
-    def grant_knowledge_roles(
-        self, context: ToolContext, knowledge_base_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
-    ) -> dict[str, Any]:
-        """Lets more roles read; never removes a role that may read already."""
-        caller = self._admin(context)
-        with _refusals():
-            for role_id in role_ids:
-                self._not_own_role(caller, context, role_id)
-            kb = self.knowledge.grant_roles(caller, knowledge_base_id, role_ids)
-        return {"id": str(kb.id), "readable_by_role_ids": [str(r) for r in kb.role_ids]}
+            state = self.prompts.publish(caller, app_id)
+        return {"app_id": str(app_id), "published_version": state.published_version}
 
     def set_widget_access(
         self,
@@ -202,9 +181,9 @@ class AdminToolService:
         app_id: AppId,
         enabled: bool | None,
         allowed_origins: Sequence[str] | None,
-        anonymous_role: str | None,
+        anonymous_access: bool | None,
     ) -> dict[str, Any]:
-        """`anonymous_role` names the role visitors who do not sign in get; an empty string turns that off."""
+        """`anonymous_access` lets visitors chat without signing in on the host site."""
         caller = self._admin(context)
         _not_own(context, app_id)
         with _refusals():
@@ -217,10 +196,9 @@ class AdminToolService:
             if allowed_origins is not None:
                 fields.add("allowed_origins")
                 patch = replace(patch, allowed_origins=tuple(allowed_origins))
-            if anonymous_role is not None:
-                fields |= {"anonymous_enabled", "anonymous_role_id"}
-                role_id = self._role_id(caller, app_id, anonymous_role) if anonymous_role else None
-                patch = replace(patch, anonymous_enabled=bool(anonymous_role), anonymous_role_id=role_id)
+            if anonymous_access is not None:
+                fields.add("anonymous_enabled")
+                patch = replace(patch, anonymous_enabled=anonymous_access)
             saved = self.deployments.update(caller, widget.id, replace(patch, fields=frozenset(fields)))
         return _deployment(saved)
 
@@ -249,26 +227,14 @@ class AdminToolService:
             "this_assistant": app.id == context.app_id,
         }
 
-    def _role(self, caller: AdminCaller, role_id: RoleId) -> dict[str, Any]:
-        state = self.prompts.state(caller, role_id)
-        published = state.history[0].content if state.history and state.role.published_version else None
+    def _prompt(self, caller: AdminCaller, app_id: AppId) -> dict[str, Any]:
+        state = self.prompts.state(caller, app_id)
+        published = state.history[0].content if state.history and state.published_version else None
         return {
-            "id": str(role_id),
-            "name": state.role.name,
-            "model": _model(state.role.model),
             "draft": state.draft[:PROMPT_PREVIEW_CHARS],
-            "published_version": state.role.published_version,
+            "published_version": state.published_version,
             "published": None if published is None else published[:PROMPT_PREVIEW_CHARS],
         }
-
-    def _role_id(self, caller: AdminCaller, app_id: AppId, name: str) -> RoleId:
-        for role in self.apps.list_roles(caller, app_id):
-            if role.name == name:
-                return role.id
-        raise AdminToolRefusedError(ToolErrorCode.ADMIN_TOOL_FAILED, f"The app has no role named {name}.")
-
-    def _not_own_role(self, caller: AdminCaller, context: ToolContext, role_id: RoleId) -> None:
-        _not_own(context, self.prompts.state(caller, role_id).role.app_id)
 
     def _widget(self, caller: AdminCaller, app_id: AppId) -> DeploymentRecord:
         widgets = [d for d in self.deployments.list_by_app(caller, app_id) if d.kind is DeploymentKind.WIDGET]

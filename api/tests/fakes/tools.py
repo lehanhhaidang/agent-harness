@@ -99,11 +99,11 @@ class RecordingToolPlugin:
         return ConnectionCheck(ok=True)
 
 
-def context(role_ids: tuple[Any, ...] = (), workspace_id: WorkspaceId | None = None) -> ToolContext:
+def context(workspace_id: WorkspaceId | None = None) -> ToolContext:
     return ToolContext(
         workspace_id=workspace_id or WorkspaceId(uuid4()),
         app_id=AppId(uuid4()),
-        requester=Requester(role_ids=role_ids),
+        requester=Requester(),
         run_id=uuid4(),
     )
 

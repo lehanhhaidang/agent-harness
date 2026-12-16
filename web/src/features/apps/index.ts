@@ -4,7 +4,7 @@ export {
   AppKnowledgePage,
   AppModelPage,
   AppOverviewPage,
-  AppRolesPage,
+  AppPromptPage,
   AppSettingsPage,
   AppToolsPage,
   AppUsagePage,

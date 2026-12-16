@@ -33,7 +33,7 @@ def news() -> tuple[list[dict], list[dict]]:
             "each",
             "for_each",
             list="{{links.json}}",
-            step={"type": "agent", "settings": {"mode": "use", "agent_id": "a", "role_id": "r", "message": "{{item}}"}},
+            step={"type": "agent", "settings": {"mode": "use", "agent_id": "a", "message": "{{item}}"}},
         ),
         node("post", "template", text="{{each.results}}"),
         node("check", "ask", kind="approval", message="Post this? {{post.text}}"),
@@ -102,7 +102,7 @@ def test_item_is_only_known_inside_a_for_each_step() -> None:
     ("kind", "settings", "setting"),
     [
         ("llm", {"message": "hi"}, "model"),
-        ("agent", {"mode": "use", "message": "hi", "agent_id": "a"}, "role_id"),
+        ("agent", {"mode": "use", "message": "hi"}, "agent_id"),
         ("agent", {"mode": "define", "message": "hi", "model": MODEL}, "instructions"),
         ("knowledge", {"knowledge_base_ids": ["k"], "query": "q", "top_k": 99}, "top_k"),
         ("for_each", {"list": "not a variable", "step": {"type": "llm", "settings": {}}}, "list"),

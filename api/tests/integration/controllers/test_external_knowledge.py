@@ -74,7 +74,7 @@ def test_an_external_base_is_searched_for_readers_only_and_cited_in_chat(
     assert created.status_code == 201
     api = created.json()
     assert api["api_key"] != "sk-secret-123456"
-    assert api["identity_mode"] == "id_and_roles"
+    assert api["identity_mode"] == "id"
     probe = json.loads(fake_service.requests[-1].content)
     assert probe["query"] == ""
     assert fake_service.requests[-1].headers["Authorization"] == "Bearer sk-secret-123456"
@@ -82,9 +82,6 @@ def test_an_external_base_is_searched_for_readers_only_and_cited_in_chat(
     body = {"name": "HR external", "external": {"api_id": api["id"], "knowledge_id": "hr-docs"}}
     kb = client.post("/console/api/knowledge-bases", json=body, headers=csrf).json()
     assert (kb["search_mode"], kb["external"]["knowledge_id"]) == ("external", "hr-docs")
-    roles = {r["name"]: r["id"] for r in client.get(f"/console/api/apps/{app['id']}/roles").json()}
-    staff = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "staff"}, headers=csrf).json()
-    client.put(f"/console/api/knowledge-bases/{kb['id']}/roles", json={"role_ids": [roles["guest"]]}, headers=csrf)
 
     upload = client.post(
         f"/console/api/knowledge-bases/{kb['id']}/documents", files={"file": ("a.txt", b"x")}, headers=csrf
@@ -94,11 +91,7 @@ def test_an_external_base_is_searched_for_readers_only_and_cited_in_chat(
     assert (in_use.status_code, in_use.json()["code"]) == (409, "external_api_in_use")
 
     test_url = f"/console/api/knowledge-bases/{kb['id']}/retrieval-test"
-    calls = len(fake_service.requests)
-    hidden = client.post(test_url, json={"query": "nghỉ phép", "role_ids": [staff["id"]]}, headers=csrf).json()
-    assert hidden["chunks"] == []
-    assert len(fake_service.requests) == calls
-    found = client.post(test_url, json={"query": "nghỉ phép", "role_ids": [roles["guest"]]}, headers=csrf).json()
+    found = client.post(test_url, json={"query": "nghỉ phép"}, headers=csrf).json()
     assert [(c["document_name"], c["document_id"], c["score"]) for c in found["chunks"]] == [("HR policy", None, 0.8)]
 
     client.put(f"/console/api/apps/{app['id']}/knowledge", json={"knowledge_base_ids": [kb["id"]]}, headers=csrf)
@@ -111,7 +104,7 @@ def test_an_external_base_is_searched_for_readers_only_and_cited_in_chat(
     ]
     sent = json.loads(fake_service.requests[-1].content)
     assert (sent["knowledge_id"], sent["query"]) == ("hr-docs", "nghỉ phép")
-    assert sent["user"] == {"id": None, "anonymous": True, "roles": ["guest"]}
+    assert sent["user"] == {"id": None, "anonymous": True}
 
 
 def test_connections_are_validated_masked_and_editable(client: TestClient, fake_service: MockOutbound) -> None:

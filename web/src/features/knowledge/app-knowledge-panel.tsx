@@ -1,10 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type AppKnowledgeBody, listRolesOptions, useApiErrorText } from "@/shared/api";
+import { type AppKnowledgeBody, useApiErrorText } from "@/shared/api";
 import {
   CheckboxField,
   Field,
@@ -20,7 +19,6 @@ import {
 
 import { CreateKnowledgeBaseDialog } from "./create-knowledge-base-dialog";
 import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
-import { KnowledgeReaders } from "./knowledge-readers";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
 
 function readAppKnowledge(form: FormData, extraBaseId?: string): AppKnowledgeBody {
@@ -138,7 +136,6 @@ function AppKnowledgeForm({
   return (
     <form ref={formRef} onSubmit={submit} className="flex flex-col gap-5">
       <BaseChoices
-        appId={appId}
         linked={linked}
         onToggle={scheduleCommit}
         onQuickCreated={(kbId) => commit(kbId)}
@@ -187,12 +184,10 @@ function AppKnowledgeForm({
 
 /** A checkbox per knowledge base of the workspace; quick-created bases link immediately. */
 function BaseChoices({
-  appId,
   linked,
   onToggle,
   onQuickCreated,
 }: {
-  appId: string;
   linked: ReadonlySet<string>;
   onToggle: () => void;
   onQuickCreated: (kbId: string) => void;
@@ -200,7 +195,6 @@ function BaseChoices({
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const bases = useKnowledgeBases();
-  const appRoles = useQuery(listRolesOptions({ path: { app_id: appId } }));
   const [createdIds, setCreatedIds] = useState<ReadonlySet<string>>(new Set());
   const labelId = useId();
 
@@ -216,10 +210,7 @@ function BaseChoices({
           {t("knowledge.app.bases")}
         </span>
         {bases.data?.length ? (
-          <CreateKnowledgeBaseDialog
-            grantRoles={appRoles.data}
-            onCreated={(kb) => handleCreated(kb.id)}
-          />
+          <CreateKnowledgeBaseDialog onCreated={(kb) => handleCreated(kb.id)} />
         ) : null}
       </div>
       <fieldset aria-labelledby={labelId} className="flex flex-col gap-2">
@@ -230,25 +221,18 @@ function BaseChoices({
         {bases.data?.length === 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-dashed border-border p-3">
             <p className="text-sm text-muted">{t("knowledge.app.noBases")}</p>
-            <CreateKnowledgeBaseDialog
-              grantRoles={appRoles.data}
-              onCreated={(kb) => handleCreated(kb.id)}
-            />
+            <CreateKnowledgeBaseDialog onCreated={(kb) => handleCreated(kb.id)} />
           </div>
         ) : null}
         {bases.data?.map((kb) => (
-          <div key={kb.id} className="flex flex-col gap-0.5">
-            <CheckboxField
-              name="knowledge_base_ids"
-              value={kb.id}
-              label={`${kb.name} · ${t(`knowledge.searchModes.${kb.search_mode}`)}`}
-              defaultChecked={linked.has(kb.id) || createdIds.has(kb.id)}
-              onCheckedChange={onToggle}
-            />
-            {linked.has(kb.id) && appRoles.data ? (
-              <KnowledgeReaders kbId={kb.id} roleIds={kb.role_ids} appRoles={appRoles.data} />
-            ) : null}
-          </div>
+          <CheckboxField
+            key={kb.id}
+            name="knowledge_base_ids"
+            value={kb.id}
+            label={`${kb.name} · ${t(`knowledge.searchModes.${kb.search_mode}`)}`}
+            defaultChecked={linked.has(kb.id) || createdIds.has(kb.id)}
+            onCheckedChange={onToggle}
+          />
         ))}
       </fieldset>
     </div>

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from extensions.dependencies import ServicesDep
-from libs.caller import AppId, RoleId
+from libs.caller import AppId
 from services.tools.app_tools import AppToolId, AppToolInput, AppToolRecord
 
 router = APIRouter(prefix="/console/api/app-tools", tags=["tools"])
@@ -15,14 +15,12 @@ router = APIRouter(prefix="/console/api/app-tools", tags=["tools"])
 
 class AppToolRequest(BaseModel):
     app_id: UUID = Field(description="The app to call. It cannot change later.")
-    run_as_role_id: UUID = Field(description="The called app's role the call runs as.")
     name: str = Field(min_length=1, max_length=60, description="The tool becomes app__<name>.")
     description: str = Field(min_length=1, max_length=2000, description="When the model should ask this app.")
 
     def to_input(self) -> AppToolInput:
         return AppToolInput(
             app_id=AppId(self.app_id),
-            run_as_role_id=RoleId(self.run_as_role_id),
             label=self.name,
             description=self.description,
         )
@@ -35,8 +33,6 @@ class AppToolResponse(BaseModel):
     description: str
     app_id: UUID
     app_name: str
-    run_as_role_id: UUID
-    run_as_role: str
 
 
 def _response(record: AppToolRecord) -> AppToolResponse:
@@ -47,8 +43,6 @@ def _response(record: AppToolRecord) -> AppToolResponse:
         description=record.description,
         app_id=record.app_id,
         app_name=record.app_name,
-        run_as_role_id=record.run_as_role_id,
-        run_as_role=record.role_name,
     )
 
 

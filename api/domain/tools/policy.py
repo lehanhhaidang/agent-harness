@@ -1,15 +1,14 @@
 """Who may call a tool, and which calls need approval (spec P3-06, items 3, 4, and 7). Pure functions.
 
-Sources: three modes per role as Claude for organizations has; approval that fails closed when arguments cannot
-be read, as the OpenAI Agents SDK does; the least strict role wins, as knowledge access already works here.
+Sources: three modes per tool as Claude for organizations has; approval that fails closed when arguments cannot
+be read, as the OpenAI Agents SDK does.
 
 Invariants:
-- A role without a saved mode is blocked.
 - A condition that cannot be judged (a missing argument, a type its operator does not fit) asks for approval.
 - A condition is data, never an expression: nothing is evaluated as code.
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from operator import contains, ge, gt, le, lt
 from typing import Any
@@ -42,33 +41,17 @@ class ApprovalCondition:
 
 
 @dataclass(frozen=True, slots=True)
-class RoleMode:
+class CallPolicy:
+    """What an app may do with one attached tool."""
+
     mode: ToolMode
     condition: ApprovalCondition | None = None
     """Only for `approval`: calls that do not match it run at once. None: every call waits."""
 
-
-@dataclass(frozen=True, slots=True)
-class CallPolicy:
-    """The modes of one caller's roles, combined."""
-
-    mode: ToolMode
-    conditions: tuple[ApprovalCondition | None, ...] = ()
-    """For `approval`: one per approving role; a None among them asks for approval every time."""
-
     def needs_approval(self, arguments: Mapping[str, Any]) -> bool:
         if self.mode is ToolMode.ALLOW:
             return False
-        return any(condition is None or matches(condition, arguments) for condition in self.conditions)
-
-
-def combined(modes: Iterable[RoleMode]) -> CallPolicy:
-    """The least strict mode wins. Among approving roles, a call waits when any of their conditions matches."""
-    known = list(modes)
-    if any(m.mode is ToolMode.ALLOW for m in known):
-        return CallPolicy(ToolMode.ALLOW)
-    approving = tuple(m.condition for m in known if m.mode is ToolMode.APPROVAL)
-    return CallPolicy(ToolMode.APPROVAL, approving) if approving else CallPolicy(ToolMode.BLOCKED)
+        return self.condition is None or matches(self.condition, arguments)
 
 
 # ---------- judging a call ----------

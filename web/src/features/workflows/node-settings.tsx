@@ -7,7 +7,6 @@ import { useApps } from "@/features/apps";
 import { ModelChoiceFields } from "@/features/providers";
 import {
   listKnowledgeBasesOptions,
-  listRolesOptions,
   listToolPluginsOptions,
   type ModelChoiceBody,
 } from "@/shared/api";
@@ -228,10 +227,6 @@ function AgentSettings(props: SettingsProps) {
   const set = setterOf(props);
   const apps = useApps();
   const agentId = typeof props.settings.agent_id === "string" ? props.settings.agent_id : "";
-  const roles = useQuery({
-    ...listRolesOptions({ path: { app_id: agentId } }),
-    enabled: Boolean(agentId),
-  });
   const mode = props.settings.mode === "define" ? "define" : "use";
   return (
     <>
@@ -246,24 +241,13 @@ function AgentSettings(props: SettingsProps) {
         onChange={(value) => set("mode", value)}
       />
       {mode === "use" ? (
-        <>
-          <ChoiceSetting
-            label={t("workflows.agent.agent")}
-            issue={props.issueOf("agent_id")}
-            value={agentId || null}
-            options={(apps.data ?? []).map((app) => ({ value: app.id, label: app.name }))}
-            onChange={(value) =>
-              props.onChange({ ...props.settings, agent_id: value, role_id: undefined })
-            }
-          />
-          <ChoiceSetting
-            label={t("workflows.agent.role")}
-            issue={props.issueOf("role_id")}
-            value={props.settings.role_id ?? null}
-            options={(roles.data ?? []).map((role) => ({ value: role.id, label: role.name }))}
-            onChange={(value) => set("role_id", value)}
-          />
-        </>
+        <ChoiceSetting
+          label={t("workflows.agent.agent")}
+          issue={props.issueOf("agent_id")}
+          value={agentId || null}
+          options={(apps.data ?? []).map((app) => ({ value: app.id, label: app.name }))}
+          onChange={(value) => set("agent_id", value)}
+        />
       ) : (
         <>
           <ModelSetting {...props} />

@@ -52,7 +52,7 @@ class ExternalKnowledgeApi(IdMixin, TimestampMixin, TypeBase):
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     endpoint: Mapped[str] = mapped_column(String(URL_LENGTH))
     encrypted_api_key: Mapped[str] = mapped_column(LongText)
-    identity_mode: Mapped[IdentityMode] = mapped_column(EnumText(IdentityMode), default=IdentityMode.ID_AND_ROLES)
+    identity_mode: Mapped[IdentityMode] = mapped_column(EnumText(IdentityMode), default=IdentityMode.ID)
     timeout_seconds: Mapped[int] = mapped_column(Integer, default=10)
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
@@ -132,31 +132,6 @@ class Segment(IdMixin, TimestampMixin, TypeBase):
         StringUUID, ForeignKey("segments.id", ondelete="CASCADE"), default=None, index=True
     )
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-
-
-class KnowledgeBaseRole(IdMixin, TimestampMixin, TypeBase):
-    """Role `role_id` may read knowledge base `knowledge_base_id`."""
-
-    __tablename__ = "knowledge_base_roles"
-    __table_args__ = (UniqueConstraint("knowledge_base_id", "role_id"),)
-
-    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
-    knowledge_base_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"))
-    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
-
-
-class DocumentRole(IdMixin, TimestampMixin, TypeBase):
-    """Role `role_id` may read document `document_id`; only consulted when the document has any rows here."""
-
-    __tablename__ = "document_roles"
-    __table_args__ = (UniqueConstraint("document_id", "role_id"),)
-
-    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
-    knowledge_base_id: Mapped[UUID] = mapped_column(
-        StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
-    )
-    document_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("documents.id", ondelete="CASCADE"))
-    role_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("app_roles.id", ondelete="CASCADE"), index=True)
 
 
 class AppKnowledgeBase(IdMixin, TimestampMixin, TypeBase):

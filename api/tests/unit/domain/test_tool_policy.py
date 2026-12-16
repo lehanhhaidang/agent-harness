@@ -1,11 +1,11 @@
-"""Role modes and approval conditions (spec P3-06, items 3, 4, and 7)."""
+"""Tool policies and approval conditions (spec P3-06, items 3, 4, and 7)."""
 
 import pytest
 
-from domain.tools.policy import ApprovalCondition, ApprovalRule, RoleMode, combined, condition_problems, matches
+from domain.tools.policy import ApprovalCondition, ApprovalRule, CallPolicy, condition_problems, matches
 from enums.tool_policy import RuleMatch, RuleOperator, ToolMode
 
-ALLOW, APPROVAL, BLOCKED = (RoleMode(m) for m in (ToolMode.ALLOW, ToolMode.APPROVAL, ToolMode.BLOCKED))
+ALLOW, APPROVAL, BLOCKED = (CallPolicy(m) for m in (ToolMode.ALLOW, ToolMode.APPROVAL, ToolMode.BLOCKED))
 
 
 def condition(*rules: tuple, match: RuleMatch = RuleMatch.ANY) -> ApprovalCondition:
@@ -16,21 +16,14 @@ OVER_100 = condition(("amount", ">", 100))
 
 
 @pytest.mark.parametrize(
-    ("modes", "mode", "waits"),
+    ("policy", "waits"),
     [
-        ([], ToolMode.BLOCKED, False),
-        ([BLOCKED], ToolMode.BLOCKED, False),
-        ([BLOCKED, APPROVAL], ToolMode.APPROVAL, True),
-        ([BLOCKED, APPROVAL, ALLOW], ToolMode.ALLOW, False),
-        ([RoleMode(ToolMode.APPROVAL, OVER_100)], ToolMode.APPROVAL, False),
-        ([RoleMode(ToolMode.APPROVAL, OVER_100), APPROVAL], ToolMode.APPROVAL, True),
-        ([RoleMode(ToolMode.APPROVAL, OVER_100), ALLOW], ToolMode.ALLOW, False),
+        (ALLOW, False),
+        (APPROVAL, True),
+        (CallPolicy(ToolMode.APPROVAL, OVER_100), False),
     ],
 )
-def test_the_least_strict_role_wins(modes, mode, waits) -> None:
-    policy = combined(modes)
-
-    assert policy.mode is mode
+def test_a_policy_decides_whether_a_call_waits(policy: CallPolicy, waits: bool) -> None:
     assert policy.needs_approval({"amount": 5}) is waits
 
 

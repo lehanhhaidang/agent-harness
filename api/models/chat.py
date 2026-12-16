@@ -11,14 +11,13 @@ from enums.chat import MessageStatus
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
-ROLE_LENGTH = 64
 CODE_LENGTH = 64
 MODEL_LENGTH = 200
 TITLE_LENGTH = 255
 
 
 class Conversation(IdMixin, TimestampMixin, TypeBase):
-    """Owner chain: workspace → app → deployment → end user. `role` is the role it started with."""
+    """Owner chain: workspace → app → deployment → end user."""
 
     __tablename__ = "conversations"
     __table_args__ = (
@@ -35,7 +34,6 @@ class Conversation(IdMixin, TimestampMixin, TypeBase):
     app_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="CASCADE"))
     deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
     end_user_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("end_users.id", ondelete="CASCADE"), index=True)
-    role: Mapped[str] = mapped_column(String(ROLE_LENGTH))
     title: Mapped[str | None] = mapped_column(String(TITLE_LENGTH), default=None)
 
 
@@ -58,11 +56,8 @@ class Message(IdMixin, TimestampMixin, TypeBase):
         StringUUID, ForeignKey("conversations.id", ondelete="CASCADE"), index=True
     )
     end_user_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("end_users.id", ondelete="CASCADE"))
-    role: Mapped[str] = mapped_column(String(ROLE_LENGTH))
     query: Mapped[str] = mapped_column(LongText)
     variables: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
-    role_ids: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
-    """IDs of the caller's roles from the verified session token; knowledge access is checked with them."""
     sources: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
     """Knowledge chunks given to the model for this answer, in the order they were given."""
     tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(

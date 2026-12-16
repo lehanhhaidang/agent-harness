@@ -20,18 +20,13 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
           }
         },
         "required": [
           "id",
           "app_id",
           "app_name",
-          "code",
-          "role"
+          "code"
         ],
         "title": "ActiveConsoleDeploymentResponse",
         "type": "object"
@@ -282,15 +277,6 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "role_ids": {
-            "description": "Required for `fixed_roles`; empty otherwise.",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Role Ids",
-            "type": "array"
           }
         },
         "required": [
@@ -301,9 +287,9 @@
         "type": "object"
       },
       "ApiKeyIdentityMode": {
-        "description": "How an API key's caller gets their roles: bound on the key, or from a verified user token.",
+        "description": "Who an API key's caller is: the server itself (optionally naming its own user), or a verified user token.",
         "enum": [
-          "fixed_roles",
+          "server_key",
           "verified_user"
         ],
         "title": "ApiKeyIdentityMode",
@@ -343,21 +329,12 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "role_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Role Ids",
-            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
           "identity_mode",
-          "role_ids",
           "key_prefix",
           "created_at",
           "last_used_at"
@@ -395,17 +372,6 @@
           "anonymous_enabled": {
             "title": "Anonymous Enabled",
             "type": "boolean"
-          },
-          "anonymous_role": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anonymous Role"
           },
           "app_code": {
             "title": "App Code",
@@ -465,10 +431,6 @@
             "title": "Name",
             "type": "string"
           },
-          "roles_claim": {
-            "title": "Roles Claim",
-            "type": "string"
-          },
           "show_tool_activity": {
             "title": "Show Tool Activity",
             "type": "boolean"
@@ -486,11 +448,9 @@
           "allowed_origins",
           "model",
           "anonymous_enabled",
-          "anonymous_role",
           "jwt_issuer",
           "jwt_audience",
           "jwks_url",
-          "roles_claim",
           "history_enabled",
           "show_tool_activity",
           "created_at"
@@ -545,17 +505,6 @@
             "title": "Anonymous Enabled",
             "type": "boolean"
           },
-          "anonymous_role": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anonymous Role"
-          },
           "history_enabled": {
             "default": true,
             "title": "History Enabled",
@@ -606,12 +555,6 @@
             "title": "Name",
             "type": "string"
           },
-          "roles_claim": {
-            "default": "roles",
-            "maxLength": 255,
-            "title": "Roles Claim",
-            "type": "string"
-          },
           "show_tool_activity": {
             "default": true,
             "description": "Show end users which tools an answer used.",
@@ -646,17 +589,10 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
-          },
-          "run_as_role_id": {
-            "description": "The called app's role the call runs as.",
-            "format": "uuid",
-            "title": "Run As Role Id",
-            "type": "string"
           }
         },
         "required": [
           "app_id",
-          "run_as_role_id",
           "name",
           "description"
         ],
@@ -687,15 +623,6 @@
             "title": "Name",
             "type": "string"
           },
-          "run_as_role": {
-            "title": "Run As Role",
-            "type": "string"
-          },
-          "run_as_role_id": {
-            "format": "uuid",
-            "title": "Run As Role Id",
-            "type": "string"
-          },
           "tool_name": {
             "title": "Tool Name",
             "type": "string"
@@ -707,9 +634,7 @@
           "name",
           "description",
           "app_id",
-          "app_name",
-          "run_as_role_id",
-          "run_as_role"
+          "app_name"
         ],
         "title": "AppToolResponse",
         "type": "object"
@@ -866,10 +791,6 @@
             "title": "Recent",
             "type": "array"
           },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
@@ -909,7 +830,6 @@
           "descriptions",
           "arguments",
           "run_id",
-          "role",
           "user_name",
           "user_subject",
           "created_at",
@@ -1021,21 +941,21 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "modes": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/RoleModeModel"
-            },
-            "description": "By role id; roles left out keep their mode (or get the suggested one).",
-            "propertyNames": {
-              "format": "uuid"
-            },
-            "title": "Modes",
-            "type": "object"
-          },
           "on_approval_timeout": {
             "$ref": "#/components/schemas/ApprovalDecision",
             "default": "reject",
             "description": "What happens to a call nobody decides about in time."
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the attachment keeps its policy (a new one gets the suggested policy)."
           },
           "settings": {
             "additionalProperties": {
@@ -1130,17 +1050,6 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "modes": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/RoleModeModel"
-            },
-            "description": "By role id; a role that is missing is blocked.",
-            "propertyNames": {
-              "format": "uuid"
-            },
-            "title": "Modes",
-            "type": "object"
-          },
           "on_approval_timeout": {
             "$ref": "#/components/schemas/ApprovalDecision"
           },
@@ -1155,6 +1064,9 @@
               }
             ],
             "title": "Parameters"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicyModel"
           },
           "settings": {
             "additionalProperties": {
@@ -1217,7 +1129,7 @@
           "enabled",
           "settings",
           "settings_schema",
-          "modes",
+          "policy",
           "approver",
           "display_label",
           "timeout_seconds",
@@ -1499,15 +1411,8 @@
           "source": {
             "$ref": "#/components/schemas/ToolSource"
           },
-          "suggested_modes": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/RoleModeModel"
-            },
-            "propertyNames": {
-              "format": "uuid"
-            },
-            "title": "Suggested Modes",
-            "type": "object"
+          "suggested_policy": {
+            "$ref": "#/components/schemas/PolicyModel"
           },
           "tool": {
             "title": "Tool",
@@ -1532,7 +1437,7 @@
           "settings_schema",
           "attached",
           "unavailable",
-          "suggested_modes"
+          "suggested_policy"
         ],
         "title": "AvailableToolResponse",
         "type": "object"
@@ -1587,25 +1492,12 @@
           "kind": {
             "title": "Kind",
             "type": "string"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "roles": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Roles",
-            "type": "array"
           }
         },
         "required": [
           "kind",
           "app_id",
           "end_user_id",
-          "role",
-          "roles",
           "attributes"
         ],
         "title": "CallerResponse",
@@ -1655,7 +1547,7 @@
                 "type": "null"
               }
             ],
-            "description": "Fixed-roles keys only: who is asking (for example a Telegram chat id).",
+            "description": "Server keys only: who is asking (for example a Telegram chat id).",
             "title": "External User Id"
           },
           "query": {
@@ -1834,7 +1726,6 @@
           "kind": {
             "enum": [
               "app",
-              "role",
               "knowledge_base",
               "deployment",
               "tool"
@@ -2076,33 +1967,9 @@
       },
       "ConsoleDeploymentBody": {
         "properties": {
-          "admin_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admin Role Id"
-          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
-          },
-          "owner_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Role Id"
           }
         },
         "required": [
@@ -2133,25 +2000,12 @@
           "kind": {
             "title": "Kind",
             "type": "string"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "roles": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Roles",
-            "type": "array"
           }
         },
         "required": [
           "kind",
           "app_id",
           "end_user_id",
-          "role",
-          "roles",
           "attributes"
         ],
         "title": "ConsoleSessionCallerResponse",
@@ -2252,17 +2106,6 @@
             "title": "Anonymous Enabled",
             "type": "boolean"
           },
-          "anonymous_role": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anonymous Role"
-          },
           "history_enabled": {
             "default": true,
             "title": "History Enabled",
@@ -2313,12 +2156,6 @@
             "title": "Name",
             "type": "string"
           },
-          "roles_claim": {
-            "default": "roles",
-            "maxLength": 255,
-            "title": "Roles Claim",
-            "type": "string"
-          },
           "show_tool_activity": {
             "default": true,
             "description": "Show end users which tools an answer used.",
@@ -2334,7 +2171,7 @@
                 "type": "null"
               }
             ],
-            "description": "Non-blank: the app starts with the role `default` and this prompt published. The Admin UI sends one in the admin's language.",
+            "description": "Non-blank: the app starts with this prompt published. The Admin UI sends one in the admin's language.",
             "title": "Starter Prompt"
           }
         },
@@ -2379,14 +2216,6 @@
             "title": "Name",
             "type": "string"
           },
-          "role_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Role Ids",
-            "type": "array"
-          },
           "secret": {
             "description": "The full key. Shown only in this response; store it now.",
             "title": "Secret",
@@ -2397,7 +2226,6 @@
           "id",
           "name",
           "identity_mode",
-          "role_ids",
           "key_prefix",
           "created_at",
           "last_used_at",
@@ -2669,18 +2497,6 @@
               }
             ]
           },
-          "admin_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admin Role Id"
-          },
           "allowed_origins": {
             "anyOf": [
               {
@@ -2705,18 +2521,6 @@
               }
             ],
             "title": "Anonymous Enabled"
-          },
-          "anonymous_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anonymous Role Id"
           },
           "appearance": {
             "anyOf": [
@@ -2786,18 +2590,6 @@
             ],
             "title": "Jwt Issuer"
           },
-          "member_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Role Id"
-          },
           "name": {
             "anyOf": [
               {
@@ -2810,30 +2602,6 @@
               }
             ],
             "title": "Name"
-          },
-          "owner_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Role Id"
-          },
-          "roles_claim": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Roles Claim"
           }
         },
         "title": "DeploymentPatchBody",
@@ -2851,18 +2619,6 @@
           "anonymous_enabled": {
             "title": "Anonymous Enabled",
             "type": "boolean"
-          },
-          "anonymous_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anonymous Role Id"
           },
           "app_id": {
             "format": "uuid",
@@ -2934,20 +2690,6 @@
             "title": "Name",
             "type": "string"
           },
-          "role_mappings": {
-            "items": {
-              "$ref": "#/components/schemas/RoleMappingEntryResponse"
-            },
-            "title": "Role Mappings",
-            "type": "array"
-          },
-          "role_match_mode": {
-            "$ref": "#/components/schemas/RoleMatchMode"
-          },
-          "roles_claim": {
-            "title": "Roles Claim",
-            "type": "string"
-          },
           "signing_keys": {
             "items": {
               "$ref": "#/components/schemas/SigningKeyResponse"
@@ -2977,16 +2719,12 @@
           "site_key",
           "allowed_origins",
           "anonymous_enabled",
-          "anonymous_role_id",
           "jwt_issuer",
           "jwt_audience",
           "jwks_url",
-          "roles_claim",
-          "role_match_mode",
           "history_enabled",
           "appearance",
           "signing_keys",
-          "role_mappings",
           "created_at"
         ],
         "title": "DeploymentResponse",
@@ -3068,14 +2806,6 @@
             "title": "Name",
             "type": "string"
           },
-          "role_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Role Ids",
-            "type": "array"
-          },
           "segment_count": {
             "title": "Segment Count",
             "type": "integer"
@@ -3106,7 +2836,6 @@
           "enabled",
           "char_count",
           "segment_count",
-          "role_ids",
           "warnings",
           "created_at"
         ],
@@ -3418,7 +3147,7 @@
           },
           "identity_mode": {
             "$ref": "#/components/schemas/IdentityMode",
-            "default": "id_and_roles"
+            "default": "id"
           },
           "name": {
             "maxLength": 255,
@@ -3824,7 +3553,7 @@
         "description": "What an external knowledge service is told about who is asking. Chosen per connection by the admin.",
         "enum": [
           "none",
-          "id_and_roles",
+          "id",
           "full"
         ],
         "title": "IdentityMode",
@@ -4277,14 +4006,6 @@
           "retrieval": {
             "$ref": "#/components/schemas/RetrievalBody"
           },
-          "role_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Role Ids",
-            "type": "array"
-          },
           "search_mode": {
             "$ref": "#/components/schemas/SearchMode"
           }
@@ -4294,7 +4015,6 @@
           "id",
           "search_mode",
           "embedding_dimension",
-          "role_ids",
           "document_count",
           "created_at"
         ],
@@ -4323,30 +4043,6 @@
           "score"
         ],
         "title": "MatchedChildResponse",
-        "type": "object"
-      },
-      "MatchedRoleResponse": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "prompt_published": {
-            "title": "Prompt Published",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "prompt_published"
-        ],
-        "title": "MatchedRoleResponse",
         "type": "object"
       },
       "McpAuthKind": {
@@ -4780,24 +4476,6 @@
         "title": "NewMemberRequest",
         "type": "object"
       },
-      "NewRoleBody": {
-        "properties": {
-          "model": {
-            "$ref": "#/components/schemas/ModelChoiceBody"
-          },
-          "name": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "NewRoleBody",
-        "type": "object"
-      },
       "NewSigningKeyBody": {
         "properties": {
           "label": {
@@ -5082,6 +4760,29 @@
         "title": "PolicyLimitsResponse",
         "type": "object"
       },
+      "PolicyModel": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for `approval`: calls that do not match run at once. Omit to ask every time."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ToolMode"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "PolicyModel",
+        "type": "object"
+      },
       "PreviewChunkResponse": {
         "properties": {
           "children": {
@@ -5161,6 +4862,11 @@
       },
       "PromptStateResponse": {
         "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
           "draft": {
             "title": "Draft",
             "type": "string"
@@ -5182,13 +4888,10 @@
               }
             ],
             "title": "Published Version"
-          },
-          "role": {
-            "$ref": "#/components/schemas/RoleResponse"
           }
         },
         "required": [
-          "role",
+          "app_id",
           "draft",
           "published_version",
           "history"
@@ -5600,21 +5303,10 @@
             "minLength": 1,
             "title": "Query",
             "type": "string"
-          },
-          "role_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 50,
-            "minItems": 1,
-            "title": "Role Ids",
-            "type": "array"
           }
         },
         "required": [
-          "query",
-          "role_ids"
+          "query"
         ],
         "title": "RetrievalTestBody",
         "type": "object"
@@ -5833,191 +5525,6 @@
           "excerpt"
         ],
         "title": "RetrievedSource",
-        "type": "object"
-      },
-      "RoleMappingBody": {
-        "properties": {
-          "mappings": {
-            "items": {
-              "$ref": "#/components/schemas/RoleMappingItemBody"
-            },
-            "maxItems": 100,
-            "title": "Mappings",
-            "type": "array"
-          },
-          "role_match_mode": {
-            "$ref": "#/components/schemas/RoleMatchMode"
-          }
-        },
-        "required": [
-          "role_match_mode"
-        ],
-        "title": "RoleMappingBody",
-        "type": "object"
-      },
-      "RoleMappingEntryResponse": {
-        "properties": {
-          "external_role": {
-            "title": "External Role",
-            "type": "string"
-          },
-          "role_id": {
-            "format": "uuid",
-            "title": "Role Id",
-            "type": "string"
-          },
-          "role_name": {
-            "title": "Role Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "external_role",
-          "role_id",
-          "role_name"
-        ],
-        "title": "RoleMappingEntryResponse",
-        "type": "object"
-      },
-      "RoleMappingItemBody": {
-        "properties": {
-          "external_role": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "External Role",
-            "type": "string"
-          },
-          "role_id": {
-            "format": "uuid",
-            "title": "Role Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "external_role",
-          "role_id"
-        ],
-        "title": "RoleMappingItemBody",
-        "type": "object"
-      },
-      "RoleMatchMode": {
-        "enum": [
-          "direct",
-          "explicit"
-        ],
-        "title": "RoleMatchMode",
-        "type": "string"
-      },
-      "RoleModeModel": {
-        "properties": {
-          "condition": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConditionModel"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Only for `approval`: calls that do not match run at once. Omit to ask every time."
-          },
-          "mode": {
-            "$ref": "#/components/schemas/ToolMode"
-          }
-        },
-        "required": [
-          "mode"
-        ],
-        "title": "RoleModeModel",
-        "type": "object"
-      },
-      "RoleOptionResponse": {
-        "properties": {
-          "app_id": {
-            "format": "uuid",
-            "title": "App Id",
-            "type": "string"
-          },
-          "app_name": {
-            "title": "App Name",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "app_id",
-          "app_name",
-          "name"
-        ],
-        "title": "RoleOptionResponse",
-        "type": "object"
-      },
-      "RoleResponse": {
-        "properties": {
-          "app_id": {
-            "format": "uuid",
-            "title": "App Id",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "model": {
-            "$ref": "#/components/schemas/ModelChoiceBody"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "published_version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published Version"
-          }
-        },
-        "required": [
-          "id",
-          "app_id",
-          "name",
-          "model",
-          "published_version"
-        ],
-        "title": "RoleResponse",
-        "type": "object"
-      },
-      "RolesBody": {
-        "properties": {
-          "role_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 200,
-            "title": "Role Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "role_ids"
-        ],
-        "title": "RolesBody",
         "type": "object"
       },
       "RollbackBody": {
@@ -6770,30 +6277,6 @@
           "access_mode": {
             "$ref": "#/components/schemas/StandaloneAccessMode"
           },
-          "admin_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admin Role Id"
-          },
-          "anonymous_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Anonymous Role Id"
-          },
           "appearance": {
             "anyOf": [
               {
@@ -6812,30 +6295,6 @@
             "default": true,
             "title": "History Enabled",
             "type": "boolean"
-          },
-          "member_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Member Role Id"
-          },
-          "owner_role_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner Role Id"
           }
         },
         "required": [
@@ -7098,8 +6557,7 @@
           "expired",
           "wrong_issuer",
           "wrong_audience",
-          "missing_subject",
-          "no_allowed_role"
+          "missing_subject"
         ],
         "title": "TokenFailureReason",
         "type": "string"
@@ -7543,7 +7001,7 @@
         "type": "object"
       },
       "ToolMode": {
-        "description": "What a role may do with a tool attached to its app. A role without a saved mode is `blocked`.",
+        "description": "What an app may do with a tool attached to it.",
         "enum": [
           "allow",
           "approval",
@@ -7648,21 +7106,21 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "modes": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/RoleModeModel"
-            },
-            "description": "By role id; roles left out keep their mode (or get the suggested one).",
-            "propertyNames": {
-              "format": "uuid"
-            },
-            "title": "Modes",
-            "type": "object"
-          },
           "on_approval_timeout": {
             "$ref": "#/components/schemas/ApprovalDecision",
             "default": "reject",
             "description": "What happens to a call nobody decides about in time."
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the attachment keeps its policy (a new one gets the suggested policy)."
           },
           "settings": {
             "additionalProperties": {
@@ -8071,20 +7529,6 @@
               }
             ]
           },
-          "matched_roles": {
-            "items": {
-              "$ref": "#/components/schemas/MatchedRoleResponse"
-            },
-            "title": "Matched Roles",
-            "type": "array"
-          },
-          "raw_roles": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Raw Roles",
-            "type": "array"
-          },
           "subject": {
             "anyOf": [
               {
@@ -8095,13 +7539,6 @@
               }
             ],
             "title": "Subject"
-          },
-          "unmatched_roles": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Unmatched Roles",
-            "type": "array"
           },
           "valid": {
             "title": "Valid",
@@ -8117,10 +7554,7 @@
           "expires_in_seconds",
           "issuer_ok",
           "audience_ok",
-          "attributes",
-          "raw_roles",
-          "matched_roles",
-          "unmatched_roles"
+          "attributes"
         ],
         "title": "VerifyTokenResponse",
         "type": "object"
@@ -9312,332 +8746,6 @@
         ]
       }
     },
-    "/console/api/apps/roles/{role_id}": {
-      "delete": {
-        "operationId": "delete_role",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Role",
-        "tags": [
-          "apps"
-        ]
-      }
-    },
-    "/console/api/apps/roles/{role_id}/model": {
-      "put": {
-        "operationId": "set_role_model",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ModelChoiceBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Role Model",
-        "tags": [
-          "apps"
-        ]
-      }
-    },
-    "/console/api/apps/roles/{role_id}/playground/session": {
-      "post": {
-        "description": "Issue a chat session that answers with the role's draft prompt and keeps no history (spec UI-02).",
-        "operationId": "start_playground_session",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlaygroundSessionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Start Playground Session",
-        "tags": [
-          "deployments"
-        ]
-      }
-    },
-    "/console/api/apps/roles/{role_id}/prompt": {
-      "get": {
-        "operationId": "get_prompt",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptStateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Prompt",
-        "tags": [
-          "apps"
-        ]
-      }
-    },
-    "/console/api/apps/roles/{role_id}/prompt/draft": {
-      "put": {
-        "operationId": "save_prompt_draft",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/controllers__console__apps__DraftBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptStateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Save Prompt Draft",
-        "tags": [
-          "apps"
-        ]
-      }
-    },
-    "/console/api/apps/roles/{role_id}/prompt/publish": {
-      "post": {
-        "operationId": "publish_prompt",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptStateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Publish Prompt",
-        "tags": [
-          "apps"
-        ]
-      }
-    },
-    "/console/api/apps/roles/{role_id}/prompt/rollback": {
-      "post": {
-        "description": "Copy an old version into the draft. Nothing changes for end users until the draft is published.",
-        "operationId": "rollback_prompt",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "role_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Role Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RollbackBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PromptStateResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Rollback Prompt",
-        "tags": [
-          "apps"
-        ]
-      }
-    },
     "/console/api/apps/{app_id}": {
       "get": {
         "operationId": "get_app",
@@ -10088,6 +9196,243 @@
         ]
       }
     },
+    "/console/api/apps/{app_id}/playground/session": {
+      "post": {
+        "description": "Issue a chat session that answers with the app's draft prompt and keeps no history (spec UI-02).",
+        "operationId": "start_playground_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaygroundSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Playground Session",
+        "tags": [
+          "deployments"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/prompt": {
+      "get": {
+        "operationId": "get_prompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prompt",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/prompt/draft": {
+      "put": {
+        "operationId": "save_prompt_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/controllers__console__apps__DraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Prompt Draft",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/prompt/publish": {
+      "post": {
+        "operationId": "publish_prompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Prompt",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/prompt/rollback": {
+      "post": {
+        "description": "Copy an old version into the draft. Nothing changes for end users until the draft is published.",
+        "operationId": "rollback_prompt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback Prompt",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
     "/console/api/apps/{app_id}/readiness": {
       "get": {
         "description": "What still blocks a working chat on the app, check by check.",
@@ -10129,104 +9474,6 @@
         "summary": "Get App Readiness",
         "tags": [
           "deployments"
-        ]
-      }
-    },
-    "/console/api/apps/{app_id}/roles": {
-      "get": {
-        "operationId": "list_roles",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "app_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "App Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RoleResponse"
-                  },
-                  "title": "Response List Roles",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Roles",
-        "tags": [
-          "apps"
-        ]
-      },
-      "post": {
-        "operationId": "add_role",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "app_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "App Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewRoleBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoleResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Role",
-        "tags": [
-          "apps"
         ]
       }
     },
@@ -10317,7 +9564,7 @@
         ]
       },
       "post": {
-        "description": "Roles without a mode in the request get the suggested one.",
+        "description": "Without a policy in the request the tool gets the suggested one.",
         "operationId": "attach_tool",
         "parameters": [
           {
@@ -10371,7 +9618,7 @@
     },
     "/console/api/apps/{app_id}/tools/available": {
       "get": {
-        "description": "Every tool of the workspace that can be attached, with the modes suggested for this app's roles.",
+        "description": "Every tool of the workspace that can be attached, with the suggested policy. Admin tools are not listed.",
         "operationId": "list_available_tools",
         "parameters": [
           {
@@ -11106,7 +10353,7 @@
     },
     "/console/api/deployments/console/active": {
       "get": {
-        "description": "Return the active `console` deployment visible to the signed-in admin's workspace role, or null.",
+        "description": "Return the workspace's active `console` deployment, or null.",
         "operationId": "get_active_console_deployment",
         "responses": {
           "200": {
@@ -11128,7 +10375,7 @@
     },
     "/console/api/deployments/console/session": {
       "post": {
-        "description": "Issue a short-lived chat session bound to the signed-in admin's account and mapped app role.",
+        "description": "Issue a short-lived chat session with the Setup Agent, bound to the signed-in owner's or admin's account.",
         "operationId": "start_console_session",
         "responses": {
           "200": {
@@ -11195,7 +10442,7 @@
     },
     "/console/api/deployments/{deployment_id}": {
       "delete": {
-        "description": "Delete a deployment with its conversations, keys, and mappings (not the app's first widget).",
+        "description": "Delete a deployment with its conversations and keys (not the app's first widget).",
         "operationId": "delete_deployment",
         "parameters": [
           {
@@ -11520,59 +10767,6 @@
           }
         },
         "summary": "Set Rate Limits",
-        "tags": [
-          "deployments"
-        ]
-      }
-    },
-    "/console/api/deployments/{deployment_id}/role-mapping": {
-      "put": {
-        "operationId": "set_deployment_role_mapping",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "deployment_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Deployment Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoleMappingBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeploymentResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Deployment Role Mapping",
         "tags": [
           "deployments"
         ]
@@ -12166,7 +11360,6 @@
         ]
       },
       "post": {
-        "description": "New knowledge bases grant no roles; nobody can read them until roles are set.",
         "operationId": "create_knowledge_base",
         "requestBody": {
           "content": {
@@ -12201,32 +11394,6 @@
           }
         },
         "summary": "Create Knowledge Base",
-        "tags": [
-          "knowledge"
-        ]
-      }
-    },
-    "/console/api/knowledge-bases/role-options": {
-      "get": {
-        "description": "Every app role in the workspace, to choose who may read a knowledge base.",
-        "operationId": "list_knowledge_role_options",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RoleOptionResponse"
-                  },
-                  "title": "Response List Knowledge Role Options",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "List Knowledge Role Options",
         "tags": [
           "knowledge"
         ]
@@ -12732,70 +11899,6 @@
         ]
       }
     },
-    "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/roles": {
-      "put": {
-        "description": "Limit the document to some of its knowledge base's roles. An empty list means it inherits them.",
-        "operationId": "set_document_roles",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "kb_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Kb Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "doc_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Doc Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RolesBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Document Roles",
-        "tags": [
-          "knowledge"
-        ]
-      }
-    },
     "/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/segments": {
       "get": {
         "operationId": "list_segments",
@@ -12995,114 +12098,6 @@
         "summary": "Test Retrieval",
         "tags": [
           "retrieval"
-        ]
-      }
-    },
-    "/console/api/knowledge-bases/{kb_id}/roles": {
-      "put": {
-        "description": "Replace the roles that may read the knowledge base. Refused while documents are limited to a removed role.",
-        "operationId": "set_knowledge_base_roles",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "kb_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Kb Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RolesBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Set Knowledge Base Roles",
-        "tags": [
-          "knowledge"
-        ]
-      }
-    },
-    "/console/api/knowledge-bases/{kb_id}/roles/grant": {
-      "post": {
-        "description": "Add roles that may read the knowledge base, keeping the roles it already has.",
-        "operationId": "grant_knowledge_base_roles",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "kb_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Kb Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RolesBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Grant Knowledge Base Roles",
-        "tags": [
-          "knowledge"
         ]
       }
     },

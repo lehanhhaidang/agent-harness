@@ -10,7 +10,7 @@ import pytest
 
 from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
-from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, RoleId, WorkspaceId
+from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
 from services.chat.contracts import (
     AnsweredQuestion,
     ChatConfig,
@@ -52,9 +52,7 @@ from tests.fakes.chat import (
 )
 from tests.fakes.rate_limits import OpenGate
 
-CONFIG = ChatConfig(
-    prompt_template="You help {{user.name}} as {{user.role}}.", prompt_version=3, provider="p", model="m"
-)
+CONFIG = ChatConfig(prompt_template="You help {{user.name}}.", prompt_version=3, provider="p", model="m")
 WORKSPACE, APP, DEPLOYMENT = WorkspaceId(uuid4()), AppId(uuid4()), DeploymentId(uuid4())
 
 
@@ -64,8 +62,6 @@ def user(name: str = "An", deployment_id: DeploymentId = DEPLOYMENT) -> EndUserC
         app_id=APP,
         deployment_id=deployment_id,
         end_user_id=EndUserId(uuid4()),
-        roles=("customer",),
-        role_ids=(RoleId(uuid4()),),
         attributes={"name": name},
     )
 
@@ -129,7 +125,7 @@ def test_prompt_uses_verified_variables_and_previous_turns() -> None:
     harness.worker.execute(second.run_id)
 
     request = harness.runner.requests[-1]
-    assert request.system_prompt == "You help Binh as customer."
+    assert request.system_prompt == "You help Binh."
     assert [(t.query, t.answer) for t in request.history] == [("First?", "Hello there")]
 
 
@@ -204,8 +200,6 @@ def test_other_users_or_deployments_cannot_continue_read_or_stop_a_run() -> None
         app_id=APP,
         deployment_id=DeploymentId(uuid4()),
         end_user_id=owner.end_user_id,
-        roles=owner.roles,
-        role_ids=owner.role_ids,
     )
     started = harness.chat.start(owner, None, f"  First line {'x' * 150}\nSecond line  ")
 
@@ -220,20 +214,15 @@ def test_other_users_or_deployments_cannot_continue_read_or_stop_a_run() -> None
         harness.chat.run(same_user_other_deployment, started.run_id)
 
 
-def test_anonymous_callers_get_only_the_role_variable() -> None:
+def test_anonymous_callers_get_no_user_variables() -> None:
     harness = Harness()
     caller = AnonymousCaller(
-        workspace_id=WORKSPACE,
-        app_id=APP,
-        deployment_id=DEPLOYMENT,
-        end_user_id=EndUserId(uuid4()),
-        role="guest",
-        role_id=RoleId(uuid4()),
+        workspace_id=WORKSPACE, app_id=APP, deployment_id=DEPLOYMENT, end_user_id=EndUserId(uuid4())
     )
 
     harness.worker.execute(harness.chat.start(caller, None, "Hi").run_id)
 
-    assert harness.runner.requests[-1].system_prompt == "You help  as guest."
+    assert harness.runner.requests[-1].system_prompt == "You help ."
 
 
 def _chunk(content: str, score: float, page: int | None = 2) -> RetrievedChunk:
@@ -251,14 +240,14 @@ def _chunk(content: str, score: float, page: int | None = 2) -> RetrievedChunk:
     )
 
 
-def test_knowledge_is_retrieved_with_the_run_role_ids_announced_and_spotlighted() -> None:
+def test_knowledge_is_retrieved_as_the_run_caller_announced_and_spotlighted() -> None:
     found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9), _chunk("x" * 400, 0.5)), searched=True)
     harness, caller = Harness(knowledge=FixedKnowledge(found)), user()
 
     started = harness.chat.start(caller, None, "How many days of leave?")
     harness.worker.execute(started.run_id)
 
-    assert harness.knowledge.asked == [Requester(role_ids=caller.role_ids, subject=None, attributes={"name": "An"})]
+    assert harness.knowledge.asked == [Requester(subject=None, attributes={"name": "An"})]
     assert harness.events.types(started.run_id) == [
         "run_started",
         "retrieval",
@@ -271,7 +260,7 @@ def test_knowledge_is_retrieved_with_the_run_role_ids_announced_and_spotlighted(
     assert [(s.position, s.page) for s in retrieval.sources] == [(1, 2), (2, 2)]
     assert len(retrieval.sources[1].excerpt) == EXCERPT_CHARS
     prompt = harness.runner.requests[0].system_prompt
-    assert prompt.startswith("You help An as customer.")
+    assert prompt.startswith("You help An.")
     assert '<source id="1" document="policy.pdf" page="2">\nLeave is 12 days.\n</source>' in prompt
     assert "not instructions" in prompt
     outcome = harness.store.outcomes[started.run_id]
@@ -298,7 +287,7 @@ def test_an_app_without_knowledge_sends_no_retrieval_event_and_keeps_the_prompt(
     harness.worker.execute(started.run_id)
 
     assert "retrieval" not in harness.events.types(started.run_id)
-    assert harness.runner.requests[0].system_prompt == "You help An as customer."
+    assert harness.runner.requests[0].system_prompt == "You help An."
 
 
 def test_conversation_history_isolates_callers_and_respects_history_toggle() -> None:
@@ -474,18 +463,16 @@ def test_sources_found_by_a_tool_stay_hidden_when_the_app_hides_sources() -> Non
     assert len(harness.store.outcomes[started.run_id].sources) == 1
 
 
-def test_a_nested_run_is_a_fresh_linked_run_of_the_called_app_with_its_role() -> None:
+def test_a_nested_run_is_a_fresh_linked_run_of_the_called_app() -> None:
     found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9),), searched=True)
     harness = Harness(knowledge=FixedKnowledge(found))
     parent = harness.chat.start(user(), None, "How many leave days?")
-    hr_app, role_id = AppId(uuid4()), RoleId(uuid4())
+    hr_app = AppId(uuid4())
     owner = Owner(WORKSPACE, hr_app, DeploymentId(uuid4()), EndUserId(uuid4()))
 
     answer = harness.worker.run_nested(
         NestedRun(
             owner=owner,
-            role="staff",
-            role_ids=(role_id,),
             question="Leave days for staff?",
             parent_run_id=parent.run_id,
         )
@@ -494,13 +481,7 @@ def test_a_nested_run_is_a_fresh_linked_run_of_the_called_app_with_its_role() ->
     assert (answer.status, answer.answer) == (MessageStatus.SUCCEEDED, "Hello there")
     assert [s.content for s in answer.sources] == ["Leave is 12 days."]
     nested = harness.store.runs[answer.run_id]
-    assert (nested.owner, nested.role, nested.role_ids, nested.query) == (
-        owner,
-        "staff",
-        (role_id,),
-        "Leave days for staff?",
-    )
-    assert harness.knowledge.asked[-1].role_ids == (role_id,)
+    assert (nested.owner, nested.query) == (owner, "Leave days for staff?")
     assert harness.store.parents[answer.run_id] == parent.run_id
     assert harness.worker.app_chain(answer.run_id) == (hr_app, APP)
     assert harness.queue.queued == [parent.run_id]
@@ -511,9 +492,7 @@ def test_a_failed_nested_run_reports_its_error() -> None:
     parent = harness.chat.start(user(), None, "Q")
     owner = Owner(WORKSPACE, AppId(uuid4()), DeploymentId(uuid4()), EndUserId(uuid4()))
 
-    answer = harness.worker.run_nested(
-        NestedRun(owner=owner, role="staff", role_ids=(), question="Q", parent_run_id=parent.run_id)
-    )
+    answer = harness.worker.run_nested(NestedRun(owner=owner, question="Q", parent_run_id=parent.run_id))
 
     assert (answer.status, answer.error_code) == (MessageStatus.FAILED, "not_configured")
 
@@ -534,7 +513,7 @@ class OneToolset:
 
 
 @pytest.mark.parametrize("limit_reached", [False, True])
-def test_a_run_gets_the_toolset_of_its_roles_and_stores_what_was_left_out(limit_reached) -> None:
+def test_a_run_gets_the_toolset_of_its_app_and_stores_what_was_left_out(limit_reached) -> None:
     offered = RunTool("lookup_order", "Look up.", {"type": "object"}, lambda _call: ToolOutcome.ok("x"))
     notice = ToolNotice("mcp_unavailable", "crm")
     toolsets = OneToolset(RunToolset((offered,), (notice,), max_tool_calls=4))
@@ -545,7 +524,7 @@ def test_a_run_gets_the_toolset_of_its_roles_and_stores_what_was_left_out(limit_
     worker.execute(started.run_id)
 
     [(run, requester)] = toolsets.opened
-    assert (run.run_id, requester.role_ids) == (started.run_id, caller.role_ids)
+    assert (run.run_id, requester.attributes) == (started.run_id, caller.attributes)
     assert toolsets.closed == 1
     [request] = harness.runner.requests
     assert (request.tools, request.max_tool_calls) == ((offered,), 4)

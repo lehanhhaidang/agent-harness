@@ -6,15 +6,14 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from domain.tools.policy import ApprovalCondition, ApprovalRule, RoleMode
+from domain.tools.policy import ApprovalCondition, ApprovalRule, CallPolicy
 from enums.tool_policy import RuleMatch, RuleOperator
 from enums.tools import ToolSource
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppRole, AppToolAttachment, AppToolRoleMode, Deployment
+from models import App, AppToolAttachment, Deployment
 from services.apps.contracts import AppNotFoundError
 from services.tool_policy.contracts import (
-    AppRoleInfo,
     AppToolLimitError,
     AttachedTool,
     AttachmentId,
@@ -28,27 +27,21 @@ class SqlToolPolicyStore:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
-    def roles(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AppRoleInfo, ...]:
-        anonymous_roles = select(Deployment.anonymous_role_id).where(
+    def visitors_allowed(self, workspace_id: WorkspaceId, app_id: AppId) -> bool:
+        visitors = select(Deployment.id).where(
             Deployment.workspace_id == workspace_id,
             Deployment.app_id == app_id,
-            Deployment.anonymous_role_id.is_not(None),
-        )
-        app_roles = (
-            select(AppRole)
-            .where(AppRole.workspace_id == workspace_id, AppRole.app_id == app_id)
-            .order_by(AppRole.created_at)
+            Deployment.anonymous_enabled.is_(True),
         )
         with self._sessions() as session:
             _require_app(session, workspace_id, app_id)
-            anonymous = set(session.scalars(anonymous_roles))
-            return tuple(AppRoleInfo(RoleId(r.id), r.name, r.id in anonymous) for r in session.scalars(app_roles))
+            return session.scalars(visitors.limit(1)).first() is not None
 
     def list(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[AttachedTool, ...]:
         mine = (AppToolAttachment.workspace_id == workspace_id, AppToolAttachment.app_id == app_id)
         with self._sessions() as session:
             rows = session.scalars(select(AppToolAttachment).where(*mine).order_by(AppToolAttachment.tool)).all()
-            return tuple(_record(session, row) for row in rows)
+            return tuple(_record(row) for row in rows)
 
     def uses(self, workspace_id: WorkspaceId) -> tuple[ToolUse, ...]:
         statement = (
@@ -65,7 +58,7 @@ class SqlToolPolicyStore:
 
     def get(self, workspace_id: WorkspaceId, app_id: AppId, tool: str) -> AttachedTool:
         with self._sessions() as session:
-            return _record(session, _row(session, workspace_id, app_id, tool))
+            return _record(_row(session, workspace_id, app_id, tool))
 
     def create(self, attached: AttachedTool, max_tools: int) -> None:
         mine = (
@@ -168,24 +161,13 @@ def _write(session: Session, row: AppToolAttachment, attached: AttachedTool) -> 
     row.calls_per_minute = attached.calls_per_minute
     row.approval_timeout_seconds = attached.approval_timeout_seconds
     row.on_approval_timeout = attached.on_approval_timeout
+    row.mode = attached.policy.mode
+    row.condition = _condition_json(attached.policy.condition)
     row.updated_at = utcnow()
     session.flush()
-    session.execute(delete(AppToolRoleMode).where(AppToolRoleMode.attachment_id == row.id))
-    session.add_all(
-        AppToolRoleMode(
-            workspace_id=row.workspace_id,
-            attachment_id=row.id,
-            role_id=role_id,
-            mode=mode.mode,
-            condition=_condition_json(mode.condition),
-        )
-        for role_id, mode in attached.modes.items()
-    )
-    session.flush()
 
 
-def _record(session: Session, row: AppToolAttachment) -> AttachedTool:
-    modes = session.scalars(select(AppToolRoleMode).where(AppToolRoleMode.attachment_id == row.id))
+def _record(row: AppToolAttachment) -> AttachedTool:
     return AttachedTool(
         id=AttachmentId(row.id),
         workspace_id=WorkspaceId(row.workspace_id),
@@ -194,7 +176,7 @@ def _record(session: Session, row: AppToolAttachment) -> AttachedTool:
         source=row.source,
         source_id=row.source_id,
         fingerprint=row.fingerprint,
-        modes={RoleId(m.role_id): RoleMode(m.mode, _condition(m.condition)) for m in modes},
+        policy=CallPolicy(row.mode, _condition(row.condition)),
         enabled=row.enabled,
         approver=row.approver,
         encrypted_settings=row.encrypted_settings,

@@ -1,14 +1,13 @@
 """SQL implementation of `ExternalApiStore`. Every query is scoped to the workspace."""
 
-from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import ScalarSelect, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from libs.caller import AccountId, RoleId, WorkspaceId
-from models import AppRole, ExternalKnowledgeApi, KnowledgeBase
+from libs.caller import AccountId, WorkspaceId
+from models import ExternalKnowledgeApi, KnowledgeBase
 from services.external_knowledge.contracts import (
     ExternalApiId,
     ExternalApiInUseError,
@@ -84,19 +83,6 @@ class SqlExternalApiStore:
                 session.delete(row)
         except IntegrityError as error:
             raise ExternalApiInUseError from error
-
-    def role_names(self, workspace_id: WorkspaceId, role_ids: Sequence[RoleId]) -> tuple[str, ...]:
-        if not role_ids:
-            return ()
-        with self._sessions() as session:
-            names = dict(
-                session.execute(
-                    select(AppRole.id, AppRole.name).where(
-                        AppRole.workspace_id == workspace_id, AppRole.id.in_(role_ids)
-                    )
-                ).all()
-            )
-        return tuple(names[r] for r in role_ids if r in names)
 
 
 def _usage() -> ScalarSelect[int]:

@@ -7,12 +7,13 @@ import pytest
 
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from enums.accounts import WorkspaceRole
-from enums.tools import ToolErrorCode, ToolSource
+from enums.tools import AdminToolGroup, ToolErrorCode, ToolSource
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from providers.registry import ToolCatalog
 from services.chat.contracts import ToolCall
 from services.providers.contracts import InvalidCredentialsInputError
 from services.providers.credentials import mask_secret
+from services.retrieval.contracts import Requester
 from services.tools.contracts import (
     InvalidToolSettingsError,
     ToolCredentialsNotConfiguredError,
@@ -54,6 +55,18 @@ def test_lists_plugins_and_counts_one_without_a_credential_form_as_configured(se
     summaries = {s.manifest.name: s.configured for s in service.list_plugins(admin())}
 
     assert summaries == {"keyed": False, "open": True}
+
+
+def test_admin_tools_are_not_listed_on_the_tools_page(keyed, opened, store) -> None:
+    admin_tools = RecordingToolPlugin(
+        replace(
+            OPEN, name="admin", tools=tuple(replace(t, name="overview", admin=AdminToolGroup.READ) for t in OPEN.tools)
+        )
+    )
+    catalog = ToolCatalog([keyed, opened, admin_tools])
+    service = ToolService(catalog=catalog, store=store, cipher=AesGcmCredentialCipher(b"t" * 32))
+
+    assert {s.manifest.name for s in service.list_plugins(admin())} == {"keyed", "open"}
 
 
 def test_definitions_describe_every_tool_the_same_way(service) -> None:
@@ -134,12 +147,13 @@ def test_a_run_tool_carries_the_model_description_and_the_call(service, keyed) -
 
 
 def test_a_run_tool_takes_the_plugins_description_for_that_run(store) -> None:
-    plugin = RecordingToolPlugin(OPEN, describe=lambda ctx: f"Echo for {len(ctx.requester.role_ids)} roles.")
+    plugin = RecordingToolPlugin(OPEN, describe=lambda ctx: f"Echo for {ctx.requester.subject}.")
     service = ToolService(catalog=ToolCatalog([plugin]), store=store, cipher=AesGcmCredentialCipher(b"t" * 32))
 
-    tool = service.run_tool("open_echo", {}, context(role_ids=(uuid4(), uuid4())))
+    ctx = replace(context(), requester=Requester(subject="user-1"))
+    tool = service.run_tool("open_echo", {}, ctx)
 
-    assert tool.description == "Echo for 2 roles."
+    assert tool.description == "Echo for user-1."
     assert [d.description for d in service.definitions()] == ["Echo the text."]  # the registry's stays general
 
 

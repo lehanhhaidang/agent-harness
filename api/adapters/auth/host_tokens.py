@@ -18,7 +18,6 @@ from jwt import PyJWKClient
 from jwt.algorithms import ECAlgorithm
 from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 
-from domain.deployments.roles import extract_role_claims
 from enums.deployments import KeySource, TokenFailureReason
 from services.deployments.contracts import (
     SignatureCheckResult,
@@ -105,7 +104,6 @@ class CompositeHostTokenVerifier:
             raise InvalidHostTokenError
         return HostClaims(
             subject=subject,
-            roles=extract_role_claims(payload, app.roles_claim),
             attributes=extract_user_attributes(payload),
         )
 

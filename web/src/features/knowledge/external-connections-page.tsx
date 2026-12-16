@@ -29,7 +29,7 @@ import {
   useUpdateExternalApi,
 } from "./knowledge-queries";
 
-const IDENTITY_MODES: IdentityMode[] = ["id_and_roles", "none", "full"];
+const IDENTITY_MODES: IdentityMode[] = ["id", "none", "full"];
 
 function readConnection(form: FormData): ExternalApiBody {
   return {
@@ -189,7 +189,7 @@ function ConnectionFields({ api }: { api?: ExternalApiResponse }) {
         name="identity_mode"
         label={t("knowledge.external.identityMode")}
         description={t("knowledge.external.identityHint")}
-        defaultValue={api?.identity_mode ?? "id_and_roles"}
+        defaultValue={api?.identity_mode ?? "id"}
         options={IDENTITY_MODES.map((mode) => ({
           value: mode,
           label: t(`knowledge.external.identity.${mode}`),

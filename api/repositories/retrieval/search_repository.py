@@ -1,8 +1,8 @@
 """SQL implementation of `SearchIndex` on PostgreSQL with pgvector.
 
-Preserves the central invariant: every search applies the scope's workspace, the enabled flags,
-and read access by role ID inside the same SQL query (`pgvector_index._ACCESS`), so rows a role
-may not read are never candidates. Parents are loaded only for children that passed that filter.
+Preserves the central invariant: every search applies the scope's workspace, knowledge base, and the
+enabled flags inside the same SQL query (`pgvector_index._ACCESS`). Parents are loaded only for children
+that passed that filter.
 """
 
 from collections.abc import Sequence
@@ -19,10 +19,6 @@ from services.retrieval.contracts import Candidate, ParentSegment, SearchScope
 class SqlSearchIndex:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
-
-    def can_read(self, scope: SearchScope) -> bool:
-        with self._sessions() as session:
-            return pgvector_index.can_read(session, _filter(scope))
 
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
         with self._sessions() as session:
@@ -55,9 +51,7 @@ class SqlSearchIndex:
 
 
 def _filter(scope: SearchScope) -> pgvector_index.SearchFilter:
-    return pgvector_index.SearchFilter(
-        workspace_id=scope.workspace_id, knowledge_base_id=scope.knowledge_base_id, role_ids=scope.role_ids
-    )
+    return pgvector_index.SearchFilter(workspace_id=scope.workspace_id, knowledge_base_id=scope.knowledge_base_id)
 
 
 def _candidate(hit: pgvector_index.SearchHit) -> Candidate:

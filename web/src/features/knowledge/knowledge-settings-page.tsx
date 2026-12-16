@@ -43,7 +43,6 @@ import {
   readKnowledgeSettings,
   RetrievalFields,
 } from "./knowledge-settings-fields";
-import { RoleAccessPanel } from "./role-access-panel";
 import { EmbeddingFields, ReaderFields } from "./source-fields";
 
 type Section = "general" | "chunking" | "embedding" | "retrieval" | "external";
@@ -72,7 +71,6 @@ export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
   return (
     <>
       <SettingsForm kb={kb.data} />
-      <RoleAccessPanel kb={kb.data} />
       <DeletePanel kb={kb.data} />
     </>
   );

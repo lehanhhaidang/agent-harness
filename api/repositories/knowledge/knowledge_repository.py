@@ -1,11 +1,7 @@
-"""SQL implementation of `KnowledgeStore`. Every statement filters by `workspace_id`.
-
-Access changes lock the knowledge base row (`SELECT ... FOR UPDATE`), so a document's roles
-are checked against the knowledge base's roles as they are at commit, and two admins editing
-access at once are serialized.
-"""
+"""SQL implementation of `KnowledgeStore`. Every statement filters by `workspace_id`."""
 
 from collections.abc import Sequence
+from itertools import starmap
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
@@ -14,19 +10,14 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.vector_store import pgvector_index
 from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
-from libs.caller import AccountId, AppId, WorkspaceId
+from libs.caller import AccountId, WorkspaceId
 from models import (
-    App,
-    AppRole,
     Document,
-    DocumentRole,
     ExternalKnowledgeApi,
     KnowledgeBase,
-    KnowledgeBaseRole,
     Segment,
     UploadedFile,
 )
-from services.apps.contracts import RoleId
 from services.external_knowledge.contracts import ExternalApiId, ExternalApiNotFoundError
 from services.files.contracts import FileKey, StoredFile
 from services.knowledge.contracts import (
@@ -42,7 +33,6 @@ from services.knowledge.contracts import (
     KnowledgeBaseNameTakenError,
     KnowledgeBaseNotFoundError,
     KnowledgeBaseRecord,
-    KnowledgeBaseRolesInUseError,
     KnowledgeBaseSettings,
     NewDocument,
     ParentChildChunking,
@@ -50,13 +40,10 @@ from services.knowledge.contracts import (
     PendingFileNotFoundError,
     RemovedFiles,
     RetrievalSettings,
-    RoleOption,
-    RolesOutsideKnowledgeBaseError,
     SegmentId,
     SegmentNotFoundError,
     SegmentPage,
     SegmentRecord,
-    UnknownRolesError,
 )
 
 # ---------- settings <-> JSON ----------
@@ -147,11 +134,6 @@ def _settings(kb: KnowledgeBase) -> KnowledgeBaseSettings:
 
 
 def _kb_record(session: Session, kb: KnowledgeBase) -> KnowledgeBaseRecord:
-    role_ids = session.scalars(
-        select(KnowledgeBaseRole.role_id)
-        .where(KnowledgeBaseRole.workspace_id == kb.workspace_id, KnowledgeBaseRole.knowledge_base_id == kb.id)
-        .order_by(KnowledgeBaseRole.created_at, KnowledgeBaseRole.role_id)
-    )
     count = session.scalar(
         select(func.count())
         .select_from(Document)
@@ -161,18 +143,12 @@ def _kb_record(session: Session, kb: KnowledgeBase) -> KnowledgeBaseRecord:
         id=KnowledgeBaseId(kb.id),
         settings=_settings(kb),
         embedding_dimension=kb.embedding_dimension,
-        role_ids=tuple(RoleId(r) for r in role_ids),
         document_count=count or 0,
         created_at=kb.created_at,
     )
 
 
-def _document_record(session: Session, doc: Document, file: UploadedFile) -> DocumentRecord:
-    role_ids = session.scalars(
-        select(DocumentRole.role_id)
-        .where(DocumentRole.workspace_id == doc.workspace_id, DocumentRole.document_id == doc.id)
-        .order_by(DocumentRole.created_at, DocumentRole.role_id)
-    )
+def _document_record(doc: Document, file: UploadedFile) -> DocumentRecord:
     return DocumentRecord(
         id=DocumentId(doc.id),
         knowledge_base_id=KnowledgeBaseId(doc.knowledge_base_id),
@@ -184,7 +160,6 @@ def _document_record(session: Session, doc: Document, file: UploadedFile) -> Doc
         enabled=doc.enabled,
         char_count=doc.char_count,
         segment_count=doc.segment_count,
-        role_ids=tuple(RoleId(r) for r in role_ids),
         created_at=doc.created_at,
         warnings=tuple(doc.warnings or ()),
     )
@@ -273,70 +248,6 @@ class SqlKnowledgeStore:
             )
             return RemovedFiles(keys=_delete_files(session, workspace_id, file_ids))
 
-    def set_knowledge_base_roles(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
-    ) -> KnowledgeBaseRecord:
-        with self._sessions.begin() as session:
-            kb = _load_kb(session, workspace_id, kb_id, lock=True)
-            _check_roles_exist(session, workspace_id, role_ids)
-            blocking = session.scalars(
-                select(Document.name)
-                .join(DocumentRole, DocumentRole.document_id == Document.id)
-                .where(
-                    DocumentRole.workspace_id == workspace_id,
-                    DocumentRole.knowledge_base_id == kb_id,
-                    DocumentRole.role_id.not_in(role_ids),
-                )
-                .distinct()
-                .order_by(Document.name)
-            ).all()
-            if blocking:
-                raise KnowledgeBaseRolesInUseError(list(blocking))
-            session.execute(
-                delete(KnowledgeBaseRole).where(
-                    KnowledgeBaseRole.workspace_id == workspace_id, KnowledgeBaseRole.knowledge_base_id == kb_id
-                )
-            )
-            session.add_all(
-                KnowledgeBaseRole(workspace_id=workspace_id, knowledge_base_id=kb_id, role_id=r) for r in role_ids
-            )
-            session.flush()
-            return _kb_record(session, kb)
-
-    def grant_knowledge_base_roles(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, role_ids: Sequence[RoleId]
-    ) -> KnowledgeBaseRecord:
-        with self._sessions.begin() as session:
-            kb = _load_kb(session, workspace_id, kb_id, lock=True)
-            _check_roles_exist(session, workspace_id, role_ids)
-            granted = set(
-                session.scalars(
-                    select(KnowledgeBaseRole.role_id).where(
-                        KnowledgeBaseRole.workspace_id == workspace_id, KnowledgeBaseRole.knowledge_base_id == kb_id
-                    )
-                )
-            )
-            session.add_all(
-                KnowledgeBaseRole(workspace_id=workspace_id, knowledge_base_id=kb_id, role_id=r)
-                for r in role_ids
-                if r not in granted
-            )
-            session.flush()
-            return _kb_record(session, kb)
-
-    def list_role_options(self, workspace_id: WorkspaceId) -> list[RoleOption]:
-        with self._sessions() as session:
-            rows = session.execute(
-                select(AppRole.id, AppRole.app_id, App.name, AppRole.name)
-                .join(App, App.id == AppRole.app_id)
-                .where(AppRole.workspace_id == workspace_id, App.workspace_id == workspace_id, App.managed.is_(None))
-                .order_by(App.name, AppRole.name)
-            )
-            return [
-                RoleOption(id=RoleId(role_id), app_id=AppId(app_id), app_name=app_name, name=name)
-                for role_id, app_id, app_name, name in rows
-            ]
-
     # ---------- documents ----------
 
     def add_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, document: NewDocument) -> DocumentRecord:
@@ -370,7 +281,7 @@ class SqlKnowledgeStore:
             )
             session.add(doc)
             session.flush()
-            return _document_record(session, doc, file)
+            return _document_record(doc, file)
 
     def add_pending_file(self, workspace_id: WorkspaceId, file: StoredFile, created_by: AccountId) -> PendingFile:
         with self._sessions.begin() as session:
@@ -415,7 +326,7 @@ class SqlKnowledgeStore:
                 session.add(doc)
                 created.append((doc, file))
             session.flush()
-            return [_document_record(session, doc, file) for doc, file in created]
+            return list(starmap(_document_record, created))
 
     def list_documents(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> list[DocumentRecord]:
         with self._sessions() as session:
@@ -426,11 +337,11 @@ class SqlKnowledgeStore:
                 .where(Document.workspace_id == workspace_id, Document.knowledge_base_id == kb_id)
                 .order_by(Document.position)
             )
-            return [_document_record(session, doc, file) for doc, file in rows]
+            return list(starmap(_document_record, rows))
 
     def get_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
         with self._sessions() as session:
-            return _document_record(session, *_load_document(session, workspace_id, kb_id, doc_id))
+            return _document_record(*_load_document(session, workspace_id, kb_id, doc_id))
 
     def set_document_enabled(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
@@ -439,35 +350,7 @@ class SqlKnowledgeStore:
             doc, file = _load_document(session, workspace_id, kb_id, doc_id)
             doc.enabled = enabled
             session.flush()
-            return _document_record(session, doc, file)
-
-    def set_document_roles(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, role_ids: Sequence[RoleId]
-    ) -> DocumentRecord:
-        with self._sessions.begin() as session:
-            _load_kb(session, workspace_id, kb_id, lock=True)
-            doc, file = _load_document(session, workspace_id, kb_id, doc_id)
-            _check_roles_exist(session, workspace_id, role_ids)
-            kb_roles = set(
-                session.scalars(
-                    select(KnowledgeBaseRole.role_id).where(
-                        KnowledgeBaseRole.workspace_id == workspace_id, KnowledgeBaseRole.knowledge_base_id == kb_id
-                    )
-                )
-            )
-            if not set(role_ids) <= kb_roles:
-                raise RolesOutsideKnowledgeBaseError
-            session.execute(
-                delete(DocumentRole).where(
-                    DocumentRole.workspace_id == workspace_id, DocumentRole.document_id == doc_id
-                )
-            )
-            session.add_all(
-                DocumentRole(workspace_id=workspace_id, knowledge_base_id=kb_id, document_id=doc_id, role_id=r)
-                for r in role_ids
-            )
-            session.flush()
-            return _document_record(session, doc, file)
+            return _document_record(doc, file)
 
     def requeue_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
         with self._sessions.begin() as session:
@@ -476,7 +359,7 @@ class SqlKnowledgeStore:
             doc.error = None
             doc.indexed_version = None
             session.flush()
-            return _document_record(session, doc, file)
+            return _document_record(doc, file)
 
     def delete_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> RemovedFiles:
         with self._sessions.begin() as session:
@@ -601,16 +484,6 @@ def _load_document(
         raise DocumentNotFoundError
     doc, file = row
     return doc, file
-
-
-def _check_roles_exist(session: Session, workspace_id: WorkspaceId, role_ids: Sequence[RoleId]) -> None:
-    if not role_ids:
-        return
-    found = set(
-        session.scalars(select(AppRole.id).where(AppRole.workspace_id == workspace_id, AppRole.id.in_(role_ids)))
-    )
-    if found != set(role_ids):
-        raise UnknownRolesError
 
 
 def _delete_files(session: Session, workspace_id: WorkspaceId, file_ids: Sequence[Any]) -> tuple[FileKey, ...]:

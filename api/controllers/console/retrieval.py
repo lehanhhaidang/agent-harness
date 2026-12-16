@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from enums.knowledge import RetrievalMethod
 from extensions.dependencies import ServicesDep
-from libs.caller import AppId, RoleId
+from libs.caller import AppId
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
 from services.knowledge.contracts import AppKnowledge, AppRetrievalSettings, KnowledgeBaseId
 from services.retrieval.contracts import MAX_QUERY_CHARS, RetrievalResult, RetrievalWarning, RetrievedChunk
@@ -18,8 +18,6 @@ router = APIRouter(prefix="/console/api", tags=["retrieval"])
 
 class RetrievalTestBody(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
-    role_ids: list[UUID] = Field(min_length=1, max_length=50)
-    """Search as an end user holding these roles."""
 
 
 class MatchedChildResponse(BaseModel):
@@ -53,7 +51,7 @@ class RetrievalTestResponse(BaseModel):
 def test_retrieval(
     kb_id: UUID, body: RetrievalTestBody, caller: AdminDep, services: ServicesDep
 ) -> RetrievalTestResponse:
-    result = services.retrieval.test(caller, KnowledgeBaseId(kb_id), [RoleId(r) for r in body.role_ids], body.query)
+    result = services.retrieval.test(caller, KnowledgeBaseId(kb_id), body.query)
     return _result(result)
 
 

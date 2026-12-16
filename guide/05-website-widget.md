@@ -1,11 +1,10 @@
 # Putting the Chat on Your Website (Widget)
 
-A widget deployment adds a chat window to your website. It can serve **anonymous visitors**, **signed-in users** of your website with their own roles, or both. You set it up in the agent's **Deployments**: click **Manage** on a widget card (or **Add deployment → Widget** for another website).
+A widget deployment adds a chat window to your website. It can serve **anonymous visitors**, **signed-in users** of your website, or both. You set it up in the agent's **Deployments**: click **Manage** on a widget card (or **Add deployment → Widget** for another website).
 
 ## Before you start
 
-- The agent has a model (see [03-agents-roles-and-prompts.md](03-agents-roles-and-prompts.md)).
-- The roles people will get exist and have a **published** prompt.
+- The agent has a model and a **published** prompt (see [03-agents-and-prompts.md](03-agents-and-prompts.md)).
 - You know your website's address, for example `https://www.example.com`.
 
 ## Option A: anonymous visitors
@@ -13,10 +12,10 @@ A widget deployment adds a chat window to your website. It can serve **anonymous
 Use this for public pages where visitors do not sign in, such as a help center or a landing page.
 
 1. **Setup** tab: add your website's origin to **Allowed origins**, one per line, for example `https://www.example.com`. Make sure **Turned on** is on.
-2. **Identity & roles** tab: turn on **Allow anonymous visitors** and choose the **Role for anonymous visitors**, for example `guest`.
+2. **Identity** tab: turn on **Allow anonymous visitors**.
 3. **Connect** tab: copy the **Website (HTML)** code and give it to whoever edits your website. It already contains your **Agent code** and **Site key**.
 
-Anonymous visitors always get that one role and cannot claim another. Give that role access only to public knowledge.
+Anonymous visitors get everything the agent has, so attach only public knowledge to an agent that admits them.
 
 ## Adding the code to the website
 
@@ -40,22 +39,22 @@ Anonymous visitors always get that one role and cannot claim another. Give that 
 
 In the chat window, `Enter` sends, `Shift+Enter` adds a new line, **Stop** cancels an answer, **New chat** starts over, and **History** reopens past conversations if the deployment allows it.
 
-## Option B: signed-in users with roles
+## Option B: signed-in users
 
-Use this when your website has its own sign-in and you want each user's role to decide which prompt and which documents they get, for example `customer` versus `staff`.
+Use this when your website has its own sign-in and you want the chat to know who the user is: their history follows them, and the prompt can use their name.
 
-How it works: your website's server tells Agent Harness who the user is with a short-lived signed token (an ES256 JWT). Agent Harness checks the signature and reads the user's id and roles from it. Users can never choose their role in the chat.
+How it works: your website's server tells Agent Harness who the user is with a short-lived signed token (an ES256 JWT). Agent Harness checks the signature and reads the user's id from it. Users can never change who they are in the chat.
+
+Everyone admitted gets the same prompt, knowledge, and tools. When staff and customers need different answers or documents, use a separate agent and widget for each. See [09-access-and-security.md](09-access-and-security.md).
 
 ### Steps in the Admin UI
 
 1. **Setup** tab: add your website's origin to **Allowed origins**.
 2. **Keys** tab: click **Generate key pair**. Your browser creates the keys; only the public key is saved in Agent Harness. Copy or **Download .pem** for the **private key** and its **Key ID (kid)** right away, give them to your developer, then click **I stored it**. The private key is shown only once.
-   - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity & roles** tab.
-3. **Identity & roles** tab:
-   - Under **Host sign-in (JWT)**, optionally set **Issuer** and **Audience**. When set, tokens must carry the same values. **Roles claim** is the name of the token field that lists the user's roles (default `roles`).
-   - Under **Role mapping**, keep **Direct: match role names** if your website's role names are the same as the agent's, or choose **Explicit: only the mappings below** and add each mapping from a **Role value in the token** to an **Agent role**.
+   - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity** tab.
+3. **Identity** tab: under **Host sign-in (JWT)**, optionally set **Issuer** and **Audience**. When set, tokens must carry the same values.
 4. **Connect** tab: copy **User token (Node.js)** or **User token (Python)** for your developer, or use **Copy prompt for AI** to brief a coding assistant. The brief contains no secrets.
-5. Before going live, paste a real token into the **Token Inspector** on the **Connect** tab and click **Check**. It shows whether the token would be admitted, the roles it matched, and, if not, why. Nothing is stored.
+5. Before going live, paste a real token into the **Token Inspector** on the **Connect** tab and click **Check**. It shows whether the token would be admitted, the claims it carries, and, if not, why. Nothing is stored.
 
 ### What the developer builds
 
@@ -66,15 +65,8 @@ How it works: your website's server tells Agent Harness who the user is with a s
 - The token header has `alg: "ES256"` and the `kid`. Its claims:
   - `sub` (required): the user's id in your system. It becomes `{{user.id}}`.
   - `exp` (required): a short expiry.
-  - `roles` (or your **Roles claim**): a list such as `["customer"]`.
   - `iss` and `aud`: required when **Issuer** and **Audience** are set.
   - Optional `name` and `email`, which become `{{user.name}}` and `{{user.email}}`.
-
-### How roles are matched
-
-- Token roles that do not match any agent role (after mapping) are ignored.
-- If none match, the widget shows "Your account cannot use this chat".
-- If several match, the user can read knowledge allowed to any of them, and gets the prompt and model of the first matching role.
 
 ## The site key
 

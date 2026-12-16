@@ -12,7 +12,7 @@ from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from enums.tool_policy import ToolApprover
 from enums.tools import AdminToolGroup
-from libs.caller import AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from services.chat.events import InputRequest, RunEvent, Usage
 from services.files.contracts import FileId
 from services.retrieval.contracts import AppRetrievalResult, Requester
@@ -39,9 +39,6 @@ class RunRecord:
     run_id: RunId
     conversation_id: ConversationId
     owner: Owner
-    role: str
-    role_ids: tuple[RoleId, ...]
-    """The caller's role IDs, captured from the verified session token when the run started."""
     query: str
     variables: Mapping[str, str]
     status: MessageStatus
@@ -63,8 +60,6 @@ class RunRecord:
 
 @dataclass(frozen=True, slots=True)
 class NewRun:
-    role: str
-    role_ids: tuple[RoleId, ...]
     query: str
     variables: Mapping[str, str]
     attachment_file_ids: tuple[FileId, ...] = ()
@@ -136,7 +131,7 @@ class ConversationHistory:
 
 @dataclass(frozen=True, slots=True)
 class ChatConfig:
-    """What a run of this role uses: the published prompt (the draft in the playground) and the effective model."""
+    """What a run of this app uses: the published prompt (the draft in the playground) and the model."""
 
     prompt_template: str
     prompt_version: int | None
@@ -442,7 +437,7 @@ class HistoryDisabledError(ChatError):
 
 
 class ChatNotConfiguredError(ChatError):
-    """Raised by the worker when the role has no published prompt or no usable model."""
+    """Raised by the worker when the app has no published prompt or no usable model."""
 
     message = "This chat is not set up yet."
 
@@ -486,7 +481,7 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
 class ConversationStore(Protocol):
     """Every call is scoped by the full owner chain; another owner's or deployment's ids behave as missing."""
 
-    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId: ...
+    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId: ...
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool: ...
 
@@ -516,7 +511,7 @@ class ConversationStore(Protocol):
 class NestedRunStore(Protocol):
     """What a run needs to call another app as a tool (spec P3-04): start its run, and know the chain."""
 
-    def start_conversation(self, owner: Owner, role: str, title: str | None = None) -> ConversationId: ...
+    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId: ...
 
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
 
@@ -531,8 +526,6 @@ class NestedRun:
 
     owner: Owner
     """The called app's hidden `app_tool` deployment and its technical end user."""
-    role: str
-    role_ids: tuple[RoleId, ...]
     question: str
     parent_run_id: RunId
 
@@ -657,7 +650,7 @@ class RefusalLog(Protocol):
 
 class RunToolsets(Protocol):
     def open(self, run: RunRecord, requester: Requester) -> AbstractContextManager[RunToolset]:
-        """The tools the run's app offers to the caller's roles, usable until the context closes.
+        """The tools the run's app offers, usable until the context closes.
 
         Never raises for a tool that cannot run: it is left out and named in `notices`.
         """
@@ -665,9 +658,9 @@ class RunToolsets(Protocol):
 
 
 class ChatConfigSource(Protocol):
-    def resolve(self, owner: Owner, role: str) -> ChatConfig:
-        """The role's published prompt and its model (role override, else app default). On the app's
-        `playground` deployment, the role's draft prompt instead (spec UI-02).
+    def resolve(self, owner: Owner) -> ChatConfig:
+        """The app's published prompt and its model. On the app's `playground` deployment, the app's draft
+        prompt instead (spec UI-02).
 
         Raises `ChatNotConfiguredError` when either is missing or the draft is blank.
         """
@@ -678,7 +671,7 @@ class KnowledgeRetriever(Protocol):
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        """Chunks from the app's knowledge bases that one of the requester's roles may read (pre-filtered)."""
+        """Chunks from the app's knowledge bases."""
         ...
 
 

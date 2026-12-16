@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
-from libs.caller import AccountId, AppId, RoleId, WorkspaceId
+from libs.caller import AccountId, AppId, WorkspaceId
 
 # ---------- records ----------
 
@@ -25,22 +25,18 @@ class AppSettings:
     allowed_origins: tuple[str, ...]
     model: ModelChoice
     anonymous_enabled: bool
-    anonymous_role: str | None
-    """Role name anonymous visitors get; None while anonymous access is off."""
     jwt_issuer: str | None
     jwt_audience: str | None
     jwks_url: str | None
-    roles_claim: str
     history_enabled: bool = True
     show_tool_activity: bool = True
     """Whether the chat shows end users which tools an answer used."""
 
 
 @dataclass(frozen=True, slots=True)
-class StarterRole:
-    """The role a new app starts with, its first prompt already published as version 1."""
+class StarterPrompt:
+    """The prompt a new app starts with, already published as version 1."""
 
-    name: str
     prompt: str
     published_by: AccountId
 
@@ -57,16 +53,6 @@ class AppRecord:
 
 
 @dataclass(frozen=True, slots=True)
-class RoleRecord:
-    id: RoleId
-    app_id: AppId
-    name: str
-    model: ModelChoice
-    published_version: int | None
-    """None until the role's prompt is published for the first time."""
-
-
-@dataclass(frozen=True, slots=True)
 class PromptVersionRecord:
     version: int
     content: str
@@ -77,8 +63,10 @@ class PromptVersionRecord:
 
 @dataclass(frozen=True, slots=True)
 class PromptState:
-    role: RoleRecord
+    app_id: AppId
     draft: str
+    published_version: int | None
+    """None until the prompt is published for the first time."""
     history: list[PromptVersionRecord]
     """Newest first. `history[0]` is the published version when one exists."""
 
@@ -101,24 +89,12 @@ class AppNotFoundError(AppsError):
     message = "This app does not exist."
 
 
-class RoleNotFoundError(AppsError):
-    message = "This role does not exist in the app."
-
-
 class PromptVersionNotFoundError(AppsError):
     message = "This prompt version does not exist."
 
 
 class AppNameTakenError(AppsError):
     message = "An app with this name already exists."
-
-
-class RoleNameTakenError(AppsError):
-    message = "A role with this name already exists in the app."
-
-
-class RoleInUseError(AppsError):
-    message = "This role is the anonymous role of the app. Choose another anonymous role first."
 
 
 class InvalidAppSettingsError(AppsError):
@@ -145,10 +121,10 @@ class AppStore(Protocol):
         settings: AppSettings,
         app_code: str,
         site_key: str,
-        starter: StarterRole | None = None,
+        starter: StarterPrompt | None = None,
     ) -> AppRecord:
-        """Creates the app and its first widget; with `starter`, also that role (no model of its own)
-        and its prompt published as version 1, in the same transaction.
+        """Creates the app and its first widget; with `starter`, its prompt published as version 1, in the
+        same transaction.
 
         Raises `AppNameTakenError` (unique per workspace); nothing is created on failure.
         """
@@ -166,47 +142,28 @@ class AppStore(Protocol):
 
     def set_site_key(self, workspace_id: WorkspaceId, app_id: AppId, site_key: str) -> AppRecord: ...
 
-    def list_roles(self, workspace_id: WorkspaceId, app_id: AppId) -> list[RoleRecord]: ...
-
-    def add_role(self, workspace_id: WorkspaceId, app_id: AppId, name: str, model: ModelChoice) -> RoleRecord:
-        """Raises `AppNotFoundError` or `RoleNameTakenError` (unique per app)."""
-        ...
-
-    def update_role_model(self, workspace_id: WorkspaceId, role_id: RoleId, model: ModelChoice) -> RoleRecord:
-        """Raises `RoleNotFoundError`."""
-        ...
-
-    def delete_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> None:
-        """Deletes the role with its prompt history.
-
-        Concurrency: `deployments.anonymous_role_id` (`ON DELETE RESTRICT`) prevents deleting a role
-        that any deployment uses as its anonymous role, raised as `RoleInUseError`.
-        Raises `RoleNotFoundError` or `RoleInUseError`.
-        """
-        ...
-
-    def get_role(self, workspace_id: WorkspaceId, role_id: RoleId) -> RoleRecord:
-        """Raises `RoleNotFoundError`."""
-        ...
-
 
 class PromptStore(Protocol):
-    def get_draft(self, workspace_id: WorkspaceId, role_id: RoleId) -> str: ...
+    """Every operation is scoped by `workspace_id`; an app of another workspace raises `AppNotFoundError`."""
 
-    def save_draft(self, workspace_id: WorkspaceId, role_id: RoleId, content: str) -> None: ...
+    def get_draft(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[str, int | None]:
+        """The draft and the published version number. Raises `AppNotFoundError`."""
+        ...
 
-    def history(self, workspace_id: WorkspaceId, role_id: RoleId) -> list[PromptVersionRecord]:
+    def save_draft(self, workspace_id: WorkspaceId, app_id: AppId, content: str) -> None: ...
+
+    def history(self, workspace_id: WorkspaceId, app_id: AppId) -> list[PromptVersionRecord]:
         """Newest first."""
         ...
 
-    def get_version(self, workspace_id: WorkspaceId, role_id: RoleId, version: int) -> PromptVersionRecord:
+    def get_version(self, workspace_id: WorkspaceId, app_id: AppId, version: int) -> PromptVersionRecord:
         """Raises `PromptVersionNotFoundError`."""
         ...
 
-    def publish(self, workspace_id: WorkspaceId, role_id: RoleId, content: str, by: AccountId | None) -> int:
-        """Store `content` as the next version and point the role at it, in one transaction.
+    def publish(self, workspace_id: WorkspaceId, app_id: AppId, content: str, by: AccountId | None) -> int:
+        """Store `content` as the next version and point the app at it, in one transaction.
 
-        Concurrency: the unique (role_id, version) constraint rejects a concurrent publish
+        Concurrency: the unique (app_id, version) constraint rejects a concurrent publish
         of the same number, raised as `PromptConflictError`.
         """
         ...

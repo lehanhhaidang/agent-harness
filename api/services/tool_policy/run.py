@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Any
 
-from domain.tools.policy import CallPolicy, combined
+from domain.tools.policy import CallPolicy
 from enums.deployments import DeploymentKind
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import AdminToolGroup, ToolErrorCode, ToolSource
@@ -32,8 +32,7 @@ class RunToolsetService:
     """Implements `RunToolsets`.
 
     Invariants:
-    - The model is never told about a tool that is disabled, not attached, or blocked for every one of the
-      caller's roles; the roles are those stored with the run.
+    - The model is never told about a tool that is disabled, not attached, or blocked.
     - A tool that cannot run is left out and noted; it never fails the run.
     - Every call goes through the ledger, which makes it at most once and audits it.
     - Admin tools are offered only to runs that came through an admin channel (`console` or `playground`), and
@@ -68,10 +67,7 @@ class RunToolsetService:
 
     def _granted(self, run: RunRecord) -> list[Granted]:
         attachments = self.policy.store.list(run.owner.workspace_id, run.owner.app_id)
-        judged = (
-            (a, combined(a.modes[role] for role in run.role_ids if role in a.modes)) for a in attachments if a.enabled
-        )
-        return [(a, p) for a, p in judged if p.mode is not ToolMode.BLOCKED]
+        return [(a, a.policy) for a in attachments if a.enabled and a.policy.mode is not ToolMode.BLOCKED]
 
     def _usable(self, run: RunRecord, granted: list[Granted]) -> tuple[list[Granted], list[ToolNotice]]:
         workspace_id = run.owner.workspace_id

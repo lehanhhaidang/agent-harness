@@ -236,8 +236,7 @@ class WorkflowKnowledge(Protocol):
     def search(
         self, workspace_id: WorkspaceId, knowledge_base_ids: Sequence[str], query: str, top_k: int
     ) -> list[Passage]:
-        """Passages of the bases, best first. The workflow's builder chose the bases, so no role filter is applied
-        beyond the workspace's own roles. Raises `NodeFailedError` (`knowledge_base_not_found`)."""
+        """Passages of the bases, best first. Raises `NodeFailedError` (`knowledge_base_not_found`)."""
         ...
 
 
@@ -302,7 +301,7 @@ class AgentState:
 
 @dataclass(frozen=True, slots=True)
 class DefinedAgent:
-    """An agent defined in a node: a hidden agent of the workflow with one role."""
+    """An agent defined in a node: a hidden agent of the workflow."""
 
     workflow_id: WorkflowId
     node_key: str
@@ -313,14 +312,14 @@ class DefinedAgent:
 
 
 class WorkflowAgents(Protocol):
-    def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> tuple[UUID, UUID]:
-        """The hidden agent and role for `agent`, created or brought up to date. Raises `NodeFailedError`."""
+    def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> UUID:
+        """The hidden agent for `agent`, created or brought up to date. Raises `NodeFailedError`."""
         ...
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, role_id: UUID, message: str) -> UUID:
-        """A run of the agent as `role_id` on its hidden `workflow` channel, not queued yet; returns its id.
+    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str) -> UUID:
+        """A run of the agent on its hidden `workflow` channel, not queued yet; returns its id.
 
-        Raises `NodeFailedError` (`agent_not_found`, `role_not_found`)."""
+        Raises `NodeFailedError` (`agent_not_found`)."""
         ...
 
     def launch(self, chat_run_id: UUID) -> None:

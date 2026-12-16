@@ -16,7 +16,7 @@ How a host page embeds the chat widget and how the two talk.
 </script>
 ```
 
-- `getHostToken` returns a short-lived ES256 JWT signed by the host backend with the app's issuer, audience, and roles claim. The loader calls it again whenever the widget needs a new token. The signing key never leaves the host backend.
+- `getHostToken` returns a short-lived ES256 JWT signed by the host backend with the app's issuer and audience. The loader calls it again whenever the widget needs a new token. The signing key never leaves the host backend.
 - Without `container`, the loader adds a floating button that opens the chat panel. With `container`, the iframe fills that element.
 - `theme` accepts only `--color-*` and `--radius-*` variables with plain values; others are dropped.
 

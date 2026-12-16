@@ -7,9 +7,9 @@ An **API** deployment lets one of your servers send questions to an agent and ge
 1. In the agent, open **Deployments**, click **Add deployment**, and choose **API**.
 2. On **Keys**, click **Create API key**:
    - **Name:** something that says who uses it, for example `Telegram bot`.
-   - **Identity:** how the key decides the end user's role.
-     - **Fixed roles:** every request through this key gets the **Roles the key gives**. Use this for a bot where everyone has the same access.
-     - **Verified user token:** each request also carries a token for the end user, signed by your server like a widget's user token (see [05-website-widget.md](05-website-widget.md)). Roles come from that token, through the **Role mapping** on **Identity & roles**.
+   - **Identity:** who the end user is.
+     - **Server key:** your server calls as itself. It may name its own user with `external_user_id`, for example a Telegram chat id, so each user keeps their own history.
+     - **Verified user token:** each request also carries a token for the end user, signed by your server like a widget's user token (see [05-website-widget.md](05-website-widget.md)).
 3. Copy the key (`harness_sk_…`) right away. It is shown only once. Store it on your server, for example in the `HARNESS_API_KEY` environment variable.
 4. On **Connect**, copy the ready-made **curl**, **Node.js**, or **Python** example.
 

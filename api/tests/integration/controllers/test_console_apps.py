@@ -1,4 +1,4 @@
-"""Apps, roles, and prompt versioning end to end against real PostgreSQL and Redis."""
+"""Apps and prompt versioning end to end against real PostgreSQL and Redis."""
 
 from fastapi.testclient import TestClient
 
@@ -37,27 +37,21 @@ def test_create_list_update_and_rotate(client: TestClient) -> None:
     assert rotated["site_key"] != app["site_key"]
 
 
-def test_roles_and_anonymous_access(client: TestClient) -> None:
+def test_anonymous_access_is_a_switch(client: TestClient) -> None:
     csrf = signed_in(client)
     app = create_app(client, csrf)
-    settings = {"name": "Support", "anonymous_enabled": True, "anonymous_role": "guest"}
 
-    missing = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf)
-    assert (missing.status_code, missing.json()["code"]) == (422, "invalid_app_settings")
+    updated = client.put(
+        f"/console/api/apps/{app['id']}", json={"name": "Support", "anonymous_enabled": True}, headers=csrf
+    )
 
-    guest = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "guest"}, headers=csrf).json()
-    updated = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf)
-    assert updated.json()["anonymous_role"] == "guest"
-
-    in_use = client.delete(f"/console/api/apps/roles/{guest['id']}", headers=csrf)
-    assert (in_use.status_code, in_use.json()["code"]) == (409, "role_in_use")
+    assert updated.json()["anonymous_enabled"] is True
 
 
 def test_prompt_draft_publish_history_and_rollback(client: TestClient) -> None:
     csrf = signed_in(client)
     app = create_app(client, csrf)
-    role = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "customer"}, headers=csrf).json()
-    base = f"/console/api/apps/roles/{role['id']}/prompt"
+    base = f"/console/api/apps/{app['id']}/prompt"
 
     empty = client.post(f"{base}/publish", headers=csrf)
     assert (empty.status_code, empty.json()["code"]) == (422, "empty_prompt")
@@ -74,16 +68,12 @@ def test_prompt_draft_publish_history_and_rollback(client: TestClient) -> None:
     assert (rolled["draft"], rolled["published_version"]) == ("You help customers.", 2)
 
 
-def test_deleting_a_role_removes_its_prompt_history(client: TestClient) -> None:
-    csrf = signed_in(client)
-    app = create_app(client, csrf)
-    role = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "customer"}, headers=csrf).json()
-    base = f"/console/api/apps/roles/{role['id']}/prompt"
-    client.put(f"{base}/draft", json={"content": "Hello"}, headers=csrf)
-    client.post(f"{base}/publish", headers=csrf)
+def test_prompts_of_another_workspace_or_a_missing_app_are_not_found(client: TestClient) -> None:
+    signed_in(client)
 
-    assert client.delete(f"/console/api/apps/roles/{role['id']}", headers=csrf).status_code == 204
-    assert client.get(base).json()["code"] == "role_not_found"
+    missing = client.get("/console/api/apps/00000000-0000-0000-0000-000000000000/prompt")
+
+    assert (missing.status_code, missing.json()["code"]) == (404, "app_not_found")
 
 
 def test_create_with_a_starter_prompt_is_ready_to_chat(client: TestClient) -> None:
@@ -91,13 +81,11 @@ def test_create_with_a_starter_prompt_is_ready_to_chat(client: TestClient) -> No
     body = {"name": "Helpdesk", "model": {"provider": "openai", "model": "m"}, "starter_prompt": "Be brief."}
     app = client.post("/console/api/apps", json=body, headers=csrf).json()
 
-    [role] = client.get(f"/console/api/apps/{app['id']}/roles").json()
-    assert (role["name"], role["published_version"]) == ("default", 1)
-    prompt = client.get(f"/console/api/apps/roles/{role['id']}/prompt").json()
-    assert prompt["draft"] == "Be brief."
+    prompt = client.get(f"/console/api/apps/{app['id']}/prompt").json()
+    assert (prompt["draft"], prompt["published_version"]) == ("Be brief.", 1)
     assert [v["version"] for v in prompt["history"]] == [1]
     codes = {
         check["code"]: check["status"]
         for check in client.get(f"/console/api/apps/{app['id']}/readiness").json()["checks"]
     }
-    assert codes.get("role_prompt_unpublished", "done") == "done"
+    assert codes["prompt_unpublished"] == "done"

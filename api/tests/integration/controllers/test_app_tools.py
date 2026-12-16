@@ -12,7 +12,7 @@ from sqlalchemy import Engine, text
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
 from enums.tools import ToolErrorCode
 from extensions.application_services import ApplicationServices
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from services.chat.contracts import ToolCall
 from services.retrieval.contracts import Requester
@@ -28,15 +28,14 @@ def signed_in(client: TestClient) -> dict[str, str]:
     return {"X-CSRF-Token": client.cookies["csrf_token"]}
 
 
-def hr_app(client: TestClient, csrf: dict[str, str]) -> tuple[dict, dict]:
+def hr_app(client: TestClient, csrf: dict[str, str]) -> dict:
     app = client.post(
         "/console/api/apps", json={"name": "HR", "model": {"provider": "openai", "model": "gpt-test"}}, headers=csrf
     ).json()
-    role = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "staff"}, headers=csrf).json()
-    prompt = f"/console/api/apps/roles/{role['id']}/prompt"
+    prompt = f"/console/api/apps/{app['id']}/prompt"
     client.put(f"{prompt}/draft", json={"content": "You answer HR questions."}, headers=csrf)
     client.post(f"{prompt}/publish", headers=csrf)
-    return app, role
+    return app
 
 
 def calling_run(client: TestClient, support: dict) -> str:
@@ -55,19 +54,17 @@ def nested_worker(client: TestClient, answer: str) -> ApplicationServices:
     return replace(services, app_tools=replace(services.app_tools, chat=worker))
 
 
-def test_an_app_tool_runs_the_other_app_as_its_role_and_stores_a_linked_run(
-    client: TestClient, migrated_engine: Engine
-) -> None:
+def test_an_app_tool_runs_the_other_app_and_stores_a_linked_run(client: TestClient, migrated_engine: Engine) -> None:
     support = ready_app(client)
     csrf = signed_in(client)
-    hr, staff = hr_app(client, csrf)
+    hr = hr_app(client, csrf)
     created = client.post(
         "/console/api/app-tools",
-        json={"app_id": hr["id"], "run_as_role_id": staff["id"], "name": "HR", "description": "Ask the HR assistant."},
+        json={"app_id": hr["id"], "name": "HR", "description": "Ask the HR assistant."},
         headers=csrf,
     )
     assert created.status_code == 201
-    assert (created.json()["tool_name"], created.json()["run_as_role"]) == ("app__hr", "staff")
+    assert (created.json()["tool_name"], created.json()["app_name"]) == ("app__hr", "HR")
     parent = calling_run(client, support)
     with migrated_engine.connect() as conn:
         workspace = conn.execute(
@@ -76,7 +73,7 @@ def test_an_app_tool_runs_the_other_app_as_its_role_and_stores_a_linked_run(
     context = ToolContext(
         workspace_id=WorkspaceId(UUID(str(workspace))),
         app_id=AppId(UUID(support["id"])),
-        requester=Requester(role_ids=(RoleId(UUID(int=1)),)),
+        requester=Requester(),
         run_id=UUID(parent),
     )
 
@@ -88,19 +85,17 @@ def test_an_app_tool_runs_the_other_app_as_its_role_and_stores_a_linked_run(
     with migrated_engine.connect() as conn:
         nested = conn.execute(
             text(
-                "SELECT m.app_id, m.role, m.role_ids, m.query, m.status, d.kind FROM messages m "
+                "SELECT m.app_id, m.query, m.status, d.kind FROM messages m "
                 "JOIN deployments d ON d.id = m.deployment_id WHERE m.parent_run_id = :parent"
             ),
             {"parent": parent},
         ).one()
-    assert (str(nested.app_id), nested.role, nested.query, nested.status, nested.kind) == (
+    assert (str(nested.app_id), nested.query, nested.status, nested.kind) == (
         hr["id"],
-        "staff",
         "How many leave days do staff get?",
         "succeeded",
         "app_tool",
     )
-    assert nested.role_ids == [staff["id"]]
     kinds = [d["kind"] for d in client.get(f"/console/api/apps/{hr['id']}/deployments").json()]
     assert "app_tool" not in kinds
 
@@ -108,11 +103,9 @@ def test_an_app_tool_runs_the_other_app_as_its_role_and_stores_a_linked_run(
 def test_an_app_cannot_call_itself(client: TestClient, migrated_engine: Engine) -> None:
     support = ready_app(client)
     csrf = signed_in(client)
-    roles = client.get(f"/console/api/apps/{support['id']}/roles").json()
-    guest = next(r for r in roles if r["name"] == "guest")
     client.post(
         "/console/api/app-tools",
-        json={"app_id": support["id"], "run_as_role_id": guest["id"], "name": "Self", "description": "Me."},
+        json={"app_id": support["id"], "name": "Self", "description": "Me."},
         headers=csrf,
     )
     parent = calling_run(client, support)
@@ -123,7 +116,7 @@ def test_an_app_cannot_call_itself(client: TestClient, migrated_engine: Engine) 
     context = ToolContext(
         workspace_id=WorkspaceId(UUID(str(workspace))),
         app_id=AppId(UUID(support["id"])),
-        requester=Requester(role_ids=()),
+        requester=Requester(),
         run_id=UUID(parent),
     )
 
@@ -137,20 +130,21 @@ def test_an_app_cannot_call_itself(client: TestClient, migrated_engine: Engine) 
 def test_app_tool_admin_endpoints(client: TestClient) -> None:
     ready_app(client)
     csrf = signed_in(client)
-    hr, staff = hr_app(client, csrf)
-    other, _ = hr_app_named(client, csrf, "Finance")
-    body = {"app_id": hr["id"], "run_as_role_id": staff["id"], "name": "HR", "description": "Ask HR."}
+    hr = hr_app(client, csrf)
+    other = hr_app_named(client, csrf, "Finance")
+    body = {"app_id": hr["id"], "name": "HR", "description": "Ask HR."}
 
     created = client.post("/console/api/app-tools", json=body, headers=csrf).json()
     taken = client.post("/console/api/app-tools", json=body, headers=csrf)
-    wrong_role = client.post("/console/api/app-tools", json={**body, "name": "X", "app_id": other["id"]}, headers=csrf)
+    missing = "00000000-0000-0000-0000-000000000000"
+    unknown = client.post("/console/api/app-tools", json={**body, "name": "X", "app_id": missing}, headers=csrf)
     updated = client.put(
         f"/console/api/app-tools/{created['id']}", json={**body, "description": "HR policy."}, headers=csrf
     )
     moved = client.put(f"/console/api/app-tools/{created['id']}", json={**body, "app_id": other["id"]}, headers=csrf)
 
     assert (taken.status_code, taken.json()["code"]) == (409, "tool_name_taken")
-    assert (wrong_role.status_code, wrong_role.json()["code"]) == (422, "app_tool_invalid")
+    assert (unknown.status_code, unknown.json()["code"]) == (422, "app_tool_invalid")
     assert updated.json()["description"] == "HR policy."
     assert moved.json()["code"] == "app_tool_invalid"
     assert [t["tool_name"] for t in client.get("/console/api/app-tools").json()] == ["app__hr"]
@@ -158,9 +152,7 @@ def test_app_tool_admin_endpoints(client: TestClient) -> None:
     assert client.get(f"/console/api/app-tools/{created['id']}").json()["code"] == "app_tool_not_found"
 
 
-def hr_app_named(client: TestClient, csrf: dict[str, str], name: str) -> tuple[dict, dict]:
-    app = client.post(
+def hr_app_named(client: TestClient, csrf: dict[str, str], name: str) -> dict:
+    return client.post(
         "/console/api/apps", json={"name": name, "model": {"provider": "openai", "model": "gpt-test"}}, headers=csrf
     ).json()
-    role = client.post(f"/console/api/apps/{app['id']}/roles", json={"name": "staff"}, headers=csrf).json()
-    return app, role

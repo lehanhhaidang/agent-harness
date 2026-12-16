@@ -64,8 +64,8 @@ A domain operation may return a plain domain event value. The application servic
 Admission produces a framework-neutral caller identity, a tagged union. Every variant carries `workspace_id`:
 
 - `AdminCaller`: an authenticated admin of the Admin UI.
-- `EndUserCaller`: an end user admitted through a verified host-signed JWT, carrying the claims the admin mapped to roles and attributes.
-- `AnonymousCaller`: a widget visitor admitted through a public site key and origin check; it maps to the admin-configured anonymous role.
+- `EndUserCaller`: an end user admitted through a verified host-signed JWT, carrying its subject and verified attributes.
+- `AnonymousCaller`: a widget visitor admitted through a public site key and origin check, when the deployment lets visitors in.
 
 Application services receive this value first and derive every permission check and every owner scope from it.
 
@@ -145,7 +145,7 @@ Flag each finding with the rule it violates:
 - A handler that touches persistence, queries data, or decides business policy.
 - An application module that imports the framework, persistence, configuration, queues, or concrete adapters, or raises HTTP errors.
 - Domain code that performs I/O or reads clocks, configuration, or globals.
-- A repository operation missing `workspace_id`, another part of the owner chain, or the role filter, or returning persistence models or sessions.
+- A repository operation missing `workspace_id` or another part of the owner chain, or returning persistence models or sessions.
 - Identity read from anywhere other than the admitted caller identity.
 - A policy value hard-coded instead of read from admin configuration.
 - External I/O inside an open transaction, or a side effect triggered before commit.

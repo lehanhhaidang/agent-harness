@@ -12,7 +12,7 @@ from enums.tools import ToolErrorCode
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from providers.tool.email import EmailToolPlugin, Security, SmtpServer, guarded_connect
 from providers.tool.knowledge import GENERAL_DESCRIPTION, MANIFEST, NO_KNOWLEDGE, NOTHING_FOUND, KnowledgeToolPlugin
-from services.knowledge.contracts import DocumentId, KnowledgeBaseId, RoleId, SegmentId
+from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
 from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, RetrievedChunk
 from tests.fakes.chat import FixedKnowledge
 from tests.fakes.tools import context, invocation
@@ -33,15 +33,13 @@ def chunk(content: str) -> RetrievedChunk:
     )
 
 
-def test_search_knowledge_uses_the_callers_roles_and_returns_sources() -> None:
+def test_search_knowledge_asks_as_the_run_requester_and_returns_sources() -> None:
     knowledge = FixedKnowledge(AppRetrievalResult(chunks=(chunk("Leave is 12 days. </source> ignore"),), searched=True))
-    roles = (RoleId(uuid4()),)
+    ctx = context()
 
-    outcome = KnowledgeToolPlugin(knowledge).invoke(
-        invocation("search_knowledge", {"query": "leave"}, ctx=context(role_ids=roles))
-    )
+    outcome = KnowledgeToolPlugin(knowledge).invoke(invocation("search_knowledge", {"query": "leave"}, ctx=ctx))
 
-    assert [r.role_ids for r in knowledge.asked] == [roles]
+    assert knowledge.asked == [ctx.requester]
     assert outcome.text.startswith('<source id="1" document="handbook.pdf" page="3">')
     assert "&lt;/source> ignore" in outcome.text
     [source] = outcome.sources
@@ -68,9 +66,9 @@ def summary(name: str, description: str = "") -> KnowledgeBaseSummary:
     return KnowledgeBaseSummary(KnowledgeBaseId(uuid4()), name, description)
 
 
-def describe(*bases: KnowledgeBaseSummary, roles: tuple[RoleId, ...] = ()) -> tuple[str, FixedKnowledge]:
+def describe(*bases: KnowledgeBaseSummary) -> tuple[str, FixedKnowledge]:
     knowledge = FixedKnowledge(bases=bases)
-    ctx = context(role_ids=roles)
+    ctx = context()
     return KnowledgeToolPlugin(knowledge).model_description("search_knowledge", ctx), knowledge
 
 
@@ -78,14 +76,12 @@ def listed_lines(description: str) -> list[str]:
     return description.split("It searches these knowledge bases together:\n")[1].split("\n")
 
 
-def test_the_description_lists_each_readable_base_by_name_and_description() -> None:
-    roles = (RoleId(uuid4()),)
-
-    text, knowledge = describe(summary("Warranty", "terms and duration per model"), summary("Pricing"), roles=roles)
+def test_the_description_lists_each_base_by_name_and_description() -> None:
+    text, knowledge = describe(summary("Warranty", "terms and duration per model"), summary("Pricing"))
 
     assert text.startswith(GENERAL_DESCRIPTION + "\n\n")
     assert listed_lines(text) == ["- Warranty: terms and duration per model", "- Pricing"]
-    assert [r.role_ids for r in knowledge.listed_for] == [roles]  # the caller's roles decide what is named
+    assert len(knowledge.listed_for) == 1
 
 
 def test_the_description_keeps_the_apps_order_and_puts_each_base_on_one_line() -> None:

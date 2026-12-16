@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { PolicyLimitsResponse, RoleResponse, ToolPolicyFields } from "@/shared/api";
+import type { PolicyLimitsResponse, ToolPolicyFields } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 
 import { PolicyForm, type PolicyTool } from "./policy-form";
@@ -19,12 +19,6 @@ const LIMITS: PolicyLimitsResponse = {
   tool_timeout_seconds: 30,
   warn_above_tools: 20,
 };
-const ROLE = {
-  id: "r1",
-  app_id: "a1",
-  name: "support",
-  published_version: 1,
-} as unknown as RoleResponse;
 
 function tool(extra: Partial<PolicyTool> = {}): PolicyTool {
   return {
@@ -32,7 +26,7 @@ function tool(extra: Partial<PolicyTool> = {}): PolicyTool {
     source: "mcp",
     parameters: { type: "object", properties: { amount: { type: "number" } } },
     settings_schema: [],
-    modes: { r1: { mode: "allow" } },
+    policy: { mode: "allow" },
     ...extra,
   } as PolicyTool;
 }
@@ -42,8 +36,7 @@ function show(policyTool: PolicyTool, onSubmit: (policy: ToolPolicyFields) => vo
     <I18nextProvider i18n={createI18n("en")}>
       <PolicyForm
         tool={policyTool}
-        roles={[ROLE]}
-        anonymousRole={null}
+        visitors={false}
         limits={LIMITS}
         submitLabel="Save"
         pending={false}
@@ -66,7 +59,7 @@ describe("PolicyForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ modes: { r1: { mode: "allow" } }, timeout_seconds: null }),
+      expect.objectContaining({ policy: { mode: "allow" }, timeout_seconds: null }),
     );
   });
 
@@ -76,7 +69,7 @@ describe("PolicyForm", () => {
       match: "any" as const,
       rules: [{ argument: "amount", operator: ">" as const, value: 100 }],
     };
-    show(tool({ modes: { r1: { mode: "approval", condition } }, timeout_seconds: 20 }), onSubmit);
+    show(tool({ policy: { mode: "approval", condition }, timeout_seconds: 20 }), onSubmit);
     expect(screen.getByRole("button", { name: /Advanced/ }).getAttribute("aria-expanded")).toBe(
       "true",
     );
@@ -85,7 +78,7 @@ describe("PolicyForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
-        modes: { r1: { mode: "approval", condition } },
+        policy: { mode: "approval", condition },
         timeout_seconds: 20,
       }),
     );

@@ -1,4 +1,4 @@
-"""Deployment authentication keys, role mappings, and dry-run token inspection."""
+"""Deployments, their authentication keys, and dry-run token inspection."""
 
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -9,20 +9,17 @@ from pydantic import BaseModel, Field
 
 from controllers.appearance import DeploymentAppearanceSchema
 from controllers.console.admission import AccountDep, AdminDep
-from enums.deployments import DeploymentKind, KeySource, RoleMatchMode, StandaloneAccessMode, TokenFailureReason
+from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
 from extensions.dependencies import ServicesDep
-from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller, RoleId
+from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
     ConsoleDeploymentInput,
     DeploymentPatch,
     DeploymentRecord,
-    MatchedRoleInfo,
     RateLimitReport,
     RateLimitValues,
-    RoleMappingEntry,
-    RoleMappingInput,
     SigningKeyId,
     SigningKeyRecord,
     StandaloneDeploymentInput,
@@ -48,22 +45,6 @@ class SigningKeyResponse(BaseModel):
     created_at: datetime
 
 
-class RoleMappingItemBody(BaseModel):
-    external_role: str = Field(min_length=1, max_length=128)
-    role_id: UUID
-
-
-class RoleMappingBody(BaseModel):
-    role_match_mode: RoleMatchMode
-    mappings: list[RoleMappingItemBody] = Field(default_factory=list, max_length=100)
-
-
-class RoleMappingEntryResponse(BaseModel):
-    external_role: str
-    role_id: UUID
-    role_name: str
-
-
 class DeploymentResponse(BaseModel):
     id: UUID
     app_id: UUID
@@ -74,16 +55,12 @@ class DeploymentResponse(BaseModel):
     site_key: str | None
     allowed_origins: list[str]
     anonymous_enabled: bool
-    anonymous_role_id: UUID | None
     jwt_issuer: str | None
     jwt_audience: str | None
     jwks_url: str | None
-    roles_claim: str
-    role_match_mode: RoleMatchMode
     history_enabled: bool
     appearance: DeploymentAppearanceSchema
     signing_keys: list[SigningKeyResponse]
-    role_mappings: list[RoleMappingEntryResponse]
     created_at: datetime
 
 
@@ -93,8 +70,6 @@ class VerifyTokenBody(BaseModel):
 
 class ConsoleDeploymentBody(BaseModel):
     enabled: bool
-    owner_role_id: UUID | None = None
-    admin_role_id: UUID | None = None
 
 
 class ApiDeploymentBody(BaseModel):
@@ -106,10 +81,6 @@ class ApiDeploymentBody(BaseModel):
 class StandaloneDeploymentBody(BaseModel):
     enabled: bool
     access_mode: StandaloneAccessMode
-    anonymous_role_id: UUID | None = None
-    owner_role_id: UUID | None = None
-    admin_role_id: UUID | None = None
-    member_role_id: UUID | None = None
     appearance: DeploymentAppearanceSchema | None = None
     history_enabled: bool = True
 
@@ -119,7 +90,6 @@ class ActiveConsoleDeploymentResponse(BaseModel):
     app_id: UUID
     app_name: str
     code: str
-    role: str
 
 
 class ActiveConsoleResponse(BaseModel):
@@ -130,8 +100,6 @@ class ConsoleSessionCallerResponse(BaseModel):
     kind: str
     app_id: UUID
     end_user_id: UUID
-    role: str
-    roles: list[str]
     attributes: dict[str, str]
 
 
@@ -146,12 +114,6 @@ class TokenHeaderResponse(BaseModel):
     kid: str | None
 
 
-class MatchedRoleResponse(BaseModel):
-    id: UUID
-    name: str
-    prompt_published: bool
-
-
 class VerifyTokenResponse(BaseModel):
     valid: bool
     failure_reason: TokenFailureReason | None
@@ -162,9 +124,6 @@ class VerifyTokenResponse(BaseModel):
     issuer_ok: bool | None
     audience_ok: bool | None
     attributes: dict[str, str]
-    raw_roles: list[str]
-    matched_roles: list[MatchedRoleResponse]
-    unmatched_roles: list[str]
 
 
 def _signing_key(record: SigningKeyRecord) -> SigningKeyResponse:
@@ -175,14 +134,6 @@ def _signing_key(record: SigningKeyRecord) -> SigningKeyResponse:
         jwk_thumbprint=record.jwk_thumbprint,
         public_jwk=dict(record.public_jwk),
         created_at=record.created_at,
-    )
-
-
-def _role_mapping(entry: RoleMappingEntry) -> RoleMappingEntryResponse:
-    return RoleMappingEntryResponse(
-        external_role=entry.external_role,
-        role_id=entry.role_id,
-        role_name=entry.role_name,
     )
 
 
@@ -197,26 +148,18 @@ def _deployment(record: DeploymentRecord) -> DeploymentResponse:
         site_key=record.site_key,
         allowed_origins=list(record.allowed_origins),
         anonymous_enabled=record.anonymous_enabled,
-        anonymous_role_id=record.anonymous_role_id,
         jwt_issuer=record.jwt_issuer,
         jwt_audience=record.jwt_audience,
         jwks_url=record.jwks_url,
-        roles_claim=record.roles_claim,
-        role_match_mode=record.role_match_mode,
         history_enabled=record.history_enabled,
         appearance=DeploymentAppearanceSchema.from_domain(record.appearance),
         signing_keys=[_signing_key(key) for key in record.signing_keys],
-        role_mappings=[_role_mapping(entry) for entry in record.role_mappings],
         created_at=record.created_at,
     )
 
 
 def _header(header: TokenHeaderInfo | None) -> TokenHeaderResponse | None:
     return TokenHeaderResponse(alg=header.alg, kid=header.kid) if header is not None else None
-
-
-def _matched_role(role: MatchedRoleInfo) -> MatchedRoleResponse:
-    return MatchedRoleResponse(id=role.id, name=role.name, prompt_published=role.prompt_published)
 
 
 def _report(report: TokenInspectionReport) -> VerifyTokenResponse:
@@ -230,9 +173,6 @@ def _report(report: TokenInspectionReport) -> VerifyTokenResponse:
         issuer_ok=report.issuer_ok,
         audience_ok=report.audience_ok,
         attributes=dict(report.attributes),
-        raw_roles=list(report.raw_roles),
-        matched_roles=[_matched_role(role) for role in report.matched_roles],
-        unmatched_roles=list(report.unmatched_roles),
     )
 
 
@@ -252,18 +192,14 @@ def upsert_console_deployment(
     updated = services.deployments.upsert_console(
         caller,
         AppId(app_id),
-        ConsoleDeploymentInput(
-            enabled=body.enabled,
-            owner_role_id=RoleId(body.owner_role_id) if body.owner_role_id else None,
-            admin_role_id=RoleId(body.admin_role_id) if body.admin_role_id else None,
-        ),
+        ConsoleDeploymentInput(enabled=body.enabled),
     )
     return _deployment(updated)
 
 
 @router.get("/deployments/console/active", response_model=ActiveConsoleResponse)
 def get_active_console_deployment(caller: AdminDep, services: ServicesDep) -> ActiveConsoleResponse:
-    """Return the active `console` deployment visible to the signed-in admin's workspace role, or null."""
+    """Return the workspace's active `console` deployment, or null."""
     active: ActiveConsoleDeployment | None = services.deployments.get_active_console(caller)
     if active is None:
         return ActiveConsoleResponse(deployment=None)
@@ -273,14 +209,13 @@ def get_active_console_deployment(caller: AdminDep, services: ServicesDep) -> Ac
             app_id=active.app_id,
             app_name=active.app_name,
             code=active.code,
-            role=active.role,
         )
     )
 
 
 @router.post("/deployments/console/session", response_model=ConsoleSessionResponse)
 def start_console_session(caller: AdminDep, services: ServicesDep) -> ConsoleSessionResponse:
-    """Issue a short-lived chat session bound to the signed-in admin's account and mapped app role."""
+    """Issue a short-lived chat session with the Setup Agent, bound to the signed-in owner's or admin's account."""
     return _console_session(services.deployments.issue_console_session(caller))
 
 
@@ -289,10 +224,10 @@ class PlaygroundSessionResponse(ConsoleSessionResponse):
     """Open the chat page `/chat/{app_code}` with this session."""
 
 
-@router.post("/apps/roles/{role_id}/playground/session", response_model=PlaygroundSessionResponse)
-def start_playground_session(role_id: UUID, caller: AdminDep, services: ServicesDep) -> PlaygroundSessionResponse:
-    """Issue a chat session that answers with the role's draft prompt and keeps no history (spec UI-02)."""
-    started = services.deployments.issue_playground_session(caller, RoleId(role_id))
+@router.post("/apps/{app_id}/playground/session", response_model=PlaygroundSessionResponse)
+def start_playground_session(app_id: UUID, caller: AdminDep, services: ServicesDep) -> PlaygroundSessionResponse:
+    """Issue a chat session that answers with the app's draft prompt and keeps no history (spec UI-02)."""
+    started = services.deployments.issue_playground_session(caller, AppId(app_id))
     session = _console_session(started.session)
     return PlaygroundSessionResponse(**session.model_dump(), app_code=started.code)
 
@@ -311,10 +246,6 @@ def upsert_standalone_deployment(
         StandaloneDeploymentInput(
             enabled=body.enabled,
             access_mode=body.access_mode,
-            anonymous_role_id=RoleId(body.anonymous_role_id) if body.anonymous_role_id else None,
-            owner_role_id=RoleId(body.owner_role_id) if body.owner_role_id else None,
-            admin_role_id=RoleId(body.admin_role_id) if body.admin_role_id else None,
-            member_role_id=RoleId(body.member_role_id) if body.member_role_id else None,
             history_enabled=body.history_enabled,
         ),
     )
@@ -356,8 +287,6 @@ def _console_session(session: WidgetSession) -> ConsoleSessionResponse:
             kind="user",
             app_id=session_caller.app_id,
             end_user_id=session_caller.end_user_id,
-            role=session_caller.role,
-            roles=list(session_caller.roles),
             attributes=dict(session_caller.attributes),
         ),
     )
@@ -394,24 +323,6 @@ def delete_deployment_signing_key(
     services: ServicesDep,
 ) -> None:
     services.deployments.delete_signing_key(caller, DeploymentId(deployment_id), SigningKeyId(key_id))
-
-
-@router.put("/deployments/{deployment_id}/role-mapping", response_model=DeploymentResponse)
-def set_deployment_role_mapping(
-    deployment_id: UUID,
-    body: RoleMappingBody,
-    caller: AdminDep,
-    services: ServicesDep,
-) -> DeploymentResponse:
-    updated = services.deployments.set_role_mapping(
-        caller,
-        DeploymentId(deployment_id),
-        mode=body.role_match_mode,
-        mappings=[
-            RoleMappingInput(external_role=item.external_role, role_id=RoleId(item.role_id)) for item in body.mappings
-        ],
-    )
-    return _deployment(updated)
 
 
 @router.post("/deployments/{deployment_id}/verify-token", response_model=VerifyTokenResponse)
@@ -500,20 +411,11 @@ class DeploymentPatchBody(BaseModel):
     history_enabled: bool | None = None
     allowed_origins: list[str] | None = None
     anonymous_enabled: bool | None = None
-    anonymous_role_id: UUID | None = None
     jwt_issuer: str | None = Field(default=None, max_length=2048)
     jwt_audience: str | None = Field(default=None, max_length=2048)
     jwks_url: str | None = Field(default=None, max_length=2048)
-    roles_claim: str | None = Field(default=None, max_length=255)
     access_mode: StandaloneAccessMode | None = None
-    owner_role_id: UUID | None = None
-    admin_role_id: UUID | None = None
-    member_role_id: UUID | None = None
     appearance: DeploymentAppearanceSchema | None = None
-
-
-def _role(value: UUID | None) -> RoleId | None:
-    return RoleId(value) if value else None
 
 
 @router.post("/apps/{app_id}/deployments", response_model=DeploymentResponse, status_code=status.HTTP_201_CREATED)
@@ -536,15 +438,10 @@ def update_deployment(
         history_enabled=body.history_enabled,
         allowed_origins=tuple(body.allowed_origins) if body.allowed_origins is not None else None,
         anonymous_enabled=body.anonymous_enabled,
-        anonymous_role_id=_role(body.anonymous_role_id),
         jwt_issuer=body.jwt_issuer,
         jwt_audience=body.jwt_audience,
         jwks_url=body.jwks_url,
-        roles_claim=body.roles_claim,
         access_mode=body.access_mode,
-        owner_role_id=_role(body.owner_role_id),
-        admin_role_id=_role(body.admin_role_id),
-        member_role_id=_role(body.member_role_id),
         appearance=body.appearance.to_domain() if body.appearance is not None else None,
     )
     return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))
@@ -558,12 +455,12 @@ def rotate_deployment_site_key(deployment_id: UUID, caller: AdminDep, services: 
 
 @router.delete("/deployments/{deployment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_deployment(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
-    """Delete a deployment with its conversations, keys, and mappings (not the app's first widget)."""
+    """Delete a deployment with its conversations and keys (not the app's first widget)."""
     services.deployments.delete(caller, DeploymentId(deployment_id))
 
 
 class CheckSubjectResponse(BaseModel):
-    kind: Literal["app", "role", "knowledge_base", "deployment", "tool"]
+    kind: Literal["app", "knowledge_base", "deployment", "tool"]
     id: str
     name: str
 

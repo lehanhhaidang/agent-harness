@@ -4,13 +4,13 @@ They reuse the chat's model runner, the tool registry, and retrieval, so a step 
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Protocol
+from typing import Any
 from uuid import UUID
 
 from domain.tools.calls import arguments_hash
 from enums.audit import AuditAction, AuditActor
 from enums.tools import ToolSource
-from libs.caller import AppId, RoleId, WorkspaceId
+from libs.caller import AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.chat.contracts import (
     ChatModelError,
@@ -76,11 +76,11 @@ class ServiceWorkflowTools:
         self, workspace_id: WorkspaceId, run_id: WorkflowRunId, tool: str, arguments: Mapping[str, Any], key: str
     ) -> str:
         definition = next((d for d in self._tools.definitions(workspace_id) if d.name == tool), None)
-        if definition is None:
+        if definition is None or definition.admin is not None:
             raise NodeFailedError("tool_not_found", "This tool no longer exists in the workspace.")
         if tool in NEEDS_CHAT or definition.source is ToolSource.APP:
             raise NodeFailedError("tool_needs_chat", "This tool only works in a chat.")
-        context = ToolContext(workspace_id, NO_APP, Requester(role_ids=()), run_id)
+        context = ToolContext(workspace_id, NO_APP, Requester(), run_id)
         try:
             runnable = self._tools.run_tool(tool, {}, context)
         except ToolsError as error:
@@ -104,21 +104,16 @@ class ServiceWorkflowTools:
         return outcome.text
 
 
-class RoleOptions(Protocol):
-    def list_role_options(self, workspace_id: WorkspaceId) -> Sequence[Any]: ...
-
-
 class RetrievalWorkflowKnowledge:
-    """Searches as every role of the workspace: the workflow's builder chose the bases (spec P4-05, item 8)."""
+    """Searches the bases the workflow's builder chose (spec P4-05, item 8)."""
 
-    def __init__(self, retrieval: RetrievalService, roles: RoleOptions) -> None:
+    def __init__(self, retrieval: RetrievalService) -> None:
         self._retrieval = retrieval
-        self._roles = roles
 
     def search(
         self, workspace_id: WorkspaceId, knowledge_base_ids: Sequence[str], query: str, top_k: int
     ) -> list[Passage]:
-        requester = Requester(role_ids=tuple(RoleId(o.id) for o in self._roles.list_role_options(workspace_id)))
+        requester = Requester()
         passages: list[Passage] = []
         for raw in knowledge_base_ids:
             try:

@@ -63,9 +63,6 @@ function DocumentsTable({
             <th className="w-28 py-2 pr-3 font-medium whitespace-nowrap">
               {t("knowledge.documents.size")}
             </th>
-            <th className="w-32 py-2 pr-3 font-medium whitespace-nowrap">
-              {t("knowledge.documents.access")}
-            </th>
             <th className="w-20 py-2 pr-3 font-medium whitespace-nowrap">
               {t("knowledge.documents.enabled")}
             </th>

@@ -8,7 +8,7 @@ import pytest
 from enums.accounts import WorkspaceRole
 from enums.chat import MessageStatus
 from enums.tools import ToolErrorCode, ToolSource
-from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserId, WorkspaceId
 from services.chat.contracts import MessageSource, NestedAnswer, NestedRun, RunId, ToolCall
 from services.retrieval.contracts import Requester
 from services.tools.app_tools import (
@@ -25,15 +25,12 @@ from services.tools.contracts import ToolContext
 WORKSPACE = WorkspaceId(uuid4())
 CALLER_APP = AppId(uuid4())
 HR_APP = AppId(uuid4())
-HR_ROLE = RoleId(uuid4())
 ADMIN = AdminCaller(account_id=AccountId(uuid4()), workspace_id=WORKSPACE, role=WorkspaceRole.ADMIN)
 HR = AppToolRecord(
     id=AppToolId(uuid4()),
     workspace_id=WORKSPACE,
     app_id=HR_APP,
     app_name="HR assistant",
-    run_as_role_id=HR_ROLE,
-    role_name="staff",
     deployment_id=DeploymentId(uuid4()),
     end_user_id=EndUserId(uuid4()),
     name="app__hr",
@@ -97,8 +94,8 @@ def source(name: str, page: int | None) -> MessageSource:
     )
 
 
-def context(roles: tuple[RoleId, ...] = (RoleId(uuid4()),)) -> ToolContext:
-    return ToolContext(workspace_id=WORKSPACE, app_id=CALLER_APP, requester=Requester(role_ids=roles), run_id=uuid4())
+def context() -> ToolContext:
+    return ToolContext(workspace_id=WORKSPACE, app_id=CALLER_APP, requester=Requester(), run_id=uuid4())
 
 
 def service(chat: FakeChat, max_depth: int = 2, timeout_seconds: float = 300.0) -> AppToolService:
@@ -122,18 +119,14 @@ def test_the_tool_takes_one_question_and_tells_the_model_to_make_it_self_contain
     assert run_tool.timeout_seconds == 120
 
 
-def test_a_call_runs_the_app_as_the_chosen_role_with_only_the_question() -> None:
+def test_a_call_runs_the_app_with_only_the_question() -> None:
     chat = FakeChat()
-    ctx = context(roles=(RoleId(uuid4()),))
+    ctx = context()
 
     outcome = call(service(chat), {"question": "How many leave days do staff get?"}, ctx)
 
     [request] = chat.requests
-    assert (request.role, request.role_ids, request.question) == (
-        "staff",
-        (HR_ROLE,),
-        "How many leave days do staff get?",
-    )
+    assert request.question == "How many leave days do staff get?"
     assert request.owner.app_id == HR_APP
     assert request.owner.deployment_id == HR.deployment_id
     assert request.parent_run_id == ctx.run_id
@@ -210,7 +203,7 @@ def test_unknown_names_are_not_app_tools_and_definitions_list_them() -> None:
 def test_creating_names_the_tool_and_requires_a_description() -> None:
     store = OneToolStore()
     tools = AppToolService(store=store, chat=FakeChat(), new_code=lambda: "code-1")
-    data = AppToolInput(app_id=HR_APP, run_as_role_id=HR_ROLE, label="HR Policy!", description="Ask HR.")
+    data = AppToolInput(app_id=HR_APP, label="HR Policy!", description="Ask HR.")
 
     tools.create(ADMIN, data)
 
@@ -218,4 +211,4 @@ def test_creating_names_the_tool_and_requires_a_description() -> None:
     assert tool_name("Hỏi đáp nhân sự") == "app__hoi_dap_nhan_su"
     assert tool_name("人事助手").startswith("app__t_")
     with pytest.raises(AppToolInvalidError):
-        tools.create(ADMIN, AppToolInput(HR_APP, HR_ROLE, "HR", " "))
+        tools.create(ADMIN, AppToolInput(HR_APP, "HR", " "))

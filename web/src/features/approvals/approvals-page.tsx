@@ -125,7 +125,7 @@ function ApprovalRow({ approval }: { approval: ApprovalResponse }) {
             ) : null}
           </div>
           <p className="text-xs text-muted">
-            {t("approvals.askedBy", { app: approval.app_name, who, role: approval.role })}
+            {t("approvals.askedBy", { app: approval.app_name, who })}
             {" · "}
             {t("approvals.askedAt", { when: format.dateTime(approval.created_at) })}
           </p>

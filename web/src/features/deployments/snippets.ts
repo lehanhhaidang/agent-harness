@@ -16,7 +16,6 @@ export type WidgetSnippetInput = {
 
 export type TokenSnippetInput = {
   kid: string;
-  rolesClaim: string;
   issuer: string | null;
   audience: string | null;
 };
@@ -43,12 +42,8 @@ export function widgetHtml({
   ].join("\n");
 }
 
-function claims(
-  { rolesClaim, issuer, audience }: TokenSnippetInput,
-  indent: string,
-  quote: string,
-): string[] {
-  const rows = [`${indent}sub: user.id,`, `${indent}${quote}${rolesClaim}${quote}: user.roles,`];
+function claims({ issuer, audience }: TokenSnippetInput, indent: string): string[] {
+  const rows = [`${indent}sub: user.id,`];
   if (issuer) rows.push(`${indent}iss: "${issuer}",`);
   if (audience) rows.push(`${indent}aud: "${audience}",`);
   return rows;
@@ -63,7 +58,7 @@ export function tokenNode(input: TokenSnippetInput): string {
     "// GET /chat-token for the signed-in user:",
     "export async function chatToken(user) {",
     "  return new SignJWT({",
-    ...claims(input, "    ", '"'),
+    ...claims(input, "    "),
     "    name: user.name,",
     "    email: user.email,",
     "  })",
@@ -79,7 +74,6 @@ export function tokenNode(input: TokenSnippetInput): string {
 export function tokenPython(input: TokenSnippetInput): string {
   const payload = [
     '        "sub": user.id,',
-    `        "${input.rolesClaim}": user.roles,`,
     ...(input.issuer ? [`        "iss": "${input.issuer}",`] : []),
     ...(input.audience ? [`        "aud": "${input.audience}",`] : []),
     '        "name": user.name,',

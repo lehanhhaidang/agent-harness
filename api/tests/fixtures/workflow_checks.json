@@ -107,7 +107,6 @@
                 "settings": {
                   "mode": "use",
                   "agent_id": "a",
-                  "role_id": "r",
                   "message": "{{item}} {{index}}"
                 }
               }
@@ -585,11 +584,6 @@
           "code": "setting_required",
           "node": "agent",
           "setting": "agent_id"
-        },
-        {
-          "code": "setting_required",
-          "node": "agent",
-          "setting": "role_id"
         }
       ]
     },
@@ -618,8 +612,7 @@
             "settings": {
               "mode": "use",
               "message": "Hi",
-              "agent_id": "a",
-              "role_id": "r"
+              "agent_id": "a"
             }
           },
           {

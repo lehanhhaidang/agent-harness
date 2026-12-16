@@ -5,7 +5,6 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from extensions.application_services import ApplicationServices
-from libs.caller import RoleId
 from services.chat.contracts import NewRun
 from services.chat.service import owner_of
 from tests.integration.controllers.test_widget_chat import (
@@ -85,10 +84,8 @@ def test_busy_deployment_returns_too_many_active_runs(client: TestClient) -> Non
     headers = widget_token(client, app)
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     owner = owner_of(services.widget.admit_token(headers["Authorization"].removeprefix("Bearer ")))
-    conversation = services.chat.conversations.start_conversation(owner, "guest", title="Pending")
-    services.chat.conversations.create_run(
-        owner, conversation, NewRun(role="guest", role_ids=(RoleId(uuid4()),), query="Pending", variables={})
-    )
+    conversation = services.chat.conversations.start_conversation(owner, title="Pending")
+    services.chat.conversations.create_run(owner, conversation, NewRun(query="Pending", variables={}))
 
     busy = client.post("/widget/api/chat", json={"query": "Hello"}, headers=headers)
 

@@ -93,12 +93,10 @@ class ExternalKnowledgeService:
     ) -> list[ExternalRecord]:
         """Ask the external service as `requester`. Raises `ExternalCallError` or `ExternalApiNotFoundError`.
 
-        Role names are read from the database for the requester's role IDs, so only verified state
-        is sent; how much is sent follows the connection's identity mode.
+        Only verified state is sent; how much follows the connection's identity mode.
         """
         connection = self.connection(workspace_id, source.api_id)
-        role_names = self.store.role_names(workspace_id, requester.role_ids)
-        asker = Asker(subject=requester.subject, role_names=role_names, attributes=dict(requester.attributes))
+        asker = Asker(subject=requester.subject, attributes=dict(requester.attributes))
         return self.gateway.retrieve(connection, query, asker)
 
     def _probe(self, settings: ExternalApiSettings) -> None:

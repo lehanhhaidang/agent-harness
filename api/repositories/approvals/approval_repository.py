@@ -182,7 +182,7 @@ class SqlApprovalStore:
             else (ApprovalRequest.decided_at.desc(), ApprovalRequest.id.desc())
         )
         statement = (
-            select(ApprovalRequest, App.name, Message.role, Message.variables, EndUser.subject)
+            select(ApprovalRequest, App.name, Message.variables, EndUser.subject)
             .join(App, App.id == ApprovalRequest.app_id)
             .join(Message, Message.id == ApprovalRequest.run_id)
             .join(EndUser, EndUser.id == ApprovalRequest.end_user_id)
@@ -197,12 +197,11 @@ class SqlApprovalStore:
                 ApprovalView(
                     request=_record(request),
                     app_name=app_name,
-                    role=role,
                     user_name=variables.get("user.name"),
                     user_subject=subject,
                     recent=recent.get(request.run_id, ()),
                 )
-                for request, app_name, role, variables, subject in rows
+                for request, app_name, variables, subject in rows
             )
 
     def count_open(self, workspace_id: WorkspaceId) -> int:

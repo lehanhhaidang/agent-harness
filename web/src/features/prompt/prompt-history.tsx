@@ -10,26 +10,24 @@ import {
 import { useFormat } from "@/shared/i18n";
 import { ConfirmButton, FormError, Panel } from "@/shared/ui";
 
-import { useRollbackPrompt } from "./role-queries";
+import { useRollbackPrompt } from "./prompt-queries";
 
 /** Published versions, newest first. Restoring copies a version into the draft. */
 export function PromptHistory({
-  appId,
   state,
   onRestored,
 }: {
-  appId: string;
   state: PromptStateResponse;
   onRestored: () => void;
 }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const rollback = useRollbackPrompt(appId);
+  const rollback = useRollbackPrompt();
   const versions = state.history.toSorted((a, b) => b.version - a.version);
 
   function restore(version: number) {
     rollback.mutate(
-      { path: { role_id: state.role.id }, body: { version } },
+      { path: { app_id: state.app_id }, body: { version } },
       { onSuccess: onRestored },
     );
   }
@@ -70,7 +68,7 @@ function VersionItem({
     <li className="rounded-control border border-border p-3">
       <details>
         <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-sm">
-          <span className="font-medium">{t("roles.version", { version: version.version })}</span>
+          <span className="font-medium">{t("prompt.version", { version: version.version })}</span>
           <span className="text-muted">{format.dateTime(version.published_at)}</span>
           {live ? <span className="text-primary">{t("prompt.live")}</span> : null}
         </summary>

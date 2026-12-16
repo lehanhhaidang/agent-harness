@@ -42,6 +42,10 @@ def test_downgrade_to_base_and_upgrade_again(database_url: str, migrated_engine:
     )
 
 
+BEFORE_ROLES_REMOVED = "b2f7d4e8c916"
+"""The last revision with end-user roles (spec AC-00)."""
+
+
 def test_deployments_migration_backfills_and_reverts_existing_rows(database_url: str, migrated_engine: Engine) -> None:
     config = alembic_config(database_url)
     command.downgrade(config, "b7e4c2a91d55")
@@ -96,7 +100,7 @@ def test_deployments_migration_backfills_and_reverts_existing_rows(database_url:
         )
 
     try:
-        command.upgrade(config, "head")
+        command.upgrade(config, BEFORE_ROLES_REMOVED)
         with migrated_engine.connect() as conn:
             dep = conn.execute(
                 sa.text("SELECT id, kind, code, site_key, anonymous_role_id, enabled, role_match_mode FROM deployments")
@@ -131,6 +135,59 @@ def test_deployments_migration_backfills_and_reverts_existing_rows(database_url:
                 sa.text("SELECT app_code, site_key, anonymous_enabled, anonymous_role FROM apps")
             ).one()
             assert tuple(restored) == ("OGSNfIENJTcm", "pk_abc", True, "guest")
+    finally:
+        command.upgrade(config, "head")
+        with migrated_engine.begin() as conn:
+            conn.execute(sa.text("TRUNCATE workspaces RESTART IDENTITY CASCADE"))
+
+
+def test_removing_roles_keeps_apps_and_deployments_and_reverts(database_url: str, migrated_engine: Engine) -> None:
+    config = alembic_config(database_url)
+    command.downgrade(config, BEFORE_ROLES_REMOVED)
+    now = datetime.now(UTC)
+    ws_id, app_id, role_id, dep_id = uuid4(), uuid4(), uuid4(), uuid4()
+    rows = (
+        ("INSERT INTO workspaces (id, name, created_at, updated_at) VALUES (:ws, 'W', :t, :t)", {}),
+        ("INSERT INTO apps (id, workspace_id, name, created_at, updated_at) VALUES (:app, :ws, 'A', :t, :t)", {}),
+        (
+            "INSERT INTO app_roles (id, workspace_id, app_id, name, draft_prompt, published_version, created_at, "
+            "updated_at) VALUES (:role, :ws, :app, 'guest', 'Hi', 1, :t, :t)",
+            {},
+        ),
+        (
+            "INSERT INTO prompt_versions (id, workspace_id, role_id, version, content, created_at, updated_at) "
+            "VALUES (:pv, :ws, :role, 1, 'Hi', :t, :t)",
+            {"pv": uuid4()},
+        ),
+        (
+            "INSERT INTO deployments (id, workspace_id, app_id, kind, name, code, enabled, allowed_origins, "
+            "anonymous_enabled, anonymous_role_id, roles_claim, role_match_mode, history_enabled, rate_limits, "
+            "appearance, created_at, updated_at) VALUES (:dep, :ws, :app, 'widget', 'Web', 'code-1', true, "
+            "'[]'::jsonb, true, :role, 'roles', 'direct', true, '{}'::jsonb, '{}'::jsonb, :t, :t)",
+            {},
+        ),
+    )
+    with migrated_engine.begin() as conn:
+        for statement, extra in rows:
+            conn.execute(
+                sa.text(statement), {"ws": ws_id, "app": app_id, "role": role_id, "dep": dep_id, "t": now, **extra}
+            )
+
+    try:
+        command.upgrade(config, "head")
+        with migrated_engine.connect() as conn:
+            tables = set(inspect(conn).get_table_names())
+            assert "app_roles" not in tables
+            assert conn.execute(sa.text("SELECT count(*) FROM prompt_versions")).scalar_one() == 0
+            app = conn.execute(sa.text("SELECT draft_prompt, published_version FROM apps")).one()
+            assert tuple(app) == ("", None)
+            assert conn.execute(sa.text("SELECT anonymous_enabled FROM deployments")).scalar_one() is True
+
+        command.downgrade(config, BEFORE_ROLES_REMOVED)
+        with migrated_engine.connect() as conn:
+            restored = conn.execute(sa.text("SELECT anonymous_role_id, roles_claim FROM deployments")).one()
+            assert tuple(restored) == (None, "roles")
+            assert conn.execute(sa.text("SELECT count(*) FROM app_roles")).scalar_one() == 0
     finally:
         command.upgrade(config, "head")
         with migrated_engine.begin() as conn:

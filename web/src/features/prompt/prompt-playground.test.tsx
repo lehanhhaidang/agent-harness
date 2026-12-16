@@ -4,10 +4,9 @@ import { useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { RoleResponse } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 
-import { RolePlayground } from "./role-playground";
+import { PromptPlayground } from "./prompt-playground";
 
 const startPlaygroundSession = vi.fn<(options: unknown) => Promise<unknown>>();
 vi.mock("@/shared/api", async (original) => ({
@@ -23,12 +22,11 @@ vi.mock("next/script", () => ({
 
 const init = vi.fn<(config: { appCode: string; container?: HTMLElement }) => void>();
 const destroy = vi.fn<() => void>();
-const role = (id: string, name: string) => ({ id, name, app_id: "a1" }) as unknown as RoleResponse;
 
-function show(roles: RoleResponse[]) {
+function show() {
   render(
     <I18nextProvider i18n={createI18n("en")}>
-      <RolePlayground roles={roles} roleId="r1" />
+      <PromptPlayground appId="a1" />
     </I18nextProvider>,
   );
 }
@@ -50,23 +48,21 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("RolePlayground", () => {
-  it("opens the app's playground chat as the role, inside the page", async () => {
-    show([role("r1", "default")]);
+describe("PromptPlayground", () => {
+  it("opens the agent's playground chat inside the page", async () => {
+    show();
     await waitFor(() => expect(init).toHaveBeenCalledTimes(1));
     expect(startPlaygroundSession).toHaveBeenCalledWith({
-      path: { role_id: "r1" },
+      path: { app_id: "a1" },
       throwOnError: true,
     });
     expect(init.mock.calls[0]?.[0].appCode).toBe("play-1");
     expect(init.mock.calls[0]?.[0].container).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByText("Chat as")).toBeNull();
   });
 
   it("starts over on New chat", async () => {
-    show([role("r1", "default"), role("r2", "staff")]);
+    show();
     await waitFor(() => expect(init).toHaveBeenCalledTimes(1));
-    expect(screen.getByText("Chat as")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     await waitFor(() => expect(init).toHaveBeenCalledTimes(2));
     expect(destroy).toHaveBeenCalledTimes(1);

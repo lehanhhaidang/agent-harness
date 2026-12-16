@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from extensions.dependencies import ServicesDep
-from services.apps.contracts import AppNotFoundError, ModelChoice, RoleNotFoundError
+from services.apps.contracts import AppNotFoundError, ModelChoice
 from services.deployments.contracts import DeploymentNotFoundError
 from services.knowledge.contracts import KnowledgeBaseNotFoundError
 from services.setup_agent.contracts import SetupAgentSettings
@@ -16,7 +16,6 @@ router = APIRouter(prefix="/console/api/setup-agent", tags=["setup agent"])
 
 HIDDEN_PATH_PARAMS = {
     "app_id": ("app", AppNotFoundError),
-    "role_id": ("role", RoleNotFoundError),
     "deployment_id": ("deployment", DeploymentNotFoundError),
     "kb_id": ("kb", KnowledgeBaseNotFoundError),
 }
@@ -61,7 +60,7 @@ def update_setup_agent(body: SetupAgentBody, caller: AdminDep, services: Service
 
 
 def hide_setup_agent(request: Request, services: ServicesDep) -> None:
-    """A console request naming the Setup Agent's app, role, deployment, or guide gets the same `404` as a missing
+    """A console request naming the Setup Agent's app, deployment, or guide gets the same `404` as a missing
     one (spec P4-03, item 7). Runs before the route's own admission, so it reveals nothing to anyone."""
     for param, (kind, missing) in HIDDEN_PATH_PARAMS.items():
         raw = request.path_params.get(param)

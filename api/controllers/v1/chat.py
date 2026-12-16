@@ -65,7 +65,7 @@ def admit_api_caller(
     credentials: CredentialsDep,
     external_user_id: Annotated[str | None, Query(max_length=MAX_EXTERNAL_USER_ID)] = None,
 ) -> ApiCaller:
-    """The caller of a read or stop request; `external_user_id` selects the user of a fixed-roles key."""
+    """The caller of a read or stop request; `external_user_id` selects the user of a server key."""
     return services.api_admission.admit(
         credentials.secret, external_user_id=external_user_id, user_token=credentials.user_token
     )
@@ -83,7 +83,7 @@ class ChatMessageRequest(BaseModel):
     external_user_id: str | None = Field(
         default=None,
         max_length=MAX_EXTERNAL_USER_ID,
-        description="Fixed-roles keys only: who is asking (for example a Telegram chat id).",
+        description="Server keys only: who is asking (for example a Telegram chat id).",
     )
     response_mode: Literal["blocking", "streaming"] = "blocking"
 

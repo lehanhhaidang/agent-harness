@@ -1,8 +1,8 @@
 """Apps as tools (spec P3-04, items 9-12): one app of the workspace answers questions for another.
 
 Invariants:
-- A called app runs as the admin's `run_as_role` only, never with the end user's own roles, and sees
-  only the `question` argument (item 12).
+- A called app runs with its own prompt, tools, and knowledge, and sees only the `question` argument
+  (item 12).
 - A call never reaches an app already in the chain of calling runs (`app_tool_loop`), nor nests deeper
   than the depth limit (`app_tool_depth_exceeded`). The chain is read back from stored runs, not
   carried in memory.
@@ -18,7 +18,7 @@ from uuid import UUID
 from domain.tools.naming import SEPARATOR, identifier_from, model_safe_name
 from enums.chat import MessageStatus
 from enums.tools import ToolErrorCode, ToolSource
-from libs.caller import AdminCaller, AppId, DeploymentId, EndUserId, RoleId, WorkspaceId
+from libs.caller import AdminCaller, AppId, DeploymentId, EndUserId, WorkspaceId
 from services.admin_tools.contracts import AdminToolUse
 from services.chat.contracts import (
     NestedAnswer,
@@ -52,8 +52,6 @@ class AppToolRecord:
     workspace_id: WorkspaceId
     app_id: AppId
     app_name: str
-    run_as_role_id: RoleId
-    role_name: str
     deployment_id: DeploymentId
     end_user_id: EndUserId
     name: str
@@ -65,7 +63,6 @@ class AppToolRecord:
 @dataclass(frozen=True, slots=True)
 class AppToolInput:
     app_id: AppId
-    run_as_role_id: RoleId
     label: str
     description: str
 
@@ -81,7 +78,7 @@ class AppToolNotFoundError(ToolsError):
 
 
 class AppToolInvalidError(ToolsError):
-    message = "The app or the role does not exist in this workspace, or the role is not one of the app's roles."
+    message = "The app does not exist in this workspace."
 
 
 class AppToolStore(Protocol):
@@ -222,8 +219,6 @@ class AppToolService:
         answer = self.chat.run_nested(
             NestedRun(
                 owner=Owner(record.workspace_id, record.app_id, record.deployment_id, record.end_user_id),
-                role=record.role_name,
-                role_ids=(record.run_as_role_id,),
                 question=question,
                 parent_run_id=RunId(context.run_id),
             )

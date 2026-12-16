@@ -12,11 +12,9 @@ const APP = {
   allowed_origins: ["https://example.com"],
   model: { provider: "openai", model: "gpt-test" },
   anonymous_enabled: true,
-  anonymous_role: "guest",
   jwt_issuer: "https://issuer.example",
   jwt_audience: null,
   jwks_url: null,
-  roles_claim: "roles",
   history_enabled: true,
   created_at: "2026-12-08T00:00:00Z",
 } as unknown as AppResponse;
@@ -31,11 +29,9 @@ describe("readSettings", () => {
       allowed_origins: ["https://example.com"],
       model: { provider: "openai", model: "gpt-test" },
       anonymous_enabled: true,
-      anonymous_role: "guest",
       jwt_issuer: "https://issuer.example",
       jwt_audience: null,
       jwks_url: null,
-      roles_claim: "roles",
       history_enabled: true,
     });
   });

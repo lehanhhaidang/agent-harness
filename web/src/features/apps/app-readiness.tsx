@@ -16,24 +16,22 @@ import {
 import { cx, FormError, ListCard, PageHeader, Skeleton } from "@/shared/ui";
 
 type Status = ReadinessCheckResponse["status"];
-type Group = "model" | "roles" | "knowledge" | "tools" | "deployments";
+type Group = "model" | "prompt" | "knowledge" | "tools" | "deployments";
 
 const GROUP_OF: Record<string, Group> = {
   model_missing: "model",
-  role_prompt_unpublished: "roles",
-  knowledge_no_reader: "knowledge",
+  prompt_unpublished: "prompt",
   knowledge_not_indexed: "knowledge",
   tool_unavailable: "tools",
-  tool_blocked_for_all_roles: "tools",
+  tool_blocked: "tools",
   tool_changed: "tools",
   tool_nested_approval: "tools",
   many_tools: "tools",
-  deployment_role_unready: "deployments",
   widget_no_entry: "deployments",
   no_deployment: "deployments",
   console_replaced: "deployments",
 };
-const GROUPS: readonly Group[] = ["model", "roles", "knowledge", "tools", "deployments"];
+const GROUPS: readonly Group[] = ["model", "prompt", "knowledge", "tools", "deployments"];
 
 const STATUS_PRIORITY: Record<Status, number> = {
   blocked: 3,
@@ -53,7 +51,7 @@ export function useAppReadiness(appId: string) {
   return useQuery(getAppReadinessOptions({ path: { app_id: appId } }));
 }
 
-/** Any change to the app (roles, prompts, knowledge, deployments) can change its readiness. */
+/** Any change to the app (prompt, knowledge, tools, deployments) can change its readiness. */
 export function useRefreshReadinessOnChange(appId: string) {
   const queryClient = useQueryClient();
   useEffect(

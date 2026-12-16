@@ -34,20 +34,14 @@
     "credentials_not_configured": "Hãy lưu thông tin xác thực cho nhà cung cấp này trước.",
     "invalid_credentials_input": "Thiếu hoặc sai một số giá trị xác thực.",
     "app_not_found": "Agent này không tồn tại.",
-    "role_not_found": "Vai trò này không tồn tại.",
     "prompt_version_not_found": "Phiên bản prompt này không tồn tại.",
     "app_name_taken": "Đã có agent khác dùng tên này.",
-    "role_name_taken": "Agent đã có vai trò cùng tên.",
-    "role_in_use": "Khách ẩn danh đang dùng vai trò này. Hãy chọn vai trò khác cho họ trước.",
-    "invalid_app_settings": "Một số cài đặt không hợp lệ. Kiểm tra origin, model và vai trò ẩn danh.",
+    "invalid_app_settings": "Một số cài đặt không hợp lệ. Kiểm tra origin và model.",
     "empty_prompt": "Hãy viết prompt trước khi xuất bản.",
     "prompt_conflict": "Có người khác vừa xuất bản cùng lúc. Tải lại rồi thử lại.",
     "knowledge_base_not_found": "Knowledge base không tồn tại.",
     "knowledge_base_name_taken": "Đã có knowledge base khác trùng tên.",
     "invalid_knowledge_settings": "Một số cài đặt không hợp lệ.",
-    "unknown_roles": "Một số role không còn tồn tại.",
-    "roles_outside_knowledge_base": "Tài liệu chỉ dùng được role của knowledge base chứa nó.",
-    "knowledge_base_roles_in_use": "Có tài liệu đang giới hạn theo role bạn vừa bỏ. Hãy sửa chúng trước.",
     "external_knowledge_base": "Knowledge base ngoài không có tài liệu.",
     "pending_file_not_found": "File đã tải lên không còn hoặc đã được dùng.",
     "unreadable_file": "Không đọc được file.",
@@ -67,15 +61,12 @@
     "invalid_signing_key": "Khóa ký phải là khóa công khai ES256 (EC P-256) hợp lệ.",
     "signing_key_conflict": "Khóa ký hoặc mã khóa này đã được đăng ký.",
     "signing_key_limit_reached": "Triển khai này đã đạt giới hạn số lượng khóa ký.",
-    "invalid_role_mapping": "Hãy chọn ít nhất một ánh xạ vai trò hợp lệ.",
     "invalid_deployment_kind": "Thao tác này không áp dụng cho loại triển khai này.",
-    "console_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò agent cho trợ lý trang quản trị.",
-    "standalone_role_not_mapped": "Vai trò quản trị của bạn chưa được gán vai trò agent cho trang chat này.",
     "history_disabled": "Lịch sử hội thoại đang tắt trên khung chat này.",
     "already_decided": "Yêu cầu này đã được quyết định hoặc đã hết hạn.",
     "approval_not_found": "Yêu cầu này không còn tồn tại.",
     "not_approver": "Bạn không phải người quyết định yêu cầu này.",
-    "app_tool_invalid": "Agent và role này không dùng làm công cụ được.",
+    "app_tool_invalid": "Agent này không dùng làm công cụ được.",
     "app_tool_limit": "Agent đã đạt số công cụ tối đa.",
     "app_tool_not_found": "Công cụ này không tồn tại.",
     "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng riêng hoặc nội bộ.",
@@ -127,7 +118,8 @@
     "workflow_request_not_found": "Yêu cầu này không tồn tại.",
     "invalid_answer": "Câu trả lời không khớp với câu hỏi.",
     "too_many_runs": "Workflow này đã có nhiều lần chạy đang chờ. Hãy thử lại khi bớt.",
-    "invalid_inputs": "Hãy điền đúng các trường của bước Bắt đầu."
+    "invalid_inputs": "Hãy điền đúng các trường của bước Bắt đầu.",
+    "console_admins_only": "Setup Agent chỉ dành cho owner và admin của workspace."
   },
   "nav": {
     "label": "Chính",
@@ -183,7 +175,7 @@
     "removeDescription": "Họ mất quyền vào trang quản trị ngay lập tức.",
     "adminDescription": "Bạn có thể thêm hoặc xoá thành viên (chỉ được chat trên các trang riêng tư). Chỉ owner quản lý admin.",
     "member": "Thành viên",
-    "roleHint": "Admin cấu hình workspace. Thành viên chỉ chat được trên các trang chat riêng tư có gán role cho họ."
+    "roleHint": "Admin cấu hình workspace. Thành viên chỉ chat được trên các trang chat riêng tư."
   },
   "providers": {
     "title": "Nhà cung cấp model",
@@ -193,7 +185,7 @@
     "configure": "Cấu hình",
     "saved": "Đã lưu thông tin xác thực {{provider}}.",
     "deleteTitle": "Xóa thông tin xác thực {{provider}}?",
-    "deleteDescription": "Agent và vai trò dùng nhà cung cấp này sẽ ngừng trả lời đến khi lưu thông tin mới.",
+    "deleteDescription": "Agent dùng nhà cung cấp này sẽ ngừng trả lời đến khi lưu thông tin mới.",
     "checkModel": "Model để kiểm tra kết nối",
     "checkModelHint": "Phép kiểm tra gửi một yêu cầu rất nhỏ tới model này bằng các giá trị ở trên.",
     "testConnection": "Kiểm tra kết nối",
@@ -220,7 +212,7 @@
   },
   "apps": {
     "title": "Agent",
-    "description": "Mỗi agent là một chatbot nhúng với vai trò, prompt và cài đặt truy cập riêng.",
+    "description": "Mỗi agent là một chatbot với prompt, model, tài liệu và công cụ riêng.",
     "listTitle": "Tất cả agent",
     "empty": "Chưa có agent nào. Tạo một agent để có widget.",
     "code": "Mã agent",
@@ -238,14 +230,9 @@
     "jwksUrl": "URL JWKS",
     "jwtIssuer": "Issuer",
     "jwtAudience": "Audience",
-    "rolesClaim": "Claim vai trò",
-    "rolesClaimHint": "Claim trong token liệt kê vai trò của người dùng.",
     "anonymous": "Khách ẩn danh",
     "anonymousHint": "Khách chưa đăng nhập ở trang chủ.",
     "anonymousEnabled": "Cho phép khách ẩn danh",
-    "anonymousRole": "Vai trò cho khách ẩn danh",
-    "anonymousRoleHint": "Bắt buộc khi cho phép khách ẩn danh.",
-    "noRole": "Không có vai trò",
     "widgetAccess": "Truy cập widget",
     "widgetAccessHint": "Trang chủ truyền các giá trị này cho trình tải widget.",
     "siteKey": "Site key",
@@ -255,11 +242,6 @@
     "consoleTitle": "Trợ lý trang quản trị",
     "consoleHint": "Nhúng agent này ngay trong trang quản trị Agent Harness cho quản trị viên đã đăng nhập. Khi bật, agent khác đang nhúng ở trang quản trị sẽ tự tắt.",
     "consoleEnabled": "Hiện agent này trong trang quản trị",
-    "consoleOwnerRole": "Vai trò cho Chủ sở hữu",
-    "consoleOwnerRoleHint": "Vai trò agent được gán khi chủ sở hữu mở khung chat quản trị.",
-    "consoleAdminRole": "Vai trò cho Admin",
-    "consoleAdminRoleHint": "Vai trò agent được gán khi admin mở khung chat quản trị.",
-    "consoleRoleRequiredHint": "Hãy chọn vai trò agent cho ít nhất một nhóm quản trị để hoàn tất việc bật.",
     "historyEnabled": "Cho phép người dùng xem và mở lại các cuộc trò chuyện cũ",
     "standaloneTitle": "Trang chat độc lập",
     "standaloneHint": "Mở giao diện trò chuyện toàn trang kèm danh sách hội thoại tại đường dẫn riêng /s/{code}.",
@@ -268,50 +250,10 @@
     "standaloneAccessMode": "Ai được mở trang này",
     "standalonePublic": "Công khai (ai có liên kết đều vào được)",
     "standalonePrivate": "Riêng tư (tài khoản Agent Harness trong workspace)",
-    "standaloneVisitorRole": "Vai trò cho khách công khai",
-    "standaloneVisitorRoleHint": "Vai trò agent gán cho khách khi trang ở chế độ công khai.",
-    "standaloneRoleRequiredHint": "Hãy chọn vai trò agent bắt buộc ở trên để hoàn tất việc bật trang.",
-    "standaloneMemberRole": "Role cho thành viên",
-    "standaloneMemberRoleHint": "Thành viên workspace (tài khoản chỉ chat) nhận role này của agent trên trang này.",
     "deploymentsOn": "Deployment đang bật",
     "showToolActivity": "Hiện hoạt động của công cụ trong chat",
     "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện.",
     "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán."
-  },
-  "roles": {
-    "title": "Vai trò",
-    "description": "Mỗi vai trò người dùng có prompt riêng và có thể dùng model riêng.",
-    "empty": "Chưa có vai trò nào.",
-    "model": "Model",
-    "modelHint": "Để trống nhà cung cấp để dùng model của agent.",
-    "modelSaved": "Đã lưu model của vai trò.",
-    "appModel": "Model của agent",
-    "published": "Đã xuất bản",
-    "notPublished": "Chưa xuất bản",
-    "version": "Phiên bản {{version}}",
-    "newRole": "Tên vai trò mới",
-    "add": "Thêm vai trò",
-    "deleteTitle": "Xóa vai trò {{name}}?",
-    "deleteDescription": "Prompt và lịch sử của vai trò cũng bị xóa.",
-    "back": "Quay lại agent",
-    "roleTitle": "Vai trò: {{name}}",
-    "effectiveModel": "Model đang dùng",
-    "usedBy": "Deployment dùng",
-    "noModel": "Chưa có model: đặt ở đây hoặc ở agent",
-    "appModelValue": "Model của agent: {{model}}",
-    "providerMissing": "provider chưa kết nối",
-    "deleteAffects": "Các deployment này đang dùng role này và sẽ thôi gán nó: {{deployments}}.",
-    "singleTitle": "Prompt",
-    "singleDescription": "Những gì trợ lý được dặn trước mỗi cuộc trò chuyện. Bấm xuất bản để thay đổi có hiệu lực.",
-    "secondTitle": "Trả lời khác nhau cho từng nhóm người dùng",
-    "secondDescription": "Thêm role thứ hai khi một số người dùng cần prompt hoặc công cụ khác.",
-    "addSecond": "Thêm role thứ hai",
-    "playground": {
-      "title": "Thử ngay",
-      "description": "Chat với bản nháp đã lưu, dùng kiến thức và công cụ thật của Agent. Cuộc chat ở đây không được lưu, và công cụ cần duyệt sẽ bị từ chối.",
-      "role": "Chat với vai trò",
-      "clear": "Chat mới"
-    }
   },
   "prompt": {
     "title": "Prompt",
@@ -332,7 +274,16 @@
     "restoreTitle": "Khôi phục phiên bản {{version}} vào bản nháp?",
     "restoreDescription": "Bản nháp hiện tại sẽ bị thay. Người dùng cuối không thấy thay đổi cho tới khi bạn xuất bản.",
     "variables": "Biến có thể dùng:",
-    "variablesSignedIn": "* Chỉ có với người đã đăng nhập ở trang host; để trống với khách ẩn danh."
+    "variablesSignedIn": "* Chỉ có với người đã đăng nhập ở trang host; để trống với khách ẩn danh.",
+    "pageTitle": "Prompt",
+    "pageDescription": "Những gì trợ lý được dặn trước mỗi cuộc trò chuyện. Bấm xuất bản để thay đổi có hiệu lực.",
+    "notPublished": "Chưa xuất bản",
+    "version": "Phiên bản {{version}}",
+    "playground": {
+      "title": "Thử ngay",
+      "description": "Chat với bản nháp đã lưu, dùng kiến thức và công cụ thật của Agent. Cuộc chat ở đây không được lưu, và công cụ cần duyệt sẽ bị từ chối.",
+      "clear": "Chat mới"
+    }
   },
   "usage": {
     "title": "Thống kê",
@@ -392,7 +343,6 @@
       "origin_not_allowed": "Không dùng được khung chat này trên trang này.",
       "anonymous_access_denied": "Hãy đăng nhập trên trang này để dùng chat.",
       "invalid_host_token": "Phiên đăng nhập đã hết hạn. Hãy tải lại trang.",
-      "no_allowed_role": "Tài khoản của bạn không dùng được khung chat này.",
       "host_auth_not_configured": "Khung chat này chưa cài đặt cho người dùng đã đăng nhập."
     },
     "sources": "Nguồn",
@@ -516,8 +466,7 @@
     }
   },
   "standalone": {
-    "notFound": "Trang chat này không tồn tại hoặc đang tắt.",
-    "roleNotMapped": "Tài khoản quản trị của bạn chưa được gán vai trò agent cho trang chat này."
+    "notFound": "Trang chat này không tồn tại hoặc đang tắt."
   },
   "knowledge": {
     "title": "Kiến thức",
@@ -531,7 +480,6 @@
     "descriptionField": "Mô tả",
     "documentCount_one": "{{count}} tài liệu",
     "documentCount_other": "{{count}} tài liệu",
-    "noRoles": "chưa role nào được đọc",
     "general": "Chung",
     "chunking": "Cắt đoạn",
     "chunkingHint": "Cách cắt tài liệu thành các đoạn. Chế độ cắt cố định sau khi tạo.",
@@ -582,9 +530,6 @@
       "external": "Dịch vụ ngoài"
     },
     "saved": "Đã lưu knowledge base.",
-    "access": "Ai được đọc",
-    "accessHint": "Người dùng có một trong các role này nhận câu trả lời từ knowledge base này. Từng tài liệu có thể thu hẹp thêm.",
-    "noRoleOptions": "Chưa agent nào có role. Hãy thêm role cho agent trước.",
     "deleteTitle": "Xoá knowledge base",
     "deleteHint": "Tài liệu, các đoạn và chỉ mục tìm kiếm bị xoá. Không thể hoàn tác.",
     "deleteCountHint_one": "{{count}} tài liệu cùng toàn bộ các đoạn và chỉ mục tìm kiếm sẽ bị xoá vĩnh viễn.",
@@ -677,9 +622,9 @@
       "identityMode": "Danh tính gửi đi",
       "identityHint": "Dịch vụ được biết gì về người hỏi. Danh tính lấy từ token đã xác thực.",
       "identity": {
-        "id_and_roles": "Id người dùng và role",
         "none": "Không gửi",
-        "full": "Id, role và các thông tin khác (tên, email)"
+        "full": "Id và các thông tin khác (tên, email)",
+        "id": "Id người dùng"
       },
       "timeout": "Thời gian chờ (giây)",
       "usedBy_one": "{{count}} knowledge base đang dùng",
@@ -701,7 +646,6 @@
       "upload": "Tải file lên",
       "status": "Trạng thái",
       "size": "Kích thước",
-      "access": "Ai được đọc",
       "enabled": "Bật",
       "enabledFor": "{{name}} được dùng để trả lời",
       "chunks_one": "{{count}} đoạn",
@@ -709,12 +653,7 @@
       "reindex": "Lập chỉ mục lại",
       "deleteTitle": "Xoá {{name}}?",
       "deleteHint": "File, các đoạn và mục tìm kiếm của nó bị xoá. Không thể hoàn tác.",
-      "inherits": "Theo knowledge base",
-      "limited_one": "Giới hạn {{count}} role",
-      "limited_other": "Giới hạn {{count}} role",
-      "rolesTitle": "Ai được đọc {{name}}",
-      "rolesHint": "Chọn role để giới hạn tài liệu này. Không chọn gì thì theo knowledge base.",
-      "noBaseRoles": "Knowledge base chưa cấp role nào. Hãy đặt trong phần cài đặt trước."
+      "inherits": "Theo knowledge base"
     },
     "segments": {
       "summary": "{{total}} đoạn",
@@ -730,28 +669,23 @@
     },
     "app": {
       "title": "Kiến thức",
-      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này theo role của người hỏi. Mỗi knowledge base dùng cách tìm riêng; top K và ngưỡng bên dưới cắt kết quả sau khi gộp.",
+      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này. Ai chat được với agent này cũng đọc được chúng, nên hãy để tài liệu nội bộ ở một agent riêng. Mỗi knowledge base dùng cách tìm riêng; top K và ngưỡng bên dưới cắt kết quả sau khi gộp.",
       "bases": "Knowledge base",
       "noBases": "Chưa có knowledge base.",
       "topKHint": "Số đoạn đưa cho model mỗi câu hỏi (1 đến 20).",
       "showSources": "Hiện nguồn dưới câu trả lời trong widget",
       "saved": "Đã lưu cài đặt kiến thức.",
-      "readableBy": "Đọc được bởi: {{roles}}",
-      "noReader": "Không role nào của agent này đọc được.",
-      "grantRoles": "Role của agent này được đọc",
       "grantRead": "Cấp quyền đọc",
       "manageAccess": "Quản lý mọi quyền"
     },
     "test": {
       "title": "Thử truy xuất",
-      "hint": "Tìm như một người dùng có các role đã chọn. Role không có quyền sẽ không tìm thấy gì.",
+      "hint": "Tìm như người dùng của một agent có gắn knowledge base này.",
       "query": "Câu hỏi",
-      "roles": "Tìm với tư cách",
-      "noAccess": "không có quyền",
       "run": "Tìm",
       "results_one": "{{count}} kết quả",
       "results_other": "{{count}} kết quả",
-      "nothing": "Không tìm thấy gì với các role này.",
+      "nothing": "Không tìm thấy gì.",
       "score": "điểm {{score}}",
       "vector": "vector {{score}}",
       "keyword": "từ khoá {{score}}",
@@ -775,7 +709,6 @@
   "appNav": {
     "label": "Agent",
     "overview": "Tổng quan",
-    "roles": "Role & prompt",
     "model": "Model",
     "knowledge": "Knowledge",
     "deployments": "Deployments",
@@ -785,7 +718,8 @@
     "build": "Xây dựng",
     "ship": "Triển khai & theo dõi",
     "switchApp": "Đổi agent",
-    "allApps": "Tất cả agent"
+    "allApps": "Tất cả agent",
+    "prompt": "Prompt"
   },
   "readiness": {
     "title": "Mức sẵn sàng",
@@ -797,10 +731,10 @@
     "fix": "Sửa",
     "groups": {
       "model": "Model",
-      "roles": "Role",
       "knowledge": "Knowledge",
       "tools": "Công cụ",
-      "deployments": "Deployments"
+      "deployments": "Deployments",
+      "prompt": "Prompt"
     },
     "status": {
       "done": "Xong",
@@ -813,14 +747,6 @@
         "done": "{{name}} đã có model",
         "failing": "{{name}} chưa có model, hoặc provider chưa kết nối"
       },
-      "role_prompt_unpublished": {
-        "done": "{{name}} đã publish prompt",
-        "failing": "{{name}} chưa publish prompt"
-      },
-      "knowledge_no_reader": {
-        "done": "{{name}} có role của agent này đọc được",
-        "failing": "Không role nào của agent này đọc được {{name}}"
-      },
       "knowledge_not_indexed": {
         "done": "{{name}} đã có tài liệu được index",
         "failing": "{{name}} chưa có tài liệu nào được index"
@@ -828,9 +754,6 @@
       "tool_unavailable": {
         "done": "{{name}} dùng được",
         "failing": "{{name}} không chạy được: thiếu thông tin kết nối, chưa được duyệt, hoặc không còn tồn tại"
-      },
-      "tool_blocked_for_all_roles": {
-        "failing": "Không role nào được dùng {{name}}"
       },
       "tool_changed": {
         "failing": "{{name}} đã thay đổi từ lần lưu gần nhất"
@@ -841,10 +764,6 @@
       "many_tools": {
         "failing": "Đang bật {{name}} công cụ; model chọn kém hơn khi có nhiều công cụ"
       },
-      "deployment_role_unready": {
-        "done": "{{name}} chỉ gán role đã sẵn sàng",
-        "failing": "{{name}} gán một role chưa sẵn sàng"
-      },
       "widget_no_entry": {
         "done": "{{name}} có cửa cho người dùng vào",
         "failing": "{{name}} không có truy cập ẩn danh kèm origin, cũng không có đăng nhập từ host"
@@ -854,6 +773,13 @@
       },
       "console_replaced": {
         "failing": "{{name}} đang tắt: trợ lý console của agent khác đang hoạt động"
+      },
+      "prompt_unpublished": {
+        "done": "Prompt đã được xuất bản",
+        "failing": "Prompt chưa được xuất bản"
+      },
+      "tool_blocked": {
+        "failing": "{{name}} đang bị chặn"
       }
     },
     "toFix_one": "{{count}} mục cần sửa",
@@ -902,7 +828,7 @@
       "connect": "Kết nối",
       "history": "Lịch sử chat",
       "advanced": "Cài đặt nâng cao",
-      "advancedHint": "Đăng nhập qua host, khoá ký, ánh xạ role, giới hạn và công cụ gỡ lỗi. Đa số deployment không cần tới.",
+      "advancedHint": "Đăng nhập qua host, khoá ký, giới hạn và công cụ gỡ lỗi. Đa số deployment không cần tới.",
       "needsAttention": "Cần xem lại",
       "appearance": "Giao diện",
       "appearanceHint": "Tuỳ chỉnh giao diện sáng/tối, màu nhấn, lời chào và câu hỏi gợi ý. Thay đổi áp dụng ngay lập tức cho mọi khung chat."
@@ -945,29 +871,13 @@
       "preview": "Xem trước trực tiếp"
     },
     "deleteTitle": "Xoá deployment",
-    "deleteHint": "Hội thoại, khoá và bảng ánh xạ role của nó bị xoá theo.",
+    "deleteHint": "Hội thoại và khoá của nó bị xoá theo.",
     "deleteConfirm": "Xoá {{name}}?",
-    "roleUnpublished": "{{name}} — chưa publish prompt",
-    "roleUnpublishedWarning": "Role này chưa publish prompt: chat nhận role này sẽ lỗi cho tới khi publish.",
     "hostSignInHint": "Cho người dùng đã đăng nhập trên site của bạn: server của bạn ký một token ES256 ngắn hạn.",
     "fields": {
       "jwks_url": "JWKS URL (không bắt buộc khi có khoá ký)",
       "jwt_issuer": "Issuer",
-      "jwt_audience": "Audience",
-      "roles_claim": "Claim chứa role"
-    },
-    "mappingTitle": "Ánh xạ role",
-    "mappingHint": "Cách giá trị role trong token người dùng thành role của agent.",
-    "mappingMode": "Chế độ",
-    "modeDirect": "Direct: khớp theo tên role",
-    "modeExplicit": "Explicit: chỉ theo bảng bên dưới",
-    "externalRole": "Giá trị role trong token",
-    "appRole": "Role của agent",
-    "addMapping": "Thêm dòng",
-    "workspaceRole": {
-      "owner": "Role cho owner",
-      "admin": "Role cho admin",
-      "member": "Role cho thành viên"
+      "jwt_audience": "Audience"
     },
     "signingKeys": "Khoá ký",
     "signingKeysHint": "Khoá công khai dùng để xác minh token người dùng do server của bạn ký. Giữ vài khoá để xoay vòng.",
@@ -996,11 +906,10 @@
     "createApiKey": "Tạo API key",
     "identityMode": "Danh tính",
     "identityModes": {
-      "fixed_roles": "Role cố định",
-      "verified_user": "Token người dùng đã xác minh"
+      "verified_user": "Token người dùng đã xác minh",
+      "server_key": "Khoá của server"
     },
-    "keyRoles": "Role key này gán",
-    "verifiedUserHint": "Mỗi request gửi kèm token người dùng do server của bạn ký; role lấy từ token đó.",
+    "verifiedUserHint": "Mỗi request gửi kèm token người dùng do server của bạn ký.",
     "lastUsed": "dùng lần cuối {{when}}",
     "neverUsed": "chưa dùng",
     "revoke": "Thu hồi",
@@ -1044,9 +953,6 @@
     "seconds_other": "{{count}} giây",
     "issuerOk": "Issuer khớp",
     "audienceOk": "Audience khớp",
-    "rawRoles": "Role trong token",
-    "matchedRoles": "Role của agent khớp được",
-    "unmatchedRoles": "Giá trị không khớp",
     "yes": "Có",
     "no": "Không",
     "reasons": {
@@ -1060,11 +966,14 @@
       "expired": "Token đã hết hạn.",
       "wrong_issuer": "Issuer không khớp.",
       "wrong_audience": "Audience không khớp.",
-      "missing_subject": "Token không có sub.",
-      "no_allowed_role": "Không role nào trong token khớp role của agent."
+      "missing_subject": "Token không có sub."
     },
     "tokenSnippets": "Ký token người dùng",
-    "tokenSnippetsHint": "Code để backend của bạn ký token mà phần đăng nhập qua host sẽ kiểm tra."
+    "tokenSnippetsHint": "Code để backend của bạn ký token mà phần đăng nhập qua host sẽ kiểm tra.",
+    "serverKeyHint": "Server của bạn gọi với tư cách chính nó. Có thể ghi rõ người dùng của mình bằng external_user_id, ví dụ id chat Telegram.",
+    "publicHint": "Ai có đường dẫn cũng chat được mà không cần đăng nhập.",
+    "privateHint": "Thành viên của workspace chat sau khi đăng nhập.",
+    "attributes": "Thông tin đưa vào prompt"
   },
   "toolArguments": {
     "none": "Không có chi tiết.",
@@ -1264,17 +1173,15 @@
       "meaning": "Ý nghĩa"
     },
     "apps": {
-      "description": "Một agent mà agent khác có thể hỏi. Nó trả lời bằng prompt và tài liệu riêng, theo role bạn chọn.",
+      "description": "Một agent mà agent khác có thể hỏi. Nó trả lời bằng prompt, tài liệu và công cụ riêng.",
       "empty": "Chưa có agent nào làm công cụ.",
       "add": "Thêm agent",
       "addTitle": "Dùng một agent làm công cụ",
       "editTitle": "Sửa công cụ",
       "app": "Agent",
       "chooseApp": "Chọn agent",
-      "role": "Chạy với role",
-      "roleHint": "Nó đọc được những gì role này được đọc, bất kể ai hỏi.",
       "descriptionHint": "Nói agent này trả lời được những câu hỏi nào.",
-      "runsAs": "{{app}}, với role {{role}}"
+      "asks": "Hỏi {{app}}"
     },
     "sandbox": {
       "description": "Nơi công cụ run_code chạy mã Python do model viết.",
@@ -1310,7 +1217,6 @@
     "displayLabel": "Tên hiện trong chat",
     "displayLabelHint": "Người dùng thấy tên này thay cho tên kỹ thuật, ví dụ \"Tạo phiếu hỗ trợ\".",
     "who": "Ai được dùng",
-    "modeFor": "Quyền của {{role}}",
     "modes": {
       "allow": "Cho phép",
       "approval": "Cần duyệt",
@@ -1351,7 +1257,7 @@
       "admin": "Admin duyệt",
       "end_user": "Người dùng xác nhận"
     },
-    "visitorsCannotConfirm": "Khách chưa đăng nhập không xác nhận được.",
+    "visitorsCannotConfirm": "Khách không đăng nhập không tự xác nhận được, nên admin sẽ duyệt.",
     "approvalMinutes": "Thời gian để duyệt (phút)",
     "suggestedUpTo": "Để trống: {{suggested}}. Tối đa {{max}}.",
     "onTimeout": "Khi không ai duyệt",
@@ -1366,7 +1272,8 @@
     "maxToolCalls": "Số lượt gọi công cụ trong một câu trả lời",
     "advanced": "Nâng cao",
     "advancedHint": "Chỉ cần duyệt với một số tham số, thời gian chờ duyệt và giới hạn số lần gọi.",
-    "conditionFor": "Khi nào {{role}} cần duyệt"
+    "mode": "Agent được làm gì với công cụ này",
+    "condition": "Khi nào cần duyệt"
   },
   "approvals": {
     "title": "Phê duyệt",
@@ -1387,7 +1294,7 @@
       "answered": "Đã trả lời",
       "declined": "Đã từ chối"
     },
-    "askedBy": "{{app}} · {{who}} hỏi với role {{role}}",
+    "askedBy": "{{app}} · {{who}} hỏi",
     "askedAt": "Yêu cầu lúc {{when}}",
     "conversation": "Tin nhắn gần nhất",
     "user": "Người dùng:",
@@ -1460,7 +1367,7 @@
     "hero": {
       "badge": "Self-hosted · Docker Compose · RAG phân quyền & Duyệt công cụ",
       "title": "Gắn AI Agent chuẩn production cạnh mọi ứng dụng.",
-      "subtitle": "Thêm một service vào docker-compose.yml và một thẻ script vào website. Cấu hình prompt theo vai trò, RAG lọc quyền truy cập, phê duyệt công cụ và nhật ký kiểm toán ngay trong Admin UI.",
+      "subtitle": "Thêm một service vào docker-compose.yml và một thẻ script vào website. Quản lý agent và prompt, RAG theo phạm vi agent, phê duyệt công cụ và nhật ký kiểm toán ngay trong Admin UI.",
       "ctaPrimary": "Mở Admin Console",
       "ctaSecondary": "Cài đặt trong 2 phút"
     },
@@ -1472,7 +1379,7 @@
       },
       "approval": {
         "title": "Hoàn tiền đơn hàng",
-        "meta": "Yêu cầu từ Support Assistant · người gọi: minh@company.io (vai trò: staff)",
+        "meta": "Yêu cầu từ Support Assistant · người gọi: minh@company.io",
         "paused": "Đang chờ · Hết hạn sau 24 phút",
         "approved": "Đã duyệt · Đã chạy tiếp",
         "rejected": "Đã từ chối · Đã báo model",
@@ -1484,13 +1391,13 @@
         "reset": "Thử lại demo"
       },
       "rag": {
-        "title": "Kiểm thử truy xuất · Lọc theo vai trò",
-        "badge": "role = anonymous",
+        "title": "Kiểm thử truy xuất · Theo phạm vi agent",
+        "badge": "agent = Support",
         "allowed": "được đọc",
         "filtered": "đã lọc bỏ",
         "doc1": "Gói năm hỗ trợ hoàn tiền theo tỷ lệ trong vòng 14 ngày…",
         "doc2": "Chủ workspace có thể mời thêm admin hoặc thành viên…",
-        "doc3": "Bị loại ngay trong mệnh đề WHERE vector (yêu cầu role: staff)"
+        "doc3": "Bị loại ngay trong mệnh đề WHERE vector (knowledge base của agent khác)"
       },
       "embed": {
         "title": "Web widget · Nhúng đa tên miền",
@@ -1505,9 +1412,9 @@
       "title": "Không chỉ là bọc prompt. Một runtime có kiểm soát.",
       "subtitle": "Chính sách không bao giờ bị hard-code. Backend của bạn chứng thực người dùng; Agent Harness thực thi quyền đọc tài liệu và bước duyệt trước khi gọi công cụ.",
       "identityTitle": "Xác thực danh tính người dùng",
-      "identityDesc": "Backend ký JWT ngắn hạn xác minh qua JWKS hoặc khóa ES256 sinh trên trình duyệt, đi kèm ánh xạ vai trò rõ ràng và công cụ kiểm thử token.",
+      "identityDesc": "Backend ký JWT ngắn hạn xác minh qua JWKS hoặc khóa ES256 sinh trên trình duyệt, kèm công cụ kiểm thử token.",
       "ragTitle": "Hybrid RAG lọc quyền ngay trong truy vấn",
-      "ragDesc": "Phân tích tài liệu bằng Docling, cắt đoạn parent-child, tìm kiếm kết hợp vector + toàn văn và spotlighting—lọc theo vai trò ngay tầng cơ sở dữ liệu.",
+      "ragDesc": "Phân tích tài liệu bằng Docling, cắt đoạn parent-child, tìm kiếm kết hợp vector + toàn văn và spotlighting, giới hạn trong tài liệu của agent ngay tầng cơ sở dữ liệu.",
       "approvalTitle": "Con người duyệt từng lệnh gọi công cụ",
       "approvalDesc": "Chạy bằng Pydantic AI hỗ trợ MCP over HTTP (ghim mô tả tool), OpenAPI, HTTP API và code sandbox cô lập. Lệnh có tác động ngoài sẽ tạm dừng có idempotency chờ duyệt.",
       "opsTitle": "Draft Playground, giới hạn tần suất & Audit log",
@@ -1516,7 +1423,7 @@
     "arch": {
       "eyebrow": "Kiến trúc self-hosted lắp ghép",
       "title": "Một Docker image. Thay thế linh hoạt từng tầng.",
-      "subtitle": "Chỉ master key mã hóa và chuỗi kết nối hạ tầng nằm trong biến môi trường. Mọi provider, prompt, vai trò và chính sách đều lưu trong PostgreSQL và chỉnh trực tiếp trên Admin UI.",
+      "subtitle": "Chỉ master key mã hóa và chuỗi kết nối hạ tầng nằm trong biến môi trường. Mọi provider, prompt và chính sách đều lưu trong PostgreSQL và chỉnh trực tiếp trên Admin UI.",
       "edgeTitle": "Ứng dụng & Kênh chat",
       "edgeDesc": "Iframe widget, trang chat /s/:code, trợ lý Console, REST/SSE API",
       "apiTitle": "FastAPI + SSE Relay",
@@ -1709,7 +1616,6 @@
       "use": "Dùng agent có sẵn",
       "define": "Định nghĩa tại đây",
       "agent": "Agent",
-      "role": "Role",
       "tools": "Tool",
       "source": "Lấy agent từ đâu"
     },
@@ -1818,7 +1724,6 @@
       "message": "Tin nhắn",
       "instructions": "Hướng dẫn",
       "agent_id": "Agent",
-      "role_id": "Role",
       "mode": "Lấy agent từ đâu",
       "tools": "Tool",
       "tool": "Tool",

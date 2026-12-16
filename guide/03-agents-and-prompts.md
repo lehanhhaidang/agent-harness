@@ -1,0 +1,75 @@
+# Agents and Prompts
+
+An **agent** is one chatbot. It has a **model**, a **prompt**, the **knowledge bases** it answers from, the **tools** it may use, and **deployments** that let people reach it.
+
+## Creating an agent
+
+1. Open **Agents** and click **Create agent**.
+2. Enter a name and choose a model. The agent starts with a short prompt, already published, and opens on its **Prompt** page.
+
+The agent's menu:
+
+- **Overview:** the readiness checklist (below).
+- **Prompt:** the agent's prompt, its history, and a chat to try the draft.
+- **Model:** the agent's provider and model.
+- **Knowledge:** the knowledge bases the agent searches. See [08-knowledge-bases.md](08-knowledge-bases.md).
+- **Tools:** the tools the agent may use. See [11-tools.md](11-tools.md).
+- **Deployments:** how people reach the agent. See [04-deployments.md](04-deployments.md).
+- **Usage:** messages and tokens per day.
+- **Settings:** the agent's name.
+
+## The readiness checklist
+
+The **Overview** lists everything a working chat needs and marks each item **Done**, **Missing**, **Blocked**, or **Warning**, with a **Fix** link. The agent shows **Ready** or **N to fix** on every page and in the agent list.
+
+| Check | What it means when it fails |
+|---|---|
+| Model | The agent has no model, or its provider is not connected. |
+| Published prompt | The agent has no published prompt, so its chats fail. |
+| Knowledge indexed | An attached knowledge base has no indexed document yet. |
+| Widget entry | A widget lets nobody in: it has neither anonymous access with an allowed origin nor sign-in from your website. |
+| Any deployment | No deployment is turned on. |
+
+When something does not work, start with this checklist.
+
+## Choosing the model
+
+On the agent's **Model** page, choose a **Provider** and enter the **Model** name (for example `gpt-4o-mini`).
+
+## Writing and publishing the prompt
+
+Open **Prompt**.
+
+- **Draft:** the instructions the chatbot follows. Leaving the field saves the draft. End users never see a draft.
+- **Publish** makes the draft a new numbered version (version 1, 2, …) that end users get right away.
+- **History** lists published versions. **Restore to draft** copies an old version into the draft; publish it to make it live again.
+
+An agent without a published prompt cannot answer: its chats show "This chat is not set up yet".
+
+## Trying a draft before publishing
+
+The **Try it** panel beside the prompt chats with the saved draft, using the agent's knowledge and tools, before any end user sees it.
+
+- **New chat** starts over. Nothing from this panel is kept.
+- Tools that need approval are refused here, since nobody waits for a decision in a trial.
+
+### Variables in a prompt
+
+You can insert these into a prompt:
+
+| Variable | Value |
+|---|---|
+| `{{user.id}}` | The user's id from your website (signed-in users only). |
+| `{{user.name}}` | The user's name, if your website sends it (signed-in users only). |
+| `{{user.email}}` | The user's email, if your website sends it (signed-in users only). |
+| `{{knowledge}}` | Where the found document excerpts go. Without it, they are added after the prompt. |
+
+A variable without a value becomes empty, for example `{{user.name}}` for an anonymous visitor. Always write the `user.` prefix: `{{name}}` stays empty.
+
+## Different audiences
+
+Everyone who can chat with an agent gets the same prompt, knowledge, and tools. When some users need other answers or must not read some documents, for example staff and customers, create a separate agent for each audience, attach only the knowledge base each may read, and give each its own deployment. See [09-access-and-security.md](09-access-and-security.md).
+
+## Usage
+
+The agent's **Usage** page shows, per day in UTC, over the last 7, 30, or 90 days: messages, failed messages, input tokens, output tokens, and cached tokens.

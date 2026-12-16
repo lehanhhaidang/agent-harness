@@ -32,11 +32,9 @@ function currentSettings(app: AppResponse): AppSettingsBody {
     allowed_origins: app.allowed_origins,
     model: app.model,
     anonymous_enabled: app.anonymous_enabled,
-    anonymous_role: app.anonymous_role ?? null,
     jwt_issuer: app.jwt_issuer ?? null,
     jwt_audience: app.jwt_audience ?? null,
     jwks_url: app.jwks_url ?? null,
-    roles_claim: app.roles_claim,
     history_enabled: app.history_enabled,
     show_tool_activity: app.show_tool_activity,
   };
@@ -59,7 +57,6 @@ export function readSettings(form: FormData, app: AppResponse): AppSettingsBody 
     jwt_issuer: has("jwt_issuer") ? formOptionalText(form, "jwt_issuer") : base.jwt_issuer,
     jwt_audience: has("jwt_audience") ? formOptionalText(form, "jwt_audience") : base.jwt_audience,
     jwks_url: has("jwks_url") ? formOptionalText(form, "jwks_url") : base.jwks_url,
-    roles_claim: has("roles_claim") ? formText(form, "roles_claim").trim() : base.roles_claim,
   };
 }
 
@@ -75,11 +72,9 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     (model.provider ?? null) === (app.model.provider ?? null) &&
     (model.model ?? null) === (app.model.model ?? null) &&
     body.anonymous_enabled === app.anonymous_enabled &&
-    (body.anonymous_role ?? null) === (app.anonymous_role ?? null) &&
     (body.jwt_issuer ?? null) === (app.jwt_issuer ?? null) &&
     (body.jwt_audience ?? null) === (app.jwt_audience ?? null) &&
     (body.jwks_url ?? null) === (app.jwks_url ?? null) &&
-    body.roles_claim === app.roles_claim &&
     (body.history_enabled ?? true) === app.history_enabled &&
     (body.show_tool_activity ?? true) === app.show_tool_activity
   );
@@ -112,7 +107,6 @@ export function AppSettingsForm({
     const model = body.model ?? { provider: null, model: null };
     // Guard incomplete paired states so the admin can finish choosing the companion field first.
     if (((model.provider ?? null) === null) !== ((model.model ?? null) === null)) return;
-    if (body.anonymous_enabled && !body.anonymous_role) return;
     if (sameSettings(body, app)) return;
 
     setActiveSection(section);

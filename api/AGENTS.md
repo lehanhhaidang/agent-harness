@@ -63,7 +63,7 @@ Ruff selection, with default thresholds: `B`, `C4`, `E`, `F`, `FURB`, `I`, `N`, 
 
 - An invariant is a condition that every valid state preserves. Document each invariant in the docstring of the module, class, or function that owns it; use a comment for a local invariant.
 - Ports, application services, and repositories document in their docstrings: accepted inputs, required state, results, side effects, raised errors, and which invariants hold after success and after failure. Small private helpers are exempt.
-- The harness's central invariant: **an end user sees and affects only what their role permits.** Every port that touches knowledge or tools states how it preserves this invariant.
+- The harness's central invariant: **an end user sees and affects only what the agent they talk to was given**: its own knowledge bases and the tools an admin attached and did not block. Every port that touches knowledge or tools states how it preserves this invariant. Per-user access returns as the Access module (spec AC-01).
 
 ## Skills
 
