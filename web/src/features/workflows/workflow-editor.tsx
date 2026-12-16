@@ -82,7 +82,14 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const graph = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
-  const { problems, status } = useAutosave(workflow.id, graph);
+  const { problems: found, status } = useAutosave(workflow.id, graph);
+  const [checked, setChecked] = useState(false);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  // A problem shows once its setting was edited, and every problem once the admin tried to publish:
+  // a step just added is not "wrong" before anyone filled it in.
+  const problems = checked
+    ? found
+    : found.filter((problem) => touched.has(`${problem.node}:${problem.setting?.split(".")[0]}`));
   const states = useRunStates(runId);
 
   const shown = nodes.map((item) => ({
@@ -113,12 +120,20 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
     setNodes((current) => [...current, ...toFlow({ nodes: [node], edges: [] }).nodes]);
     setSelected(key);
   };
-  const updateNode = (key: string, change: Partial<GraphNode>) =>
+  const updateNode = (key: string, change: Partial<GraphNode>) => {
+    const before = nodes.find((item) => item.id === key)?.data.node.settings ?? {};
+    if (change.settings) {
+      const edited = Object.keys({ ...before, ...change.settings }).filter(
+        (name) => JSON.stringify(before[name]) !== JSON.stringify(change.settings?.[name]),
+      );
+      setTouched((old) => new Set([...old, ...edited.map((name) => `${key}:${name}`)]));
+    }
     setNodes((current) =>
       current.map((item) =>
         item.id === key ? { ...item, data: { node: { ...item.data.node, ...change } } } : item,
       ),
     );
+  };
   const current = nodes.find((item) => item.id === selected)?.data.node;
 
   return (
@@ -127,6 +142,8 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
         workflow={workflow}
         status={status}
         problems={problems}
+        allProblems={found}
+        onCheck={() => setChecked(true)}
         onSelect={setSelected}
         onRun={setRunId}
       />
@@ -201,12 +218,16 @@ function TopBar({
   workflow,
   status,
   problems,
+  allProblems,
+  onCheck,
   onSelect,
   onRun,
 }: {
   workflow: WorkflowResponse;
   status: string;
   problems: ProblemResponse[];
+  allProblems: ProblemResponse[];
+  onCheck: () => void;
   onSelect: (key: string | null) => void;
   onRun: (runId: string) => void;
 }) {
@@ -244,8 +265,14 @@ function TopBar({
         </RunDialog>
         <Button
           variant="secondary"
-          disabled={publish.isPending || problems.length > 0}
-          onClick={() =>
+          disabled={publish.isPending}
+          onClick={() => {
+            onCheck();
+            if (allProblems.length) {
+              onSelect(allProblems.find((problem) => problem.node)?.node ?? null);
+              toast.add({ title: t("workflows.problems", { count: allProblems.length }) });
+              return;
+            }
             publish.mutate(
               { path: { workflow_id: workflow.id } },
               {
@@ -253,8 +280,8 @@ function TopBar({
                   toast.add({ title: t("workflows.published", { version: version.version }) }),
                 onError: (error) => toast.add({ title: errorText(error) }),
               },
-            )
-          }
+            );
+          }}
         >
           <Upload size={14} aria-hidden="true" />
           {t("workflows.publish")}
