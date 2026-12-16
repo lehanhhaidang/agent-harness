@@ -753,7 +753,7 @@ export type AttachedToolResponse = {
 /**
  * AuditAction
  */
-export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'input.requested' | 'input.answered' | 'input.declined' | 'input.cancelled' | 'input.expired' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
+export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'input.requested' | 'input.answered' | 'input.declined' | 'input.cancelled' | 'input.expired' | 'workflow.published' | 'workflow.turned_on' | 'workflow.turned_off' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
 
 /**
  * AuditActor
@@ -1764,13 +1764,19 @@ export type DocumentResponse = {
 export type DocumentStatus = 'queued' | 'parsing' | 'chunking' | 'embedding' | 'ready' | 'error';
 
 /**
- * DraftBody
+ * DraftSavedResponse
  */
-export type DraftBody = {
+export type DraftSavedResponse = {
     /**
-     * Content
+     * Problems
+     *
+     * What would block publishing; the draft is saved anyway.
      */
-    content: string;
+    problems: Array<ProblemResponse>;
+    /**
+     * Updated At
+     */
+    updated_at: string;
 };
 
 /**
@@ -2973,6 +2979,28 @@ export type PreviewChunkResponse = {
      * Position
      */
     position: number;
+};
+
+/**
+ * ProblemResponse
+ */
+export type ProblemResponse = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Node
+     *
+     * The node's key; null for a problem of the whole graph.
+     */
+    node: string | null;
+    /**
+     * Setting
+     *
+     * The setting or output handle at fault, when there is one.
+     */
+    setting: string | null;
 };
 
 /**
@@ -4787,6 +4815,146 @@ export type VerifyTokenResponse = {
 };
 
 /**
+ * VersionResponse
+ */
+export type VersionResponse = {
+    /**
+     * Graph
+     */
+    graph: {
+        [key: string]: unknown;
+    };
+    /**
+     * Published At
+     */
+    published_at: string;
+    /**
+     * Published By
+     */
+    published_by: string | null;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * VersionSummaryResponse
+ */
+export type VersionSummaryResponse = {
+    /**
+     * Published At
+     */
+    published_at: string;
+    /**
+     * Published By
+     */
+    published_by: string | null;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
+ * WorkflowInfoBody
+ */
+export type WorkflowInfoBody = {
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * WorkflowResponse
+ */
+export type WorkflowResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Draft
+     */
+    draft: {
+        [key: string]: unknown;
+    };
+    /**
+     * Draft Updated At
+     */
+    draft_updated_at: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Published Version
+     *
+     * The version triggers run; null until the first publish.
+     */
+    published_version: number | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * WorkflowSummaryResponse
+ */
+export type WorkflowSummaryResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Published Version
+     *
+     * The version triggers run; null until the first publish.
+     */
+    published_version: number | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * DraftBody
+ */
+export type ControllersConsoleAppsDraftBody = {
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
  * SessionResponse
  */
 export type ControllersConsoleAuthSessionResponse = {
@@ -4794,6 +4962,20 @@ export type ControllersConsoleAuthSessionResponse = {
      * Account Id
      */
     account_id: string;
+};
+
+/**
+ * DraftBody
+ */
+export type ControllersConsoleWorkflowsDraftBody = {
+    /**
+     * Graph
+     *
+     * The graph as the canvas holds it: `{"nodes": [...], "edges": [...]}`.
+     */
+    graph: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -5172,7 +5354,7 @@ export type GetPromptResponses = {
 export type GetPromptResponse = GetPromptResponses[keyof GetPromptResponses];
 
 export type SavePromptDraftData = {
-    body: DraftBody;
+    body: ControllersConsoleAppsDraftBody;
     path: {
         /**
          * Role Id
@@ -8470,6 +8652,329 @@ export type TryToolResponses = {
 };
 
 export type TryToolResponse2 = TryToolResponses[keyof TryToolResponses];
+
+export type ListWorkflowsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflows';
+};
+
+export type ListWorkflowsResponses = {
+    /**
+     * Response List Workflows
+     *
+     * Successful Response
+     */
+    200: Array<WorkflowSummaryResponse>;
+};
+
+export type ListWorkflowsResponse = ListWorkflowsResponses[keyof ListWorkflowsResponses];
+
+export type CreateWorkflowData = {
+    body: WorkflowInfoBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflows';
+};
+
+export type CreateWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkflowError = CreateWorkflowErrors[keyof CreateWorkflowErrors];
+
+export type CreateWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    201: WorkflowResponse;
+};
+
+export type CreateWorkflowResponse = CreateWorkflowResponses[keyof CreateWorkflowResponses];
+
+export type DeleteWorkflowData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}';
+};
+
+export type DeleteWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteWorkflowError = DeleteWorkflowErrors[keyof DeleteWorkflowErrors];
+
+export type DeleteWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteWorkflowResponse = DeleteWorkflowResponses[keyof DeleteWorkflowResponses];
+
+export type GetWorkflowData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}';
+};
+
+export type GetWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowError = GetWorkflowErrors[keyof GetWorkflowErrors];
+
+export type GetWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowResponse;
+};
+
+export type GetWorkflowResponse = GetWorkflowResponses[keyof GetWorkflowResponses];
+
+export type RenameWorkflowData = {
+    body: WorkflowInfoBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}';
+};
+
+export type RenameWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenameWorkflowError = RenameWorkflowErrors[keyof RenameWorkflowErrors];
+
+export type RenameWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowResponse;
+};
+
+export type RenameWorkflowResponse = RenameWorkflowResponses[keyof RenameWorkflowResponses];
+
+export type SaveDraftData = {
+    body: ControllersConsoleWorkflowsDraftBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/draft';
+};
+
+export type SaveDraftErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveDraftError = SaveDraftErrors[keyof SaveDraftErrors];
+
+export type SaveDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: DraftSavedResponse;
+};
+
+export type SaveDraftResponse = SaveDraftResponses[keyof SaveDraftResponses];
+
+export type SetEnabledData = {
+    body: EnabledBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/enabled';
+};
+
+export type SetEnabledErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetEnabledError = SetEnabledErrors[keyof SetEnabledErrors];
+
+export type SetEnabledResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowResponse;
+};
+
+export type SetEnabledResponse = SetEnabledResponses[keyof SetEnabledResponses];
+
+export type PublishWorkflowData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/publish';
+};
+
+export type PublishWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PublishWorkflowError = PublishWorkflowErrors[keyof PublishWorkflowErrors];
+
+export type PublishWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    201: VersionSummaryResponse;
+};
+
+export type PublishWorkflowResponse = PublishWorkflowResponses[keyof PublishWorkflowResponses];
+
+export type ListVersionsData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/versions';
+};
+
+export type ListVersionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListVersionsError = ListVersionsErrors[keyof ListVersionsErrors];
+
+export type ListVersionsResponses = {
+    /**
+     * Response List Versions
+     *
+     * Successful Response
+     */
+    200: Array<VersionSummaryResponse>;
+};
+
+export type ListVersionsResponse = ListVersionsResponses[keyof ListVersionsResponses];
+
+export type GetVersionData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Version
+         */
+        version: number;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/versions/{version}';
+};
+
+export type GetVersionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetVersionError = GetVersionErrors[keyof GetVersionErrors];
+
+export type GetVersionResponses = {
+    /**
+     * Successful Response
+     */
+    200: VersionResponse;
+};
+
+export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
+
+export type RestoreVersionData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Version
+         */
+        version: number;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/versions/{version}/restore';
+};
+
+export type RestoreVersionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RestoreVersionError = RestoreVersionErrors[keyof RestoreVersionErrors];
+
+export type RestoreVersionResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowResponse;
+};
+
+export type RestoreVersionResponse = RestoreVersionResponses[keyof RestoreVersionResponses];
 
 export type GetUploadLimitsData = {
     body?: never;

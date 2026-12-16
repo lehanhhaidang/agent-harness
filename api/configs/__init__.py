@@ -21,6 +21,7 @@ from configs.redis import RedisSettings
 from configs.sandbox import SandboxSettings
 from configs.security import SecuritySettings
 from configs.storage import StorageSettings
+from configs.workflows import WorkflowSettings
 
 
 class HarnessSettings(
@@ -38,6 +39,7 @@ class HarnessSettings(
     OutboundSettings,
     StorageSettings,
     ReaderSettings,
+    WorkflowSettings,
 ):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True, validate_by_name=True

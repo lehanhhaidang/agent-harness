@@ -131,6 +131,16 @@ from services.tools.custom_contracts import (
     ToolUrlBlockedError,
 )
 from services.tools.trial import ToolNeedsChatError
+from services.workflows.contracts import (
+    InvalidGraphError,
+    InvalidWorkflowError,
+    InvalidWorkflowNameError,
+    NotPublishedError,
+    VersionNotFoundError,
+    WorkflowNameTakenError,
+    WorkflowNotFoundError,
+    WorkflowsError,
+)
 
 ConsoleError = (
     SetupAgentError
@@ -142,6 +152,7 @@ ConsoleError = (
     | KnowledgeError
     | FilesError
     | ExternalKnowledgeError
+    | WorkflowsError
 )
 _CONSOLE_ERRORS = (
     SetupAgentError,
@@ -153,6 +164,7 @@ _CONSOLE_ERRORS = (
     KnowledgeError,
     FilesError,
     ExternalKnowledgeError,
+    WorkflowsError,
 )
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
@@ -212,6 +224,13 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     PublicUrlNotSetError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "public_url_not_set"),
     AppToolInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "app_tool_invalid"),
     AppNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
+    WorkflowNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_not_found"),
+    VersionNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_version_not_found"),
+    WorkflowNameTakenError: (status.HTTP_409_CONFLICT, "workflow_name_taken"),
+    InvalidWorkflowNameError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow_name"),
+    InvalidGraphError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_graph"),
+    InvalidWorkflowError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"),
+    NotPublishedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_not_published"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),
     AppNameTakenError: (status.HTTP_409_CONFLICT, "app_name_taken"),
@@ -265,7 +284,12 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
 
 def console_error_response(error: ConsoleError) -> JSONResponse:
     status_code, code = _STATUS_AND_CODE.get(type(error), (status.HTTP_400_BAD_REQUEST, "bad_request"))
-    return JSONResponse(status_code=status_code, content={"code": code, "message": error.message})
+    content: dict[str, object] = {"code": code, "message": error.message}
+    if isinstance(error, InvalidWorkflowError):
+        content["problems"] = [{"code": p.code, "node": p.node, "setting": p.setting} for p in error.problems]
+    if isinstance(error, InvalidGraphError):
+        content["reason"] = error.reason
+    return JSONResponse(status_code=status_code, content=content)
 
 
 async def _handle_console_error(_: Request, error: Exception) -> JSONResponse:

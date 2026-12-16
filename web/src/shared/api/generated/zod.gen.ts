@@ -185,6 +185,9 @@ export const zAuditAction = z.enum([
     'input.declined',
     'input.cancelled',
     'input.expired',
+    'workflow.published',
+    'workflow.turned_on',
+    'workflow.turned_off',
     'config.tool_attached',
     'config.tool_detached',
     'config.tool_policy_changed',
@@ -521,13 +524,6 @@ export const zDocumentResponse = z.object({
     size_bytes: z.int(),
     status: zDocumentStatus,
     warnings: z.array(z.string())
-});
-
-/**
- * DraftBody
- */
-export const zDraftBody = z.object({
-    content: z.string().max(50000)
 });
 
 /**
@@ -1186,6 +1182,23 @@ export const zChunkPreviewResponse = z.object({
     chunks: z.array(zPreviewChunkResponse),
     total_chunks: z.int(),
     warnings: z.array(z.string())
+});
+
+/**
+ * ProblemResponse
+ */
+export const zProblemResponse = z.object({
+    code: z.string(),
+    node: z.string().nullable(),
+    setting: z.string().nullable()
+});
+
+/**
+ * DraftSavedResponse
+ */
+export const zDraftSavedResponse = z.object({
+    problems: z.array(zProblemResponse),
+    updated_at: z.iso.datetime()
 });
 
 /**
@@ -2407,10 +2420,77 @@ export const zVerifyTokenResponse = z.object({
 });
 
 /**
+ * VersionResponse
+ */
+export const zVersionResponse = z.object({
+    graph: z.record(z.string(), z.unknown()),
+    published_at: z.iso.datetime(),
+    published_by: z.uuid().nullable(),
+    version: z.int()
+});
+
+/**
+ * VersionSummaryResponse
+ */
+export const zVersionSummaryResponse = z.object({
+    published_at: z.iso.datetime(),
+    published_by: z.uuid().nullable(),
+    version: z.int()
+});
+
+/**
+ * WorkflowInfoBody
+ */
+export const zWorkflowInfoBody = z.object({
+    description: z.string().max(1000).optional().default(''),
+    name: z.string().min(1).max(100)
+});
+
+/**
+ * WorkflowResponse
+ */
+export const zWorkflowResponse = z.object({
+    description: z.string(),
+    draft: z.record(z.string(), z.unknown()),
+    draft_updated_at: z.iso.datetime(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    name: z.string(),
+    published_version: z.int().nullable(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * WorkflowSummaryResponse
+ */
+export const zWorkflowSummaryResponse = z.object({
+    description: z.string(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    name: z.string(),
+    published_version: z.int().nullable(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * DraftBody
+ */
+export const zControllersConsoleAppsDraftBody = z.object({
+    content: z.string().max(50000)
+});
+
+/**
  * SessionResponse
  */
 export const zControllersConsoleAuthSessionResponse = z.object({
     account_id: z.uuid()
+});
+
+/**
+ * DraftBody
+ */
+export const zControllersConsoleWorkflowsDraftBody = z.object({
+    graph: z.record(z.string(), z.unknown())
 });
 
 /**
@@ -2538,7 +2618,7 @@ export const zGetPromptPath = z.object({
  */
 export const zGetPromptResponse = zPromptStateResponse;
 
-export const zSavePromptDraftBody = zDraftBody;
+export const zSavePromptDraftBody = zControllersConsoleAppsDraftBody;
 
 export const zSavePromptDraftPath = z.object({
     role_id: z.uuid()
@@ -3629,6 +3709,111 @@ export const zTryToolPath = z.object({
  * Successful Response
  */
 export const zTryToolResponse2 = zTryToolResponse;
+
+/**
+ * Response List Workflows
+ *
+ * Successful Response
+ */
+export const zListWorkflowsResponse = z.array(zWorkflowSummaryResponse);
+
+export const zCreateWorkflowBody = zWorkflowInfoBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateWorkflowResponse = zWorkflowResponse;
+
+export const zDeleteWorkflowPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteWorkflowResponse = z.void();
+
+export const zGetWorkflowPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowResponse = zWorkflowResponse;
+
+export const zRenameWorkflowBody = zWorkflowInfoBody;
+
+export const zRenameWorkflowPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRenameWorkflowResponse = zWorkflowResponse;
+
+export const zSaveDraftBody = zControllersConsoleWorkflowsDraftBody;
+
+export const zSaveDraftPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveDraftResponse = zDraftSavedResponse;
+
+export const zSetEnabledBody = zEnabledBody;
+
+export const zSetEnabledPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetEnabledResponse = zWorkflowResponse;
+
+export const zPublishWorkflowPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPublishWorkflowResponse = zVersionSummaryResponse;
+
+export const zListVersionsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Versions
+ *
+ * Successful Response
+ */
+export const zListVersionsResponse = z.array(zVersionSummaryResponse);
+
+export const zGetVersionPath = z.object({
+    workflow_id: z.uuid(),
+    version: z.int()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetVersionResponse = zVersionResponse;
+
+export const zRestoreVersionPath = z.object({
+    workflow_id: z.uuid(),
+    version: z.int()
+});
+
+/**
+ * Successful Response
+ */
+export const zRestoreVersionResponse = zWorkflowResponse;
 
 /**
  * Successful Response
