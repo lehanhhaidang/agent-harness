@@ -37,6 +37,7 @@ from controllers.console.setup_agent import router as console_setup_agent_router
 from controllers.console.tool_imports import router as console_tool_imports_router
 from controllers.console.tool_policies import router as console_tool_policies_router
 from controllers.console.tools import router as console_tools_router
+from controllers.console.workflows import requests_router as console_workflow_requests_router
 from controllers.console.workflows import router as console_workflows_router
 from controllers.health import router as health_router
 from controllers.v1.chat import router as v1_chat_router
@@ -114,6 +115,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_embeddings_router,
         console_setup_agent_router,
         console_workflows_router,
+        console_workflow_requests_router,
         widget_session_router,
         widget_chat_router,
         v1_chat_router,

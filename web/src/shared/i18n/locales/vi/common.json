@@ -867,7 +867,8 @@
       "api": "API",
       "console": "Trợ lý console",
       "app_tool": "Được gọi như công cụ",
-      "playground": "Playground"
+      "playground": "Playground",
+      "workflow": "Workflow"
     },
     "kindHints": {
       "widget": "nhúng chat vào website",

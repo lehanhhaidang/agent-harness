@@ -483,7 +483,8 @@ export const zDeploymentKind = z.enum([
     'standalone',
     'api',
     'app_tool',
-    'playground'
+    'playground',
+    'workflow'
 ]);
 
 /**
@@ -2461,6 +2462,14 @@ export const zVersionSummaryResponse = z.object({
 });
 
 /**
+ * WorkflowAnswerBody
+ */
+export const zWorkflowAnswerBody = z.object({
+    action: z.enum(['accept', 'decline']),
+    content: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
  * WorkflowInfoBody
  */
 export const zWorkflowInfoBody = z.object({
@@ -2484,6 +2493,22 @@ export const zWorkflowNodeRunResponse = z.object({
     outputs: z.record(z.string(), z.unknown()),
     started_at: z.iso.datetime().nullable(),
     status: zNodeRunStatus
+});
+
+/**
+ * WorkflowRequestResponse
+ */
+export const zWorkflowRequestResponse = z.object({
+    created_at: z.iso.datetime(),
+    details: z.record(z.string(), z.unknown()),
+    expires_at: z.iso.datetime(),
+    id: z.uuid(),
+    kind: z.string(),
+    message: z.string(),
+    node_key: z.string(),
+    run_id: z.uuid(),
+    workflow_id: z.uuid(),
+    workflow_name: z.string()
 });
 
 /**
@@ -3815,6 +3840,24 @@ export const zTryToolPath = z.object({
  * Successful Response
  */
 export const zTryToolResponse2 = zTryToolResponse;
+
+/**
+ * Response List Workflow Requests
+ *
+ * Successful Response
+ */
+export const zListWorkflowRequestsResponse = z.array(zWorkflowRequestResponse);
+
+export const zAnswerWorkflowRequestBody = zWorkflowAnswerBody;
+
+export const zAnswerWorkflowRequestPath = z.object({
+    request_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAnswerWorkflowRequestResponse = z.void();
 
 /**
  * Response List Workflows

@@ -6,6 +6,7 @@ the row. Ending a run is a conditional write from `running` (or `queued`, for a 
 
 from collections.abc import Mapping, Sequence
 from typing import Any, cast
+from uuid import UUID
 
 from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
@@ -131,6 +132,32 @@ class SqlWorkflowRunStore:
                 return
             row.status, row.inputs, row.attempts = NodeRunStatus.RUNNING, dict(inputs), row.attempts + 1
             row.error_code = row.error_message = row.handle = None
+
+    def rerun_node(self, run_id: WorkflowRunId, key: str) -> None:
+        self._update_node(run_id, key, status=NodeRunStatus.RUNNING, waiting_on=None)
+
+    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID, outputs: Mapping[str, Any]) -> None:
+        now = utcnow()
+        with self._sessions.begin() as session:
+            session.execute(
+                update(WorkflowNodeRun)
+                .where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
+                .values(status=NodeRunStatus.WAITING, waiting_on=waiting_on, outputs=dict(outputs), updated_at=now)
+            )
+            session.execute(
+                update(WorkflowRun)
+                .where(WorkflowRun.id == run_id, WorkflowRun.status == WorkflowRunStatus.RUNNING)
+                .values(status=WorkflowRunStatus.WAITING, updated_at=now)
+            )
+
+    def run_waiting_on(self, waiting_on: UUID) -> WorkflowRunId | None:
+        with self._sessions() as session:
+            found = session.scalar(
+                select(WorkflowNodeRun.run_id).where(
+                    WorkflowNodeRun.waiting_on == waiting_on, WorkflowNodeRun.status == NodeRunStatus.WAITING
+                )
+            )
+            return None if found is None else WorkflowRunId(found)
 
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
         self._update_node(run_id, key, outputs=dict(outputs))

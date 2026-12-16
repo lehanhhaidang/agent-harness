@@ -38,7 +38,7 @@ from models.providers import ProviderCredential
 from models.sandbox import CodeSandboxSetting
 from models.tool_policy import AppToolAttachment, AppToolRoleMode
 from models.tools import AppTool, ToolCredential, ToolImport
-from models.workflows import Workflow, WorkflowNodeRun, WorkflowRun, WorkflowVersion
+from models.workflows import Workflow, WorkflowNodeRun, WorkflowRequest, WorkflowRun, WorkflowVersion
 
 __all__ = [
     "Account",
@@ -82,6 +82,7 @@ __all__ = [
     "UploadedFile",
     "Workflow",
     "WorkflowNodeRun",
+    "WorkflowRequest",
     "WorkflowRun",
     "WorkflowVersion",
     "Workspace",

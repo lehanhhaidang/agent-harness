@@ -3,10 +3,12 @@
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 
-from domain.workflows.graph import FALSE, OUT, TRUE
+from domain.workflows.graph import APPROVED, FALSE, OUT, REJECTED, TRUE
 from domain.workflows.values import (
     Scope,
     VariableMissingError,
@@ -19,12 +21,19 @@ from domain.workflows.values import (
 )
 from enums.workflows import NodeType
 from libs.caller import WorkspaceId
+from libs.clock import utcnow
 from services.workflows.run_contracts import (
+    DefinedAgent,
+    NewRequest,
     NodeFailedError,
     NodeResult,
+    NodeWaitingError,
+    RequestState,
     RunLimits,
+    WorkflowAgents,
     WorkflowKnowledge,
     WorkflowModels,
+    WorkflowRequests,
     WorkflowRunId,
     WorkflowTools,
 )
@@ -44,6 +53,9 @@ class Step:
     settings: Mapping[str, Any]
     scope: Scope
     attempt: int = 1
+    earlier: Mapping[str, Any] = field(default_factory=dict)
+    """What the node stored while it waited: the chat run or request it waits on."""
+    workflow_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +66,9 @@ class StepTools:
     tools: WorkflowTools
     knowledge: WorkflowKnowledge
     limits: RunLimits
+    agents: WorkflowAgents | None = None
+    requests: WorkflowRequests | None = None
+    clock: Callable[[], datetime] = utcnow
 
 
 def run_step(step: Step, deps: StepTools) -> NodeResult:
@@ -103,9 +118,12 @@ def _llm(step: Step, deps: StepTools) -> NodeResult:
 
 
 def _tool(step: Step, deps: StepTools) -> NodeResult:
-    if step.settings.get("mode") == "approval":
-        raise NodeFailedError("approval_unavailable", "Tool steps that need approval are not available yet.")
     arguments = {name: resolve(str(value), step.scope) for name, value in step.settings.get("arguments", {}).items()}
+    if step.settings.get("mode") == "approval":
+        details = {"tool": str(step.settings["tool"]), "arguments": arguments}
+        state = _asked(step, deps, Question("tool", f"Run {details['tool']}?", details, 24))
+        if state.status != "answered":
+            raise NodeFailedError("tool_call_rejected", "An admin did not approve this tool call.")
     key = f"workflow:{step.run_id}:{step.key}:{step.attempt}"
     text = deps.tools.call(step.workspace_id, step.run_id, str(step.settings["tool"]), arguments, key)
     outputs: dict[str, Any] = {"text": text}
@@ -126,8 +144,88 @@ def _knowledge(step: Step, deps: StepTools) -> NodeResult:
     return NodeResult({"passages": listed, "text": "\n\n".join(p.text for p in passages)}, OUT)
 
 
-def _unavailable(step: Step, deps: StepTools) -> NodeResult:  # noqa: ARG001
-    raise NodeFailedError(f"{step.kind.value}_unavailable", "This kind of step is not available yet.")
+def _agent(step: Step, deps: StepTools) -> NodeResult:
+    """Run the agent on its hidden `workflow` channel and wait until it answers."""
+    if deps.agents is None:
+        raise NodeFailedError("agent_unavailable")
+    chat_run = step.earlier.get("chat_run_id")
+    if chat_run is None:
+        agent_id, role_id = _agent_of(step, deps.agents)
+        message = fill(str(step.settings["message"]), step.scope)
+        agents = deps.agents
+        started = agents.create(step.workspace_id, agent_id, role_id, message)
+        raise NodeWaitingError(started, {"chat_run_id": str(started)}, then=lambda: agents.launch(started))
+    state = deps.agents.state(UUID(str(chat_run)))
+    if not state.finished:
+        raise NodeWaitingError(UUID(str(chat_run)), step.earlier)
+    if state.error_code:
+        raise NodeFailedError(state.error_code, "The agent could not answer.")
+    outputs = {"answer": state.answer, "sources": list(state.sources), "chat_run_id": str(chat_run)}
+    return NodeResult(outputs, OUT, state.input_tokens, state.output_tokens)
+
+
+def _agent_of(step: Step, agents: WorkflowAgents) -> tuple[UUID, UUID]:
+    settings = step.settings
+    if settings.get("mode") == "use":
+        try:
+            return UUID(str(settings["agent_id"])), UUID(str(settings["role_id"]))
+        except ValueError as error:
+            raise NodeFailedError("agent_not_found", "The chosen agent no longer exists.") from error
+    if step.workflow_id is None:
+        raise NodeFailedError("agent_unavailable")
+    tools = tuple((str(t["name"]), str(t.get("mode", "allow"))) for t in settings.get("tools", []))
+    defined = DefinedAgent(
+        workflow_id=step.workflow_id,  # pyrefly: ignore[bad-argument-type]
+        node_key=step.key.split(":")[0],
+        model=settings["model"],
+        instructions=str(settings["instructions"]),
+        tools=tools,
+    )
+    return agents.defined(step.workspace_id, defined)
+
+
+def _ask(step: Step, deps: StepTools) -> NodeResult:
+    kind = str(step.settings["kind"])
+    details = {name: step.settings[name] for name in ("options", "fields") if name in step.settings}
+    message = fill(str(step.settings["message"]), step.scope)
+    state = _asked(step, deps, Question(kind, message, details, int(step.settings.get("wait_hours", 24))))
+    answered = state.status == "answered"
+    if kind == "approval":
+        outputs = {"decision": "approved" if answered else "rejected", "answered_by": state.decided_by}
+        return NodeResult(outputs, APPROVED if answered else REJECTED)
+    if not answered:
+        raise NodeFailedError("no_answer", "Nobody answered in time." if state.status == "expired" else "Declined.")
+    return NodeResult({"answer": dict(state.answer or {}), "answered_by": state.decided_by}, OUT)
+
+
+@dataclass(frozen=True, slots=True)
+class Question:
+    kind: str
+    message: str
+    details: Mapping[str, Any]
+    hours: int
+
+
+def _asked(step: Step, deps: StepTools, question: Question) -> RequestState:
+    """The decided request of this step; asks first, and waits while nobody decided."""
+    if deps.requests is None:
+        raise NodeFailedError("ask_unavailable")
+    request = step.earlier.get("request_id")
+    if request is None:
+        new = NewRequest(
+            run_id=step.run_id,
+            node_key=step.key,
+            kind=question.kind,
+            message=question.message,
+            details=question.details,
+            expires_at=deps.clock() + timedelta(hours=question.hours),
+        )
+        created = deps.requests.create(step.workspace_id, new)
+        raise NodeWaitingError(created, {"request_id": str(created)})
+    state = deps.requests.state(UUID(str(request)))
+    if state.status == "pending":
+        raise NodeWaitingError(UUID(str(request)), step.earlier)
+    return state
 
 
 def _json(text: str) -> Any:
@@ -168,7 +266,7 @@ RUNNERS: Mapping[NodeType, Callable[[Step, StepTools], NodeResult]] = {
     NodeType.LLM: _llm,
     NodeType.TOOL: _tool,
     NodeType.KNOWLEDGE: _knowledge,
-    NodeType.AGENT: _unavailable,
-    NodeType.ASK: _unavailable,
+    NodeType.AGENT: _agent,
+    NodeType.ASK: _ask,
 }
 """For-each runs in the run service, which stores each item as it ends."""

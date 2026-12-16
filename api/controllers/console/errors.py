@@ -141,6 +141,7 @@ from services.workflows.contracts import (
     WorkflowNotFoundError,
     WorkflowsError,
 )
+from services.workflows.request_contracts import AlreadyDecidedError, InvalidAnswerError, RequestNotFoundError
 from services.workflows.run_contracts import InvalidInputsError, RunNotFoundError, TooManyRunsError
 
 ConsoleError = (
@@ -233,6 +234,9 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidWorkflowError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"),
     NotPublishedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_not_published"),
     RunNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_run_not_found"),
+    RequestNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_request_not_found"),
+    AlreadyDecidedError: (status.HTTP_409_CONFLICT, "already_decided"),
+    InvalidAnswerError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_answer"),
     TooManyRunsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_runs"),
     InvalidInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_inputs"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),

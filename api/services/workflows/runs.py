@@ -9,6 +9,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
@@ -33,6 +34,7 @@ from services.workflows.run_contracts import (
     NodeFailedError,
     NodeResult,
     NodeRun,
+    NodeWaitingError,
     RunLock,
     RunQueue,
     RunRecord,
@@ -143,6 +145,12 @@ class WorkflowRunService:
                 self._drive(run)
             return True
 
+    def continue_after(self, waiting_on: UUID) -> None:
+        """An agent run or a request a node waits on has ended: queue its run again."""
+        run_id = self.runs.run_waiting_on(waiting_on)
+        if run_id is not None:
+            self.queue.enqueue(run_id)
+
     def fail_unexpectedly(self, run_id: WorkflowRunId) -> None:
         """Called by the task when `advance` raised: end the run as failed. No-op once it ended."""
         self.runs.finish(run_id, WorkflowRunStatus.FAILED, {}, NodeFailedError("internal_error", "The run failed."))
@@ -192,10 +200,21 @@ class WorkflowRunService:
             return self._fail(run, node, NodeFailedError("variable_missing", f"No value for {error.reference}."))
         attempts = 1 + int(node.settings.get("retry", 0)) if node.type in CAN_FAIL else 1
         started = time.monotonic()
+        earlier = nodes.get(node.key)
+        waited = earlier is not None and earlier.status is NodeRunStatus.WAITING
         for attempt in range(1, attempts + 1):
-            self.runs.begin_node(run, node.key, inputs)
+            if waited and attempt == 1:
+                self.runs.rerun_node(run.summary.id, node.key)
+            else:
+                self.runs.begin_node(run, node.key, inputs)
             try:
-                result = self._execute(run, node, scope, nodes.get(node.key), attempt)
+                result = self._execute(run, node, scope, earlier if waited and attempt == 1 else None, attempt)
+            except NodeWaitingError as waiting:
+                self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
+                self.runs.wait_node(run.summary.id, node.key, waiting.waiting_on, waiting.outputs)
+                if waiting.then is not None:
+                    waiting.then()
+                return False
             except NodeFailedError as error:
                 if attempt < attempts:
                     self.sleep(self.steps.limits.retry_seconds)
@@ -212,28 +231,34 @@ class WorkflowRunService:
     ) -> NodeResult:
         if node.type is NodeType.FOR_EACH:
             return self._for_each(run, node, scope, earlier)
-        step = Step(run.workspace_id, run.summary.id, node.key, node.type, node.settings, scope, attempt)
+        step = Step(
+            run.workspace_id,
+            run.summary.id,
+            node.key,
+            node.type,
+            node.settings,
+            scope,
+            attempt,
+            earlier=dict(earlier.outputs) if earlier else {},
+            workflow_id=run.summary.workflow_id,
+        )
         return run_step(step, self.steps)
 
     def _for_each(self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None) -> NodeResult:
-        """Items one after another, each stored as it ends; a worker taking over continues after the last one."""
+        """Items one after another, each stored as it ends; a worker taking over continues after the last one, and
+        an item that waits for an agent or a person makes the whole node wait."""
         try:
             items = items_of(node.settings, scope, self.steps.limits.max_items)
         except VariableMissingError as error:
             raise NodeFailedError("variable_missing", f"No value for {error.reference}.") from error
         inner = node.settings["step"]
         kind, skip = NodeType(inner["type"]), node.settings.get("on_failure") == "skip"
-        done: list[dict[str, Any]] = [dict(item) for item in (earlier.outputs.get("items", []) if earlier else [])]
-        if done and done[-1].get("status") == "running":
-            if kind is NodeType.TOOL:
-                done[-1] = {"index": len(done) - 1, "status": "failed", "error": UNKNOWN_OUTCOME.code}
-                if not skip:
-                    self.runs.progress_node(run.summary.id, node.key, {"items": done})
-                    raise UNKNOWN_OUTCOME
-            else:
-                done.pop()
-        for index in range(len(done), len(items)):
-            done.append({"index": index, "status": "running"})
+        done = [dict(item) for item in (earlier.outputs.get("items", []) if earlier else [])]
+        first = self._first_open_item(run, node, done, kind, skip=skip)
+        for index in range(first, len(items)):
+            wait = done[index].get("wait", {}) if index < len(done) else {}
+            item: dict[str, Any] = {"index": index, "status": "running", "wait": wait}
+            done[index:] = [item]
             self.runs.progress_node(run.summary.id, node.key, {"items": done})
             step = Step(
                 run.workspace_id,
@@ -242,9 +267,14 @@ class WorkflowRunService:
                 kind,
                 inner.get("settings", {}),
                 item_scope(scope, items[index], index),
+                earlier=wait,
+                workflow_id=run.summary.workflow_id,
             )
             try:
                 done[index] = {"index": index, "status": "succeeded", "output": item_output(run_step(step, self.steps))}
+            except NodeWaitingError as waiting:
+                done[index] = {"index": index, "status": "waiting", "wait": waiting.outputs}
+                raise NodeWaitingError(waiting.waiting_on, {"items": done}, waiting.then) from waiting
             except NodeFailedError as error:
                 done[index] = {"index": index, "status": "failed", "error": error.code}
                 if not skip:
@@ -253,6 +283,21 @@ class WorkflowRunService:
             self.runs.progress_node(run.summary.id, node.key, {"items": done})
         results = [item["output"] for item in done if item["status"] == "succeeded"]
         return NodeResult({"results": results, "items": done}, "out")
+
+    def _first_open_item(
+        self, run: RunRecord, node: Node, done: list[dict[str, Any]], kind: NodeType, *, skip: bool
+    ) -> int:
+        """Where to go on: the item that waited or was cut off, unless it was a tool call that may have happened."""
+        if not done or done[-1].get("status") not in {"running", "waiting"}:
+            return len(done)
+        last = done[-1]
+        if last["status"] == "running" and kind is NodeType.TOOL and not last.get("wait"):
+            done[-1] = {"index": last["index"], "status": "failed", "error": UNKNOWN_OUTCOME.code}
+            self.runs.progress_node(run.summary.id, node.key, {"items": done})
+            if not skip:
+                raise UNKNOWN_OUTCOME
+            return len(done)
+        return len(done) - 1
 
     def _fail(self, run: RunRecord, node: Node, error: NodeFailedError) -> bool:
         follows = node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH

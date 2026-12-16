@@ -867,7 +867,8 @@
       "api": "API",
       "console": "Admin console",
       "app_tool": "Called as a tool",
-      "playground": "Playground"
+      "playground": "Playground",
+      "workflow": "Workflows"
     },
     "kindHints": {
       "widget": "embed the chat on a website",

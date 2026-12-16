@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from domain.tools.policy import CallPolicy, combined
+from enums.deployments import DeploymentKind
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import AdminToolGroup, ToolErrorCode, ToolSource
 from libs.rate_limits import UNLIMITED, RateLimiter, RateRule, effective_limit
@@ -104,8 +105,15 @@ class RunToolsetService:
             if tool.admin is not None and not admin_channel:
                 notices.append(ToolNotice(ADMIN_CONSOLE_ONLY, attached.tool))
                 continue
+            if tool.asks is not None and self._workflow_channel(run):
+                continue  # nobody is chatting; a workflow asks people with an Ask-a-person node (spec P4-05)
             tools.append(self._governed(tool, attached, policy, run))
         return tools
+
+    def _workflow_channel(self, run: RunRecord) -> bool:
+        if self.channels is None:
+            return False
+        return self.channels.deployment_kind(run.owner.workspace_id, run.owner.deployment_id) is DeploymentKind.WORKFLOW
 
     def _admin_channel(self, run: RunRecord) -> bool:
         if self.channels is None:
@@ -136,6 +144,8 @@ class RunToolsetService:
             needs_approval, terms = self._confirmation(tool, attached, policy)
         elif policy.mode is ToolMode.APPROVAL:
             needs_approval, terms = policy.needs_approval, approval_terms(attached, self.policy.limits)
+            if terms.approver is ToolApprover.END_USER and self._workflow_channel(run):
+                terms = replace(terms, approver=ToolApprover.ADMIN)  # nobody is chatting (spec P4-05, item 5)
         limit = effective_limit(attached.calls_per_minute, UNLIMITED, self.policy.limits.calls_per_minute)
         admit = self._admission(limit, attached, run)
 
