@@ -33,8 +33,14 @@ def advance_workflow(self: Task, run_id: str) -> None:
 
 @shared_task(base=HarnessTask, name="workflows.tick")
 def tick_workflows() -> int:
-    """Sent by `beat` every minute: requests nobody decided in time end, and their runs go on."""
-    expired = task_services().workflow_requests.expire_due()
-    if expired:
-        logger.info("expired %d workflow requests", expired)
-    return expired
+    """Sent by `beat` every minute: requests nobody decided in time end and their runs go on, due schedules start
+    runs, and runs past the retention time are deleted."""
+    services = task_services()
+    expired = services.workflow_requests.expire_due()
+    started = services.workflow_runs.fire_schedules()
+    forgotten = services.workflow_runs.forget_old_runs()
+    if expired or started or forgotten:
+        logger.info(
+            "workflows: %d requests expired, %d scheduled runs, %d old runs deleted", expired, started, forgotten
+        )
+    return started

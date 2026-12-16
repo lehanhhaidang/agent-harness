@@ -45,6 +45,7 @@ from controllers.v1.errors import register_api_error_handlers
 from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
 from controllers.widget.session import router as widget_session_router
+from controllers.workflow_hooks import router as workflow_hooks_router
 from extensions.application_services import ApplicationServices, build_application_services
 from extensions.logging_setup import configure_logging
 
@@ -116,6 +117,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_setup_agent_router,
         console_workflows_router,
         console_workflow_requests_router,
+        workflow_hooks_router,
         widget_session_router,
         widget_chat_router,
         v1_chat_router,

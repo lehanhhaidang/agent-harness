@@ -637,6 +637,13 @@ export const zHintsResponse = z.object({
 });
 
 /**
+ * HookStartedResponse
+ */
+export const zHookStartedResponse = z.object({
+    run_id: z.uuid()
+});
+
+/**
  * HostSessionRequest
  */
 export const zHostSessionRequest = z.object({
@@ -2462,6 +2469,14 @@ export const zVersionSummaryResponse = z.object({
 });
 
 /**
+ * WebhookResponse
+ */
+export const zWebhookResponse = z.object({
+    path: z.string(),
+    url: z.string().nullable()
+});
+
+/**
  * WorkflowAnswerBody
  */
 export const zWorkflowAnswerBody = z.object({
@@ -2521,6 +2536,7 @@ export const zWorkflowResponse = z.object({
     enabled: z.boolean(),
     id: z.uuid(),
     name: z.string(),
+    next_run_at: z.iso.datetime().nullable(),
     published_version: z.int().nullable(),
     updated_at: z.iso.datetime()
 });
@@ -2599,6 +2615,7 @@ export const zWorkflowSummaryResponse = z.object({
     enabled: z.boolean(),
     id: z.uuid(),
     name: z.string(),
+    next_run_at: z.iso.datetime().nullable(),
     published_version: z.int().nullable(),
     updated_at: z.iso.datetime()
 });
@@ -4009,6 +4026,24 @@ export const zRestoreWorkflowVersionPath = z.object({
  */
 export const zRestoreWorkflowVersionResponse = zWorkflowResponse;
 
+export const zGetWorkflowWebhookPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowWebhookResponse = zWebhookResponse;
+
+export const zRotateWorkflowWebhookPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRotateWorkflowWebhookResponse = zWebhookResponse;
+
 /**
  * Successful Response
  */
@@ -4025,6 +4060,15 @@ export const zSetUploadLimitsResponse = zUploadLimitsResponse;
  * Successful Response
  */
 export const zGetHealthResponse = zHealthResponse;
+
+export const zStartWorkflowFromHookPath = z.object({
+    token: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zStartWorkflowFromHookResponse = zHookStartedResponse;
 
 export const zSendChatMessageBody = zChatMessageRequest;
 

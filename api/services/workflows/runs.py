@@ -4,25 +4,29 @@ A run is moved by one worker at a time (`RunLock`). The worker runs one ready no
 node's result as it ends, so a worker that dies leaves a run another worker can continue after the last stored node.
 """
 
+import json
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
-from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, parse
+from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, dump, parse
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, fill_all
 from enums.audit import AuditAction, AuditActor
 from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from libs.caller import AdminCaller
+from libs.rate_limits import RateLimitedError, RateLimiter, RateRule
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.contracts import (
+    CronSchedules,
     InvalidWorkflowError,
     NotPublishedError,
+    TriggerTarget,
     WorkflowId,
     WorkflowLimits,
     WorkflowStore,
@@ -41,6 +45,8 @@ from services.workflows.run_contracts import (
     RunSummary,
     StartRequest,
     TooManyRunsError,
+    WebhookBodyError,
+    WebhookNotFoundError,
     WorkflowRunId,
     WorkflowRunStore,
 )
@@ -51,6 +57,8 @@ UNKNOWN_OUTCOME = NodeFailedError(
     "The worker stopped during this tool call, so it may or may not have happened. It was not repeated.",
 )
 MAX_LISTED = 100
+MISSED_AFTER = timedelta(minutes=2)
+"""A due time further back than this was missed (the server was down), not just reached."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +71,8 @@ class WorkflowRunService:
     graph_limits: WorkflowLimits
     audit: AuditLog
     clock: Callable[[], datetime]
+    schedules: CronSchedules
+    limiter: RateLimiter
     sleep: Callable[[float], None] = time.sleep
 
     # ---------- the Admin UI ----------
@@ -127,6 +137,83 @@ class WorkflowRunService:
 
     def stop(self, caller: AdminCaller, run_id: WorkflowRunId) -> None:
         self.runs.request_stop(caller.workspace_id, run_id)
+
+    # ---------- schedules and webhooks (spec P4-05, item 4) ----------
+
+    def webhook(self, token: str, raw: bytes) -> WorkflowRunId:
+        """A POST to `/hooks/workflows/{token}`. Raises `WebhookNotFoundError`, `WebhookBodyError`,
+        `RateLimitedError`, or `TooManyRunsError`."""
+        target = self.workflows.by_token(token)
+        if target is None or not target.enabled or target.published_version is None:
+            raise WebhookNotFoundError
+        graph = self._published(target)
+        if not _start_of(graph).settings.get("webhook"):
+            raise WebhookNotFoundError
+        if len(raw) > self.steps.limits.max_body_bytes:
+            raise WebhookBodyError
+        try:
+            body = json.loads(raw or b"{}")
+        except ValueError as error:
+            raise WebhookBodyError from error
+        if not isinstance(body, dict):
+            raise WebhookBodyError
+        key = f"ratelimit:{target.workspace_id}:workflow-hook:{target.workflow_id}"
+        decision = self.limiter.hit([RateRule(key, self.steps.limits.webhook_calls_per_minute, 60)])
+        if not decision.allowed:
+            raise RateLimitedError(decision.retry_after_seconds)
+        return self._start_system(target, graph, RunTrigger.WEBHOOK, body)
+
+    def fire_schedules(self, limit: int = 100) -> int:
+        """Called every minute by `beat`: start the workflows whose schedule is due, and set their next time."""
+        now, started = self.clock(), 0
+        for target in self.workflows.due(now, limit):
+            graph = self._published(target)
+            schedule = _start_of(graph).settings.get("schedule") or {}
+            if not schedule.get("cron") or target.next_run_at is None:
+                self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
+                continue
+            following = self.schedules.next_after(schedule["cron"], schedule.get("timezone", "UTC"), now)
+            if not self.workflows.move_next_run(target.workflow_id, target.next_run_at, following):
+                continue  # another worker fired it
+            missed = now - target.next_run_at > MISSED_AFTER
+            if missed and schedule.get("missed", "once") == "skip":
+                continue
+            if schedule.get("skip_if_running", True) and self.runs.has_open(target.workflow_id):
+                continue
+            try:
+                self._start_system(target, graph, RunTrigger.SCHEDULE, None)
+                started += 1
+            except TooManyRunsError:
+                continue
+        return started
+
+    def forget_old_runs(self) -> int:
+        cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days)
+        return self.runs.forget_before(cutoff)
+
+    def _published(self, target: TriggerTarget) -> Graph:
+        raw = self.workflows.version(target.workspace_id, target.workflow_id, target.published_version or 0).graph
+        return parse(raw, len(raw.get("nodes", [])) or 1)
+
+    def _start_system(
+        self, target: TriggerTarget, graph: Graph, trigger: RunTrigger, body: Mapping[str, Any] | None
+    ) -> WorkflowRunId:
+        if self.runs.count_queued(target.workspace_id, target.workflow_id) >= self.steps.limits.max_queued:
+            raise TooManyRunsError
+        start = {"inputs": {}, "body": dict(body or {}), "time": self.clock().isoformat(), "trigger": trigger.value}
+        new = NewRun(target.workflow_id, target.published_version, trigger, dump(graph), start, None)
+        run_id = self.runs.create(target.workspace_id, new)
+        self.audit.record(
+            NewAuditEvent(
+                workspace_id=target.workspace_id,
+                actor=AuditActor.SYSTEM,
+                action=AuditAction.WORKFLOW_RUN_STARTED,
+                run_id=run_id,
+                details={"workflow_id": str(target.workflow_id), "trigger": trigger.value},
+            )
+        )
+        self.queue.enqueue(run_id)
+        return run_id
 
     # ---------- the worker ----------
 
@@ -306,6 +393,10 @@ class WorkflowRunService:
             return True
         self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
         return False
+
+
+def _start_of(graph: Graph) -> Node:
+    return next(node for node in graph.nodes if node.type is NodeType.START)
 
 
 def _finished(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Finished]:

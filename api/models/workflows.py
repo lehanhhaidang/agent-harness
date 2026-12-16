@@ -33,6 +33,10 @@ class Workflow(IdMixin, TimestampMixin, TypeBase):
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None, index=True)
+    """When the published schedule fires next; None while off or without a schedule."""
+    webhook_token: Mapped[str | None] = mapped_column(String(64), default=None, unique=True)
+    """The secret part of `/hooks/workflows/{token}`; shown to admins so they can copy the address."""
 
 
 class WorkflowVersion(IdMixin, TimestampMixin, TypeBase):

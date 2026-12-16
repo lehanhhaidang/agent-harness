@@ -32,6 +32,8 @@ class WorkflowSummary:
     published_version: int | None
     """The version that triggers run; None until the first publish."""
     updated_at: datetime
+    next_run_at: datetime | None = None
+    """When the schedule runs it next; None when it is off or has no schedule."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,17 @@ class NewWorkflow:
     description: str
     draft: Mapping[str, Any]
     created_by: AccountId
+
+
+@dataclass(frozen=True, slots=True)
+class TriggerTarget:
+    """A workflow as a schedule or a webhook starts it."""
+
+    workspace_id: WorkspaceId
+    workflow_id: WorkflowId
+    enabled: bool
+    published_version: int | None
+    next_run_at: datetime | None
 
 
 # ---------- ports ----------
@@ -116,9 +129,37 @@ class WorkflowStore(Protocol):
         """Deletes the workflow with its versions."""
         ...
 
+    def set_next_run(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, at: datetime | None) -> None: ...
+
+    def webhook_token(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, rotate: bool) -> str:
+        """The workflow's webhook token, made on first use; `rotate` replaces it."""
+        ...
+
+    def by_token(self, token: str) -> "TriggerTarget | None": ...
+
+    def due(self, now: datetime, limit: int) -> list["TriggerTarget"]:
+        """Workflows that are on and whose next scheduled run is at or before `now`."""
+        ...
+
+    def move_next_run(self, workflow_id: WorkflowId, expected: datetime, at: datetime | None) -> bool:
+        """Conditional write from `expected`: the worker that moves it owns this firing."""
+        ...
+
 
 class WorkflowLimits(Protocol):
     def max_nodes(self, workspace_id: WorkspaceId) -> int: ...
+
+    def min_schedule_minutes(self, workspace_id: WorkspaceId) -> int:
+        """The shortest time allowed between two scheduled runs."""
+        ...
+
+
+class CronSchedules(Protocol):
+    def valid(self, cron: str) -> bool: ...
+
+    def next_after(self, cron: str, timezone: str, after: datetime) -> datetime:
+        """The first time after `after` the expression matches, in `timezone`. Precondition: `valid(cron)`."""
+        ...
 
 
 # ---------- errors ----------

@@ -51,6 +51,7 @@ class WorkflowSummaryResponse(BaseModel):
     enabled: bool
     published_version: int | None = Field(description="The version triggers run; null until the first publish.")
     updated_at: datetime
+    next_run_at: datetime | None = Field(description="When the schedule runs next; null when off or unscheduled.")
 
 
 class WorkflowResponse(WorkflowSummaryResponse):
@@ -81,6 +82,7 @@ def _summary(summary: WorkflowSummary) -> WorkflowSummaryResponse:
         enabled=summary.enabled,
         published_version=summary.published_version,
         updated_at=summary.updated_at,
+        next_run_at=summary.next_run_at,
     )
 
 
@@ -299,6 +301,25 @@ def get_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> W
 def stop_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     """Stop a run: at once when still queued, otherwise after the node that is running."""
     services.workflow_runs.stop(caller, WorkflowRunId(run_id))
+
+
+class WebhookResponse(BaseModel):
+    path: str
+    url: str | None = Field(description="The full address; null until `PUBLIC_URL` is set.")
+
+
+@router.get("/{workflow_id}/webhook", response_model=WebhookResponse)
+def get_workflow_webhook(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
+    """The address that starts the workflow with a POST, made on first use. Anyone with it can start runs."""
+    address = services.workflows.webhook(caller, WorkflowId(workflow_id))
+    return WebhookResponse(path=address.path, url=address.url)
+
+
+@router.post("/{workflow_id}/webhook/rotate", response_model=WebhookResponse)
+def rotate_workflow_webhook(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
+    """A new address; the old one stops working at once."""
+    address = services.workflows.webhook(caller, WorkflowId(workflow_id), rotate=True)
+    return WebhookResponse(path=address.path, url=address.url)
 
 
 requests_router = APIRouter(prefix="/console/api/workflow-requests", tags=["workflows"])

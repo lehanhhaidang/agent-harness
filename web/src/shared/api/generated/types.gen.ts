@@ -2088,6 +2088,16 @@ export type HintsResponse = {
 };
 
 /**
+ * HookStartedResponse
+ */
+export type HookStartedResponse = {
+    /**
+     * Run Id
+     */
+    run_id: string;
+};
+
+/**
  * HostSessionRequest
  */
 export type HostSessionRequest = {
@@ -4867,6 +4877,22 @@ export type VersionSummaryResponse = {
 };
 
 /**
+ * WebhookResponse
+ */
+export type WebhookResponse = {
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Url
+     *
+     * The full address; null until `PUBLIC_URL` is set.
+     */
+    url: string | null;
+};
+
+/**
  * WorkflowAnswerBody
  */
 export type WorkflowAnswerBody = {
@@ -5035,6 +5061,12 @@ export type WorkflowResponse = {
      * Name
      */
     name: string;
+    /**
+     * Next Run At
+     *
+     * When the schedule runs next; null when off or unscheduled.
+     */
+    next_run_at: string | null;
     /**
      * Published Version
      *
@@ -5226,6 +5258,12 @@ export type WorkflowSummaryResponse = {
      * Name
      */
     name: string;
+    /**
+     * Next Run At
+     *
+     * When the schedule runs next; null when off or unscheduled.
+     */
+    next_run_at: string | null;
     /**
      * Published Version
      *
@@ -9449,6 +9487,66 @@ export type RestoreWorkflowVersionResponses = {
 
 export type RestoreWorkflowVersionResponse = RestoreWorkflowVersionResponses[keyof RestoreWorkflowVersionResponses];
 
+export type GetWorkflowWebhookData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/webhook';
+};
+
+export type GetWorkflowWebhookErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowWebhookError = GetWorkflowWebhookErrors[keyof GetWorkflowWebhookErrors];
+
+export type GetWorkflowWebhookResponses = {
+    /**
+     * Successful Response
+     */
+    200: WebhookResponse;
+};
+
+export type GetWorkflowWebhookResponse = GetWorkflowWebhookResponses[keyof GetWorkflowWebhookResponses];
+
+export type RotateWorkflowWebhookData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/webhook/rotate';
+};
+
+export type RotateWorkflowWebhookErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RotateWorkflowWebhookError = RotateWorkflowWebhookErrors[keyof RotateWorkflowWebhookErrors];
+
+export type RotateWorkflowWebhookResponses = {
+    /**
+     * Successful Response
+     */
+    200: WebhookResponse;
+};
+
+export type RotateWorkflowWebhookResponse = RotateWorkflowWebhookResponses[keyof RotateWorkflowWebhookResponses];
+
 export type GetUploadLimitsData = {
     body?: never;
     path?: never;
@@ -9505,6 +9603,36 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type StartWorkflowFromHookData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/hooks/workflows/{token}';
+};
+
+export type StartWorkflowFromHookErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartWorkflowFromHookError = StartWorkflowFromHookErrors[keyof StartWorkflowFromHookErrors];
+
+export type StartWorkflowFromHookResponses = {
+    /**
+     * Successful Response
+     */
+    202: HookStartedResponse;
+};
+
+export type StartWorkflowFromHookResponse = StartWorkflowFromHookResponses[keyof StartWorkflowFromHookResponses];
 
 export type SendChatMessageData = {
     body: ChatMessageRequest;

@@ -52,6 +52,7 @@ from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from adapters.workflows.limits import CeilingWorkflowLimits
 from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
+from adapters.workflows.schedules import CroniterSchedules
 from adapters.workflows.steps import ChatWorkflowModels, RetrievalWorkflowKnowledge, ServiceWorkflowTools
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
@@ -683,6 +684,8 @@ def _run_limits(settings: HarnessSettings) -> RunLimits:
         max_working_seconds=settings.WORKFLOW_RUN_MAX_SECONDS,
         max_queued=settings.WORKFLOW_MAX_QUEUED_RUNS,
         retry_seconds=settings.WORKFLOW_RETRY_SECONDS,
+        retention_days=settings.WORKFLOW_RUN_RETENTION_DAYS,
+        webhook_calls_per_minute=settings.WORKFLOW_WEBHOOK_CALLS_PER_MINUTE,
     )
 
 
@@ -715,7 +718,9 @@ def _workflow_slice(
 ) -> WorkflowSlice:
     """Workflows, their runs, and what they ask people (spec P4-05). Runs move in workers, one worker per run at a
     time; a chat run that ends queues the workflow run waiting on it (`run_ended`)."""
-    store, limits = SqlWorkflowStore(session_factory), CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES)
+    store = SqlWorkflowStore(session_factory)
+    limits = CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES, settings.WORKFLOW_MIN_SCHEDULE_MINUTES)
+    schedules = CroniterSchedules()
     requests = SqlWorkflowRequests(session_factory)
     agents = WorkflowAgentService(
         store=SqlWorkflowAgentStore(session_factory),
@@ -745,10 +750,19 @@ def _workflow_slice(
         graph_limits=limits,
         audit=parts.audit,
         clock=utcnow,
+        schedules=schedules,
+        limiter=RedisSlidingWindowLimiter(redis),
     )
     run_ended.target = runs.continue_after
     return WorkflowSlice(
-        workflows=WorkflowService(store=store, limits=limits, audit=parts.audit),
+        workflows=WorkflowService(
+            store=store,
+            limits=limits,
+            audit=parts.audit,
+            schedules=schedules,
+            clock=utcnow,
+            public_url=settings.PUBLIC_URL,
+        ),
         runs=runs,
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
     )

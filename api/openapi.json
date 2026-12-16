@@ -3666,6 +3666,20 @@
         "title": "HintsResponse",
         "type": "object"
       },
+      "HookStartedResponse": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "HookStartedResponse",
+        "type": "object"
+      },
       "HostSessionRequest": {
         "properties": {
           "app_code": {
@@ -8181,6 +8195,32 @@
         "title": "VersionSummaryResponse",
         "type": "object"
       },
+      "WebhookResponse": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The full address; null until `PUBLIC_URL` is set.",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "path",
+          "url"
+        ],
+        "title": "WebhookResponse",
+        "type": "object"
+      },
       "WorkflowAnswerBody": {
         "properties": {
           "action": {
@@ -8433,6 +8473,19 @@
             "title": "Name",
             "type": "string"
           },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the schedule runs next; null when off or unscheduled.",
+            "title": "Next Run At"
+          },
           "published_version": {
             "anyOf": [
               {
@@ -8458,6 +8511,7 @@
           "enabled",
           "published_version",
           "updated_at",
+          "next_run_at",
           "draft",
           "draft_updated_at"
         ],
@@ -8764,6 +8818,19 @@
             "title": "Name",
             "type": "string"
           },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the schedule runs next; null when off or unscheduled.",
+            "title": "Next Run At"
+          },
           "published_version": {
             "anyOf": [
               {
@@ -8788,7 +8855,8 @@
           "description",
           "enabled",
           "published_version",
-          "updated_at"
+          "updated_at",
+          "next_run_at"
         ],
         "title": "WorkflowSummaryResponse",
         "type": "object"
@@ -15537,6 +15605,94 @@
         ]
       }
     },
+    "/console/api/workflows/{workflow_id}/webhook": {
+      "get": {
+        "description": "The address that starts the workflow with a POST, made on first use. Anyone with it can start runs.",
+        "operationId": "get_workflow_webhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Webhook",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/webhook/rotate": {
+      "post": {
+        "description": "A new address; the old one stops working at once.",
+        "operationId": "rotate_workflow_webhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Workflow Webhook",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workspace/upload-limits": {
       "get": {
         "operationId": "get_upload_limits",
@@ -15616,6 +15772,49 @@
         "summary": "Get Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/hooks/workflows/{token}": {
+      "post": {
+        "description": "Start a run of the published version with the JSON body as `{{start.body}}`. `404` for an unknown token or\na workflow that is off, `422 invalid_body`, `429` past the workflow's rate limit or queue.",
+        "operationId": "start_workflow_from_hook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookStartedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Workflow From Hook",
+        "tags": [
+          "workflow hooks"
         ]
       }
     },

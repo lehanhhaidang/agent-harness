@@ -8,6 +8,7 @@ checked by the service against the workspace when a workflow is published.
 import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from domain.inputs.forms import InputProblemError, check_options, check_schema
 from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
@@ -94,14 +95,37 @@ def _check_failure(settings: Settings) -> Iterable[str]:
         yield "on_error"
 
 
-def _check_start(settings: Settings) -> Iterable[str]:
+def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
     inputs = settings.get("inputs")
-    if inputs is None:
+    if inputs is not None:
+        try:
+            check_schema(inputs, secrets_allowed=False)
+        except InputProblemError:
+            yield "inputs"
+    if not isinstance(settings.get("webhook", False), bool):
+        yield "webhook"
+    schedule = settings.get("schedule")
+    if schedule is None:
         return
+    if not isinstance(schedule, Mapping) or not isinstance(schedule.get("cron"), str) or not schedule["cron"].strip():
+        yield ("schedule", "setting_required")
+        return
+    if not _is_zone(schedule.get("timezone", "UTC")):
+        yield ("schedule", "invalid_timezone")
+    if schedule.get("missed", "once") not in {"once", "skip"} or not isinstance(
+        schedule.get("skip_if_running", True), bool
+    ):
+        yield "schedule"
+
+
+def _is_zone(name: Any) -> bool:
+    if not isinstance(name, str) or not name:
+        return False
     try:
-        check_schema(inputs, secrets_allowed=False)
-    except InputProblemError:
-        yield "inputs"
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+    return True
 
 
 def _check_agent(settings: Settings) -> Iterable[str | tuple[str, str]]:
