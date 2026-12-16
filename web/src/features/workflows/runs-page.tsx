@@ -16,7 +16,9 @@ import {
   type WorkflowRunResponse,
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
-import { Badge, type BadgeTone, Button, FormError, ListCard, PageHeader } from "@/shared/ui";
+import { Badge, type BadgeTone, Button, cx, FormError, ListCard, PageHeader } from "@/shared/ui";
+
+import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 
 import { type Graph, toFlow } from "./graph";
 import { NodeCard, type NodeState } from "./node-card";
@@ -67,7 +69,11 @@ export function WorkflowRunsPage({ workflowId }: { workflowId: string }) {
               key={run.id}
               type="button"
               onClick={() => router.push(`/workflows/${workflowId}/runs?run=${run.id}`)}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-foreground/4"
+              aria-current={run.id === chosen || undefined}
+              className={cx(
+                "flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-foreground/4",
+                run.id === chosen && "bg-primary/8",
+              )}
             >
               <span className="flex items-center gap-2">
                 <Badge tone={TONES[run.status] ?? "neutral"}>
@@ -100,6 +106,7 @@ function RunView({ runId }: { runId: string }) {
 function RunCanvas({ run }: { run: WorkflowRunResponse }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
+  const colorMode = useCanvasColorMode();
   const flow = toFlow(run.graph as Graph);
   const states = Object.fromEntries(run.nodes.map((node) => [node.key, node.status as NodeState]));
   const nodes = flow.nodes.map((node) => ({
@@ -122,6 +129,9 @@ function RunCanvas({ run }: { run: WorkflowRunResponse }) {
       <div className="flex h-[28rem] gap-3">
         <div className="min-w-0 flex-1 rounded-control border border-border">
           <ReactFlow
+            forceColorMode={colorMode}
+            style={EDGE_COLORS}
+            defaultEdgeOptions={EDGE_OPTIONS}
             nodes={nodes}
             edges={flow.edges}
             nodeTypes={NODE_TYPES}

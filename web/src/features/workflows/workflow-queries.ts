@@ -67,9 +67,21 @@ export function useRestoreWorkflowVersion() {
   return useMutation({ ...restoreWorkflowVersionMutation(), onSuccess: store });
 }
 
-/** The draft is saved as the admin edits; the cache keeps what the canvas holds, so no refetch. */
+/**
+ * The draft is saved as the admin edits. The cached workflow takes the saved draft, so a canvas opened again
+ * from the cache (back from Runs, after a restore) starts from what was saved, not from what was first loaded.
+ */
 export function useSaveWorkflowDraft() {
-  return useMutation(saveWorkflowDraftMutation());
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...saveWorkflowDraftMutation(),
+    onSuccess: (saved, variables) =>
+      queryClient.setQueryData<WorkflowResponse>(
+        getWorkflowQueryKey({ path: { workflow_id: variables.path.workflow_id } }),
+        (old) =>
+          old ? { ...old, draft: variables.body.graph, draft_updated_at: saved.updated_at } : old,
+      ),
+  });
 }
 
 export function usePublishWorkflow(workflowId: string) {

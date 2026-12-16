@@ -115,7 +115,19 @@
     "tool_not_found": "Công cụ này không tồn tại.",
     "tool_plugin_not_found": "Nhóm công cụ này chưa được cài.",
     "admin_tool_console_only": "Admin tool chỉ chạy trong Admin UI. Hãy tắt các kênh khác của agent này trước (widget, trang chat, API máy chủ, dùng làm tool).",
-    "admin_tools_attached": "Agent này có admin tool nên chỉ dùng trong Admin UI. Hãy gỡ admin tool trước."
+    "admin_tools_attached": "Agent này có admin tool nên chỉ dùng trong Admin UI. Hãy gỡ admin tool trước.",
+    "workflow_not_found": "Workflow này không tồn tại.",
+    "workflow_version_not_found": "Phiên bản này không tồn tại.",
+    "workflow_name_taken": "Đã có workflow khác dùng tên này.",
+    "invalid_workflow_name": "Tên workflow cần có và dài tối đa 100 ký tự.",
+    "invalid_graph": "Bản nháp không phải workflow hợp lệ nên chưa được lưu.",
+    "invalid_workflow": "Hãy sửa các lỗi được đánh dấu trước khi publish.",
+    "workflow_not_published": "Hãy publish workflow trước.",
+    "workflow_run_not_found": "Lần chạy này không tồn tại.",
+    "workflow_request_not_found": "Yêu cầu này không tồn tại.",
+    "invalid_answer": "Câu trả lời không khớp với câu hỏi.",
+    "too_many_runs": "Workflow này đã có nhiều lần chạy đang chờ. Hãy thử lại khi bớt.",
+    "invalid_inputs": "Hãy điền đúng các trường của bước Bắt đầu."
   },
   "nav": {
     "label": "Chính",
@@ -1694,12 +1706,12 @@
       "publicUrlHint": "Đặt PUBLIC_URL để có địa chỉ đầy đủ."
     },
     "agent": {
-      "mode": "Agent",
       "use": "Dùng agent có sẵn",
       "define": "Định nghĩa tại đây",
       "agent": "Agent",
       "role": "Role",
-      "tools": "Tool"
+      "tools": "Tool",
+      "source": "Lấy agent từ đâu"
     },
     "llm": {
       "json": "Trả lời dạng JSON"
@@ -1791,6 +1803,15 @@
       "invalid_timezone": "Múi giờ không tồn tại.",
       "schedule_too_often": "Chạy quá dày."
     },
-    "paletteHint": "Kéo một bước thả vào canvas."
+    "paletteHint": "Kéo một bước thả vào canvas.",
+    "deleteHint": "Muốn xoá một bước hoặc một đường nối: chọn nó rồi nhấn Delete.",
+    "deleteStep": "Xoá bước",
+    "noVariables": "Chưa có biến: nối một bước vào trước bước này để dùng kết quả của nó.",
+    "noMatchingVariable": "Không có biến nào khớp.",
+    "close": "Đóng",
+    "choose": "Chọn…",
+    "deleteTitle": "Xoá \"{{name}}\"?",
+    "deleteDescription": "Các phiên bản và lần chạy của nó cũng bị xoá, lịch chạy và webhook dừng lại. Không hoàn tác được.",
+    "deleteWorkflow": "Xoá workflow"
   }
 }

@@ -8,10 +8,9 @@ import {
   getWorkflowRunOptions,
   startWorkflowRunMutation,
   useApiErrorText,
-  type WorkflowResponse,
   type WorkflowRunResponse,
 } from "@/shared/api";
-import { Field, FieldControl, FormDialog, TextareaField } from "@/shared/ui";
+import { Button, Field, FieldControl, FormDialog, TextareaField } from "@/shared/ui";
 
 import type { Graph } from "./graph";
 
@@ -36,24 +35,36 @@ export function useRunStates(runId: string | null): Record<string, string> {
 
 /** Test run of the draft, asking for the Start node's inputs or a sample webhook body. */
 export function RunDialog({
-  workflow,
+  workflowId,
+  graph,
+  disabled,
   onStarted,
   children,
 }: {
-  workflow: WorkflowResponse;
+  workflowId: string;
+  /** The graph on the canvas, so the inputs asked are the ones just drawn. */
+  graph: Graph;
+  /** While the draft is saving: the run would start from the draft before the last change. */
+  disabled: boolean;
   onStarted: (runId: string) => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const start = useMutation(startWorkflowRunMutation());
-  const graph = workflow.draft as Graph;
   const startNode = graph.nodes.find((node) => node.type === "start");
   const inputs = Object.entries(
     ((startNode?.settings.inputs as { properties?: Record<string, { title?: string }> }) ?? {})
       .properties ?? {},
   );
   const [bodyError, setBodyError] = useState<string | null>(null);
+  if (disabled) {
+    return (
+      <Button variant="secondary" disabled>
+        {children}
+      </Button>
+    );
+  }
   return (
     <FormDialog
       label={children}
@@ -83,7 +94,7 @@ export function RunDialog({
           inputs.map(([name]) => [name, String(form.get(name) ?? "")]),
         );
         start.mutate(
-          { path: { workflow_id: workflow.id }, body: { test: true, inputs: values, body } },
+          { path: { workflow_id: workflowId }, body: { test: true, inputs: values, body } },
           {
             onSuccess: (started) => {
               onStarted(started.run_id);
