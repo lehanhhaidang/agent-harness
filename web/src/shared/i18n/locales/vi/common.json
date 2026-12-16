@@ -137,7 +137,8 @@
       "build": "Xây dựng",
       "operate": "Vận hành",
       "workspace": "Workspace"
-    }
+    },
+    "workflows": "Workflow"
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -1568,6 +1569,227 @@
       "enabled": "Hiện Setup Agent",
       "modelHint": "Để trống để dùng provider đầu tiên có key.",
       "noKey": "Lưu key của một provider ở trên để chọn model."
+    }
+  },
+  "workflows": {
+    "title": "Workflow",
+    "description": "Các bước chạy nền: bấm tay, theo lịch, hoặc từ webhook. Agent, model, tool và con người mỗi bên làm một phần.",
+    "empty": "Chưa có workflow nào. Tạo một cái để vẽ quy trình đầu tiên.",
+    "create": "Tạo workflow",
+    "descriptionField": "Mô tả",
+    "version": "Phiên bản {{version}}",
+    "unpublished": "Chưa publish",
+    "nextRun": "lần chạy tới {{at}}",
+    "on": "Bật",
+    "off": "Tắt",
+    "wideScreen": "Canvas cần màn hình rộng ít nhất 1024 px. Hãy mở trên màn hình lớn hơn.",
+    "saveFailed": "Không lưu được",
+    "problems_one": "{{count}} lỗi cần sửa",
+    "problems_other": "{{count}} lỗi cần sửa",
+    "hasProblems": "Có lỗi",
+    "testRun": "Chạy thử",
+    "testRunHint": "Chạy bản nháp đã lưu. Tool chạy thật và phê duyệt sẽ chờ.",
+    "run": "Chạy",
+    "sampleBody": "Body webhook mẫu (JSON)",
+    "invalidBody": "Body không phải JSON hợp lệ.",
+    "publish": "Publish",
+    "published": "Đã publish thành phiên bản {{version}}.",
+    "versions": "Phiên bản",
+    "versionsHint": "Khôi phục sẽ chép phiên bản đó về bản nháp.",
+    "noVersions": "Chưa publish lần nào.",
+    "restore": "Khôi phục về nháp",
+    "runs": "Lần chạy",
+    "runsOf": "Các lần chạy của {{name}}",
+    "backToCanvas": "Về canvas",
+    "noRuns": "Chưa có lần chạy nào.",
+    "pickNode": "Bấm vào một node để xem đầu vào và kết quả.",
+    "stop": "Dừng",
+    "palette": "Các bước",
+    "addRow": "Thêm",
+    "nodeTitle": "Tiêu đề",
+    "noRun": "Chạy thử để xem dữ liệu từng bước ở đây.",
+    "notReached": "Lần chạy chưa tới bước này.",
+    "inputs": "Đầu vào",
+    "outputs": "Kết quả",
+    "took": "{{ms}} ms",
+    "attempts_one": "{{count}} lần thử",
+    "attempts_other": "{{count}} lần thử",
+    "tokens": "{{input}} token vào / {{output}} token ra",
+    "waitingLink": "Đang chờ người trả lời trong Approvals →",
+    "copy": "Sao chép",
+    "rotate": "Địa chỉ mới",
+    "groups": {
+      "ai": "AI",
+      "tools": "Tool và knowledge",
+      "flow": "Luồng",
+      "people": "Con người",
+      "data": "Dữ liệu"
+    },
+    "nodes": {
+      "start": "Bắt đầu",
+      "agent": "Agent",
+      "llm": "LLM",
+      "tool": "Tool",
+      "knowledge": "Knowledge",
+      "condition": "Điều kiện",
+      "for_each": "Lặp từng mục",
+      "ask": "Hỏi người",
+      "template": "Mẫu văn bản",
+      "end": "Kết thúc"
+    },
+    "handles": {
+      "out": "Tiếp",
+      "true": "Đúng",
+      "false": "Sai",
+      "approved": "Duyệt",
+      "rejected": "Từ chối",
+      "error": "Lỗi"
+    },
+    "tabs": {
+      "settings": "Cài đặt",
+      "run": "Lần chạy gần nhất"
+    },
+    "states": {
+      "queued": "Đang xếp hàng",
+      "running": "Đang chạy",
+      "waiting": "Đang chờ",
+      "succeeded": "Thành công",
+      "failed": "Lỗi",
+      "stopped": "Đã dừng",
+      "skipped": "Bỏ qua"
+    },
+    "triggers": {
+      "manual": "Chạy tay",
+      "test": "Chạy thử",
+      "schedule": "Theo lịch",
+      "webhook": "Webhook"
+    },
+    "fields": {
+      "model": "Model",
+      "instructions": "Hướng dẫn",
+      "message": "Tin nhắn",
+      "text": "Nội dung"
+    },
+    "start": {
+      "inputs": "Trường nhập",
+      "inputsHint": "Được hỏi khi chạy tay. Các bước sau đọc chúng bằng start.inputs.<tên>.",
+      "fieldName": "Tên",
+      "fieldLabel": "Nhãn",
+      "schedule": "Theo lịch",
+      "preset": "Mẫu có sẵn",
+      "presets": {
+        "0": "Mỗi ngày lúc 8:00",
+        "1": "Ngày thường lúc 8:00",
+        "2": "Mỗi giờ"
+      },
+      "cron": "Biểu thức cron",
+      "cronHint": "Phút, giờ, ngày, tháng, thứ. Tối đa 5 phút một lần.",
+      "timezone": "Múi giờ",
+      "missed": "Khi lỡ một lần chạy",
+      "missedOnce": "Chạy bù một lần",
+      "missedSkip": "Bỏ qua",
+      "skipIfRunning": "Bỏ qua nếu lần trước chưa xong",
+      "webhook": "Từ webhook",
+      "webhookAddress": "Địa chỉ webhook",
+      "publicUrlHint": "Đặt PUBLIC_URL để có địa chỉ đầy đủ."
+    },
+    "agent": {
+      "mode": "Agent",
+      "use": "Dùng agent có sẵn",
+      "define": "Định nghĩa tại đây",
+      "agent": "Agent",
+      "role": "Role",
+      "tools": "Tool"
+    },
+    "llm": {
+      "json": "Trả lời dạng JSON"
+    },
+    "tool": {
+      "tool": "Tool",
+      "arguments": "Tham số",
+      "argument": "Tham số",
+      "value": "Giá trị",
+      "needsApproval": "Cần duyệt"
+    },
+    "knowledge": {
+      "bases": "Knowledge base",
+      "query": "Câu truy vấn",
+      "topK": "Số đoạn"
+    },
+    "condition": {
+      "match": "Khớp",
+      "all": "Mọi điều kiện",
+      "any": "Một điều kiện bất kỳ",
+      "rules": "Điều kiện",
+      "left": "Giá trị",
+      "operator": "Phép so sánh",
+      "right": "So với"
+    },
+    "operators": {
+      "equals": "bằng",
+      "not_equals": "khác",
+      "contains": "chứa",
+      "not_contains": "không chứa",
+      "greater_than": "lớn hơn",
+      "less_than": "nhỏ hơn",
+      "is_empty": "trống",
+      "is_not_empty": "không trống"
+    },
+    "forEach": {
+      "list": "Danh sách",
+      "onFailure": "Khi một mục lỗi",
+      "stop": "Dừng",
+      "skip": "Bỏ qua",
+      "step": "Bước cho mỗi mục"
+    },
+    "ask": {
+      "kind": "Hỏi gì",
+      "kinds": {
+        "approval": "Phê duyệt",
+        "confirm": "Có hoặc không",
+        "choose": "Một lựa chọn"
+      },
+      "options": "Lựa chọn",
+      "waitHours": "Chờ (giờ)"
+    },
+    "end": {
+      "outputs": "Kết quả",
+      "outputsHint": "Những gì lần chạy trả về.",
+      "name": "Tên"
+    },
+    "failure": {
+      "retry": "Số lần thử lại",
+      "onError": "Khi lỗi",
+      "stop": "Dừng lần chạy",
+      "branch": "Đi nhánh lỗi"
+    },
+    "requests": {
+      "title": "Workflow đang hỏi",
+      "openRun": "Mở lần chạy",
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "yes": "Có",
+      "no": "Không"
+    },
+    "problemCodes": {
+      "one_start_needed": "Workflow cần đúng một node Bắt đầu.",
+      "end_needed": "Thêm node Kết thúc.",
+      "cycle": "Các bước không được vòng lại.",
+      "unreachable": "Không có bước nào dẫn tới đây.",
+      "unknown_handle": "Cổng ra này không tồn tại.",
+      "invalid_edge": "Kết nối này không hợp lệ.",
+      "duplicate_edge": "Kết nối bị trùng.",
+      "unknown_node": "Kết nối trỏ tới bước không tồn tại.",
+      "setting_required": "Bắt buộc.",
+      "setting_invalid": "Không hợp lệ.",
+      "variable_required": "Chọn một biến.",
+      "unknown_variable": "Biến không tồn tại.",
+      "variable_not_upstream": "Bước này chạy trước bước kia.",
+      "unknown_field": "Bước đó không có trường này.",
+      "text_too_long": "Quá dài.",
+      "invalid_cron": "Biểu thức cron không hợp lệ.",
+      "invalid_timezone": "Múi giờ không tồn tại.",
+      "schedule_too_often": "Chạy quá dày."
     }
   }
 }

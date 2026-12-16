@@ -1,0 +1,676 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+
+import { useApps } from "@/features/apps";
+import { ModelChoiceFields } from "@/features/providers";
+import {
+  listKnowledgeBasesOptions,
+  listRolesOptions,
+  listToolPluginsOptions,
+  type ModelChoiceBody,
+} from "@/shared/api";
+import { CheckboxField, Input } from "@/shared/ui";
+
+import { canFail, type GraphNode, type NodeKind } from "./graph";
+import {
+  ChoiceSetting,
+  FlagSetting,
+  NumberSetting,
+  Row,
+  RowList,
+  TextSetting,
+} from "./node-fields";
+
+type Settings = Record<string, unknown>;
+
+export type SettingsProps = {
+  node: GraphNode;
+  settings: Settings;
+  variables: string[];
+  problemOf: (setting: string) => string | null;
+  onChange: (settings: Settings) => void;
+  /** Distinguishes nested settings (a For-each step) from the node's own, for editor state. */
+  path?: string;
+};
+
+/** The settings form of one node type (spec P4-06, item 3). */
+export function NodeSettings(props: SettingsProps) {
+  const Form = FORMS[props.node.type];
+  return (
+    <div className="flex flex-col gap-4">
+      <Form {...props} />
+      {canFail(props.node.type) ? <FailureSettings {...props} /> : null}
+    </div>
+  );
+}
+
+function setterOf(props: SettingsProps) {
+  return (name: string, value: unknown) => props.onChange({ ...props.settings, [name]: value });
+}
+
+function text(props: SettingsProps, name: string, label: string, multiline = false) {
+  const set = setterOf(props);
+  return (
+    <TextSetting
+      key={name}
+      inputKey={`${props.node.key}:${props.path ?? ""}:${name}`}
+      label={label}
+      value={props.settings[name]}
+      variables={props.variables}
+      onChange={(value) => set(name, value)}
+      multiline={multiline}
+      problem={props.problemOf(name)}
+    />
+  );
+}
+
+function StartSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const inputs =
+    (props.settings.inputs as { properties?: Record<string, { title?: string }> }) ?? {};
+  const fields = Object.entries(inputs.properties ?? {}).map(([name, field]) => ({
+    name,
+    label: field.title ?? "",
+  }));
+  const schedule = props.settings.schedule as Settings | undefined;
+  return (
+    <>
+      <Row
+        label={t("workflows.start.inputs")}
+        hint={t("workflows.start.inputsHint")}
+        problem={props.problemOf("inputs")}
+      >
+        <RowList
+          items={fields}
+          blank={{ name: "", label: "" }}
+          onChange={(rows) =>
+            set(
+              "inputs",
+              rows.length
+                ? {
+                    type: "object",
+                    properties: Object.fromEntries(
+                      rows.map((row) => [
+                        row.name,
+                        { type: "string", title: row.label || row.name },
+                      ]),
+                    ),
+                  }
+                : undefined,
+            )
+          }
+          render={(row, change) => (
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                aria-label={t("workflows.start.fieldName")}
+                placeholder={t("workflows.start.fieldName")}
+                value={row.name}
+                onChange={(event) => change({ ...row, name: event.target.value })}
+              />
+              <Input
+                aria-label={t("workflows.start.fieldLabel")}
+                placeholder={t("workflows.start.fieldLabel")}
+                value={row.label}
+                onChange={(event) => change({ ...row, label: event.target.value })}
+              />
+            </div>
+          )}
+        />
+      </Row>
+      <CheckboxField
+        label={t("workflows.start.schedule")}
+        checked={Boolean(schedule)}
+        onCheckedChange={(on) =>
+          set(
+            "schedule",
+            on
+              ? {
+                  cron: "0 8 * * *",
+                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  missed: "once",
+                  skip_if_running: true,
+                }
+              : undefined,
+          )
+        }
+      />
+      {schedule ? <ScheduleSettings schedule={schedule} {...props} /> : null}
+      <FlagSetting
+        label={t("workflows.start.webhook")}
+        value={props.settings.webhook}
+        onChange={(on) => set("webhook", on || undefined)}
+      />
+    </>
+  );
+}
+
+const PRESETS = ["0 8 * * *", "0 8 * * 1-5", "0 * * * *"];
+const PRESET_KEYS = ["0", "1", "2"] as const;
+
+function ScheduleSettings(props: SettingsProps & { schedule: Settings }) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const change = (name: string, value: unknown) =>
+    set("schedule", { ...props.schedule, [name]: value });
+  return (
+    <div className="flex flex-col gap-3 rounded-control border border-border p-3">
+      <ChoiceSetting
+        label={t("workflows.start.preset")}
+        value={PRESETS.includes(String(props.schedule.cron)) ? props.schedule.cron : null}
+        options={PRESETS.map((cron, index) => ({
+          value: cron,
+          label: t(`workflows.start.presets.${PRESET_KEYS[index] ?? "0"}`),
+        }))}
+        onChange={(cron) => change("cron", cron)}
+      />
+      <Row
+        label={t("workflows.start.cron")}
+        hint={t("workflows.start.cronHint")}
+        problem={props.problemOf("schedule")}
+      >
+        <Input
+          value={String(props.schedule.cron ?? "")}
+          onChange={(event) => change("cron", event.target.value)}
+          className="font-mono"
+        />
+      </Row>
+      <Row label={t("workflows.start.timezone")}>
+        <Input
+          value={String(props.schedule.timezone ?? "")}
+          onChange={(event) => change("timezone", event.target.value)}
+        />
+      </Row>
+      <ChoiceSetting
+        label={t("workflows.start.missed")}
+        value={props.schedule.missed ?? "once"}
+        options={[
+          { value: "once", label: t("workflows.start.missedOnce") },
+          { value: "skip", label: t("workflows.start.missedSkip") },
+        ]}
+        onChange={(value) => change("missed", value)}
+      />
+      <FlagSetting
+        label={t("workflows.start.skipIfRunning")}
+        value={props.schedule.skip_if_running ?? true}
+        onChange={(value) => change("skip_if_running", value)}
+      />
+    </div>
+  );
+}
+
+function ModelSetting(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const model = (props.settings.model as ModelChoiceBody | undefined) ?? {
+    provider: null,
+    model: null,
+  };
+  return (
+    <Row label={t("workflows.fields.model")} problem={props.problemOf("model")}>
+      <ModelChoiceFields
+        key={`${props.node.key}:${props.path ?? ""}:model`}
+        value={model}
+        emptyLabel={t("model.none")}
+        onCommit={(choice) => set("model", choice)}
+      />
+    </Row>
+  );
+}
+
+function AgentSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const apps = useApps();
+  const agentId = typeof props.settings.agent_id === "string" ? props.settings.agent_id : "";
+  const roles = useQuery({
+    ...listRolesOptions({ path: { app_id: agentId } }),
+    enabled: Boolean(agentId),
+  });
+  const mode = props.settings.mode === "define" ? "define" : "use";
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.agent.mode")}
+        value={mode}
+        options={[
+          { value: "use", label: t("workflows.agent.use") },
+          { value: "define", label: t("workflows.agent.define") },
+        ]}
+        onChange={(value) => set("mode", value)}
+      />
+      {mode === "use" ? (
+        <>
+          <ChoiceSetting
+            label={t("workflows.agent.agent")}
+            value={agentId || null}
+            options={(apps.data ?? []).map((app) => ({ value: app.id, label: app.name }))}
+            onChange={(value) =>
+              props.onChange({ ...props.settings, agent_id: value, role_id: undefined })
+            }
+          />
+          <ChoiceSetting
+            label={t("workflows.agent.role")}
+            value={props.settings.role_id ?? null}
+            options={(roles.data ?? []).map((role) => ({ value: role.id, label: role.name }))}
+            onChange={(value) => set("role_id", value)}
+          />
+        </>
+      ) : (
+        <>
+          <ModelSetting {...props} />
+          {text(props, "instructions", t("workflows.fields.instructions"), true)}
+          <ToolsSetting {...props} />
+        </>
+      )}
+      {text(props, "message", t("workflows.fields.message"), true)}
+    </>
+  );
+}
+
+function ToolsSetting(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const tools = (props.settings.tools as { name: string; mode: string }[] | undefined) ?? [];
+  return (
+    <Row label={t("workflows.agent.tools")} problem={props.problemOf("tools")}>
+      <RowList
+        items={tools}
+        blank={{ name: "", mode: "allow" }}
+        onChange={(rows) => set("tools", rows)}
+        render={(row, change) => (
+          <>
+            <ToolNameInput value={row.name} onChange={(name) => change({ ...row, name })} />
+            <CheckboxField
+              label={t("workflows.tool.needsApproval")}
+              checked={row.mode === "approval"}
+              onCheckedChange={(on) => change({ ...row, mode: on ? "approval" : "allow" })}
+            />
+          </>
+        )}
+      />
+    </Row>
+  );
+}
+
+function ToolNameInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  const plugins = useQuery(listToolPluginsOptions());
+  const names = (plugins.data ?? []).flatMap((plugin) => plugin.tools.map((tool) => tool.name));
+  return (
+    <>
+      <Input
+        list="workflow-tool-names"
+        aria-label={t("workflows.tool.tool")}
+        placeholder={t("workflows.tool.tool")}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="font-mono"
+      />
+      <datalist id="workflow-tool-names">
+        {names.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
+function LlmSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  return (
+    <>
+      <ModelSetting {...props} />
+      {text(props, "instructions", t("workflows.fields.instructions"), true)}
+      {text(props, "message", t("workflows.fields.message"), true)}
+      <FlagSetting
+        label={t("workflows.llm.json")}
+        value={props.settings.json}
+        onChange={(on) => set("json", on)}
+      />
+    </>
+  );
+}
+
+function ToolSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const args = Object.entries((props.settings.arguments as Record<string, string>) ?? {}).map(
+    ([name, value]) => ({
+      name,
+      value,
+    }),
+  );
+  return (
+    <>
+      <Row label={t("workflows.tool.tool")} problem={props.problemOf("tool")}>
+        <ToolNameInput
+          value={String(props.settings.tool ?? "")}
+          onChange={(name) => set("tool", name)}
+        />
+      </Row>
+      <Row label={t("workflows.tool.arguments")} problem={props.problemOf("arguments")}>
+        <RowList
+          items={args}
+          blank={{ name: "", value: "" }}
+          onChange={(rows) =>
+            set("arguments", Object.fromEntries(rows.map((row) => [row.name, row.value])))
+          }
+          render={(row, change, index) => (
+            <>
+              <Input
+                aria-label={t("workflows.tool.argument")}
+                placeholder={t("workflows.tool.argument")}
+                value={row.name}
+                onChange={(event) => change({ ...row, name: event.target.value })}
+                className="font-mono"
+              />
+              <TextSetting
+                inputKey={`${props.node.key}:${props.path ?? ""}:arg:${index}`}
+                label={t("workflows.tool.value")}
+                value={row.value}
+                variables={props.variables}
+                onChange={(value) => change({ ...row, value })}
+              />
+            </>
+          )}
+        />
+      </Row>
+      <FlagSetting
+        label={t("workflows.tool.needsApproval")}
+        value={props.settings.mode === "approval"}
+        onChange={(on) => set("mode", on ? "approval" : "allow")}
+      />
+    </>
+  );
+}
+
+function KnowledgeSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const bases = useQuery(listKnowledgeBasesOptions());
+  const chosen = new Set((props.settings.knowledge_base_ids as string[] | undefined) ?? []);
+  return (
+    <>
+      <Row label={t("workflows.knowledge.bases")} problem={props.problemOf("knowledge_base_ids")}>
+        {(bases.data ?? []).map((base) => (
+          <CheckboxField
+            key={base.id}
+            label={base.name}
+            checked={chosen.has(base.id)}
+            onCheckedChange={(on) => {
+              const next = new Set(chosen);
+              if (on) next.add(base.id);
+              else next.delete(base.id);
+              set("knowledge_base_ids", [...next]);
+            }}
+          />
+        ))}
+      </Row>
+      {text(props, "query", t("workflows.knowledge.query"))}
+      <NumberSetting
+        label={t("workflows.knowledge.topK")}
+        value={props.settings.top_k ?? 5}
+        min={1}
+        max={20}
+        onChange={(value) => set("top_k", value)}
+        problem={props.problemOf("top_k")}
+      />
+    </>
+  );
+}
+
+const OPERATORS = [
+  "equals",
+  "not_equals",
+  "contains",
+  "not_contains",
+  "greater_than",
+  "less_than",
+  "is_empty",
+  "is_not_empty",
+] as const;
+
+type Rule = { left: string; operator: string; right?: string };
+
+function ConditionSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const rules = (props.settings.rules as Rule[] | undefined) ?? [];
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.condition.match")}
+        value={props.settings.match ?? "all"}
+        options={[
+          { value: "all", label: t("workflows.condition.all") },
+          { value: "any", label: t("workflows.condition.any") },
+        ]}
+        onChange={(value) => set("match", value)}
+      />
+      <Row label={t("workflows.condition.rules")} problem={props.problemOf("rules")}>
+        <RowList
+          items={rules}
+          blank={{ left: "", operator: "equals", right: "" }}
+          onChange={(rows) => set("rules", rows)}
+          render={(rule, change, index) => (
+            <>
+              <TextSetting
+                inputKey={`${props.node.key}:rule:${index}:left`}
+                label={t("workflows.condition.left")}
+                value={rule.left}
+                variables={props.variables}
+                onChange={(left) => change({ ...rule, left })}
+              />
+              <ChoiceSetting
+                label={t("workflows.condition.operator")}
+                value={rule.operator}
+                options={OPERATORS.map((op) => ({
+                  value: op,
+                  label: t(`workflows.operators.${op}`),
+                }))}
+                onChange={(operator) => change({ ...rule, operator })}
+              />
+              {rule.operator.startsWith("is_") ? null : (
+                <TextSetting
+                  inputKey={`${props.node.key}:rule:${index}:right`}
+                  label={t("workflows.condition.right")}
+                  value={rule.right ?? ""}
+                  variables={props.variables}
+                  onChange={(right) => change({ ...rule, right })}
+                />
+              )}
+            </>
+          )}
+        />
+      </Row>
+    </>
+  );
+}
+
+function ForEachSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const step = (props.settings.step as { type: NodeKind; settings: Settings } | undefined) ?? {
+    type: "llm" as NodeKind,
+    settings: {},
+  };
+  const inner: GraphNode = { ...props.node, type: step.type, settings: step.settings };
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.forEach.list")}
+        value={props.settings.list ?? null}
+        options={props.variables
+          .filter((name) => name.includes("."))
+          .map((name) => ({ value: `{{${name}}}`, label: name }))}
+        onChange={(value) => set("list", value)}
+      />
+      <ChoiceSetting
+        label={t("workflows.forEach.onFailure")}
+        value={props.settings.on_failure ?? "stop"}
+        options={[
+          { value: "stop", label: t("workflows.forEach.stop") },
+          { value: "skip", label: t("workflows.forEach.skip") },
+        ]}
+        onChange={(value) => set("on_failure", value)}
+      />
+      <ChoiceSetting
+        label={t("workflows.forEach.step")}
+        value={step.type}
+        options={(["agent", "llm", "tool"] as const).map((kind) => ({
+          value: kind,
+          label: t(`workflows.nodes.${kind}`),
+        }))}
+        onChange={(kind) => set("step", { type: kind, settings: {} })}
+      />
+      <div className="flex flex-col gap-4 rounded-control border border-border p-3">
+        <NodeSettings
+          node={inner}
+          settings={step.settings}
+          path={`step:${step.type}`}
+          variables={["item", "index", ...props.variables]}
+          problemOf={(name) => props.problemOf(`step.${name}`)}
+          onChange={(settings) => set("step", { type: step.type, settings })}
+        />
+      </div>
+    </>
+  );
+}
+
+function AskSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const options = (props.settings.options as { id: string; label: string }[] | undefined) ?? [];
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.ask.kind")}
+        value={props.settings.kind ?? "approval"}
+        options={(["approval", "confirm", "choose"] as const).map((kind) => ({
+          value: kind,
+          label: t(`workflows.ask.kinds.${kind}`),
+        }))}
+        onChange={(kind) => set("kind", kind)}
+      />
+      {text(props, "message", t("workflows.fields.message"), true)}
+      {props.settings.kind === "choose" ? (
+        <Row label={t("workflows.ask.options")} problem={props.problemOf("options")}>
+          <RowList
+            items={options}
+            blank={{ id: "", label: "" }}
+            onChange={(rows) =>
+              set(
+                "options",
+                rows.map((row) => ({
+                  ...row,
+                  id: row.id || row.label.toLowerCase().replace(/\W+/g, "_"),
+                })),
+              )
+            }
+            render={(row, change) => (
+              <Input
+                value={row.label}
+                onChange={(event) => change({ ...row, label: event.target.value })}
+              />
+            )}
+          />
+        </Row>
+      ) : null}
+      <NumberSetting
+        label={t("workflows.ask.waitHours")}
+        value={props.settings.wait_hours ?? 24}
+        min={1}
+        max={720}
+        onChange={(value) => set("wait_hours", value)}
+        problem={props.problemOf("wait_hours")}
+      />
+    </>
+  );
+}
+
+function TemplateSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  return text(props, "text", t("workflows.fields.text"), true);
+}
+
+type Output = { name: string; value: string };
+
+function EndSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const outputs = (props.settings.outputs as Output[] | undefined) ?? [];
+  return (
+    <Row
+      label={t("workflows.end.outputs")}
+      hint={t("workflows.end.outputsHint")}
+      problem={props.problemOf("outputs")}
+    >
+      <RowList
+        items={outputs}
+        blank={{ name: "", value: "" }}
+        onChange={(rows) => set("outputs", rows)}
+        render={(row, change, index) => (
+          <>
+            <Input
+              aria-label={t("workflows.end.name")}
+              placeholder={t("workflows.end.name")}
+              value={row.name}
+              onChange={(event) => change({ ...row, name: event.target.value })}
+              className="font-mono"
+            />
+            <TextSetting
+              inputKey={`${props.node.key}:out:${index}`}
+              label={t("workflows.tool.value")}
+              value={row.value}
+              variables={props.variables}
+              onChange={(value) => change({ ...row, value })}
+            />
+          </>
+        )}
+      />
+    </Row>
+  );
+}
+
+function FailureSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-3">
+      <NumberSetting
+        label={t("workflows.failure.retry")}
+        value={props.settings.retry ?? 0}
+        min={0}
+        max={3}
+        onChange={(value) => set("retry", value)}
+        problem={props.problemOf("retry")}
+      />
+      <ChoiceSetting
+        label={t("workflows.failure.onError")}
+        value={props.settings.on_error ?? "stop"}
+        options={[
+          { value: "stop", label: t("workflows.failure.stop") },
+          { value: "branch", label: t("workflows.failure.branch") },
+        ]}
+        onChange={(value) => set("on_error", value)}
+      />
+    </div>
+  );
+}
+
+const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
+  start: StartSettings,
+  agent: AgentSettings,
+  llm: LlmSettings,
+  tool: ToolSettings,
+  knowledge: KnowledgeSettings,
+  condition: ConditionSettings,
+  for_each: ForEachSettings,
+  ask: AskSettings,
+  template: TemplateSettings,
+  end: EndSettings,
+};
