@@ -1,0 +1,399 @@
+"use client";
+
+import "@xyflow/react/dist/style.css";
+
+import {
+  addEdge,
+  Background,
+  type Connection,
+  Controls,
+  type Edge,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
+} from "@xyflow/react";
+import { History, Play, Upload } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  type DraftSavedResponse,
+  type ProblemResponse,
+  useApiErrorText,
+  type WorkflowResponse,
+} from "@/shared/api";
+import { Button, FormError, Input, PanelSkeleton, Switch, useToast } from "@/shared/ui";
+
+import {
+  type FlowNode,
+  fromFlow,
+  type Graph,
+  type GraphNode,
+  newKey,
+  type NodeKind,
+  PALETTE,
+  STARTER_SETTINGS,
+  toFlow,
+  variablesFor,
+} from "./graph";
+import { ICONS, NodeCard, type NodeState } from "./node-card";
+import { NodeSettings } from "./node-settings";
+import { LastRun, RunDialog, useRunStates } from "./run-panel";
+import { VersionsDialog } from "./versions-dialog";
+import { WebhookAddress } from "./webhook-address";
+import {
+  usePublishWorkflow,
+  useSaveWorkflowDraft,
+  useSetWorkflowEnabled,
+  useWorkflow,
+} from "./workflow-queries";
+
+const NODE_TYPES = { step: NodeCard };
+const SAVE_DELAY_MS = 700;
+
+/** The workflow canvas (spec P4-06, items 2-6). */
+export function WorkflowEditor({ workflowId }: { workflowId: string }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const workflow = useWorkflow(workflowId);
+  if (workflow.isError) return <FormError>{errorText(workflow.error)}</FormError>;
+  if (!workflow.data) return <PanelSkeleton label={t("common.loading")} />;
+  return (
+    <>
+      <p className="m-6 rounded-panel border border-border bg-surface p-4 text-sm text-muted lg:hidden">
+        {t("workflows.wideScreen")}
+      </p>
+      <div className="hidden h-[calc(100vh-1px)] min-h-0 flex-1 flex-col lg:flex">
+        <ReactFlowProvider>
+          <Editor workflow={workflow.data} />
+        </ReactFlowProvider>
+      </div>
+    </>
+  );
+}
+
+function Editor({ workflow }: { workflow: WorkflowResponse }) {
+  const initial = useMemo(() => toFlow(workflow.draft as Graph), [workflow.id]); // oxlint-disable-line react/exhaustive-deps -- the canvas owns the draft once loaded
+  const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
+  const graph = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
+  const { problems, status } = useAutosave(workflow.id, graph);
+  const states = useRunStates(runId);
+
+  const shown = nodes.map((item) => ({
+    ...item,
+    data: {
+      ...item.data,
+      state: states[item.id] as NodeState | undefined,
+      problem: problems.some((problem) => problem.node === item.id),
+    },
+  }));
+  const onConnect = useCallback(
+    (connection: Connection) => setEdges((current) => addEdge(connection, current)),
+    [setEdges],
+  );
+  const addNode = (kind: NodeKind) => {
+    const key = newKey(
+      kind,
+      nodes.map((item) => item.id),
+    );
+    const last = nodes.at(-1)?.position ?? { x: 0, y: 0 };
+    const node: GraphNode = {
+      key,
+      type: kind,
+      title: "",
+      position: { x: last.x + 260, y: last.y + 40 },
+      settings: structuredClone(STARTER_SETTINGS[kind]),
+    };
+    setNodes((current) => [...current, ...toFlow({ nodes: [node], edges: [] }).nodes]);
+    setSelected(key);
+  };
+  const updateNode = (key: string, change: Partial<GraphNode>) =>
+    setNodes((current) =>
+      current.map((item) =>
+        item.id === key ? { ...item, data: { node: { ...item.data.node, ...change } } } : item,
+      ),
+    );
+  const current = nodes.find((item) => item.id === selected)?.data.node;
+
+  return (
+    <>
+      <TopBar
+        workflow={workflow}
+        status={status}
+        problems={problems}
+        onSelect={setSelected}
+        onRun={setRunId}
+      />
+      <div className="flex min-h-0 flex-1">
+        <Palette onAdd={addNode} />
+        <div className="min-w-0 flex-1">
+          <ReactFlow
+            nodes={shown}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_, item) => setSelected(item.id)}
+            onPaneClick={() => setSelected(null)}
+            snapToGrid
+            snapGrid={[20, 20]}
+            fitView
+          >
+            <Background gap={20} />
+            <MiniMap pannable zoomable />
+            <Controls />
+          </ReactFlow>
+        </div>
+        {current ? (
+          <NodePanel
+            key={current.key}
+            node={current}
+            graph={graph}
+            problems={problems.filter((problem) => problem.node === current.key)}
+            runId={runId}
+            workflowId={workflow.id}
+            onChange={(change) => updateNode(current.key, change)}
+          />
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** Saves the draft a moment after each change; the problems that block publishing come back with it. */
+function useAutosave(workflowId: string, graph: Graph) {
+  const save = useSaveWorkflowDraft();
+  const [saved, setSaved] = useState<DraftSavedResponse | null>(null);
+  const first = useRef(true);
+  const serialized = JSON.stringify(graph);
+  const { mutate } = save;
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      mutate(
+        { path: { workflow_id: workflowId }, body: { graph: JSON.parse(serialized) } },
+        { onSuccess: setSaved },
+      );
+      return;
+    }
+    const timer = setTimeout(
+      () =>
+        mutate(
+          { path: { workflow_id: workflowId }, body: { graph: JSON.parse(serialized) } },
+          { onSuccess: setSaved },
+        ),
+      SAVE_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [serialized, workflowId, mutate]);
+  const status = save.isPending ? "saving" : save.isError ? "error" : saved ? "saved" : "idle";
+  return { problems: saved?.problems ?? [], status };
+}
+
+function TopBar({
+  workflow,
+  status,
+  problems,
+  onSelect,
+  onRun,
+}: {
+  workflow: WorkflowResponse;
+  status: string;
+  problems: ProblemResponse[];
+  onSelect: (key: string | null) => void;
+  onRun: (runId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const toast = useToast();
+  const publish = usePublishWorkflow(workflow.id);
+  const enable = useSetWorkflowEnabled();
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2">
+      <Link href="/workflows" className="text-sm text-muted hover:text-foreground">
+        {t("workflows.title")}
+      </Link>
+      <span aria-hidden="true" className="text-muted">
+        /
+      </span>
+      <span className="text-sm font-semibold">{workflow.name}</span>
+      <span role="status" className="text-xs text-muted">
+        {status === "saving" ? t("common.saving") : status === "saved" ? t("common.saved") : null}
+        {status === "error" ? t("workflows.saveFailed") : null}
+      </span>
+      {problems.length ? (
+        <button
+          type="button"
+          className="text-xs text-danger hover:underline"
+          onClick={() => onSelect(problems.find((problem) => problem.node)?.node ?? null)}
+        >
+          {t("workflows.problems", { count: problems.length })}
+        </button>
+      ) : null}
+      <div className="ml-auto flex items-center gap-2">
+        <RunDialog workflow={workflow} onStarted={onRun}>
+          <Play size={14} aria-hidden="true" />
+          {t("workflows.testRun")}
+        </RunDialog>
+        <Button
+          variant="secondary"
+          disabled={publish.isPending || problems.length > 0}
+          onClick={() =>
+            publish.mutate(
+              { path: { workflow_id: workflow.id } },
+              {
+                onSuccess: (version) =>
+                  toast.add({ title: t("workflows.published", { version: version.version }) }),
+                onError: (error) => toast.add({ title: errorText(error) }),
+              },
+            )
+          }
+        >
+          <Upload size={14} aria-hidden="true" />
+          {t("workflows.publish")}
+        </Button>
+        <VersionsDialog workflowId={workflow.id} />
+        <Link
+          href={`/workflows/${workflow.id}/runs`}
+          className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground"
+        >
+          <History size={14} aria-hidden="true" />
+          {t("workflows.runs")}
+        </Link>
+        <label className="flex items-center gap-2 text-sm">
+          <Switch
+            checked={workflow.enabled}
+            disabled={enable.isPending}
+            onCheckedChange={(enabled) =>
+              enable.mutate(
+                { path: { workflow_id: workflow.id }, body: { enabled } },
+                { onError: (error) => toast.add({ title: errorText(error) }) },
+              )
+            }
+          />
+          {t("workflows.on")}
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function Palette({ onAdd }: { onAdd: (kind: NodeKind) => void }) {
+  const { t } = useTranslation();
+  return (
+    <nav
+      aria-label={t("workflows.palette")}
+      className="flex w-44 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-surface p-3"
+    >
+      {PALETTE.map((group) => (
+        <div key={group.group} className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
+            {t(`workflows.groups.${group.group}`)}
+          </span>
+          {group.kinds.map((kind) => {
+            const Icon = ICONS[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => onAdd(kind)}
+                className="flex items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm hover:bg-foreground/6"
+              >
+                <Icon size={14} aria-hidden="true" />
+                {t(`workflows.nodes.${kind}`)}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function NodePanel({
+  node,
+  graph,
+  problems,
+  runId,
+  workflowId,
+  onChange,
+}: {
+  node: GraphNode;
+  graph: Graph;
+  problems: ProblemResponse[];
+  runId: string | null;
+  workflowId: string;
+  onChange: (change: Partial<GraphNode>) => void;
+}) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<"settings" | "run">("settings");
+  const problemOf = (setting: string) => {
+    const found = problems.find((problem) => problem.setting === setting);
+    return found ? t(`workflows.problemCodes.${found.code}`, { defaultValue: found.code }) : null;
+  };
+  return (
+    <aside className="flex w-96 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-surface p-4">
+      <div className="flex flex-col gap-1.5">
+        <Input
+          aria-label={t("workflows.nodeTitle")}
+          placeholder={t(`workflows.nodes.${node.type}`)}
+          value={node.title}
+          onChange={(event) => onChange({ title: event.target.value })}
+        />
+        <code className="text-xs text-muted">{node.key}</code>
+      </div>
+      <div role="tablist" className="flex gap-2 border-b border-border">
+        {(["settings", "run"] as const).map((name) => (
+          <button
+            key={name}
+            role="tab"
+            type="button"
+            aria-selected={tab === name}
+            onClick={() => setTab(name)}
+            className={
+              tab === name
+                ? "border-b-2 border-primary px-2 pb-1 text-sm"
+                : "px-2 pb-1 text-sm text-muted"
+            }
+          >
+            {t(`workflows.tabs.${name}`)}
+          </button>
+        ))}
+      </div>
+      {tab === "settings" ? (
+        <>
+          {problems
+            .filter((problem) => !problem.setting || !(problem.setting in node.settings))
+            .map((problem) => (
+              <p
+                key={`${problem.code}:${problem.setting}`}
+                role="alert"
+                className="text-xs text-danger"
+              >
+                {t(`workflows.problemCodes.${problem.code}`, { defaultValue: problem.code })}
+              </p>
+            ))}
+          <NodeSettings
+            node={node}
+            settings={node.settings}
+            variables={variablesFor(graph, node.key)}
+            problemOf={problemOf}
+            onChange={(settings) => onChange({ settings })}
+          />
+          {node.type === "start" && node.settings.webhook ? (
+            <WebhookAddress workflowId={workflowId} />
+          ) : null}
+        </>
+      ) : (
+        <LastRun runId={runId} nodeKey={node.key} />
+      )}
+    </aside>
+  );
+}

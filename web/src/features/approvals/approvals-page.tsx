@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { WorkflowRequests } from "@/features/workflows";
+
 import { useMembers } from "@/features/members";
 import { ArgumentList, ExpiresIn } from "@/features/tool-arguments";
 import { type ApprovalResponse, type ApprovalStatus, useApiErrorText } from "@/shared/api";
@@ -33,6 +35,7 @@ export function ApprovalsPage() {
   return (
     <>
       <PageHeader title={t("approvals.title")} description={t("approvals.description")} />
+      <WorkflowRequests />
       <Tabs
         label={t("approvals.title")}
         value={tab}

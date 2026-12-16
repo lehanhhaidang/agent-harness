@@ -137,7 +137,8 @@
       "build": "Build",
       "operate": "Operate",
       "workspace": "Workspace"
-    }
+    },
+    "workflows": "Workflows"
   },
   "theme": {
     "darkMode": "Dark mode"
@@ -1568,6 +1569,227 @@
       "enabled": "Show the Setup Agent",
       "modelHint": "Leave empty to use the first provider with a key.",
       "noKey": "Save a provider key above to choose its model."
+    }
+  },
+  "workflows": {
+    "title": "Workflows",
+    "description": "Steps that run in the background: by hand, on a schedule, or from a webhook. Agents, models, tools, and people each do a part.",
+    "empty": "No workflows yet. Create one to draw your first process.",
+    "create": "Create workflow",
+    "descriptionField": "Description",
+    "version": "Version {{version}}",
+    "unpublished": "Not published",
+    "nextRun": "next run {{at}}",
+    "on": "On",
+    "off": "Off",
+    "wideScreen": "The canvas needs a screen at least 1024 px wide. Open it on a larger screen.",
+    "saveFailed": "Could not save",
+    "problems_one": "{{count}} problem to fix",
+    "problems_other": "{{count}} problems to fix",
+    "hasProblems": "Has problems",
+    "testRun": "Test run",
+    "testRunHint": "Runs the saved draft. Tools act for real and approvals wait.",
+    "run": "Run",
+    "sampleBody": "Sample webhook body (JSON)",
+    "invalidBody": "The body is not valid JSON.",
+    "publish": "Publish",
+    "published": "Published as version {{version}}.",
+    "versions": "Versions",
+    "versionsHint": "Restoring copies a version back to the draft.",
+    "noVersions": "Nothing published yet.",
+    "restore": "Restore to draft",
+    "runs": "Runs",
+    "runsOf": "Runs of {{name}}",
+    "backToCanvas": "Back to the canvas",
+    "noRuns": "No runs yet.",
+    "pickNode": "Click a node to see what it got and what it returned.",
+    "stop": "Stop",
+    "palette": "Steps",
+    "addRow": "Add",
+    "nodeTitle": "Title",
+    "noRun": "Start a test run to see each step's data here.",
+    "notReached": "The run did not reach this step.",
+    "inputs": "Inputs",
+    "outputs": "Outputs",
+    "took": "{{ms}} ms",
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts",
+    "tokens": "{{input}} in / {{output}} out tokens",
+    "waitingLink": "Waiting for someone in Approvals →",
+    "copy": "Copy",
+    "rotate": "New address",
+    "groups": {
+      "ai": "AI",
+      "tools": "Tools and knowledge",
+      "flow": "Flow",
+      "people": "People",
+      "data": "Data"
+    },
+    "nodes": {
+      "start": "Start",
+      "agent": "Agent",
+      "llm": "LLM",
+      "tool": "Tool",
+      "knowledge": "Knowledge",
+      "condition": "Condition",
+      "for_each": "For each",
+      "ask": "Ask a person",
+      "template": "Template",
+      "end": "End"
+    },
+    "handles": {
+      "out": "Next",
+      "true": "True",
+      "false": "False",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "error": "Error"
+    },
+    "tabs": {
+      "settings": "Settings",
+      "run": "Last run"
+    },
+    "states": {
+      "queued": "Queued",
+      "running": "Running",
+      "waiting": "Waiting",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "skipped": "Skipped"
+    },
+    "triggers": {
+      "manual": "Run by hand",
+      "test": "Test run",
+      "schedule": "Schedule",
+      "webhook": "Webhook"
+    },
+    "fields": {
+      "model": "Model",
+      "instructions": "Instructions",
+      "message": "Message",
+      "text": "Text"
+    },
+    "start": {
+      "inputs": "Input fields",
+      "inputsHint": "Asked when the workflow is run by hand. Later steps read them as start.inputs.<name>.",
+      "fieldName": "Name",
+      "fieldLabel": "Label",
+      "schedule": "On a schedule",
+      "preset": "Preset",
+      "presets": {
+        "0": "Every day at 8:00",
+        "1": "Weekdays at 8:00",
+        "2": "Every hour"
+      },
+      "cron": "Cron expression",
+      "cronHint": "Minute, hour, day, month, weekday. At most every 5 minutes.",
+      "timezone": "Time zone",
+      "missed": "When a time was missed",
+      "missedOnce": "Run once",
+      "missedSkip": "Skip it",
+      "skipIfRunning": "Skip if the previous run is still going",
+      "webhook": "From a webhook",
+      "webhookAddress": "Webhook address",
+      "publicUrlHint": "Set PUBLIC_URL to get the full address."
+    },
+    "agent": {
+      "mode": "Agent",
+      "use": "Use an agent",
+      "define": "Define here",
+      "agent": "Agent",
+      "role": "Role",
+      "tools": "Tools"
+    },
+    "llm": {
+      "json": "Answer as JSON"
+    },
+    "tool": {
+      "tool": "Tool",
+      "arguments": "Arguments",
+      "argument": "Argument",
+      "value": "Value",
+      "needsApproval": "Needs approval"
+    },
+    "knowledge": {
+      "bases": "Knowledge bases",
+      "query": "Query",
+      "topK": "Passages"
+    },
+    "condition": {
+      "match": "Match",
+      "all": "All rules",
+      "any": "Any rule",
+      "rules": "Rules",
+      "left": "Value",
+      "operator": "Operator",
+      "right": "Compared with"
+    },
+    "operators": {
+      "equals": "equals",
+      "not_equals": "does not equal",
+      "contains": "contains",
+      "not_contains": "does not contain",
+      "greater_than": "is greater than",
+      "less_than": "is less than",
+      "is_empty": "is empty",
+      "is_not_empty": "is not empty"
+    },
+    "forEach": {
+      "list": "List",
+      "onFailure": "If an item fails",
+      "stop": "Stop",
+      "skip": "Skip it",
+      "step": "Step for each item"
+    },
+    "ask": {
+      "kind": "Ask for",
+      "kinds": {
+        "approval": "Approval",
+        "confirm": "Yes or no",
+        "choose": "A choice"
+      },
+      "options": "Options",
+      "waitHours": "Wait (hours)"
+    },
+    "end": {
+      "outputs": "Outputs",
+      "outputsHint": "What the run returns.",
+      "name": "Name"
+    },
+    "failure": {
+      "retry": "Retries",
+      "onError": "On error",
+      "stop": "Stop the run",
+      "branch": "Follow the error branch"
+    },
+    "requests": {
+      "title": "Workflows asking",
+      "openRun": "Open the run",
+      "approve": "Approve",
+      "reject": "Reject",
+      "yes": "Yes",
+      "no": "No"
+    },
+    "problemCodes": {
+      "one_start_needed": "A workflow needs exactly one Start.",
+      "end_needed": "Add an End.",
+      "cycle": "Steps cannot loop back.",
+      "unreachable": "Nothing leads to this step.",
+      "unknown_handle": "This output does not exist.",
+      "invalid_edge": "This connection is not allowed.",
+      "duplicate_edge": "This connection is doubled.",
+      "unknown_node": "A connection points to a missing step.",
+      "setting_required": "Required.",
+      "setting_invalid": "Not valid.",
+      "variable_required": "Pick a variable.",
+      "unknown_variable": "Unknown variable.",
+      "variable_not_upstream": "This step runs before that one.",
+      "unknown_field": "That step has no such field.",
+      "text_too_long": "Too long.",
+      "invalid_cron": "Not a valid cron expression.",
+      "invalid_timezone": "Unknown time zone.",
+      "schedule_too_often": "Runs too often."
     }
   }
 }

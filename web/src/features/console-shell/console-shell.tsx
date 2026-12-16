@@ -4,7 +4,6 @@ import {
   BookOpen,
   Cpu,
   LayoutGrid,
-  type LucideIcon,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -12,7 +11,9 @@ import {
   ShieldCheck,
   Sun,
   Users,
+  Workflow,
   Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -47,6 +48,7 @@ const NAV_GROUPS = [
     label: "nav.groups.build",
     items: [
       { href: "/agents", label: "nav.apps", icon: LayoutGrid },
+      { href: "/workflows", label: "nav.workflows", icon: Workflow },
       { href: "/knowledge", label: "nav.knowledge", icon: BookOpen },
       { href: "/tools", label: "nav.tools", icon: Wrench },
     ],
@@ -67,7 +69,7 @@ const NAV_GROUPS = [
   },
 ] as const;
 
-const APP_DETAIL_PATH = /^\/agents\/[^/]+/;
+const APP_DETAIL_PATH = /^\/agents\/[^/]+|^\/workflows\/[^/]+$/;
 /** Keyboard shortcut that expands or collapses the workspace sidebar (as in Linear and Notion). */
 const TOGGLE_SIDEBAR_KEY = "[";
 const SIDEBAR_STORAGE_KEY = "harness.sidebar.expanded";
