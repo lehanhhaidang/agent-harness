@@ -12,6 +12,7 @@ from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
 from extensions.application_services import ApplicationServices
 from libs.clock import utcnow
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
+from services.workflows.agents import WorkflowAgentService
 from services.workflows.run_contracts import WorkflowRunId
 from services.workflows.runs import WorkflowRunService
 from tests.fakes.chat import scripted_model
@@ -53,7 +54,9 @@ def setup(client: TestClient, answer: str = "Agent says hi") -> dict[str, str]:
         services.chat_runs, model=PydanticAIChatRunner(scripted_model([answer]), GuardedOutboundHttp(OutboundPolicy()))
     )
     queue = InlineRuns()
-    agents = replace(services.workflow_runs.steps.agents, queue=InlineQueue(chat))
+    current = services.workflow_runs.steps.agents
+    assert isinstance(current, WorkflowAgentService)
+    agents = replace(current, queue=InlineQueue(chat))
     steps = replace(services.workflow_runs.steps, agents=agents)
     worker = replace(services.workflow_runs, queue=queue, steps=steps, sleep=lambda _: None)
     queue.worker = worker
