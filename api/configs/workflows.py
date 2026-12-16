@@ -6,3 +6,9 @@ from pydantic_settings import BaseSettings
 
 class WorkflowSettings(BaseSettings):
     WORKFLOW_MAX_NODES: int = Field(default=50, gt=1, le=500, description="Most nodes one workflow may have.")
+    WORKFLOW_MAX_FOR_EACH_ITEMS: int = Field(default=50, gt=0, description="Most items one For-each may run.")
+    WORKFLOW_RUN_MAX_SECONDS: int = Field(
+        default=1800, gt=0, description="Running time of one run, without time spent waiting for people."
+    )
+    WORKFLOW_MAX_QUEUED_RUNS: int = Field(default=10, gt=0, description="Runs of one workflow that may wait to start.")
+    WORKFLOW_RETRY_SECONDS: int = Field(default=10, ge=0, description="Pause before a failed step tries again.")

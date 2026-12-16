@@ -13,7 +13,7 @@ from extensions.application_services import ApplicationServices, build_applicati
 
 DEFAULT_QUEUE = "default"
 QUEUES = (DEFAULT_QUEUE,)
-TASK_MODULES = ["tasks.system", "tasks.chat", "tasks.ingestion", "tasks.approvals"]
+TASK_MODULES = ["tasks.system", "tasks.chat", "tasks.ingestion", "tasks.approvals", "tasks.workflows"]
 EXPIRE_APPROVALS_SECONDS = 60
 BEAT_SCHEDULE = {
     "expire-approvals": {

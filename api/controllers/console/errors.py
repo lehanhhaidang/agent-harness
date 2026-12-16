@@ -141,6 +141,7 @@ from services.workflows.contracts import (
     WorkflowNotFoundError,
     WorkflowsError,
 )
+from services.workflows.run_contracts import InvalidInputsError, RunNotFoundError, TooManyRunsError
 
 ConsoleError = (
     SetupAgentError
@@ -231,6 +232,9 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidGraphError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_graph"),
     InvalidWorkflowError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"),
     NotPublishedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_not_published"),
+    RunNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_run_not_found"),
+    TooManyRunsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_runs"),
+    InvalidInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_inputs"),
     RoleNotFoundError: (status.HTTP_404_NOT_FOUND, "role_not_found"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),
     AppNameTakenError: (status.HTTP_409_CONFLICT, "app_name_taken"),

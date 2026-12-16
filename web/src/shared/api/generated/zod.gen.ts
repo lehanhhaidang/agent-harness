@@ -188,6 +188,7 @@ export const zAuditAction = z.enum([
     'workflow.published',
     'workflow.turned_on',
     'workflow.turned_off',
+    'workflow.run_started',
     'config.tool_attached',
     'config.tool_detached',
     'config.tool_policy_changed',
@@ -1028,6 +1029,17 @@ export const zNewSigningKeyBody = z.object({
 });
 
 /**
+ * NodeRunStatus
+ */
+export const zNodeRunStatus = z.enum([
+    'running',
+    'waiting',
+    'succeeded',
+    'failed',
+    'skipped'
+]);
+
+/**
  * OperationResponse
  */
 export const zOperationResponse = z.object({
@@ -1593,6 +1605,16 @@ export const zRunStarted = z.object({
     run_id: z.uuid(),
     type: z.literal('run_started').optional().default('run_started')
 });
+
+/**
+ * RunTrigger
+ */
+export const zRunTrigger = z.enum([
+    'manual',
+    'test',
+    'schedule',
+    'webhook'
+]);
 
 /**
  * SandboxLimitsModel
@@ -2447,6 +2469,24 @@ export const zWorkflowInfoBody = z.object({
 });
 
 /**
+ * WorkflowNodeRunResponse
+ */
+export const zWorkflowNodeRunResponse = z.object({
+    attempts: z.int(),
+    error_code: z.string().nullable(),
+    error_message: z.string().nullable(),
+    finished_at: z.iso.datetime().nullable(),
+    handle: z.string().nullable(),
+    input_tokens: z.int(),
+    inputs: z.record(z.string(), z.unknown()),
+    key: z.string(),
+    output_tokens: z.int(),
+    outputs: z.record(z.string(), z.unknown()),
+    started_at: z.iso.datetime().nullable(),
+    status: zNodeRunStatus
+});
+
+/**
  * WorkflowResponse
  */
 export const zWorkflowResponse = z.object({
@@ -2458,6 +2498,72 @@ export const zWorkflowResponse = z.object({
     name: z.string(),
     published_version: z.int().nullable(),
     updated_at: z.iso.datetime()
+});
+
+/**
+ * WorkflowRunBody
+ */
+export const zWorkflowRunBody = z.object({
+    body: z.record(z.string(), z.unknown()).nullish(),
+    inputs: z.record(z.string(), z.unknown()).optional(),
+    test: z.boolean().optional().default(false)
+});
+
+/**
+ * WorkflowRunStartedResponse
+ */
+export const zWorkflowRunStartedResponse = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * WorkflowRunStatus
+ */
+export const zWorkflowRunStatus = z.enum([
+    'queued',
+    'running',
+    'waiting',
+    'succeeded',
+    'failed',
+    'stopped'
+]);
+
+/**
+ * WorkflowRunResponse
+ */
+export const zWorkflowRunResponse = z.object({
+    created_at: z.iso.datetime(),
+    error_code: z.string().nullable(),
+    error_message: z.string().nullable(),
+    finished_at: z.iso.datetime().nullable(),
+    graph: z.record(z.string(), z.unknown()),
+    id: z.uuid(),
+    nodes: z.array(zWorkflowNodeRunResponse),
+    outputs: z.record(z.string(), z.unknown()),
+    start: z.record(z.string(), z.unknown()),
+    started_by: z.uuid().nullable(),
+    status: zWorkflowRunStatus,
+    stop_requested: z.boolean(),
+    trigger: zRunTrigger,
+    version: z.int().nullable(),
+    workflow_id: z.uuid(),
+    working_ms: z.int()
+});
+
+/**
+ * WorkflowRunSummaryResponse
+ */
+export const zWorkflowRunSummaryResponse = z.object({
+    created_at: z.iso.datetime(),
+    error_code: z.string().nullable(),
+    finished_at: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    started_by: z.uuid().nullable(),
+    status: zWorkflowRunStatus,
+    trigger: zRunTrigger,
+    version: z.int().nullable(),
+    workflow_id: z.uuid(),
+    working_ms: z.int()
 });
 
 /**
@@ -3724,6 +3830,24 @@ export const zCreateWorkflowBody = zWorkflowInfoBody;
  */
 export const zCreateWorkflowResponse = zWorkflowResponse;
 
+export const zGetWorkflowRunPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowRunResponse = zWorkflowRunResponse;
+
+export const zStopWorkflowRunPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStopWorkflowRunResponse = z.void();
+
 export const zDeleteWorkflowPath = z.object({
     workflow_id: z.uuid()
 });
@@ -3753,27 +3877,27 @@ export const zRenameWorkflowPath = z.object({
  */
 export const zRenameWorkflowResponse = zWorkflowResponse;
 
-export const zSaveDraftBody = zControllersConsoleWorkflowsDraftBody;
+export const zSaveWorkflowDraftBody = zControllersConsoleWorkflowsDraftBody;
 
-export const zSaveDraftPath = z.object({
+export const zSaveWorkflowDraftPath = z.object({
     workflow_id: z.uuid()
 });
 
 /**
  * Successful Response
  */
-export const zSaveDraftResponse = zDraftSavedResponse;
+export const zSaveWorkflowDraftResponse = zDraftSavedResponse;
 
-export const zSetEnabledBody = zEnabledBody;
+export const zSetWorkflowEnabledBody = zEnabledBody;
 
-export const zSetEnabledPath = z.object({
+export const zSetWorkflowEnabledPath = z.object({
     workflow_id: z.uuid()
 });
 
 /**
  * Successful Response
  */
-export const zSetEnabledResponse = zWorkflowResponse;
+export const zSetWorkflowEnabledResponse = zWorkflowResponse;
 
 export const zPublishWorkflowPath = z.object({
     workflow_id: z.uuid()
@@ -3784,18 +3908,45 @@ export const zPublishWorkflowPath = z.object({
  */
 export const zPublishWorkflowResponse = zVersionSummaryResponse;
 
-export const zListVersionsPath = z.object({
+export const zListWorkflowRunsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+export const zListWorkflowRunsQuery = z.object({
+    status: zWorkflowRunStatus.nullish(),
+    limit: z.int().optional().default(50)
+});
+
+/**
+ * Response List Workflow Runs
+ *
+ * Successful Response
+ */
+export const zListWorkflowRunsResponse = z.array(zWorkflowRunSummaryResponse);
+
+export const zStartWorkflowRunBody = zWorkflowRunBody;
+
+export const zStartWorkflowRunPath = z.object({
     workflow_id: z.uuid()
 });
 
 /**
- * Response List Versions
+ * Successful Response
+ */
+export const zStartWorkflowRunResponse = zWorkflowRunStartedResponse;
+
+export const zListWorkflowVersionsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Versions
  *
  * Successful Response
  */
-export const zListVersionsResponse = z.array(zVersionSummaryResponse);
+export const zListWorkflowVersionsResponse = z.array(zVersionSummaryResponse);
 
-export const zGetVersionPath = z.object({
+export const zGetWorkflowVersionPath = z.object({
     workflow_id: z.uuid(),
     version: z.int()
 });
@@ -3803,9 +3954,9 @@ export const zGetVersionPath = z.object({
 /**
  * Successful Response
  */
-export const zGetVersionResponse = zVersionResponse;
+export const zGetWorkflowVersionResponse = zVersionResponse;
 
-export const zRestoreVersionPath = z.object({
+export const zRestoreWorkflowVersionPath = z.object({
     workflow_id: z.uuid(),
     version: z.int()
 });
@@ -3813,7 +3964,7 @@ export const zRestoreVersionPath = z.object({
 /**
  * Successful Response
  */
-export const zRestoreVersionResponse = zWorkflowResponse;
+export const zRestoreWorkflowVersionResponse = zWorkflowResponse;
 
 /**
  * Successful Response

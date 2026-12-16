@@ -8,6 +8,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
+from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from extensions.dependencies import ServicesDep
 from services.workflows.contracts import (
     MAX_DESCRIPTION,
@@ -19,6 +20,7 @@ from services.workflows.contracts import (
     WorkflowRecord,
     WorkflowSummary,
 )
+from services.workflows.run_contracts import NodeRun, RunSummary, StartRequest, WorkflowRunId
 
 router = APIRouter(prefix="/console/api/workflows", tags=["workflows"])
 
@@ -136,7 +138,9 @@ def delete_workflow(workflow_id: UUID, caller: AdminDep, services: ServicesDep) 
 
 
 @router.put("/{workflow_id}/draft", response_model=DraftSavedResponse)
-def save_draft(workflow_id: UUID, body: DraftBody, caller: AdminDep, services: ServicesDep) -> DraftSavedResponse:
+def save_workflow_draft(
+    workflow_id: UUID, body: DraftBody, caller: AdminDep, services: ServicesDep
+) -> DraftSavedResponse:
     """Save the draft as the admin edits; the last save wins. `422 invalid_graph` when it is not a graph."""
     return _saved(services.workflows.save_draft(caller, WorkflowId(workflow_id), body.graph))
 
@@ -148,23 +152,150 @@ def publish_workflow(workflow_id: UUID, caller: AdminDep, services: ServicesDep)
 
 
 @router.get("/{workflow_id}/versions", response_model=list[VersionSummaryResponse])
-def list_versions(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> list[VersionSummaryResponse]:
+def list_workflow_versions(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> list[VersionSummaryResponse]:
     """Published versions, newest first."""
     return [_version_summary(item) for item in services.workflows.versions(caller, WorkflowId(workflow_id))]
 
 
 @router.get("/{workflow_id}/versions/{version}", response_model=VersionResponse)
-def get_version(workflow_id: UUID, version: int, caller: AdminDep, services: ServicesDep) -> VersionResponse:
+def get_workflow_version(workflow_id: UUID, version: int, caller: AdminDep, services: ServicesDep) -> VersionResponse:
     return _version(services.workflows.version(caller, WorkflowId(workflow_id), version))
 
 
 @router.post("/{workflow_id}/versions/{version}/restore", response_model=WorkflowResponse)
-def restore_version(workflow_id: UUID, version: int, caller: AdminDep, services: ServicesDep) -> WorkflowResponse:
+def restore_workflow_version(
+    workflow_id: UUID, version: int, caller: AdminDep, services: ServicesDep
+) -> WorkflowResponse:
     """Copy a published version back to the draft."""
     return _workflow(services.workflows.restore(caller, WorkflowId(workflow_id), version))
 
 
 @router.put("/{workflow_id}/enabled", response_model=WorkflowResponse)
-def set_enabled(workflow_id: UUID, body: EnabledBody, caller: AdminDep, services: ServicesDep) -> WorkflowResponse:
+def set_workflow_enabled(
+    workflow_id: UUID, body: EnabledBody, caller: AdminDep, services: ServicesDep
+) -> WorkflowResponse:
     """Turn the workflow on or off. `422 workflow_not_published` when it has no published version."""
     return _workflow(services.workflows.set_enabled(caller, WorkflowId(workflow_id), body.enabled))
+
+
+class WorkflowRunBody(BaseModel):
+    inputs: dict[str, Any] = Field(default_factory=dict, description="Values for the Start node's input fields.")
+    body: dict[str, Any] | None = Field(default=None, description="A sample webhook body, for a test run.")
+    test: bool = Field(default=False, description="Run the draft instead of the published version.")
+
+
+class WorkflowRunStartedResponse(BaseModel):
+    run_id: UUID
+
+
+class WorkflowRunSummaryResponse(BaseModel):
+    id: UUID
+    workflow_id: UUID
+    version: int | None = Field(description="Null for a test run of the draft.")
+    trigger: RunTrigger
+    status: WorkflowRunStatus
+    started_by: UUID | None
+    created_at: datetime
+    finished_at: datetime | None
+    working_ms: int
+    error_code: str | None
+
+
+class WorkflowNodeRunResponse(BaseModel):
+    key: str
+    status: NodeRunStatus
+    handle: str | None
+    inputs: dict[str, Any]
+    outputs: dict[str, Any]
+    error_code: str | None
+    error_message: str | None
+    attempts: int
+    started_at: datetime | None
+    finished_at: datetime | None
+    input_tokens: int
+    output_tokens: int
+
+
+class WorkflowRunResponse(WorkflowRunSummaryResponse):
+    graph: dict[str, Any] = Field(description="The graph this run started with.")
+    start: dict[str, Any]
+    outputs: dict[str, Any]
+    error_message: str | None
+    stop_requested: bool
+    nodes: list[WorkflowNodeRunResponse]
+
+
+def _run_summary(summary: RunSummary) -> WorkflowRunSummaryResponse:
+    return WorkflowRunSummaryResponse(
+        id=summary.id,
+        workflow_id=summary.workflow_id,
+        version=summary.version,
+        trigger=summary.trigger,
+        status=summary.status,
+        started_by=summary.started_by,
+        created_at=summary.created_at,
+        finished_at=summary.finished_at,
+        working_ms=summary.working_ms,
+        error_code=summary.error_code,
+    )
+
+
+def _node_run(node: NodeRun) -> WorkflowNodeRunResponse:
+    return WorkflowNodeRunResponse(
+        key=node.key,
+        status=node.status,
+        handle=node.handle,
+        inputs=dict(node.inputs),
+        outputs=dict(node.outputs),
+        error_code=node.error_code,
+        error_message=node.error_message,
+        attempts=node.attempts,
+        started_at=node.started_at,
+        finished_at=node.finished_at,
+        input_tokens=node.input_tokens,
+        output_tokens=node.output_tokens,
+    )
+
+
+@router.post("/{workflow_id}/runs", response_model=WorkflowRunStartedResponse, status_code=status.HTTP_202_ACCEPTED)
+def start_workflow_run(
+    workflow_id: UUID, body: WorkflowRunBody, caller: AdminDep, services: ServicesDep
+) -> WorkflowRunStartedResponse:
+    """Queue a run of the published version, or of the draft with `test`. `422 invalid_inputs` when the inputs do
+    not match the Start fields, `429 too_many_runs` when many runs already wait."""
+    request = StartRequest(inputs=body.inputs, body=body.body, test=body.test)
+    return WorkflowRunStartedResponse(run_id=services.workflow_runs.start(caller, WorkflowId(workflow_id), request))
+
+
+@router.get("/{workflow_id}/runs", response_model=list[WorkflowRunSummaryResponse])
+def list_workflow_runs(
+    workflow_id: UUID,
+    caller: AdminDep,
+    services: ServicesDep,
+    status: WorkflowRunStatus | None = None,
+    limit: int = 50,
+) -> list[WorkflowRunSummaryResponse]:
+    """Runs of the workflow, newest first."""
+    runs = services.workflow_runs.recent(caller, WorkflowId(workflow_id), status, limit)
+    return [_run_summary(run) for run in runs]
+
+
+@router.get("/runs/{run_id}", response_model=WorkflowRunResponse)
+def get_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> WorkflowRunResponse:
+    """A run with the graph it ran and each node's inputs, outputs, and state."""
+    run, nodes = services.workflow_runs.get(caller, WorkflowRunId(run_id))
+    return WorkflowRunResponse(
+        **_run_summary(run.summary).model_dump(),
+        graph=dict(run.graph),
+        start=dict(run.start),
+        outputs=dict(run.outputs),
+        error_message=run.error_message,
+        stop_requested=run.stop_requested,
+        nodes=[_node_run(node) for node in nodes],
+    )
+
+
+@router.post("/runs/{run_id}/stop", status_code=status.HTTP_204_NO_CONTENT)
+def stop_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
+    """Stop a run: at once when still queued, otherwise after the node that is running."""
+    services.workflow_runs.stop(caller, WorkflowRunId(run_id))

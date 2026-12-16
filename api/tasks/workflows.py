@@ -1,0 +1,31 @@
+"""Workflow run task (spec P4-05, item 11). Idempotent: the use case holds the run's lock and continues after the
+last stored node, so a redelivered task repeats nothing that finished."""
+
+import logging
+from uuid import UUID
+
+from celery import Task, shared_task
+
+from extensions.celery_setup import task_services
+from services.workflows.run_contracts import WorkflowRunId
+from tasks.base import HarnessTask
+
+logger = logging.getLogger(__name__)
+
+BUSY_RETRY_SECONDS = 30
+BUSY_MAX_RETRIES = 80
+
+
+@shared_task(base=HarnessTask, bind=True, name="workflows.advance", max_retries=BUSY_MAX_RETRIES)
+def advance_workflow(self: Task, run_id: str) -> None:
+    services = task_services()
+    run = WorkflowRunId(UUID(run_id))
+    try:
+        moved = services.workflow_runs.advance(run)
+    except Exception:
+        # Adapter boundary: any unexpected failure still ends the run.
+        logger.exception("workflow run %s failed unexpectedly", run_id)
+        services.workflow_runs.fail_unexpectedly(run)
+        raise
+    if not moved:
+        raise self.retry(countdown=BUSY_RETRY_SECONDS)

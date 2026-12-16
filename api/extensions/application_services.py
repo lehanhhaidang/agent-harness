@@ -43,6 +43,7 @@ from adapters.provider_credentials import (
 )
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
+from adapters.queue.celery_workflow_queue import CeleryWorkflowQueue
 from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
 from adapters.readers.catalog import OptionalReaders, build_reader_registry
 from adapters.setup_agent.bundle import bundle_source
@@ -50,6 +51,7 @@ from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from adapters.workflows.limits import CeilingWorkflowLimits
+from adapters.workflows.steps import ChatWorkflowModels, RetrievalWorkflowKnowledge, ServiceWorkflowTools
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
@@ -98,6 +100,7 @@ from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
+from repositories.workflows.run_repository import SqlWorkflowRunStore
 from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
 from services.accounts.sessions import SessionService
@@ -141,7 +144,10 @@ from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
 from services.widget.admission import WidgetAdmissionService
+from services.workflows.run_contracts import RunLimits
+from services.workflows.runs import WorkflowRunService
 from services.workflows.service import WorkflowService
+from services.workflows.steps import StepTools
 
 RESUME_LOCK_MARGIN_SECONDS = 60
 INDEXING_LOCK_SECONDS = 30 * 60
@@ -217,6 +223,7 @@ class ApplicationServices:
     approvals: ApprovalService
     setup_agent: SetupAgentService
     workflows: WorkflowService
+    workflow_runs: WorkflowRunService
     audit: AuditService
     chat_transport: ChatTransportSettings
     readiness: ReadinessService
@@ -275,8 +282,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ceiling_bytes=settings.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024,
         new_id=new_id,
     )
-    knowledge_store = SqlKnowledgeStore(session_factory)
-    app_knowledge_store = SqlAppKnowledgeStore(session_factory)
+    knowledge_store, app_knowledge_store = SqlKnowledgeStore(session_factory), SqlAppKnowledgeStore(session_factory)
     external_knowledge = ExternalKnowledgeService(
         store=SqlExternalApiStore(session_factory),
         gateway=HttpExternalGateway(outbound),
@@ -440,12 +446,25 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     api_key_store = SqlApiKeyStore(session_factory)
     init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
 
+    workflow_store, workflow_limits = (
+        SqlWorkflowStore(session_factory),
+        CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES),
+    )
     services = ApplicationServices(
         setup_agent=setup_agent,
-        workflows=WorkflowService(
-            store=SqlWorkflowStore(session_factory),
-            limits=CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES),
-            audit=audit_log,
+        workflows=WorkflowService(store=workflow_store, limits=workflow_limits, audit=audit_log),
+        workflow_runs=_workflow_run_service(
+            settings,
+            session_factory,
+            redis,
+            workflow_store,
+            StepTools(
+                models=ChatWorkflowModels(chat_runs.model, chat_runs.credentials),
+                tools=ServiceWorkflowTools(tools, audit_log),
+                knowledge=RetrievalWorkflowKnowledge(retrieval, knowledge_store),
+                limits=_run_limits(settings),
+            ),
+            audit_log,
         ),
         resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
@@ -649,4 +668,34 @@ def _optional_readers(settings: HarnessSettings) -> OptionalReaders:
         unstructured_api_key=secret(settings.UNSTRUCTURED_API_KEY),
         unstructured_languages=settings.UNSTRUCTURED_LANGUAGES,
         unstructured_timeout_seconds=settings.UNSTRUCTURED_TIMEOUT_SECONDS,
+    )
+
+
+def _run_limits(settings: HarnessSettings) -> RunLimits:
+    return RunLimits(
+        max_items=settings.WORKFLOW_MAX_FOR_EACH_ITEMS,
+        max_working_seconds=settings.WORKFLOW_RUN_MAX_SECONDS,
+        max_queued=settings.WORKFLOW_MAX_QUEUED_RUNS,
+        retry_seconds=settings.WORKFLOW_RETRY_SECONDS,
+    )
+
+
+def _workflow_run_service(  # noqa: PLR0913 - the stores and adapters a run moves through
+    settings: HarnessSettings,
+    session_factory: sessionmaker[Session],
+    redis: Redis,
+    workflows: SqlWorkflowStore,
+    steps: StepTools,
+    audit: SqlAuditLog,
+) -> WorkflowRunService:
+    """Runs move in workers, one worker per run at a time (spec P4-05, item 11)."""
+    return WorkflowRunService(
+        workflows=workflows,
+        runs=SqlWorkflowRunStore(session_factory),
+        queue=CeleryWorkflowQueue(settings.REDIS_URL),
+        lock=RedisRunLock(redis, settings.WORKFLOW_RUN_MAX_SECONDS + RESUME_LOCK_MARGIN_SECONDS, "workflow:run"),
+        steps=steps,
+        graph_limits=CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES),
+        audit=audit,
+        clock=utcnow,
     )
