@@ -137,7 +137,7 @@ function LandingNavbar() {
             >
               {t("landing.nav.signIn")}
             </Link>
-            <Link href="/apps" className={cx(primaryLinkClass, "h-8 px-3 text-xs")}>
+            <Link href="/agents" className={cx(primaryLinkClass, "h-8 px-3 text-xs")}>
               {t("landing.nav.openConsole")}
             </Link>
           </div>
@@ -173,7 +173,7 @@ function LandingHero() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/apps" className={primaryLinkClass}>
+            <Link href="/agents" className={primaryLinkClass}>
               {t("landing.hero.ctaPrimary")}
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
@@ -398,7 +398,7 @@ function LandingCta() {
           <Link href="/sign-in" className={secondaryLinkClass}>
             {t("landing.nav.signIn")}
           </Link>
-          <Link href="/apps" className={primaryLinkClass}>
+          <Link href="/agents" className={primaryLinkClass}>
             {t("landing.nav.openConsole")}
             <ArrowRight size={15} aria-hidden="true" />
           </Link>
@@ -432,7 +432,7 @@ function LandingFooter() {
           <a href="#quickstart" className="transition-colors hover:text-foreground">
             {t("landing.nav.quickstart")}
           </a>
-          <Link href="/apps" className="transition-colors hover:text-foreground">
+          <Link href="/agents" className="transition-colors hover:text-foreground">
             {t("landing.nav.openConsole")}
           </Link>
         </div>

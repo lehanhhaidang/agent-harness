@@ -44,7 +44,7 @@ class NoArgs(ToolArguments):
 
 
 class AppArgs(ToolArguments):
-    app_id: UUID = Field(description="The app's id, from workspace_overview.")
+    app_id: UUID = Field(description="The agent's id, from workspace_overview.")
 
 
 class CheckProviderArgs(ToolArguments):
@@ -95,7 +95,7 @@ class AttachKnowledgeArgs(ToolArguments):
 
 class GrantArgs(ToolArguments):
     knowledge_base_id: UUID
-    role_ids: list[UUID] = Field(min_length=1, max_length=20, description="App roles that may read it.")
+    role_ids: list[UUID] = Field(min_length=1, max_length=20, description="Agent roles that may read it.")
 
 
 class WidgetArgs(ToolArguments):
@@ -148,15 +148,15 @@ MANIFEST = ToolPluginManifest(
             "workspace_overview",
             "Workspace overview",
             READ,
-            "See the providers (whether a key is saved), the apps and what each still needs, and the knowledge "
+            "See the providers (whether a key is saved), the agents and what each still needs, and the knowledge "
             "bases. Start here.",
             NoArgs,
         ),
         _spec(
             "app_details",
-            "App details",
+            "Agent details",
             READ,
-            "See an app's settings, roles, prompts, knowledge, and channels.",
+            "See an agent's settings, roles, prompts, knowledge, and channels.",
             AppArgs,
         ),
         _spec(
@@ -166,10 +166,14 @@ MANIFEST = ToolPluginManifest(
             "Test the saved key of a provider with a model.",
             CheckProviderArgs,
         ),
-        _spec("embed_snippet", "Embed snippet", READ, "Get the script tag that embeds an app's chat widget.", AppArgs),
-        _spec("create_app", "Create an app", CHANGE, "Create a chatbot app with a name and a model.", CreateAppArgs),
-        _spec("update_app", "Change an app", CHANGE, "Change an app's name or model.", UpdateAppArgs),
-        _spec("add_role", "Add a role", CHANGE, "Add a role to an app; each role has its own prompt.", AddRoleArgs),
+        _spec(
+            "embed_snippet", "Embed snippet", READ, "Get the script tag that embeds an agent's chat widget.", AppArgs
+        ),
+        _spec(
+            "create_app", "Create an agent", CHANGE, "Create a chatbot agent with a name and a model.", CreateAppArgs
+        ),
+        _spec("update_app", "Change an agent", CHANGE, "Change an agent's name or model.", UpdateAppArgs),
+        _spec("add_role", "Add a role", CHANGE, "Add a role to an agent; each role has its own prompt.", AddRoleArgs),
         _spec(
             "save_prompt_draft",
             "Save a prompt draft",
@@ -186,9 +190,9 @@ MANIFEST = ToolPluginManifest(
         ),
         _spec(
             "attach_knowledge",
-            "Attach knowledge to an app",
+            "Attach knowledge to an agent",
             CHANGE,
-            "Let an app search knowledge bases when it answers.",
+            "Let an agent search knowledge bases when it answers.",
             AttachKnowledgeArgs,
         ),
         _spec(
@@ -202,14 +206,14 @@ MANIFEST = ToolPluginManifest(
             "grant_knowledge_roles",
             "Let roles read knowledge",
             SENSITIVE,
-            "Let app roles read a knowledge base. Roles that may read already keep that.",
+            "Let agent roles read a knowledge base. Roles that may read already keep that.",
             GrantArgs,
         ),
         _spec(
             "set_widget_access",
             "Change widget access",
             SENSITIVE,
-            "Turn an app's widget on or off, set the sites that may embed it, and visitor access.",
+            "Turn an agent's widget on or off, set the sites that may embed it, and visitor access.",
             WidgetArgs,
         ),
         _spec(

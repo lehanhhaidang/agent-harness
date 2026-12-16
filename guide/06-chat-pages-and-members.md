@@ -4,10 +4,10 @@
 
 A standalone page is a full-page chat with a conversation list, at its own address (`/s/…`). Use it when you do not want to embed anything: share the link, or give it to your team.
 
-1. In the app, open **Deployments**, click **Add deployment**, and choose **Standalone page**.
+1. In the agent, open **Deployments**, click **Add deployment**, and choose **Standalone page**.
 2. On **Identity & roles**, choose **Who may open this page**:
    - **Public (anyone with the link):** choose the **Role for public visitors**. Anyone with the address can chat with that role.
-   - **Private (Agent Harness workspace accounts):** only people signed in to this workspace can open it. Choose the app role for each workspace role: **Role for the owner**, **Role for admins**, and **Role for members**. A workspace role without an app role cannot use the page.
+   - **Private (Agent Harness workspace accounts):** only people signed in to this workspace can open it. Choose the agent role for each workspace role: **Role for the owner**, **Role for admins**, and **Role for members**. A workspace role without an agent role cannot use the page.
 3. On **Setup**, make sure **Turned on** is on.
 4. On **Connect**, copy the **Page address** or click **Open**.
 
@@ -34,4 +34,4 @@ History belongs to the person: an anonymous visitor's history is tied to their b
 
 ## The assistant inside the Admin UI
 
-The assistant in the Admin UI's corner is the Setup Agent. It is built in, so no app has to be set up for it. See [13-setup-agent.md](13-setup-agent.md).
+The assistant in the Admin UI's corner is the Setup Agent. It is built in, so no agent has to be set up for it. See [13-setup-agent.md](13-setup-agent.md).

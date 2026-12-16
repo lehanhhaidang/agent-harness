@@ -13,7 +13,7 @@ function token(payload: object): string {
 describe("adminFixHref", () => {
   it("points at the app's Overview", () => {
     const app = "01a255e7-5f7e-718f-8ae8-98dacb0b6884";
-    expect(adminFixHref(token({ app }))).toBe(`/apps/${app}`);
+    expect(adminFixHref(token({ app }))).toBe(`/agents/${app}`);
   });
 
   it("gives nothing for missing or odd values", () => {

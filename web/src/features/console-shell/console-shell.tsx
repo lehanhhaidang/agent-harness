@@ -41,17 +41,33 @@ declare global {
   }
 }
 
-const NAV_ITEMS = [
-  { href: "/apps", label: "nav.apps", icon: LayoutGrid },
-  { href: "/knowledge", label: "nav.knowledge", icon: BookOpen },
-  { href: "/tools", label: "nav.tools", icon: Wrench },
-  { href: "/providers", label: "nav.providers", icon: Cpu },
-  { href: "/approvals", label: "nav.approvals", icon: ShieldCheck },
-  { href: "/audit-log", label: "nav.auditLog", icon: ScrollText },
-  { href: "/members", label: "nav.members", icon: Users },
+/** The sidebar, grouped by what the workspace holds (spec P4-04, item 2). */
+const NAV_GROUPS = [
+  {
+    label: "nav.groups.build",
+    items: [
+      { href: "/agents", label: "nav.apps", icon: LayoutGrid },
+      { href: "/knowledge", label: "nav.knowledge", icon: BookOpen },
+      { href: "/tools", label: "nav.tools", icon: Wrench },
+    ],
+  },
+  {
+    label: "nav.groups.operate",
+    items: [
+      { href: "/approvals", label: "nav.approvals", icon: ShieldCheck },
+      { href: "/audit-log", label: "nav.auditLog", icon: ScrollText },
+    ],
+  },
+  {
+    label: "nav.groups.workspace",
+    items: [
+      { href: "/providers", label: "nav.providers", icon: Cpu },
+      { href: "/members", label: "nav.members", icon: Users },
+    ],
+  },
 ] as const;
 
-const APP_DETAIL_PATH = /^\/apps\/[^/]+/;
+const APP_DETAIL_PATH = /^\/agents\/[^/]+/;
 /** Keyboard shortcut that expands or collapses the workspace sidebar (as in Linear and Notion). */
 const TOGGLE_SIDEBAR_KEY = "[";
 const SIDEBAR_STORAGE_KEY = "harness.sidebar.expanded";
@@ -166,7 +182,7 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
             )}
           >
             {expanded ? (
-              <Link href="/apps" className="flex min-w-0 items-center gap-2">
+              <Link href="/agents" className="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden="true"
                   className="flex size-5 shrink-0 items-center justify-center rounded bg-foreground text-[10px] font-bold text-background"
@@ -194,16 +210,37 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
             aria-label={t("nav.label")}
             className="flex items-center gap-0.5 md:flex-col md:items-stretch"
           >
-            {NAV_ITEMS.map((item) => (
-              <SidebarLink
-                key={item.href}
-                href={item.href}
-                icon={item.icon}
-                label={t(item.label)}
-                count={counts[item.href]}
-                active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
-                expanded={expanded}
-              />
+            {NAV_GROUPS.map((group, index) => (
+              <div
+                key={group.label}
+                role="group"
+                aria-label={t(group.label)}
+                className={cx(
+                  "flex items-center gap-0.5 md:flex-col md:items-stretch",
+                  index > 0 && "md:mt-2",
+                  index > 0 && !expanded && "md:border-t md:border-border md:pt-2",
+                )}
+              >
+                {expanded ? (
+                  <p
+                    aria-hidden="true"
+                    className="hidden px-2 pb-1 text-[11px] font-medium tracking-wide text-muted uppercase md:block"
+                  >
+                    {t(group.label)}
+                  </p>
+                ) : null}
+                {group.items.map((item) => (
+                  <SidebarLink
+                    key={item.href}
+                    href={item.href}
+                    icon={item.icon}
+                    label={t(item.label)}
+                    count={counts[item.href]}
+                    active={pathname === item.href || pathname.startsWith(`${item.href}/`)}
+                    expanded={expanded}
+                  />
+                ))}
+              </div>
             ))}
           </nav>
         </div>

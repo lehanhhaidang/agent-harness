@@ -130,7 +130,7 @@ export function DeleteDeployment({
           onConfirm={() =>
             remove.mutate(
               { path },
-              { onSuccess: () => router.replace(`/apps/${appId}/deployments`) },
+              { onSuccess: () => router.replace(`/agents/${appId}/deployments`) },
             )
           }
         />

@@ -134,7 +134,7 @@ function RoleRow({
     <tr className="border-t border-border transition-colors hover:bg-foreground/4">
       <td className="py-2.5 pr-3">
         <Link
-          href={`/apps/${appId}/roles/${role.id}`}
+          href={`/agents/${appId}/roles/${role.id}`}
           className="font-medium text-foreground transition-colors hover:text-primary"
         >
           {role.name}
@@ -151,7 +151,7 @@ function RoleRow({
             {usedBy.map((deployment) => (
               <Link
                 key={deployment.id}
-                href={`/apps/${appId}/deployments/${deployment.id}`}
+                href={`/agents/${appId}/deployments/${deployment.id}`}
                 className="inline-flex rounded bg-foreground/6 px-2 py-0.5 text-xs text-muted transition-colors hover:bg-foreground/10 hover:text-foreground"
               >
                 {deployment.name}

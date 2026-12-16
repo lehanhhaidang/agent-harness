@@ -6,7 +6,7 @@ Agent Harness keeps one rule everywhere: **an end user only gets answers and sou
 
 Access is set in two places:
 
-1. **Knowledge base:** on its **Settings**, **Who may read it** lists the app roles allowed to read it. A new knowledge base allows nobody.
+1. **Knowledge base:** on its **Settings**, **Who may read it** lists the agent roles allowed to read it. A new knowledge base allows nobody.
 2. **Document:** by default a document follows its knowledge base. To keep a sensitive document from some of those roles (for example a management policy inside an HR knowledge base), set the document's **Who may read it** to fewer roles.
 
 You cannot remove a role from a knowledge base while a document is limited to that role. Change the document first.
@@ -17,7 +17,7 @@ At chat time, documents a user may not read are filtered out during the search i
 
 - **Anonymous visitors** of a widget or a public chat page get the single role chosen for them. Give that role public knowledge only, such as FAQs and public product information.
 - **Signed-in users** of your website get their roles from a short-lived token signed by your website's server. Nothing typed in the chat can change a user's identity or role.
-- **Workspace accounts** on a private chat page get the app role chosen for their workspace role. The Setup Agent acts as the owner or admin who chats with it, with no more rights than they have.
+- **Workspace accounts** on a private chat page get the agent role chosen for their workspace role. The Setup Agent acts as the owner or admin who chats with it, with no more rights than they have.
 - **Servers** using the API get roles from their API key or from the user token they send.
 
 ## Allowed origins

@@ -101,4 +101,4 @@ def test_readiness_reports_what_blocks_chat(client: TestClient) -> None:
         ("deployment_role_unready", "blocked", "Staff"),
     }
     fix = next(c["fix"] for c in blocked["checks"] if c["code"] == "deployment_role_unready" and c["status"] != "done")
-    assert fix == f"/apps/{app['id']}/deployments/{page['id']}"
+    assert fix == f"/agents/{app['id']}/deployments/{page['id']}"

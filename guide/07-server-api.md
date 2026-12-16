@@ -1,10 +1,10 @@
-# Letting a Server Chat with an App (API)
+# Letting a Server Chat with an Agent (API)
 
-An **API** deployment lets one of your servers send questions to an app and get answers, for example an n8n workflow that relays Telegram messages, or your own backend. Servers sign in with an API key; browsers cannot use it.
+An **API** deployment lets one of your servers send questions to an agent and get answers, for example an n8n workflow that relays Telegram messages, or your own backend. Servers sign in with an API key; browsers cannot use it.
 
 ## Setting it up in the Admin UI
 
-1. In the app, open **Deployments**, click **Add deployment**, and choose **API**.
+1. In the agent, open **Deployments**, click **Add deployment**, and choose **API**.
 2. On **Keys**, click **Create API key**:
    - **Name:** something that says who uses it, for example `Telegram bot`.
    - **Identity:** how the key decides the end user's role.
@@ -44,4 +44,4 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 
 ## Example: Telegram through n8n
 
-An importable n8n workflow that receives Telegram messages, asks the app through this API, and replies on Telegram is in the Agent Harness repository under `docs/examples/n8n-telegram`.
+An importable n8n workflow that receives Telegram messages, asks the agent through this API, and replies on Telegram is in the Agent Harness repository under `docs/examples/n8n-telegram`.

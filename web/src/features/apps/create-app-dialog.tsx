@@ -39,7 +39,7 @@ export function CreateAppDialog() {
               starter_prompt: t("apps.starterPrompt", { appName: formText(form, "name").trim() }),
             },
           },
-          { onSuccess: (app) => router.push(`/apps/${app.id}/roles`) },
+          { onSuccess: (app) => router.push(`/agents/${app.id}/roles`) },
         )
       }
     >

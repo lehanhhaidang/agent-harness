@@ -61,7 +61,7 @@ const APP_NAV_GROUPS = [
 ] as const;
 const APP_NAV = [...APP_NAV_GROUPS[0].items, ...APP_NAV_GROUPS[1].items] as const;
 
-/** Top-level section of the current app path, e.g. `roles` for `/apps/1/roles/2`. */
+/** Top-level section of the current app path, e.g. `roles` for `/agents/1/roles/2`. */
 function sectionOf(pathname: string, base: string): string {
   if (!pathname.startsWith(`${base}/`)) return "";
   return pathname.slice(base.length + 1).split("/")[0] ?? "";
@@ -77,7 +77,7 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
   const app = useApp(appId);
   const pathname = usePathname();
   useRefreshReadinessOnChange(appId);
-  const base = `/apps/${appId}`;
+  const base = `/agents/${appId}`;
   const widthClass = sectionOf(pathname, base) === "roles" ? "max-w-6xl" : "max-w-5xl";
 
   return (
@@ -161,7 +161,7 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
   const { t } = useTranslation();
   const pathname = usePathname();
   const apps = useApps();
-  const section = sectionOf(pathname, `/apps/${appId}`);
+  const section = sectionOf(pathname, `/agents/${appId}`);
 
   return (
     <Menu.Root>
@@ -196,7 +196,9 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
                   key={other.id}
                   closeOnClick
                   render={
-                    <Link href={section ? `/apps/${other.id}/${section}` : `/apps/${other.id}`} />
+                    <Link
+                      href={section ? `/agents/${other.id}/${section}` : `/agents/${other.id}`}
+                    />
                   }
                   className="flex cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-[13px] outline-hidden select-none data-highlighted:bg-foreground/5"
                 >
@@ -212,7 +214,7 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
             <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.LinkItem
               closeOnClick
-              render={<Link href="/apps" />}
+              render={<Link href="/agents" />}
               className="flex cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-[13px] text-muted outline-hidden select-none data-highlighted:bg-foreground/5 data-highlighted:text-foreground"
             >
               {t("appNav.allApps")}
@@ -236,13 +238,13 @@ function AppTopBar({
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const base = `/apps/${appId}`;
-  const deploymentId = pathname.match(/^\/apps\/[^/]+\/deployments\/([^/]+)/)?.[1];
-  const roleId = pathname.match(/^\/apps\/[^/]+\/roles\/([^/]+)/)?.[1];
+  const base = `/agents/${appId}`;
+  const deploymentId = pathname.match(/^\/agents\/[^/]+\/deployments\/([^/]+)/)?.[1];
+  const roleId = pathname.match(/^\/agents\/[^/]+\/roles\/([^/]+)/)?.[1];
   const segment = sectionOf(pathname, base);
   const section = segment ? APP_NAV.find((item) => item.segment === segment) : undefined;
 
-  const items: BreadcrumbItem[] = [{ label: t("nav.apps"), href: "/apps" }];
+  const items: BreadcrumbItem[] = [{ label: t("nav.apps"), href: "/agents" }];
   let backHref: string | undefined;
   let backLabel: string | undefined;
 

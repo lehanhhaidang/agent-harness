@@ -20,17 +20,17 @@ The form comes back whenever no provider key can be used, for example after the 
 
 Tell it what you want, for example "Make a support chatbot for my shop". It works step by step:
 
-1. Checks what the workspace already has: providers, apps, and knowledge bases.
-2. Creates the app with a model.
+1. Checks what the workspace already has: providers, agents, and knowledge bases.
+2. Creates the agent with a model.
 3. Adds a role and writes the prompt with you, then publishes it.
-4. Creates a knowledge base, lets the right roles read it, and attaches it to the app.
+4. Creates a knowledge base, lets the right roles read it, and attaches it to the agent.
 5. Turns on the widget for the sites you name and shows the code to paste into your website.
 
 It asks you when a choice is yours, such as a name, a model, or which site may embed the chat.
 
 ## What it asks before doing
 
-- Creating or changing something (an app, a role, a draft prompt, a knowledge base) shows a card with exactly what will be done. Click **Confirm** or **Cancel**.
+- Creating or changing something (an agent, a role, a draft prompt, a knowledge base) shows a card with exactly what will be done. Click **Confirm** or **Cancel**.
 - Publishing a prompt, letting roles read a knowledge base, and turning on or opening a widget always ask, because they reach real users or change who may read what.
 - A provider key is always entered in a secure form, never typed into the chat. If you paste a key into the chat anyway, it does not use it.
 
@@ -50,9 +50,9 @@ See [08-knowledge-bases.md](08-knowledge-bases.md) for file types and how docume
 
 To keep it safe, these are left to you in the Admin UI:
 
-- deleting anything (apps, knowledge bases, documents, roles, keys);
+- deleting anything (agents, knowledge bases, documents, roles, keys);
 - adding or removing members;
-- attaching tools to apps or changing tool policies, MCP servers, and custom tools;
+- attaching tools to agents or changing tool policies, MCP servers, and custom tools;
 - signing keys, API keys, and rate limits;
 - showing any key or secret.
 
