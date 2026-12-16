@@ -10,7 +10,14 @@ import { Button, DialogContent, DialogRoot, FormError } from "@/shared/ui";
 import { useRestoreWorkflowVersion, useWorkflowVersions } from "./workflow-queries";
 
 /** Published versions, newest first, each restorable to the draft (spec P4-06, item 5). */
-export function VersionsDialog({ workflowId }: { workflowId: string }) {
+export function VersionsDialog({
+  workflowId,
+  onRestored,
+}: {
+  workflowId: string;
+  /** The draft was replaced: the canvas starts again from it. */
+  onRestored: () => void;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -21,7 +28,13 @@ export function VersionsDialog({ workflowId }: { workflowId: string }) {
       <DialogRoot open={open} onOpenChange={setOpen}>
         <DialogContent title={t("workflows.versions")} description={t("workflows.versionsHint")}>
           {open ? (
-            <VersionList workflowId={workflowId} onRestored={() => window.location.reload()} />
+            <VersionList
+              workflowId={workflowId}
+              onRestored={() => {
+                setOpen(false);
+                onRestored();
+              }}
+            />
           ) : null}
         </DialogContent>
       </DialogRoot>

@@ -67,7 +67,7 @@ export function WorkflowRunsPage({ workflowId }: { workflowId: string }) {
               key={run.id}
               type="button"
               onClick={() => router.push(`/workflows/${workflowId}/runs?run=${run.id}`)}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-foreground/4"
+              className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-foreground/4"
             >
               <span className="flex items-center gap-2">
                 <Badge tone={TONES[run.status] ?? "neutral"}>

@@ -15,7 +15,7 @@ import {
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
-import { History, Play, Upload } from "lucide-react";
+import { History, Play, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ import {
   useApiErrorText,
   type WorkflowResponse,
 } from "@/shared/api";
-import { Button, FormError, Input, PanelSkeleton, Switch, useToast } from "@/shared/ui";
+import { Button, cx, FormError, Input, PanelSkeleton, Switch, useToast } from "@/shared/ui";
 
 import {
   type FlowNode,
@@ -61,6 +61,8 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const workflow = useWorkflow(workflowId);
+  // Restoring a version replaces the draft the canvas holds: start the canvas again from it.
+  const [revision, setRevision] = useState(0);
   if (workflow.isError) return <FormError>{errorText(workflow.error)}</FormError>;
   if (!workflow.data) return <PanelSkeleton label={t("common.loading")} />;
   return (
@@ -70,15 +72,20 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
       </p>
       <div className="hidden h-dvh min-h-0 flex-1 flex-col overflow-hidden lg:flex">
         <ReactFlowProvider>
-          <Editor workflow={workflow.data} />
+          <Editor
+            key={revision}
+            workflow={workflow.data}
+            onRestored={() => setRevision((value) => value + 1)}
+          />
         </ReactFlowProvider>
       </div>
     </>
   );
 }
 
-function Editor({ workflow }: { workflow: WorkflowResponse }) {
-  const initial = useMemo(() => toFlow(workflow.draft as Graph), [workflow.id]); // oxlint-disable-line react/exhaustive-deps -- the canvas owns the draft once loaded
+function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestored: () => void }) {
+  // The canvas owns the draft once loaded; a restore remounts it (see `revision`).
+  const [initial] = useState(() => toFlow(workflow.draft as Graph));
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
   const [selected, setSelected] = useState<string | null>(null);
@@ -106,7 +113,17 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
     (connection: Connection) => setEdges((current) => addEdge(connection, current)),
     [setEdges],
   );
-  const { screenToFlowPosition } = useReactFlow();
+  /** No edge into Start, from a node to itself, or twice between the same handle and node. */
+  const isValidConnection = (connection: Connection | Edge) =>
+    connection.source !== connection.target &&
+    nodes.find((item) => item.id === connection.target)?.data.node.type !== "start" &&
+    !edges.some(
+      (edge) =>
+        edge.source === connection.source &&
+        edge.target === connection.target &&
+        (edge.sourceHandle ?? "out") === (connection.sourceHandle ?? "out"),
+    );
+  const { screenToFlowPosition, deleteElements } = useReactFlow();
   const addNode = (kind: NodeKind, at: { x: number; y: number }) => {
     const key = newKey(
       kind,
@@ -148,6 +165,9 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
         onCheck={() => setChecked(true)}
         onSelect={setSelected}
         onRun={setRunId}
+        onRestored={onRestored}
+        graph={graph}
+        saving={status === "saving"}
       />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Palette />
@@ -159,6 +179,11 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            isValidConnection={isValidConnection}
+            deleteKeyCode={["Backspace", "Delete"]}
+            onNodesDelete={(deleted) => {
+              if (deleted.some((item) => item.id === selected)) setSelected(null);
+            }}
             onDragOver={(event) => {
               event.preventDefault();
               event.dataTransfer.dropEffect = "move";
@@ -189,6 +214,7 @@ function Editor({ workflow }: { workflow: WorkflowResponse }) {
             runId={runId}
             workflowId={workflow.id}
             onChange={(change) => updateNode(current.key, change)}
+            onDelete={() => deleteElements({ nodes: [{ id: current.key }] })}
           />
         ) : null}
       </div>
@@ -234,6 +260,9 @@ function TopBar({
   onCheck,
   onSelect,
   onRun,
+  onRestored,
+  graph,
+  saving,
 }: {
   workflow: WorkflowResponse;
   status: string;
@@ -242,6 +271,9 @@ function TopBar({
   onCheck: () => void;
   onSelect: (key: string | null) => void;
   onRun: (runId: string) => void;
+  onRestored: () => void;
+  graph: Graph;
+  saving: boolean;
 }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
@@ -264,20 +296,20 @@ function TopBar({
       {problems.length ? (
         <button
           type="button"
-          className="text-xs text-danger hover:underline"
+          className="cursor-pointer text-xs text-danger hover:underline"
           onClick={() => onSelect(problems.find((problem) => problem.node)?.node ?? null)}
         >
           {t("workflows.problems", { count: problems.length })}
         </button>
       ) : null}
       <div className="ml-auto flex items-center gap-2">
-        <RunDialog workflow={workflow} onStarted={onRun}>
+        <RunDialog workflowId={workflow.id} graph={graph} disabled={saving} onStarted={onRun}>
           <Play size={14} aria-hidden="true" />
           {t("workflows.testRun")}
         </RunDialog>
         <Button
           variant="secondary"
-          disabled={publish.isPending}
+          disabled={publish.isPending || saving}
           onClick={() => {
             onCheck();
             if (allProblems.length) {
@@ -298,7 +330,7 @@ function TopBar({
           <Upload size={14} aria-hidden="true" />
           {t("workflows.publish")}
         </Button>
-        <VersionsDialog workflowId={workflow.id} />
+        <VersionsDialog workflowId={workflow.id} onRestored={onRestored} />
         <Link
           href={`/workflows/${workflow.id}/runs`}
           className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground"
@@ -333,6 +365,7 @@ function Palette() {
       className="flex w-44 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-surface p-3"
     >
       <p className="text-xs text-muted">{t("workflows.paletteHint")}</p>
+      <p className="text-xs text-muted">{t("workflows.deleteHint")}</p>
       {PALETTE.map((group) => (
         <div key={group.group} className="flex flex-col gap-1">
           <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
@@ -368,6 +401,7 @@ function NodePanel({
   runId,
   workflowId,
   onChange,
+  onDelete,
 }: {
   node: GraphNode;
   graph: Graph;
@@ -375,6 +409,7 @@ function NodePanel({
   runId: string | null;
   workflowId: string;
   onChange: (change: Partial<GraphNode>) => void;
+  onDelete: () => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<"settings" | "run">("settings");
@@ -383,7 +418,7 @@ function NodePanel({
     return found ? t(`workflows.problemCodes.${found.code}`, { defaultValue: found.code }) : null;
   };
   return (
-    <aside className="flex min-h-0 w-96 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain *:shrink-0 border-l border-border bg-surface p-4">
+    <aside className="nokey flex min-h-0 w-96 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain *:shrink-0 border-l border-border bg-surface p-4">
       <div className="flex flex-col gap-1.5">
         <Input
           aria-label={t("workflows.nodeTitle")}
@@ -391,7 +426,15 @@ function NodePanel({
           value={node.title}
           onChange={(event) => onChange({ title: event.target.value })}
         />
-        <code className="text-xs text-muted">{node.key}</code>
+        <div className="flex items-center justify-between gap-2">
+          <code className="text-xs text-muted">{node.key}</code>
+          {node.type === "start" ? null : (
+            <Button variant="ghost" className="h-7 px-2 text-danger" onClick={onDelete}>
+              <Trash2 size={14} aria-hidden="true" />
+              {t("workflows.deleteStep")}
+            </Button>
+          )}
+        </div>
       </div>
       <div role="tablist" className="flex gap-2 border-b border-border">
         {(["settings", "run"] as const).map((name) => (
@@ -401,11 +444,10 @@ function NodePanel({
             type="button"
             aria-selected={tab === name}
             onClick={() => setTab(name)}
-            className={
-              tab === name
-                ? "border-b-2 border-primary px-2 pb-1 text-sm"
-                : "px-2 pb-1 text-sm text-muted"
-            }
+            className={cx(
+              "cursor-pointer px-2 pb-1 text-sm",
+              tab === name ? "border-b-2 border-primary" : "text-muted hover:text-foreground",
+            )}
           >
             {t(`workflows.tabs.${name}`)}
           </button>

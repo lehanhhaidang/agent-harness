@@ -1791,6 +1791,8 @@
       "invalid_timezone": "Unknown time zone.",
       "schedule_too_often": "Runs too often."
     },
-    "paletteHint": "Drag a step onto the canvas."
+    "paletteHint": "Drag a step onto the canvas.",
+    "deleteHint": "To delete a step or a connection, select it and press Delete.",
+    "deleteStep": "Delete step"
   }
 }

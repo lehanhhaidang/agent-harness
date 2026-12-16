@@ -1791,6 +1791,8 @@
       "invalid_timezone": "Múi giờ không tồn tại.",
       "schedule_too_often": "Chạy quá dày."
     },
-    "paletteHint": "Kéo một bước thả vào canvas."
+    "paletteHint": "Kéo một bước thả vào canvas.",
+    "deleteHint": "Muốn xoá một bước hoặc một đường nối: chọn nó rồi nhấn Delete.",
+    "deleteStep": "Xoá bước"
   }
 }
