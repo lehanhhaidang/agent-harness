@@ -29,13 +29,7 @@ class ModelChoiceBody(BaseModel):
 
 class AppSettingsBody(BaseModel):
     name: str = Field(min_length=1, max_length=255)
-    allowed_origins: list[str] = Field(default_factory=list, max_length=50)
     model: ModelChoiceBody = Field(default_factory=ModelChoiceBody)
-    anonymous_enabled: bool = False
-    jwt_issuer: str | None = Field(default=None, max_length=2048)
-    jwt_audience: str | None = Field(default=None, max_length=2048)
-    jwks_url: str | None = Field(default=None, max_length=2048)
-    history_enabled: bool = True
     show_tool_activity: bool = Field(default=True, description="Show end users which tools an answer used.")
 
 
@@ -50,16 +44,8 @@ class CreateAppBody(AppSettingsBody):
 
 class AppResponse(BaseModel):
     id: UUID
-    app_code: str
-    site_key: str
     name: str
-    allowed_origins: list[str]
     model: ModelChoiceBody
-    anonymous_enabled: bool
-    jwt_issuer: str | None
-    jwt_audience: str | None
-    jwks_url: str | None
-    history_enabled: bool
     show_tool_activity: bool
     created_at: datetime
 
@@ -97,13 +83,7 @@ def _choice_body(choice: ModelChoice) -> ModelChoiceBody:
 def _settings(body: AppSettingsBody) -> AppSettingsInput:
     return AppSettingsInput(
         name=body.name,
-        allowed_origins=body.allowed_origins,
         model=_choice(body.model),
-        anonymous_enabled=body.anonymous_enabled,
-        jwt_issuer=body.jwt_issuer,
-        jwt_audience=body.jwt_audience,
-        jwks_url=body.jwks_url,
-        history_enabled=body.history_enabled,
         show_tool_activity=body.show_tool_activity,
     )
 
@@ -112,16 +92,8 @@ def _app(record: AppRecord) -> AppResponse:
     settings = record.settings
     return AppResponse(
         id=record.id,
-        app_code=record.app_code,
-        site_key=record.site_key,
         name=settings.name,
-        allowed_origins=list(settings.allowed_origins),
         model=_choice_body(settings.model),
-        anonymous_enabled=settings.anonymous_enabled,
-        jwt_issuer=settings.jwt_issuer,
-        jwt_audience=settings.jwt_audience,
-        jwks_url=settings.jwks_url,
-        history_enabled=settings.history_enabled,
         show_tool_activity=settings.show_tool_activity,
         created_at=record.created_at,
     )
@@ -163,12 +135,6 @@ def get_app(app_id: UUID, caller: AdminDep, services: ServicesDep) -> AppRespons
 @router.put("/{app_id}", response_model=AppResponse)
 def update_app(app_id: UUID, body: AppSettingsBody, caller: AdminDep, services: ServicesDep) -> AppResponse:
     return _app(services.apps.update(caller, AppId(app_id), _settings(body)))
-
-
-@router.post("/{app_id}/site-key", response_model=AppResponse)
-def rotate_site_key(app_id: UUID, caller: AdminDep, services: ServicesDep) -> AppResponse:
-    """Issue a new public site key. Pages embedding the old key stop working for anonymous visitors."""
-    return _app(services.apps.rotate_site_key(caller, AppId(app_id)))
 
 
 @router.get("/{app_id}/prompt", response_model=PromptStateResponse)

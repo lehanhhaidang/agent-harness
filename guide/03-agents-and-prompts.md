@@ -28,7 +28,7 @@ The **Overview** lists everything a working chat needs and marks each item **Don
 | Published prompt | The agent has no published prompt, so its chats fail. |
 | Knowledge indexed | An attached knowledge base has no indexed document yet. |
 | Widget entry | A widget lets nobody in: it has neither anonymous access with an allowed origin nor sign-in from your website. |
-| Any deployment | No deployment is turned on. |
+| Any deployment | A warning only: no deployment is turned on, so end users cannot reach the agent yet. An agent used only in workflows or as a tool needs none. |
 
 When something does not work, start with this checklist.
 

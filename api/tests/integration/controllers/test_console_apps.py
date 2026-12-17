@@ -12,40 +12,40 @@ def signed_in(client: TestClient) -> dict[str, str]:
 
 
 def create_app(client: TestClient, csrf: dict[str, str], name: str = "Support") -> dict:
-    body = {
-        "name": name,
-        "allowed_origins": ["https://Shop.example.com/"],
-        "model": {"provider": "openai", "model": "m"},
-    }
+    body = {"name": name, "model": {"provider": "openai", "model": "m"}}
     response = client.post("/console/api/apps", json=body, headers=csrf)
     assert response.status_code == 201, response.text
     return response.json()
 
 
-def test_create_list_update_and_rotate(client: TestClient) -> None:
+def test_create_list_and_update(client: TestClient) -> None:
     csrf = signed_in(client)
     app = create_app(client, csrf)
 
-    assert app["allowed_origins"] == ["https://shop.example.com"]
-    assert app["site_key"].startswith("pk_")
+    assert set(app) == {"id", "name", "model", "show_tool_activity", "created_at"}
     assert [a["id"] for a in client.get("/console/api/apps").json()] == [app["id"]]
 
     duplicate = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf)
     assert (duplicate.status_code, duplicate.json()["code"]) == (409, "app_name_taken")
 
-    rotated = client.post(f"/console/api/apps/{app['id']}/site-key", headers=csrf).json()
-    assert rotated["site_key"] != app["site_key"]
+    renamed = client.put(f"/console/api/apps/{app['id']}", json={"name": "Help desk"}, headers=csrf)
+    assert (renamed.status_code, renamed.json()["name"]) == (200, "Help desk")
+    assert client.post(f"/console/api/apps/{app['id']}/site-key", headers=csrf).status_code in (404, 405)
 
 
-def test_anonymous_access_is_a_switch(client: TestClient) -> None:
+def test_a_new_agent_has_no_deployment_and_its_widgets_can_all_be_deleted(client: TestClient) -> None:
+    """Spec AC-02, items 1, 2 and 8."""
     csrf = signed_in(client)
     app = create_app(client, csrf)
+    base = f"/console/api/apps/{app['id']}/deployments"
 
-    updated = client.put(
-        f"/console/api/apps/{app['id']}", json={"name": "Support", "anonymous_enabled": True}, headers=csrf
-    )
+    assert client.get(base).json() == []
+    checks = client.get(f"/console/api/apps/{app['id']}/readiness").json()["checks"]
+    assert {(c["code"], c["status"]) for c in checks if c["code"] == "no_deployment"} == {("no_deployment", "warning")}
 
-    assert updated.json()["anonymous_enabled"] is True
+    widget = client.post(base, json={"kind": "widget", "name": "Web widget"}, headers=csrf).json()
+    assert client.delete(f"/console/api/deployments/{widget['id']}", headers=csrf).status_code == 204
+    assert client.get(base).json() == []
 
 
 def test_prompt_draft_publish_history_and_rollback(client: TestClient) -> None:

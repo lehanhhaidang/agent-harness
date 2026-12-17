@@ -12,6 +12,7 @@ from extensions.application_services import ApplicationServices
 from libs.caller import ChatCaller
 from services.chat.contracts import ConversationId, NewRun, Owner
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
+from tests.integration.controllers.test_widget_chat import add_widget
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 HOST_ORIGIN = "https://host.example"
@@ -55,18 +56,17 @@ def test_conversation_history_isolation_bumping_and_history_toggle(client: TestC
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
     app = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf).json()
-    client.put(
-        f"/console/api/apps/{app['id']}",
-        json={
-            "name": "Support",
-            "anonymous_enabled": True,
-            "jwt_issuer": ISSUER,
-            "jwt_audience": AUDIENCE,
-            "jwks_url": host.jwks_url,
-            "allowed_origins": [HOST_ORIGIN],
-        },
-        headers=csrf,
+    widget = add_widget(
+        client,
+        csrf,
+        app["id"],
+        anonymous_enabled=True,
+        jwt_issuer=ISSUER,
+        jwt_audience=AUDIENCE,
+        jwks_url=host.jwks_url,
+        allowed_origins=[HOST_ORIGIN],
     )
+    app = app | {"app_code": widget["code"]}
     # Mint sessions for User A on widget, User B on widget, and Owner on console deployment of the SAME app.
     console_session = client.post("/console/api/deployments/console/session", headers=csrf).json()
     client.cookies.clear()
@@ -123,17 +123,7 @@ def test_conversation_history_isolation_bumping_and_history_toggle(client: TestC
     # Admin turns off history_enabled on widget deployment -> widget history endpoints refuse with 403.
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
-    client.put(
-        f"/console/api/apps/{app['id']}",
-        json={
-            "name": "Support",
-            "jwks_url": host.jwks_url,
-            "jwt_issuer": ISSUER,
-            "jwt_audience": AUDIENCE,
-            "history_enabled": False,
-        },
-        headers=csrf,
-    )
+    client.patch(f"/console/api/deployments/{widget['id']}", json={"history_enabled": False}, headers=csrf)
     disabled_res = client.get("/widget/api/conversations", headers=auth_a)
     assert (disabled_res.status_code, disabled_res.json()["code"]) == (403, "history_disabled")
 

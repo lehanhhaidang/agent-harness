@@ -15,6 +15,7 @@ from repositories.chat.chat_repository import SqlChatStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.chat.contracts import NewRun, Owner, RunNotFoundError
 from services.files.contracts import FileId
+from tests.integration.controllers.test_widget_chat import add_widget
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 
@@ -149,20 +150,9 @@ def test_disabled_widget_deployment_behaves_as_unknown_app(
     client.post("/console/api/setup", json=OWNER)
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
-    app = client.post(
-        "/console/api/apps",
-        json={"name": "Support", "allowed_origins": ["https://host.example"]},
-        headers=csrf,
-    ).json()
-    client.put(
-        f"/console/api/apps/{app['id']}",
-        json={
-            "name": "Support",
-            "allowed_origins": ["https://host.example"],
-            "anonymous_enabled": True,
-        },
-        headers=csrf,
-    )
+    app = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf).json()
+    widget = add_widget(client, csrf, app["id"], allowed_origins=["https://host.example"], anonymous_enabled=True)
+    app = app | {"app_code": widget["code"], "site_key": widget["site_key"]}
 
     with session_factory.begin() as session:
         dep = session.scalar(select(Deployment).where(Deployment.code == app["app_code"]))

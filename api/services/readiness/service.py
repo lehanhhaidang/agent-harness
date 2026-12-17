@@ -74,7 +74,8 @@ def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness
     for deployment in state.deployments:
         checks.extend(_deployment_checks(base, deployment))
     if not in_use:
-        checks.append(ReadinessCheck("no_deployment", "missing", app, f"{base}/deployments"))
+        # A warning, not a failure: an agent used only in workflows or as a tool needs no deployment (spec AC-02).
+        checks.append(ReadinessCheck("no_deployment", "warning", app, f"{base}/deployments"))
     checks.extend(tools)
     return Readiness(ready=not any(c.status in NOT_READY for c in checks), checks=tuple(checks))
 

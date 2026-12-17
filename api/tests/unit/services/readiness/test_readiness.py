@@ -73,9 +73,11 @@ def test_knowledge_warnings_do_not_block() -> None:
 def test_widget_without_an_entry_and_no_enabled_deployment() -> None:
     closed = replace(READY, deployments=(replace(WIDGET, anonymous_ready=False, host_sign_in=False),))
     off = replace(READY, deployments=(replace(WIDGET, enabled=False),))
+    none = replace(READY, deployments=())
 
     assert ("widget_no_entry", "blocked", "d-widget") in failing(closed)
-    assert failing(off) == {("no_deployment", "missing", str(APP))}
+    assert failing(off) == {("no_deployment", "warning", str(APP))}
+    assert (evaluate(off).ready, evaluate(none).ready) == (True, True)
     assert next(c.fix for c in evaluate(off).checks if c.code == "no_deployment") == f"/agents/{APP}/deployments"
 
 

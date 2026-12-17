@@ -10,8 +10,6 @@ import {
   Field,
   FieldControl,
   FormError,
-  formLines,
-  formOptionalText,
   formText,
   PageHeader,
   Panel,
@@ -21,23 +19,13 @@ import {
 
 import { useUpdateApp } from "./app-queries";
 
-type Section = "general" | "jwt" | "anonymous";
+type Section = "general";
 
 /** Which parts of the app's settings a page shows. Saving keeps the parts it does not show. */
 export type AppSettingsPart = "name" | "model";
 
 function currentSettings(app: AppResponse): AppSettingsBody {
-  return {
-    name: app.name,
-    allowed_origins: app.allowed_origins,
-    model: app.model,
-    anonymous_enabled: app.anonymous_enabled,
-    jwt_issuer: app.jwt_issuer ?? null,
-    jwt_audience: app.jwt_audience ?? null,
-    jwks_url: app.jwks_url ?? null,
-    history_enabled: app.history_enabled,
-    show_tool_activity: app.show_tool_activity,
-  };
+  return { name: app.name, model: app.model, show_tool_activity: app.show_tool_activity };
 }
 
 /**
@@ -46,41 +34,24 @@ function currentSettings(app: AppResponse): AppSettingsBody {
  */
 export function readSettings(form: FormData, app: AppResponse): AppSettingsBody {
   const base = currentSettings(app);
-  const has = (name: string) => form.has(name);
   return {
     ...base,
-    name: has("name") ? formText(form, "name").trim() : base.name,
-    allowed_origins: has("allowed_origins")
-      ? formLines(form, "allowed_origins")
-      : base.allowed_origins,
-    model: has("provider") ? readModelChoice(form) : base.model,
-    jwt_issuer: has("jwt_issuer") ? formOptionalText(form, "jwt_issuer") : base.jwt_issuer,
-    jwt_audience: has("jwt_audience") ? formOptionalText(form, "jwt_audience") : base.jwt_audience,
-    jwks_url: has("jwks_url") ? formOptionalText(form, "jwks_url") : base.jwks_url,
+    name: form.has("name") ? formText(form, "name").trim() : base.name,
+    model: form.has("provider") ? readModelChoice(form) : base.model,
   };
 }
 
 function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
-  const origins = body.allowed_origins ?? [];
   const model = body.model ?? { provider: null, model: null };
-  const sameOrigins =
-    origins.length === app.allowed_origins.length &&
-    origins.every((origin, idx) => origin === app.allowed_origins[idx]);
   return (
     body.name === app.name &&
-    sameOrigins &&
     (model.provider ?? null) === (app.model.provider ?? null) &&
     (model.model ?? null) === (app.model.model ?? null) &&
-    body.anonymous_enabled === app.anonymous_enabled &&
-    (body.jwt_issuer ?? null) === (app.jwt_issuer ?? null) &&
-    (body.jwt_audience ?? null) === (app.jwt_audience ?? null) &&
-    (body.jwks_url ?? null) === (app.jwks_url ?? null) &&
-    (body.history_enabled ?? true) === app.history_enabled &&
     (body.show_tool_activity ?? true) === app.show_tool_activity
   );
 }
 
-/** The app's name and default model; auto-saved on blur or selection. Widget settings live on its deployments. */
+/** The app's name and model; auto-saved on blur or selection. Access settings live on its deployments. */
 export function AppSettingsForm({
   app,
   parts = ["name", "model"],

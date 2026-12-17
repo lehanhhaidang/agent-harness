@@ -1,6 +1,6 @@
 # Putting the Chat on Your Website (Widget)
 
-A widget deployment adds a chat window to your website. It can serve **anonymous visitors**, **signed-in users** of your website, or both. You set it up in the agent's **Deployments**: click **Manage** on a widget card (or **Add deployment → Widget** for another website).
+A widget deployment adds a chat window to your website. It can serve **anonymous visitors**, **signed-in users** of your website, or both. You set it up in the agent's **Deployments**: click **Add deployment → Widget** (one per website), then **Manage** on its card.
 
 ## Before you start
 

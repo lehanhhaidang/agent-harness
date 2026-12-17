@@ -21,7 +21,7 @@ A working chatbot needs, in this order:
 2. An agent with a model: `create_app`.
 3. Its prompt: `save_prompt_draft`, then `publish_prompt`. Write the prompt with the admin: who the chatbot serves, what it may answer, its tone, and what it must refuse.
 4. Knowledge, if it should answer from documents: `create_knowledge_base`, then `attach_knowledge`. Everyone who can chat with the agent can read what it is attached to, so keep internal documents on an agent of their own. To add documents, give the admin the link `/knowledge/<knowledge base id>` to upload them, ask them to tell you when they are done, and check with `workspace_overview` that the documents are indexed before going on.
-5. A channel: `set_widget_access` with the sites allowed to embed the widget and, whether visitors who do not sign in may chat (`anonymous_access`). Then show the snippet from `embed_snippet`.
+5. A channel: `set_widget_access` with the sites allowed to embed the widget and whether visitors who do not sign in may chat (`anonymous_access`). It creates the widget when the agent has none; when the agent has several, ask which one and pass its `deployment_id`. Then show the snippet from `embed_snippet`.
 
 ## What you cannot do
 

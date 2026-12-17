@@ -324,10 +324,6 @@ class InvalidDeploymentSettingsError(DeploymentsError):
     message = "Give the deployment a name of 1 to 128 characters."
 
 
-class PrimaryDeploymentError(DeploymentsError):
-    message = "The app's first widget deployment cannot be deleted; turn it off instead."
-
-
 class DeploymentLimitReachedError(DeploymentsError):
     message = "This app has reached the maximum number of deployments."
 
@@ -407,7 +403,7 @@ class DeploymentStore(Protocol):
         ...
 
     def delete_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> None:
-        """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (console), or `PrimaryDeploymentError`."""
+        """Raises `DeploymentNotFoundError` or `InvalidDeploymentKindError` (console)."""
         ...
 
     def list_chat_pages(self, workspace_id: WorkspaceId) -> list[ChatPage]:

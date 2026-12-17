@@ -22,13 +22,7 @@ class AppSettings:
     """Admin-editable settings of an app. Already validated and normalized by the service."""
 
     name: str
-    allowed_origins: tuple[str, ...]
     model: ModelChoice
-    anonymous_enabled: bool
-    jwt_issuer: str | None
-    jwt_audience: str | None
-    jwks_url: str | None
-    history_enabled: bool = True
     show_tool_activity: bool = True
     """Whether the chat shows end users which tools an answer used."""
 
@@ -44,10 +38,6 @@ class StarterPrompt:
 @dataclass(frozen=True, slots=True)
 class AppRecord:
     id: AppId
-    app_code: str
-    """Public identifier the widget uses."""
-    site_key: str
-    """Public key for anonymous visitors; rotate it to cut off old embeds."""
     settings: AppSettings
     created_at: datetime
 
@@ -119,11 +109,9 @@ class AppStore(Protocol):
         self,
         workspace_id: WorkspaceId,
         settings: AppSettings,
-        app_code: str,
-        site_key: str,
         starter: StarterPrompt | None = None,
     ) -> AppRecord:
-        """Creates the app and its first widget; with `starter`, its prompt published as version 1, in the
+        """Creates the app, with no deployment; with `starter`, its prompt published as version 1, in the
         same transaction.
 
         Raises `AppNameTakenError` (unique per workspace); nothing is created on failure.
@@ -139,8 +127,6 @@ class AppStore(Protocol):
     def update_app(self, workspace_id: WorkspaceId, app_id: AppId, settings: AppSettings) -> AppRecord:
         """Raises `AppNotFoundError` or `AppNameTakenError`."""
         ...
-
-    def set_site_key(self, workspace_id: WorkspaceId, app_id: AppId, site_key: str) -> AppRecord: ...
 
 
 class PromptStore(Protocol):

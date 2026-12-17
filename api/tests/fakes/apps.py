@@ -30,15 +30,11 @@ class InMemoryApps:
         self,
         workspace_id: WorkspaceId,
         settings: AppSettings,
-        app_code: str,
-        site_key: str,
         starter: StarterPrompt | None = None,
     ) -> AppRecord:
         if any(ws == workspace_id and app.settings.name == settings.name for ws, app in self.apps.values()):
             raise AppNameTakenError
-        record = AppRecord(
-            id=AppId(uuid4()), app_code=app_code, site_key=site_key, settings=settings, created_at=FIXED_NOW
-        )
+        record = AppRecord(id=AppId(uuid4()), settings=settings, created_at=FIXED_NOW)
         self.apps[record.id] = (workspace_id, record)
         if starter is not None:
             self.save_draft(workspace_id, record.id, starter.prompt)
@@ -56,11 +52,6 @@ class InMemoryApps:
 
     def update_app(self, workspace_id: WorkspaceId, app_id: AppId, settings: AppSettings) -> AppRecord:
         app = replace(self.get_app(workspace_id, app_id), settings=settings)
-        self.apps[app_id] = (workspace_id, app)
-        return app
-
-    def set_site_key(self, workspace_id: WorkspaceId, app_id: AppId, site_key: str) -> AppRecord:
-        app = replace(self.get_app(workspace_id, app_id), site_key=site_key)
         self.apps[app_id] = (workspace_id, app)
         return app
 

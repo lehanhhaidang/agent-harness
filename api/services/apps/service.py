@@ -1,7 +1,5 @@
 """App and prompt use cases. Every admin (owner or admin) may manage apps."""
 
-import secrets
-from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from domain.prompts.template import PromptTooLongError, check_prompt
@@ -18,12 +16,8 @@ from services.apps.contracts import (
     PromptStore,
     StarterPrompt,
 )
-from services.apps.validation import check_model, normalize_origins, optional_text
+from services.apps.validation import check_model
 from services.providers.contracts import ModelPluginCatalog
-
-APP_CODE_BYTES = 9
-SITE_KEY_BYTES = 24
-SITE_KEY_PREFIX = "pk_"
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,13 +25,7 @@ class AppSettingsInput:
     """Settings as submitted; the service validates and normalizes them."""
 
     name: str
-    allowed_origins: list[str] = field(default_factory=list)
     model: ModelChoice = field(default_factory=ModelChoice)
-    anonymous_enabled: bool = False
-    jwt_issuer: str | None = None
-    jwt_audience: str | None = None
-    jwks_url: str | None = None
-    history_enabled: bool = True
     show_tool_activity: bool = True
 
 
@@ -47,10 +35,9 @@ class AppService:
 
     apps: AppStore
     catalog: ModelPluginCatalog
-    new_token: Callable[[int], str] = secrets.token_urlsafe
 
     def create(self, caller: AdminCaller, data: AppSettingsInput, starter_prompt: str | None = None) -> AppRecord:
-        """Anonymous access starts off.
+        """The app starts with no deployment; the admin adds widgets, chat pages, or API access later.
 
         With a non-blank `starter_prompt` the app starts with that prompt published as version 1, so the
         admin can chat right away (spec UI-01, smart defaults). Raises `InvalidAppSettingsError` for a
@@ -61,13 +48,7 @@ class AppService:
         if starter_prompt is not None and starter_prompt.strip():
             _check(starter_prompt)
             starter = StarterPrompt(prompt=starter_prompt, published_by=caller.account_id)
-        return self.apps.create_app(
-            caller.workspace_id,
-            settings,
-            app_code=self.new_token(APP_CODE_BYTES),
-            site_key=SITE_KEY_PREFIX + self.new_token(SITE_KEY_BYTES),
-            starter=starter,
-        )
+        return self.apps.create_app(caller.workspace_id, settings, starter=starter)
 
     def list_apps(self, caller: AdminCaller) -> list[AppRecord]:
         return self.apps.list_apps(caller.workspace_id)
@@ -78,22 +59,13 @@ class AppService:
     def update(self, caller: AdminCaller, app_id: AppId, data: AppSettingsInput) -> AppRecord:
         return self.apps.update_app(caller.workspace_id, app_id, self._settings(data))
 
-    def rotate_site_key(self, caller: AdminCaller, app_id: AppId) -> AppRecord:
-        return self.apps.set_site_key(caller.workspace_id, app_id, SITE_KEY_PREFIX + self.new_token(SITE_KEY_BYTES))
-
     def _settings(self, data: AppSettingsInput) -> AppSettings:
         name = data.name.strip()
         if not name:
             raise InvalidAppSettingsError("The app needs a name.")
         return AppSettings(
             name=name,
-            allowed_origins=normalize_origins(data.allowed_origins),
             model=check_model(self.catalog, data.model),
-            anonymous_enabled=data.anonymous_enabled,
-            jwt_issuer=optional_text(data.jwt_issuer),
-            jwt_audience=optional_text(data.jwt_audience),
-            jwks_url=optional_text(data.jwks_url),
-            history_enabled=data.history_enabled,
             show_tool_activity=data.show_tool_activity,
         )
 

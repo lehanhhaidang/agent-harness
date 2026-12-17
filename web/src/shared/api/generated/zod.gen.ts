@@ -922,31 +922,17 @@ export const zModelChoiceBody = z.object({
  * AppResponse
  */
 export const zAppResponse = z.object({
-    allowed_origins: z.array(z.string()),
-    anonymous_enabled: z.boolean(),
-    app_code: z.string(),
     created_at: z.iso.datetime(),
-    history_enabled: z.boolean(),
     id: z.uuid(),
-    jwks_url: z.string().nullable(),
-    jwt_audience: z.string().nullable(),
-    jwt_issuer: z.string().nullable(),
     model: zModelChoiceBody,
     name: z.string(),
-    show_tool_activity: z.boolean(),
-    site_key: z.string()
+    show_tool_activity: z.boolean()
 });
 
 /**
  * AppSettingsBody
  */
 export const zAppSettingsBody = z.object({
-    allowed_origins: z.array(z.string()).max(50).optional(),
-    anonymous_enabled: z.boolean().optional().default(false),
-    history_enabled: z.boolean().optional().default(true),
-    jwks_url: z.string().max(2048).nullish(),
-    jwt_audience: z.string().max(2048).nullish(),
-    jwt_issuer: z.string().max(2048).nullish(),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
     show_tool_activity: z.boolean().optional().default(true)
@@ -956,12 +942,6 @@ export const zAppSettingsBody = z.object({
  * CreateAppBody
  */
 export const zCreateAppBody = z.object({
-    allowed_origins: z.array(z.string()).max(50).optional(),
-    anonymous_enabled: z.boolean().optional().default(false),
-    history_enabled: z.boolean().optional().default(true),
-    jwks_url: z.string().max(2048).nullish(),
-    jwt_audience: z.string().max(2048).nullish(),
-    jwt_issuer: z.string().max(2048).nullish(),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
     show_tool_activity: z.boolean().optional().default(true),
@@ -2764,15 +2744,6 @@ export const zGetAppReadinessPath = z.object({
  * Successful Response
  */
 export const zGetAppReadinessResponse = zReadinessResponse;
-
-export const zRotateSiteKeyPath = z.object({
-    app_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zRotateSiteKeyResponse = zAppResponse;
 
 export const zListAttachedToolsPath = z.object({
     app_id: z.uuid()

@@ -32,8 +32,7 @@ def store() -> InMemoryApps:
 
 @pytest.fixture
 def apps(store: InMemoryApps) -> AppService:
-    tokens = iter(f"token{i}" for i in range(100))
-    return AppService(apps=store, catalog=FakeCatalog(FakeModelPlugin()), new_token=lambda _: next(tokens))
+    return AppService(apps=store, catalog=FakeCatalog(FakeModelPlugin()))
 
 
 @pytest.fixture
@@ -44,20 +43,11 @@ def prompts(store: InMemoryApps) -> PromptService:
 # ---------- apps ----------
 
 
-def test_create_normalizes_settings_and_issues_public_codes(apps: AppService) -> None:
-    app = apps.create(
-        admin(),
-        AppSettingsInput(
-            name=" Support ",
-            allowed_origins=["https://Shop.Example.com/", "https://shop.example.com", " "],
-            model=ModelChoice(provider="fake", model=" m "),
-        ),
-    )
+def test_create_normalizes_settings(apps: AppService) -> None:
+    app = apps.create(admin(), AppSettingsInput(name=" Support ", model=ModelChoice(provider="fake", model=" m ")))
 
     assert app.settings.name == "Support"
-    assert app.settings.allowed_origins == ("https://shop.example.com",)
     assert app.settings.model == ModelChoice(provider="fake", model="m")
-    assert (app.app_code, app.site_key) == ("token0", "pk_token1")
 
 
 @pytest.mark.parametrize("origin", ["ftp://x.com", "https://x.com/path", "https://x.com?q=1", "x.com"])
@@ -78,13 +68,6 @@ def test_apps_of_another_workspace_are_invisible(apps: AppService) -> None:
 
     with pytest.raises(AppNotFoundError):
         apps.get(admin(), app.id)
-
-
-def test_rotating_the_site_key_changes_it(apps: AppService) -> None:
-    caller = admin()
-    app = apps.create(caller, AppSettingsInput(name="A"))
-
-    assert apps.rotate_site_key(caller, app.id).site_key != app.site_key
 
 
 # ---------- prompts ----------
@@ -135,7 +118,6 @@ def test_create_with_a_starter_prompt_publishes_it(apps: AppService, prompts: Pr
     assert state.published_version == 1
     assert state.draft == "You are a helpful assistant."
     assert [v.content for v in state.history] == ["You are a helpful assistant."]
-    assert app.settings.anonymous_enabled is False
 
 
 @pytest.mark.parametrize("starter", [None, "", "   "])

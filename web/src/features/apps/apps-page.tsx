@@ -52,9 +52,6 @@ function AppsList({ apps }: { apps: AppResponse[] }) {
             <div className="flex flex-wrap items-center gap-2.5">
               <ReadinessDot appId={app.id} />
               <span className="text-sm font-medium text-foreground">{app.name}</span>
-              <code className="rounded bg-foreground/6 px-1.5 py-0.5 text-xs text-muted">
-                {app.app_code}
-              </code>
             </div>
             <div className="flex flex-wrap items-center gap-2 pl-4.5 text-xs text-muted">
               <EnabledDeployments appId={app.id} />
