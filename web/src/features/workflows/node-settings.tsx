@@ -22,6 +22,7 @@ import {
   RowList,
   TextSetting,
 } from "./node-fields";
+import { SendSettings } from "./send-settings";
 
 type Settings = Record<string, unknown>;
 
@@ -668,5 +669,6 @@ const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
   for_each: ForEachSettings,
   ask: AskSettings,
   template: TemplateSettings,
+  send: SendSettings,
   end: EndSettings,
 };

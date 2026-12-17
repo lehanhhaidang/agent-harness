@@ -975,6 +975,28 @@ export type ChatRequest = {
 };
 
 /**
+ * ChatResponse
+ */
+export type ChatResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'private' | 'group' | 'channel';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Username
+     */
+    username: string | null;
+};
+
+/**
  * CheckCodeSandboxRequest
  */
 export type CheckCodeSandboxRequest = {
@@ -6354,6 +6376,38 @@ export type UpdateConnectionResponses = {
 
 export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateConnectionResponses];
 
+export type ListRecentChatsData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/console/api/connections/{connection_id}/chats';
+};
+
+export type ListRecentChatsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListRecentChatsError = ListRecentChatsErrors[keyof ListRecentChatsErrors];
+
+export type ListRecentChatsResponses = {
+    /**
+     * Response List Recent Chats
+     *
+     * Successful Response
+     */
+    200: Array<ChatResponse>;
+};
+
+export type ListRecentChatsResponse = ListRecentChatsResponses[keyof ListRecentChatsResponses];
+
 export type RecheckConnectionData = {
     body?: never;
     path: {
@@ -9723,7 +9777,7 @@ export type ChatResponses = {
     200: StreamedEvent;
 };
 
-export type ChatResponse = ChatResponses[keyof ChatResponses];
+export type ChatResponse2 = ChatResponses[keyof ChatResponses];
 
 export type ListWidgetConversationsData = {
     body?: never;

@@ -10,6 +10,8 @@ from services.channels.contracts import (
     ChannelCheck,
     ChannelPlugin,
     ChannelPluginManifest,
+    ChannelSendError,
+    ChatInfo,
     ConnectionChange,
     ConnectionExistsError,
     ConnectionId,
@@ -19,6 +21,7 @@ from services.channels.contracts import (
     ConnectionRecord,
     ConnectionUsage,
     NewConnection,
+    OutgoingMessage,
     UnknownChannelError,
 )
 from services.providers.contracts import CredentialValues, FormField
@@ -53,6 +56,25 @@ class FakeChannelPlugin:
             return ChannelCheck(ok=False, error_kind=ChannelErrorKind.INVALID_CREDENTIALS, message="refused")
         bot = token.split("-")[1]
         return ChannelCheck(ok=True, account=ChannelAccount(id=bot, name=bot.title(), username=f"{bot}_bot"))
+
+    sent: list[tuple[str, str]] = field(default_factory=list)
+    failures: list[ChannelSendError] = field(default_factory=list)
+    """Raised by the next sends, in order, before they succeed."""
+
+    def prepare(self, text: str, *, markdown: bool) -> list[OutgoingMessage]:
+        """Parts of at most `max_message_length` characters; Markdown keeps a marker so tests can tell."""
+        size = FAKE_CHANNEL.max_message_length
+        body = f"md:{text}" if markdown else text
+        return [OutgoingMessage(text=body[i : i + size]) for i in range(0, len(body), size)]
+
+    def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
+        if self.failures:
+            raise self.failures.pop(0)
+        self.sent.append((chat, message.text))
+        return str(len(self.sent))
+
+    def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
+        return [ChatInfo(id="42", title="Dang", kind="private", username="dang")]
 
 
 @dataclass

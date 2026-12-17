@@ -22,12 +22,13 @@ export const NODE_KINDS = [
   "for_each",
   "ask",
   "template",
+  "send",
   "end",
 ] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
 
 /** The palette's groups, in order (spec P4-06, item 2). */
-export type PaletteGroup = "ai" | "tools" | "flow" | "people" | "data";
+export type PaletteGroup = "ai" | "tools" | "flow" | "people" | "channels" | "data";
 export type Handle = "out" | "true" | "false" | "approved" | "rejected" | "error";
 
 export const PALETTE: { group: PaletteGroup; kinds: NodeKind[] }[] = [
@@ -35,6 +36,7 @@ export const PALETTE: { group: PaletteGroup; kinds: NodeKind[] }[] = [
   { group: "tools", kinds: ["tool", "knowledge"] },
   { group: "flow", kinds: ["condition", "for_each"] },
   { group: "people", kinds: ["ask"] },
+  { group: "channels", kinds: ["send"] },
   { group: "data", kinds: ["template", "end"] },
 ];
 
@@ -49,6 +51,7 @@ export const OUTPUTS: Record<NodeKind, string[]> = {
   for_each: ["results"],
   ask: ["decision", "answer", "answered_by"],
   template: ["text"],
+  send: ["message_ids", "chat"],
   end: [],
 };
 
@@ -64,6 +67,7 @@ export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   for_each: { list: "", on_failure: "stop", step: { type: "llm", settings: { message: "" } } },
   ask: { kind: "approval", message: "", wait_hours: 24 },
   template: { text: "" },
+  send: { connection_id: "", chat: "", message: "", format: "markdown" },
   end: { outputs: [] },
 };
 

@@ -36,6 +36,7 @@ dependencies = [
     "pydantic-monty>=1.7,<2",
     "e2b-code-interpreter>=2.11,<3",
     "croniter>=8.0.0",
+    "telegramify-markdown>=1.4.4,<2",
 ]
 
 [dependency-groups]

@@ -4,21 +4,39 @@ The token is part of every Bot API URL, so no error message or log line may incl
 """
 
 import re
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, Literal, cast
 
 import httpx
+import telegramify_markdown
 
 from enums.channels import ChannelErrorKind
 from enums.providers import FieldType
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
-from services.channels.contracts import ChannelAccount, ChannelCheck, ChannelPluginManifest
+from services.channels.contracts import (
+    ChannelAccount,
+    ChannelCheck,
+    ChannelPluginManifest,
+    ChannelSendError,
+    ChatInfo,
+    OutgoingMessage,
+)
 from services.providers.contracts import CredentialValues, FormField
 
 API_BASE = "https://api.telegram.org"
 CHECK_TIMEOUT_SECONDS = 10.0
+SEND_TIMEOUT_SECONDS = 20.0
+MAX_LENGTH = 4096
 TOKEN_PATTERN = re.compile(r"^\d{5,20}:[A-Za-z0-9_-]{30,64}$")
 REFUSED = "Telegram does not accept this bot token. Copy it again from @BotFather."
 UNREACHABLE = "Telegram could not be reached. Try again in a moment."
+REVOKED = "Telegram no longer accepts this bot token. Paste a new one on Connections."
+UNKNOWN = "Telegram did not answer in time, so the message may or may not have been sent."
+NOT_STARTED = "The bot cannot write to this chat: the person has not started it, or blocked it."
+NO_CHAT = "This chat does not exist, or the bot was never in it. Check the chat id or @channel name."
+NOT_ADMIN = "The bot cannot post here: add it to the channel or group as an admin."
+WEBHOOK_SET = "This bot receives messages through a webhook, so its chats cannot be listed. Type the chat id instead."
+CHAT_KINDS = {"private": "private", "group": "group", "supergroup": "group", "channel": "channel"}
 
 MANIFEST = ChannelPluginManifest(
     name="telegram",
@@ -52,11 +70,11 @@ class TelegramChannelPlugin:
         if not TOKEN_PATTERN.match(token):
             return ChannelCheck(ok=False, error_kind=ChannelErrorKind.INVALID_CREDENTIALS, message=REFUSED)
         try:
-            body = self._call(token, "getMe")
+            status, body = self._post(token, "getMe", {}, CHECK_TIMEOUT_SECONDS)
         except (httpx.HTTPError, OutboundRefusedError, ValueError):
             return ChannelCheck(ok=False, error_kind=ChannelErrorKind.UNAVAILABLE, message=UNREACHABLE)
         if not body.get("ok"):
-            if body.get("error_code") in (401, 404):
+            if status in (401, 404):
                 return ChannelCheck(ok=False, error_kind=ChannelErrorKind.INVALID_CREDENTIALS, message=REFUSED)
             return ChannelCheck(ok=False, error_kind=ChannelErrorKind.UNAVAILABLE, message=UNREACHABLE)
         bot = body.get("result") or {}
@@ -65,13 +83,115 @@ class TelegramChannelPlugin:
         account = ChannelAccount(id=str(bot["id"]), name=str(bot.get("first_name") or ""), username=bot.get("username"))
         return ChannelCheck(ok=True, account=account)
 
-    def _call(self, token: str, method: str) -> dict[str, Any]:
-        """One Bot API call; the JSON body, also for errors (Telegram answers `ok: false` with a code)."""
+    def prepare(self, text: str, *, markdown: bool) -> list[OutgoingMessage]:
+        """Markdown becomes plain text plus entities (no escaping, so model output cannot break it), split along
+        line breaks within 4096 UTF-16 units. Text the converter cannot read is sent plain."""
+        plain, entities = text, []
+        if markdown:
+            try:
+                plain, entities = telegramify_markdown.convert(text)
+            except Exception:  # noqa: BLE001 - any converter failure falls back to plain text (spec P4-08, answer 4)
+                plain, entities = text, []
+        return [
+            OutgoingMessage(text=part, formatting=tuple(e.to_dict() for e in part_entities))
+            for part, part_entities in telegramify_markdown.split_entities(plain, entities, MAX_LENGTH)
+        ]
+
+    def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
+        token = credentials.get("bot_token", "")
+        payload: dict[str, Any] = {"chat_id": chat.strip(), "text": message.text}
+        if message.formatting:
+            payload["entities"] = list(message.formatting)
+        status, body = self._send(token, payload)
+        if not body.get("ok") and message.formatting and _bad_formatting(body):
+            payload.pop("entities")
+            status, body = self._send(token, payload)
+        if body.get("ok"):
+            return str((body.get("result") or {}).get("message_id", ""))
+        raise _send_error(status, body)
+
+    def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
+        token = credentials.get("bot_token", "")
+        try:
+            status, body = self._post(token, "getUpdates", {"timeout": 0}, CHECK_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        if status == 409:
+            raise ChannelSendError("refused", WEBHOOK_SET)
+        if not body.get("ok"):
+            raise _send_error(status, body)
+        chats: dict[str, ChatInfo] = {}
+        for update in reversed(body.get("result") or []):
+            chat = _chat_of(update)
+            if chat is not None and chat.id not in chats:
+                chats[chat.id] = chat
+        return list(chats.values())
+
+    def _send(self, token: str, payload: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+        try:
+            return self._post(token, "sendMessage", payload, SEND_TIMEOUT_SECONDS)
+        except (httpx.ConnectError, httpx.ConnectTimeout, OutboundRefusedError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        except (httpx.HTTPError, ValueError) as error:
+            raise ChannelSendError("unknown", UNKNOWN) from error
+
+    def _post(self, token: str, method: str, payload: Mapping[str, Any], timeout: float) -> tuple[int, dict[str, Any]]:
+        """One Bot API call: the status and the JSON body, also for errors (Telegram answers `ok: false`).
+
+        Raises `httpx.HTTPError` for a 5xx answer or no answer, `ValueError` for a body that is not an object."""
+        if not TOKEN_PATTERN.match(token):
+            return 401, {"ok": False, "error_code": 401}
         with self._outbound.client() as client:
-            response = client.post(f"{API_BASE}/bot{token}/{method}", timeout=CHECK_TIMEOUT_SECONDS)
+            response = client.post(f"{API_BASE}/bot{token}/{method}", json=dict(payload), timeout=timeout)
         if response.status_code >= 500:
             raise httpx.HTTPStatusError("Telegram error", request=response.request, response=response)
         body = response.json()
         if not isinstance(body, dict):
             raise ValueError("Telegram answered with something other than an object")
-        return body
+        return response.status_code, body
+
+
+def _bad_formatting(body: Mapping[str, Any]) -> bool:
+    return body.get("error_code") == 400 and "entit" in str(body.get("description", "")).lower()
+
+
+REFUSALS = (
+    ("blocked", NOT_STARTED),
+    ("deactivated", NOT_STARTED),
+    ("initiate", NOT_STARTED),
+    ("chat not found", NO_CHAT),
+    ("rights", NOT_ADMIN),
+    ("not enough", NOT_ADMIN),
+    ("not a member", NOT_ADMIN),
+)
+"""Telegram's error descriptions, matched in lower case, and what to tell the admin."""
+
+
+def _send_error(status: int, body: Mapping[str, Any]) -> ChannelSendError:
+    if status == 429:
+        retry_after = (body.get("parameters") or {}).get("retry_after")
+        return ChannelSendError("temporary", "Telegram asked to slow down.", int(retry_after or 0) or None)
+    if status in (401, 404):
+        return ChannelSendError("credentials", REVOKED)
+    description = str(body.get("description", "")).lower()
+    for fragment, message in REFUSALS:
+        if fragment in description:
+            return ChannelSendError("refused", message)
+    if status == 403:
+        return ChannelSendError("refused", NOT_ADMIN)
+    return ChannelSendError("refused", f"Telegram refused the message: {body.get('description') or status}.")
+
+
+def _chat_of(update: Mapping[str, Any]) -> ChatInfo | None:
+    for key in ("message", "edited_message", "channel_post", "my_chat_member", "chat_member"):
+        holder = update.get(key)
+        if isinstance(holder, Mapping) and isinstance(holder.get("chat"), Mapping):
+            chat = holder["chat"]
+            kind = CHAT_KINDS.get(str(chat.get("type")))
+            if kind is None or "id" not in chat:
+                return None
+            names = (chat.get("title"), chat.get("first_name"), chat.get("last_name"))
+            title = " ".join(str(n) for n in names if n) or str(chat["id"])
+            kinds = cast(Literal["private", "group", "channel"], kind)
+            return ChatInfo(id=str(chat["id"]), title=title, kind=kinds, username=chat.get("username"))
+    return None

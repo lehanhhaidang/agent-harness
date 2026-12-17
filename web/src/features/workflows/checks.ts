@@ -370,6 +370,14 @@ function templateProblems(settings: Settings): Found[] {
   return missing(settings, "text");
 }
 
+const SEND_FORMATS = ["markdown", "plain"];
+
+function sendProblems(settings: Settings): Found[] {
+  const found: Found[] = missing(settings, "connection_id", "chat", "message");
+  if (!SEND_FORMATS.includes(String(or(settings.format, "markdown")))) found.push("format");
+  return found;
+}
+
 function endProblems(settings: Settings): Found[] {
   const outputs = or(settings.outputs, []);
   if (!Array.isArray(outputs) || outputs.length > LIMITS.outputs) return ["outputs"];
@@ -393,6 +401,7 @@ const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
   for_each: forEachProblems,
   ask: askProblems,
   template: templateProblems,
+  send: sendProblems,
   end: endProblems,
 };
 

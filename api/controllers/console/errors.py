@@ -24,6 +24,7 @@ from services.apps.contracts import (
     PromptVersionNotFoundError,
 )
 from services.channels.contracts import (
+    ChannelRefusedError,
     ChannelsError,
     ChannelUnreachableError,
     ConnectionCredentialsInvalidError,
@@ -185,6 +186,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ConnectionNameTakenError: (status.HTTP_409_CONFLICT, "connection_name_taken"),
     ConnectionCredentialsInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "connection_credentials_invalid"),
     ChannelUnreachableError: (status.HTTP_502_BAD_GATEWAY, "channel_unreachable"),
+    ChannelRefusedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "channel_refused"),
     ConnectionExistsError: (status.HTTP_409_CONFLICT, "connection_exists"),
     ConnectionInUseError: (status.HTTP_409_CONFLICT, "connection_in_use"),
     ConnectionLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "connection_limit_reached"),

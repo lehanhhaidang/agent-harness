@@ -25,6 +25,7 @@ OUTPUTS: Mapping[NodeType, frozenset[str]] = {
     NodeType.FOR_EACH: frozenset({"results"}),
     NodeType.ASK: frozenset({"decision", "answer", "answered_by"}),
     NodeType.TEMPLATE: frozenset({"text"}),
+    NodeType.SEND: frozenset({"message_ids", "chat"}),
     NodeType.END: frozenset(),
 }
 """The fields a node outputs, which later nodes read as `{{node_key.field}}`."""
@@ -37,6 +38,7 @@ OPERATORS = frozenset(
 )
 UNARY_OPERATORS = frozenset({"is_empty", "is_not_empty"})
 ASK_KINDS = frozenset({"approval", "confirm", "choose", "form"})
+SEND_FORMATS = frozenset({"markdown", "plain"})
 NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 MAX_RETRIES = 3
 MAX_TOP_K = 20
@@ -237,6 +239,12 @@ def _check_template(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _missing(settings, "text")
 
 
+def _check_send(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _missing(settings, "connection_id", "chat", "message")
+    if settings.get("format", "markdown") not in SEND_FORMATS:
+        yield "format"
+
+
 def _check_end(settings: Settings) -> Iterable[str]:
     outputs = settings.get("outputs", [])
     if not isinstance(outputs, list) or len(outputs) > MAX_OUTPUTS:
@@ -261,6 +269,7 @@ CHECKS: Mapping[NodeType, Check] = {
     NodeType.FOR_EACH: _check_for_each,
     NodeType.ASK: _check_ask,
     NodeType.TEMPLATE: _check_template,
+    NodeType.SEND: _check_send,
     NodeType.END: _check_end,
 }
 

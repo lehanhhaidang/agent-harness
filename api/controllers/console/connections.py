@@ -49,6 +49,13 @@ class ConnectionResponse(BaseModel):
     updated_at: datetime
 
 
+class ChatResponse(BaseModel):
+    id: str
+    title: str
+    kind: Literal["private", "group", "channel"]
+    username: str | None
+
+
 class CreateConnectionBody(BaseModel):
     channel: str = Field(min_length=1, max_length=64)
     name: str = Field(min_length=1, max_length=100)
@@ -96,7 +103,7 @@ def list_channels(_: AdminDep, services: ServicesDep) -> list[ChannelResponse]:
 
 @router.get("/connections", response_model=list[ConnectionResponse])
 def list_connections(caller: AdminDep, services: ServicesDep) -> list[ConnectionResponse]:
-    return [_connection(view) for view in services.connections.list(caller)]
+    return [_connection(view) for view in services.connections.all(caller)]
 
 
 @router.post("/connections", response_model=ConnectionResponse, status_code=status.HTTP_201_CREATED)
@@ -126,3 +133,10 @@ def recheck_connection(connection_id: UUID, caller: AdminDep, services: Services
 @router.delete("/connections/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_connection(connection_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     services.connections.delete(caller, ConnectionId(connection_id))
+
+
+@router.get("/connections/{connection_id}/chats", response_model=list[ChatResponse])
+def list_recent_chats(connection_id: UUID, caller: AdminDep, services: ServicesDep) -> list[ChatResponse]:
+    """Chats the bot has seen lately, to choose where a workflow sends. Asks the platform each time."""
+    chats = services.connections.recent_chats(caller, ConnectionId(connection_id))
+    return [ChatResponse(id=c.id, title=c.title, kind=c.kind, username=c.username) for c in chats]

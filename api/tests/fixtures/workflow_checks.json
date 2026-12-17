@@ -1537,6 +1537,123 @@
           "setting": "schedule"
         }
       ]
+    },
+    {
+      "name": "send node",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "summary",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "News"
+            }
+          },
+          {
+            "key": "post",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "{{summary.text}}",
+              "format": "markdown"
+            }
+          },
+          {
+            "key": "empty",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "format": "html"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "ids",
+                  "value": "{{post.message_ids}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "summary"
+          },
+          {
+            "source": "summary",
+            "handle": "out",
+            "target": "post"
+          },
+          {
+            "source": "post",
+            "handle": "out",
+            "target": "empty"
+          },
+          {
+            "source": "empty",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "empty",
+          "setting": "connection_id"
+        },
+        {
+          "code": "setting_required",
+          "node": "empty",
+          "setting": "chat"
+        },
+        {
+          "code": "setting_required",
+          "node": "empty",
+          "setting": "message"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "empty",
+          "setting": "format"
+        }
+      ]
     }
   ]
 }

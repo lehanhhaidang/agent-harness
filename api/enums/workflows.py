@@ -14,6 +14,8 @@ class NodeType(StrEnum):
     ASK = "ask"
     """Ask a person: an approval or a question answered in the Approvals inbox."""
     TEMPLATE = "template"
+    SEND = "send"
+    """Send a message through a channel connection (spec P4-08, part B)."""
     END = "end"
 
 

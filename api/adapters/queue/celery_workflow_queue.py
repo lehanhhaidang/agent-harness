@@ -15,3 +15,7 @@ class CeleryWorkflowQueue:
     def enqueue(self, run_id: WorkflowRunId) -> None:
         """Its own task id each time: one run may wait and continue several times."""
         self._celery.send_task(WORKFLOW_RUN_TASK, args=[str(run_id)], queue=WORKFLOW_QUEUE)
+
+    def enqueue_later(self, run_id: WorkflowRunId, seconds: float) -> None:
+        """Continue a waiting run after `seconds`, such as a send retried later (spec P4-08, item 11)."""
+        self._celery.send_task(WORKFLOW_RUN_TASK, args=[str(run_id)], queue=WORKFLOW_QUEUE, countdown=seconds)

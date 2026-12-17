@@ -1,13 +1,17 @@
 """SQL implementation of `ConnectionStore`. Every statement filters by `workspace_id`, except the check that an
 account is connected nowhere else in the installation (see `ChannelConnection`)."""
 
+from typing import Any
+from uuid import UUID
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.workflows import NodeType
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
-from models import ChannelConnection
+from models import ChannelConnection, Workflow, WorkflowVersion
 from services.channels.contracts import (
     ChannelAccount,
     ConnectionChange,
@@ -17,6 +21,7 @@ from services.channels.contracts import (
     ConnectionNameTakenError,
     ConnectionNotFoundError,
     ConnectionRecord,
+    ConnectionUsage,
     NewConnection,
 )
 
@@ -136,8 +141,37 @@ class SqlConnectionStore:
         return row
 
 
-class NoConnectionUsages:
-    """Nothing uses connections yet: the Send node (P4-08 part B) and Telegram deployments (part C) add usages."""
+class SqlConnectionUsages:
+    """Workflows whose draft or published version has a Send node on a connection (spec P4-08, item 2)."""
 
-    def of(self, workspace_id: WorkspaceId) -> dict[ConnectionId, tuple]:  # noqa: ARG002 - nothing to look up yet
-        return {}
+    def __init__(self, session_factory: sessionmaker[Session]) -> None:
+        self._sessions = session_factory
+
+    def of(self, workspace_id: WorkspaceId) -> dict[ConnectionId, tuple[ConnectionUsage, ...]]:
+        workflows = select(Workflow.id, Workflow.name, Workflow.draft, Workflow.published_version).where(
+            Workflow.workspace_id == workspace_id
+        )
+        published = select(WorkflowVersion.workflow_id, WorkflowVersion.version, WorkflowVersion.graph).where(
+            WorkflowVersion.workspace_id == workspace_id
+        )
+        used: dict[ConnectionId, list[ConnectionUsage]] = {}
+        with self._sessions() as session:
+            graphs = {(row.workflow_id, row.version): row.graph for row in session.execute(published)}
+            for row in session.execute(workflows):
+                live = graphs.get((row.id, row.published_version), {})
+                for connection_id in _send_connections(row.draft) | _send_connections(live):
+                    used.setdefault(connection_id, []).append(ConnectionUsage("workflow", row.id, row.name))
+        return {key: tuple(value) for key, value in used.items()}
+
+
+def _send_connections(graph: Any) -> set[ConnectionId]:
+    found: set[ConnectionId] = set()
+    nodes = graph.get("nodes", []) if isinstance(graph, dict) else []
+    for node in nodes:
+        if not isinstance(node, dict) or node.get("type") != NodeType.SEND:
+            continue
+        try:
+            found.add(ConnectionId(UUID(str((node.get("settings") or {}).get("connection_id")))))
+        except ValueError:
+            continue
+    return found
