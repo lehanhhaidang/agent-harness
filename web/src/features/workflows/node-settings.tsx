@@ -499,14 +499,17 @@ function ForEachSettings(props: SettingsProps) {
   const inner: GraphNode = { ...props.node, type: step.type, settings: step.settings };
   return (
     <>
-      <ChoiceSetting
+      <TextSetting
+        inputKey={`${props.node.key}:${props.path ?? ""}:list`}
         label={t("workflows.forEach.list")}
-        issue={props.issueOf("list")}
-        value={props.settings.list ?? null}
-        options={props.variables
-          .filter((name) => name.includes("."))
-          .map((name) => ({ value: `{{${name}}}`, label: name }))}
+        hint={t("workflows.forEach.listHint", {
+          example: "{{jobs.json.items}}",
+          interpolation: { escapeValue: false },
+        })}
+        value={props.settings.list}
+        variables={props.variables.filter((name) => name.includes("."))}
         onChange={(value) => set("list", value)}
+        issue={props.issueOf("list")}
       />
       <ChoiceSetting
         label={t("workflows.forEach.onFailure")}
