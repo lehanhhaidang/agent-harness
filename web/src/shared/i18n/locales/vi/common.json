@@ -1677,7 +1677,8 @@
       "onFailure": "Khi một mục lỗi",
       "stop": "Dừng",
       "skip": "Bỏ qua",
-      "step": "Bước cho mỗi mục"
+      "step": "Bước cho mỗi mục",
+      "listHint": "Một biến chứa danh sách. Chọn biến, rồi thêm tên trường sau dấu chấm để đi vào trong JSON, ví dụ {{example}}."
     },
     "ask": {
       "kind": "Hỏi gì",

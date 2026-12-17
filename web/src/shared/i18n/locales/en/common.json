@@ -1677,7 +1677,8 @@
       "onFailure": "If an item fails",
       "stop": "Stop",
       "skip": "Skip it",
-      "step": "Step for each item"
+      "step": "Step for each item",
+      "listHint": "One variable holding a list. Pick it, then add fields after a dot to go inside JSON, such as {{example}}."
     },
     "ask": {
       "kind": "Ask for",
