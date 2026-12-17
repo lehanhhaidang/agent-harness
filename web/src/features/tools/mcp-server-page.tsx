@@ -12,23 +12,42 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import {
-  Badge,
-  type BadgeTone,
   Button,
-  CheckboxField,
+  CardGrid,
   cx,
   FormError,
+  Input,
   Panel,
   PanelSkeleton,
   useToast,
 } from "@/shared/ui";
 
-import { definitionDiff, type DiffLine } from "./definition-diff";
 import { McpServerActions, McpStatusBadge } from "./mcp-servers";
+import { McpToolCard } from "./mcp-tool-card";
 import { useApproveMcpTools, useMcpServer } from "./tool-queries";
-import { ToolArgumentsTable, ToolHints } from "./tool-row";
-import { TryToolButton } from "./try-tool";
 import { UsedBy } from "./used-by";
+
+type ReviewFilter = "all" | "needsReview" | "approved";
+
+const STATUS_ORDER: Record<McpToolStatus, number> = {
+  changed: 0,
+  pending: 1,
+  approved: 2,
+  disabled: 3,
+  removed: 4,
+};
+
+function needsReview(status: McpToolStatus): boolean {
+  return status === "pending" || status === "changed";
+}
+
+function matchesFilter(tool: McpToolResponse, filter: ReviewFilter, query: string): boolean {
+  if (filter === "needsReview" && !needsReview(tool.status)) return false;
+  if (filter === "approved" && tool.status !== "approved") return false;
+  if (!query) return true;
+  const text = `${tool.name} ${String(tool.definition.description ?? "")}`.toLowerCase();
+  return text.includes(query);
+}
 
 /** One server and the review of its tools: nothing it offers is used before an admin approved it. */
 export function McpServerPage({ serverId }: { serverId: string }) {
@@ -68,21 +87,37 @@ export function McpServerPage({ serverId }: { serverId: string }) {
   );
 }
 
-function ReviewPanel({ server }: { server: McpServerResponse }) {
+export function ReviewPanel({ server }: { server: McpServerResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const toast = useToast();
   const approve = useApproveMcpTools();
-  const tools = server.tools.filter((tool) => tool.status !== "removed");
+  const tools = server.tools
+    .filter((tool) => tool.status !== "removed")
+    .toSorted((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
   const gone = server.tools.filter((tool) => tool.status === "removed");
   const [chosen, setChosen] = useState(
     () => new Set(tools.filter((tool) => tool.status === "approved").map((tool) => tool.name)),
   );
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<ReviewFilter>("all");
+
+  const query = search.trim().toLowerCase();
+  const visible = tools.filter((tool) => matchesFilter(tool, filter, query));
 
   function toggle(name: string, checked: boolean) {
     const next = new Set(chosen);
     if (checked) next.add(name);
     else next.delete(name);
+    setChosen(next);
+  }
+
+  function selectVisible(add: boolean) {
+    const next = new Set(chosen);
+    for (const tool of visible) {
+      if (add) next.add(tool.name);
+      else next.delete(tool.name);
+    }
     setChosen(next);
   }
 
@@ -104,17 +139,34 @@ function ReviewPanel({ server }: { server: McpServerResponse }) {
       {tools.length === 0 ? (
         <p className="text-sm text-muted">{t("tools.mcp.noTools")}</p>
       ) : (
-        <ul className="flex flex-col">
-          {tools.map((tool) => (
-            <McpToolRow
-              key={tool.name}
-              tool={tool}
-              toolName={`${server.identifier}__${tool.name}`}
-              checked={chosen.has(tool.name)}
-              onChange={(checked) => toggle(tool.name, checked)}
-            />
-          ))}
-        </ul>
+        <>
+          <ReviewToolbar
+            tools={tools}
+            visible={visible}
+            chosen={chosen}
+            search={search}
+            filter={filter}
+            onSearch={setSearch}
+            onFilter={setFilter}
+            onSelectAll={() => selectVisible(true)}
+            onClear={() => selectVisible(false)}
+          />
+          {visible.length === 0 ? (
+            <p className="text-sm text-muted">{t("tools.mcp.noneFound")}</p>
+          ) : (
+            <CardGrid>
+              {visible.map((tool) => (
+                <McpToolCard
+                  key={tool.name}
+                  tool={tool}
+                  toolName={`${server.identifier}__${tool.name}`}
+                  checked={chosen.has(tool.name)}
+                  onChange={(checked) => toggle(tool.name, checked)}
+                />
+              ))}
+            </CardGrid>
+          )}
+        </>
       )}
       {gone.length ? (
         <p className="text-sm text-muted">
@@ -123,13 +175,7 @@ function ReviewPanel({ server }: { server: McpServerResponse }) {
       ) : null}
       <FormError>{approve.isError ? errorText(approve.error) : null}</FormError>
       {tools.length ? (
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => setChosen(new Set(tools.map((tool) => tool.name)))}
-          >
-            {t("tools.mcp.selectAll")}
-          </Button>
+        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-end gap-2 rounded-panel border border-border bg-surface/95 px-4 py-3 shadow-md backdrop-blur-xs">
           <Button disabled={approve.isPending} onClick={save}>
             {t("tools.mcp.approveSelected", { count: chosen.size })}
           </Button>
@@ -139,86 +185,81 @@ function ReviewPanel({ server }: { server: McpServerResponse }) {
   );
 }
 
-const TONES: Record<McpToolStatus, BadgeTone> = {
-  approved: "success",
-  pending: "warning",
-  changed: "danger",
-  disabled: "neutral",
-  removed: "neutral",
-};
-
-function McpToolRow({
-  tool,
-  toolName,
-  checked,
-  onChange,
+function ReviewToolbar({
+  tools,
+  visible,
+  chosen,
+  search,
+  filter,
+  onSearch,
+  onFilter,
+  onSelectAll,
+  onClear,
 }: {
-  tool: McpToolResponse;
-  toolName: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  tools: McpToolResponse[];
+  visible: McpToolResponse[];
+  chosen: ReadonlySet<string>;
+  search: string;
+  filter: ReviewFilter;
+  onSearch: (value: string) => void;
+  onFilter: (value: ReviewFilter) => void;
+  onSelectAll: () => void;
+  onClear: () => void;
 }) {
   const { t } = useTranslation();
-  const description = String(tool.definition.description ?? "");
-  const parameters = (tool.definition.inputSchema ?? {}) as { [key: string]: unknown };
-  const triable = { name: toolName, description, parameters, source: "mcp", hints: tool.hints };
-  const changed = tool.status === "changed" && tool.approved_definition;
+  const counts: Record<ReviewFilter, number> = {
+    all: tools.length,
+    needsReview: tools.filter((tool) => needsReview(tool.status)).length,
+    approved: tools.filter((tool) => tool.status === "approved").length,
+  };
+  const visibleChosen = visible.filter((tool) => chosen.has(tool.name)).length;
   return (
-    <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <CheckboxField
-          label={<span className="font-medium">{tool.name}</span>}
-          checked={checked}
-          onCheckedChange={(value) => onChange(value === true)}
-        />
-        <Badge tone={TONES[tool.status]}>{t(`tools.mcp.toolStatus.${tool.status}`)}</Badge>
-        <ToolHints hints={tool.hints} />
-        {tool.status === "approved" ? (
-          <span className="ml-auto">
-            <TryToolButton tool={{ ...triable, source: "mcp" }} />
-          </span>
-        ) : null}
+    <div className="flex flex-wrap items-center gap-2">
+      <Input
+        type="search"
+        aria-label={t("tools.mcp.search")}
+        placeholder={t("tools.mcp.search")}
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+        className="sm:max-w-xs"
+      />
+      <div className="flex flex-wrap items-center gap-1" role="group">
+        {(["all", "needsReview", "approved"] as const).map((key) =>
+          key === "all" || counts[key] > 0 ? (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => onFilter(key)}
+              className={cx(
+                "cursor-pointer rounded-control border px-2.5 py-1 text-xs font-medium transition-colors",
+                filter === key
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border bg-surface text-muted hover:text-foreground",
+              )}
+            >
+              {t(`tools.mcp.filters.${key}`)} ({counts[key]})
+            </button>
+          ) : null,
+        )}
       </div>
-      {changed && tool.approved_definition ? (
-        <DefinitionChange before={tool.approved_definition} after={tool.definition} />
-      ) : (
-        <p className="text-sm whitespace-pre-wrap text-muted">{description}</p>
-      )}
-      <ToolArgumentsTable parameters={parameters} />
-    </li>
-  );
-}
-
-function DefinitionChange({
-  before,
-  after,
-}: {
-  before: { [key: string]: unknown };
-  after: { [key: string]: unknown };
-}) {
-  const { t } = useTranslation();
-  const diff = definitionDiff(before, after);
-  return (
-    <div className="grid gap-3 md:grid-cols-2">
-      <DiffColumn title={t("tools.mcp.approvedVersion")} lines={diff.before} tone="bg-danger/10" />
-      <DiffColumn title={t("tools.mcp.newVersion")} lines={diff.after} tone="bg-success/10" />
-    </div>
-  );
-}
-
-function DiffColumn({ title, lines, tone }: { title: string; lines: DiffLine[]; tone: string }) {
-  const { t } = useTranslation();
-  return (
-    <div className="min-w-0 rounded-control border border-border p-3">
-      <h3 className="mb-2 text-xs font-medium text-muted">{title}</h3>
-      <div className="flex flex-col text-xs break-words whitespace-pre-wrap">
-        {lines.map((line, index) => (
-          // Two lines may read the same; their place tells them apart and never changes.
-          <span key={index} className={cx("px-1", line.changed && tone)}>
-            {line.changed ? <span className="sr-only">{t("tools.mcp.changedLine")} </span> : null}
-            {line.text}
-          </span>
-        ))}
+      <div className="ml-auto flex items-center gap-1.5">
+        <Button
+          variant="secondary"
+          className="h-8 px-2.5 text-xs"
+          disabled={visible.length === 0 || visibleChosen === visible.length}
+          onClick={onSelectAll}
+        >
+          {t("tools.mcp.selectAll")}
+        </Button>
+        <Button
+          variant="ghost"
+          className="h-8 px-2.5 text-xs"
+          disabled={visibleChosen === 0}
+          onClick={onClear}
+        >
+          {t("tools.mcp.clearSelection")}
+        </Button>
       </div>
     </div>
   );
