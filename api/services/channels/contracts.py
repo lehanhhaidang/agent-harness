@@ -1,0 +1,212 @@
+"""Records, ports, and errors of the channels slice (spec P4-08, part A).
+
+A channel plugin is described by a manifest and implements `ChannelPlugin`. Like model plugins, it never reads
+settings or the database: it receives validated, decrypted credentials.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal, NewType, Protocol
+from uuid import UUID
+
+from enums.channels import ChannelErrorKind, ConnectionStatus
+from libs.caller import WorkspaceId
+from services.providers.contracts import CredentialValues, FormField
+
+ConnectionId = NewType("ConnectionId", UUID)
+
+# ---------- manifests and checks ----------
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelPluginManifest:
+    name: str
+    label: str
+    description: str
+    credential_schema: tuple[FormField, ...]
+    max_message_length: int
+    """Longer texts are split before sending."""
+    buttons: bool
+    """Whether a message can carry answer buttons."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelAccount:
+    """Who the credentials belong to on the platform: for Telegram, the bot."""
+
+    id: str
+    """The platform's stable id; one account can be connected once per installation."""
+    name: str
+    username: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelCheck:
+    ok: bool
+    account: ChannelAccount | None = None
+    """Set when `ok`."""
+    error_kind: ChannelErrorKind | None = None
+    message: str | None = None
+    """Safe to show to the admin; never contains the credentials."""
+
+
+# ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectionRecord:
+    id: ConnectionId
+    channel: str
+    name: str
+    account: ChannelAccount
+    status: ConnectionStatus
+    last_error: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectionUsage:
+    """A deployment that receives through the connection, or a workflow that sends through it."""
+
+    kind: Literal["deployment", "workflow"]
+    id: UUID
+    name: str
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectionView:
+    record: ConnectionRecord
+    credentials: Mapping[str, str]
+    """Secret fields masked; send a masked value back to keep it."""
+    used_by: tuple[ConnectionUsage, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class NewConnection:
+    id: ConnectionId
+    channel: str
+    name: str
+    account: ChannelAccount
+    encrypted_credentials: str
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectionChange:
+    """None leaves a value as it is."""
+
+    name: str | None = None
+    account: ChannelAccount | None = None
+    encrypted_credentials: str | None = None
+    status: ConnectionStatus | None = None
+    last_error: str | None = None
+    """Written together with `status`."""
+
+
+# ---------- errors ----------
+
+
+class ChannelsError(Exception):
+    """Base error of the channels slice. `message` is safe to show to the admin."""
+
+    message = "The request could not be completed."
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or self.message)
+        if message:
+            self.message = message
+
+
+class UnknownChannelError(ChannelsError):
+    message = "This channel is not installed."
+
+
+class ConnectionNotFoundError(ChannelsError):
+    message = "This connection does not exist."
+
+
+class InvalidConnectionError(ChannelsError):
+    message = "Give the connection a name of 1 to 100 characters."
+
+
+class ConnectionNameTakenError(ChannelsError):
+    message = "A connection with this name already exists."
+
+
+class ConnectionCredentialsInvalidError(ChannelsError):
+    message = "The platform does not accept these credentials."
+
+
+class ChannelUnreachableError(ChannelsError):
+    message = "The platform could not be reached. Try again in a moment."
+
+
+class ConnectionExistsError(ChannelsError):
+    message = "This bot is already connected, in this workspace or another one."
+
+
+class ConnectionInUseError(ChannelsError):
+    def __init__(self, used_by: tuple[ConnectionUsage, ...]) -> None:
+        names = ", ".join(u.name for u in used_by)
+        super().__init__(f"This connection is in use by {names}. Stop using it there first.")
+        self.used_by = used_by
+
+
+class ConnectionLimitReachedError(ChannelsError):
+    message = "This workspace has reached the maximum number of connections."
+
+
+# ---------- ports ----------
+
+
+class ChannelPlugin(Protocol):
+    @property
+    def manifest(self) -> ChannelPluginManifest: ...
+
+    def check(self, credentials: CredentialValues) -> ChannelCheck:
+        """Ask the platform who these credentials belong to. Never raises for platform failures."""
+        ...
+
+
+class ChannelCatalog(Protocol):
+    def all(self) -> list[ChannelPlugin]: ...
+
+    def get(self, name: str) -> ChannelPlugin:
+        """Raises `UnknownChannelError`."""
+        ...
+
+
+class ConnectionStore(Protocol):
+    """Every operation is scoped by `workspace_id`; ids of another workspace behave as missing."""
+
+    def list(self, workspace_id: WorkspaceId) -> list[ConnectionRecord]: ...
+
+    def get(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> ConnectionRecord:
+        """Raises `ConnectionNotFoundError`."""
+        ...
+
+    def encrypted_credentials(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> str:
+        """Raises `ConnectionNotFoundError`."""
+        ...
+
+    def create(
+        self, workspace_id: WorkspaceId, connection: NewConnection, *, max_per_workspace: int
+    ) -> ConnectionRecord:
+        """Raises `ConnectionNameTakenError`, `ConnectionExistsError` (the account is connected anywhere in the
+        installation), or `ConnectionLimitReachedError`."""
+        ...
+
+    def update(
+        self, workspace_id: WorkspaceId, connection_id: ConnectionId, change: ConnectionChange
+    ) -> ConnectionRecord:
+        """Raises `ConnectionNotFoundError`, `ConnectionNameTakenError`, or `ConnectionExistsError`."""
+        ...
+
+    def delete(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> None: ...
+
+
+class ConnectionUsages(Protocol):
+    def of(self, workspace_id: WorkspaceId) -> Mapping[ConnectionId, tuple[ConnectionUsage, ...]]:
+        """What uses each connection of the workspace; connections in use by nothing may be left out."""
+        ...

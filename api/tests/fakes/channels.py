@@ -1,0 +1,141 @@
+"""In-memory fakes of the channels ports."""
+
+from dataclasses import dataclass, field, replace
+
+from enums.channels import ChannelErrorKind, ConnectionStatus
+from enums.providers import FieldType
+from libs.caller import WorkspaceId
+from services.channels.contracts import (
+    ChannelAccount,
+    ChannelCheck,
+    ChannelPlugin,
+    ChannelPluginManifest,
+    ConnectionChange,
+    ConnectionExistsError,
+    ConnectionId,
+    ConnectionLimitReachedError,
+    ConnectionNameTakenError,
+    ConnectionNotFoundError,
+    ConnectionRecord,
+    ConnectionUsage,
+    NewConnection,
+    UnknownChannelError,
+)
+from services.providers.contracts import CredentialValues, FormField
+from tests.fakes.accounts import FIXED_NOW
+
+FAKE_CHANNEL = ChannelPluginManifest(
+    name="fakechat",
+    label="Fake chat",
+    description="Test channel",
+    credential_schema=(FormField(name="token", label="Token", type=FieldType.SECRET, required=True),),
+    max_message_length=100,
+    buttons=True,
+)
+
+
+@dataclass
+class FakeChannelPlugin:
+    """Accepts tokens `good-<bot>-<padding>`; `down` means the platform is unreachable."""
+
+    checked: list[dict[str, str]] = field(default_factory=list)
+
+    @property
+    def manifest(self) -> ChannelPluginManifest:
+        return FAKE_CHANNEL
+
+    def check(self, credentials: CredentialValues) -> ChannelCheck:
+        token = credentials.get("token", "")
+        self.checked.append(dict(credentials))
+        if token == "down":
+            return ChannelCheck(ok=False, error_kind=ChannelErrorKind.UNAVAILABLE, message="unreachable")
+        if not token.startswith("good-"):
+            return ChannelCheck(ok=False, error_kind=ChannelErrorKind.INVALID_CREDENTIALS, message="refused")
+        bot = token.split("-")[1]
+        return ChannelCheck(ok=True, account=ChannelAccount(id=bot, name=bot.title(), username=f"{bot}_bot"))
+
+
+@dataclass
+class FakeChannelCatalog:
+    plugin: ChannelPlugin
+
+    def all(self) -> list[ChannelPlugin]:
+        return [self.plugin]
+
+    def get(self, name: str) -> ChannelPlugin:
+        if name != self.plugin.manifest.name:
+            raise UnknownChannelError
+        return self.plugin
+
+
+@dataclass
+class InMemoryConnections:
+    rows: dict[ConnectionId, tuple[WorkspaceId, ConnectionRecord, str]] = field(default_factory=dict)
+
+    def list(self, workspace_id: WorkspaceId) -> list[ConnectionRecord]:
+        return [record for ws, record, _ in self.rows.values() if ws == workspace_id]
+
+    def get(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> ConnectionRecord:
+        return self._row(workspace_id, connection_id)[1]
+
+    def encrypted_credentials(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> str:
+        return self._row(workspace_id, connection_id)[2]
+
+    def create(
+        self, workspace_id: WorkspaceId, connection: NewConnection, *, max_per_workspace: int
+    ) -> ConnectionRecord:
+        if len(self.list(workspace_id)) >= max_per_workspace:
+            raise ConnectionLimitReachedError
+        self._unique(workspace_id, connection.id, connection.channel, connection.name, connection.account.id)
+        record = ConnectionRecord(
+            id=connection.id,
+            channel=connection.channel,
+            name=connection.name,
+            account=connection.account,
+            status=ConnectionStatus.WORKING,
+            last_error=None,
+            created_at=FIXED_NOW,
+            updated_at=FIXED_NOW,
+        )
+        self.rows[connection.id] = (workspace_id, record, connection.encrypted_credentials)
+        return record
+
+    def update(
+        self, workspace_id: WorkspaceId, connection_id: ConnectionId, change: ConnectionChange
+    ) -> ConnectionRecord:
+        _, record, encrypted = self._row(workspace_id, connection_id)
+        name = change.name or record.name
+        account = change.account or record.account
+        self._unique(workspace_id, connection_id, record.channel, name, account.id)
+        record = replace(record, name=name, account=account)
+        if change.status is not None:
+            record = replace(record, status=change.status, last_error=change.last_error)
+        self.rows[connection_id] = (workspace_id, record, change.encrypted_credentials or encrypted)
+        return record
+
+    def delete(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> None:
+        if connection_id in self.rows and self.rows[connection_id][0] == workspace_id:
+            del self.rows[connection_id]
+
+    def _row(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> tuple[WorkspaceId, ConnectionRecord, str]:
+        row = self.rows.get(connection_id)
+        if row is None or row[0] != workspace_id:
+            raise ConnectionNotFoundError
+        return row
+
+    def _unique(self, ws: WorkspaceId, own: ConnectionId, channel: str, name: str, account_id: str) -> None:
+        for other_ws, other, _ in self.rows.values():
+            if other.id == own:
+                continue
+            if other.channel == channel and other.account.id == account_id:
+                raise ConnectionExistsError
+            if other_ws == ws and other.name == name:
+                raise ConnectionNameTakenError
+
+
+@dataclass
+class FixedUsages:
+    used: dict[ConnectionId, tuple[ConnectionUsage, ...]] = field(default_factory=dict)
+
+    def of(self, workspace_id: WorkspaceId) -> dict[ConnectionId, tuple[ConnectionUsage, ...]]:
+        return self.used

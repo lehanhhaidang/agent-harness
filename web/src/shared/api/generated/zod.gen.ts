@@ -3,6 +3,15 @@
 import * as z from 'zod';
 
 /**
+ * AccountResponse
+ */
+export const zAccountResponse = z.object({
+    id: z.string(),
+    name: z.string(),
+    username: z.string().nullable()
+});
+
+/**
  * ActiveConsoleDeploymentResponse
  */
 export const zActiveConsoleDeploymentResponse = z.object({
@@ -380,6 +389,15 @@ export const zConversationSummaryResponse = z.object({
 });
 
 /**
+ * CreateConnectionBody
+ */
+export const zCreateConnectionBody = z.object({
+    channel: z.string().min(1).max(64),
+    credentials: z.record(z.string(), z.string()),
+    name: z.string().min(1).max(100)
+});
+
+/**
  * CreatedApiKeyResponse
  */
 export const zCreatedApiKeyResponse = z.object({
@@ -577,6 +595,18 @@ export const zFormFieldResponse = z.object({
     placeholder: z.string().nullable(),
     required: z.boolean(),
     type: z.string()
+});
+
+/**
+ * ChannelResponse
+ */
+export const zChannelResponse = z.object({
+    buttons: z.boolean(),
+    credential_schema: z.array(zFormFieldResponse),
+    description: z.string(),
+    label: z.string(),
+    max_message_length: z.int(),
+    name: z.string()
 });
 
 /**
@@ -2203,6 +2233,14 @@ export const zAvailableToolResponse = z.object({
 });
 
 /**
+ * UpdateConnectionBody
+ */
+export const zUpdateConnectionBody = z.object({
+    credentials: z.record(z.string(), z.string()).nullish(),
+    name: z.string().min(1).max(100).nullish()
+});
+
+/**
  * UploadLimitsBody
  */
 export const zUploadLimitsBody = z.object({
@@ -2272,6 +2310,31 @@ export const zStreamedEvent = z.discriminatedUnion('type', [
     zRunError,
     zStopped
 ]);
+
+/**
+ * UsageResponse
+ */
+export const zUsageResponse = z.object({
+    id: z.uuid(),
+    kind: z.enum(['deployment', 'workflow']),
+    name: z.string()
+});
+
+/**
+ * ConnectionResponse
+ */
+export const zConnectionResponse = z.object({
+    account: zAccountResponse,
+    channel: z.string(),
+    created_at: z.iso.datetime(),
+    credentials: z.record(z.string(), z.string()),
+    id: z.uuid(),
+    last_error: z.string().nullable(),
+    name: z.string(),
+    status: z.enum(['working', 'needs_attention']),
+    updated_at: z.iso.datetime(),
+    used_by: z.array(zUsageResponse)
+});
 
 /**
  * ValidationError
@@ -2861,6 +2924,13 @@ export const zExportAuditEventsQuery = z.object({
 export const zExportAuditEventsResponse = z.string();
 
 /**
+ * Response List Channels
+ *
+ * Successful Response
+ */
+export const zListChannelsResponse = z.array(zChannelResponse);
+
+/**
  * Successful Response
  */
 export const zGetCodeSandboxResponse = zCodeSandboxResponse;
@@ -2878,6 +2948,58 @@ export const zCheckCodeSandboxBody = zCheckCodeSandboxRequest;
  * Successful Response
  */
 export const zCheckCodeSandboxResponse = zConnectionCheckResponse;
+
+/**
+ * Response List Connections
+ *
+ * Successful Response
+ */
+export const zListConnectionsResponse = z.array(zConnectionResponse);
+
+export const zCreateConnectionBody2 = zCreateConnectionBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateConnectionResponse = zConnectionResponse;
+
+export const zDeleteConnectionPath = z.object({
+    connection_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteConnectionResponse = z.void();
+
+export const zGetConnectionPath = z.object({
+    connection_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetConnectionResponse = zConnectionResponse;
+
+export const zUpdateConnectionBody2 = zUpdateConnectionBody;
+
+export const zUpdateConnectionPath = z.object({
+    connection_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateConnectionResponse = zConnectionResponse;
+
+export const zRecheckConnectionPath = z.object({
+    connection_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRecheckConnectionResponse = zConnectionResponse;
 
 /**
  * Successful Response

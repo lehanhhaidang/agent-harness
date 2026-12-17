@@ -47,6 +47,7 @@ The sidebar on the left is grouped by what the workspace holds:
   - **Agents:** your chatbots. Opening an agent shows its own menu: **Overview**, **Prompt**, **Model**, **Knowledge**, **Tools**, **Deployments**, **Usage**, and **Settings**.
   - **Knowledge:** knowledge bases and their documents, and **External connections**.
   - **Tools:** the tools agents can use. See [11-tools.md](11-tools.md).
+  - **Connections:** bots on messaging platforms such as Telegram. See [14-connections.md](14-connections.md).
 - **Operate**
   - **Approvals:** tool calls that wait for an admin. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
   - **Audit log:** every tool call and decision.

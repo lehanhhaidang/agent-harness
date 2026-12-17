@@ -14,6 +14,7 @@ import httpx
 from pydantic_ai.models import Model
 
 from libs.outbound_http import GuardedOutboundHttp, OutboundHttp
+from providers.channel.telegram import TelegramChannelPlugin
 from providers.embedding.openai import OpenAIEmbeddingPlugin
 from providers.embedding.openrouter import OpenRouterEmbeddingPlugin
 from providers.model.anthropic import AnthropicModelPlugin
@@ -33,6 +34,7 @@ from providers.tool.time import TimeToolPlugin
 from providers.tool.web import WebToolPlugin
 from providers.tool.wikipedia import WikipediaToolPlugin
 from services.admin_tools.service import AdminToolService
+from services.channels.contracts import ChannelPlugin, UnknownChannelError
 from services.embeddings.contracts import EmbeddingPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
@@ -72,6 +74,31 @@ class PluginCatalog:
         if not isinstance(plugin, PydanticAIModelPlugin):
             raise UnknownProviderError
         return plugin.build_model(credentials, model, http_client)
+
+
+class ChannelPluginCatalog:
+    """Built-in channel plugins only (spec P4-08). Invariant: names are unique."""
+
+    def __init__(self, plugins: Iterable[ChannelPlugin]) -> None:
+        self._plugins: dict[str, ChannelPlugin] = {}
+        for plugin in plugins:
+            name = plugin.manifest.name
+            if name in self._plugins:
+                raise ValueError(f"duplicate channel plugin name: {name}")
+            self._plugins[name] = plugin
+
+    def all(self) -> list[ChannelPlugin]:
+        return list(self._plugins.values())
+
+    def get(self, name: str) -> ChannelPlugin:
+        plugin = self._plugins.get(name)
+        if plugin is None:
+            raise UnknownChannelError
+        return plugin
+
+
+def build_channel_catalog(outbound: OutboundHttp) -> ChannelPluginCatalog:
+    return ChannelPluginCatalog([TelegramChannelPlugin(outbound)])
 
 
 def builtin_model_plugins(outbound: OutboundHttp) -> list[ModelPlugin]:

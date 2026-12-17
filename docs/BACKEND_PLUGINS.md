@@ -14,6 +14,7 @@ Every pluggable capability is a **port** owned by the application layer and impl
 | `data_source` | List and fetch documents from an external system | later |
 | `moderation` | Check inputs, outputs, RAG chunks, or tool results; return a verdict | keywords, OpenAI Moderation, API extension, injection classifier |
 | `tool` | Native tools callable by the agent | host-specific tools |
+| `channel` | Check credentials of a messaging platform account; later send, receive, and show buttons (spec P4-08) | Telegram |
 | `code_sandbox` | Run model-written Python apart from the harness, with limits | Monty (built-in `sandbox` service), E2B |
 | `tracing` | Export traces | Langfuse, LangSmith, Opik, Phoenix |
 

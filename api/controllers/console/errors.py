@@ -23,6 +23,18 @@ from services.apps.contracts import (
     PromptConflictError,
     PromptVersionNotFoundError,
 )
+from services.channels.contracts import (
+    ChannelsError,
+    ChannelUnreachableError,
+    ConnectionCredentialsInvalidError,
+    ConnectionExistsError,
+    ConnectionInUseError,
+    ConnectionLimitReachedError,
+    ConnectionNameTakenError,
+    ConnectionNotFoundError,
+    InvalidConnectionError,
+    UnknownChannelError,
+)
 from services.deployments.contracts import (
     AdminToolsAttachedError,
     ConsoleAdminsOnlyError,
@@ -141,6 +153,7 @@ from services.workflows.run_contracts import (
 
 ConsoleError = (
     SetupAgentError
+    | ChannelsError
     | AccountsError
     | ProvidersError
     | ToolsError
@@ -153,6 +166,7 @@ ConsoleError = (
 )
 _CONSOLE_ERRORS = (
     SetupAgentError,
+    ChannelsError,
     AccountsError,
     ProvidersError,
     ToolsError,
@@ -165,6 +179,15 @@ _CONSOLE_ERRORS = (
 )
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
+    UnknownChannelError: (status.HTTP_404_NOT_FOUND, "unknown_channel"),
+    ConnectionNotFoundError: (status.HTTP_404_NOT_FOUND, "connection_not_found"),
+    InvalidConnectionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_connection"),
+    ConnectionNameTakenError: (status.HTTP_409_CONFLICT, "connection_name_taken"),
+    ConnectionCredentialsInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "connection_credentials_invalid"),
+    ChannelUnreachableError: (status.HTTP_502_BAD_GATEWAY, "channel_unreachable"),
+    ConnectionExistsError: (status.HTTP_409_CONFLICT, "connection_exists"),
+    ConnectionInUseError: (status.HTTP_409_CONFLICT, "connection_in_use"),
+    ConnectionLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "connection_limit_reached"),
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
     InitPasswordRequiredError: (status.HTTP_403_FORBIDDEN, "init_password_required"),
     InvalidCredentialsError: (status.HTTP_401_UNAUTHORIZED, "invalid_credentials"),
@@ -283,6 +306,8 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
         content["problems"] = [{"code": p.code, "node": p.node, "setting": p.setting} for p in error.problems]
     if isinstance(error, InvalidGraphError):
         content["reason"] = error.reason
+    if isinstance(error, ConnectionInUseError):
+        content["used_by"] = [{"kind": u.kind, "id": str(u.id), "name": u.name} for u in error.used_by]
     return JSONResponse(status_code=status_code, content=content)
 
 

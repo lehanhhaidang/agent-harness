@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Cable,
   Cpu,
   LayoutGrid,
   Moon,
@@ -51,6 +52,7 @@ const NAV_GROUPS = [
       { href: "/workflows", label: "nav.workflows", icon: Workflow },
       { href: "/knowledge", label: "nav.knowledge", icon: BookOpen },
       { href: "/tools", label: "nav.tools", icon: Wrench },
+      { href: "/connections", label: "nav.connections", icon: Cable },
     ],
   },
   {
