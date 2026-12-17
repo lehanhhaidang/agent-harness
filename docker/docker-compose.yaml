@@ -195,6 +195,19 @@ services:
     image: quay.io/unstructured-io/unstructured-api:0.1.16
     restart: unless-stopped
 
+  # Optional Cloudflare Tunnel (`docker compose --profile tunnel up -d`, or set COMPOSE_PROFILES=tunnel in .env).
+  # Point the tunnel's service URL to http://web:3000 so only the web proxy is exposed.
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      web:
+        condition: service_healthy
+
 # Volume names are pinned to the ones created before the project was renamed from
 # agent-harness, so upgrading keeps the database, uploads, and the generated master key.
 # Upgrading an existing install: stop the old project once, keeping its volumes,
