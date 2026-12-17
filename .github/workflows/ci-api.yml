@@ -2,7 +2,7 @@ name: API
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
     paths: ["api/**", "guide/**", ".github/workflows/ci-api.yml"]
   pull_request:
     paths: ["api/**", "guide/**", ".github/workflows/ci-api.yml"]
