@@ -7,6 +7,8 @@ import { useApps } from "@/features/apps";
 import { ModelChoiceFields } from "@/features/providers";
 import {
   listKnowledgeBasesOptions,
+  listMcpServersOptions,
+  listToolImportsOptions,
   listToolPluginsOptions,
   type ModelChoiceBody,
 } from "@/shared/api";
@@ -23,6 +25,7 @@ import {
   TextSetting,
 } from "./node-fields";
 import { SendSettings } from "./send-settings";
+import { workflowToolChoices } from "./tool-names";
 
 type Settings = Record<string, unknown>;
 
@@ -289,7 +292,9 @@ function ToolsSetting(props: SettingsProps) {
 function ToolNameInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useTranslation();
   const plugins = useQuery(listToolPluginsOptions());
-  const names = (plugins.data ?? []).flatMap((plugin) => plugin.tools.map((tool) => tool.name));
+  const imports = useQuery(listToolImportsOptions());
+  const servers = useQuery(listMcpServersOptions());
+  const choices = workflowToolChoices(plugins.data ?? [], imports.data ?? [], servers.data ?? []);
   return (
     <>
       <Input
@@ -301,8 +306,8 @@ function ToolNameInput({ value, onChange }: { value: string; onChange: (value: s
         className="font-mono"
       />
       <datalist id="workflow-tool-names">
-        {names.map((name) => (
-          <option key={name} value={name} />
+        {choices.map((choice) => (
+          <option key={choice.name} value={choice.name} label={choice.from} />
         ))}
       </datalist>
     </>
