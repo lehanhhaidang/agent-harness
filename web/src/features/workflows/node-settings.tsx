@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApps } from "@/features/apps";
@@ -331,15 +332,71 @@ function LlmSettings(props: SettingsProps) {
   );
 }
 
+type ArgRow = { id: number; name: string; value: string };
+
+function rowsFromArguments(raw: unknown): ArgRow[] {
+  return Object.entries((raw as Record<string, string> | undefined) ?? {}).map(
+    ([name, value], id) => ({ id, name, value }),
+  );
+}
+
+function argumentsFromRows(rows: ArgRow[]): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const row of rows) {
+    if (row.name && !(row.name in result)) result[row.name] = row.value;
+  }
+  return result;
+}
+
+function ToolArguments(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  // Keep rows in local state with stable IDs so empty or temporarily colliding names
+  // do not collapse rows, and removing an earlier row does not shift later Lexical editors.
+  const [rows, setRows] = useState<ArgRow[]>(() => rowsFromArguments(props.settings.arguments));
+  const nextId = useRef(rows.length);
+  const update = (next: ArgRow[]) => {
+    setRows(next);
+    set("arguments", argumentsFromRows(next));
+  };
+  return (
+    <Row label={t("workflows.tool.arguments")} issue={props.issueOf("arguments")}>
+      <p className="text-xs text-muted">{t("workflows.tool.argumentsHint")}</p>
+      <RowList
+        items={rows}
+        keyOf={(row) => row.id}
+        blank={() => {
+          const id = nextId.current;
+          nextId.current += 1;
+          return { id, name: "", value: "" };
+        }}
+        onChange={update}
+        render={(row, change) => (
+          <>
+            <Input
+              aria-label={t("workflows.tool.argument")}
+              placeholder={t("workflows.tool.argument")}
+              value={row.name}
+              onChange={(event) => change({ ...row, name: event.target.value })}
+              className="font-mono"
+            />
+            <TextSetting
+              inputKey={`${props.node.key}:${props.path ?? ""}:arg:${row.id}`}
+              label={t("workflows.tool.value")}
+              value={row.value}
+              variables={props.variables}
+              onChange={(value) => change({ ...row, value })}
+            />
+          </>
+        )}
+      />
+    </Row>
+  );
+}
+
 function ToolSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
-  const args = Object.entries((props.settings.arguments as Record<string, string>) ?? {}).map(
-    ([name, value]) => ({
-      name,
-      value,
-    }),
-  );
   return (
     <>
       <Row label={t("workflows.tool.tool")} issue={props.issueOf("tool")}>
@@ -348,34 +405,7 @@ function ToolSettings(props: SettingsProps) {
           onChange={(name) => set("tool", name)}
         />
       </Row>
-      <Row label={t("workflows.tool.arguments")} issue={props.issueOf("arguments")}>
-        <p className="text-xs text-muted">{t("workflows.tool.argumentsHint")}</p>
-        <RowList
-          items={args}
-          blank={{ name: "", value: "" }}
-          onChange={(rows) =>
-            set("arguments", Object.fromEntries(rows.map((row) => [row.name, row.value])))
-          }
-          render={(row, change, index) => (
-            <>
-              <Input
-                aria-label={t("workflows.tool.argument")}
-                placeholder={t("workflows.tool.argument")}
-                value={row.name}
-                onChange={(event) => change({ ...row, name: event.target.value })}
-                className="font-mono"
-              />
-              <TextSetting
-                inputKey={`${props.node.key}:${props.path ?? ""}:arg:${index}`}
-                label={t("workflows.tool.value")}
-                value={row.value}
-                variables={props.variables}
-                onChange={(value) => change({ ...row, value })}
-              />
-            </>
-          )}
-        />
-      </Row>
+      <ToolArguments key={`${props.node.key}:${props.path ?? ""}`} {...props} />
       <FlagSetting
         label={t("workflows.tool.needsApproval")}
         value={props.settings.mode === "approval"}
