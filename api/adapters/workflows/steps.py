@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
+from domain.tools.arguments import ArgumentTypeError, typed_arguments
 from domain.tools.calls import arguments_hash
 from enums.audit import AuditAction, AuditActor
 from enums.tools import ToolSource
@@ -83,6 +84,10 @@ class ServiceWorkflowTools:
             raise NodeFailedError("tool_not_found", "This tool no longer exists in the workspace.")
         if tool in NEEDS_CHAT or definition.source is ToolSource.APP:
             raise NodeFailedError("tool_needs_chat", "This tool only works in a chat.")
+        try:
+            arguments = typed_arguments(definition.parameters, arguments)
+        except ArgumentTypeError as error:
+            raise NodeFailedError("invalid_arguments", str(error)) from error
         context = ToolContext(workspace_id, NO_APP, Requester(), run_id)
         try:
             runnable = self._tools.run_tool(tool, {}, context)
