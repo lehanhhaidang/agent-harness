@@ -1,5 +1,6 @@
 "use client";
 
+import { Wrench } from "lucide-react";
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,10 +9,10 @@ import { type ToolPluginResponse, useApiErrorText } from "@/shared/api";
 import {
   Badge,
   Button,
+  CardGrid,
+  CardGridSkeleton,
   ConfirmButton,
   FormError,
-  ListCardSkeleton,
-  Panel,
   SkeletonLines,
   useToast,
 } from "@/shared/ui";
@@ -23,10 +24,11 @@ import {
   useToolCredentials,
   useToolPlugins,
 } from "./tool-queries";
+import { ToolSourceCard } from "./tool-card";
 import { ToolRow } from "./tool-row";
 import { UsedBy } from "./used-by";
 
-/** The tools that ship with the product, one panel per plugin. */
+/** The tools that ship with the product, one card per plugin; a card opens the plugin's tools and settings. */
 export function BuiltInToolsPage() {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
@@ -35,47 +37,65 @@ export function BuiltInToolsPage() {
     <>
       <FormError>{plugins.isError ? errorText(plugins.error) : null}</FormError>
       {!plugins.data && !plugins.isError ? (
-        <ListCardSkeleton rows={3} dot={false} label={t("common.loading")} />
+        <CardGridSkeleton cards={6} label={t("common.loading")} />
       ) : null}
-      {plugins.data?.map((plugin) => (
-        <PluginPanel key={plugin.name} plugin={plugin} />
-      ))}
+      {plugins.data ? (
+        <CardGrid>
+          {plugins.data.map((plugin) => (
+            <PluginCard key={plugin.name} plugin={plugin} />
+          ))}
+        </CardGrid>
+      ) : null}
     </>
   );
 }
 
-function PluginPanel({ plugin }: { plugin: ToolPluginResponse }) {
+function PluginCard({ plugin }: { plugin: ToolPluginResponse }) {
+  const { t } = useTranslation();
+  const needsCredentials = plugin.credential_schema.length > 0;
+  return (
+    <ToolSourceCard
+      icon={Wrench}
+      title={plugin.label}
+      subtitle={plugin.description}
+      toolCount={plugin.tools.length}
+      badges={
+        needsCredentials ? (
+          <Badge tone={plugin.configured ? "success" : "warning"}>
+            {t(plugin.configured ? "tools.configured" : "tools.needsCredentials")}
+          </Badge>
+        ) : null
+      }
+    >
+      <PluginDetails plugin={plugin} />
+    </ToolSourceCard>
+  );
+}
+
+function PluginDetails({ plugin }: { plugin: ToolPluginResponse }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const needsCredentials = plugin.credential_schema.length > 0;
   return (
-    <Panel
-      title={plugin.label}
-      description={plugin.description}
-      actions={
-        <>
-          <UsedBy source="native" id={plugin.name} />
-          {needsCredentials ? (
-            <Badge tone={plugin.configured ? "success" : "warning"}>
-              {t(plugin.configured ? "tools.configured" : "tools.needsCredentials")}
-            </Badge>
-          ) : null}
-          {needsCredentials ? (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <UsedBy source="native" id={plugin.name} />
+        {needsCredentials ? (
+          <span className="ml-auto flex flex-wrap gap-2">
             <Button variant="secondary" disabled={editing} onClick={() => setEditing(true)}>
               {t(plugin.configured ? "common.edit" : "tools.configure")}
             </Button>
-          ) : null}
-          {needsCredentials && plugin.configured ? <DeleteCredentials plugin={plugin} /> : null}
-        </>
-      }
-    >
+            {plugin.configured ? <DeleteCredentials plugin={plugin} /> : null}
+          </span>
+        ) : null}
+      </div>
       {editing ? <CredentialsEditor plugin={plugin} onDone={() => setEditing(false)} /> : null}
       <ul className="flex flex-col">
         {plugin.tools.map((tool) => (
           <ToolRow key={tool.name} title={tool.label} tool={{ ...tool, source: "native" }} />
         ))}
       </ul>
-    </Panel>
+    </>
   );
 }
 

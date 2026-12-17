@@ -1,11 +1,21 @@
 "use client";
 
+import { Server } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { type McpServerResponse, type McpServerStatus, useApiErrorText } from "@/shared/api";
-import { Badge, type BadgeTone, Button, FormError, Panel, SkeletonLines } from "@/shared/ui";
+import {
+  Badge,
+  Button,
+  CardGrid,
+  FormError,
+  GRID_PANEL_CLASS,
+  Panel,
+  SkeletonLines,
+  type BadgeTone,
+} from "@/shared/ui";
 
 import { AddMcpServerDialog, EditMcpServerDialog } from "./mcp-server-dialog";
 import {
@@ -51,36 +61,47 @@ export function McpServersPage() {
       {servers.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("tools.mcp.empty")}</p>
       ) : null}
-      <ul className="flex flex-col">
-        {servers.data?.map((server) => (
-          <ServerRow key={server.id} server={server} />
-        ))}
-      </ul>
+      {servers.data?.length ? (
+        <CardGrid>
+          {servers.data.map((server) => (
+            <ServerCard key={server.id} server={server} />
+          ))}
+        </CardGrid>
+      ) : null}
     </Panel>
   );
 }
 
-function ServerRow({ server }: { server: McpServerResponse }) {
+function ServerCard({ server }: { server: McpServerResponse }) {
   const { t } = useTranslation();
   const waiting = toReview(server);
   return (
-    <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={GRID_PANEL_CLASS}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-foreground/6 text-foreground">
+          <Server size={18} aria-hidden="true" />
+        </span>
+        <span className="flex flex-wrap justify-end gap-1.5">
+          <McpStatusBadge status={server.status} />
+          {waiting ? (
+            <Badge tone="warning">{t("tools.mcp.toReview", { count: waiting })}</Badge>
+          ) : null}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
         <Link
           href={`/tools/mcp/${server.id}`}
-          className="font-medium text-foreground transition-colors hover:text-primary"
+          className="truncate text-sm font-medium text-foreground transition-colors hover:text-primary"
         >
           {server.name}
         </Link>
-        <McpStatusBadge status={server.status} />
-        {waiting ? (
-          <Badge tone="warning">{t("tools.mcp.toReview", { count: waiting })}</Badge>
-        ) : null}
+        <span className="line-clamp-2 text-xs break-all text-muted">{server.url}</span>
         <UsedBy source="mcp" id={server.id} />
       </div>
-      <p className="text-xs break-all text-muted">{server.url}</p>
-      <McpServerActions server={server} review />
-    </li>
+      <div className="mt-auto">
+        <McpServerActions server={server} review />
+      </div>
+    </div>
   );
 }
 

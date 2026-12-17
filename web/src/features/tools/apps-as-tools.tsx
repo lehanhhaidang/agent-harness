@@ -1,15 +1,18 @@
 "use client";
 
+import { Bot } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type AppResponse, type AppToolResponse, useApiErrorText } from "@/shared/api";
 import {
+  CardGrid,
   Field,
   FieldControl,
   FormDialog,
   FormError,
   formText,
+  GRID_PANEL_CLASS,
   Panel,
   SelectField,
   SkeletonLines,
@@ -35,38 +38,47 @@ export function AppsAsToolsPage({ apps }: { apps: AppResponse[] }) {
       {tools.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("tools.apps.empty")}</p>
       ) : null}
-      <ul className="flex flex-col">
-        {tools.data?.map((tool) => (
-          <AppToolRow key={tool.id} tool={tool} apps={apps} />
-        ))}
-      </ul>
+      {tools.data?.length ? (
+        <CardGrid>
+          {tools.data.map((tool) => (
+            <AppToolCard key={tool.id} tool={tool} apps={apps} />
+          ))}
+        </CardGrid>
+      ) : null}
     </Panel>
   );
 }
 
-function AppToolRow({ tool, apps }: { tool: AppToolResponse; apps: AppResponse[] }) {
+function AppToolCard({ tool, apps }: { tool: AppToolResponse; apps: AppResponse[] }) {
   const { t } = useTranslation();
   const remove = useDeleteAppTool();
   return (
-    <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{tool.name}</span>
-        <code className="text-xs text-muted">{tool.tool_name}</code>
-        <UsedBy source="app" id={tool.id} />
-        <span className="ml-auto flex flex-wrap gap-2">
-          <AppToolDialog apps={apps} tool={tool} />
-          <DeleteToolSource
-            source="app"
-            id={tool.id}
-            name={tool.name}
-            remove={remove}
-            onDelete={() => remove.mutate({ path: { tool_id: tool.id } })}
-          />
+    <div className={GRID_PANEL_CLASS}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-foreground/6 text-foreground">
+          <Bot size={18} aria-hidden="true" />
         </span>
+        <code className="truncate text-xs text-muted">{tool.tool_name}</code>
       </div>
-      <p className="text-sm text-muted">{t("tools.apps.asks", { app: tool.app_name })}</p>
-      <p className="text-sm whitespace-pre-wrap text-muted">{tool.description}</p>
-    </li>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="truncate text-sm font-medium text-foreground">{tool.name}</span>
+        <span className="text-xs text-muted">{t("tools.apps.asks", { app: tool.app_name })}</span>
+        <span className="line-clamp-3 text-xs whitespace-pre-wrap text-muted">
+          {tool.description}
+        </span>
+        <UsedBy source="app" id={tool.id} />
+      </div>
+      <div className="mt-auto flex flex-wrap gap-2">
+        <AppToolDialog apps={apps} tool={tool} />
+        <DeleteToolSource
+          source="app"
+          id={tool.id}
+          name={tool.name}
+          remove={remove}
+          onDelete={() => remove.mutate({ path: { tool_id: tool.id } })}
+        />
+      </div>
+    </div>
   );
 }
 

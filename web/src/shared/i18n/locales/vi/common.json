@@ -1202,7 +1202,10 @@
       "memory_mb": "Bộ nhớ (MB)",
       "output_chars": "Số ký tự in ra",
       "internet": "Cho phép mã truy cập internet"
-    }
+    },
+    "toolCount_one": "{{count}} tool",
+    "toolCount_other": "{{count}} tool",
+    "details": "Chi tiết"
   },
   "appTools": {
     "description": "Các công cụ mà câu trả lời của agent được dùng, và ai được dùng.",
