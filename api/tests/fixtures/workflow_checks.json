@@ -1654,6 +1654,159 @@
           "setting": "format"
         }
       ]
+    },
+    {
+      "name": "loop node",
+      "graph": {
+        "nodes": [
+          {
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "key": "crawl",
+            "type": "loop",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "step": {
+                "type": "tool",
+                "settings": {
+                  "tool": "get_crawl_status",
+                  "arguments": {
+                    "wait_seconds": "50",
+                    "note": "round {{round}}"
+                  }
+                }
+              },
+              "until": {
+                "match": "all",
+                "rules": [
+                  {
+                    "left": "{{result.json.status}}",
+                    "operator": "equals",
+                    "right": "finished"
+                  }
+                ]
+              },
+              "wait_seconds": 30,
+              "max_rounds": 10,
+              "on_limit": "fail"
+            }
+          },
+          {
+            "key": "bad",
+            "type": "loop",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "step": {
+                "type": "tool",
+                "settings": {
+                  "tool": "x",
+                  "arguments": {
+                    "a": "{{item}}"
+                  }
+                }
+              },
+              "until": {
+                "rules": []
+              },
+              "wait_seconds": -1,
+              "max_rounds": 0,
+              "on_limit": "stop"
+            }
+          },
+          {
+            "key": "after",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{crawl.rounds}} {{crawl.result.text}} {{result.text}}"
+            }
+          },
+          {
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "crawl"
+          },
+          {
+            "source": "crawl",
+            "handle": "out",
+            "target": "bad"
+          },
+          {
+            "source": "bad",
+            "handle": "out",
+            "target": "after"
+          },
+          {
+            "source": "after",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "bad",
+          "setting": "until"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "bad",
+          "setting": "wait_seconds"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "bad",
+          "setting": "max_rounds"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "bad",
+          "setting": "on_limit"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "bad",
+          "setting": "step"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "after",
+          "setting": "text"
+        }
+      ]
     }
   ]
 }

@@ -9,7 +9,9 @@ REFERENCE = re.compile(r"\{\{\s*([A-Za-z][A-Za-z0-9_]*)((?:\.[A-Za-z0-9_]+)*)\s*
 """A reference: the node key, then dotted fields. Whitespace inside the braces is allowed."""
 ITEM, INDEX = "item", "index"
 """The current item and its position, inside a For-each step."""
-LOOP_NAMES = frozenset({ITEM, INDEX})
+ROUND, RESULT = "round", "result"
+"""Inside a Loop: the round (1, 2, ...), and in its `until` rules this round's step outputs (spec P4-10)."""
+LOOP_NAMES = frozenset({ITEM, INDEX, ROUND, RESULT})
 
 
 @dataclass(frozen=True, slots=True)

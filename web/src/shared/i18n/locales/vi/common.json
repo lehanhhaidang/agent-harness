@@ -1568,7 +1568,8 @@
       "ask": "Hỏi người",
       "template": "Mẫu văn bản",
       "end": "Kết thúc",
-      "send": "Gửi tin nhắn"
+      "send": "Gửi tin nhắn",
+      "loop": "Lặp"
     },
     "handles": {
       "out": "Tiếp",
@@ -1765,7 +1766,11 @@
       "settings": "Cài đặt",
       "connection_id": "Kết nối",
       "chat": "Chat",
-      "format": "Định dạng"
+      "format": "Định dạng",
+      "until": "Dừng khi",
+      "wait_seconds": "Chờ giữa các vòng",
+      "max_rounds": "Số vòng tối đa",
+      "on_limit": "Nếu mãi không dừng"
     },
     "checklist": {
       "title": "Checklist",
@@ -1792,6 +1797,16 @@
         "plain": "Chữ thường"
       },
       "testRunWarning": "Các bước Gửi tin nhắn sẽ gửi thật."
+    },
+    "loop": {
+      "step": "Bước cần lặp",
+      "until": "Dừng khi",
+      "untilHint": "Kiểm tra sau mỗi vòng. Dùng {{text}} hoặc {{json}} cho kết quả vòng này, và {{round}} cho số thứ tự vòng.",
+      "waitSeconds": "Chờ giữa các vòng (giây)",
+      "maxRounds": "Số vòng tối đa",
+      "onLimit": "Nếu mãi không dừng",
+      "fail": "Báo lỗi bước này",
+      "continue": "Đi tiếp với kết quả cuối"
     }
   },
   "connections": {

@@ -9,14 +9,15 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
 from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, dump, parse
 from domain.workflows.scheduling import Finished, next_nodes
-from domain.workflows.values import VariableMissingError, fill_all
+from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all
 from enums.audit import AuditAction, AuditActor
 from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from libs.caller import AdminCaller
@@ -61,6 +62,8 @@ DELIVERY_UNKNOWN = NodeFailedError(
     "The worker stopped while sending, so the message may or may not have arrived. It was not sent again; check the "
     "chat.",
 )
+INNER_STEPS = frozenset({NodeType.FOR_EACH, NodeType.LOOP})
+"""Nodes whose settings hold variables only their own step can fill (`{{item}}`, `{{round}}`, `{{result}}`)."""
 MAX_LISTED = 100
 MISSED_AFTER = timedelta(minutes=2)
 """A due time further back than this was missed (the server was down), not just reached."""
@@ -284,13 +287,15 @@ class WorkflowRunService:
                 return self._fail(run, graph.by_key[key], UNKNOWN_OUTCOME)
             if graph.by_key[key].type is NodeType.SEND:
                 return self._fail(run, graph.by_key[key], DELIVERY_UNKNOWN)
+            if graph.by_key[key].type is NodeType.LOOP and _step_type(graph.by_key[key]) is NodeType.TOOL:
+                return self._fail(run, graph.by_key[key], UNKNOWN_OUTCOME)
         return True
 
     def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun]) -> bool:
         """Run one node and store its result. False when the run ended because of it."""
         scope = _scope(run, nodes)
         try:
-            inputs = fill_all(dict(node.settings), scope) if node.type is not NodeType.FOR_EACH else {}
+            inputs = fill_all(dict(node.settings), scope) if node.type not in INNER_STEPS else {}
         except VariableMissingError as error:
             self.runs.begin_node(run, node.key, {})
             return self._fail(run, node, NodeFailedError("variable_missing", f"No value for {error.reference}."))
@@ -327,6 +332,8 @@ class WorkflowRunService:
     ) -> NodeResult:
         if node.type is NodeType.FOR_EACH:
             return self._for_each(run, node, scope, earlier)
+        if node.type is NodeType.LOOP:
+            return self._loop(run, node, scope, earlier)
         step = Step(
             run.workspace_id,
             run.summary.id,
@@ -380,6 +387,60 @@ class WorkflowRunService:
         results = [item["output"] for item in done if item["status"] == "succeeded"]
         return NodeResult({"results": results, "items": done}, "out")
 
+    def _loop(self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None) -> NodeResult:
+        """Run the step round after round until `until` holds (spec P4-10). Between rounds the run waits without a
+        worker; a step that waits (an agent) keeps the loop in the same round."""
+        settings = node.settings
+        inner, kind = settings["step"], NodeType(settings["step"]["type"])
+        until = settings.get("until", {})
+        pause, limit = int(settings.get("wait_seconds", 30)), int(settings.get("max_rounds", 10))
+        state = dict(earlier.outputs) if earlier else {}
+        resuming = state.get("phase") == "step"
+        number = int(state.get("round", 0))
+        while True:
+            if not resuming:
+                number += 1
+            here = {**scope, "round": number}
+            self.runs.progress_node(run.summary.id, node.key, {"round": number, "phase": "step"})
+            step = Step(
+                run.workspace_id,
+                run.summary.id,
+                f"{node.key}:{number}",
+                kind,
+                inner.get("settings", {}),
+                here,
+                earlier=state.get("wait", {}) if resuming else {},
+                workflow_id=run.summary.workflow_id,
+            )
+            resuming = False
+            try:
+                result = run_step(step, self.steps)
+            except NodeWaitingError as waiting:
+                kept = {"round": number, "phase": "step", "wait": waiting.outputs}
+                raise NodeWaitingError(waiting.waiting_on, kept, waiting.then) from waiting
+            outputs = dict(result.outputs)
+            checked = {**here, "result": outputs}
+            met = all_or_any(
+                str(until.get("match", "all")),
+                [
+                    evaluate_rule(
+                        rule["operator"], fill(rule["left"], checked), fill(str(rule.get("right", "")), checked)
+                    )
+                    for rule in until.get("rules", [])
+                ],
+            )
+            if met:
+                return NodeResult({"result": outputs, "rounds": number}, "out")
+            if number >= limit:
+                if settings.get("on_limit", "fail") == "continue":
+                    return NodeResult({"result": outputs, "rounds": number, "limit_reached": True}, "out")
+                raise NodeFailedError("loop_limit_reached", f"The condition was not met after {number} rounds.")
+            if pause and self.steps.later is not None:
+                kept = {"round": number, "phase": "pause", "last": outputs}
+                raise NodeWaitingError(uuid4(), kept, then=partial(self.steps.later, run.summary.id, pause))
+            if pause:
+                self.sleep(pause)
+
     def _first_open_item(
         self, run: RunRecord, node: Node, done: list[dict[str, Any]], kind: NodeType, *, skip: bool
     ) -> int:
@@ -402,6 +463,14 @@ class WorkflowRunService:
             return True
         self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
         return False
+
+
+def _step_type(node: Node) -> NodeType | None:
+    step = node.settings.get("step")
+    try:
+        return NodeType(step["type"]) if isinstance(step, Mapping) else None
+    except (KeyError, ValueError):
+        return None
 
 
 def _start_of(graph: Graph) -> Node:
