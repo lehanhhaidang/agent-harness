@@ -171,3 +171,7 @@ export const GRID_CARD_CLASS = cx(
   "hover:border-foreground/20 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
   "motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none",
 );
+
+/** The look of a card in a `CardGrid` that is not itself clickable (it holds its own buttons). */
+export const GRID_PANEL_CLASS =
+  "flex min-h-36 flex-col gap-3 rounded-panel border border-border bg-surface p-4";

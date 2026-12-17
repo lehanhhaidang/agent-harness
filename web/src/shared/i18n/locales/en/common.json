@@ -1202,7 +1202,10 @@
       "memory_mb": "Memory (MB)",
       "output_chars": "Printed characters",
       "internet": "Let code reach the internet"
-    }
+    },
+    "toolCount_one": "{{count}} tool",
+    "toolCount_other": "{{count}} tools",
+    "details": "Details"
   },
   "appTools": {
     "description": "Tools the answers of this agent may use, and who may use them.",

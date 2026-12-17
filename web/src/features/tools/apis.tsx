@@ -1,12 +1,14 @@
 "use client";
 
+import { Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { type ToolImportResponse, useApiErrorText } from "@/shared/api";
-import { Badge, FormError, ListCardSkeleton, Panel } from "@/shared/ui";
+import { Badge, CardGrid, CardGridSkeleton, FormError } from "@/shared/ui";
 
 import { HttpToolDialog } from "./http-tool-dialog";
 import { ImportDialog } from "./import-dialog";
+import { ToolSourceCard } from "./tool-card";
 import { useDeleteImport, useToolImports } from "./tool-queries";
 import { ToolRow } from "./tool-row";
 import { DeleteToolSource, UsedBy } from "./used-by";
@@ -27,29 +29,36 @@ export function ApisPage() {
       </div>
       <FormError>{imports.isError ? errorText(imports.error) : null}</FormError>
       {!imports.data && !imports.isError ? (
-        <ListCardSkeleton rows={3} dot={false} label={t("common.loading")} />
+        <CardGridSkeleton cards={3} label={t("common.loading")} />
       ) : null}
       {imports.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("tools.apisEmpty")}</p>
       ) : null}
-      {imports.data?.map((item) => (
-        <ImportPanel key={item.id} item={item} />
-      ))}
+      {imports.data?.length ? (
+        <CardGrid>
+          {imports.data.map((item) => (
+            <ImportCard key={item.id} item={item} />
+          ))}
+        </CardGrid>
+      ) : null}
     </>
   );
 }
 
-function ImportPanel({ item }: { item: ToolImportResponse }) {
+function ImportCard({ item }: { item: ToolImportResponse }) {
   const { t } = useTranslation();
   const remove = useDeleteImport();
   return (
-    <Panel
+    <ToolSourceCard
+      icon={Globe}
       title={item.name}
-      description={item.server_url}
-      actions={
-        <>
-          <UsedBy source={item.source} id={item.id} />
-          <Badge>{t(`tools.sources.${item.source}`)}</Badge>
+      subtitle={item.server_url}
+      toolCount={item.operations.length}
+      badges={<Badge>{t(`tools.sources.${item.source}`)}</Badge>}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <UsedBy source={item.source} id={item.id} />
+        <span className="ml-auto flex flex-wrap gap-2">
           {item.source === "http" ? (
             <HttpToolDialog importId={item.id} />
           ) : (
@@ -62,9 +71,8 @@ function ImportPanel({ item }: { item: ToolImportResponse }) {
             remove={remove}
             onDelete={() => remove.mutate({ path: { import_id: item.id } })}
           />
-        </>
-      }
-    >
+        </span>
+      </div>
       <ul className="flex flex-col">
         {item.operations.map((operation) => (
           <ToolRow
@@ -78,6 +86,6 @@ function ImportPanel({ item }: { item: ToolImportResponse }) {
           />
         ))}
       </ul>
-    </Panel>
+    </ToolSourceCard>
   );
 }
