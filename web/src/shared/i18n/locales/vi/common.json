@@ -128,7 +128,8 @@
     "channel_unreachable": "Không kết nối được tới nền tảng. Thử lại sau ít phút.",
     "connection_exists": "Bot này đã được kết nối, ở workspace này hoặc workspace khác.",
     "connection_in_use": "Kết nối đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
-    "connection_limit_reached": "Workspace đã đạt số kết nối tối đa."
+    "connection_limit_reached": "Workspace đã đạt số kết nối tối đa.",
+    "channel_refused": "Nền tảng từ chối yêu cầu."
   },
   "nav": {
     "label": "Chính",
@@ -1553,7 +1554,8 @@
       "tools": "Tool và knowledge",
       "flow": "Luồng",
       "people": "Con người",
-      "data": "Dữ liệu"
+      "data": "Dữ liệu",
+      "channels": "Kênh"
     },
     "nodes": {
       "start": "Bắt đầu",
@@ -1565,7 +1567,8 @@
       "for_each": "Lặp từng mục",
       "ask": "Hỏi người",
       "template": "Mẫu văn bản",
-      "end": "Kết thúc"
+      "end": "Kết thúc",
+      "send": "Gửi tin nhắn"
     },
     "handles": {
       "out": "Tiếp",
@@ -1759,13 +1762,36 @@
       "schedule": "Lịch chạy",
       "webhook": "Webhook",
       "json": "Trả lời dạng JSON",
-      "settings": "Cài đặt"
+      "settings": "Cài đặt",
+      "connection_id": "Kết nối",
+      "chat": "Chat",
+      "format": "Định dạng"
     },
     "checklist": {
       "title": "Checklist",
       "empty": "Không còn gì chặn publish.",
       "hint": "Sửa các mục này trước khi publish. Bấm một mục để mở bước đó.",
       "workflow": "Workflow"
+    },
+    "send": {
+      "connection": "Kết nối",
+      "noConnections": "Chưa có kết nối nào. Thêm bot ở trang",
+      "chat": "Chat",
+      "chatHint": "Id của chat, hoặc @tên của channel công khai mà bot làm admin.",
+      "recentChats": "Chat gần đây",
+      "noChats": "Gần đây bot chưa thấy chat nào.",
+      "notListed": "Không thấy chat cần tìm? Nhắn /start cho bot, hoặc thêm bot làm admin của channel, rồi xem lại.",
+      "chatKinds": {
+        "private": "người",
+        "group": "nhóm",
+        "channel": "channel"
+      },
+      "format": "Định dạng",
+      "formats": {
+        "markdown": "Markdown (đậm, link, danh sách)",
+        "plain": "Chữ thường"
+      },
+      "testRunWarning": "Các bước Gửi tin nhắn sẽ gửi thật."
     }
   },
   "connections": {

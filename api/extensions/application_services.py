@@ -53,7 +53,12 @@ from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventS
 from adapters.workflows.limits import CeilingWorkflowLimits
 from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
 from adapters.workflows.schedules import CroniterSchedules
-from adapters.workflows.steps import ChatWorkflowModels, RetrievalWorkflowKnowledge, ServiceWorkflowTools
+from adapters.workflows.steps import (
+    ChatWorkflowModels,
+    ConnectionWorkflowChannels,
+    RetrievalWorkflowKnowledge,
+    ServiceWorkflowTools,
+)
 from configs import HarnessSettings
 from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
@@ -82,7 +87,7 @@ from repositories.approvals.approval_repository import SqlApprovalStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.audit.audit_repository import SqlAuditLog
-from repositories.channels.connection_repository import NoConnectionUsages, SqlConnectionStore
+from repositories.channels.connection_repository import SqlConnectionStore, SqlConnectionUsages
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
@@ -469,6 +474,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             retrieval=retrieval,
             knowledge_store=knowledge_store,
             audit=audit_log,
+            connections=_connection_service(session_factory, outbound, master_key),
         ),
         run_ended,
     )
@@ -501,7 +507,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
-        connections=_connection_service(session_factory, outbound, master_key),
+        connections=workflow.connections,
         tools=tools,
         tool_policies=tool_policies,
         tool_trials=ToolTrialService(
@@ -617,7 +623,7 @@ def _connection_service(
         catalog=build_channel_catalog(outbound),
         store=SqlConnectionStore(session_factory),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "channel-connections")),
-        usages=NoConnectionUsages(),
+        usages=SqlConnectionUsages(session_factory),
         new_id=lambda: ConnectionId(new_id()),
     )
 
@@ -717,6 +723,7 @@ class WorkflowParts:
     retrieval: RetrievalService
     knowledge_store: SqlKnowledgeStore
     audit: SqlAuditLog
+    connections: ConnectionService
 
 
 @dataclass(frozen=True, slots=True)
@@ -724,6 +731,8 @@ class WorkflowSlice:
     workflows: WorkflowService
     runs: WorkflowRunService
     requests: WorkflowRequestService
+    connections: ConnectionService
+    """Built with the workflows because Send nodes deliver through it (spec P4-08)."""
 
 
 def _workflow_slice(
@@ -739,6 +748,7 @@ def _workflow_slice(
     limits = CeilingWorkflowLimits(settings.WORKFLOW_MAX_NODES, settings.WORKFLOW_MIN_SCHEDULE_MINUTES)
     schedules = CroniterSchedules()
     requests = SqlWorkflowRequests(session_factory)
+    queue = CeleryWorkflowQueue(settings.REDIS_URL)
     agents = WorkflowAgentService(
         store=SqlWorkflowAgentStore(session_factory),
         nested=parts.chat_store,
@@ -757,11 +767,13 @@ def _workflow_slice(
         agents=agents,
         requests=requests,
         clock=utcnow,
+        channels=ConnectionWorkflowChannels(parts.connections),
+        later=queue.enqueue_later,
     )
     runs = WorkflowRunService(
         workflows=store,
         runs=SqlWorkflowRunStore(session_factory),
-        queue=CeleryWorkflowQueue(settings.REDIS_URL),
+        queue=queue,
         lock=RedisRunLock(redis, settings.WORKFLOW_RUN_MAX_SECONDS + RESUME_LOCK_MARGIN_SECONDS, "workflow:run"),
         steps=steps,
         graph_limits=limits,
@@ -782,4 +794,5 @@ def _workflow_slice(
         ),
         runs=runs,
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
+        connections=parts.connections,
     )

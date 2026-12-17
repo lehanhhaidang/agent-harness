@@ -56,6 +56,11 @@ UNKNOWN_OUTCOME = NodeFailedError(
     "tool_outcome_unknown",
     "The worker stopped during this tool call, so it may or may not have happened. It was not repeated.",
 )
+DELIVERY_UNKNOWN = NodeFailedError(
+    "delivery_outcome_unknown",
+    "The worker stopped while sending, so the message may or may not have arrived. It was not sent again; check the "
+    "chat.",
+)
 MAX_LISTED = 100
 MISSED_AFTER = timedelta(minutes=2)
 """A due time further back than this was missed (the server was down), not just reached."""
@@ -271,10 +276,14 @@ class WorkflowRunService:
         return {node.key: node for node in self.runs.node_runs(run.summary.id)}
 
     def _recover(self, run: RunRecord, graph: Graph, nodes: Mapping[str, NodeRun]) -> bool:
-        """A Tool node left `running` by a dead worker fails rather than call the tool again."""
+        """A Tool or Send node left `running` by a dead worker fails rather than call or send again."""
         for key, node in nodes.items():
-            if node.status is NodeRunStatus.RUNNING and graph.by_key[key].type is NodeType.TOOL:
+            if node.status is not NodeRunStatus.RUNNING:
+                continue
+            if graph.by_key[key].type is NodeType.TOOL:
                 return self._fail(run, graph.by_key[key], UNKNOWN_OUTCOME)
+            if graph.by_key[key].type is NodeType.SEND:
+                return self._fail(run, graph.by_key[key], DELIVERY_UNKNOWN)
         return True
 
     def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun]) -> bool:

@@ -70,7 +70,11 @@ export function RunDialog({
       label={children}
       variant="secondary"
       title={t("workflows.testRun")}
-      description={t("workflows.testRunHint")}
+      description={
+        graph.nodes.some((node) => node.type === "send")
+          ? `${t("workflows.testRunHint")} ${t("workflows.send.testRunWarning")}`
+          : t("workflows.testRunHint")
+      }
       cancelLabel={t("common.cancel")}
       submitLabel={t("workflows.run")}
       error={bodyError ?? (start.isError ? errorText(start.error) : null)}

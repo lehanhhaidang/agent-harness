@@ -8,6 +8,7 @@ import {
   listChannelsOptions,
   listConnectionsOptions,
   listConnectionsQueryKey,
+  listRecentChatsOptions,
   recheckConnectionMutation,
   updateConnectionMutation,
 } from "@/shared/api";
@@ -43,4 +44,13 @@ export function useRecheckConnection() {
 export function useDeleteConnection() {
   const refresh = useRefreshConnections();
   return useMutation({ ...deleteConnectionMutation(), onSuccess: refresh });
+}
+
+/** Chats the bot has seen lately; asked of the platform only when `enabled` (the admin asked for them). */
+export function useRecentChats(connectionId: string, enabled: boolean) {
+  return useQuery({
+    ...listRecentChatsOptions({ path: { connection_id: connectionId } }),
+    enabled: enabled && Boolean(connectionId),
+    retry: false,
+  });
 }

@@ -2,12 +2,13 @@
 
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import {
-  Bot,
   BookOpen,
+  Bot,
   CircleStop,
   Flag,
   GitBranch,
   Repeat,
+  Send,
   Sparkles,
   Type,
   UserCheck,
@@ -30,6 +31,7 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   for_each: Repeat,
   ask: UserCheck,
   template: Type,
+  send: Send,
   end: CircleStop,
 };
 

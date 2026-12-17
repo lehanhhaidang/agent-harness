@@ -277,6 +277,27 @@ class InvalidInputsError(WorkflowsError):
 # ---------- waiting for agents and people (spec P4-05, items 5, 9, and 12) ----------
 
 
+class SendLaterError(Exception):
+    """A send the platform may accept later (no connection, rate limited); retried after a wait (spec P4-08)."""
+
+    def __init__(self, message: str, retry_after_seconds: int | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.retry_after_seconds = retry_after_seconds
+
+
+class WorkflowChannels(Protocol):
+    def prepare(self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool) -> list[Any]:
+        """The messages `text` becomes on the connection's platform. Raises `NodeFailedError`
+        (`connection_not_found`)."""
+        ...
+
+    def send(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message: Any) -> str:
+        """Send one prepared message; returns its id. Raises `SendLaterError`, or `NodeFailedError` for a refusal
+        (`send_refused`, `connection_broken`) or an unknown outcome (`delivery_outcome_unknown`)."""
+        ...
+
+
 class NodeWaitingError(Exception):
     """The node waits for an agent run or a person; the run waits too and holds no worker."""
 

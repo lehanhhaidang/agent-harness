@@ -1,0 +1,128 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useConnections, useRecentChats } from "@/features/connections";
+import { useApiErrorText } from "@/shared/api";
+import { Button } from "@/shared/ui";
+
+import { ChoiceSetting, TextSetting } from "./node-fields";
+import type { SettingsProps } from "./node-settings";
+
+/** The Send message node: which connection, which chat, what to say, and how (spec P4-08, items 7-10). */
+export function SendSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const connections = useConnections();
+  const set = (name: string, value: unknown) =>
+    props.onChange({ ...props.settings, [name]: value });
+  const connectionId = String(props.settings.connection_id ?? "");
+  const options = (connections.data ?? []).map((c) => ({
+    value: c.id,
+    label: c.account.username ? `${c.name} (@${c.account.username})` : c.name,
+  }));
+  const textSetting = (name: string, label: string, multiline = false, hint?: string) => (
+    <TextSetting
+      inputKey={`${props.node.key}:${props.path ?? ""}:${name}`}
+      label={label}
+      value={props.settings[name]}
+      variables={props.variables}
+      onChange={(value) => set(name, value)}
+      multiline={multiline}
+      hint={hint}
+      issue={props.issueOf(name)}
+    />
+  );
+
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.send.connection")}
+        value={connectionId}
+        options={options}
+        onChange={(value) => set("connection_id", value)}
+        issue={props.issueOf("connection_id")}
+      />
+      {connections.data?.length === 0 ? (
+        <p className="text-xs text-muted">
+          {t("workflows.send.noConnections")}{" "}
+          <Link href="/connections" className="text-primary hover:underline">
+            {t("nav.connections")}
+          </Link>
+        </p>
+      ) : null}
+      {textSetting("chat", t("workflows.send.chat"), false, t("workflows.send.chatHint"))}
+      {connectionId ? (
+        <RecentChats connectionId={connectionId} onPick={(chat) => set("chat", chat)} />
+      ) : null}
+      {textSetting("message", t("workflows.fields.message"), true)}
+      <ChoiceSetting
+        label={t("workflows.send.format")}
+        value={String(props.settings.format ?? "markdown")}
+        options={[
+          { value: "markdown", label: t("workflows.send.formats.markdown") },
+          { value: "plain", label: t("workflows.send.formats.plain") },
+        ]}
+        onChange={(value) => set("format", value)}
+        issue={props.issueOf("format")}
+      />
+    </>
+  );
+}
+
+function RecentChats({
+  connectionId,
+  onPick,
+}: {
+  connectionId: string;
+  onPick: (chat: string) => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const [asked, setAsked] = useState(false);
+  const chats = useRecentChats(connectionId, asked);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div>
+        <Button
+          variant="secondary"
+          disabled={chats.isFetching}
+          onClick={() => (asked ? void chats.refetch() : setAsked(true))}
+        >
+          {chats.isFetching ? t("common.loading") : t("workflows.send.recentChats")}
+        </Button>
+      </div>
+      {chats.isError ? <p className="text-xs text-warning">{errorText(chats.error)}</p> : null}
+      {chats.data?.length === 0 ? (
+        <p className="text-xs text-muted">{t("workflows.send.noChats")}</p>
+      ) : null}
+      {chats.data?.length ? (
+        <ul className="flex flex-col gap-1">
+          {chats.data.map((chat) => (
+            <li key={chat.id}>
+              <button
+                type="button"
+                className="w-full rounded-control px-2 py-1 text-left text-sm hover:bg-foreground/5"
+                onClick={() =>
+                  onPick(chat.kind === "channel" && chat.username ? `@${chat.username}` : chat.id)
+                }
+              >
+                {chat.title}
+                <span className="text-xs text-muted">
+                  {" "}
+                  · {t(`workflows.send.chatKinds.${chat.kind}`)}
+                  {chat.username ? ` · @${chat.username}` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {asked && !chats.isFetching ? (
+        <p className="text-xs text-muted">{t("workflows.send.notListed")}</p>
+      ) : null}
+    </div>
+  );
+}

@@ -7,7 +7,7 @@ settings or the database: it receives validated, decrypted credentials.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, NewType, Protocol
+from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
 from enums.channels import ChannelErrorKind, ConnectionStatus
@@ -49,6 +49,42 @@ class ChannelCheck:
     error_kind: ChannelErrorKind | None = None
     message: str | None = None
     """Safe to show to the admin; never contains the credentials."""
+
+
+@dataclass(frozen=True, slots=True)
+class OutgoingMessage:
+    """One message ready to send: plain text plus the platform's formatting, already within its length limit."""
+
+    text: str
+    formatting: tuple[Mapping[str, Any], ...] = ()
+    """For Telegram, `MessageEntity` objects as JSON."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChatInfo:
+    """A chat the account has seen, offered when choosing where to send."""
+
+    id: str
+    title: str
+    kind: Literal["private", "group", "channel"]
+    username: str | None = None
+
+
+class ChannelSendError(Exception):
+    """A send the platform did not accept. `message` is safe to show to the admin and never holds credentials."""
+
+    def __init__(
+        self,
+        kind: Literal["temporary", "refused", "credentials", "unknown"],
+        message: str,
+        retry_after_seconds: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.kind = kind
+        """`temporary` may succeed later; `refused` will not (blocked, no such chat); `credentials` were revoked;
+        `unknown`: the request went out but no answer came, so it may have been delivered."""
+        self.message = message
+        self.retry_after_seconds = retry_after_seconds
 
 
 # ---------- records ----------
@@ -153,6 +189,10 @@ class ConnectionInUseError(ChannelsError):
         self.used_by = used_by
 
 
+class ChannelRefusedError(ChannelsError):
+    message = "The platform refused the request."
+
+
 class ConnectionLimitReachedError(ChannelsError):
     message = "This workspace has reached the maximum number of connections."
 
@@ -166,6 +206,19 @@ class ChannelPlugin(Protocol):
 
     def check(self, credentials: CredentialValues) -> ChannelCheck:
         """Ask the platform who these credentials belong to. Never raises for platform failures."""
+        ...
+
+    def prepare(self, text: str, *, markdown: bool) -> list[OutgoingMessage]:
+        """`text` as messages within the length limit: Markdown converted to the platform's formatting, or plain."""
+        ...
+
+    def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
+        """Send one message; returns the platform's message id. Raises `ChannelSendError`."""
+        ...
+
+    def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
+        """Chats the account has seen lately. Raises `ChannelSendError` (`refused` when the platform cannot list
+        them, such as a Telegram bot receiving through a webhook)."""
         ...
 
 

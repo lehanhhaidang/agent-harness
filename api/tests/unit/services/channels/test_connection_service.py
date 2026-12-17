@@ -1,5 +1,6 @@
 """Connection use cases (spec P4-08, part A, items 3 to 6)."""
 
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -9,6 +10,7 @@ from enums.accounts import WorkspaceRole
 from enums.channels import ConnectionStatus
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from services.channels.contracts import (
+    ChannelSendError,
     ChannelUnreachableError,
     ConnectionCredentialsInvalidError,
     ConnectionExistsError,
@@ -152,4 +154,20 @@ def test_connections_of_another_workspace_are_invisible() -> None:
 
     with pytest.raises(ConnectionNotFoundError):
         connections.get(admin(), created.id)
-    assert connections.list(admin()) == []
+    assert connections.all(admin()) == []
+
+
+def test_a_send_refused_for_its_token_marks_the_connection() -> None:
+    caller = admin()
+    plugin = FakeChannelPlugin(failures=[ChannelSendError("credentials", "revoked")])
+    connections = replace(service(), catalog=FakeChannelCatalog(plugin))
+    created = connections.create(caller, "fakechat", "Shop bot", {"token": GOOD}).record
+    [message] = connections.prepare(caller.workspace_id, created.id, "Hi", markdown=False)
+
+    with pytest.raises(ChannelSendError):
+        connections.deliver(caller.workspace_id, created.id, "42", message)
+
+    marked = connections.get(caller, created.id).record
+    assert (marked.status, marked.last_error) == (ConnectionStatus.NEEDS_ATTENTION, "revoked")
+    assert connections.deliver(caller.workspace_id, created.id, "42", message) == "1"
+    assert [c.title for c in connections.recent_chats(caller, created.id)] == ["Dang"]

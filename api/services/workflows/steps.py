@@ -5,8 +5,9 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from domain.workflows.graph import APPROVED, FALSE, OUT, REJECTED, TRUE
 from domain.workflows.values import (
@@ -30,7 +31,9 @@ from services.workflows.run_contracts import (
     NodeWaitingError,
     RequestState,
     RunLimits,
+    SendLaterError,
     WorkflowAgents,
+    WorkflowChannels,
     WorkflowKnowledge,
     WorkflowModels,
     WorkflowRequests,
@@ -39,6 +42,8 @@ from services.workflows.run_contracts import (
 )
 
 FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
+SEND_RETRY_SECONDS = (10, 60, 300)
+"""Waits before each retry of a temporary send failure (spec P4-08, item 11; suggested defaults)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +74,9 @@ class StepTools:
     agents: WorkflowAgents | None = None
     requests: WorkflowRequests | None = None
     clock: Callable[[], datetime] = utcnow
+    channels: WorkflowChannels | None = None
+    later: Callable[[WorkflowRunId, float], None] | None = None
+    """Queue the run again after a number of seconds, for a send retried later."""
 
 
 def run_step(step: Step, deps: StepTools) -> NodeResult:
@@ -228,6 +236,40 @@ def _asked(step: Step, deps: StepTools, question: Question) -> RequestState:
     return state
 
 
+def _send(step: Step, deps: StepTools) -> NodeResult:
+    """Send the message through a connection, part by part (spec P4-08, items 9-13).
+
+    A temporary failure waits and retries without holding a worker; parts already sent are not sent again. A dead
+    worker mid-send fails the node as `delivery_outcome_unknown` (the run service's recovery), so nothing is sent
+    twice."""
+    if deps.channels is None:
+        raise NodeFailedError("send_unavailable")
+    settings = step.settings
+    connection = str(settings["connection_id"])
+    chat = fill(str(settings["chat"]), step.scope).strip()
+    if not chat:
+        raise NodeFailedError("chat_missing", "The chat is empty.")
+    markdown = settings.get("format", "markdown") == "markdown"
+    messages = deps.channels.prepare(
+        step.workspace_id, connection, fill(str(settings["message"]), step.scope), markdown=markdown
+    )
+    if not messages:
+        raise NodeFailedError("message_empty", "The message is empty.")
+    sent = [str(i) for i in step.earlier.get("message_ids", [])]
+    failures = list(step.earlier.get("attempts", []))
+    for message in messages[len(sent) :]:
+        try:
+            sent.append(deps.channels.send(step.workspace_id, connection, chat, message))
+        except SendLaterError as error:
+            failures.append({"at": deps.clock().isoformat(), "error": error.message})
+            if len(failures) > len(SEND_RETRY_SECONDS) or deps.later is None:
+                raise NodeFailedError("send_failed", error.message) from error
+            wait = max(SEND_RETRY_SECONDS[len(failures) - 1], error.retry_after_seconds or 0)
+            kept = {"message_ids": sent, "attempts": failures, "retry_in_seconds": wait}
+            raise NodeWaitingError(uuid4(), kept, then=partial(deps.later, step.run_id, wait)) from error
+    return NodeResult({"message_ids": sent, "chat": chat, "attempts": failures}, OUT)
+
+
 def _json(text: str) -> Any:
     stripped = text.strip()
     fenced = FENCE.match(stripped)
@@ -268,5 +310,6 @@ RUNNERS: Mapping[NodeType, Callable[[Step, StepTools], NodeResult]] = {
     NodeType.KNOWLEDGE: _knowledge,
     NodeType.AGENT: _agent,
     NodeType.ASK: _ask,
+    NodeType.SEND: _send,
 }
 """For-each runs in the run service, which stores each item as it ends."""

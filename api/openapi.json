@@ -1641,6 +1641,46 @@
         "title": "ChatRequest",
         "type": "object"
       },
+      "ChatResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "private",
+              "group",
+              "channel"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "username"
+        ],
+        "title": "ChatResponse",
+        "type": "object"
+      },
       "CheckCodeSandboxRequest": {
         "properties": {
           "credentials": {
@@ -10589,6 +10629,54 @@
           }
         },
         "summary": "Update Connection",
+        "tags": [
+          "connections"
+        ]
+      }
+    },
+    "/console/api/connections/{connection_id}/chats": {
+      "get": {
+        "description": "Chats the bot has seen lately, to choose where a workflow sends. Asks the platform each time.",
+        "operationId": "list_recent_chats",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatResponse"
+                  },
+                  "title": "Response List Recent Chats",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Recent Chats",
         "tags": [
           "connections"
         ]

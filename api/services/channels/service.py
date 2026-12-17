@@ -11,7 +11,10 @@ from services.channels.contracts import (
     ChannelCheck,
     ChannelPlugin,
     ChannelPluginManifest,
+    ChannelRefusedError,
+    ChannelSendError,
     ChannelUnreachableError,
+    ChatInfo,
     ConnectionChange,
     ConnectionCredentialsInvalidError,
     ConnectionId,
@@ -22,6 +25,7 @@ from services.channels.contracts import (
     ConnectionView,
     InvalidConnectionError,
     NewConnection,
+    OutgoingMessage,
 )
 from services.providers.contracts import CredentialCipher, CredentialValues
 from services.providers.credentials import mask_values, merge_and_validate
@@ -49,7 +53,7 @@ class ConnectionService:
     def channels(self) -> list[ChannelPluginManifest]:
         return [plugin.manifest for plugin in self.catalog.all()]
 
-    def list(self, caller: AdminCaller) -> list[ConnectionView]:
+    def all(self, caller: AdminCaller) -> list[ConnectionView]:
         used = self.usages.of(caller.workspace_id)
         return [self._view(caller.workspace_id, r, used.get(r.id, ())) for r in self.store.list(caller.workspace_id)]
 
@@ -127,12 +131,56 @@ class ConnectionService:
             raise ConnectionInUseError(used_by)
         self.store.delete(caller.workspace_id, connection_id)
 
+    def recent_chats(self, caller: AdminCaller, connection_id: ConnectionId) -> list[ChatInfo]:
+        """Chats the bot has seen lately, to pick where a workflow sends (spec P4-08, item 8).
+
+        Raises `ConnectionNotFoundError`, `ChannelUnreachableError`, `ChannelRefusedError`, or
+        `ConnectionCredentialsInvalidError` (the connection is then marked **Needs attention**)."""
+        ws = caller.workspace_id
+        record = self.store.get(ws, connection_id)
+        try:
+            return self.catalog.get(record.channel).recent_chats(self._values(ws, connection_id))
+        except ChannelSendError as error:
+            if error.kind == "credentials":
+                self._needs_attention(ws, connection_id, error.message)
+                raise ConnectionCredentialsInvalidError(error.message) from error
+            if error.kind == "refused":
+                raise ChannelRefusedError(error.message) from error
+            raise ChannelUnreachableError(error.message) from error
+
+    def prepare(
+        self, workspace_id: WorkspaceId, connection_id: ConnectionId, text: str, *, markdown: bool
+    ) -> list[OutgoingMessage]:
+        """`text` as the connection's platform will send it. Raises `ConnectionNotFoundError`."""
+        record = self.store.get(workspace_id, connection_id)
+        return self.catalog.get(record.channel).prepare(text, markdown=markdown)
+
+    def deliver(
+        self, workspace_id: WorkspaceId, connection_id: ConnectionId, chat: str, message: OutgoingMessage
+    ) -> str:
+        """Send one prepared message for another slice (a workflow); returns the platform's message id.
+
+        Raises `ConnectionNotFoundError` or `ChannelSendError`; revoked credentials also mark the connection
+        **Needs attention** (spec P4-08, item 6)."""
+        record = self.store.get(workspace_id, connection_id)
+        try:
+            return self.catalog.get(record.channel).send(self._values(workspace_id, connection_id), chat, message)
+        except ChannelSendError as error:
+            if error.kind == "credentials":
+                self._needs_attention(workspace_id, connection_id, error.message)
+            raise
+
     def credentials(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> CredentialValues:
         """For other slices sending or receiving through the connection; never expose the result to a client."""
         return self._values(workspace_id, connection_id)
 
     def plugin(self, channel: str) -> ChannelPlugin:
         return self.catalog.get(channel)
+
+    def _needs_attention(self, ws: WorkspaceId, connection_id: ConnectionId, reason: str) -> None:
+        self.store.update(
+            ws, connection_id, ConnectionChange(status=ConnectionStatus.NEEDS_ATTENTION, last_error=reason)
+        )
 
     def _view(self, ws: WorkspaceId, record: ConnectionRecord, used_by: tuple) -> ConnectionView:
         schema = self.catalog.get(record.channel).manifest.credential_schema

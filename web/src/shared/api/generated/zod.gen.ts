@@ -299,6 +299,20 @@ export const zChatRequest = z.object({
 });
 
 /**
+ * ChatResponse
+ */
+export const zChatResponse = z.object({
+    id: z.string(),
+    kind: z.enum([
+        'private',
+        'group',
+        'channel'
+    ]),
+    title: z.string(),
+    username: z.string().nullable()
+});
+
+/**
  * CheckCodeSandboxRequest
  */
 export const zCheckCodeSandboxRequest = z.object({
@@ -2992,6 +3006,17 @@ export const zUpdateConnectionPath = z.object({
  */
 export const zUpdateConnectionResponse = zConnectionResponse;
 
+export const zListRecentChatsPath = z.object({
+    connection_id: z.uuid()
+});
+
+/**
+ * Response List Recent Chats
+ *
+ * Successful Response
+ */
+export const zListRecentChatsResponse = z.array(zChatResponse);
+
 export const zRecheckConnectionPath = z.object({
     connection_id: z.uuid()
 });
@@ -4116,7 +4141,7 @@ export const zChatBody = zChatRequest;
 /**
  * The run's events (docs/CHAT_STREAMING.md).
  */
-export const zChatResponse = zStreamedEvent;
+export const zChatResponse2 = zStreamedEvent;
 
 export const zListWidgetConversationsQuery = z.object({
     limit: z.int().gte(1).lte(100).optional().default(50)

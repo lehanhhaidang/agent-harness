@@ -1,4 +1,5 @@
-"""What workflow steps call outside the run: models, tools, and knowledge (spec P4-05, items 6-8).
+"""What workflow steps call outside the run: models, tools, knowledge (spec P4-05, items 6-8), and channel
+connections (spec P4-08, part B).
 
 They reuse the chat's model runner, the tool registry, and retrieval, so a step behaves as the same call in a chat.
 """
@@ -12,6 +13,8 @@ from enums.audit import AuditAction, AuditActor
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
+from services.channels.contracts import ChannelSendError, ConnectionId, ConnectionNotFoundError, OutgoingMessage
+from services.channels.service import ConnectionService
 from services.chat.contracts import (
     ChatModelError,
     ChatModelRunner,
@@ -26,7 +29,7 @@ from services.retrieval.contracts import Requester
 from services.retrieval.service import RetrievalService
 from services.tools.contracts import ToolContext, ToolsError
 from services.tools.service import ToolService
-from services.workflows.run_contracts import ModelAnswer, NodeFailedError, Passage, WorkflowRunId
+from services.workflows.run_contracts import ModelAnswer, NodeFailedError, Passage, SendLaterError, WorkflowRunId
 
 NO_APP = AppId(UUID(int=0))
 """Workflow tool calls belong to no agent; the nil id matches no row."""
@@ -124,3 +127,39 @@ class RetrievalWorkflowKnowledge:
             passages.extend(Passage(c.document_name, c.content, c.score) for c in found.chunks)
         passages.sort(key=lambda p: p.score, reverse=True)
         return passages[:top_k]
+
+
+NO_CONNECTION = NodeFailedError("connection_not_found", "The chosen connection no longer exists.")
+SEND_FAILURES = {"credentials": "connection_broken", "refused": "send_refused", "unknown": "delivery_outcome_unknown"}
+
+
+class ConnectionWorkflowChannels:
+    """Sends through the workspace's connections; a revoked token also marks the connection on its page."""
+
+    def __init__(self, connections: ConnectionService) -> None:
+        self._connections = connections
+
+    def prepare(self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool) -> list[Any]:
+        try:
+            return self._connections.prepare(workspace_id, _connection(connection_id), text, markdown=markdown)
+        except ConnectionNotFoundError as error:
+            raise NO_CONNECTION from error
+
+    def send(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message: Any) -> str:
+        if not isinstance(message, OutgoingMessage):
+            raise NodeFailedError("send_unavailable")
+        try:
+            return self._connections.deliver(workspace_id, _connection(connection_id), chat, message)
+        except ConnectionNotFoundError as error:
+            raise NO_CONNECTION from error
+        except ChannelSendError as error:
+            if error.kind == "temporary":
+                raise SendLaterError(error.message, error.retry_after_seconds) from error
+            raise NodeFailedError(SEND_FAILURES[error.kind], error.message) from error
+
+
+def _connection(connection_id: str) -> ConnectionId:
+    try:
+        return ConnectionId(UUID(connection_id))
+    except ValueError as error:
+        raise NO_CONNECTION from error

@@ -128,7 +128,8 @@
     "channel_unreachable": "The platform could not be reached. Try again in a moment.",
     "connection_exists": "This bot is already connected, in this workspace or another one.",
     "connection_in_use": "This connection is in use. Stop using it there first.",
-    "connection_limit_reached": "This workspace has reached the maximum number of connections."
+    "connection_limit_reached": "This workspace has reached the maximum number of connections.",
+    "channel_refused": "The platform refused the request."
   },
   "nav": {
     "label": "Main",
@@ -1553,7 +1554,8 @@
       "tools": "Tools and knowledge",
       "flow": "Flow",
       "people": "People",
-      "data": "Data"
+      "data": "Data",
+      "channels": "Channels"
     },
     "nodes": {
       "start": "Start",
@@ -1565,7 +1567,8 @@
       "for_each": "For each",
       "ask": "Ask a person",
       "template": "Template",
-      "end": "End"
+      "end": "End",
+      "send": "Send message"
     },
     "handles": {
       "out": "Next",
@@ -1759,13 +1762,36 @@
       "schedule": "Schedule",
       "webhook": "Webhook",
       "json": "Answer as JSON",
-      "settings": "Settings"
+      "settings": "Settings",
+      "connection_id": "Connection",
+      "chat": "Chat",
+      "format": "Format"
     },
     "checklist": {
       "title": "Checklist",
       "empty": "Nothing blocks publishing.",
       "hint": "Fix these before publishing. Choose one to open its step.",
       "workflow": "Workflow"
+    },
+    "send": {
+      "connection": "Connection",
+      "noConnections": "No connection yet. Add a bot on",
+      "chat": "Chat",
+      "chatHint": "A chat id, or @name of a public channel the bot administers.",
+      "recentChats": "Recent chats",
+      "noChats": "The bot has seen no chat lately.",
+      "notListed": "Not listed? Send /start to the bot, or add it to the channel as an admin, then look again.",
+      "chatKinds": {
+        "private": "person",
+        "group": "group",
+        "channel": "channel"
+      },
+      "format": "Format",
+      "formats": {
+        "markdown": "Markdown (bold, links, lists)",
+        "plain": "Plain text"
+      },
+      "testRunWarning": "Send message steps post for real."
     }
   },
   "connections": {
