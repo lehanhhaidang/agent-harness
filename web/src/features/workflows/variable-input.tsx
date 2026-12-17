@@ -86,13 +86,19 @@ class VariableOption extends MenuOption {
   }
 }
 
+function createVariableFromText(node: TextNode) {
+  return $createVariableNode(node.getTextContent());
+}
+
+function matchVariable(text: string) {
+  const found = VARIABLE.exec(text);
+  return found ? { start: found.index, end: found.index + found[0].length } : null;
+}
+
 function VariableChips() {
-  const createNode = (node: TextNode) => $createVariableNode(node.getTextContent());
-  const match = (text: string) => {
-    const found = VARIABLE.exec(text);
-    return found ? { start: found.index, end: found.index + found[0].length } : null;
-  };
-  useLexicalTextEntity<VariableNode>(match, VariableNode, createNode);
+  // Stable references keep useLexicalTextEntity from re-registering on every render,
+  // which would mark text dirty and pull DOM focus back into this editor.
+  useLexicalTextEntity<VariableNode>(matchVariable, VariableNode, createVariableFromText);
   return null;
 }
 

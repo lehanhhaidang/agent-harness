@@ -158,19 +158,22 @@ export function RowList<Item>({
   render,
   onChange,
   blank,
+  keyOf,
 }: {
   items: Item[];
   render: (item: Item, change: (next: Item) => void, index: number) => ReactNode;
   onChange: (items: Item[]) => void;
-  blank: Item;
+  blank: Item | (() => Item);
+  keyOf?: (item: Item, index: number) => string | number;
 }) {
   const { t } = useTranslation();
+  const makeBlank = () => (typeof blank === "function" ? (blank as () => Item)() : blank);
   return (
     <div className="flex flex-col gap-2">
       {items.map((item, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- rows have no identity but their place
+        // oxlint-disable-next-line react/no-array-index-key -- callers without stable IDs fall back to position
         <div
-          key={index}
+          key={keyOf ? keyOf(item, index) : index}
           className="flex items-start gap-2 rounded-control border border-border p-2"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -189,7 +192,7 @@ export function RowList<Item>({
           </Button>
         </div>
       ))}
-      <Button variant="secondary" onClick={() => onChange([...items, blank])}>
+      <Button variant="secondary" onClick={() => onChange([...items, makeBlank()])}>
         <Plus size={14} aria-hidden="true" />
         {t("workflows.addRow")}
       </Button>
