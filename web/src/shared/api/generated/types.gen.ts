@@ -5,6 +5,24 @@ export type ClientOptions = {
 };
 
 /**
+ * AccountResponse
+ */
+export type AccountResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Username
+     */
+    username: string | null;
+};
+
+/**
  * ActiveConsoleDeploymentResponse
  */
 export type ActiveConsoleDeploymentResponse = {
@@ -826,6 +844,36 @@ export type CallerResponse = {
 };
 
 /**
+ * ChannelResponse
+ */
+export type ChannelResponse = {
+    /**
+     * Buttons
+     */
+    buttons: boolean;
+    /**
+     * Credential Schema
+     */
+    credential_schema: Array<FormFieldResponse>;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Max Message Length
+     */
+    max_message_length: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ChatErrorCode
  *
  * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
@@ -1088,6 +1136,53 @@ export type ConnectionCheckResponse = {
 };
 
 /**
+ * ConnectionResponse
+ */
+export type ConnectionResponse = {
+    account: AccountResponse;
+    /**
+     * Channel
+     */
+    channel: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Credentials
+     *
+     * Secret fields are masked. Send a masked value back to keep it.
+     */
+    credentials: {
+        [key: string]: string;
+    };
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Last Error
+     */
+    last_error: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Status
+     */
+    status: 'working' | 'needs_attention';
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Used By
+     */
+    used_by: Array<UsageResponse>;
+};
+
+/**
  * ConsoleDeploymentBody
  */
 export type ConsoleDeploymentBody = {
@@ -1190,6 +1285,26 @@ export type CreateAppBody = {
      * Non-blank: the app starts with this prompt published. The Admin UI sends one in the admin's language.
      */
     starter_prompt?: string | null;
+};
+
+/**
+ * CreateConnectionBody
+ */
+export type CreateConnectionBody = {
+    /**
+     * Channel
+     */
+    channel: string;
+    /**
+     * Credentials
+     */
+    credentials: {
+        [key: string]: string;
+    };
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -4318,6 +4433,24 @@ export type TurnResponse = {
 export type Unavailable = 'missing_credentials' | 'not_approved' | 'removed';
 
 /**
+ * UpdateConnectionBody
+ */
+export type UpdateConnectionBody = {
+    /**
+     * Credentials
+     *
+     * New credentials, checked with the platform before they are saved.
+     */
+    credentials?: {
+        [key: string]: string;
+    } | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+};
+
+/**
  * UploadLimitsBody
  */
 export type UploadLimitsBody = {
@@ -4373,6 +4506,24 @@ export type Usage = {
      * Output Tokens
      */
     output_tokens?: number;
+};
+
+/**
+ * UsageResponse
+ */
+export type UsageResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'deployment' | 'workflow';
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -5986,6 +6137,24 @@ export type ExportAuditEventsResponses = {
 
 export type ExportAuditEventsResponse = ExportAuditEventsResponses[keyof ExportAuditEventsResponses];
 
+export type ListChannelsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/channels';
+};
+
+export type ListChannelsResponses = {
+    /**
+     * Response List Channels
+     *
+     * Successful Response
+     */
+    200: Array<ChannelResponse>;
+};
+
+export type ListChannelsResponse = ListChannelsResponses[keyof ListChannelsResponses];
+
 export type GetCodeSandboxData = {
     body?: never;
     path?: never;
@@ -6051,6 +6220,169 @@ export type CheckCodeSandboxResponses = {
 };
 
 export type CheckCodeSandboxResponse = CheckCodeSandboxResponses[keyof CheckCodeSandboxResponses];
+
+export type ListConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/connections';
+};
+
+export type ListConnectionsResponses = {
+    /**
+     * Response List Connections
+     *
+     * Successful Response
+     */
+    200: Array<ConnectionResponse>;
+};
+
+export type ListConnectionsResponse = ListConnectionsResponses[keyof ListConnectionsResponses];
+
+export type CreateConnectionData = {
+    body: CreateConnectionBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/connections';
+};
+
+export type CreateConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateConnectionError = CreateConnectionErrors[keyof CreateConnectionErrors];
+
+export type CreateConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    201: ConnectionResponse;
+};
+
+export type CreateConnectionResponse = CreateConnectionResponses[keyof CreateConnectionResponses];
+
+export type DeleteConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/console/api/connections/{connection_id}';
+};
+
+export type DeleteConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteConnectionError = DeleteConnectionErrors[keyof DeleteConnectionErrors];
+
+export type DeleteConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteConnectionResponse = DeleteConnectionResponses[keyof DeleteConnectionResponses];
+
+export type GetConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/console/api/connections/{connection_id}';
+};
+
+export type GetConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetConnectionError = GetConnectionErrors[keyof GetConnectionErrors];
+
+export type GetConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionResponse;
+};
+
+export type GetConnectionResponse = GetConnectionResponses[keyof GetConnectionResponses];
+
+export type UpdateConnectionData = {
+    body: UpdateConnectionBody;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/console/api/connections/{connection_id}';
+};
+
+export type UpdateConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateConnectionError = UpdateConnectionErrors[keyof UpdateConnectionErrors];
+
+export type UpdateConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionResponse;
+};
+
+export type UpdateConnectionResponse = UpdateConnectionResponses[keyof UpdateConnectionResponses];
+
+export type RecheckConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/console/api/connections/{connection_id}/check';
+};
+
+export type RecheckConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecheckConnectionError = RecheckConnectionErrors[keyof RecheckConnectionErrors];
+
+export type RecheckConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionResponse;
+};
+
+export type RecheckConnectionResponse = RecheckConnectionResponses[keyof RecheckConnectionResponses];
 
 export type GetActiveConsoleDeploymentData = {
     body?: never;

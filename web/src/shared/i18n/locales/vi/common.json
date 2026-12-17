@@ -119,7 +119,16 @@
     "invalid_answer": "Câu trả lời không khớp với câu hỏi.",
     "too_many_runs": "Workflow này đã có nhiều lần chạy đang chờ. Hãy thử lại khi bớt.",
     "invalid_inputs": "Hãy điền đúng các trường của bước Bắt đầu.",
-    "console_admins_only": "Setup Agent chỉ dành cho owner và admin của workspace."
+    "console_admins_only": "Setup Agent chỉ dành cho owner và admin của workspace.",
+    "unknown_channel": "Kênh này chưa được cài.",
+    "connection_not_found": "Kết nối này không còn tồn tại.",
+    "invalid_connection": "Đặt tên kết nối dài từ 1 đến 100 ký tự.",
+    "connection_name_taken": "Đã có kết nối trùng tên.",
+    "connection_credentials_invalid": "Nền tảng không chấp nhận thông tin này.",
+    "channel_unreachable": "Không kết nối được tới nền tảng. Thử lại sau ít phút.",
+    "connection_exists": "Bot này đã được kết nối, ở workspace này hoặc workspace khác.",
+    "connection_in_use": "Kết nối đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
+    "connection_limit_reached": "Workspace đã đạt số kết nối tối đa."
   },
   "nav": {
     "label": "Chính",
@@ -142,7 +151,8 @@
       "operate": "Vận hành",
       "workspace": "Workspace"
     },
-    "workflows": "Workflow"
+    "workflows": "Workflow",
+    "connections": "Kết nối"
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -1757,5 +1767,26 @@
       "hint": "Sửa các mục này trước khi publish. Bấm một mục để mở bước đó.",
       "workflow": "Workflow"
     }
+  },
+  "connections": {
+    "title": "Kết nối",
+    "description": "Bot và tài khoản trên các nền tảng nhắn tin. Workflow gửi tin qua chúng, và agent có thể được triển khai lên chúng.",
+    "empty": "Chưa có kết nối nào. Thêm một bot Telegram để workflow gửi tin, hoặc để mọi người chat với agent.",
+    "add": "Thêm kết nối",
+    "addTitle": "Thêm kết nối",
+    "editTitle": "Sửa kết nối",
+    "checkHint": "Nền tảng sẽ kiểm tra thông tin đăng nhập trước khi lưu.",
+    "channel": "Kênh",
+    "nameHint": "Để bạn dễ nhận ra, ví dụ \"Bot tin tức\" hay \"Hỗ trợ shop\".",
+    "check": "Kiểm tra",
+    "checking": "Đang kiểm tra…",
+    "status": {
+      "working": "Đang hoạt động",
+      "needs_attention": "Cần xử lý"
+    },
+    "usedBy": "Đang dùng ở {{names}}",
+    "unused": "Chưa được dùng",
+    "deleteTitle": "Xoá {{name}}?",
+    "deleteHint": "Token đã lưu bị xoá. Bot vẫn còn trên nền tảng."
   }
 }

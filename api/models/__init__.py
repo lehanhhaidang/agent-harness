@@ -15,6 +15,7 @@ from models.apps import (
 )
 from models.audit import AuditEvent
 from models.base import TypeBase
+from models.channels import ChannelConnection
 from models.chat import Conversation, Message, MessageAttachment
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
@@ -38,6 +39,7 @@ from models.workflows import Workflow, WorkflowNodeRun, WorkflowRequest, Workflo
 __all__ = [
     "Account",
     "App",
+    "ChannelConnection",
     "AppKnowledgeBase",
     "AppRetrievalSettings",
     "AppTool",

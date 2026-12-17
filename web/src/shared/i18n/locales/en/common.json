@@ -119,7 +119,16 @@
     "invalid_answer": "The answer does not fit the question.",
     "too_many_runs": "Many runs of this workflow are already waiting. Try again when some have finished.",
     "invalid_inputs": "Fill in the Start fields correctly.",
-    "console_admins_only": "The Setup Agent is for owners and admins of the workspace."
+    "console_admins_only": "The Setup Agent is for owners and admins of the workspace.",
+    "unknown_channel": "This channel is not installed.",
+    "connection_not_found": "This connection no longer exists.",
+    "invalid_connection": "Give the connection a name of 1 to 100 characters.",
+    "connection_name_taken": "A connection with this name already exists.",
+    "connection_credentials_invalid": "The platform does not accept these credentials.",
+    "channel_unreachable": "The platform could not be reached. Try again in a moment.",
+    "connection_exists": "This bot is already connected, in this workspace or another one.",
+    "connection_in_use": "This connection is in use. Stop using it there first.",
+    "connection_limit_reached": "This workspace has reached the maximum number of connections."
   },
   "nav": {
     "label": "Main",
@@ -142,7 +151,8 @@
       "operate": "Operate",
       "workspace": "Workspace"
     },
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "connections": "Connections"
   },
   "theme": {
     "darkMode": "Dark mode"
@@ -1757,5 +1767,26 @@
       "hint": "Fix these before publishing. Choose one to open its step.",
       "workflow": "Workflow"
     }
+  },
+  "connections": {
+    "title": "Connections",
+    "description": "Bots and accounts on messaging platforms. Workflows send messages through them, and agents can be deployed on them.",
+    "empty": "No connection yet. Add a Telegram bot to send messages from workflows or to let people chat with an agent.",
+    "add": "Add connection",
+    "addTitle": "Add a connection",
+    "editTitle": "Edit connection",
+    "checkHint": "The platform checks the credentials before they are saved.",
+    "channel": "Channel",
+    "nameHint": "For you, such as \"News bot\" or \"Shop help\".",
+    "check": "Check",
+    "checking": "Checking…",
+    "status": {
+      "working": "Working",
+      "needs_attention": "Needs attention"
+    },
+    "usedBy": "Used by {{names}}",
+    "unused": "Not used yet",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "The saved token is deleted. The bot itself stays on the platform."
   }
 }

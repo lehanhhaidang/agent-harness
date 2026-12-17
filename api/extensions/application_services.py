@@ -65,6 +65,7 @@ from libs.keys import derive_key
 from libs.outbound_http import GuardedOutboundHttp
 from providers.registry import (
     ToolPorts,
+    build_channel_catalog,
     build_embedding_registry,
     build_plugin_catalog,
     build_sandbox_catalog,
@@ -81,6 +82,7 @@ from repositories.approvals.approval_repository import SqlApprovalStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.audit.audit_repository import SqlAuditLog
+from repositories.channels.connection_repository import NoConnectionUsages, SqlConnectionStore
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
@@ -114,6 +116,8 @@ from services.api_keys.service import ApiAdmissionService, ApiKeyService
 from services.approvals.service import ApprovalService
 from services.apps.service import AppService, PromptService
 from services.audit.service import AuditService
+from services.channels.contracts import ConnectionId
+from services.channels.service import ConnectionService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
@@ -211,6 +215,7 @@ class ApplicationServices:
     sessions: SessionService
     members: MemberService
     providers: ProviderService
+    connections: ConnectionService
     tools: ToolService
     tool_policies: ToolPolicyService
     tool_trials: ToolTrialService
@@ -496,6 +501,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
+        connections=_connection_service(session_factory, outbound, master_key),
         tools=tools,
         tool_policies=tool_policies,
         tool_trials=ToolTrialService(
@@ -602,6 +608,18 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     return _with_admin_tools(services, admin_tools, admin_db, settings.PUBLIC_URL)
+
+
+def _connection_service(
+    session_factory: sessionmaker[Session], outbound: GuardedOutboundHttp, master_key: str
+) -> ConnectionService:
+    return ConnectionService(
+        catalog=build_channel_catalog(outbound),
+        store=SqlConnectionStore(session_factory),
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "channel-connections")),
+        usages=NoConnectionUsages(),
+        new_id=lambda: ConnectionId(new_id()),
+    )
 
 
 def _setup_agent_service(  # noqa: PLR0913 - the stores the Setup Agent is installed through
