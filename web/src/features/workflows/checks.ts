@@ -41,6 +41,8 @@ const LIMITS = {
   arguments: 30,
   text: 20_000,
   waitHours: 720,
+  loopRounds: 100,
+  loopWaitSeconds: 3600,
   fields: 10,
   fieldText: 200,
   options: [2, 10],
@@ -323,6 +325,24 @@ function forEachProblems(settings: Settings): Found[] {
   if (typeof listed !== "string" || !WHOLE_REFERENCE.test(listed.trim()))
     found.push(["list", "variable_required"]);
   if (!["stop", "skip"].includes(String(or(settings.on_failure, "stop")))) found.push("on_failure");
+  return [...found, ...stepProblems(settings)];
+}
+
+function loopProblems(settings: Settings): Found[] {
+  const found = stepProblems(settings);
+  const until = settings.until;
+  if (!isObject(until)) found.push(["until", "setting_required"]);
+  else
+    for (const item of conditionProblems(until))
+      found.push(typeof item === "string" ? "until" : ["until", item[1]]);
+  if (!isInt(or(settings.wait_seconds, 30), 0, LIMITS.loopWaitSeconds)) found.push("wait_seconds");
+  if (!isInt(or(settings.max_rounds, 10), 1, LIMITS.loopRounds)) found.push("max_rounds");
+  if (!["fail", "continue"].includes(String(or(settings.on_limit, "fail")))) found.push("on_limit");
+  return found;
+}
+
+function stepProblems(settings: Settings): Found[] {
+  const found: Found[] = [];
   const step = settings.step;
   const kind = isObject(step) ? step.type : undefined;
   if (!isObject(step) || !STEP_TYPES.includes(kind as NodeKind))
@@ -399,6 +419,7 @@ const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
   knowledge: knowledgeProblems,
   condition: conditionProblems,
   for_each: forEachProblems,
+  loop: loopProblems,
   ask: askProblems,
   template: templateProblems,
   send: sendProblems,
@@ -406,6 +427,14 @@ const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
 };
 
 // ---------- variables ----------
+
+/** Names only some settings may use: a For-each step's item, and a Loop's round and result (spec P4-10). */
+const LOOP_NAMES = ["item", "index", "round", "result"];
+const INNER_NAMES: Record<string, string[]> = {
+  "for_each.step": ["item", "index"],
+  "loop.step": ["round"],
+  "loop.until": ["round", "result"],
+};
 
 function textsIn(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -425,11 +454,11 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
   const byKey = new Map(graph.nodes.map((item) => [item.key, item]));
   const problems: Problem[] = [];
   for (const [setting, value] of Object.entries(node.settings)) {
-    const loop = node.type === "for_each" && setting === "step" && isObject(value);
+    const inner = isObject(value) ? (INNER_NAMES[`${node.type}.${setting}`] ?? []) : [];
     for (const text of textsIn(value)) {
       for (const match of text.matchAll(REFERENCE)) {
         const path = (match[2] ?? "").split(".").filter(Boolean);
-        const code = referenceProblem(byKey, before, match[1] ?? "", path, loop);
+        const code = referenceProblem(byKey, before, match[1] ?? "", path, inner);
         if (code) problems.push(problem(code, node.key, setting));
       }
     }
@@ -442,10 +471,11 @@ function referenceProblem(
   before: Set<string>,
   name: string,
   path: string[],
-  loop: boolean,
+  inner: string[],
 ): string | null {
-  if (name === "item" || name === "index") {
-    return loop && !(name === "index" && path.length) ? null : "unknown_variable";
+  if (LOOP_NAMES.includes(name)) {
+    const bare = name === "index" || name === "round";
+    return inner.includes(name) && !(bare && path.length) ? null : "unknown_variable";
   }
   const source = byKey.get(name);
   if (!source) return "unknown_variable";

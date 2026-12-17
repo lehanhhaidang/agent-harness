@@ -12,7 +12,17 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from domain.inputs.forms import InputProblemError, check_options, check_schema
 from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
-from domain.workflows.variables import INDEX, LOOP_NAMES, REFERENCE, Reference, references, texts_in
+from domain.workflows.variables import (
+    INDEX,
+    ITEM,
+    LOOP_NAMES,
+    REFERENCE,
+    RESULT,
+    ROUND,
+    Reference,
+    references,
+    texts_in,
+)
 from enums.workflows import NodeType
 
 OUTPUTS: Mapping[NodeType, frozenset[str]] = {
@@ -23,6 +33,7 @@ OUTPUTS: Mapping[NodeType, frozenset[str]] = {
     NodeType.KNOWLEDGE: frozenset({"passages", "text"}),
     NodeType.CONDITION: frozenset(),
     NodeType.FOR_EACH: frozenset({"results"}),
+    NodeType.LOOP: frozenset({"result", "rounds"}),
     NodeType.ASK: frozenset({"decision", "answer", "answered_by"}),
     NodeType.TEMPLATE: frozenset({"text"}),
     NodeType.SEND: frozenset({"message_ids", "chat"}),
@@ -47,6 +58,15 @@ MAX_OUTPUTS = 20
 MAX_ARGUMENTS = 30
 MAX_TEXT = 20_000
 MAX_WAIT_HOURS = 720
+MAX_LOOP_ROUNDS = 100
+MAX_LOOP_WAIT_SECONDS = 3600
+LOOP_LIMITS = frozenset({"fail", "continue"})
+INNER_NAMES: Mapping[tuple[NodeType, str], frozenset[str]] = {
+    (NodeType.FOR_EACH, "step"): frozenset({ITEM, INDEX}),
+    (NodeType.LOOP, "step"): frozenset({ROUND}),
+    (NodeType.LOOP, "until"): frozenset({ROUND, RESULT}),
+}
+"""Which loop names a setting may use; elsewhere they are unknown variables."""
 
 type Settings = Mapping[str, Any]
 type Check = Callable[[Settings], Iterable[str | tuple[str, str]]]
@@ -202,6 +222,26 @@ def _check_for_each(settings: Settings) -> Iterable[str | tuple[str, str]]:
         yield ("list", "variable_required")
     if settings.get("on_failure", "stop") not in {"stop", "skip"}:
         yield "on_failure"
+    yield from _check_step(settings)
+
+
+def _check_loop(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _check_step(settings)
+    until = settings.get("until")
+    if not isinstance(until, Mapping):
+        yield ("until", "setting_required")
+    else:
+        for found in _check_condition(until):
+            yield ("until", found[1]) if isinstance(found, tuple) else "until"
+    if not _is_int(settings.get("wait_seconds", 30), 0, MAX_LOOP_WAIT_SECONDS):
+        yield "wait_seconds"
+    if not _is_int(settings.get("max_rounds", 10), 1, MAX_LOOP_ROUNDS):
+        yield "max_rounds"
+    if settings.get("on_limit", "fail") not in LOOP_LIMITS:
+        yield "on_limit"
+
+
+def _check_step(settings: Settings) -> Iterable[str | tuple[str, str]]:
     step = settings.get("step")
     kind = step.get("type") if isinstance(step, Mapping) else None
     if kind not in STEP_TYPES or not isinstance(step, Mapping):
@@ -267,6 +307,7 @@ CHECKS: Mapping[NodeType, Check] = {
     NodeType.KNOWLEDGE: _check_knowledge,
     NodeType.CONDITION: _check_condition,
     NodeType.FOR_EACH: _check_for_each,
+    NodeType.LOOP: _check_loop,
     NodeType.ASK: _check_ask,
     NodeType.TEMPLATE: _check_template,
     NodeType.SEND: _check_send,
@@ -283,19 +324,19 @@ def outputs_of(node: Node) -> frozenset[str]:
 
 def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
     before = upstream(graph, node.key)
-    step = node.settings.get("step") if node.type is NodeType.FOR_EACH else None
     for setting, value in node.settings.items():
-        in_step = setting == "step" and isinstance(step, Mapping)
+        inner = INNER_NAMES.get((node.type, setting), frozenset()) if isinstance(value, Mapping) else frozenset()
         for text in texts_in(value):
             for ref in references(text):
-                code = _reference_problem(graph, before, ref, loop=in_step)
+                code = _reference_problem(graph, before, ref, inner)
                 if code is not None:
                     yield Problem(code, node.key, setting)
 
 
-def _reference_problem(graph: Graph, before: set[str], ref: Reference, *, loop: bool) -> str | None:
+def _reference_problem(graph: Graph, before: set[str], ref: Reference, inner: frozenset[str]) -> str | None:
     if ref.node in LOOP_NAMES:
-        return None if loop and not (ref.node == INDEX and ref.path) else "unknown_variable"
+        bare = ref.node in {INDEX, ROUND}
+        return None if ref.node in inner and not (bare and ref.path) else "unknown_variable"
     source = graph.by_key.get(ref.node)
     if source is None:
         return "unknown_variable"

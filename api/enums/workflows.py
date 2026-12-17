@@ -11,6 +11,8 @@ class NodeType(StrEnum):
     KNOWLEDGE = "knowledge"
     CONDITION = "condition"
     FOR_EACH = "for_each"
+    LOOP = "loop"
+    """Repeat one step until a condition holds, waiting between rounds (spec P4-10)."""
     ASK = "ask"
     """Ask a person: an approval or a question answered in the Approvals inbox."""
     TEMPLATE = "template"

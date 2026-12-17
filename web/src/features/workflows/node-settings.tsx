@@ -536,6 +536,87 @@ function ForEachSettings(props: SettingsProps) {
   );
 }
 
+/** Repeat one step until rules on its result hold, pausing between rounds (spec P4-10). */
+function LoopSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  const step = (props.settings.step as { type: NodeKind; settings: Settings } | undefined) ?? {
+    type: "tool" as NodeKind,
+    settings: {},
+  };
+  const inner: GraphNode = { ...props.node, type: step.type, settings: step.settings };
+  const until = (props.settings.until as Settings | undefined) ?? { match: "all", rules: [] };
+  const untilNode: GraphNode = { ...props.node, type: "condition", settings: until };
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.loop.step")}
+        issue={props.issueOf("step")}
+        value={step.type}
+        options={(["tool", "llm", "agent"] as const).map((kind) => ({
+          value: kind,
+          label: t(`workflows.nodes.${kind}`),
+        }))}
+        onChange={(kind) => set("step", { type: kind, settings: {} })}
+      />
+      <div className="flex flex-col gap-4 rounded-control border border-border p-3">
+        <NodeSettings
+          node={inner}
+          settings={step.settings}
+          path={`step:${step.type}`}
+          variables={["round", ...props.variables]}
+          issueOf={(name) => props.issueOf(`step.${name}`)}
+          onChange={(settings) => set("step", { type: step.type, settings })}
+        />
+      </div>
+      <Row label={t("workflows.loop.until")} issue={props.issueOf("until")}>
+        <p className="text-xs text-muted">
+          {t("workflows.loop.untilHint", {
+            text: "{{result.text}}",
+            json: "{{result.json.status}}",
+            round: "{{round}}",
+            interpolation: { escapeValue: false },
+          })}
+        </p>
+        <ConditionSettings
+          node={untilNode}
+          settings={until}
+          path="until"
+          variables={["result.text", "result.json", "result.answer", "round", ...props.variables]}
+          issueOf={() => props.issueOf("until")}
+          onChange={(settings) => set("until", settings)}
+        />
+      </Row>
+      <NumberSetting
+        label={t("workflows.loop.waitSeconds")}
+        value={props.settings.wait_seconds ?? 30}
+        min={0}
+        max={3600}
+        onChange={(value) => set("wait_seconds", value)}
+        issue={props.issueOf("wait_seconds")}
+      />
+      <NumberSetting
+        label={t("workflows.loop.maxRounds")}
+        value={props.settings.max_rounds ?? 10}
+        min={1}
+        max={100}
+        onChange={(value) => set("max_rounds", value)}
+        issue={props.issueOf("max_rounds")}
+      />
+      <ChoiceSetting
+        label={t("workflows.loop.onLimit")}
+        issue={props.issueOf("on_limit")}
+        value={props.settings.on_limit ?? "fail"}
+        options={[
+          { value: "fail", label: t("workflows.loop.fail") },
+          { value: "continue", label: t("workflows.loop.continue") },
+        ]}
+        onChange={(value) => set("on_limit", value)}
+      />
+    </>
+  );
+}
+
 function AskSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
@@ -667,6 +748,7 @@ const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
   knowledge: KnowledgeSettings,
   condition: ConditionSettings,
   for_each: ForEachSettings,
+  loop: LoopSettings,
   ask: AskSettings,
   template: TemplateSettings,
   send: SendSettings,

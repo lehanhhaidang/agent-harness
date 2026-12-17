@@ -1568,7 +1568,8 @@
       "ask": "Ask a person",
       "template": "Template",
       "end": "End",
-      "send": "Send message"
+      "send": "Send message",
+      "loop": "Loop"
     },
     "handles": {
       "out": "Next",
@@ -1765,7 +1766,11 @@
       "settings": "Settings",
       "connection_id": "Connection",
       "chat": "Chat",
-      "format": "Format"
+      "format": "Format",
+      "until": "Stop when",
+      "wait_seconds": "Wait between rounds",
+      "max_rounds": "Most rounds",
+      "on_limit": "If it never stops"
     },
     "checklist": {
       "title": "Checklist",
@@ -1792,6 +1797,16 @@
         "plain": "Plain text"
       },
       "testRunWarning": "Send message steps post for real."
+    },
+    "loop": {
+      "step": "Step to repeat",
+      "until": "Stop when",
+      "untilHint": "Checked after each round. Use {{text}} or {{json}} for this round's result, and {{round}} for its number.",
+      "waitSeconds": "Wait between rounds (seconds)",
+      "maxRounds": "Most rounds",
+      "onLimit": "If it never stops",
+      "fail": "Fail the step",
+      "continue": "Go on with the last result"
     }
   },
   "connections": {
