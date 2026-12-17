@@ -31,12 +31,18 @@ export function ToolHints({ hints }: { hints: TriableTool["hints"] }) {
   return hints.read_only ? <Badge>{t("tools.hints.readOnly")}</Badge> : null;
 }
 
-export function ToolArgumentsTable({ parameters }: { parameters: { [key: string]: unknown } }) {
+export function ToolArgumentsTable({
+  parameters,
+  defaultOpen,
+}: {
+  parameters: { [key: string]: unknown };
+  defaultOpen?: boolean;
+}) {
   const { t } = useTranslation();
   const fields = schemaFields(parameters);
   if (!fields.length) return null;
   return (
-    <details className="text-sm">
+    <details open={defaultOpen} className="text-sm">
       <summary className="cursor-pointer text-xs font-medium text-primary">
         {t("tools.arguments", { count: fields.length })}
       </summary>

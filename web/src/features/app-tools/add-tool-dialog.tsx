@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,51 +7,116 @@ import {
   type AppResponse,
   type AvailableToolResponse,
   type PolicyLimitsResponse,
-  type ToolSource,
   useApiErrorText,
 } from "@/shared/api";
+import { Button, DialogContent, DialogRoot, FormError, SkeletonLines, useToast } from "@/shared/ui";
+
 import {
-  Badge,
-  Button,
-  DialogContent,
-  DialogRoot,
-  FormError,
-  Input,
-  SkeletonLines,
-  useToast,
-} from "@/shared/ui";
-
-import { useAdmitsVisitors, useAttachTool, useAvailableTools } from "./app-tool-queries";
+  useAdmitsVisitors,
+  useAttachTool,
+  useAttachTools,
+  useAvailableTools,
+} from "./app-tool-queries";
 import { PolicyForm } from "./policy-form";
-
-const SOURCES: readonly ToolSource[] = ["native", "mcp", "openapi", "http", "app"];
+import { ToolPicker } from "./tool-picker";
 
 type DialogProps = { app: AppResponse; limits: PolicyLimitsResponse };
 
-/** Pick a tool, then decide what the agent may do with it. Nothing is attached before that decision is saved. */
+/** Pick one or more tools to attach, or configure a single tool's policy before attaching. */
 export function AddToolDialog(props: DialogProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t("appTools.add")}</Button>
-      <DialogRoot open={open} onOpenChange={setOpen}>
-        <DialogContent title={t("appTools.add")} className="sm:max-w-2xl!">
-          <AddToolSteps {...props} onClose={() => setOpen(false)} />
+      <Button
+        onClick={() => {
+          setConfiguring(false);
+          setOpen(true);
+        }}
+      >
+        {t("appTools.add")}
+      </Button>
+      <DialogRoot
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setConfiguring(false);
+        }}
+      >
+        <DialogContent
+          title={t("appTools.add")}
+          className={configuring ? "sm:max-w-2xl!" : "sm:max-w-4xl!"}
+        >
+          <AddToolSteps
+            {...props}
+            onConfiguringChange={setConfiguring}
+            onClose={() => {
+              setConfiguring(false);
+              setOpen(false);
+            }}
+          />
         </DialogContent>
       </DialogRoot>
     </>
   );
 }
 
-function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => void }) {
+function AddToolSteps({
+  app,
+  limits,
+  onConfiguringChange,
+  onClose,
+}: DialogProps & { onConfiguringChange: (configuring: boolean) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const toast = useToast();
   const available = useAvailableTools(app.id);
   const visitors = useAdmitsVisitors(app.id);
-  const attach = useAttachTool();
+  const attachOne = useAttachTool();
+  const attachMany = useAttachTools();
   const [picked, setPicked] = useState<AvailableToolResponse | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkError, setBulkError] = useState<string | null>(null);
+
+  function openConfigure(tool: AvailableToolResponse) {
+    attachOne.reset();
+    setBulkError(null);
+    setPicked(tool);
+    onConfiguringChange(true);
+  }
+
+  function closeConfigure() {
+    setPicked(null);
+    onConfiguringChange(false);
+  }
+
+  function submitMany(tools: AvailableToolResponse[]) {
+    setBulkError(null);
+    attachMany.mutate(
+      { appId: app.id, tools },
+      {
+        onSuccess: ({ attached, failed }) => {
+          if (failed.length === 0) {
+            toast.add({ title: t("appTools.attachedMany", { count: attached.length }) });
+            onClose();
+            return;
+          }
+          setSelected(new Set(failed.map((item) => item.tool)));
+          const reason = errorText(failed[0]?.error);
+          setBulkError(
+            attached.length > 0
+              ? t("appTools.attachPartialError", {
+                  attached: attached.length,
+                  failed: failed.length,
+                  reason,
+                })
+              : reason,
+          );
+        },
+      },
+    );
+  }
 
   if (available.isError) return <FormError>{errorText(available.error)}</FormError>;
   if (!available.data) return <SkeletonLines rows={5} label={t("common.loading")} />;
@@ -60,10 +124,12 @@ function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => v
     return (
       <ToolPicker
         tools={available.data}
-        onPick={(tool) => {
-          attach.reset();
-          setPicked(tool);
-        }}
+        selected={selected}
+        pending={attachMany.isPending}
+        error={bulkError}
+        onSelectedChange={setSelected}
+        onConfigure={openConfigure}
+        onAttachMany={submitMany}
       />
     );
   }
@@ -83,11 +149,11 @@ function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => v
         visitors={visitors}
         limits={limits}
         submitLabel={t("appTools.attach")}
-        pending={attach.isPending}
-        error={attach.isError ? errorText(attach.error) : null}
-        onCancel={() => setPicked(null)}
+        pending={attachOne.isPending}
+        error={attachOne.isError ? errorText(attachOne.error) : null}
+        onCancel={closeConfigure}
         onSubmit={(policy) =>
-          attach.mutate(
+          attachOne.mutate(
             { path: { app_id: app.id }, body: { tool: picked.tool, ...policy } },
             {
               onSuccess: () => {
@@ -99,76 +165,5 @@ function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => v
         }
       />
     </div>
-  );
-}
-
-function ToolPicker({
-  tools,
-  onPick,
-}: {
-  tools: AvailableToolResponse[];
-  onPick: (tool: AvailableToolResponse) => void;
-}) {
-  const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const wanted = search.trim().toLowerCase();
-  const found = tools.filter((tool) =>
-    `${tool.tool} ${tool.description}`.toLowerCase().includes(wanted),
-  );
-  return (
-    <div className="flex flex-col gap-4">
-      <Input
-        type="search"
-        autoFocus
-        aria-label={t("appTools.search")}
-        placeholder={t("appTools.search")}
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-      {found.length === 0 ? <p className="text-sm text-muted">{t("appTools.noneFound")}</p> : null}
-      {SOURCES.map((source) => {
-        const group = found.filter((tool) => tool.source === source);
-        return group.length ? (
-          <section key={source} className="flex flex-col gap-2">
-            <h3 className="text-xs font-medium text-muted">{t(`tools.sources.${source}`)}</h3>
-            <ul className="flex flex-col gap-1">
-              {group.map((tool) => (
-                <PickerRow key={tool.tool} tool={tool} onPick={() => onPick(tool)} />
-              ))}
-            </ul>
-          </section>
-        ) : null;
-      })}
-      <p className="text-xs text-muted">
-        {t("appTools.pickerHint")}{" "}
-        <Link href="/tools" className="text-primary hover:underline">
-          {t("appTools.openTools")}
-        </Link>
-      </p>
-    </div>
-  );
-}
-
-function PickerRow({ tool, onPick }: { tool: AvailableToolResponse; onPick: () => void }) {
-  const { t } = useTranslation();
-  const blocked = tool.attached || tool.unavailable !== null;
-  return (
-    <li className="flex items-center gap-3 rounded-control border border-border px-3 py-2">
-      <div className="min-w-0 flex-1">
-        <code className="text-sm">{tool.tool}</code>
-        <p className="truncate text-xs text-muted">{tool.description}</p>
-      </div>
-      {tool.attached ? <Badge>{t("appTools.alreadyAttached")}</Badge> : null}
-      {tool.unavailable ? (
-        <Link href="/tools" className="text-xs text-warning hover:underline">
-          {t(`appTools.unavailable.${tool.unavailable}`)}
-        </Link>
-      ) : null}
-      {blocked ? null : (
-        <Button variant="secondary" className="h-8 px-3" onClick={onPick}>
-          {t("appTools.choose")}
-        </Button>
-      )}
-    </li>
   );
 }

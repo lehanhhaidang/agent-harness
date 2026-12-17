@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   type AppToolsResponse,
+  attachTool,
   attachToolMutation,
+  type AvailableToolResponse,
   detachToolMutation,
   editAttachedToolMutation,
   listAppDeploymentsOptions,
@@ -53,6 +55,42 @@ export function useAttachTool() {
   return useMutation({
     ...attachToolMutation(),
     onSuccess: (_data, { path }) => invalidate(path.app_id),
+  });
+}
+
+export type BulkAttachResult = {
+  attached: string[];
+  failed: { tool: string; error: unknown }[];
+};
+
+/** Attaches several tools with their suggested policies, returning which succeeded and which failed. */
+export function useAttachTools() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: async ({
+      appId,
+      tools,
+    }: {
+      appId: string;
+      tools: AvailableToolResponse[];
+    }): Promise<BulkAttachResult> => {
+      const attached: string[] = [];
+      const failed: { tool: string; error: unknown }[] = [];
+      for (const item of tools) {
+        try {
+          await attachTool({
+            path: { app_id: appId },
+            body: { tool: item.tool, policy: item.suggested_policy },
+            throwOnError: true,
+          });
+          attached.push(item.tool);
+        } catch (error) {
+          failed.push({ tool: item.tool, error });
+        }
+      }
+      return { attached, failed };
+    },
+    onSettled: (_data, _error, { appId }) => invalidate(appId),
   });
 }
 
