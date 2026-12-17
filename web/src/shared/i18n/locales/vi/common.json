@@ -1814,5 +1814,117 @@
     "unused": "Chưa được dùng",
     "deleteTitle": "Xoá {{name}}?",
     "deleteHint": "Token đã lưu bị xoá. Bot vẫn còn trên nền tảng."
+  },
+  "templates": {
+    "title": "Bắt đầu từ template",
+    "badge": "Template",
+    "preview": "Xem trước",
+    "close": "Đóng",
+    "use": "Dùng template",
+    "soon": "Sắp có: dùng template sẽ tạo sẵn một bản nháp cho bạn.",
+    "needsTitle": "Bạn cần chuẩn bị",
+    "description": {
+      "agent": "Các agent làm sẵn cho việc thường gặp. Xem trước để biết agent làm gì và cần gì.",
+      "workflow": "Các workflow làm sẵn cho việc thường gặp. Xem trước để biết các bước và cần gì."
+    },
+    "stepsTitle": {
+      "agent": "Agent làm được gì",
+      "workflow": "Các bước"
+    },
+    "items": {
+      "shopSupport": {
+        "title": "Chăm sóc khách hàng cho shop",
+        "description": "Trả lời khách về sản phẩm, size, giao hàng và đổi trả theo chính sách của bạn, và tra cứu đơn hàng.",
+        "steps": [
+          "Trả lời theo chính sách đổi trả, bảng size và quy định giao hàng.",
+          "Tra trạng thái đơn qua API của shop.",
+          "Hỏi admin trước khi tạo yêu cầu hoàn tiền."
+        ],
+        "needs": [
+          "Một model.",
+          "Một knowledge base chứa các chính sách.",
+          "Widget trên website, và nếu muốn thì một tool gọi API đơn hàng."
+        ]
+      },
+      "hrAssistant": {
+        "title": "Trợ lý nhân sự nội bộ",
+        "description": "Trả lời nhân viên về nghỉ phép, phúc lợi và quy định theo sổ tay nhân viên.",
+        "steps": [
+          "Trả lời theo sổ tay nhân viên, kèm nguồn.",
+          "Chỉ người cần liên hệ khi sổ tay không có câu trả lời.",
+          "Chỉ thành viên workspace vào được, qua trang chat riêng tư."
+        ],
+        "needs": ["Một model và một knowledge base chứa sổ tay.", "Một trang chat riêng tư."]
+      },
+      "contentWriter": {
+        "title": "Viết nội dung cho thương hiệu",
+        "description": "Viết bài đăng, caption và mô tả sản phẩm theo giọng thương hiệu của bạn.",
+        "steps": [
+          "Theo đúng giọng văn và từ ngữ trong brand guide.",
+          "Viết vài phiên bản để bạn chọn.",
+          "Chỉ dùng thông tin sản phẩm có trong tài liệu."
+        ],
+        "needs": ["Một model.", "Một knowledge base chứa brand guide và thông tin sản phẩm."]
+      },
+      "morningDigest": {
+        "title": "Bản tin buổi sáng",
+        "description": "Mỗi sáng đọc trang tin, tóm tắt, chờ bạn duyệt rồi đăng lên Telegram.",
+        "steps": [
+          "Tự chạy theo lịch mỗi sáng.",
+          "Đọc trang tin bằng tool web.",
+          "Tóm tắt các bài bằng bước LLM.",
+          "Chờ admin duyệt bản tóm tắt.",
+          "Gửi vào chat hoặc channel Telegram."
+        ],
+        "needs": [
+          "Một model.",
+          "Tool đọc trang web.",
+          "Một kết nối Telegram, bot đã ở trong chat hoặc channel."
+        ]
+      },
+      "contactTriage": {
+        "title": "Phân loại form liên hệ",
+        "description": "Phân loại tin nhắn từ form liên hệ trên website và báo khách nóng cho sale qua Telegram.",
+        "steps": [
+          "Bắt đầu từ webhook mà form liên hệ gọi tới.",
+          "Phân loại tin nhắn bằng bước LLM (khách tiềm năng, hỗ trợ, spam).",
+          "Kiểm tra có phải khách nóng không.",
+          "Gửi khách nóng vào chat của sale trên Telegram."
+        ],
+        "needs": ["Một model.", "Một kết nối Telegram, và form gọi tới webhook của workflow."]
+      },
+      "reviewReplies": {
+        "title": "Trả lời review",
+        "description": "Soạn câu trả lời cho từng review mới theo giọng thương hiệu, để admin duyệt.",
+        "steps": [
+          "Bắt đầu từ webhook kèm danh sách review mới.",
+          "Lần lượt xử lý từng review.",
+          "Soạn câu trả lời bằng agent chăm sóc khách hàng.",
+          "Chờ admin duyệt các câu trả lời.",
+          "Gửi các câu đã duyệt vào chat Telegram để đăng."
+        ],
+        "needs": [
+          "Một agent có chính sách của bạn, ví dụ template Chăm sóc khách hàng cho shop.",
+          "Webhook từ nơi lấy review.",
+          "Một kết nối Telegram."
+        ]
+      },
+      "priceWatch": {
+        "title": "Theo dõi giá đối thủ",
+        "description": "Kiểm tra trang sản phẩm của đối thủ theo lịch và báo khi giá thay đổi.",
+        "steps": [
+          "Tự chạy theo lịch.",
+          "Lần lượt đi qua danh sách trang sản phẩm.",
+          "Đọc từng trang bằng tool web.",
+          "So sánh giá bằng bước LLM.",
+          "Nhắn Telegram khi giá thay đổi."
+        ],
+        "needs": [
+          "Một model và tool đọc trang web.",
+          "Danh sách các trang sản phẩm.",
+          "Một kết nối Telegram."
+        ]
+      }
+    }
   }
 }

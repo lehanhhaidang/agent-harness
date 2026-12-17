@@ -156,3 +156,18 @@ function PanelSpinner() {
 function PanelCheck() {
   return <Check size={14} aria-hidden="true" className="text-primary" />;
 }
+
+/** A responsive grid of cards: one column on phones, two on tablets, three on wide screens. */
+export function CardGrid({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cx("grid gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}>{children}</div>
+  );
+}
+
+/** The look of one card in a `CardGrid`; apply it to a link or a button. */
+export const GRID_CARD_CLASS = cx(
+  "group flex min-h-36 flex-col gap-3 rounded-panel border border-border bg-surface p-4 text-left",
+  "transition-[border-color,box-shadow,transform] duration-150",
+  "hover:border-foreground/20 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
+  "motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none",
+);

@@ -1,20 +1,22 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Workflow } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
+import { TemplateSection } from "@/features/templates";
 import { useApiErrorText, type WorkflowSummaryResponse } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import {
   Badge,
+  CardGrid,
+  CardGridSkeleton,
   Field,
   FieldControl,
   FormDialog,
   FormError,
-  ListCard,
-  ListCardSkeleton,
+  GRID_CARD_CLASS,
   PageHeader,
   formText,
 } from "@/shared/ui";
@@ -35,32 +37,42 @@ export function WorkflowsPage() {
       />
       <FormError>{workflows.isError ? errorText(workflows.error) : null}</FormError>
       {!workflows.data && !workflows.isError ? (
-        <ListCardSkeleton rows={3} label={t("common.loading")} />
+        <CardGridSkeleton cards={3} label={t("common.loading")} />
       ) : null}
       {workflows.data?.length === 0 ? (
         <p className="rounded-panel border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
           {t("workflows.empty")}
         </p>
       ) : null}
-      {workflows.data?.length ? <WorkflowList workflows={workflows.data} /> : null}
+      {workflows.data?.length ? <WorkflowGrid workflows={workflows.data} /> : null}
+      <TemplateSection kind="workflow" />
     </>
   );
 }
 
-function WorkflowList({ workflows }: { workflows: WorkflowSummaryResponse[] }) {
+function WorkflowGrid({ workflows }: { workflows: WorkflowSummaryResponse[] }) {
   const { t } = useTranslation();
   const format = useFormat();
   return (
-    <ListCard>
+    <CardGrid>
       {workflows.map((workflow) => (
-        <Link
-          key={workflow.id}
-          href={`/workflows/${workflow.id}`}
-          className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 hover:bg-foreground/4"
-        >
+        <Link key={workflow.id} href={`/workflows/${workflow.id}`} className={GRID_CARD_CLASS}>
+          <div className="flex items-start justify-between gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-foreground/6 text-foreground">
+              <Workflow size={18} aria-hidden="true" />
+            </span>
+            <Badge tone={workflow.enabled ? "success" : "neutral"}>
+              {workflow.enabled ? t("workflows.on") : t("workflows.off")}
+            </Badge>
+          </div>
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-sm font-medium">{workflow.name}</span>
-            <span className="text-xs text-muted">
+            <span className="truncate text-sm font-medium text-foreground">{workflow.name}</span>
+            {workflow.description ? (
+              <span className="line-clamp-2 text-xs text-muted">{workflow.description}</span>
+            ) : null}
+          </div>
+          <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted">
+            <span className="truncate">
               {workflow.published_version
                 ? t("workflows.version", { version: workflow.published_version })
                 : t("workflows.unpublished")}
@@ -68,20 +80,15 @@ function WorkflowList({ workflows }: { workflows: WorkflowSummaryResponse[] }) {
                 ? ` · ${t("workflows.nextRun", { at: format.dateTime(workflow.next_run_at) })}`
                 : null}
             </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Badge tone={workflow.enabled ? "success" : "neutral"}>
-              {workflow.enabled ? t("workflows.on") : t("workflows.off")}
-            </Badge>
             <ArrowRight
               size={15}
               aria-hidden="true"
-              className="text-muted group-hover:text-foreground"
+              className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
             />
           </div>
         </Link>
       ))}
-    </ListCard>
+    </CardGrid>
   );
 }
 
