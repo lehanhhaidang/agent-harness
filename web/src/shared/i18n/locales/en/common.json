@@ -1814,5 +1814,123 @@
     "unused": "Not used yet",
     "deleteTitle": "Delete {{name}}?",
     "deleteHint": "The saved token is deleted. The bot itself stays on the platform."
+  },
+  "templates": {
+    "title": "Start from a template",
+    "badge": "Template",
+    "preview": "Preview",
+    "close": "Close",
+    "use": "Use template",
+    "soon": "Coming soon: using a template will create a draft for you.",
+    "needsTitle": "What you prepare",
+    "description": {
+      "agent": "Ready-made agents for common jobs. Preview one to see what it does and what it needs.",
+      "workflow": "Ready-made workflows for common jobs. Preview one to see its steps and what it needs."
+    },
+    "stepsTitle": {
+      "agent": "What the agent does",
+      "workflow": "Steps"
+    },
+    "items": {
+      "shopSupport": {
+        "title": "Shop customer support",
+        "description": "Answers customers about products, sizes, shipping and returns from your policies, and looks up orders.",
+        "steps": [
+          "Answers from your return policy, size chart and shipping rules.",
+          "Looks up an order's status through your shop's API.",
+          "Asks an admin before creating a refund request."
+        ],
+        "needs": [
+          "A model.",
+          "A knowledge base with your policies.",
+          "A website widget, and optionally a tool for your shop's order API."
+        ]
+      },
+      "hrAssistant": {
+        "title": "Internal HR assistant",
+        "description": "Answers staff questions about leave, benefits and rules from the employee handbook.",
+        "steps": [
+          "Answers from the employee handbook, with sources.",
+          "Says who to contact when the handbook has no answer.",
+          "Is only reachable by workspace members, on a private chat page."
+        ],
+        "needs": [
+          "A model and a knowledge base with the handbook.",
+          "A private standalone chat page."
+        ]
+      },
+      "contentWriter": {
+        "title": "Brand content writer",
+        "description": "Writes posts, captions and product descriptions in your brand's voice.",
+        "steps": [
+          "Follows your brand guide's tone and words.",
+          "Writes several versions to choose from.",
+          "Keeps product facts to what your documents say."
+        ],
+        "needs": ["A model.", "A knowledge base with your brand guide and product sheets."]
+      },
+      "morningDigest": {
+        "title": "Morning news digest",
+        "description": "Every morning, reads a news page, summarizes it, waits for your approval, and posts it to Telegram.",
+        "steps": [
+          "Starts on a schedule, every morning.",
+          "Reads the news page with the web tool.",
+          "Summarizes the articles with an LLM step.",
+          "Waits for an admin to approve the summary.",
+          "Sends it to a Telegram chat or channel."
+        ],
+        "needs": [
+          "A model.",
+          "The web page tool.",
+          "A Telegram connection, with the bot in your chat or channel."
+        ]
+      },
+      "contactTriage": {
+        "title": "Contact form triage",
+        "description": "Sorts messages from your website's contact form and alerts sales about hot leads on Telegram.",
+        "steps": [
+          "Starts from a webhook your contact form calls.",
+          "Classifies the message with an LLM step (lead, support, spam).",
+          "Checks whether it is a hot lead.",
+          "Sends hot leads to the sales chat on Telegram."
+        ],
+        "needs": [
+          "A model.",
+          "A Telegram connection, and your form calling the workflow's webhook."
+        ]
+      },
+      "reviewReplies": {
+        "title": "Reply to reviews",
+        "description": "Drafts a reply to each new review in your brand's voice, for an admin to approve.",
+        "steps": [
+          "Starts from a webhook with a list of new reviews.",
+          "Goes through the reviews one by one.",
+          "Drafts each reply with your support agent.",
+          "Waits for an admin to approve the replies.",
+          "Sends the approved replies to a Telegram chat to post."
+        ],
+        "needs": [
+          "An agent with your policies, such as the Shop customer support template.",
+          "A webhook from your review source.",
+          "A Telegram connection."
+        ]
+      },
+      "priceWatch": {
+        "title": "Competitor price watch",
+        "description": "Checks competitors' product pages on a schedule and tells you when a price changes.",
+        "steps": [
+          "Starts on a schedule.",
+          "Goes through your list of product pages.",
+          "Reads each page with the web tool.",
+          "Compares the price with an LLM step.",
+          "Sends a Telegram message when a price changed."
+        ],
+        "needs": [
+          "A model and the web page tool.",
+          "The list of product pages.",
+          "A Telegram connection."
+        ]
+      }
+    }
   }
 }

@@ -166,3 +166,32 @@ export function FieldSkeleton({
     </div>
   );
 }
+
+/** Placeholders for a `CardGrid` of cards while a list loads. */
+export function CardGridSkeleton({ cards = 3, label }: { cards?: number; label?: string }) {
+  return (
+    <div
+      role={label ? "status" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : "true"}
+      className="skeleton-reveal grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+    >
+      {Array.from({ length: cards }, (_, index) => (
+        <div
+          key={index}
+          className="flex min-h-36 flex-col gap-3 rounded-panel border border-border bg-surface p-4"
+        >
+          <div className="flex items-center gap-2.5">
+            <Skeleton className="size-2 shrink-0 rounded-full" />
+            <Skeleton className={cx("h-4", ROW_TITLE_WIDTHS[index % ROW_TITLE_WIDTHS.length])} />
+          </div>
+          <Skeleton className={cx("h-3", ROW_SUB_WIDTHS[index % ROW_SUB_WIDTHS.length])} />
+          <div className="mt-auto flex items-center justify-between">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="size-4 rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
