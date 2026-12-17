@@ -344,6 +344,7 @@ function ToolSettings(props: SettingsProps) {
         />
       </Row>
       <Row label={t("workflows.tool.arguments")} issue={props.issueOf("arguments")}>
+        <p className="text-xs text-muted">{t("workflows.tool.argumentsHint")}</p>
         <RowList
           items={args}
           blank={{ name: "", value: "" }}

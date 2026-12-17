@@ -1645,7 +1645,8 @@
       "arguments": "Arguments",
       "argument": "Argument",
       "value": "Value",
-      "needsApproval": "Needs approval"
+      "needsApproval": "Needs approval",
+      "argumentsHint": "Each value follows the type the tool asks for: write lists and objects as JSON, such as [\"a\", \"b\"], and numbers or true/false as they are. A value that is exactly one variable keeps its type."
     },
     "knowledge": {
       "bases": "Knowledge bases",
