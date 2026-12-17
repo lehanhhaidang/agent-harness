@@ -13,7 +13,7 @@ from typing import Any
 
 from enums.deployments import DeploymentKind
 from enums.tools import ToolErrorCode
-from libs.caller import AdminCaller, AppId, ChatCaller
+from libs.caller import AdminCaller, AppId, ChatCaller, DeploymentId
 from services.admin_tools.contracts import AdminCallers, AdminToolRefusedError
 from services.apps.contracts import AppRecord, AppsError, ModelChoice
 from services.apps.service import AppService, AppSettingsInput, PromptService
@@ -33,7 +33,21 @@ NOT_ALLOWED = (
     "Only an owner or admin chatting in the Admin UI can do this. Nothing was changed; tell the user to sign in "
     "to the Admin UI as an admin."
 )
+NEW_WIDGET_NAME = "Web widget"
+NO_WIDGET = "This agent has no widget yet. set_widget_access creates one."
 OWN_APP = "This assistant cannot change its own app. Nothing was changed; the admin can change it on the Admin UI."
+
+
+@dataclass(frozen=True, slots=True)
+class WidgetAccess:
+    """A change to a widget; None leaves a value as it is."""
+
+    enabled: bool | None = None
+    allowed_origins: Sequence[str] | None = None
+    anonymous_access: bool | None = None
+    """Lets visitors chat without signing in on the host site."""
+    deployment_id: DeploymentId | None = None
+    """Which widget; needed only when the agent has several."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,16 +108,21 @@ class AdminToolService:
             check = self.providers.check_connection(caller, provider, model)
         return {"ok": check.ok, "problem": None if check.ok else (check.message or str(check.error_kind))}
 
-    def embed_snippet(self, context: ToolContext, app_id: AppId) -> dict[str, Any]:
+    def embed_snippet(
+        self, context: ToolContext, app_id: AppId, deployment_id: DeploymentId | None = None
+    ) -> dict[str, Any]:
         caller = self._admin(context)
         with _refusals():
-            widget = self._widget(caller, app_id)
+            widget = self._widget(caller, app_id, deployment_id)
+        if widget is None:
+            return {"widget": None, "message": NO_WIDGET}
         origin = self.public_url or "https://<your Agent Harness address>"
         settings = f'appCode: "{widget.code}"'
         if widget.anonymous_enabled:
             settings += f', siteKey: "{widget.site_key}"'
         loader = f'<script src="{origin}/embed.js"></script>'
         return {
+            "widget": {"id": str(widget.id), "name": widget.name},
             "enabled": widget.enabled,
             "allowed_origins": list(widget.allowed_origins),
             "snippet": f"{loader}\n<script>HarnessChat.init({{ {settings} }});</script>",
@@ -126,13 +145,7 @@ class AdminToolService:
             current = self.apps.get(caller, app_id).settings
             data = AppSettingsInput(
                 name=name if name is not None else current.name,
-                allowed_origins=list(current.allowed_origins),
                 model=model if model is not None else current.model,
-                anonymous_enabled=current.anonymous_enabled,
-                jwt_issuer=current.jwt_issuer,
-                jwt_audience=current.jwt_audience,
-                jwks_url=current.jwks_url,
-                history_enabled=current.history_enabled,
                 show_tool_activity=current.show_tool_activity,
             )
             app = self.apps.update(caller, app_id, data)
@@ -175,19 +188,19 @@ class AdminToolService:
             state = self.prompts.publish(caller, app_id)
         return {"app_id": str(app_id), "published_version": state.published_version}
 
-    def set_widget_access(
-        self,
-        context: ToolContext,
-        app_id: AppId,
-        enabled: bool | None,
-        allowed_origins: Sequence[str] | None,
-        anonymous_access: bool | None,
-    ) -> dict[str, Any]:
-        """`anonymous_access` lets visitors chat without signing in on the host site."""
+    def set_widget_access(self, context: ToolContext, app_id: AppId, access: WidgetAccess) -> dict[str, Any]:
+        """Without `access.deployment_id` it changes the agent's only widget, or creates one, turned on unless
+        `enabled` is false, when the agent has none (spec AC-02, item 10).
+        """
         caller = self._admin(context)
         _not_own(context, app_id)
         with _refusals():
-            widget = self._widget(caller, app_id)
+            widget = self._widget(caller, app_id, access.deployment_id)
+            enabled, allowed_origins, anonymous_access = access.enabled, access.allowed_origins, access.anonymous_access
+            created = widget is None
+            if widget is None:
+                widget = self.deployments.create(caller, app_id, DeploymentKind.WIDGET, NEW_WIDGET_NAME)
+                enabled = True if enabled is None else enabled
             fields: set[str] = set()
             patch = DeploymentPatch(fields=frozenset())
             if enabled is not None:
@@ -200,7 +213,7 @@ class AdminToolService:
                 fields.add("anonymous_enabled")
                 patch = replace(patch, anonymous_enabled=anonymous_access)
             saved = self.deployments.update(caller, widget.id, replace(patch, fields=frozenset(fields)))
-        return _deployment(saved)
+        return {**_deployment(saved), "created": created}
 
     # ---------- the key form ----------
 
@@ -236,11 +249,28 @@ class AdminToolService:
             "published": None if published is None else published[:PROMPT_PREVIEW_CHARS],
         }
 
-    def _widget(self, caller: AdminCaller, app_id: AppId) -> DeploymentRecord:
+    def _widget(
+        self, caller: AdminCaller, app_id: AppId, deployment_id: DeploymentId | None
+    ) -> DeploymentRecord | None:
+        """The widget `deployment_id` names, else the agent's only widget; None when it has none.
+
+        Refuses an id that is not a widget of this agent, and several widgets without an id (spec AC-02, item 11).
+        """
         widgets = [d for d in self.deployments.list_by_app(caller, app_id) if d.kind is DeploymentKind.WIDGET]
-        if not widgets:
-            raise AdminToolRefusedError(ToolErrorCode.ADMIN_TOOL_FAILED, "This app has no widget.")
-        return min(widgets, key=lambda d: d.created_at)
+        if deployment_id is not None:
+            named = next((w for w in widgets if w.id == deployment_id), None)
+            if named is None:
+                raise AdminToolRefusedError(
+                    ToolErrorCode.ADMIN_TOOL_FAILED, "This agent has no widget with that id. Nothing was changed."
+                )
+            return named
+        if len(widgets) > 1:
+            listed = ", ".join(f"{w.name} ({w.id})" for w in sorted(widgets, key=lambda w: w.created_at))
+            raise AdminToolRefusedError(
+                ToolErrorCode.ADMIN_TOOL_FAILED,
+                f"This agent has several widgets: {listed}. Ask the admin which one, then pass its deployment_id.",
+            )
+        return widgets[0] if widgets else None
 
 
 def _not_own(context: ToolContext, app_id: AppId) -> None:

@@ -232,41 +232,13 @@ export type AppKnowledgeBody = {
  */
 export type AppResponse = {
     /**
-     * Allowed Origins
-     */
-    allowed_origins: Array<string>;
-    /**
-     * Anonymous Enabled
-     */
-    anonymous_enabled: boolean;
-    /**
-     * App Code
-     */
-    app_code: string;
-    /**
      * Created At
      */
     created_at: string;
     /**
-     * History Enabled
-     */
-    history_enabled: boolean;
-    /**
      * Id
      */
     id: string;
-    /**
-     * Jwks Url
-     */
-    jwks_url: string | null;
-    /**
-     * Jwt Audience
-     */
-    jwt_audience: string | null;
-    /**
-     * Jwt Issuer
-     */
-    jwt_issuer: string | null;
     model: ModelChoiceBody;
     /**
      * Name
@@ -276,10 +248,6 @@ export type AppResponse = {
      * Show Tool Activity
      */
     show_tool_activity: boolean;
-    /**
-     * Site Key
-     */
-    site_key: string;
 };
 
 /**
@@ -308,30 +276,6 @@ export type AppRetrievalBody = {
  * AppSettingsBody
  */
 export type AppSettingsBody = {
-    /**
-     * Allowed Origins
-     */
-    allowed_origins?: Array<string>;
-    /**
-     * Anonymous Enabled
-     */
-    anonymous_enabled?: boolean;
-    /**
-     * History Enabled
-     */
-    history_enabled?: boolean;
-    /**
-     * Jwks Url
-     */
-    jwks_url?: string | null;
-    /**
-     * Jwt Audience
-     */
-    jwt_audience?: string | null;
-    /**
-     * Jwt Issuer
-     */
-    jwt_issuer?: string | null;
     model?: ModelChoiceBody;
     /**
      * Name
@@ -1229,30 +1173,6 @@ export type ConversationSummaryResponse = {
  * CreateAppBody
  */
 export type CreateAppBody = {
-    /**
-     * Allowed Origins
-     */
-    allowed_origins?: Array<string>;
-    /**
-     * Anonymous Enabled
-     */
-    anonymous_enabled?: boolean;
-    /**
-     * History Enabled
-     */
-    history_enabled?: boolean;
-    /**
-     * Jwks Url
-     */
-    jwks_url?: string | null;
-    /**
-     * Jwt Audience
-     */
-    jwt_audience?: string | null;
-    /**
-     * Jwt Issuer
-     */
-    jwt_issuer?: string | null;
     model?: ModelChoiceBody;
     /**
      * Name
@@ -5710,36 +5630,6 @@ export type GetAppReadinessResponses = {
 };
 
 export type GetAppReadinessResponse = GetAppReadinessResponses[keyof GetAppReadinessResponses];
-
-export type RotateSiteKeyData = {
-    body?: never;
-    path: {
-        /**
-         * App Id
-         */
-        app_id: string;
-    };
-    query?: never;
-    url: '/console/api/apps/{app_id}/site-key';
-};
-
-export type RotateSiteKeyErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type RotateSiteKeyError = RotateSiteKeyErrors[keyof RotateSiteKeyErrors];
-
-export type RotateSiteKeyResponses = {
-    /**
-     * Successful Response
-     */
-    200: AppResponse;
-};
-
-export type RotateSiteKeyResponse = RotateSiteKeyResponses[keyof RotateSiteKeyResponses];
 
 export type ListAttachedToolsData = {
     body?: never;

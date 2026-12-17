@@ -26,7 +26,6 @@ from services.deployments.contracts import (
     InvalidDeploymentKindError,
     NewDeployment,
     PlaygroundTarget,
-    PrimaryDeploymentError,
     PrivateStandaloneTarget,
     RateLimitValues,
     SigningKeyConflictError,
@@ -374,19 +373,6 @@ class SqlDeploymentStore:
             dep = self._load_deployment(session, workspace_id, deployment_id, for_update=True)
             if dep.kind is DeploymentKind.CONSOLE:
                 raise InvalidDeploymentKindError
-            if dep.kind is DeploymentKind.WIDGET:
-                primary = session.scalar(
-                    select(Deployment.id)
-                    .where(
-                        Deployment.workspace_id == workspace_id,
-                        Deployment.app_id == dep.app_id,
-                        Deployment.kind == DeploymentKind.WIDGET,
-                    )
-                    .order_by(Deployment.created_at, Deployment.id)
-                    .limit(1)
-                )
-                if primary == dep.id:
-                    raise PrimaryDeploymentError
             session.delete(dep)
 
     def _load_kind(

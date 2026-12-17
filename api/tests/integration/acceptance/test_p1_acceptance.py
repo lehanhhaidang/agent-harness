@@ -91,15 +91,18 @@ def acceptance_app(client: TestClient, host: HostIdentity) -> dict:
     for agent in (app, sales):
         console.call("PUT", f"/apps/{agent['id']}/prompt/draft", json={"content": "You answer staff questions."})
         console.call("POST", f"/apps/{agent['id']}/prompt/publish")
-    settings = {
-        "name": "Intranet",
-        "model": {"provider": "openai", "model": "gpt-test"},
+    settings = {"name": "Intranet", "model": {"provider": "openai", "model": "gpt-test"}}
+    app = console.call("PUT", f"/apps/{app['id']}", json=settings)
+    widget = console.call("POST", f"/apps/{app['id']}/deployments", json={"kind": "widget", "name": "Intranet"})
+    sign_in = {
+        "enabled": True,
         "jwt_issuer": ISSUER,
         "jwt_audience": AUDIENCE,
         "jwks_url": host.jwks_url,
         "allowed_origins": ["https://intranet.example"],
     }
-    app = console.call("PUT", f"/apps/{app['id']}", json=settings)
+    widget = console.call("PATCH", f"/deployments/{widget['id']}", json=sign_in)
+    app = app | {"app_code": widget["code"]}
     console.call(
         "PUT", f"/apps/{app['id']}/knowledge", json={"knowledge_base_ids": [console.base("hr-handbook", HR_TEXT)]}
     )

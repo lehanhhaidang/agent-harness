@@ -7,6 +7,7 @@ import {
   attachToolMutation,
   detachToolMutation,
   editAttachedToolMutation,
+  listAppDeploymentsOptions,
   listAttachedToolsOptions,
   listAttachedToolsQueryKey,
   listAvailableToolsOptions,
@@ -14,6 +15,15 @@ import {
   listToolUsesQueryKey,
   setToolLimitsMutation,
 } from "@/shared/api";
+
+/**
+ * Whether a turned-on deployment of the agent lets visitors in without signing in (a widget's anonymous access or a
+ * public chat page): they cannot confirm calls themselves, so an admin approves.
+ */
+export function useAdmitsVisitors(appId: string): boolean {
+  const deployments = useQuery(listAppDeploymentsOptions({ path: { app_id: appId } }));
+  return (deployments.data ?? []).some((d) => d.enabled && d.anonymous_enabled);
+}
 
 export function useAttachedTools(appId: string) {
   return useQuery(listAttachedToolsOptions({ path: { app_id: appId } }));

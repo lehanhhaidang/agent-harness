@@ -362,67 +362,15 @@
       },
       "AppResponse": {
         "properties": {
-          "allowed_origins": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allowed Origins",
-            "type": "array"
-          },
-          "anonymous_enabled": {
-            "title": "Anonymous Enabled",
-            "type": "boolean"
-          },
-          "app_code": {
-            "title": "App Code",
-            "type": "string"
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
           },
-          "history_enabled": {
-            "title": "History Enabled",
-            "type": "boolean"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
-          },
-          "jwks_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwks Url"
-          },
-          "jwt_audience": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwt Audience"
-          },
-          "jwt_issuer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwt Issuer"
           },
           "model": {
             "$ref": "#/components/schemas/ModelChoiceBody"
@@ -434,24 +382,12 @@
           "show_tool_activity": {
             "title": "Show Tool Activity",
             "type": "boolean"
-          },
-          "site_key": {
-            "title": "Site Key",
-            "type": "string"
           }
         },
         "required": [
           "id",
-          "app_code",
-          "site_key",
           "name",
-          "allowed_origins",
           "model",
-          "anonymous_enabled",
-          "jwt_issuer",
-          "jwt_audience",
-          "jwks_url",
-          "history_enabled",
           "show_tool_activity",
           "created_at"
         ],
@@ -492,60 +428,6 @@
       },
       "AppSettingsBody": {
         "properties": {
-          "allowed_origins": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Allowed Origins",
-            "type": "array"
-          },
-          "anonymous_enabled": {
-            "default": false,
-            "title": "Anonymous Enabled",
-            "type": "boolean"
-          },
-          "history_enabled": {
-            "default": true,
-            "title": "History Enabled",
-            "type": "boolean"
-          },
-          "jwks_url": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwks Url"
-          },
-          "jwt_audience": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwt Audience"
-          },
-          "jwt_issuer": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwt Issuer"
-          },
           "model": {
             "$ref": "#/components/schemas/ModelChoiceBody"
           },
@@ -2093,60 +1975,6 @@
       },
       "CreateAppBody": {
         "properties": {
-          "allowed_origins": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Allowed Origins",
-            "type": "array"
-          },
-          "anonymous_enabled": {
-            "default": false,
-            "title": "Anonymous Enabled",
-            "type": "boolean"
-          },
-          "history_enabled": {
-            "default": true,
-            "title": "History Enabled",
-            "type": "boolean"
-          },
-          "jwks_url": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwks Url"
-          },
-          "jwt_audience": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwt Audience"
-          },
-          "jwt_issuer": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Jwt Issuer"
-          },
           "model": {
             "$ref": "#/components/schemas/ModelChoiceBody"
           },
@@ -9474,50 +9302,6 @@
         "summary": "Get App Readiness",
         "tags": [
           "deployments"
-        ]
-      }
-    },
-    "/console/api/apps/{app_id}/site-key": {
-      "post": {
-        "description": "Issue a new public site key. Pages embedding the old key stop working for anonymous visitors.",
-        "operationId": "rotate_site_key",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "app_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "App Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Rotate Site Key",
-        "tags": [
-          "apps"
         ]
       }
     },

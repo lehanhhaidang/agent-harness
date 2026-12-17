@@ -24,7 +24,7 @@ Tell it what you want, for example "Make a support chatbot for my shop". It work
 2. Creates the agent with a model.
 3. Writes the prompt with you, then publishes it.
 4. Creates a knowledge base and attaches it to the agent.
-5. Turns on the widget for the sites you name and shows the code to paste into your website.
+5. Adds a widget for the sites you name, or changes the one the agent has, and shows the code to paste into your website. When the agent has several widgets, it asks which one.
 
 It asks you when a choice is yours, such as a name, a model, or which site may embed the chat.
 

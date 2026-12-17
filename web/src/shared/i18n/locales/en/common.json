@@ -771,7 +771,7 @@
         "failing": "{{name}} has neither anonymous access with an origin nor host sign-in"
       },
       "no_deployment": {
-        "failing": "No deployment is turned on"
+        "failing": "Not reachable by end users yet. Add a deployment, or use the agent in a workflow or as a tool."
       },
       "console_replaced": {
         "failing": "{{name}} is off: another agent's console assistant is active"
@@ -973,7 +973,8 @@
     "serverKeyHint": "Your server calls as itself. It may name its own user with external_user_id, for example a Telegram chat id.",
     "publicHint": "Anyone with the link can chat without signing in.",
     "privateHint": "Members of this workspace chat after signing in.",
-    "attributes": "Claims passed to the prompt"
+    "attributes": "Claims passed to the prompt",
+    "empty": "No deployment yet. Add a widget, a chat page, or API access when people should reach this agent. An agent used only in workflows or as a tool needs none."
   },
   "toolArguments": {
     "none": "No details.",

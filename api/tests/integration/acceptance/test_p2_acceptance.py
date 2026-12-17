@@ -79,10 +79,8 @@ class World:
         bases = [console.base("staff-handbook", STAFF_TEXT), console.base("store-faq", GUEST_TEXT)]
         console.call("PUT", f"/apps/{app_id}/knowledge", json={"knowledge_base_ids": bases})
 
-        deployments = console.call("GET", f"/apps/{app_id}/deployments")
-        self.widget = next(d for d in deployments if d["kind"] == "widget")
         self.widget = self.patch(
-            self.widget,
+            self.create("widget", "Web widget"),
             allowed_origins=[HOST_ORIGIN],
             anonymous_enabled=True,
             jwks_url=host.jwks_url,

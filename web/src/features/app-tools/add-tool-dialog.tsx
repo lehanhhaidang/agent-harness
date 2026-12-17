@@ -22,7 +22,7 @@ import {
   useToast,
 } from "@/shared/ui";
 
-import { useAttachTool, useAvailableTools } from "./app-tool-queries";
+import { useAdmitsVisitors, useAttachTool, useAvailableTools } from "./app-tool-queries";
 import { PolicyForm } from "./policy-form";
 
 const SOURCES: readonly ToolSource[] = ["native", "mcp", "openapi", "http", "app"];
@@ -50,6 +50,7 @@ function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => v
   const errorText = useApiErrorText();
   const toast = useToast();
   const available = useAvailableTools(app.id);
+  const visitors = useAdmitsVisitors(app.id);
   const attach = useAttachTool();
   const [picked, setPicked] = useState<AvailableToolResponse | null>(null);
 
@@ -79,7 +80,7 @@ function AddToolSteps({ app, limits, onClose }: DialogProps & { onClose: () => v
           policy: picked.suggested_policy,
           unavailable: null,
         }}
-        visitors={app.anonymous_enabled}
+        visitors={visitors}
         limits={limits}
         submitLabel={t("appTools.attach")}
         pending={attach.isPending}

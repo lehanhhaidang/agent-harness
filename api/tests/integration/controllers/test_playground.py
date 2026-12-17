@@ -58,7 +58,7 @@ def test_playground_answers_with_the_draft_and_stays_hidden(client: TestClient) 
     assert client.get("/widget/api/conversations", headers=auth).status_code == 403
 
     kinds = [d["kind"] for d in client.get(f"/console/api/apps/{app['id']}/deployments").json()]
-    assert "playground" not in kinds
+    assert kinds == []  # the playground stays hidden, and a new agent has no deployment (spec AC-02, item 3)
 
 
 def test_playground_for_an_unknown_app_is_not_found(client: TestClient) -> None:

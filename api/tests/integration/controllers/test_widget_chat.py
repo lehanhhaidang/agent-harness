@@ -52,15 +52,21 @@ def ready_app(client: TestClient, *, publish: bool = True) -> dict:
     client.put(f"{prompt}/draft", json={"content": "You are a helpful assistant."}, headers=csrf)
     if publish:
         client.post(f"{prompt}/publish", headers=csrf)
-    settings = {
-        "name": "Support",
-        "model": body["model"],
-        "anonymous_enabled": True,
-        "allowed_origins": [HOST_ORIGIN],
-    }
-    app = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf).json()
+    widget = add_widget(client, csrf, app["id"], anonymous_enabled=True, allowed_origins=[HOST_ORIGIN])
     client.cookies.clear()
-    return app
+    return app | {"app_code": widget["code"], "site_key": widget["site_key"]}
+
+
+def add_widget(client: TestClient, csrf: dict[str, str], app_id: str, **settings: object) -> dict:
+    """A widget deployment of the app, turned on, with `settings` (agents start with no deployment, spec AC-02)."""
+    base = f"/console/api/apps/{app_id}/deployments"
+    created = client.post(base, json={"kind": "widget", "name": "Web widget"}, headers=csrf)
+    assert created.status_code == 201, created.text
+    patched = client.patch(
+        f"/console/api/deployments/{created.json()['id']}", json={"enabled": True, **settings}, headers=csrf
+    )
+    assert patched.status_code == 200, patched.text
+    return patched.json()
 
 
 def widget_token(client: TestClient, app: dict) -> dict[str, str]:

@@ -19,10 +19,10 @@ from pydantic import BaseModel, Field
 from enums.approvals import InputAction, InputKind
 from enums.providers import FieldType
 from enums.tools import AdminToolGroup, ToolErrorCode
-from libs.caller import AppId
+from libs.caller import AppId, DeploymentId
 from providers.tool.base import Handler, NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.admin_tools.contracts import ASK_BEFORE_CHANGING, AdminToolRefusedError
-from services.admin_tools.service import AdminToolService
+from services.admin_tools.service import AdminToolService, WidgetAccess
 from services.apps.contracts import ModelChoice
 from services.chat.contracts import InputAsk, ToolOutcome
 from services.knowledge.contracts import EmbeddingChoice, KnowledgeBaseId
@@ -84,8 +84,17 @@ class AttachKnowledgeArgs(ToolArguments):
     knowledge_base_ids: list[UUID] = Field(min_length=1, max_length=10)
 
 
+WIDGET_ID = "The widget's id from app_details; needed only when the agent has several widgets."
+
+
+class EmbedArgs(ToolArguments):
+    app_id: UUID
+    deployment_id: UUID | None = Field(default=None, description=WIDGET_ID)
+
+
 class WidgetArgs(ToolArguments):
     app_id: UUID
+    deployment_id: UUID | None = Field(default=None, description=WIDGET_ID)
     enabled: bool | None = Field(default=None, description="Turn the widget on or off.")
     allowed_origins: list[str] | None = Field(
         default=None, max_length=20, description="Every site that may embed it, such as https://shop.example.com."
@@ -150,7 +159,7 @@ MANIFEST = ToolPluginManifest(
             CheckProviderArgs,
         ),
         _spec(
-            "embed_snippet", "Embed snippet", READ, "Get the script tag that embeds an agent's chat widget.", AppArgs
+            "embed_snippet", "Embed snippet", READ, "Get the script tag that embeds an agent's chat widget.", EmbedArgs
         ),
         _spec(
             "create_app", "Create an agent", CHANGE, "Create a chatbot agent with a name and a model.", CreateAppArgs
@@ -188,7 +197,8 @@ MANIFEST = ToolPluginManifest(
             "set_widget_access",
             "Change widget access",
             SENSITIVE,
-            "Turn an agent's widget on or off, set the sites that may embed it, and visitor access.",
+            "Turn an agent's widget on or off, set the sites that may embed it, and visitor access. Creates the "
+            "widget when the agent has none.",
             WidgetArgs,
         ),
         _spec(
@@ -206,6 +216,10 @@ ADMIN_TOOL_NAMES = frozenset(spec.name for spec in MANIFEST.tools)
 type Action = Callable[[AdminToolService, ToolContext, Any], dict[str, Any]]
 
 
+def _deployment(deployment_id: UUID | None) -> DeploymentId | None:
+    return None if deployment_id is None else DeploymentId(deployment_id)
+
+
 def _model(provider: str | None, model: str | None) -> ModelChoice | None:
     return None if provider is None and model is None else ModelChoice(provider=provider, model=model)
 
@@ -214,7 +228,7 @@ ACTIONS: dict[str, tuple[type[ToolArguments], Action]] = {
     "workspace_overview": (NoArgs, lambda s, c, _: s.workspace_overview(c)),
     "app_details": (AppArgs, lambda s, c, a: s.app_details(c, AppId(a.app_id))),
     "check_provider": (CheckProviderArgs, lambda s, c, a: s.check_provider(c, a.provider, a.model)),
-    "embed_snippet": (AppArgs, lambda s, c, a: s.embed_snippet(c, AppId(a.app_id))),
+    "embed_snippet": (EmbedArgs, lambda s, c, a: s.embed_snippet(c, AppId(a.app_id), _deployment(a.deployment_id))),
     "create_app": (
         CreateAppArgs,
         lambda s, c, a: s.create_app(c, a.name, _model(a.provider, a.model) or ModelChoice()),
@@ -237,7 +251,11 @@ ACTIONS: dict[str, tuple[type[ToolArguments], Action]] = {
     "publish_prompt": (AppArgs, lambda s, c, a: s.publish_prompt(c, AppId(a.app_id))),
     "set_widget_access": (
         WidgetArgs,
-        lambda s, c, a: s.set_widget_access(c, AppId(a.app_id), a.enabled, a.allowed_origins, a.anonymous_access),
+        lambda s, c, a: s.set_widget_access(
+            c,
+            AppId(a.app_id),
+            WidgetAccess(a.enabled, a.allowed_origins, a.anonymous_access, _deployment(a.deployment_id)),
+        ),
     ),
 }
 

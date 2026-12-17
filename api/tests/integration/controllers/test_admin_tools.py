@@ -199,6 +199,34 @@ def test_a_sensitive_change_always_asks(client: TestClient) -> None:
     assert result_of(world.told[0])["published_version"] == 1
 
 
+def test_widget_tools_create_a_missing_widget_and_ask_which_of_several(client: TestClient) -> None:
+    """Spec AC-02, items 10 to 12: agents start with no widget."""
+    world = World(client)
+    world.open_console("embed_snippet", "set_widget_access")
+    other = client.post("/console/api/apps", json={"name": "Other"}, headers=world.csrf).json()
+    deployments = f"/console/api/apps/{other['id']}/deployments"
+
+    world.chat("embed_snippet", {"app_id": other["id"]}, token=world.playground())
+    assert result_of(world.told[-1])["widget"] is None
+
+    access = {"app_id": other["id"], "allowed_origins": ["https://shop.example.com"], "anonymous_access": True}
+    world.approve(world.chat("set_widget_access", access))
+    created = result_of(world.told[-1])
+    [widget] = client.get(deployments).json()
+    assert (created["created"], widget["enabled"], widget["anonymous_enabled"]) == (True, True, True)
+    assert widget["allowed_origins"] == ["https://shop.example.com"]
+
+    second = client.post(deployments, json={"kind": "widget", "name": "Docs site"}, headers=world.csrf).json()
+    world.approve(world.chat("set_widget_access", {"app_id": other["id"], "enabled": False}))
+    assert "several widgets" in world.told[-1]
+    assert {d["id"]: d["enabled"] for d in client.get(deployments).json()} == {widget["id"]: True, second["id"]: False}
+
+    named = {"app_id": other["id"], "deployment_id": second["id"], "enabled": True}
+    world.approve(world.chat("set_widget_access", named))
+    assert result_of(world.told[-1])["created"] is False
+    assert {d["id"]: d["enabled"] for d in client.get(deployments).json()} == {widget["id"]: True, second["id"]: True}
+
+
 def test_the_assistant_cannot_change_its_own_app(client: TestClient) -> None:
     """Item 9."""
     world = World(client)

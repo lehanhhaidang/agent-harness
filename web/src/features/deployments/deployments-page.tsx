@@ -50,11 +50,17 @@ export function DeploymentsPage({ appId }: { appId: string }) {
   return (
     <>
       <PageHeader title={t("appNav.deployments")} actions={<AddDeploymentDialog appId={appId} />} />
-      <ListCard>
-        {listed.map((deployment) => (
-          <DeploymentRow key={deployment.id} appId={appId} deployment={deployment} />
-        ))}
-      </ListCard>
+      {listed.length === 0 ? (
+        <p className="rounded-panel border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
+          {t("deployments.empty")}
+        </p>
+      ) : (
+        <ListCard>
+          {listed.map((deployment) => (
+            <DeploymentRow key={deployment.id} appId={appId} deployment={deployment} />
+          ))}
+        </ListCard>
+      )}
     </>
   );
 }

@@ -28,6 +28,7 @@ import {
 
 import { AddToolDialog } from "./add-tool-dialog";
 import {
+  useAdmitsVisitors,
   useAttachedTools,
   useDetachTool,
   useEditAttachedTool,
@@ -86,6 +87,7 @@ function AttachedToolRow({
   const toast = useToast();
   const edit = useEditAttachedTool();
   const detach = useDetachTool();
+  const visitors = useAdmitsVisitors(app.id);
   const [editing, setEditing] = useState(false);
   const path = { app_id: app.id, tool: tool.tool };
   const name = tool.display_label ?? tool.tool;
@@ -144,7 +146,7 @@ function AttachedToolRow({
         <div className="rounded-control border border-border p-4">
           <PolicyForm
             tool={tool}
-            visitors={app.anonymous_enabled}
+            visitors={visitors}
             limits={limits}
             submitLabel={t("common.save")}
             pending={edit.isPending}

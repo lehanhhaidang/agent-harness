@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm
 from sqlalchemy import Engine
 
+from tests.integration.controllers.test_widget_chat import add_widget
+
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 ISSUER = "https://portal.acme.example"
 AUDIENCE = "harness-chat"
@@ -42,20 +44,17 @@ def _setup_app(client: TestClient) -> tuple[dict[str, str], dict[str, Any], dict
     assert created.status_code == 201, created.text
     app = created.json()
 
-    updated = client.put(
-        f"/console/api/apps/{app['id']}",
-        json={
-            "name": "Support",
-            "jwt_issuer": ISSUER,
-            "jwt_audience": AUDIENCE,
-            "allowed_origins": ["https://portal.acme.example"],
-        },
-        headers=csrf,
+    widget = add_widget(
+        client,
+        csrf,
+        app["id"],
+        jwt_issuer=ISSUER,
+        jwt_audience=AUDIENCE,
+        allowed_origins=["https://portal.acme.example"],
     )
-    assert updated.status_code == 200, updated.text
     deployments = client.get(f"/console/api/apps/{app['id']}/deployments").json()
-    assert len(deployments) == 1
-    return csrf, updated.json(), deployments[0]
+    assert [d["id"] for d in deployments] == [widget["id"]]
+    return csrf, app | {"app_code": widget["code"]}, widget
 
 
 def test_signing_key_lifecycle_rotation_dedup_and_limits(client: TestClient) -> None:

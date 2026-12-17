@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
+from tests.integration.controllers.test_widget_chat import add_widget
 
 HOST_ORIGIN = "https://host.example"
 
@@ -24,18 +25,18 @@ def configured_app(client: TestClient, host: HostIdentity, *, anonymous: bool = 
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
     app = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf).json()
-    settings = {
-        "name": "Support",
-        "anonymous_enabled": anonymous,
-        "jwt_issuer": ISSUER,
-        "jwt_audience": AUDIENCE,
-        "jwks_url": host.jwks_url,
-        "allowed_origins": [HOST_ORIGIN],
-    }
-    updated = client.put(f"/console/api/apps/{app['id']}", json=settings, headers=csrf)
-    assert updated.status_code == 200, updated.text
+    widget = add_widget(
+        client,
+        csrf,
+        app["id"],
+        anonymous_enabled=anonymous,
+        jwt_issuer=ISSUER,
+        jwt_audience=AUDIENCE,
+        jwks_url=host.jwks_url,
+        allowed_origins=[HOST_ORIGIN],
+    )
     client.cookies.clear()
-    return updated.json()
+    return app | {"app_code": widget["code"], "site_key": widget["site_key"], "widget_id": widget["id"]}
 
 
 def test_signed_in_user_gets_a_widget_token_with_verified_claims(client: TestClient, host: HostIdentity) -> None:

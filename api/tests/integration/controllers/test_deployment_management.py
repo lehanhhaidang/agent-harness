@@ -14,8 +14,7 @@ def test_create_update_rotate_and_delete_deployments(client: TestClient) -> None
     app = ready_app(client)
     csrf = sign_in(client)
     base = f"/console/api/apps/{app['id']}/deployments"
-    widgets = [d for d in client.get(base).json() if d["kind"] == "widget"]
-    primary = widgets[0]
+    primary = next(d for d in client.get(base).json() if d["kind"] == "widget")
 
     second = client.post(base, json={"kind": "widget", "name": "Docs site"}, headers=csrf)
     assert second.status_code == 201, second.text
@@ -41,10 +40,9 @@ def test_create_update_rotate_and_delete_deployments(client: TestClient) -> None
     rotated = client.post(f"/console/api/deployments/{dep['id']}/site-key", headers=csrf)
     assert rotated.json()["site_key"] != dep["site_key"]
 
-    primary_delete = client.delete(f"/console/api/deployments/{primary['id']}", headers=csrf)
-    assert (primary_delete.status_code, primary_delete.json()["code"]) == (422, "primary_deployment")
     assert client.delete(f"/console/api/deployments/{dep['id']}", headers=csrf).status_code == 204
     assert [d["id"] for d in client.get(base).json() if d["kind"] == "widget"] == [primary["id"]]
+    assert client.delete(f"/console/api/deployments/{primary['id']}", headers=csrf).status_code == 204
 
     console = client.post(base, json={"kind": "console", "name": "x"}, headers=csrf)
     assert console.status_code == 422

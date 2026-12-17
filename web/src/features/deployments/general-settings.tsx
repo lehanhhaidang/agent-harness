@@ -98,7 +98,7 @@ export function HistorySetting({ deployment }: { deployment: DeploymentResponse 
   );
 }
 
-/** Deletes the deployment; the app's first widget cannot be deleted. */
+/** Deletes the deployment. */
 export function DeleteDeployment({
   appId,
   deployment,

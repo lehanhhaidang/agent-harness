@@ -14,7 +14,6 @@ from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller
 from services.accounts.contracts import AccountStore, InvalidSessionError
 from services.admin_tools.contracts import AdminToolUse
 from services.apps.contracts import InvalidAppSettingsError
-from services.apps.service import SITE_KEY_BYTES, SITE_KEY_PREFIX
 from services.apps.validation import normalize_origins, optional_text
 from services.deployments.contracts import (
     CREATABLE_KINDS,
@@ -55,6 +54,8 @@ from services.deployments.contracts import (
 from services.widget.contracts import WidgetSession, WidgetTokenCodec
 
 CONSOLE_CODE_BYTES = 9
+SITE_KEY_BYTES = 24
+SITE_KEY_PREFIX = "pk_"
 MAX_LABEL_LENGTH = 128
 TOKEN_LEEWAY_SECONDS = 30
 ATTRIBUTE_CLAIMS = ("name", "email")
@@ -174,7 +175,7 @@ class DeploymentService:
         )
 
     def delete(self, caller: AdminCaller, deployment_id: DeploymentId) -> None:
-        """Raises `DeploymentNotFoundError`, `InvalidDeploymentKindError` (console), or `PrimaryDeploymentError`."""
+        """Raises `DeploymentNotFoundError` or `InvalidDeploymentKindError` (console)."""
         self.store.delete_deployment(caller.workspace_id, deployment_id)
 
     def list_chat_pages(self, caller: AdminCaller) -> list[ChatPage]:

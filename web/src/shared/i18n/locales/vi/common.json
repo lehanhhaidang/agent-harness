@@ -769,7 +769,7 @@
         "failing": "{{name}} không có truy cập ẩn danh kèm origin, cũng không có đăng nhập từ host"
       },
       "no_deployment": {
-        "failing": "Chưa bật deployment nào"
+        "failing": "Người dùng cuối chưa truy cập được. Thêm deployment, hoặc dùng agent trong workflow hay làm tool."
       },
       "console_replaced": {
         "failing": "{{name}} đang tắt: trợ lý console của agent khác đang hoạt động"
@@ -973,7 +973,8 @@
     "serverKeyHint": "Server của bạn gọi với tư cách chính nó. Có thể ghi rõ người dùng của mình bằng external_user_id, ví dụ id chat Telegram.",
     "publicHint": "Ai có đường dẫn cũng chat được mà không cần đăng nhập.",
     "privateHint": "Thành viên của workspace chat sau khi đăng nhập.",
-    "attributes": "Thông tin đưa vào prompt"
+    "attributes": "Thông tin đưa vào prompt",
+    "empty": "Chưa có deployment nào. Thêm widget, trang chat hoặc API khi muốn người dùng truy cập agent này. Agent chỉ dùng trong workflow hoặc làm tool thì không cần."
   },
   "toolArguments": {
     "none": "Không có chi tiết.",
