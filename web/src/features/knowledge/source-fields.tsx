@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { EmbeddingBody, ReaderKind, ReaderStatusResponse } from "@/shared/api";
-import { CheckboxField, FieldSkeleton, PairedModelFields, SelectField } from "@/shared/ui";
+import { CheckboxField, PairedModelFields, SelectField } from "@/shared/ui";
 
 import { useEmbeddingProviders, useReaderStatuses } from "./knowledge-queries";
 
@@ -39,37 +39,28 @@ export function ReaderFields({
 
   return (
     <div className="flex flex-col gap-3">
-      {!statuses.data && !statuses.isError ? (
-        <FieldSkeleton
-          name="reader"
-          defaultValue={currentReader}
-          label={t("knowledge.reader")}
-          description={t("knowledge.readerHint")}
-        />
-      ) : (
-        <SelectField
-          name="reader"
-          label={t("knowledge.reader")}
-          description={t("knowledge.readerHint")}
-          value={currentReader}
-          onValueChange={(next) => {
-            const kind = next as ReaderKind;
-            setCurrentReader(kind);
-            onChange?.({ reader: kind, reader_fallback: currentFallback });
-          }}
-          options={(
-            statuses.data ?? [{ kind: currentReader, configured: true, reachable: true }]
-          ).map((status) => {
-            const problem = readerProblem(status);
-            const label = t(`knowledge.readers.${status.kind}`);
-            return {
-              value: status.kind,
-              label: problem ? `${label} — ${t(problem)}` : label,
-              disabled: !status.configured,
-            };
-          })}
-        />
-      )}
+      <SelectField
+        name="reader"
+        label={t("knowledge.reader")}
+        description={t("knowledge.readerHint")}
+        value={currentReader}
+        onValueChange={(next) => {
+          const kind = next as ReaderKind;
+          setCurrentReader(kind);
+          onChange?.({ reader: kind, reader_fallback: currentFallback });
+        }}
+        options={(
+          statuses.data ?? [{ kind: currentReader, configured: true, reachable: true }]
+        ).map((status) => {
+          const problem = readerProblem(status);
+          const label = t(`knowledge.readers.${status.kind}`);
+          return {
+            value: status.kind,
+            label: problem ? `${label} — ${t(problem)}` : label,
+            disabled: !status.configured,
+          };
+        })}
+      />
       <CheckboxField
         name="reader_fallback"
         label={t("knowledge.readerFallback")}
@@ -88,10 +79,12 @@ export function EmbeddingFields({
   provider,
   model,
   onCommit,
+  onChange,
 }: {
   provider?: string | null;
   model?: string | null;
   onCommit?: (embedding: Required<EmbeddingBody>) => void;
+  onChange?: (embedding: Required<EmbeddingBody>) => void;
 }) {
   const { t } = useTranslation();
   const providers = useEmbeddingProviders();
@@ -117,6 +110,7 @@ export function EmbeddingFields({
       modelDescription={t("knowledge.embeddingModelHint")}
       modelPlaceholder="text-embedding-3-small"
       onCommit={onCommit}
+      onChange={onChange}
     />
   );
 }

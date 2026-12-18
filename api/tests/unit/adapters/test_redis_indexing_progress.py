@@ -6,8 +6,8 @@ from uuid import UUID
 from redis import Redis
 from redis.exceptions import RedisError
 
-from adapters.ingestion.redis_progress import RedisIndexingProgressStore
-from adapters.redis_keys import INGESTION_PROGRESS_PREFIX, redis_key
+from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore
+from adapters.redis_keys import INGESTION_CANCEL_PREFIX, INGESTION_PROGRESS_PREFIX, redis_key
 from services.knowledge.contracts import DocumentId, IndexingProgress
 
 DOC_A = DocumentId(UUID(int=1))
@@ -36,6 +36,11 @@ class FakeRedis:
         if self.fail:
             raise RedisError("down")
         return [self.data.get(key) for key in keys]
+
+    def exists(self, key: str) -> int:
+        if self.fail:
+            raise RedisError("down")
+        return int(key in self.data)
 
 
 def test_set_get_many_and_clear_round_trip() -> None:
@@ -71,3 +76,20 @@ def test_redis_errors_degrade_gracefully() -> None:
     store.set(DOC_A, 1, 2)
     store.clear(DOC_A)
     assert store.get_many([DOC_A]) == {}
+
+
+def test_cancel_store_round_trip_and_redis_error_fallback() -> None:
+    fake = FakeRedis()
+    cancels = RedisIndexingCancelStore(cast(Redis, fake), ttl_seconds=900)
+
+    assert not cancels.is_cancelled(DOC_A)
+    cancels.request_cancel(DOC_A)
+    assert cancels.is_cancelled(DOC_A)
+    assert fake.ttls[redis_key(INGESTION_CANCEL_PREFIX, DOC_A)] == 900
+    cancels.clear_cancel(DOC_A)
+    assert not cancels.is_cancelled(DOC_A)
+
+    broken = RedisIndexingCancelStore(cast(Redis, FakeRedis(fail=True)), ttl_seconds=900)
+    broken.request_cancel(DOC_A)
+    assert not broken.is_cancelled(DOC_A)
+    broken.clear_cancel(DOC_A)

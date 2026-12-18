@@ -22,6 +22,7 @@ from services.knowledge.contracts import (
     EmbeddingProviders,
     ExternalKnowledgeBaseError,
     FileId,
+    IndexingCancelStore,
     IndexingProgressStore,
     IndexQueue,
     InvalidKnowledgeSettingsError,
@@ -49,6 +50,7 @@ class KnowledgeService:
     index_queue: IndexQueue
     readers: ReaderAvailability
     progress: IndexingProgressStore | None = None
+    cancels: IndexingCancelStore | None = None
 
     # ---------- knowledge bases ----------
 
@@ -64,19 +66,33 @@ class KnowledgeService:
     def update(
         self, caller: AdminCaller, kb_id: KnowledgeBaseId, settings: KnowledgeBaseSettings
     ) -> KnowledgeBaseRecord:
-        """The chunking mode cannot change: existing segments were cut by it.
+        """Update knowledge base settings.
 
-        Changing the embedding re-queues every document.
+        Changing indexing settings (embedding, chunking, or reader) re-queues existing documents,
+        skipping documents waiting in ``pending`` or ``cancelled``.
         """
         checked = self._checked(caller, settings)
         current = self.store.get_knowledge_base(caller.workspace_id, kb_id)
         if (checked.external is None) != (current.settings.external is None):
             raise InvalidKnowledgeSettingsError("A knowledge base cannot switch between internal and external.")
-        if checked.chunking.mode is not current.settings.chunking.mode:
-            raise InvalidKnowledgeSettingsError("The chunking mode cannot change. Create a new knowledge base instead.")
         updated = self.store.update_knowledge_base(caller.workspace_id, kb_id, checked)
-        if (current.settings.embedding, current.settings.chunking) != (checked.embedding, checked.chunking):
+        indexing_changed = (
+            current.settings.embedding,
+            current.settings.chunking,
+            current.settings.reader,
+            current.settings.reader_fallback,
+        ) != (
+            checked.embedding,
+            checked.chunking,
+            checked.reader,
+            checked.reader_fallback,
+        )
+        if indexing_changed:
             for document in self.store.list_documents(caller.workspace_id, kb_id):
+                if document.status in (DocumentStatus.PENDING, DocumentStatus.CANCELLED):
+                    continue
+                if self.cancels is not None:
+                    self.cancels.clear_cancel(document.id)
                 self.index_queue.enqueue(caller.workspace_id, kb_id, document.id)
         return updated
 
@@ -109,19 +125,31 @@ class KnowledgeService:
 
     # ---------- documents ----------
 
-    def upload(self, caller: AdminCaller, kb_id: KnowledgeBaseId, upload: Upload) -> DocumentRecord:
-        """Raises the `FilesError` subtypes of the upload checks, `KnowledgeBaseNotFoundError`, or
-        `ExternalKnowledgeBaseError`."""
+    def upload(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, upload: Upload, *, auto_index: bool = True
+    ) -> DocumentRecord:
+        """Store an upload and queue indexing unless `auto_index=False` (stores as `pending`).
+
+        Raises the `FilesError` subtypes of the upload checks, `KnowledgeBaseNotFoundError`, or
+        `ExternalKnowledgeBaseError`.
+        """
         if self.store.get_knowledge_base(caller.workspace_id, kb_id).settings.external is not None:
             raise ExternalKnowledgeBaseError
         stored = self.files.store_upload(caller, upload)
-        document = NewDocument(file=stored, name=_document_name(upload.filename), created_by=caller.account_id)
+        initial_status = DocumentStatus.QUEUED if auto_index else DocumentStatus.PENDING
+        document = NewDocument(
+            file=stored,
+            name=_document_name(upload.filename),
+            created_by=caller.account_id,
+            status=initial_status,
+        )
         try:
             record = self.store.add_document(caller.workspace_id, kb_id, document)
         except BaseException:
             self.files.delete([stored.key])
             raise
-        self.index_queue.enqueue(caller.workspace_id, kb_id, record.id)
+        if auto_index:
+            self.index_queue.enqueue(caller.workspace_id, kb_id, record.id)
         return record
 
     def upload_file(self, caller: AdminCaller, upload: Upload) -> PendingFile:
@@ -159,9 +187,19 @@ class KnowledgeService:
 
     def reindex_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
         """Queue the document for indexing again, also when nothing changed (for example after a failure)."""
+        if self.cancels is not None:
+            self.cancels.clear_cancel(doc_id)
         record = self.store.requeue_document(caller.workspace_id, kb_id, doc_id)
         self.index_queue.enqueue(caller.workspace_id, kb_id, doc_id)
         return record
+
+    def cancel_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        """Ask an in-flight indexing job to stop before the next stage or embedding batch."""
+        if self.cancels is not None:
+            self.cancels.request_cancel(doc_id)
+        if self.progress is not None:
+            self.progress.clear(doc_id)
+        return self.store.cancel_document(caller.workspace_id, kb_id, doc_id)
 
     def list_documents(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> list[DocumentRecord]:
         return self._with_progress(self.store.list_documents(caller.workspace_id, kb_id))
@@ -186,6 +224,10 @@ class KnowledgeService:
         return self.store.set_document_enabled(caller.workspace_id, kb_id, doc_id, enabled)
 
     def delete_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
+        if self.cancels is not None:
+            self.cancels.request_cancel(doc_id)
+        if self.progress is not None:
+            self.progress.clear(doc_id)
         removed = self.store.delete_document(caller.workspace_id, kb_id, doc_id)
         self.files.delete(removed.keys)
 

@@ -331,15 +331,19 @@ def list_documents(kb_id: UUID, caller: AdminDep, services: ServicesDep) -> list
 
 @router.post("/knowledge-bases/{kb_id}/documents", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
 def upload_document(
-    kb_id: UUID, file: Annotated[UploadFile, File()], caller: AdminDep, services: ServicesDep
+    kb_id: UUID,
+    file: Annotated[UploadFile, File()],
+    caller: AdminDep,
+    services: ServicesDep,
+    auto_index: bool = True,
 ) -> DocumentResponse:
-    """Upload one file. It is checked against the workspace's upload limits and queued for indexing."""
+    """Upload one file. Checked against workspace upload limits; queued for indexing unless `auto_index=false`."""
     limit = services.files.limits_for(caller).max_file_bytes
     data = file.file.read(limit + 1)
     if len(data) > limit:
         raise FileTooLargeError(limit)
     upload = Upload(filename=file.filename or "untitled", data=data)
-    return document_response(services.knowledge.upload(caller, KnowledgeBaseId(kb_id), upload))
+    return document_response(services.knowledge.upload(caller, KnowledgeBaseId(kb_id), upload, auto_index=auto_index))
 
 
 @router.get("/knowledge-bases/{kb_id}/documents/{doc_id}", response_model=DocumentResponse)
@@ -359,6 +363,12 @@ def set_document_enabled(
 def reindex_document(kb_id: UUID, doc_id: UUID, caller: AdminDep, services: ServicesDep) -> DocumentResponse:
     """Queue the document for indexing again, for example after a failure or a stuck `queued` state."""
     return document_response(services.knowledge.reindex_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
+
+
+@router.post("/knowledge-bases/{kb_id}/documents/{doc_id}/cancel", response_model=DocumentResponse)
+def cancel_document(kb_id: UUID, doc_id: UUID, caller: AdminDep, services: ServicesDep) -> DocumentResponse:
+    """Stop an in-flight indexing job before the next stage or embedding batch."""
+    return document_response(services.knowledge.cancel_document(caller, KnowledgeBaseId(kb_id), DocumentId(doc_id)))
 
 
 @router.delete("/knowledge-bases/{kb_id}/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)

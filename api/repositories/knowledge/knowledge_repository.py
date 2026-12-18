@@ -9,7 +9,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.vector_store import pgvector_index
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod
+from enums.knowledge import (
+    ACTIVE_DOCUMENT_STATUSES,
+    ChunkMode,
+    DocumentStatus,
+    ParentMode,
+    ReaderKind,
+    RetrievalMethod,
+)
 from libs.caller import AccountId, WorkspaceId
 from models import (
     Document,
@@ -214,17 +221,26 @@ class SqlKnowledgeStore:
             with self._sessions.begin() as session:
                 kb = _load_kb(session, workspace_id, kb_id, lock=True)
                 _check_external(session, workspace_id, settings)
-                embedding_changed = (kb.embedding_provider, kb.embedding_model) != (
-                    settings.embedding.provider,
-                    settings.embedding.model,
+                current_settings = _settings(kb)
+                embedding_changed = current_settings.embedding != settings.embedding
+                reindex_needed = (
+                    embedding_changed
+                    or current_settings.chunking != settings.chunking
+                    or current_settings.reader != settings.reader
+                    or current_settings.reader_fallback != settings.reader_fallback
                 )
                 for column, value in _columns(settings).items():
                     setattr(kb, column, value)
                 if embedding_changed:
                     kb.embedding_dimension = None
+                if reindex_needed:
                     session.execute(
                         update(Document)
-                        .where(Document.workspace_id == workspace_id, Document.knowledge_base_id == kb_id)
+                        .where(
+                            Document.workspace_id == workspace_id,
+                            Document.knowledge_base_id == kb_id,
+                            Document.status.notin_((DocumentStatus.PENDING, DocumentStatus.CANCELLED)),
+                        )
                         .values(status=DocumentStatus.QUEUED, error=None)
                     )
                 session.flush()
@@ -276,6 +292,7 @@ class SqlKnowledgeStore:
                 file_id=file.id,
                 name=document.name,
                 position=(last or 0) + 1,
+                status=document.status,
                 content_hash=stored.content_hash,
                 created_by=document.created_by,
             )
@@ -359,6 +376,15 @@ class SqlKnowledgeStore:
             doc.error = None
             doc.indexed_version = None
             session.flush()
+            return _document_record(doc, file)
+
+    def cancel_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        with self._sessions.begin() as session:
+            doc, file = _load_document(session, workspace_id, kb_id, doc_id)
+            if DocumentStatus(doc.status) in ACTIVE_DOCUMENT_STATUSES:
+                doc.status = DocumentStatus.CANCELLED
+                doc.error = None
+                session.flush()
             return _document_record(doc, file)
 
     def delete_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> RemovedFiles:

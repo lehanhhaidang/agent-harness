@@ -57,8 +57,8 @@ def test_create_update_and_list(client: TestClient) -> None:
     assert (updated["name"], updated["chunking"]["max_chars"]) == ("HR policies", 800)
 
     switched = {**body, "chunking": {"mode": "parent_child"}}
-    refused = client.put(f"/console/api/knowledge-bases/{kb['id']}", json=switched, headers=csrf)
-    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_knowledge_settings")
+    updated_mode = client.put(f"/console/api/knowledge-bases/{kb['id']}", json=switched, headers=csrf)
+    assert (updated_mode.status_code, updated_mode.json()["chunking"]["mode"]) == (200, "parent_child")
 
     duplicate = client.post("/console/api/knowledge-bases", json={"name": "HR policies"}, headers=csrf)
     assert (duplicate.status_code, duplicate.json()["code"]) == (409, "knowledge_base_name_taken")

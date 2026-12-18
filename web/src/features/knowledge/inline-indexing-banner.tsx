@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui";
 
 import { DocumentStatusBadge, embeddingProgressPercent } from "./document-status-badge";
-import { FINISHED_DOCUMENT_STATUSES } from "./knowledge-constants";
-import { useIndexingDocuments } from "./knowledge-queries";
+import { ACTIVE_DOCUMENT_STATUSES, FINISHED_DOCUMENT_STATUSES } from "./knowledge-constants";
+import { useCancelDocument, useIndexingDocuments } from "./knowledge-queries";
 
 const FINISHED = FINISHED_DOCUMENT_STATUSES;
 
@@ -28,6 +28,7 @@ export function InlineIndexingBanner({
 }) {
   const { t } = useTranslation();
   const documents = useIndexingDocuments(kbId);
+  const cancel = useCancelDocument(kbId);
   const [minimized, setMinimized] = useState(false);
   const list = documents.data ?? [];
   const total = list.length;
@@ -120,6 +121,16 @@ export function InlineIndexingBanner({
                 <span className="max-w-60 truncate text-danger">{doc.error}</span>
               ) : null}
               <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+              {ACTIVE_DOCUMENT_STATUSES.has(doc.status) ? (
+                <Button
+                  variant="danger"
+                  className="h-6 px-2 text-xs"
+                  disabled={cancel.isPending}
+                  onClick={() => cancel.mutate({ path: { kb_id: kbId, doc_id: doc.id } })}
+                >
+                  {t("knowledge.documents.stop")}
+                </Button>
+              ) : null}
             </span>
           </li>
         ))}

@@ -578,11 +578,13 @@ export const zDocumentRequest = z.object({
  * Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change).
  */
 export const zDocumentStatus = z.enum([
+    'pending',
     'queued',
     'parsing',
     'chunking',
     'embedding',
     'ready',
+    'cancelled',
     'error'
 ]);
 
@@ -3389,6 +3391,10 @@ export const zUploadDocumentPath = z.object({
     kb_id: z.uuid()
 });
 
+export const zUploadDocumentQuery = z.object({
+    auto_index: z.boolean().optional().default(true)
+});
+
 /**
  * Successful Response
  */
@@ -3426,6 +3432,16 @@ export const zGetDocumentPath = z.object({
  * Successful Response
  */
 export const zGetDocumentResponse = zDocumentResponse;
+
+export const zCancelDocumentPath = z.object({
+    kb_id: z.uuid(),
+    doc_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCancelDocumentResponse = zDocumentResponse;
 
 export const zSetDocumentEnabledBody = zEnabledBody;
 

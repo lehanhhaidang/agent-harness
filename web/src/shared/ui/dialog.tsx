@@ -7,12 +7,19 @@ export const DialogRoot = BaseDialog.Root;
 export const DialogTrigger = BaseDialog.Trigger;
 export const DialogClose = BaseDialog.Close;
 
+const DIALOG_WIDTH = {
+  md: "sm:max-w-md",
+  lg: "sm:max-w-lg",
+  xl: "sm:max-w-2xl",
+} as const;
+
 export type DialogContentProps = Omit<
   ComponentProps<typeof BaseDialog.Popup>,
   "className" | "title"
 > & {
   title: ReactNode;
   description?: ReactNode;
+  size?: keyof typeof DIALOG_WIDTH;
   className?: string;
   children?: ReactNode;
 };
@@ -21,6 +28,7 @@ export type DialogContentProps = Omit<
 export function DialogContent({
   title,
   description,
+  size = "md",
   className,
   children,
   ...props
@@ -37,7 +45,8 @@ export function DialogContent({
       />
       <BaseDialog.Popup
         className={cx(
-          "fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 sm:max-w-md",
+          "fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2",
+          DIALOG_WIDTH[size],
           "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-none",
           "rounded-panel border border-border bg-surface p-6 shadow-xl outline-hidden",
           "scale-[calc(1-0.04*var(--nested-dialogs,0))] transition-[transform,scale,opacity] duration-150 ease-out",

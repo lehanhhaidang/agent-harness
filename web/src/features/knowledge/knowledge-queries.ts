@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   addDocumentsFromFilesMutation,
+  cancelDocumentMutation,
   getAppKnowledgeOptions,
   getAppKnowledgeQueryKey,
   setAppKnowledgeMutation,
@@ -39,7 +40,11 @@ import {
   uploadKnowledgeFileMutation,
 } from "@/shared/api";
 
-import { FINISHED_DOCUMENT_STATUSES, INDEXING_POLL_MS } from "./knowledge-constants";
+import {
+  FINISHED_DOCUMENT_STATUSES,
+  INDEXING_POLL_MS,
+  READER_STATUS_STALE_MS,
+} from "./knowledge-constants";
 
 const FINISHED = FINISHED_DOCUMENT_STATUSES;
 
@@ -56,7 +61,10 @@ export function useKnowledgeBase(kbId: string) {
 }
 
 export function useReaderStatuses() {
-  return useQuery(listReaderStatusesOptions());
+  return useQuery({
+    ...listReaderStatusesOptions(),
+    staleTime: READER_STATUS_STALE_MS,
+  });
 }
 
 export function useEmbeddingProviders() {
@@ -195,6 +203,11 @@ export function useSetDocumentEnabled(kbId: string) {
 export function useReindexDocument(kbId: string) {
   const refresh = useRefreshDocuments(kbId);
   return useMutation({ ...reindexDocumentMutation(), onSuccess: refresh });
+}
+
+export function useCancelDocument(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({ ...cancelDocumentMutation(), onSuccess: refresh });
 }
 
 export function useDeleteDocument(kbId: string) {

@@ -11,10 +11,12 @@ describe("embeddingProgressPercent", () => {
   });
 
   it("returns null for non-embedding statuses or missing progress", () => {
+    expect(embeddingProgressPercent("pending", { done: 10, total: 100 })).toBeNull();
     expect(embeddingProgressPercent("queued", { done: 10, total: 100 })).toBeNull();
     expect(embeddingProgressPercent("parsing", { done: 10, total: 100 })).toBeNull();
     expect(embeddingProgressPercent("chunking", { done: 10, total: 100 })).toBeNull();
     expect(embeddingProgressPercent("ready", { done: 100, total: 100 })).toBeNull();
+    expect(embeddingProgressPercent("cancelled", { done: 50, total: 100 })).toBeNull();
     expect(embeddingProgressPercent("error", { done: 10, total: 100 })).toBeNull();
     expect(embeddingProgressPercent("embedding", null)).toBeNull();
     expect(embeddingProgressPercent("embedding", undefined)).toBeNull();

@@ -23,8 +23,10 @@ from uuid import UUID
 from enums.providers import EmbeddingAvailability, EmbeddingPurpose, ProviderErrorKind
 from libs.caller import AdminCaller, WorkspaceId
 from services.embeddings.contracts import (
+    CancelCheck,
     DocumentEmbeddingCache,
     EmbeddedTexts,
+    EmbeddingCancelledError,
     EmbeddingCheck,
     EmbeddingCredentials,
     EmbeddingError,
@@ -166,8 +168,16 @@ class EmbeddingService:
         for group in batches(
             [request.texts[i] for i in unique_missing], limits.max_batch_inputs, limits.max_batch_chars
         ):
+            if request.should_cancel is not None and request.should_cancel():
+                raise EmbeddingCancelledError
             indexes = [unique_missing[g] for g in group]
-            raw = self._embed_batch_with_retry(plugin, credentials, request.model, [request.texts[i] for i in indexes])
+            raw = self._embed_batch_with_retry(
+                plugin,
+                credentials,
+                request.model,
+                [request.texts[i] for i in indexes],
+                should_cancel=request.should_cancel,
+            )
             fresh = {hashes[i]: normalized(v) for i, v in zip(indexes, raw.vectors, strict=True)}
             self.documents.put_many(request.workspace_id, request.provider, request.model, fresh)
             found.update(fresh)
@@ -187,13 +197,19 @@ class EmbeddingService:
         credentials: Mapping[str, str],
         model: str,
         batch_texts: Sequence[str],
+        *,
+        should_cancel: CancelCheck | None = None,
     ) -> RawEmbeddings:
         for attempt in range(self.max_batch_retries + 1):
+            if should_cancel is not None and should_cancel():
+                raise EmbeddingCancelledError
             try:
                 raw = plugin.embed(credentials, model, batch_texts, EmbeddingPurpose.DOCUMENT)
             except EmbeddingError as error:
                 if not error.retryable or attempt >= self.max_batch_retries:
                     raise
+                if should_cancel is not None and should_cancel():
+                    raise EmbeddingCancelledError from error
                 delay = retry_delay_seconds(attempt, error.retry_after, self.jitter)
                 logger.warning(
                     "embedding batch failed with %s (%s/%s); retrying in %.1fs",

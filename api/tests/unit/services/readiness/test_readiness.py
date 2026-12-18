@@ -66,8 +66,11 @@ def test_knowledge_warnings_do_not_block() -> None:
         knowledge=(KnowledgeState(id="kb", name="Internal", indexed=False),),
     )
 
-    assert evaluate(state).ready
+    result = evaluate(state)
+    assert result.ready
     assert failing(state) == {("knowledge_not_indexed", "warning", "kb")}
+    check = next(c for c in result.checks if c.code == "knowledge_not_indexed")
+    assert check.fix == "/knowledge/kb"
 
 
 def test_widget_without_an_entry_and_no_enabled_deployment() -> None:

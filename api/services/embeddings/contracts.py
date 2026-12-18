@@ -16,6 +16,8 @@ from libs.caller import WorkspaceId
 Vector = tuple[float, ...]
 ProgressCallback = Callable[[int, int], None]
 """Called with `(done, total)` chunks embedded so far during document indexing."""
+CancelCheck = Callable[[], bool]
+"""Returns True when the caller asked to stop embedding before the next batch."""
 
 TRANSIENT_EMBEDDING_ERROR_KINDS = frozenset({ProviderErrorKind.RATE_LIMIT, ProviderErrorKind.UNAVAILABLE})
 """Provider failures that may succeed on retry (429 rate limits, 5xx, timeouts, network glitches)."""
@@ -78,6 +80,7 @@ class EmbedDocumentsRequest:
     texts: Sequence[str]
     knowledge_base_id: UUID | None = None
     on_progress: ProgressCallback | None = None
+    should_cancel: CancelCheck | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +117,10 @@ class EmbeddingUnavailableError(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+
+
+class EmbeddingCancelledError(Exception):
+    """Raised when `should_cancel` returned True before the next batch; prior batches remain cached."""
 
 
 # ---------- ports ----------

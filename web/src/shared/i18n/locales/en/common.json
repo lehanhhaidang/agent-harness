@@ -496,7 +496,7 @@
     "documentCount_other": "{{count}} documents",
     "general": "General",
     "chunking": "Chunking",
-    "chunkingHint": "How documents are cut into chunks. The mode is fixed once the base exists.",
+    "chunkingHint": "How documents are cut into chunks. Changing it re-indexes existing documents.",
     "chunkMode": "Chunk mode",
     "chunkModeHint": "General: chunks are searched and returned. Parent-child: small chunks are searched, their larger parent is returned.",
     "chunkModeFixed": "Fixed for an existing knowledge base.",
@@ -552,10 +552,40 @@
     "reindexConfirm": {
       "title_one": "Re-index {{count}} document?",
       "title_other": "Re-index {{count}} documents?",
-      "description": "Changing embedding or chunking settings queues every document in this knowledge base for re-indexing. Existing vectors are replaced and new embedding tokens may be billed.",
+      "description": "Changing indexing settings queues existing documents in this knowledge base for re-indexing once. Existing vectors are replaced and new embedding tokens may be billed.",
       "confirm": "Confirm and re-index",
       "embeddingSummary": "Embedding: {{from}} → {{to}}",
-      "chunkingSummary": "Chunking settings updated"
+      "chunkingSummary": "Chunking: {{from}} → {{to}}",
+      "readerSummary": "Reader: {{from}} → {{to}}"
+    },
+    "indexingSection": {
+      "title": "Indexing pipeline",
+      "hint": "Edit reader, chunking, and embedding together, then save once.",
+      "unsavedBadge": "Unsaved",
+      "unsaved": "Unsaved indexing changes",
+      "incompleteEmbedding": "Enter an embedding model name to save.",
+      "discard": "Discard",
+      "save": "Save settings",
+      "saveAndReindex_one": "Save & re-index {{count}} document",
+      "saveAndReindex_other": "Save & re-index {{count}} documents"
+    },
+    "configStrip": {
+      "title": "Indexing configuration",
+      "reader": "Reader",
+      "chunking": "Chunking",
+      "embedding": "Embedding",
+      "editSettings": "Edit settings"
+    },
+    "uploadDialog": {
+      "title": "Upload files",
+      "description": "Files will be indexed with the knowledge base settings below.",
+      "chooseFiles": "Click to choose files",
+      "selectedCount_one": "{{count}} file selected",
+      "selectedCount_other": "{{count}} files selected",
+      "skipIndex": "Upload without indexing yet",
+      "skipIndexHint": "Store the files as not indexed so you can review or change settings before spending tokens.",
+      "uploadAndIndex": "Upload & index",
+      "uploadOnly": "Upload only"
     },
     "indexingBanner": {
       "running": "Indexing documents ({{done}} of {{total}} finished)",
@@ -569,12 +599,14 @@
     },
     "page": "page {{page}}",
     "status": {
+      "pending": "Not indexed",
       "queued": "Queued",
       "parsing": "Reading",
       "chunking": "Chunking",
       "embedding": "Embedding",
       "embeddingProgressLabel": "Embedding progress: {{percent}}%",
       "ready": "Ready",
+      "cancelled": "Stopped",
       "error": "Error"
     },
     "warnings": {
@@ -666,6 +698,9 @@
       "chunks_one": "{{count}} chunk",
       "chunks_other": "{{count}} chunks",
       "reindex": "Index again",
+      "indexNow": "Index",
+      "resume": "Resume",
+      "stop": "Stop",
       "deleteTitle": "Delete {{name}}?",
       "deleteHint": "The file, its chunks, and its search entries are deleted. This cannot be undone.",
       "inherits": "Same as the base"
@@ -687,6 +722,9 @@
       "hint": "Every question searches these bases. Everyone who can chat with this agent can read them, so keep internal documents on an agent of their own. Each base uses its own search method; top K and the threshold below cut the merged results.",
       "bases": "Knowledge bases",
       "noBases": "No knowledge bases yet.",
+      "docCount_one": "{{count}} document",
+      "docCount_other": "{{count}} documents",
+      "openBase": "Open",
       "topKHint": "Chunks given to the model per question (1 to 20).",
       "showSources": "Show the sources under answers in the widget",
       "saved": "Knowledge settings saved.",

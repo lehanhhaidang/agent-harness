@@ -28,6 +28,7 @@ from libs.caller import WorkspaceId
 from libs.ids import new_id
 from services.embeddings.contracts import (
     EmbeddedTexts,
+    EmbeddingCancelledError,
     EmbeddingError,
     EmbeddingUnavailableError,
     EmbedDocumentsRequest,
@@ -39,6 +40,7 @@ from services.knowledge.contracts import (
     ChunkSettings,
     DocumentId,
     EmbeddingChoice,
+    IndexingCancelStore,
     IndexingProgressStore,
     KnowledgeBaseId,
 )
@@ -111,6 +113,8 @@ class IndexOutcome(StrEnum):
     """Another indexer holds the document; the caller retries later."""
     RETRY = "retry"
     """A transient provider failure exhausted in-process retries; the caller retries later."""
+    CANCELLED = "cancelled"
+    """Stopped before completion because an admin cancelled or deleted the document."""
     GONE = "gone"
     """The document no longer exists."""
     STALE = "stale"
@@ -186,6 +190,7 @@ class IndexingService:
     readers: ReaderCatalog
     embedder: DocumentEmbedder
     progress: IndexingProgressStore | None = None
+    cancels: IndexingCancelStore | None = None
 
     def index(
         self,
@@ -206,7 +211,7 @@ class IndexingService:
     def fail_unexpectedly(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         """Called by the task adapter after an unexpected error, so the document never stays mid-way."""
         self.store.fail(workspace_id, kb_id, doc_id, UNEXPECTED_FAILURE)
-        self._clear_progress(doc_id)
+        self._clear_runtime(doc_id)
 
     def _index(
         self,
@@ -217,23 +222,44 @@ class IndexingService:
         allow_transient_retry: bool = False,
     ) -> IndexOutcome:
         job = self.store.load_job(workspace_id, kb_id, doc_id)
-        if job is None:
-            self._clear_progress(doc_id)
-            return IndexOutcome.GONE
-        if job.status is DocumentStatus.READY and job.indexed_version == job.version:
-            self._clear_progress(doc_id)
-            return IndexOutcome.UNCHANGED
-        failure = self._run_build(job, allow_transient_retry=allow_transient_retry)
-        if isinstance(failure, IndexOutcome):
-            return failure
-        saved = self.store.save(job, failure)
-        self._clear_progress(doc_id)
+        skipped = self._skip_outcome(workspace_id, kb_id, doc_id, job)
+        if skipped is not None:
+            return skipped
+        assert job is not None
+        built = self._run_build(job, allow_transient_retry=allow_transient_retry)
+        if isinstance(built, IndexOutcome):
+            return built
+        if self._is_cancelled(doc_id):
+            self._finish_cancelled(workspace_id, kb_id, doc_id)
+            return IndexOutcome.CANCELLED
+        saved = self.store.save(job, built)
+        self._clear_runtime(doc_id)
         return IndexOutcome.INDEXED if saved else IndexOutcome.STALE
+
+    def _skip_outcome(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, job: IndexJob | None
+    ) -> IndexOutcome | None:
+        if job is None:
+            self._clear_runtime(doc_id)
+            return IndexOutcome.GONE
+        if job.status is DocumentStatus.PENDING:
+            self._clear_runtime(doc_id)
+            return IndexOutcome.UNCHANGED
+        if job.status is DocumentStatus.CANCELLED or self._is_cancelled(doc_id):
+            self._finish_cancelled(workspace_id, kb_id, doc_id)
+            return IndexOutcome.CANCELLED
+        if job.status is DocumentStatus.READY and job.indexed_version == job.version:
+            self._clear_runtime(doc_id)
+            return IndexOutcome.UNCHANGED
+        return None
 
     def _run_build(self, job: IndexJob, *, allow_transient_retry: bool) -> IndexedDocument | IndexOutcome:
         ids = (job.workspace_id, job.knowledge_base_id, job.document_id)
         try:
             return self._build(job)
+        except EmbeddingCancelledError:
+            self._finish_cancelled(*ids)
+            return IndexOutcome.CANCELLED
         except EmbeddingError as error:
             if allow_transient_retry and error.retryable:
                 return IndexOutcome.RETRY
@@ -245,17 +271,32 @@ class IndexingService:
         except _ReaderUnavailableError:
             message = READER_UNAVAILABLE
         self.store.fail(*ids, message)
-        self._clear_progress(job.document_id)
+        self._clear_runtime(job.document_id)
         return IndexOutcome.FAILED
 
-    def _clear_progress(self, doc_id: DocumentId) -> None:
+    def _is_cancelled(self, doc_id: DocumentId) -> bool:
+        return self.cancels is not None and self.cancels.is_cancelled(doc_id)
+
+    def _check_cancelled(self, doc_id: DocumentId) -> None:
+        if self._is_cancelled(doc_id):
+            raise EmbeddingCancelledError
+
+    def _finish_cancelled(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
+        self.store.set_status(workspace_id, kb_id, doc_id, DocumentStatus.CANCELLED)
+        self._clear_runtime(doc_id)
+
+    def _clear_runtime(self, doc_id: DocumentId) -> None:
         if self.progress is not None:
             self.progress.clear(doc_id)
+        if self.cancels is not None:
+            self.cancels.clear_cancel(doc_id)
 
     def _build(self, job: IndexJob) -> IndexedDocument:
         ids = (job.workspace_id, job.knowledge_base_id, job.document_id)
+        self._check_cancelled(job.document_id)
         self.store.set_status(*ids, DocumentStatus.PARSING)
         extracted = self._reader(job).read(job.extension, self.files.load(job.file_key))
+        self._check_cancelled(job.document_id)
         self.store.set_status(*ids, DocumentStatus.CHUNKING)
         prepared = prepare(extracted, job.chunking)
         segments = _drafts(prepared)
@@ -265,6 +306,7 @@ class IndexingService:
         if job.embedding.provider is None or job.embedding.model is None:
             warnings.append(IndexWarning.NO_EMBEDDING_MODEL.value)
             return IndexedDocument(job.version, segments, tokens, {}, prepared.char_count, 0, tuple(warnings))
+        self._check_cancelled(job.document_id)
         self.store.set_status(*ids, DocumentStatus.EMBEDDING)
         on_progress = (
             (lambda done, total: self.progress.set(job.document_id, done, total)) if self.progress is not None else None
@@ -277,6 +319,7 @@ class IndexingService:
                 texts=[s.content for s in searchable],
                 knowledge_base_id=job.knowledge_base_id,
                 on_progress=on_progress,
+                should_cancel=lambda: self._is_cancelled(job.document_id),
             )
         )
         vectors = {s.id: v for s, v in zip(searchable, embedded.vectors, strict=True)}
