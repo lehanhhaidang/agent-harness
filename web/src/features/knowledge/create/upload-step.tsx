@@ -7,9 +7,12 @@ import { type PendingFileResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { Button, cx, FormError, Panel } from "@/shared/ui";
 
-import { useDiscardKnowledgeFile, useUploadKnowledgeFile } from "../knowledge-queries";
-
-const ACCEPTED = ".pdf,.docx,.xlsx,.csv,.txt,.md,.html";
+import { formatAcceptedExtensions } from "../knowledge-constants";
+import {
+  useDiscardKnowledgeFile,
+  useUploadKnowledgeFile,
+  useUploadLimits,
+} from "../knowledge-queries";
 
 /** Step 1: upload the files the new base will hold. Each file is checked and stored as it is added. */
 export function UploadStep({
@@ -70,6 +73,8 @@ export function UploadStep({
 /** A click-or-drop area for several files. Owns only the "dragging over" highlight. */
 function FileDropZone({ onFiles }: { onFiles: (files: FileList | null) => void }) {
   const { t } = useTranslation();
+  const limits = useUploadLimits();
+  const accepted = formatAcceptedExtensions(limits.data?.allowed_extensions);
   const [dragging, setDragging] = useState(false);
 
   function drop(event: DragEvent<HTMLLabelElement>) {
@@ -97,7 +102,7 @@ function FileDropZone({ onFiles }: { onFiles: (files: FileList | null) => void }
         type="file"
         multiple
         className="sr-only"
-        accept={ACCEPTED}
+        accept={accepted}
         onChange={(event) => {
           onFiles(event.target.files);
           event.target.value = "";

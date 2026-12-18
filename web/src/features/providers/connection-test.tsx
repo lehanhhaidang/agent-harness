@@ -3,24 +3,20 @@
 import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type ProviderResponse, useApiErrorText } from "@/shared/api";
+import {
+  type ProviderErrorKind,
+  type ProviderResponse,
+  useApiErrorText,
+  zProviderErrorKind,
+} from "@/shared/api";
 import { Button, Field, FieldControl, FormError, formText } from "@/shared/ui";
 
 import { readCredentialValues } from "./credential-field";
 import { useCheckConnection } from "./provider-queries";
 
-/** Provider error kinds the backend reports (`ProviderErrorKind`). */
-const ERROR_KINDS = [
-  "auth",
-  "rate_limit",
-  "quota",
-  "invalid_request",
-  "unavailable",
-  "blocked_address",
-] as const;
-type ErrorKind = (typeof ERROR_KINDS)[number];
+const ERROR_KINDS: readonly ProviderErrorKind[] = zProviderErrorKind.options;
 
-function isErrorKind(kind: string | null): kind is ErrorKind {
+function isErrorKind(kind: string | null): kind is ProviderErrorKind {
   return ERROR_KINDS.some((known) => known === kind);
 }
 

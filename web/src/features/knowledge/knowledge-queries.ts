@@ -10,6 +10,7 @@ import {
   testRetrievalMutation,
   deleteDocumentMutation,
   getDocumentOptions,
+  getUploadLimitsOptions,
   listDocumentsQueryKey,
   listSegmentsOptions,
   listSegmentsQueryKey,
@@ -39,9 +40,13 @@ import {
   uploadKnowledgeFileMutation,
 } from "@/shared/api";
 
-import { INDEXING_POLL_MS } from "./knowledge-constants";
+import { FINISHED_DOCUMENT_STATUSES, INDEXING_POLL_MS } from "./knowledge-constants";
 
-const FINISHED: ReadonlySet<DocumentResponse["status"]> = new Set(["ready", "error"]);
+const FINISHED = FINISHED_DOCUMENT_STATUSES;
+
+export function useUploadLimits() {
+  return useQuery(getUploadLimitsOptions());
+}
 
 export function useKnowledgeBases() {
   return useQuery(listKnowledgeBasesOptions());

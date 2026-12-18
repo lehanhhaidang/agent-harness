@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { DocumentResponse } from "@/shared/api";
 import { Button } from "@/shared/ui";
 
 import { DocumentStatusBadge } from "./document-status-badge";
+import { FINISHED_DOCUMENT_STATUSES } from "./knowledge-constants";
 import { useIndexingDocuments } from "./knowledge-queries";
 
-const FINISHED = new Set<DocumentResponse["status"]>(["ready", "error"]);
+const FINISHED = FINISHED_DOCUMENT_STATUSES;
 
 /**
  * Live indexing tracker rendered directly inside the `Embedding` (or `Chunking`) card after a

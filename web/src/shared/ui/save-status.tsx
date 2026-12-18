@@ -8,6 +8,8 @@ export type SaveIndicatorState = "idle" | "saving" | "saved";
 export const MIN_SAVING_MS = 350;
 /** Brief beat `"saved"` stays in the same centered pill before closing completely. */
 export const SAVED_VISIBLE_MS = 550;
+/** How long a Copy button shows its "Copied" feedback before resetting. */
+export const COPIED_RESET_MS = 1500;
 
 /**
  * Tracks `"saving"` → `"saved"` → `"idle"` inside a `Panel`'s centered overlay pill.

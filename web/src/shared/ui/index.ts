@@ -23,7 +23,7 @@ export {
   type PairedModelFieldsProps,
   type PairedModelValue,
 } from "./paired-model-fields";
-export { useSaveIndicator, type SaveIndicatorState } from "./save-status";
+export { COPIED_RESET_MS, useSaveIndicator, type SaveIndicatorState } from "./save-status";
 export {
   SelectContent,
   SelectField,

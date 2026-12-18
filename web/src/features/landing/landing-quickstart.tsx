@@ -4,7 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, cx } from "@/shared/ui";
+import { Button, COPIED_RESET_MS, cx } from "@/shared/ui";
 
 type SnippetKey = "compose" | "embed" | "jwt";
 
@@ -45,7 +45,6 @@ window.HarnessChat.init({
 };
 
 const KEYS: readonly SnippetKey[] = ["compose", "embed", "jwt"];
-const COPIED_RESET_MS = 1400;
 
 /** 3-step integration guide paired with copyable Docker, embed, and JWT snippets. */
 export function LandingQuickstart() {

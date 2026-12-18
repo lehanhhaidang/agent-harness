@@ -12,5 +12,5 @@ export {
 } from "./http-status";
 export { TOKEN_RENEW_BEFORE_SECONDS, tokenRenewalDelayMs } from "./token-renewal";
 export { useApiErrorText } from "./use-api-error-text";
-export { zAuditAction, zAuditActor, zStreamedEvent } from "./generated/zod.gen";
+export { zAuditAction, zAuditActor, zProviderErrorKind, zStreamedEvent } from "./generated/zod.gen";
 export { widgetClient } from "./widget-client";

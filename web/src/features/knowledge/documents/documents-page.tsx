@@ -6,7 +6,13 @@ import { useTranslation } from "react-i18next";
 import { type DocumentResponse, type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
 import { FormError, Panel, TableSkeleton } from "@/shared/ui";
 
-import { useIndexingDocuments, useKnowledgeBase, useUploadDocument } from "../knowledge-queries";
+import { formatAcceptedExtensions } from "../knowledge-constants";
+import {
+  useIndexingDocuments,
+  useKnowledgeBase,
+  useUploadDocument,
+  useUploadLimits,
+} from "../knowledge-queries";
 import { DocumentRow } from "./document-row";
 
 /** The base's documents with their indexing state, refreshed while any is still being indexed. */
@@ -86,6 +92,8 @@ function UploadButton({ kbId }: { kbId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const upload = useUploadDocument(kbId);
+  const limits = useUploadLimits();
+  const accepted = formatAcceptedExtensions(limits.data?.allowed_extensions);
   const [failures, setFailures] = useState<string[]>([]);
 
   async function add(list: FileList | null) {
@@ -108,7 +116,7 @@ function UploadButton({ kbId }: { kbId: string }) {
           type="file"
           multiple
           className="sr-only"
-          accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.html"
+          accept={accepted}
           onChange={(event) => {
             void add(event.target.files);
             event.target.value = "";

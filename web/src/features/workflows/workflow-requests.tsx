@@ -13,11 +13,16 @@ import {
 } from "@/shared/api";
 import { Button, FormError, ListCard } from "@/shared/ui";
 
+const REQUESTS_POLL_MS = 10_000;
+
 /** What running workflows ask owners and admins, answered here (spec P4-06, item 8). */
 export function WorkflowRequests() {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const requests = useQuery({ ...listWorkflowRequestsOptions(), refetchInterval: 10_000 });
+  const requests = useQuery({
+    ...listWorkflowRequestsOptions(),
+    refetchInterval: REQUESTS_POLL_MS,
+  });
   if (requests.isError) return <FormError>{errorText(requests.error)}</FormError>;
   if (!requests.data?.length) return null;
   return (
