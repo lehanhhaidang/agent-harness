@@ -12,6 +12,7 @@ from enums.providers import EmbeddingAvailability, EmbeddingPurpose, ProviderErr
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.vectors import pack_vector, unpack_vector
 from services.embeddings.contracts import (
+    EmbeddingCancelledError,
     EmbeddingError,
     EmbeddingPlugin,
     EmbeddingPluginManifest,
@@ -259,6 +260,49 @@ def test_retry_delay_clamps_retry_after() -> None:
     assert retry_delay_seconds(0, None, lambda: 1.0) == 2.0
     assert retry_delay_seconds(1, 0.2, lambda: 1.0) == 4.0
     assert retry_delay_seconds(0, 999.0, lambda: 1.0) == 60.0
+
+
+def test_should_cancel_stops_between_batches_and_preserves_completed_cache() -> None:
+    fakes = Fakes(plugin=FakePlugin(max_inputs=1))
+    cancelled = False
+
+    def on_progress(done: int, total: int) -> None:
+        nonlocal cancelled
+        del total
+        if done >= 1:
+            cancelled = True
+
+    with pytest.raises(EmbeddingCancelledError):
+        fakes.service().embed_documents(
+            EmbedDocumentsRequest(
+                WS,
+                "fake",
+                "m",
+                ["first", "second", "third"],
+                on_progress=on_progress,
+                should_cancel=lambda: cancelled,
+            )
+        )
+
+    assert [c[0] for c in fakes.plugin.calls] == [["first"]]
+    assert (WS, "fake", "m", text_hash("first")) in fakes.doc_cache
+    assert (WS, "fake", "m", text_hash("second")) not in fakes.doc_cache
+
+
+def test_should_cancel_aborts_retry_sleep_immediately() -> None:
+    cancelled = False
+
+    class CancellingPlugin(FakePlugin):
+        def embed(self, credentials, model, texts, purpose):
+            nonlocal cancelled
+            cancelled = True
+            return super().embed(credentials, model, texts, purpose)
+
+    fakes = Fakes(plugin=CancellingPlugin(failures=[EmbeddingError(ProviderErrorKind.RATE_LIMIT, "429")]))
+
+    with pytest.raises(EmbeddingCancelledError):
+        fakes.service().embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["a"], should_cancel=lambda: cancelled))
+    assert fakes.sleeps == []
 
 
 def test_queries_are_cached_and_billed_once() -> None:

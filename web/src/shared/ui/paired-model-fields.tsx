@@ -23,6 +23,7 @@ export type PairedModelFieldsProps = {
   modelDescription?: ReactNode;
   modelPlaceholder?: string;
   onCommit?: (next: PairedModelValue) => void;
+  onChange?: (next: PairedModelValue) => void;
 };
 
 /**
@@ -31,7 +32,7 @@ export type PairedModelFieldsProps = {
  * focuses the model input if empty and commits once focus leaves the pair (or on Enter).
  */
 export function PairedModelFields(props: PairedModelFieldsProps) {
-  const { provider, model, loading, emptyLabel, options, onCommit } = props;
+  const { provider, model, loading, emptyLabel, options, onCommit, onChange } = props;
   const { providerLabel, providerDescription, modelLabel, modelDescription, modelPlaceholder } =
     props;
   const groupRef = useRef<HTMLDivElement>(null);
@@ -58,13 +59,25 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
     onCommit(normalized);
   }
 
+  function notifyChange(nextProvider: string, nextModel: string) {
+    if (!onChange) return;
+    const trimmed = nextModel.trim();
+    onChange(
+      nextProvider === ""
+        ? { provider: null, model: null }
+        : { provider: nextProvider, model: trimmed || null },
+    );
+  }
+
   function handleProviderChange(next: string) {
     setSelectedProvider(next);
     if (next === "") {
       setModelText("");
+      notifyChange("", "");
       commitIfComplete("", "");
       return;
     }
+    notifyChange(next, modelText);
     if (!modelText.trim()) requestAnimationFrame(() => modelRef.current?.focus());
   }
 
@@ -117,8 +130,11 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
           name="model"
           maxLength={200}
           value={modelText}
-          onChange={(event) => setModelText(event.target.value)}
-          disabled={onCommit ? selectedProvider === "" : false}
+          onChange={(event) => {
+            setModelText(event.target.value);
+            notifyChange(selectedProvider, event.target.value);
+          }}
+          disabled={onCommit || onChange ? selectedProvider === "" : false}
           placeholder={modelPlaceholder}
           onKeyDown={handleKeyDown}
         />

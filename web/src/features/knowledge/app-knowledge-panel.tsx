@@ -1,11 +1,15 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type AppKnowledgeBody, useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import {
   CheckboxField,
+  cx,
   Field,
   FieldControl,
   FormError,
@@ -225,14 +229,44 @@ function BaseChoices({
           </div>
         ) : null}
         {bases.data?.map((kb) => (
-          <CheckboxField
+          <div
             key={kb.id}
-            name="knowledge_base_ids"
-            value={kb.id}
-            label={`${kb.name} · ${t(`knowledge.searchModes.${kb.search_mode}`)}`}
-            defaultChecked={linked.has(kb.id) || createdIds.has(kb.id)}
-            onCheckedChange={onToggle}
-          />
+            className="flex items-center justify-between gap-3 rounded-control border border-border/60 bg-background/40 px-3 py-2"
+          >
+            <CheckboxField
+              name="knowledge_base_ids"
+              value={kb.id}
+              label={
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-medium text-foreground">{kb.name}</span>
+                  <span className="text-xs text-muted">
+                    {t(`knowledge.searchModes.${kb.search_mode}`)}
+                  </span>
+                  <span
+                    className={cx(
+                      "text-xs tabular-nums",
+                      kb.document_count === 0 ? "text-warning" : "text-muted",
+                    )}
+                  >
+                    · {t("knowledge.app.docCount", { count: kb.document_count })}
+                  </span>
+                </span>
+              }
+              defaultChecked={linked.has(kb.id) || createdIds.has(kb.id)}
+              onCheckedChange={onToggle}
+            />
+            <Link
+              href={ROUTES.knowledgeBase(kb.id)}
+              className="group/open inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+            >
+              {t("knowledge.app.openBase")}
+              <ArrowRight
+                size={12}
+                aria-hidden="true"
+                className="transition-transform duration-150 group-hover/open:translate-x-0.5 motion-reduce:transition-none"
+              />
+            </Link>
+          </div>
         ))}
       </fieldset>
     </div>

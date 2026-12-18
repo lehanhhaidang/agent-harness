@@ -8,7 +8,13 @@ import { useFormat } from "@/shared/i18n";
 import { Button, Checkbox, ConfirmButton } from "@/shared/ui";
 
 import { DocumentStatusBadge } from "../document-status-badge";
-import { useDeleteDocument, useReindexDocument, useSetDocumentEnabled } from "../knowledge-queries";
+import { ACTIVE_DOCUMENT_STATUSES } from "../knowledge-constants";
+import {
+  useCancelDocument,
+  useDeleteDocument,
+  useReindexDocument,
+  useSetDocumentEnabled,
+} from "../knowledge-queries";
 
 /** One document: status (with its error and warnings), size, and its actions. */
 export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: DocumentResponse }) {
@@ -58,24 +64,42 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
   );
 }
 
-/** Index again or delete; each owns its request and shows its own error. */
+function startActionKey(
+  status: DocumentResponse["status"],
+): "knowledge.documents.indexNow" | "knowledge.documents.resume" | "knowledge.documents.reindex" {
+  if (status === "pending") return "knowledge.documents.indexNow";
+  if (status === "cancelled") return "knowledge.documents.resume";
+  return "knowledge.documents.reindex";
+}
+
+/** Stop an active indexing job, start/resume/re-index, or delete; each owns its request. */
 function DocumentActions({ kbId, doc }: { kbId: string; doc: DocumentResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const reindex = useReindexDocument(kbId);
+  const cancel = useCancelDocument(kbId);
   const remove = useDeleteDocument(kbId);
   const ids = { path: { kb_id: kbId, doc_id: doc.id } };
-  const failure = reindex.error ?? remove.error;
+  const isActive = ACTIVE_DOCUMENT_STATUSES.has(doc.status);
+  const failure = cancel.error ?? reindex.error ?? remove.error;
+  const startLabel = t(startActionKey(doc.status));
+
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2 whitespace-nowrap">
-        <Button
-          variant="secondary"
-          disabled={reindex.isPending}
-          onClick={() => reindex.mutate(ids)}
-        >
-          {t("knowledge.documents.reindex")}
-        </Button>
+        {isActive ? (
+          <Button variant="danger" disabled={cancel.isPending} onClick={() => cancel.mutate(ids)}>
+            {t("knowledge.documents.stop")}
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            disabled={reindex.isPending}
+            onClick={() => reindex.mutate(ids)}
+          >
+            {startLabel}
+          </Button>
+        )}
         <ConfirmButton
           title={t("knowledge.documents.deleteTitle", { name: doc.name })}
           description={t("knowledge.documents.deleteHint")}

@@ -33,12 +33,27 @@ class RetrievalMethod(StrEnum):
 class DocumentStatus(StrEnum):
     """Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change)."""
 
+    PENDING = "pending"
+    """Uploaded and stored, waiting for the admin to start indexing."""
     QUEUED = "queued"
     PARSING = "parsing"
     CHUNKING = "chunking"
     EMBEDDING = "embedding"
     READY = "ready"
+    CANCELLED = "cancelled"
+    """Stopped by an admin before indexing completed."""
     ERROR = "error"
+
+
+ACTIVE_DOCUMENT_STATUSES: frozenset[DocumentStatus] = frozenset(
+    {
+        DocumentStatus.QUEUED,
+        DocumentStatus.PARSING,
+        DocumentStatus.CHUNKING,
+        DocumentStatus.EMBEDDING,
+    }
+)
+"""Statuses where a background indexing job is queued or actively running."""
 
 
 class SearchMode(StrEnum):

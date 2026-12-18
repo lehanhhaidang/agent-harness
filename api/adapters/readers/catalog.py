@@ -4,8 +4,10 @@ The built-in reader is always there; Docling and Unstructured join when the oper
 URLs (and runs their compose profiles).
 """
 
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from threading import Lock
 
 import httpx
 
@@ -16,6 +18,7 @@ from enums.knowledge import ReaderKind
 from services.ingestion.contracts import DocumentReader, ReaderStatus
 
 UPLOAD_TIMEOUT_SECONDS = 120.0
+STATUS_CACHE_TTL_SECONDS = 30.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,8 +37,18 @@ class OptionalReaders:
 
 
 class ReaderRegistry:
-    def __init__(self, readers: dict[ReaderKind, DocumentReader]) -> None:
+    def __init__(
+        self,
+        readers: dict[ReaderKind, DocumentReader],
+        *,
+        status_ttl_seconds: float = STATUS_CACHE_TTL_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self._readers = dict(readers)
+        self._status_ttl_seconds = status_ttl_seconds
+        self._clock = clock
+        self._lock = Lock()
+        self._cached_statuses: tuple[float, tuple[ReaderStatus, ...]] | None = None
 
     def find(self, kind: ReaderKind) -> DocumentReader | None:
         return self._readers.get(kind)
@@ -44,7 +57,18 @@ class ReaderRegistry:
         return kind in self._readers
 
     def statuses(self) -> list[ReaderStatus]:
-        """Every reader kind: whether it is installed and, if so, whether it answers right now."""
+        """Every reader kind: whether it is installed and whether it recently answered."""
+        now = self._clock()
+        with self._lock:
+            cached = self._cached_statuses
+            if cached is not None and now - cached[0] < self._status_ttl_seconds:
+                return list(cached[1])
+        fresh = tuple(self._probe_statuses())
+        with self._lock:
+            self._cached_statuses = (self._clock(), fresh)
+        return list(fresh)
+
+    def _probe_statuses(self) -> list[ReaderStatus]:
         result = []
         for kind in ReaderKind:
             reader = self._readers.get(kind)

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -13,7 +13,9 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import {
+  Button,
   FormError,
+  formText,
   Panel,
   PanelSkeleton,
   type SaveIndicatorState,
@@ -30,10 +32,12 @@ import {
   useUpdateKnowledgeBase,
 } from "./knowledge-queries";
 import {
+  formatChunkingSummary,
   formatEmbeddingChoice,
   readExternalSettings,
   sameChunking,
   sameEmbedding,
+  sameIndexingSettings,
   sameKnowledgeBody,
 } from "./knowledge-settings-compare";
 import {
@@ -45,15 +49,14 @@ import {
 } from "./knowledge-settings-fields";
 import { EmbeddingFields, ReaderFields } from "./source-fields";
 
-type Section = "general" | "chunking" | "embedding" | "retrieval" | "external";
+type Section = "general" | "indexing" | "retrieval" | "external";
 
 type PendingReindex = {
-  section: "chunking" | "embedding";
   body: KnowledgeBaseBody;
-  summary: string;
+  summaries: string[];
 };
 
-/** A knowledge base's settings, who may read it, live re-indexing status, and deleting it. */
+/** A knowledge base's settings, live re-indexing status, and deleting it. */
 export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
@@ -69,57 +72,82 @@ export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
     );
   }
   return (
-    <>
-      <SettingsForm kb={kb.data} />
-      <DeletePanel kb={kb.data} />
-    </>
+    <div className="flex flex-col gap-6">
+      <SettingsForm kb={kb.data} deletePanel={<DeletePanel kb={kb.data} />} />
+    </div>
   );
 }
 
-function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
+function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePanel: ReactNode }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const update = useUpdateKnowledgeBase();
   const indicator = useSaveIndicator();
   const [activeSection, setActiveSection] = useState<Section>("general");
+  const [indexingDirty, setIndexingDirty] = useState(false);
+  const [incompleteEmbedding, setIncompleteEmbedding] = useState(false);
   const [pendingReindex, setPendingReindex] = useState<PendingReindex | null>(null);
-  const [trackingSection, setTrackingSection] = useState<"chunking" | "embedding" | null>(null);
+  const [trackingIndexing, setTrackingIndexing] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
-  const mode: ChunkMode = kb.chunking?.mode ?? "general";
+  const savedMode: ChunkMode = kb.chunking?.mode ?? "general";
+  const [mode, setMode] = useState<ChunkMode>(savedMode);
+  const [prevSavedMode, setPrevSavedMode] = useState<ChunkMode>(savedMode);
 
-  function readCurrent(patch?: Partial<KnowledgeBaseBody>): KnowledgeBaseBody | null {
+  if (prevSavedMode !== savedMode) {
+    setPrevSavedMode(savedMode);
+    setMode(savedMode);
+  }
+
+  function readForm(
+    patch?: Partial<KnowledgeBaseBody>,
+    report = false,
+    modeOverride?: ChunkMode,
+  ): KnowledgeBaseBody | null {
     const formEl = formRef.current;
     if (!formEl) return null;
-    if (!formEl.checkValidity()) {
+    if (report && !formEl.checkValidity()) {
       formEl.reportValidity();
       return null;
     }
+    const formData = new FormData(formEl);
+    const domMode = formText(formData, "chunk_mode");
+    const activeMode: ChunkMode =
+      modeOverride ?? (domMode === "parent_child" || domMode === "general" ? domMode : mode);
     const base = kb.external
-      ? readExternalSettings(new FormData(formEl), kb)
-      : readKnowledgeSettings(new FormData(formEl), mode);
+      ? readExternalSettings(formData, kb)
+      : readKnowledgeSettings(formData, activeMode);
     return patch ? { ...base, ...patch } : base;
   }
 
-  function saveNow(
-    section: Section,
-    body: KnowledgeBaseBody,
-    reindexSection?: "chunking" | "embedding",
-  ) {
+  function refreshIndexingDirty(patch?: Partial<KnowledgeBaseBody>, modeOverride?: ChunkMode) {
+    if (kb.external) return;
+    const body = readForm(patch, false, modeOverride);
+    if (!body) return;
+    const hasProvider = (body.embedding?.provider ?? null) !== null;
+    const hasModel = Boolean((body.embedding?.model ?? "").trim());
+    setIncompleteEmbedding(hasProvider && !hasModel);
+    setIndexingDirty(!sameIndexingSettings(body, kb));
+  }
+
+  function saveNow(section: Section, body: KnowledgeBaseBody, isReindex = false) {
     if ((body.embedding?.provider ?? null) !== null && !(body.embedding?.model ?? "").trim()) {
+      setIncompleteEmbedding(true);
       return;
     }
     if (sameKnowledgeBody(body, kb)) return;
     setActiveSection(section);
-    if (!reindexSection) indicator.markSaving();
+    if (!isReindex) indicator.markSaving();
     update.mutate(
       { path: { kb_id: kb.id }, body },
       {
         onSuccess: () => {
-          if (reindexSection) {
+          setIndexingDirty(false);
+          setIncompleteEmbedding(false);
+          if (isReindex) {
             indicator.markIdle();
             setPendingReindex(null);
-            setTrackingSection(reindexSection);
+            setTrackingIndexing(true);
           } else {
             indicator.markSaved();
           }
@@ -129,38 +157,98 @@ function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
     );
   }
 
-  function commitReindexable(
-    section: "chunking" | "embedding",
+  /** Auto-save General/Retrieval without accidentally committing unsaved Indexing drafts. */
+  function saveNonIndexing(
+    section: "general" | "retrieval" | "external",
     patch?: Partial<KnowledgeBaseBody>,
   ) {
-    const body = readCurrent(patch);
+    const body = readForm(patch, true);
     if (!body) return;
-    const changed =
-      section === "embedding"
-        ? !sameEmbedding(body.embedding, kb.embedding)
-        : !sameChunking(body.chunking, kb.chunking);
-    if (!changed) return;
-    if (kb.document_count === 0) {
-      saveNow(section, body);
+    const safeBody: KnowledgeBaseBody = kb.external
+      ? body
+      : {
+          ...body,
+          chunking: kb.chunking,
+          reader: kb.reader,
+          reader_fallback: kb.reader_fallback,
+          embedding: kb.embedding,
+        };
+    saveNow(section, safeBody);
+  }
+
+  function buildIndexingSummaries(body: KnowledgeBaseBody): string[] {
+    const summaries: string[] = [];
+    if (!sameChunking(body.chunking, kb.chunking)) {
+      const chunkLabels = {
+        general: t("knowledge.modeGeneral"),
+        parentChild: t("knowledge.modeParentChild"),
+        fullDoc: t("knowledge.parentFullDocument"),
+      };
+      summaries.push(
+        t("knowledge.reindexConfirm.chunkingSummary", {
+          from: formatChunkingSummary(kb.chunking, chunkLabels),
+          to: formatChunkingSummary(body.chunking, chunkLabels),
+        }),
+      );
+    }
+    if (
+      (body.reader ?? "builtin") !== (kb.reader ?? "builtin") ||
+      (body.reader_fallback ?? false) !== kb.reader_fallback
+    ) {
+      summaries.push(
+        t("knowledge.reindexConfirm.readerSummary", {
+          from: t(`knowledge.readers.${kb.reader ?? "builtin"}`),
+          to: t(`knowledge.readers.${body.reader ?? "builtin"}`),
+        }),
+      );
+    }
+    if (!sameEmbedding(body.embedding, kb.embedding)) {
+      const noneLabel = t("knowledge.noEmbedding");
+      summaries.push(
+        t("knowledge.reindexConfirm.embeddingSummary", {
+          from: formatEmbeddingChoice(kb.embedding, noneLabel),
+          to: formatEmbeddingChoice(body.embedding, noneLabel),
+        }),
+      );
+    }
+    return summaries;
+  }
+
+  function commitIndexingDraft() {
+    const body = readForm(undefined, true);
+    if (!body) return;
+    if ((body.embedding?.provider ?? null) !== null && !(body.embedding?.model ?? "").trim()) {
+      setIncompleteEmbedding(true);
       return;
     }
-    const noneLabel = t("knowledge.noEmbedding");
+    const summaries = buildIndexingSummaries(body);
+    if (summaries.length === 0) {
+      setIndexingDirty(false);
+      return;
+    }
+    if (kb.document_count === 0) {
+      saveNow("indexing", body);
+      return;
+    }
     update.reset();
-    setPendingReindex({
-      section,
-      body,
-      summary:
-        section === "embedding"
-          ? t("knowledge.reindexConfirm.embeddingSummary", {
-              from: formatEmbeddingChoice(kb.embedding, noneLabel),
-              to: formatEmbeddingChoice(body.embedding, noneLabel),
-            })
-          : t("knowledge.reindexConfirm.chunkingSummary"),
-    });
+    setPendingReindex({ body, summaries });
+  }
+
+  function discardIndexingDraft() {
+    update.reset();
+    setMode(savedMode);
+    setIndexingDirty(false);
+    setIncompleteEmbedding(false);
+    setResetKey((current) => current + 1);
   }
 
   const stateFor = (section: Section): SaveIndicatorState =>
     activeSection === section ? indicator.status : "idle";
+
+  const saveButtonLabel =
+    kb.document_count > 0
+      ? t("knowledge.indexingSection.saveAndReindex", { count: kb.document_count })
+      : t("knowledge.indexingSection.save");
 
   return (
     <>
@@ -179,10 +267,7 @@ function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
           <NameFields
             name={kb.name}
             description={kb.description}
-            onBlurField={() => {
-              const body = readCurrent();
-              if (body) saveNow("general", body);
-            }}
+            onBlurField={() => saveNonIndexing("general")}
           />
         </Panel>
         {kb.external ? (
@@ -192,10 +277,15 @@ function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
             savingLabel={t("common.saving")}
             savedLabel={t("common.saved")}
             onCommit={(apiIdOverride) => {
-              const body = readCurrent();
-              if (!body) return;
-              if (apiIdOverride && body.external) body.external.api_id = apiIdOverride;
-              saveNow("external", body);
+              const patch = apiIdOverride
+                ? {
+                    external: {
+                      api_id: apiIdOverride,
+                      knowledge_id: kb.external?.knowledge_id ?? "",
+                    },
+                  }
+                : undefined;
+              saveNonIndexing("external", patch);
             }}
           />
         ) : (
@@ -203,19 +293,21 @@ function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
             kb={kb}
             mode={mode}
             stateFor={stateFor}
-            trackingSection={trackingSection}
-            onDismissTracking={() => setTrackingSection(null)}
-            onChunkingBlur={() => commitReindexable("chunking")}
-            onReaderChange={(next) => {
-              const body = readCurrent(next);
-              if (body) saveNow("chunking", body);
+            indexingDirty={indexingDirty}
+            trackingIndexing={trackingIndexing}
+            onDismissTracking={() => setTrackingIndexing(false)}
+            onModeChange={(nextMode) => {
+              setMode(nextMode);
+              requestAnimationFrame(() => refreshIndexingDirty(undefined, nextMode));
             }}
-            onEmbeddingCommit={(embedding) => commitReindexable("embedding", { embedding })}
+            onIndexingInput={() => requestAnimationFrame(() => refreshIndexingDirty())}
+            onReaderChange={(next) => refreshIndexingDirty(next)}
+            onEmbeddingChange={(embedding) => refreshIndexingDirty({ embedding })}
             onRetrievalCommit={(methodOverride) => {
-              const body = readCurrent();
+              const body = readForm(undefined, true);
               if (!body) return;
               if (methodOverride && body.retrieval) body.retrieval.method = methodOverride;
-              saveNow("retrieval", body);
+              saveNonIndexing("retrieval", { retrieval: body.retrieval });
             }}
           />
         )}
@@ -223,6 +315,16 @@ function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
           <FormError>{update.isError ? errorText(update.error) : null}</FormError>
         ) : null}
       </form>
+      {deletePanel}
+      {indexingDirty ? (
+        <StickyIndexingSaveBar
+          incompleteEmbedding={incompleteEmbedding}
+          saving={update.isPending}
+          saveLabel={saveButtonLabel}
+          onDiscard={discardIndexingDraft}
+          onSave={commitIndexingDraft}
+        />
+      ) : null}
       <ReindexConfirmModal
         kb={kb}
         pending={pendingReindex}
@@ -230,14 +332,9 @@ function SettingsForm({ kb }: { kb: KnowledgeBaseResponse }) {
         error={update.isError ? errorText(update.error) : null}
         onClose={() => setPendingReindex(null)}
         onConfirm={() => {
-          if (pendingReindex) {
-            saveNow(pendingReindex.section, pendingReindex.body, pendingReindex.section);
-          }
+          if (pendingReindex) saveNow("indexing", pendingReindex.body, true);
         }}
-        onCancel={() => {
-          update.reset();
-          setResetKey((current) => current + 1);
-        }}
+        onCancel={() => setPendingReindex(null)}
       />
     </>
   );
@@ -280,11 +377,60 @@ function ReindexConfirmModal({
       onCancel={onCancel}
     >
       {pending ? (
-        <p className="rounded-control border border-border bg-background px-3 py-2 font-mono text-xs">
-          {pending.summary}
-        </p>
+        <ul className="flex flex-col gap-1 rounded-control border border-border bg-background px-3 py-2 font-mono text-xs">
+          {pending.summaries.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       ) : null}
     </TypeToConfirmDialog>
+  );
+}
+
+function StickyIndexingSaveBar({
+  incompleteEmbedding,
+  saving,
+  saveLabel,
+  onDiscard,
+  onSave,
+}: {
+  incompleteEmbedding: boolean;
+  saving: boolean;
+  saveLabel: string;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="region"
+      aria-label={t("knowledge.indexingSection.unsaved")}
+      className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border bg-surface/95 px-4 py-3 shadow-lg backdrop-blur-md"
+    >
+      <div className="flex items-center gap-2.5 text-sm">
+        <span
+          aria-hidden="true"
+          className={
+            incompleteEmbedding
+              ? "size-2 shrink-0 rounded-full bg-warning"
+              : "size-2 shrink-0 rounded-full bg-primary"
+          }
+        />
+        <span className="font-medium text-foreground">
+          {incompleteEmbedding
+            ? t("knowledge.indexingSection.incompleteEmbedding")
+            : t("knowledge.indexingSection.unsaved")}
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" disabled={saving} onClick={onDiscard}>
+          {t("knowledge.indexingSection.discard")}
+        </Button>
+        <Button disabled={saving || incompleteEmbedding} onClick={onSave}>
+          {saveLabel}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -292,60 +438,73 @@ function InternalSourcePanels({
   kb,
   mode,
   stateFor,
-  trackingSection,
+  indexingDirty,
+  trackingIndexing,
   onDismissTracking,
-  onChunkingBlur,
+  onModeChange,
+  onIndexingInput,
   onReaderChange,
-  onEmbeddingCommit,
+  onEmbeddingChange,
   onRetrievalCommit,
 }: {
   kb: KnowledgeBaseResponse;
   mode: ChunkMode;
   stateFor: (section: Section) => SaveIndicatorState;
-  trackingSection: "chunking" | "embedding" | null;
+  indexingDirty: boolean;
+  trackingIndexing: boolean;
   onDismissTracking: () => void;
-  onChunkingBlur: () => void;
+  onModeChange: (mode: ChunkMode) => void;
+  onIndexingInput: () => void;
   onReaderChange: (next: { reader: ReaderKind; reader_fallback: boolean }) => void;
-  onEmbeddingCommit: (embedding: Required<EmbeddingBody>) => void;
+  onEmbeddingChange: (embedding: Required<EmbeddingBody>) => void;
   onRetrievalCommit: (methodOverride?: RetrievalMethod) => void;
 }) {
   const { t } = useTranslation();
   const savingLabel = t("common.saving");
   const savedLabel = t("common.saved");
+
   return (
     <>
       <Panel
-        title={t("knowledge.chunking")}
-        description={t("knowledge.reindexHint")}
-        saveState={stateFor("chunking")}
+        title={t("knowledge.indexingSection.title")}
+        description={t("knowledge.indexingSection.hint")}
+        saveState={stateFor("indexing")}
         savingLabel={savingLabel}
         savedLabel={savedLabel}
+        actions={
+          indexingDirty ? (
+            <span className="inline-flex items-center gap-1.5 rounded-control border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+              {t("knowledge.indexingSection.unsavedBadge")}
+            </span>
+          ) : null
+        }
       >
-        <ChunkingFields mode={mode} value={kb.chunking} onBlurGroup={onChunkingBlur} />
-        <ReaderFields reader={kb.reader} fallback={kb.reader_fallback} onChange={onReaderChange} />
-        {trackingSection === "chunking" ? (
-          <InlineIndexingBanner kbId={kb.id} active onDismiss={onDismissTracking} />
-        ) : null}
-      </Panel>
-      <Panel
-        title={t("knowledge.embedding")}
-        description={t("knowledge.reindexHint")}
-        saveState={stateFor("embedding")}
-        savingLabel={savingLabel}
-        savedLabel={savedLabel}
-      >
-        <EmbeddingFields
-          provider={kb.embedding?.provider}
-          model={kb.embedding?.model}
-          onCommit={onEmbeddingCommit}
-        />
-        {trackingSection !== "chunking" ? (
-          <InlineIndexingBanner
-            kbId={kb.id}
-            active={trackingSection === "embedding"}
-            onDismiss={onDismissTracking}
+        <div className="flex flex-col gap-5" onInput={onIndexingInput} onChange={onIndexingInput}>
+          <ChunkingFields
+            mode={mode}
+            value={kb.chunking}
+            onModeChange={onModeChange}
+            onParentModeChange={onIndexingInput}
           />
-        ) : null}
+          <ReaderFields
+            reader={kb.reader}
+            fallback={kb.reader_fallback}
+            onChange={onReaderChange}
+          />
+          <div className="border-t border-border pt-4">
+            <EmbeddingFields
+              provider={kb.embedding?.provider}
+              model={kb.embedding?.model}
+              onChange={onEmbeddingChange}
+            />
+          </div>
+        </div>
+        <InlineIndexingBanner
+          kbId={kb.id}
+          active={trackingIndexing}
+          onDismiss={onDismissTracking}
+        />
       </Panel>
       <Panel
         title={t("knowledge.retrieval")}

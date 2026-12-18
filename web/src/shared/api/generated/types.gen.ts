@@ -1784,7 +1784,7 @@ export type DocumentResponse = {
  *
  * Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change).
  */
-export type DocumentStatus = 'queued' | 'parsing' | 'chunking' | 'embedding' | 'ready' | 'error';
+export type DocumentStatus = 'pending' | 'queued' | 'parsing' | 'chunking' | 'embedding' | 'ready' | 'cancelled' | 'error';
 
 /**
  * DraftSavedResponse
@@ -7361,7 +7361,12 @@ export type UploadDocumentData = {
          */
         kb_id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Auto Index
+         */
+        auto_index?: boolean;
+    };
     url: '/console/api/knowledge-bases/{kb_id}/documents';
 };
 
@@ -7482,6 +7487,40 @@ export type GetDocumentResponses = {
 };
 
 export type GetDocumentResponse = GetDocumentResponses[keyof GetDocumentResponses];
+
+export type CancelDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+        /**
+         * Doc Id
+         */
+        doc_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/documents/{doc_id}/cancel';
+};
+
+export type CancelDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CancelDocumentError = CancelDocumentErrors[keyof CancelDocumentErrors];
+
+export type CancelDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentResponse;
+};
+
+export type CancelDocumentResponse = CancelDocumentResponses[keyof CancelDocumentResponses];
 
 export type SetDocumentEnabledData = {
     body: EnabledBody;

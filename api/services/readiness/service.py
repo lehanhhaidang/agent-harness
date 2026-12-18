@@ -77,7 +77,7 @@ def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness
     for kb in state.knowledge:
         subject = CheckSubject("knowledge_base", kb.id, kb.name)
         status = "done" if kb.indexed else "warning"
-        checks.append(ReadinessCheck(ReadinessCheckCode.KNOWLEDGE_NOT_INDEXED, status, subject, f"{base}/knowledge"))
+        checks.append(ReadinessCheck(ReadinessCheckCode.KNOWLEDGE_NOT_INDEXED, status, subject, f"/knowledge/{kb.id}"))
     for deployment in state.deployments:
         checks.extend(_deployment_checks(base, deployment))
     if not in_use:

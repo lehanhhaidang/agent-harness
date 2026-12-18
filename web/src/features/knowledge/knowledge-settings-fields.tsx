@@ -108,16 +108,18 @@ export function NameFields({
   );
 }
 
-/** Chunk size settings for one mode. `onModeChange` absent: the mode is fixed (an existing base). */
+/** Chunk size settings for one mode. Pass `onModeChange` to allow switching modes. */
 export function ChunkingFields({
   mode,
   value,
   onModeChange,
+  onParentModeChange,
   onBlurGroup,
 }: {
   mode: ChunkMode;
   value?: Chunking;
   onModeChange?: (mode: ChunkMode) => void;
+  onParentModeChange?: () => void;
   onBlurGroup?: () => void;
 }) {
   const { t } = useTranslation();
@@ -163,6 +165,7 @@ export function ChunkingFields({
       ) : (
         <ParentChildSizeFields
           value={parent}
+          onParentModeChange={onParentModeChange}
           onCloseSelect={() => {
             requestAnimationFrame(() => {
               if (groupRef.current && !groupRef.current.contains(document.activeElement)) {
@@ -200,9 +203,11 @@ function GeneralSizeFields({ value }: { value: GeneralChunkingBody }) {
 
 function ParentChildSizeFields({
   value,
+  onParentModeChange,
   onCloseSelect,
 }: {
   value: ParentChildChunkingBody;
+  onParentModeChange?: () => void;
   onCloseSelect?: () => void;
 }) {
   const { t } = useTranslation();
@@ -212,6 +217,7 @@ function ParentChildSizeFields({
         name="parent_mode"
         label={t("knowledge.parentMode")}
         defaultValue={value.parent_mode}
+        onValueChange={() => onParentModeChange?.()}
         onOpenChange={(open) => {
           if (!open) onCloseSelect?.();
         }}

@@ -8,6 +8,8 @@ export function sameChunking(
   current: KnowledgeBaseResponse["chunking"],
 ): boolean {
   if (!next) return true;
+  const currentMode = current?.mode ?? "general";
+  if (next.mode !== currentMode) return false;
   if (next.mode === "general") {
     const ref = current?.mode === "general" ? current : DEFAULT_GENERAL;
     return next.max_chars === ref.max_chars && next.overlap_chars === ref.overlap_chars;
@@ -61,6 +63,18 @@ export function sameKnowledgeBody(body: KnowledgeBaseBody, kb: KnowledgeBaseResp
   );
 }
 
+export function sameIndexingSettings(
+  next: KnowledgeBaseBody,
+  current: KnowledgeBaseResponse,
+): boolean {
+  return (
+    sameChunking(next.chunking, current.chunking) &&
+    sameEmbedding(next.embedding, current.embedding) &&
+    (next.reader ?? "builtin") === current.reader &&
+    (next.reader_fallback ?? false) === current.reader_fallback
+  );
+}
+
 export function formatEmbeddingChoice(
   embedding: EmbeddingBody | KnowledgeBaseResponse["embedding"],
   noneLabel: string,
@@ -68,6 +82,21 @@ export function formatEmbeddingChoice(
   return embedding?.provider && embedding?.model
     ? `${embedding.provider} / ${embedding.model}`
     : noneLabel;
+}
+
+export function formatChunkingSummary(
+  chunking: KnowledgeBaseBody["chunking"] | KnowledgeBaseResponse["chunking"],
+  labels: { general: string; parentChild: string; fullDoc: string },
+): string {
+  if (!chunking || chunking.mode === "general") {
+    const g = chunking?.mode === "general" ? chunking : DEFAULT_GENERAL;
+    return `${labels.general} (${g.max_chars ?? DEFAULT_GENERAL.max_chars} / ${g.overlap_chars ?? DEFAULT_GENERAL.overlap_chars})`;
+  }
+  const parent =
+    chunking.parent_mode === "full_document"
+      ? labels.fullDoc
+      : String(chunking.parent_max_chars ?? DEFAULT_PARENT_CHILD.parent_max_chars);
+  return `${labels.parentChild} (${parent} / ${chunking.child_max_chars ?? DEFAULT_PARENT_CHILD.child_max_chars})`;
 }
 
 export function readExternalSettings(form: FormData, kb: KnowledgeBaseResponse): KnowledgeBaseBody {

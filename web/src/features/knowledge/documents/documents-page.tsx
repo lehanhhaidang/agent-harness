@@ -1,19 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type DocumentResponse, type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
 import { FormError, Panel, TableSkeleton } from "@/shared/ui";
 
-import { formatAcceptedExtensions } from "../knowledge-constants";
-import {
-  useIndexingDocuments,
-  useKnowledgeBase,
-  useUploadDocument,
-  useUploadLimits,
-} from "../knowledge-queries";
+import { KnowledgeConfigStrip } from "../knowledge-config-strip";
+import { useIndexingDocuments, useKnowledgeBase } from "../knowledge-queries";
 import { DocumentRow } from "./document-row";
+import { UploadDocumentsDialog } from "./upload-documents-dialog";
 
 /** The base's documents with their indexing state, refreshed while any is still being indexed. */
 export function DocumentsPage({ kbId }: { kbId: string }) {
@@ -35,9 +30,10 @@ export function DocumentsPage({ kbId }: { kbId: string }) {
     <Panel
       title={t("knowledge.tabs.documents")}
       description={t("knowledge.documents.hint")}
-      actions={<UploadButton kbId={kbId} />}
+      actions={kb.data ? <UploadDocumentsDialog kb={kb.data} /> : null}
     >
       <FormError>{listError ? errorText(listError) : null}</FormError>
+      {kb.data ? <KnowledgeConfigStrip kb={kb.data} /> : null}
       {isLoading ? <TableSkeleton rows={3} columns={6} label={t("common.loading")} /> : null}
       {documents.data?.length === 0 ? (
         <p className="text-sm text-muted">{t("knowledge.documents.empty")}</p>
@@ -83,47 +79,6 @@ function DocumentsTable({
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-/** Upload more files into the base; each is queued for indexing as soon as it is stored. */
-function UploadButton({ kbId }: { kbId: string }) {
-  const { t } = useTranslation();
-  const errorText = useApiErrorText();
-  const upload = useUploadDocument(kbId);
-  const limits = useUploadLimits();
-  const accepted = formatAcceptedExtensions(limits.data?.allowed_extensions);
-  const [failures, setFailures] = useState<string[]>([]);
-
-  async function add(list: FileList | null) {
-    const failed: string[] = [];
-    for (const file of Array.from(list ?? [])) {
-      try {
-        await upload.mutateAsync({ path: { kb_id: kbId }, body: { file } });
-      } catch (error) {
-        failed.push(`${file.name}: ${errorText(error)}`);
-      }
-    }
-    setFailures(failed);
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <label className="inline-flex min-w-28 cursor-pointer items-center justify-center rounded-control bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground focus-within:outline-2 focus-within:outline-focus hover:opacity-90">
-        {upload.isPending ? t("knowledge.wizard.uploading") : t("knowledge.documents.upload")}
-        <input
-          type="file"
-          multiple
-          className="sr-only"
-          accept={accepted}
-          onChange={(event) => {
-            void add(event.target.files);
-            event.target.value = "";
-          }}
-        />
-      </label>
-      <FormError>{failures.length ? failures.join("\n") : null}</FormError>
     </div>
   );
 }

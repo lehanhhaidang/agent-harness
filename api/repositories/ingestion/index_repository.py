@@ -45,7 +45,7 @@ class SqlIndexStore:
     def save(self, job: IndexJob, result: IndexedDocument) -> bool:
         with self._sessions.begin() as session:
             current = _job(session, job.workspace_id, job.knowledge_base_id, job.document_id, lock=True)
-            if current is None or current.version != result.version:
+            if current is None or current.status is DocumentStatus.CANCELLED or current.version != result.version:
                 return False
             _write_index(session, job, result)
             session.execute(

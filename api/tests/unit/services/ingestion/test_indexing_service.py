@@ -10,7 +10,12 @@ from domain.ingestion.chunking import Section
 from enums.knowledge import DocumentStatus, ReaderKind
 from enums.providers import ProviderErrorKind
 from libs.caller import WorkspaceId
-from services.embeddings.contracts import EmbeddedTexts, EmbeddingError, EmbedDocumentsRequest
+from services.embeddings.contracts import (
+    EmbeddedTexts,
+    EmbeddingCancelledError,
+    EmbeddingError,
+    EmbedDocumentsRequest,
+)
 from services.files.contracts import FileKey, StoredFileMissingError
 from services.ingestion.contracts import DocumentReader, ExtractedDocument
 from services.ingestion.indexing import (
@@ -56,8 +61,11 @@ class Fakes:
     readers: dict[ReaderKind, DocumentReader] = field(default_factory=dict)
     embed_error: EmbeddingError | None = None
     file_missing: bool = False
+    cancelled: bool = False
+    cancel_on_embed: bool = False
     progress_updates: list[tuple[DocumentId, int, int]] = field(default_factory=list)
     progress_clears: list[DocumentId] = field(default_factory=list)
+    cancel_clears: list[DocumentId] = field(default_factory=list)
 
     # store
     def load_job(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexJob | None:
@@ -102,10 +110,27 @@ class Fakes:
     def get_many(self, doc_ids: Sequence[DocumentId]) -> dict[DocumentId, IndexingProgress]:
         return {}
 
+    # cancels
+    def request_cancel(self, doc_id: DocumentId) -> None:
+        del doc_id
+        self.cancelled = True
+
+    def is_cancelled(self, doc_id: DocumentId) -> bool:
+        del doc_id
+        return self.cancelled
+
+    def clear_cancel(self, doc_id: DocumentId) -> None:
+        self.cancelled = False
+        self.cancel_clears.append(doc_id)
+
     # embedder
     def embed_documents(self, request: EmbedDocumentsRequest) -> EmbeddedTexts:
         if request.on_progress is not None:
             request.on_progress(0, len(request.texts))
+        if self.cancel_on_embed:
+            self.cancelled = True
+        if request.should_cancel is not None and request.should_cancel():
+            raise EmbeddingCancelledError
         if self.embed_error:
             raise self.embed_error
         if request.on_progress is not None:
@@ -113,7 +138,9 @@ class Fakes:
         return EmbeddedTexts(vectors=[(1.0, 0.0)] * len(request.texts), billed_tokens=5, cached=0)
 
     def service(self) -> IndexingService:
-        return IndexingService(store=self, locks=self, files=self, readers=self, embedder=self, progress=self)
+        return IndexingService(
+            store=self, locks=self, files=self, readers=self, embedder=self, progress=self, cancels=self
+        )
 
 
 class OneSection:
@@ -225,3 +252,25 @@ def test_permanent_embedding_error_fails_even_when_transient_retry_is_allowed() 
     assert outcome is IndexOutcome.FAILED
     assert fakes.failures == ["No credit."]
     assert fakes.progress_clears == [DOC]
+
+
+def test_cancelled_before_start_or_mid_embedding_stops_cleanly() -> None:
+    before = Fakes(readers={ReaderKind.BUILTIN: OneSection()}, cancelled=True)
+    assert run(before) is IndexOutcome.CANCELLED
+    assert before.statuses == [DocumentStatus.CANCELLED]
+    assert before.saved == []
+    assert before.cancel_clears == [DOC]
+
+    mid = Fakes(readers={ReaderKind.BUILTIN: OneSection()}, cancel_on_embed=True)
+    assert run(mid) is IndexOutcome.CANCELLED
+    assert mid.statuses[-1] is DocumentStatus.CANCELLED
+    assert mid.saved == []
+    assert mid.progress_clears == [DOC]
+    assert mid.cancel_clears == [DOC]
+
+
+def test_pending_document_is_left_alone_by_indexer() -> None:
+    fakes = Fakes(job=replace(JOB, status=DocumentStatus.PENDING), readers={ReaderKind.BUILTIN: OneSection()})
+    assert run(fakes) is IndexOutcome.UNCHANGED
+    assert fakes.statuses == []
+    assert fakes.saved == []

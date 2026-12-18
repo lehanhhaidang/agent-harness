@@ -6,7 +6,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from adapters.readers.catalog import OptionalReaders, build_reader_registry
+from adapters.readers.catalog import OptionalReaders, ReaderRegistry, build_reader_registry
 from adapters.readers.docling_reader import PAGE_BREAK, DoclingReader, DoclingSettings, markdown_to_sections
 from adapters.readers.unstructured_reader import UnstructuredReader
 from enums.knowledge import ReaderKind
@@ -183,3 +183,35 @@ def test_only_configured_readers_are_offered() -> None:
     assert builtin_only.find(ReaderKind.DOCLING) is None
     assert both.is_configured(ReaderKind.DOCLING)
     assert both.is_configured(ReaderKind.UNSTRUCTURED)
+
+
+def test_reader_statuses_are_cached_within_ttl() -> None:
+    calls = 0
+
+    class _ProbedReader:
+        def read(self, extension: str, data: bytes):
+            raise NotImplementedError
+
+        def reachable(self) -> bool:
+            nonlocal calls
+            calls += 1
+            return calls == 1
+
+    now = [100.0]
+    registry = ReaderRegistry(
+        {ReaderKind.BUILTIN: _ProbedReader()},
+        status_ttl_seconds=30.0,
+        clock=lambda: now[0],
+    )
+
+    first = registry.statuses()
+    now[0] = 115.0
+    second = registry.statuses()
+    assert calls == 1
+    assert first == second
+    assert first[0].reachable is True
+
+    now[0] = 135.0
+    refreshed = registry.statuses()
+    assert calls == 2
+    assert refreshed[0].reachable is False

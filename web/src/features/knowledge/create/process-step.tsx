@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
-import { FormError, Panel, SkeletonLines } from "@/shared/ui";
+import { FormError, Panel, SkeletonLines, Button } from "@/shared/ui";
 
-import { useIndexingDocuments } from "../knowledge-queries";
+import { ACTIVE_DOCUMENT_STATUSES, FINISHED_DOCUMENT_STATUSES } from "../knowledge-constants";
+import { useCancelDocument, useIndexingDocuments } from "../knowledge-queries";
 import { DocumentStatusBadge } from "../document-status-badge";
 
 /** Step 3: the new base's documents, refreshed until every one is ready or failed. */
@@ -14,8 +15,8 @@ export function ProcessStep({ kbId }: { kbId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const documents = useIndexingDocuments(kbId);
-  const done =
-    documents.data?.filter((d) => d.status === "ready" || d.status === "error").length ?? 0;
+  const cancel = useCancelDocument(kbId);
+  const done = documents.data?.filter((d) => FINISHED_DOCUMENT_STATUSES.has(d.status)).length ?? 0;
 
   return (
     <Panel
@@ -44,6 +45,16 @@ export function ProcessStep({ kbId }: { kbId: string }) {
             <span className="flex items-center gap-3">
               {doc.error ? <span className="text-danger">{doc.error}</span> : null}
               <DocumentStatusBadge status={doc.status} progress={doc.progress} />
+              {ACTIVE_DOCUMENT_STATUSES.has(doc.status) ? (
+                <Button
+                  variant="danger"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={cancel.isPending}
+                  onClick={() => cancel.mutate({ path: { kb_id: kbId, doc_id: doc.id } })}
+                >
+                  {t("knowledge.documents.stop")}
+                </Button>
+              ) : null}
             </span>
           </li>
         ))}

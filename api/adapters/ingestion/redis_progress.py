@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis import Redis
 from redis.exceptions import RedisError
 
-from adapters.redis_keys import INGESTION_PROGRESS_PREFIX, redis_key
+from adapters.redis_keys import INGESTION_CANCEL_PREFIX, INGESTION_PROGRESS_PREFIX, redis_key
 from services.knowledge.contracts import DocumentId, IndexingProgress
 
 logger = logging.getLogger(__name__)
@@ -74,3 +74,30 @@ def _parse_progress(raw: bytes | str | None) -> IndexingProgress | None:
     if parsed.done > parsed.total:
         return IndexingProgress(done=parsed.total, total=parsed.total)
     return IndexingProgress(done=parsed.done, total=parsed.total)
+
+
+class RedisIndexingCancelStore:
+    """Cooperative cancellation flags for in-flight document indexing jobs on Redis."""
+
+    def __init__(self, redis: Redis, ttl_seconds: int) -> None:
+        self._redis = redis
+        self._ttl = ttl_seconds
+
+    def request_cancel(self, doc_id: DocumentId) -> None:
+        try:
+            self._redis.setex(redis_key(INGESTION_CANCEL_PREFIX, doc_id), self._ttl, "1")
+        except RedisError:
+            logger.warning("could not store indexing cancel flag for document %s", doc_id, exc_info=True)
+
+    def is_cancelled(self, doc_id: DocumentId) -> bool:
+        try:
+            return bool(self._redis.exists(redis_key(INGESTION_CANCEL_PREFIX, doc_id)))
+        except RedisError:
+            logger.warning("could not read indexing cancel flag for document %s", doc_id, exc_info=True)
+            return False
+
+    def clear_cancel(self, doc_id: DocumentId) -> None:
+        try:
+            self._redis.delete(redis_key(INGESTION_CANCEL_PREFIX, doc_id))
+        except RedisError:
+            logger.warning("could not clear indexing cancel flag for document %s", doc_id, exc_info=True)

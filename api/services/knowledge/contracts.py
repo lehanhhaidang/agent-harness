@@ -186,6 +186,8 @@ class NewDocument:
     name: str
     created_by: AccountId | None
     """None for documents the harness adds itself (the Setup Agent's guide)."""
+    status: DocumentStatus = DocumentStatus.QUEUED
+    """`PENDING` when uploaded without starting indexing immediately."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,6 +332,10 @@ class KnowledgeStore(Protocol):
         """Back to `queued` and forget the indexed version, so the next indexing run does the work again."""
         ...
 
+    def cancel_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
+        """Mark an active document `cancelled` (no-op for documents that are already finished)."""
+        ...
+
     def list_segments(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, offset: int, limit: int
     ) -> SegmentPage: ...
@@ -369,6 +375,22 @@ class IndexingProgressStore(Protocol):
 
     def get_many(self, doc_ids: Sequence[DocumentId]) -> dict[DocumentId, IndexingProgress]:
         """Current progress for each id that has a live entry; missing or invalid entries are omitted."""
+        ...
+
+
+class IndexingCancelStore(Protocol):
+    """Cooperative cancellation signal shared between the API and Celery ingestion workers."""
+
+    def request_cancel(self, doc_id: DocumentId) -> None:
+        """Ask any active indexer for `doc_id` to stop before the next stage or embedding batch."""
+        ...
+
+    def is_cancelled(self, doc_id: DocumentId) -> bool:
+        """True when an admin asked to stop or delete `doc_id`."""
+        ...
+
+    def clear_cancel(self, doc_id: DocumentId) -> None:
+        """Remove the cancel signal once acknowledged or before a fresh re-index."""
         ...
 
 

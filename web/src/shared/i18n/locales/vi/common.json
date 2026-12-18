@@ -496,7 +496,7 @@
     "documentCount_other": "{{count}} tài liệu",
     "general": "Chung",
     "chunking": "Cắt đoạn",
-    "chunkingHint": "Cách cắt tài liệu thành các đoạn. Chế độ cắt cố định sau khi tạo.",
+    "chunkingHint": "Cách cắt tài liệu thành các đoạn. Thay đổi sẽ lập chỉ mục lại các tài liệu hiện có.",
     "chunkMode": "Chế độ cắt",
     "chunkModeHint": "Thường: đoạn được tìm và trả về. Cha–con: tìm trên đoạn con nhỏ, trả về đoạn cha lớn hơn.",
     "chunkModeFixed": "Cố định với knowledge base đã có.",
@@ -552,10 +552,40 @@
     "reindexConfirm": {
       "title_one": "Lập chỉ mục lại {{count}} tài liệu?",
       "title_other": "Lập chỉ mục lại {{count}} tài liệu?",
-      "description": "Đổi cài đặt embedding hoặc cắt đoạn sẽ đưa toàn bộ tài liệu trong knowledge base này vào hàng đợi lập chỉ mục lại. Vector cũ sẽ được thay thế và có thể phát sinh token embedding mới.",
+      "description": "Đổi cài đặt lập chỉ mục sẽ đưa các tài liệu hiện có trong knowledge base vào hàng đợi lập chỉ mục lại một lần duy nhất. Vector cũ sẽ được thay thế và có thể phát sinh token embedding mới.",
       "confirm": "Xác nhận & lập chỉ mục lại",
       "embeddingSummary": "Embedding: {{from}} → {{to}}",
-      "chunkingSummary": "Đã thay đổi cài đặt cắt đoạn"
+      "chunkingSummary": "Cắt đoạn: {{from}} → {{to}}",
+      "readerSummary": "Trình đọc: {{from}} → {{to}}"
+    },
+    "indexingSection": {
+      "title": "Quy trình lập chỉ mục",
+      "hint": "Chỉnh cùng lúc trình đọc, cắt đoạn và embedding rồi lưu một lần duy nhất.",
+      "unsavedBadge": "Chưa lưu",
+      "unsaved": "Có thay đổi lập chỉ mục chưa lưu",
+      "incompleteEmbedding": "Hãy nhập tên model embedding trước khi lưu.",
+      "discard": "Huỷ thay đổi",
+      "save": "Lưu cài đặt",
+      "saveAndReindex_one": "Lưu & lập chỉ mục lại {{count}} tài liệu",
+      "saveAndReindex_other": "Lưu & lập chỉ mục lại {{count}} tài liệu"
+    },
+    "configStrip": {
+      "title": "Cấu hình lập chỉ mục",
+      "reader": "Trình đọc",
+      "chunking": "Cắt đoạn",
+      "embedding": "Embedding",
+      "editSettings": "Sửa cài đặt"
+    },
+    "uploadDialog": {
+      "title": "Tải file lên",
+      "description": "Các file sẽ được lập chỉ mục theo cấu hình hiện tại của knowledge base bên dưới.",
+      "chooseFiles": "Bấm để chọn file",
+      "selectedCount_one": "Đã chọn {{count}} file",
+      "selectedCount_other": "Đã chọn {{count}} file",
+      "skipIndex": "Chỉ tải lên, chưa lập chỉ mục ngay",
+      "skipIndexHint": "Lưu file ở trạng thái chưa lập chỉ mục để bạn kiểm tra hoặc đổi cài đặt trước khi tốn token.",
+      "uploadAndIndex": "Tải lên & lập chỉ mục",
+      "uploadOnly": "Chỉ tải lên"
     },
     "indexingBanner": {
       "running": "Đang lập chỉ mục tài liệu (xong {{done}}/{{total}})",
@@ -569,12 +599,14 @@
     },
     "page": "trang {{page}}",
     "status": {
+      "pending": "Chưa lập chỉ mục",
       "queued": "Đang chờ",
       "parsing": "Đang đọc",
       "chunking": "Đang cắt",
       "embedding": "Đang embedding",
       "embeddingProgressLabel": "Tiến trình embedding: {{percent}}%",
       "ready": "Sẵn sàng",
+      "cancelled": "Đã dừng",
       "error": "Lỗi"
     },
     "warnings": {
@@ -666,6 +698,9 @@
       "chunks_one": "{{count}} đoạn",
       "chunks_other": "{{count}} đoạn",
       "reindex": "Lập chỉ mục lại",
+      "indexNow": "Lập chỉ mục",
+      "resume": "Tiếp tục",
+      "stop": "Dừng",
       "deleteTitle": "Xoá {{name}}?",
       "deleteHint": "File, các đoạn và mục tìm kiếm của nó bị xoá. Không thể hoàn tác.",
       "inherits": "Theo knowledge base"
@@ -687,6 +722,9 @@
       "hint": "Mỗi câu hỏi được tìm trong các knowledge base này. Ai chat được với agent này cũng đọc được chúng, nên hãy để tài liệu nội bộ ở một agent riêng. Mỗi knowledge base dùng cách tìm riêng; top K và ngưỡng bên dưới cắt kết quả sau khi gộp.",
       "bases": "Knowledge base",
       "noBases": "Chưa có knowledge base.",
+      "docCount_one": "{{count}} tài liệu",
+      "docCount_other": "{{count}} tài liệu",
+      "openBase": "Mở",
       "topKHint": "Số đoạn đưa cho model mỗi câu hỏi (1 đến 20).",
       "showSources": "Hiện nguồn dưới câu trả lời trong widget",
       "saved": "Đã lưu cài đặt kiến thức.",
