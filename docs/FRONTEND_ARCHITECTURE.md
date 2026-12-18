@@ -28,6 +28,17 @@ web/
 - **Two root layouts.** `(console)` and `(widget)` each have their own root layout, so the widget document never loads console providers or code, and the two can diverge (for example, the widget has no toast viewport and will receive its theme as CSS variables).
 - **`shared/` holds code with no product feature of its own.** A component moves to `shared/ui/` only when a second feature needs it. There is no `utils/` or `components/common/` for feature code.
 
+## Constants conventions
+
+Keep constants colocated with their owner and prefer generated OpenAPI contracts over hand-copied lists:
+
+- **Backend enums & unions**: import runtime option lists from `shared/api/generated/zod.gen.ts` (`z*.options`) and exhaustively type maps against `types.gen.ts` (`Record<UnionType, ...>`).
+- **Routes & path matchers**: `shared/routes.ts` (`ROUTES`, `ROUTE_PATTERNS`).
+- **Browser storage keys & custom window events**: `shared/storage.ts`.
+- **HTTP statuses, error codes & token renewal**: `shared/api/http-status.ts`, `shared/api/error-codes.ts`, `shared/api/token-renewal.ts`.
+- **Query key invalidation**: use generated `*QueryKey()` helpers or `operationKeyPrefix(...)` from `shared/query/` — never hardcode internal `@hey-api` `[{ _id: "..." }]` objects.
+- **Feature constants**: keep in `features/<feature>/<feature>-constants.ts` (promote to `shared/` only when a second feature uses them). Guard plain-JS `public/embed.js` parity with a Vitest contract test.
+
 ## Features and boundaries
 
 A feature folder keeps its components, hooks, local types, query options, and tests together:

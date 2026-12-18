@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, type VerifyTokenResponse, useApiErrorText } from "@/shared/api";
-import { Button, FormError, Panel, Tabs, TextareaField } from "@/shared/ui";
+import { Button, COPIED_RESET_MS, FormError, Panel, Tabs, TextareaField } from "@/shared/ui";
 
 import { buildAiPrompt } from "./ai-prompt";
 import { CodeBlock } from "./code-block";
@@ -133,7 +133,7 @@ export function CopyPromptPanel({ deployment }: { deployment: DeploymentResponse
           onClick={() =>
             void navigator.clipboard.writeText(prompt).then(() => {
               setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
+              setTimeout(() => setCopied(false), COPIED_RESET_MS);
             })
           }
         >

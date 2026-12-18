@@ -14,8 +14,10 @@ import {
   stopWorkflowRunMutation,
   useApiErrorText,
   type WorkflowRunResponse,
+  type WorkflowRunStatus,
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
+import { ROUTES } from "@/shared/routes";
 import { Badge, type BadgeTone, Button, cx, FormError, ListCard, PageHeader } from "@/shared/ui";
 
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
@@ -26,7 +28,8 @@ import { NodeRunDetails, useRun } from "./run-panel";
 import { useWorkflow } from "./workflow-queries";
 
 const NODE_TYPES = { step: NodeCard };
-const TONES: Record<string, BadgeTone> = {
+const RUNS_POLL_MS = 5000;
+const TONES: Record<WorkflowRunStatus, BadgeTone> = {
   succeeded: "success",
   failed: "danger",
   waiting: "warning",
@@ -45,14 +48,14 @@ export function WorkflowRunsPage({ workflowId }: { workflowId: string }) {
   const workflow = useWorkflow(workflowId);
   const runs = useQuery({
     ...listWorkflowRunsOptions({ path: { workflow_id: workflowId } }),
-    refetchInterval: 5000,
+    refetchInterval: RUNS_POLL_MS,
   });
   return (
     <>
       <PageHeader
         title={t("workflows.runsOf", { name: workflow.data?.name ?? "" })}
         actions={
-          <Link href={`/workflows/${workflowId}`} className="text-sm text-primary hover:underline">
+          <Link href={ROUTES.workflow(workflowId)} className="text-sm text-primary hover:underline">
             {t("workflows.backToCanvas")}
           </Link>
         }

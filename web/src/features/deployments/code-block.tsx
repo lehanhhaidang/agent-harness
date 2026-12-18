@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/shared/ui";
+import { Button, COPIED_RESET_MS } from "@/shared/ui";
 
 /** A snippet with a Copy button. */
 export function CodeBlock({ title, code }: { title: string; code: string }) {
@@ -18,7 +18,7 @@ export function CodeBlock({ title, code }: { title: string; code: string }) {
           onClick={() =>
             void navigator.clipboard.writeText(code).then(() => {
               setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
+              setTimeout(() => setCopied(false), COPIED_RESET_MS);
             })
           }
         >

@@ -119,7 +119,20 @@ A handler:
 - Trigger side effects after the write commits. When delivery must be durable, persist the intent in the same transaction and dispatch it afterward with retries and idempotency (transactional outbox).
 - Raise HTTP errors and build responses only in the transport layer.
 - Reach another slice through its contracts and ports, never through its repositories or internals.
-- Policies are data configured by the admin; code holds only suggested defaults.
+- **No policy hard-coding:** Policies are data configured by the admin; code holds only suggested defaults.
+
+## Constants conventions
+
+Avoid a global `constants.py` dumping ground. Place each constant in the layer that owns its lifecycle while honoring `api/.importlinter`:
+
+- **Closed string sets** (statuses, error codes, channels, readiness codes): `StrEnum` in `enums/<area>.py`.
+- **Pure domain bounds, regexes, and rule tables**: `domain/<area>/`, imported directly by `services/` and Pydantic schemas in `controllers/` instead of repeating literal numbers.
+- **Shared SQLAlchemy column lengths**: `models/column_lengths.py`.
+- **Business-agnostic technical defaults** (rate-limit key builder, default HTTP timeouts): `libs/`.
+- **Infrastructure registries**: Celery app/queue/task names in `adapters/queue/names.py`; Redis key prefixes (no trailing `:`) and pub/sub channels in `adapters/redis_keys.py`.
+- **Operator ceilings and runtime tuning**: `configs/<area>.py`, read only at the composition root (`extensions/`) and injected into services.
+- **Suggested admin policy defaults**: `services/<area>/contracts.py` (`SUGGESTED_*`), distinct from operator ceilings.
+- **Isolated processes (`sandbox_service/`)**: keep cross-process constants isolated and guard parity with a unit contract test (`tests/unit/test_sandbox_contract.py`).
 
 ## Boundary contracts
 

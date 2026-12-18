@@ -11,49 +11,21 @@ import {
 } from "@/shared/api";
 import { Button, cx, Field, FieldControl, FormError, Panel, useSaveIndicator } from "@/shared/ui";
 
+import {
+  ACCENT_PRESETS,
+  DEFAULT_APPEARANCE,
+  LAUNCHERS,
+  POSITIONS,
+  RADII,
+  RADIUS_PX,
+  THEMES,
+} from "./appearance-constants";
 import { useUpdateDeployment } from "./deployment-queries";
-
-const ACCENT_PRESETS = ["#4f6ef7", "#10b981", "#f43f5e", "#f59e0b", "#8b5cf6", "#18181b"] as const;
-
-const THEMES = ["auto", "dark", "light"] as const;
-const LAUNCHERS = ["pill", "circle"] as const;
-const POSITIONS = ["right", "left"] as const;
-const RADII = ["sm", "md", "lg"] as const;
-
-const RADIUS_PX: Record<(typeof RADII)[number], string> = {
-  sm: "10px",
-  md: "16px",
-  lg: "22px",
-};
-
-const DEFAULT_APPEARANCE: Required<DeploymentAppearanceSchema> = {
-  theme: "auto",
-  accent_color: null,
-  title: null,
-  subtitle: null,
-  welcome_message: null,
-  starter_prompts: [],
-  launcher_style: "pill",
-  launcher_label: null,
-  position: "right",
-  radius: "md",
-};
 
 function toDraft(
   raw: DeploymentAppearanceSchema | undefined,
 ): Required<DeploymentAppearanceSchema> {
-  return {
-    theme: raw?.theme ?? "auto",
-    accent_color: raw?.accent_color ?? null,
-    title: raw?.title ?? null,
-    subtitle: raw?.subtitle ?? null,
-    welcome_message: raw?.welcome_message ?? null,
-    starter_prompts: raw?.starter_prompts ?? [],
-    launcher_style: raw?.launcher_style ?? "pill",
-    launcher_label: raw?.launcher_label ?? null,
-    position: raw?.position ?? "right",
-    radius: raw?.radius ?? "md",
-  };
+  return { ...DEFAULT_APPEARANCE, ...raw, starter_prompts: raw?.starter_prompts ?? [] };
 }
 
 function normalizeDraft(
