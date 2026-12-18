@@ -120,6 +120,7 @@ def openai_compatible_rerank_plugin(outbound: OutboundHttp) -> CohereCompatibleR
                 "Cohere-compatible /rerank endpoint using the OpenAI provider base URL (Jina, Cohere, TEI, vLLM)."
             ),
             model_placeholder="BAAI/bge-reranker-v2-m3",
+            requires_custom_base_url=True,
         ),
         default_base_url=OPENAI_DEFAULT_BASE_URL,
     )

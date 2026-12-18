@@ -80,6 +80,41 @@ def test_docling_submits_polls_and_splits_pages() -> None:
     assert 'name="ocr_preset"' in body
 
 
+def test_docling_sleeps_when_poll_returns_immediately() -> None:
+    statuses = iter(["started", "success"])
+    sleeps: list[float] = []
+    now = 0.0
+
+    def clock() -> float:
+        return now
+
+    def sleep(seconds: float) -> None:
+        nonlocal now
+        sleeps.append(seconds)
+        now += seconds
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/v1/convert/file/async":
+            return httpx.Response(200, json={"task_id": "t1", "task_status": "pending"})
+        if path == "/v1/status/poll/t1":
+            return httpx.Response(200, json={"task_id": "t1", "task_status": next(statuses)})
+        if path == "/v1/result/t1":
+            return httpx.Response(200, json={"document": {"md_content": DOCLING_MARKDOWN}, "status": "success"})
+        return httpx.Response(404)
+
+    reader = DoclingReader(
+        client(handler),
+        DoclingSettings(base_url="http://docling:5001/", timeout_seconds=60),
+        clock=clock,
+        sleep=sleep,
+    )
+    document = reader.read("pdf", b"%PDF-1.7")
+
+    assert len(document.sections) == 3
+    assert sleeps == [5.0]
+
+
 @pytest.mark.parametrize(
     ("handler", "failure"),
     [

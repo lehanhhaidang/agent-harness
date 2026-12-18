@@ -104,6 +104,26 @@ def test_rerank_plugin_raises_on_http_error_or_bad_index() -> None:
         bad_index.rerank({"api_key": "k"}, "cohere/rerank-v3.5", "q", ["a"], 1)
 
 
+def test_openai_compatible_rerank_requires_custom_base_url() -> None:
+    outbound = _FakeOutbound(lambda req: httpx.Response(200, json={"results": []}))
+    plugins = RerankPluginRegistry([openrouter_rerank_plugin(outbound), openai_compatible_rerank_plugin(outbound)])
+
+    stock = RerankService(plugins=plugins, credentials=_FakeCreds({"openai": {"api_key": "sk-test"}}))
+    assert stock.availability(WS, "openai") is EmbeddingAvailability.NOT_CONFIGURED
+
+    explicit_stock = RerankService(
+        plugins=plugins,
+        credentials=_FakeCreds({"openai": {"api_key": "sk-test", "base_url": "https://api.openai.com/v1"}}),
+    )
+    assert explicit_stock.availability(WS, "openai") is EmbeddingAvailability.NOT_CONFIGURED
+
+    custom = RerankService(
+        plugins=plugins,
+        credentials=_FakeCreds({"openai": {"api_key": "sk-test", "base_url": "https://rerank.example.com/v1"}}),
+    )
+    assert custom.availability(WS, "openai") is EmbeddingAvailability.READY
+
+
 def test_positional_tsvector_and_adjacent_tsquery_literals() -> None:
     assert to_tsvector_literal(["lôi", "đội", "nói", "lôi", "đội"]) == "'lôi':1,4 'nói':3 'đội':2,5"
     assert to_adjacent_tsquery_literal(["huyết", "luyện", "tử"]) == "('huyết' <-> 'luyện') | ('luyện' <-> 'tử')"

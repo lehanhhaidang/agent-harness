@@ -1,17 +1,22 @@
 """Reranking retrieved chunks via a workspace's configured rerank provider plugin."""
 
 from dataclasses import dataclass, replace
+from urllib.parse import urlparse
 
 from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller, WorkspaceId
 from services.retrieval.contracts import (
     RerankCredentials,
     RerankError,
+    RerankPlugin,
     RerankPluginCatalog,
     RerankProviderSummary,
     RerankRequest,
     RetrievedChunk,
 )
+
+STOCK_OPENAI_HOSTS = frozenset({"api.openai.com"})
+"""Upstream hosts known not to expose a `/rerank` endpoint."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,18 +30,30 @@ class RerankService:
             RerankProviderSummary(
                 name=plugin.manifest.name,
                 label=plugin.manifest.label,
-                configured=plugin.manifest.name in configured,
+                configured=self._is_configured(caller.workspace_id, plugin, configured),
                 model_placeholder=plugin.manifest.model_placeholder,
             )
             for plugin in self.plugins.all()
         ]
 
     def availability(self, workspace_id: WorkspaceId, provider: str) -> EmbeddingAvailability:
-        if self.plugins.find(provider) is None:
+        plugin = self.plugins.find(provider)
+        if plugin is None:
             return EmbeddingAvailability.UNSUPPORTED
-        if provider not in self.credentials.configured(workspace_id):
+        if not self._is_configured(workspace_id, plugin, self.credentials.configured(workspace_id)):
             return EmbeddingAvailability.NOT_CONFIGURED
         return EmbeddingAvailability.READY
+
+    def _is_configured(self, workspace_id: WorkspaceId, plugin: RerankPlugin, configured: set[str]) -> bool:
+        if plugin.manifest.name not in configured:
+            return False
+        if not plugin.manifest.requires_custom_base_url:
+            return True
+        creds = self.credentials.get(workspace_id, plugin.manifest.name) or {}
+        base_url = creds.get("base_url", "").strip()
+        if not base_url:
+            return False
+        return (urlparse(base_url).hostname or "").lower() not in STOCK_OPENAI_HOSTS
 
     def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
         if not request.chunks or request.top_n <= 0:

@@ -55,7 +55,11 @@ class _Result(BaseModel):
 
 class DoclingReader:
     def __init__(
-        self, client: httpx.Client, settings: DoclingSettings, clock: Callable[[], float] = time.monotonic
+        self,
+        client: httpx.Client,
+        settings: DoclingSettings,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """`client` carries per-request timeouts; the caller owns and closes it."""
         self._client = client
@@ -65,6 +69,7 @@ class DoclingReader:
         self._ocr_preset = settings.ocr_preset
         self._timeout = settings.timeout_seconds
         self._clock = clock
+        self._sleep = sleep
 
     def read(self, extension: str, data: bytes) -> ExtractedDocument:
         try:
@@ -114,7 +119,8 @@ class DoclingReader:
         deadline = self._clock() + self._timeout
         status = task.task_status
         while status not in FINISHED:
-            if self._clock() > deadline:
+            started = self._clock()
+            if started > deadline:
                 raise ReadError(ReadFailure.SERVICE_UNAVAILABLE)
             response = self._client.get(
                 self._base_url + POLL_PATH.format(task_id=task.task_id),
@@ -124,6 +130,11 @@ class DoclingReader:
             )
             response.raise_for_status()
             status = _Task.model_validate_json(response.content).task_status
+            if status not in FINISHED:
+                now = self._clock()
+                remaining = POLL_WAIT_SECONDS - (now - started)
+                if remaining > 0 and now < deadline:
+                    self._sleep(min(remaining, deadline - now))
         if status == "failure":
             raise ReadError(ReadFailure.UNREADABLE)
 

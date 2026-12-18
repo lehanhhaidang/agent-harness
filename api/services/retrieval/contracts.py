@@ -255,6 +255,8 @@ class RerankPluginManifest:
     label: str
     description: str
     model_placeholder: str = "cohere/rerank-v3.5"
+    requires_custom_base_url: bool = False
+    """True for OpenAI-compatible plugins whose default upstream (api.openai.com) has no `/rerank` endpoint."""
 
 
 @dataclass(frozen=True, slots=True)
