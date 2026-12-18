@@ -1,0 +1,577 @@
+@property --wf-fx-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root,
+[data-theme="light"] {
+  --wf-accent-start: oklch(0.55 0.16 165);
+  --wf-accent-agent-1: oklch(0.52 0.2 265);
+  --wf-accent-agent-2: oklch(0.56 0.2 300);
+  --wf-accent-agent-3: oklch(0.58 0.15 215);
+  --wf-accent-llm-1: oklch(0.55 0.21 295);
+  --wf-accent-llm-2: oklch(0.58 0.2 335);
+  --wf-accent-llm-3: oklch(0.58 0.16 230);
+  --wf-accent-tool: oklch(0.52 0.15 220);
+  --wf-accent-knowledge: oklch(0.52 0.14 185);
+  --wf-accent-condition: oklch(0.62 0.16 78);
+  --wf-accent-for-each: oklch(0.54 0.16 245);
+  --wf-accent-loop: oklch(0.52 0.17 252);
+  --wf-accent-ask: oklch(0.62 0.16 65);
+  --wf-accent-template: oklch(0.48 0.09 260);
+  --wf-accent-send: oklch(0.56 0.19 18);
+  --wf-accent-end: oklch(0.52 0.15 150);
+}
+
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  --wf-accent-start: oklch(0.73 0.16 165);
+  --wf-accent-agent-1: oklch(0.68 0.19 265);
+  --wf-accent-agent-2: oklch(0.72 0.19 305);
+  --wf-accent-agent-3: oklch(0.75 0.14 210);
+  --wf-accent-llm-1: oklch(0.72 0.2 295);
+  --wf-accent-llm-2: oklch(0.74 0.19 335);
+  --wf-accent-llm-3: oklch(0.75 0.15 225);
+  --wf-accent-tool: oklch(0.72 0.14 218);
+  --wf-accent-knowledge: oklch(0.72 0.14 185);
+  --wf-accent-condition: oklch(0.79 0.15 80);
+  --wf-accent-for-each: oklch(0.7 0.16 245);
+  --wf-accent-loop: oklch(0.68 0.17 252);
+  --wf-accent-ask: oklch(0.78 0.15 72);
+  --wf-accent-template: oklch(0.74 0.08 260);
+  --wf-accent-send: oklch(0.72 0.18 18);
+  --wf-accent-end: oklch(0.72 0.15 150);
+}
+
+.wf-node {
+  --wf-fx-stroke: 2.25px;
+  --wf-fx-border-w: 2px;
+  --wf-fx-glow-opacity: 0.28;
+  --wf-fx-glow-blur: 11px;
+}
+
+.wf-node[data-kind="start"] {
+  --wf-node-accent: var(--wf-accent-start);
+}
+.wf-node[data-kind="agent"] {
+  --wf-node-accent: var(--wf-accent-agent-1);
+}
+.wf-node[data-kind="llm"] {
+  --wf-node-accent: var(--wf-accent-llm-1);
+}
+.wf-node[data-kind="tool"] {
+  --wf-node-accent: var(--wf-accent-tool);
+}
+.wf-node[data-kind="knowledge"] {
+  --wf-node-accent: var(--wf-accent-knowledge);
+}
+.wf-node[data-kind="condition"] {
+  --wf-node-accent: var(--wf-accent-condition);
+}
+.wf-node[data-kind="for_each"] {
+  --wf-node-accent: var(--wf-accent-for-each);
+}
+.wf-node[data-kind="loop"] {
+  --wf-node-accent: var(--wf-accent-loop);
+}
+.wf-node[data-kind="ask"] {
+  --wf-node-accent: var(--wf-accent-ask);
+}
+.wf-node[data-kind="template"] {
+  --wf-node-accent: var(--wf-accent-template);
+}
+.wf-node[data-kind="send"] {
+  --wf-node-accent: var(--wf-accent-send);
+}
+.wf-node[data-kind="end"] {
+  --wf-node-accent: var(--wf-accent-end);
+}
+
+.wf-node[data-active="true"] {
+  border-color: color-mix(
+    in oklch,
+    var(--wf-node-accent, var(--color-primary)) 32%,
+    var(--color-border)
+  );
+}
+
+.wf-node[data-active="true"] .wf-node-icon {
+  color: var(--wf-node-accent, var(--color-primary));
+  background: color-mix(in oklch, var(--wf-node-accent, var(--color-primary)) 14%, transparent);
+}
+
+/* Perimeter overlay sits inside the card border so ReactFlow handles at z-10 are never clipped. */
+.wf-fx {
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius-panel);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.wf-fx-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wf-fx-track {
+  fill: none;
+  stroke: color-mix(in oklch, var(--wf-node-accent) 20%, transparent);
+  stroke-width: 1.5;
+}
+
+.wf-fx-beam {
+  fill: none;
+  stroke: var(--wf-node-accent);
+  stroke-width: var(--wf-fx-stroke);
+  stroke-linecap: round;
+}
+
+.wf-fx-beam-glow {
+  fill: none;
+  stroke: var(--wf-node-accent);
+  stroke-width: calc(var(--wf-fx-stroke) * 2.2);
+  stroke-linecap: round;
+  opacity: var(--wf-fx-glow-opacity);
+  filter: blur(3.5px);
+}
+
+.wf-fx-conic-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-panel);
+  padding: var(--wf-fx-border-w);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.wf-fx-conic-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: calc(var(--radius-panel) + 1px);
+  filter: blur(var(--wf-fx-glow-blur));
+  opacity: var(--wf-fx-glow-opacity);
+  z-index: -1;
+}
+
+.wf-fx-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-panel);
+  border: 1.5px solid var(--wf-node-accent);
+  opacity: 0;
+}
+
+/* 1. Start: ignition spark + outward startup ripple */
+.wf-fx-start-beam {
+  stroke-dasharray: 22 78;
+  animation: wf-fx-start-dash 1.4s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+.wf-fx-start-ripple {
+  animation: wf-fx-ripple-out 1.4s ease-out infinite;
+}
+
+/* 2. Agent: dual-beam neural orbit */
+.wf-fx-agent-ring,
+.wf-fx-agent-glow {
+  background: conic-gradient(
+    from var(--wf-fx-angle),
+    transparent 0deg,
+    var(--wf-accent-agent-1) 36deg,
+    var(--wf-accent-agent-3) 68deg,
+    transparent 105deg,
+    transparent 180deg,
+    var(--wf-accent-agent-2) 218deg,
+    var(--wf-accent-agent-1) 252deg,
+    transparent 288deg
+  );
+  animation: wf-fx-spin-angle 2.1s linear infinite;
+}
+.wf-node[data-kind="agent"][data-active="true"] .wf-node-icon svg {
+  animation: wf-fx-agent-breathe 2.1s ease-in-out infinite;
+}
+
+/* 3. LLM: prism token-stream ribbon */
+.wf-fx-llm-ring,
+.wf-fx-llm-glow {
+  background: conic-gradient(
+    from var(--wf-fx-angle),
+    color-mix(in oklch, var(--wf-accent-llm-1) 18%, transparent) 0deg,
+    var(--wf-accent-llm-1) 90deg,
+    var(--wf-accent-llm-2) 165deg,
+    oklch(0.95 0.05 310) 205deg,
+    var(--wf-accent-llm-3) 245deg,
+    color-mix(in oklch, var(--wf-accent-llm-1) 18%, transparent) 320deg
+  );
+  animation: wf-fx-spin-angle 2.6s linear infinite;
+}
+.wf-node[data-kind="llm"][data-active="true"] .wf-node-icon svg {
+  animation: wf-fx-sparkle-twinkle 1.6s ease-in-out infinite;
+}
+
+/* 4. Tool: marching circuit dashes + leading spark */
+.wf-fx-tool-dashes {
+  stroke-dasharray: 5.5 4.5;
+  stroke-linecap: butt;
+  opacity: 0.55;
+  animation: wf-fx-tool-march 0.85s linear infinite;
+}
+.wf-fx-tool-accent {
+  stroke-dasharray: 12 88;
+  animation: wf-fx-perimeter-cw 1.8s linear infinite;
+}
+.wf-node[data-kind="tool"][data-active="true"] .wf-node-icon svg {
+  animation: wf-fx-wrench-tick 1.1s ease-in-out infinite;
+}
+
+/* 5. Knowledge: bidirectional radar scan sweep */
+.wf-fx-kb-sweep {
+  stroke-dasharray: 20 120;
+  animation: wf-fx-kb-scan 1.9s ease-in-out infinite alternate;
+}
+.wf-node[data-kind="knowledge"][data-active="true"] .wf-node-icon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in oklch, var(--wf-accent-knowledge) 45%, transparent) 50%,
+    transparent 100%
+  );
+  animation: wf-fx-kb-bar 1.4s ease-in-out infinite alternate;
+}
+
+/* 6. Condition: split-path forking probe */
+.wf-fx-cond-branch {
+  stroke-dasharray: 24 120;
+  animation: wf-fx-cond-probe 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.wf-fx-cond-branch-alt {
+  stroke-dasharray: 24 120;
+  animation: wf-fx-cond-probe 1.35s cubic-bezier(0.4, 0, 0.2, 1) 0.12s infinite;
+}
+
+/* 7. For each: batch conveyor packet train */
+.wf-fx-foreach-train {
+  stroke-dasharray: 7 18;
+  animation: wf-fx-foreach-move 1.1s linear infinite;
+}
+.wf-fx-foreach-lead {
+  stroke-dasharray: 2.5 22.5;
+  stroke: oklch(0.95 0.04 245);
+  stroke-width: calc(var(--wf-fx-stroke) * 0.9);
+  animation: wf-fx-foreach-move 1.1s linear infinite;
+}
+
+/* 8. Loop: elastic breathing orbit + spinning icon */
+.wf-fx-loop-arc {
+  animation:
+    wf-fx-loop-stretch 1.8s ease-in-out infinite,
+    wf-fx-perimeter-cw 1.4s linear infinite;
+}
+.wf-node[data-kind="loop"][data-active="true"] .wf-node-icon svg {
+  animation: wf-fx-icon-spin 1.4s linear infinite;
+}
+
+/* 9. Ask: warm attention wave + double-beat heartbeat */
+.wf-fx-ask-wave {
+  stroke-dasharray: 28 22;
+  animation: wf-fx-ask-glide 3.2s linear infinite;
+}
+.wf-fx-ask-pulse {
+  animation: wf-fx-ask-heartbeat 2.2s ease-out infinite;
+}
+
+/* 10. Template: blueprint micro-stitch + drafting cursor */
+.wf-fx-tpl-dots {
+  stroke-dasharray: 1.5 3.5;
+  opacity: 0.5;
+  animation: wf-fx-tpl-march 1.1s linear infinite;
+}
+.wf-fx-tpl-cursor {
+  stroke-dasharray: 10 90;
+  stroke-width: calc(var(--wf-fx-stroke) * 1.1);
+  animation: wf-fx-perimeter-cw 1.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* 11. Send: outbound directional wave launch */
+.wf-fx-send-stream {
+  stroke-dasharray: 32 120;
+  animation: wf-fx-send-launch 1.15s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
+}
+.wf-node[data-kind="send"][data-active="true"] .wf-node-icon svg {
+  animation: wf-fx-send-nudge 1.15s ease-in-out infinite;
+}
+
+/* 12. End: closing perimeter seal */
+.wf-fx-end-seal {
+  stroke-dasharray: 100 100;
+  animation: wf-fx-end-close 1.7s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes wf-fx-spin-angle {
+  to {
+    --wf-fx-angle: 360deg;
+  }
+}
+
+@keyframes wf-fx-perimeter-cw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wf-fx-start-dash {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.95;
+  }
+  75% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -12;
+    opacity: 0.2;
+  }
+}
+
+@keyframes wf-fx-ripple-out {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.07, 1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.07, 1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes wf-fx-agent-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes wf-fx-sparkle-twinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.14) rotate(12deg);
+    opacity: 0.85;
+  }
+}
+
+@keyframes wf-fx-tool-march {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+@keyframes wf-fx-wrench-tick {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-14deg);
+  }
+  55% {
+    transform: rotate(10deg);
+  }
+}
+
+@keyframes wf-fx-kb-scan {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -80;
+  }
+}
+
+@keyframes wf-fx-kb-bar {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes wf-fx-cond-probe {
+  0% {
+    stroke-dashoffset: 26;
+    opacity: 0.2;
+  }
+  20% {
+    opacity: 1;
+  }
+  85% {
+    stroke-dashoffset: -102;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -108;
+    opacity: 0;
+  }
+}
+
+@keyframes wf-fx-foreach-move {
+  from {
+    stroke-dashoffset: 25;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wf-fx-loop-stretch {
+  0%,
+  100% {
+    stroke-dasharray: 12 88;
+  }
+  50% {
+    stroke-dasharray: 42 58;
+  }
+}
+
+@keyframes wf-fx-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes wf-fx-ask-glide {
+  from {
+    stroke-dashoffset: 50;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wf-fx-ask-heartbeat {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  28% {
+    transform: scale(1.06, 1.16);
+    opacity: 0;
+  }
+  42% {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+  72% {
+    transform: scale(1.08, 1.22);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.08, 1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes wf-fx-tpl-march {
+  to {
+    stroke-dashoffset: -5;
+  }
+}
+
+@keyframes wf-fx-send-launch {
+  0% {
+    stroke-dashoffset: 32;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    stroke-dashoffset: -102;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -112;
+    opacity: 0;
+  }
+}
+
+@keyframes wf-fx-send-nudge {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  45% {
+    transform: translate(2px, -1.5px);
+  }
+  70% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes wf-fx-end-close {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.9;
+  }
+  68% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  88% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-fx {
+    display: none;
+  }
+
+  .wf-node .wf-node-icon svg,
+  .wf-node .wf-node-icon::after {
+    animation: none;
+  }
+
+  .wf-node[data-kind="knowledge"][data-active="true"] .wf-node-icon::after {
+    display: none;
+  }
+
+  .wf-node[data-active="true"] {
+    border-color: var(--wf-node-accent, var(--color-primary));
+    box-shadow: 0 0 0 2px
+      color-mix(in oklch, var(--wf-node-accent, var(--color-primary)) 32%, transparent);
+  }
+}
