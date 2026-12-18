@@ -39,6 +39,8 @@ from services.retrieval.contracts import (
     AppKnowledgeSource,
     AppRetrievalResult,
     Candidate,
+    ContextWindow,
+    DocumentContextRequest,
     ExternalSearch,
     KnowledgeBases,
     KnowledgeBaseSummary,
@@ -64,6 +66,8 @@ MAX_FETCH_LIMIT = 200
 RERANK_POOL_MULTIPLIER = 3
 MIN_RERANK_POOL = 30
 MAX_RERANK_CANDIDATES = 50
+MAX_CONTEXT_NEIGHBORS = 5
+MAX_CONTEXT_READ_CHARS = 12_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,6 +203,24 @@ class RetrievalService:
                 continue
             readable.append(KnowledgeBaseSummary(kb.id, kb.settings.name, kb.settings.description))
         return readable
+
+    def read_document_context(self, request: DocumentContextRequest) -> list[RetrievedChunk]:
+        """Read neighboring top-level segments around `request.position` within the app's readable bases."""
+        knowledge = self.apps.get_app_knowledge(request.workspace_id, request.app_id)
+        if not knowledge.knowledge_base_ids:
+            return []
+        before = min(max(0, request.before), MAX_CONTEXT_NEIGHBORS)
+        after = min(max(0, request.after), MAX_CONTEXT_NEIGHBORS)
+        window = ContextWindow(
+            workspace_id=request.workspace_id,
+            knowledge_base_ids=knowledge.knowledge_base_ids,
+            document_id=request.document_id,
+            position=max(1, request.position),
+            before=before,
+            after=after,
+        )
+        chunks = self.index.read_context(window)
+        return _cap_context_chars(chunks, MAX_CONTEXT_READ_CHARS)
 
     def _search(self, kb: KnowledgeBaseRecord, request: "_Request") -> RetrievalResult:
         settings = kb.settings.retrieval
@@ -410,3 +432,14 @@ def _chunk(
         keyword_score=keyword,
         parent_id=candidate.parent_id,
     )
+
+
+def _cap_context_chars(chunks: list[RetrievedChunk], max_chars: int) -> list[RetrievedChunk]:
+    kept: list[RetrievedChunk] = []
+    total = 0
+    for chunk in chunks:
+        if kept and total + len(chunk.content) > max_chars:
+            break
+        kept.append(chunk)
+        total += len(chunk.content)
+    return kept

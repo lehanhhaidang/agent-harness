@@ -58,6 +58,31 @@ class SearchScope:
 
 
 @dataclass(frozen=True, slots=True)
+class ContextWindow:
+    """Scoped lookup for top-level neighboring segments around `position` in one document."""
+
+    workspace_id: WorkspaceId
+    knowledge_base_ids: Sequence[KnowledgeBaseId]
+    document_id: DocumentId
+    position: int
+    before: int
+    after: int
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentContextRequest:
+    """App-scoped request to read neighboring passages of a document (spec P1-later-03)."""
+
+    workspace_id: WorkspaceId
+    app_id: AppId
+    requester: Requester
+    document_id: DocumentId
+    position: int
+    before: int = 1
+    after: int = 2
+
+
+@dataclass(frozen=True, slots=True)
 class Candidate:
     """A searchable chunk the scope may read, as found by one search method."""
 
@@ -190,6 +215,10 @@ class SearchIndex(Protocol):
         ...
 
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]: ...
+
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        """Top-level enabled segments in `window`, ordered by position ASC."""
+        ...
 
 
 class QueryEmbedder(Protocol):

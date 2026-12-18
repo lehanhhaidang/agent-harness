@@ -82,6 +82,8 @@ class MessageSource:
     page: int | None
     score: float
     content: str
+    segment_position: int | None = None
+    """1-based segment position within `document_id`, for `read_document_context`."""
 
 
 @dataclass(frozen=True, slots=True)

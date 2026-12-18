@@ -347,7 +347,18 @@ class ChatRunService:
         config = self.configs.resolve(run.owner)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
         sources, show_sources = self._retrieve(run)
-        block = knowledge_block([Passage(s.document_name, s.page, s.content) for s in sources])
+        block = knowledge_block(
+            [
+                Passage(
+                    s.document_name,
+                    s.page,
+                    s.content,
+                    document_id=str(s.document_id) if s.document_id is not None else None,
+                    position=s.segment_position,
+                )
+                for s in sources
+            ]
+        )
         template, extra = with_knowledge(config.prompt_template, block)
         request = ModelRequest(
             provider=config.provider,
@@ -483,6 +494,7 @@ class ChatRunService:
                 page=chunk.page,
                 score=chunk.score,
                 content=chunk.content,
+                segment_position=chunk.position if chunk.document_id is not None else None,
             )
             for position, chunk in enumerate(result.chunks, start=1)
         )

@@ -26,6 +26,8 @@ from services.knowledge.contracts import (
 )
 from services.retrieval.contracts import (
     Candidate,
+    ContextWindow,
+    DocumentContextRequest,
     ParentSegment,
     Requester,
     RerankError,
@@ -76,6 +78,8 @@ class FakeIndex:
     vector_hits: list[Candidate] = field(default_factory=list)
     keyword_hits: list[Candidate] = field(default_factory=list)
     parent_rows: list[ParentSegment] = field(default_factory=list)
+    context_rows: list[RetrievedChunk] = field(default_factory=list)
+    context_windows: list[ContextWindow] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
 
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
@@ -90,6 +94,10 @@ class FakeIndex:
 
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
         return [p for p in self.parent_rows if p.segment_id in parent_ids]
+
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        self.context_windows.append(window)
+        return list(self.context_rows)
 
 
 @dataclass
@@ -351,6 +359,10 @@ class IndexPerBase:
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
         return []
 
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        del window
+        return []
+
 
 def test_an_app_merges_its_bases_by_score_and_cuts_with_its_own_settings() -> None:
     first, second = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
@@ -472,3 +484,18 @@ def test_retrieve_supports_explicit_top_k_and_score_threshold_overrides() -> Non
         WORKSPACE, KB, Requester(), "q", RetrievalCutoffs(top_k=5, score_threshold=None, override_threshold=True)
     )
     assert [c.vector_score for c in cleared.chunks] == [0.6, 0.5, 0.4, 0.3, 0.2]
+
+
+def test_read_document_context_clamps_window_and_caps_total_chars() -> None:
+    rows = [
+        RetrievedChunk(KB, DOC, "book.pdf", SegmentId(uuid4()), "x" * 7000, i, 1, 1.0, None, None) for i in (1, 2, 3)
+    ]
+    index = FakeIndex(context_rows=rows)
+    apps = FakeApps(AppKnowledge((KB,)))
+    svc = RetrievalService(FakeBases(base()), apps, index, FakeEmbedder(), FakeExternal())
+
+    found = svc.read_document_context(DocumentContextRequest(WORKSPACE, AppId(uuid4()), Requester(), DOC, 2, 99, 99))
+
+    assert len(found) == 1  # second 7000-char chunk would exceed MAX_CONTEXT_READ_CHARS (12,000)
+    assert (index.context_windows[0].before, index.context_windows[0].after) == (5, 5)
+    assert index.context_windows[0].knowledge_base_ids == (KB,)

@@ -33,6 +33,8 @@ class Passage:
     document: str
     page: int | None
     content: str
+    document_id: str | None = None
+    position: int | None = None
 
 
 def knowledge_block(passages: Sequence[Passage]) -> str:
@@ -46,8 +48,10 @@ def source_blocks(passages: Sequence[Passage]) -> str:
     """The numbered `<source>` blocks alone, for a tool result that lists knowledge chunks."""
     parts: list[str] = []
     for number, passage in enumerate(passages, start=1):
+        doc_id = f' doc_id="{_attribute(passage.document_id)}"' if passage.document_id else ""
+        pos = f' pos="{passage.position}"' if passage.position is not None else ""
         page = f' page="{passage.page}"' if passage.page is not None else ""
-        opening = f'<source id="{number}" document="{_attribute(passage.document)}"{page}>'
+        opening = f'<source id="{number}" document="{_attribute(passage.document)}"{doc_id}{pos}{page}>'
         parts.extend((opening, _neutralized(passage.content), "</source>"))
     return "\n".join(parts)
 

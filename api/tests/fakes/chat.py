@@ -38,7 +38,13 @@ from services.chat.contracts import (
     Turn,
 )
 from services.chat.events import RunEvent, Usage
-from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, Requester
+from services.retrieval.contracts import (
+    AppRetrievalResult,
+    DocumentContextRequest,
+    KnowledgeBaseSummary,
+    Requester,
+    RetrievedChunk,
+)
 
 
 def scripted_model(chunks: list[str]) -> Callable[..., Model]:
@@ -276,12 +282,15 @@ class FixedKnowledge:
         result: AppRetrievalResult | None = None,
         bases: Sequence[KnowledgeBaseSummary] = (),
         app_missing: bool = False,
+        context_chunks: Sequence[RetrievedChunk] = (),
     ) -> None:
         self.result = result or AppRetrievalResult()
         self.bases = list(bases)
         self.app_missing = app_missing
+        self.context_chunks = list(context_chunks)
         self.asked: list[Requester] = []
         self.listed_for: list[Requester] = []
+        self.context_requests: list[DocumentContextRequest] = []
 
     def readable_knowledge_bases(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester
@@ -290,6 +299,10 @@ class FixedKnowledge:
         if self.app_missing:
             raise AppNotFoundError
         return list(self.bases)
+
+    def read_document_context(self, request: DocumentContextRequest) -> list[RetrievedChunk]:
+        self.context_requests.append(request)
+        return list(self.context_chunks)
 
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
