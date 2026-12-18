@@ -11,11 +11,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.providers import EmbeddingPurpose
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import HASH_LENGTH, MODEL_LENGTH, PROVIDER_LENGTH
 from models.types import EnumText, StringUUID
-
-PROVIDER_LENGTH = 64
-MODEL_LENGTH = 200
-HASH_LENGTH = 64
 
 
 class EmbeddingCacheEntry(IdMixin, TimestampMixin, TypeBase):

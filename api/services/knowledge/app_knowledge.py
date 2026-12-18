@@ -16,6 +16,7 @@ MAX_KNOWLEDGE_BASES_PER_APP = 50
 @dataclass(frozen=True, slots=True)
 class AppKnowledgeService:
     store: AppKnowledgeStore
+    max_per_app: int = MAX_KNOWLEDGE_BASES_PER_APP
 
     def get(self, caller: AdminCaller, app_id: AppId) -> AppKnowledge:
         """Raises `AppNotFoundError`."""
@@ -24,9 +25,7 @@ class AppKnowledgeService:
     def set(self, caller: AdminCaller, app_id: AppId, knowledge: AppKnowledge) -> AppKnowledge:
         """Raises `AppNotFoundError`, `KnowledgeBaseNotFoundError`, or `InvalidKnowledgeSettingsError`."""
         ids = tuple(dict.fromkeys(knowledge.knowledge_base_ids))
-        if len(ids) > MAX_KNOWLEDGE_BASES_PER_APP:
-            raise InvalidKnowledgeSettingsError(
-                f"An app can use at most {MAX_KNOWLEDGE_BASES_PER_APP} knowledge bases."
-            )
+        if len(ids) > self.max_per_app:
+            raise InvalidKnowledgeSettingsError(f"An app can use at most {self.max_per_app} knowledge bases.")
         checked = AppKnowledge(knowledge_base_ids=ids, retrieval=check_app_retrieval(knowledge.retrieval))
         return self.store.set_app_knowledge(caller.workspace_id, app_id, checked)

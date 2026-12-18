@@ -373,24 +373,33 @@ def _track_fence(chunk: str) -> tuple[str, str] | None:
     return fence
 
 
+COMPONENT_ACTION_ROW = 1
+COMPONENT_BUTTON = 2
+BUTTON_STYLE_SECONDARY = 2
+BUTTON_STYLE_SUCCESS = 3
+BUTTONS_PER_ROW = 5
+MAX_BUTTON_LABEL = 80
+MAX_CUSTOM_ID = 100
+
+
 def _button_rows(
     buttons: Sequence[ChannelButton], *, disabled: bool = False, chosen_id: str | None = None
 ) -> list[dict[str, Any]]:
-    """Discord ActionRow components: at most 5 buttons per row."""
+    """Discord ActionRow components: at most `BUTTONS_PER_ROW` buttons per row."""
     rows: list[dict[str, Any]] = []
-    for i in range(0, len(buttons), 5):
+    for i in range(0, len(buttons), BUTTONS_PER_ROW):
         row_buttons = []
-        for btn in buttons[i : i + 5]:
+        for btn in buttons[i : i + BUTTONS_PER_ROW]:
             is_chosen = chosen_id is not None and btn.id == chosen_id
             label = f"✓ {btn.label}" if is_chosen and not btn.label.startswith("✓ ") else btn.label
             row_buttons.append(
                 {
-                    "type": 2,
-                    "style": 3 if is_chosen else 2,
-                    "label": label[:80],
-                    "custom_id": btn.id[:100],
+                    "type": COMPONENT_BUTTON,
+                    "style": BUTTON_STYLE_SUCCESS if is_chosen else BUTTON_STYLE_SECONDARY,
+                    "label": label[:MAX_BUTTON_LABEL],
+                    "custom_id": btn.id[:MAX_CUSTOM_ID],
                     "disabled": disabled,
                 }
             )
-        rows.append({"type": 1, "components": row_buttons})
+        rows.append({"type": COMPONENT_ACTION_ROW, "components": row_buttons})
     return rows

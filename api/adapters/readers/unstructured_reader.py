@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from adapters.readers.documents import read_html
 from adapters.readers.markdown_blocks import heading, list_item
 from domain.ingestion.chunking import Section
+from libs.outbound_http import HEALTH_CHECK_TIMEOUT_SECONDS
 from services.ingestion.contracts import ExtractedDocument, ReadError, ReadFailure
 
 PARTITION_PATH = "/general/v0/general"
@@ -71,7 +72,9 @@ class UnstructuredReader:
 
     def reachable(self) -> bool:
         try:
-            return self._client.get(self._base_url + HEALTH_PATH, headers=self._headers, timeout=3).is_success
+            return self._client.get(
+                self._base_url + HEALTH_PATH, headers=self._headers, timeout=HEALTH_CHECK_TIMEOUT_SECONDS
+            ).is_success
         except httpx.HTTPError:
             return False
 

@@ -29,6 +29,11 @@ from ssrfguard import Policy, SSRFGuardError, connect, resolve
 from ssrfguard.httpx import AsyncClient as GuardedAsyncClient
 from ssrfguard.httpx import Client as GuardedClient
 
+DEFAULT_HTTP_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
+"""Default read/connect timeout for outbound tool and OpenAPI HTTP calls."""
+HEALTH_CHECK_TIMEOUT_SECONDS = 3.0
+"""Short probe timeout for optional local services (Docling, Unstructured)."""
+
 type Resolver = Callable[..., Iterable[tuple[Any, ...]]]
 """A stand-in for `socket.getaddrinfo`; whatever it returns is still checked."""
 

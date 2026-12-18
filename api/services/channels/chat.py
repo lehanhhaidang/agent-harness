@@ -56,6 +56,7 @@ logger = logging.getLogger(__name__)
 
 MAX_BUTTON_OPTIONS = 8
 MAX_BUTTON_LABEL_LENGTH = 60
+MAX_WELCOME_MESSAGE_LENGTH = 1000
 EVENT_BLOCK_MS = 2000
 TYPING_INTERVAL_SECONDS = 4.0
 DEFAULT_RUN_WAIT_TIMEOUT_SECONDS = 330.0
@@ -184,11 +185,11 @@ class ChannelDeploymentLifecycle:
         )
         welcome = patch.welcome_message if "welcome_message" in patch.fields else current.welcome_message
         if isinstance(welcome, str):
-            welcome = welcome.strip()[:1000] or None
+            welcome = welcome.strip()[:MAX_WELCOME_MESSAGE_LENGTH] or None
         scope = (
             patch.discord_scope if "discord_scope" in patch.fields and patch.discord_scope else current.discord_scope
         )
-        secret = current.webhook_secret or (self.new_secret(32) if channel == "telegram" else None)
+        secret = current.webhook_secret or (self.new_secret(32) if channel == ChannelName.TELEGRAM else None)
         return replace(
             current,
             receive_mode=mode,

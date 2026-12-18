@@ -13,15 +13,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.knowledge import ChunkMode, DocumentStatus, IdentityMode, ReaderKind
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import HASH_LENGTH, MODEL_LENGTH, NAME_LENGTH, PROVIDER_LENGTH, URL_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
-NAME_LENGTH = 255
 KEY_LENGTH = 512
 EXTENSION_LENGTH = 16
-HASH_LENGTH = 64
-PROVIDER_LENGTH = 64
-MODEL_LENGTH = 200
-URL_LENGTH = 2048
 EXTERNAL_ID_LENGTH = 512
 
 

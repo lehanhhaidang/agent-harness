@@ -15,7 +15,15 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream, wait_for_end
+from controllers.chat_stream import (
+    LAST_EVENT_ID_HEADER,
+    LAST_EVENT_ID_MAX_LENGTH,
+    SSE_RESPONSE,
+    START_POSITION,
+    EventStreamResponse,
+    stream,
+    wait_for_end,
+)
 from controllers.widget.chat import (
     ConfirmationRequest,
     ConfirmationResponse,
@@ -33,15 +41,15 @@ from controllers.widget.chat import (
 from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
-from services.api_keys.service import ApiCaller
+from services.api_keys.service import MAX_EXTERNAL_USER_ID_LENGTH, ApiCaller
 from services.chat.contracts import ConversationId, RunId
 from services.chat.events import InputRequest, InputRequired, MessageEnd, RetrievedSource, RunError, Usage
-from services.chat.service import LATEST_CONVERSATION, shown_source
+from services.chat.service import LATEST_CONVERSATION, MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH, shown_source
 
 router = APIRouter(prefix="/v1", tags=["v1"])
 bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`harness_sk_…`).")
 USER_TOKEN_HEADER = "X-Harness-User-Token"
-MAX_EXTERNAL_USER_ID = 128
+MAX_EXTERNAL_USER_ID = MAX_EXTERNAL_USER_ID_LENGTH
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +83,7 @@ ApiCallerDep = Annotated[ApiCaller, Depends(admit_api_caller)]
 
 
 class ChatMessageRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=8000)
+    query: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
     conversation_id: UUID | Literal["latest"] | None = Field(
         default=None,
         description='Continue this conversation; `"latest"` continues the most recent one; omit to start one.',
@@ -223,7 +231,9 @@ async def v1_resume_events(
     run_id: UUID,
     api: ApiCallerDep,
     services: ServicesDep,
-    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID", max_length=64)] = None,
+    last_event_id: Annotated[
+        str | None, Header(alias=LAST_EVENT_ID_HEADER, max_length=LAST_EVENT_ID_MAX_LENGTH)
+    ] = None,
 ) -> EventStreamResponse:
     """Reconnect to a run's events after `Last-Event-ID` (or from the start)."""
     run = await run_in_threadpool(services.chat.run, api.caller, RunId(run_id))
@@ -238,7 +248,7 @@ def v1_stop_run(run_id: UUID, api: ApiCallerDep, services: ServicesDep) -> None:
 
 @router.get("/conversations", response_model=list[ConversationSummaryResponse])
 def v1_list_conversations(
-    api: ApiCallerDep, services: ServicesDep, limit: Annotated[int, Query(ge=1, le=100)] = 50
+    api: ApiCallerDep, services: ServicesDep, limit: Annotated[int, Query(ge=1, le=MAX_CONVERSATION_LIST_LIMIT)] = 50
 ) -> list[ConversationSummaryResponse]:
     """The caller's conversations on this deployment, newest activity first."""
     return [

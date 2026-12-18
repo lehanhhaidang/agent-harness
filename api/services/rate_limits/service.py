@@ -36,6 +36,7 @@ class RateLimitService:
     limiter: RateLimiter
     ceilings: RateLimitCeilings
     clock: Callable[[], datetime]
+    stale_run_seconds: int = STALE_RUN_SECONDS
 
     def check_message(self, owner: Owner, *, api_key_id: UUID | None = None) -> None:
         """Raises `TooManyActiveRunsError` or `RateLimitedError`; records the message when allowed."""
@@ -43,7 +44,7 @@ class RateLimitService:
             self.source.deployment_limits(owner.workspace_id, owner.deployment_id), self.ceilings
         )
         if limits.max_active_runs != UNLIMITED:
-            since = self.clock() - timedelta(seconds=STALE_RUN_SECONDS)
+            since = self.clock() - timedelta(seconds=self.stale_run_seconds)
             active = self.source.count_active_runs(owner.workspace_id, owner.deployment_id, since)
             if active >= limits.max_active_runs:
                 raise TooManyActiveRunsError

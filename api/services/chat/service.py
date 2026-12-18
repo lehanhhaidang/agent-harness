@@ -91,6 +91,7 @@ from services.chat.events import (
 from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
+MAX_CONVERSATION_LIST_LIMIT = 100
 TOOL_LIMIT_MESSAGE = "The assistant needed too many steps for this question. Try asking something simpler."
 UNEXPECTED_MESSAGE = "Something went wrong. Try again."
 LATEST_CONVERSATION = "latest"
@@ -195,7 +196,7 @@ class ChatService:
 
     def list_conversations(self, caller: ChatCaller, limit: int = 50) -> list[ConversationSummary]:
         owner = self._require_history_owner(caller)
-        return self.conversations.list_conversations(owner, max(1, min(limit, 100)))
+        return self.conversations.list_conversations(owner, max(1, min(limit, MAX_CONVERSATION_LIST_LIMIT)))
 
     def conversation_history(self, caller: ChatCaller, conversation_id: ConversationId) -> ConversationHistory:
         """With each message's answered questions (spec P4-01, item 11)."""
@@ -249,6 +250,7 @@ class ChatRunService:
     lock: RunLock | None = None
     """Set together with `pauses`."""
     refusals: RefusalLog | None = None
+    history_turns: int = HISTORY_TURNS
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -352,7 +354,7 @@ class ChatRunService:
             model=config.model,
             credentials=credentials,
             system_prompt=render_prompt(template, {**run.variables, **extra}),
-            history=self.runs.history(run, HISTORY_TURNS),
+            history=self.runs.history(run, self.history_turns),
             question=run.query,
         )
         self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)

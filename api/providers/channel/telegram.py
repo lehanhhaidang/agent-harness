@@ -42,6 +42,9 @@ NOT_ADMIN = "The bot cannot post here: add it to the channel or group as an admi
 WEBHOOK_SET = "This bot receives messages through a webhook, so its chats cannot be listed. Type the chat id instead."
 CHAT_KINDS = {"private": "private", "group": "group", "supergroup": "group", "channel": "channel"}
 
+ALLOWED_UPDATES = ["message", "callback_query"]
+POLL_HTTP_SLACK_SECONDS = 10
+
 MANIFEST = ChannelPluginManifest(
     name="telegram",
     label="Telegram",
@@ -56,7 +59,7 @@ MANIFEST = ChannelPluginManifest(
             help="From @BotFather: /newbot, or /token for an existing bot.",
         ),
     ),
-    max_message_length=4096,
+    max_message_length=MAX_LENGTH,
     buttons=True,
     receive_modes=(ChannelReceiveMode.WEBHOOK, ChannelReceiveMode.POLLING),
 )
@@ -179,7 +182,7 @@ class TelegramChannelPlugin:
         payload = {
             "url": url,
             "secret_token": secret_token,
-            "allowed_updates": ["message", "callback_query"],
+            "allowed_updates": ALLOWED_UPDATES,
         }
         try:
             status, body = self._post(token, "setWebhook", payload, CHECK_TIMEOUT_SECONDS)
@@ -199,11 +202,11 @@ class TelegramChannelPlugin:
 
     def poll_updates(self, credentials: CredentialValues, *, offset: int | None, timeout: int) -> list[dict[str, Any]]:
         token = credentials.get("bot_token", "")
-        payload: dict[str, Any] = {"timeout": timeout, "allowed_updates": ["message", "callback_query"]}
+        payload: dict[str, Any] = {"timeout": timeout, "allowed_updates": ALLOWED_UPDATES}
         if offset is not None:
             payload["offset"] = offset
         try:
-            status, body = self._post(token, "getUpdates", payload, float(timeout + 10))
+            status, body = self._post(token, "getUpdates", payload, float(timeout + POLL_HTTP_SLACK_SECONDS))
         except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
             raise ChannelSendError("temporary", UNREACHABLE) from error
         if status == 409:

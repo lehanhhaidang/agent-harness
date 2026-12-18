@@ -7,6 +7,9 @@ from typing import Protocol
 from enums.accounts import AccountStatus, WorkspaceRole
 from libs.caller import AccountId, WorkspaceId
 
+PASSWORD_MIN = 8
+PASSWORD_MAX = 128
+
 # ---------- records ----------
 
 

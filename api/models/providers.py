@@ -6,9 +6,10 @@ from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import PROVIDER_LENGTH
 from models.types import LongText, StringUUID
 
-PROVIDER_NAME_LENGTH = 64
+PROVIDER_NAME_LENGTH = PROVIDER_LENGTH
 
 
 class ProviderCredential(IdMixin, TimestampMixin, TypeBase):

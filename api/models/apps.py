@@ -15,15 +15,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.deployments import ApiKeyIdentityMode, DeploymentKind
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import CODE_LENGTH, HASH_LENGTH, MODEL_LENGTH, NAME_LENGTH, URL_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
-NAME_LENGTH = 255
 LABEL_LENGTH = 128
-CODE_LENGTH = 64
-MODEL_LENGTH = 200
-URL_LENGTH = 2048
 API_KEY_PREFIX_LENGTH = 16
-SHA256_HEX_LENGTH = 64
+SHA256_HEX_LENGTH = HASH_LENGTH
 
 
 class App(IdMixin, TimestampMixin, TypeBase):

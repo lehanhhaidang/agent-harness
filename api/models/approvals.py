@@ -10,12 +10,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from enums.approvals import ApprovalDecision, ApprovalStatus, InputAsker, InputKind, ToolExecutionStatus
 from enums.tool_policy import ToolApprover
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import CODE_LENGTH, HASH_LENGTH, MODEL_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
 TOOL_NAME_LENGTH = 128
-CODE_LENGTH = 64
-MODEL_LENGTH = 200
-HASH_LENGTH = 64
 KEY_LENGTH = 255
 DECIDED_BY_LENGTH = 64
 LABEL_LENGTH = 100

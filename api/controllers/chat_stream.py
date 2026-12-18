@@ -19,6 +19,8 @@ from services.chat.events import RUN_EVENT, RunEvent, ends_stream
 
 READ_BLOCK_MS = 1000
 START_POSITION = STREAM_START_POSITION
+LAST_EVENT_ID_HEADER = "Last-Event-ID"
+LAST_EVENT_ID_MAX_LENGTH = 64
 
 
 class EventStreamResponse(StreamingResponse):

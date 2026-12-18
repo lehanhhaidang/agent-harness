@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
+from domain.prompts.template import MAX_PROMPT_LENGTH
 from extensions.dependencies import ServicesDep
 from services.apps.contracts import (
     AppId,
@@ -17,7 +18,7 @@ from services.apps.contracts import (
     PromptVersionRecord,
 )
 from services.apps.service import AppSettingsInput
-from services.chat.usage import DailyUsage
+from services.chat.usage import MAX_DAYS, DailyUsage
 
 router = APIRouter(prefix="/console/api/apps", tags=["apps"])
 
@@ -51,7 +52,7 @@ class AppResponse(BaseModel):
 
 
 class DraftBody(BaseModel):
-    content: str = Field(max_length=50_000)
+    content: str = Field(max_length=MAX_PROMPT_LENGTH)
 
 
 class RollbackBody(BaseModel):
@@ -182,7 +183,7 @@ def _usage(row: DailyUsage) -> DailyUsageResponse:
 
 @router.get("/{app_id}/usage", response_model=list[DailyUsageResponse])
 def get_app_usage(
-    app_id: UUID, caller: AdminDep, services: ServicesDep, days: Annotated[int, Query(ge=1, le=365)] = 30
+    app_id: UUID, caller: AdminDep, services: ServicesDep, days: Annotated[int, Query(ge=1, le=MAX_DAYS)] = 30
 ) -> list[DailyUsageResponse]:
     """Finished runs and tokens per UTC day."""
     return [_usage(row) for row in services.usage.daily(caller, AppId(app_id), days)]

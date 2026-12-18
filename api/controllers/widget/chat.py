@@ -13,7 +13,14 @@ from fastapi import APIRouter, Header, Query, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from controllers.chat_stream import SSE_RESPONSE, START_POSITION, EventStreamResponse, stream
+from controllers.chat_stream import (
+    LAST_EVENT_ID_HEADER,
+    LAST_EVENT_ID_MAX_LENGTH,
+    SSE_RESPONSE,
+    START_POSITION,
+    EventStreamResponse,
+    stream,
+)
 from controllers.widget.session import WidgetCallerDep
 from enums.approvals import ApprovalDecision, ApprovalStatus, InputAction, InputKind
 from enums.chat import MessageStatus, ToolCallStatus
@@ -31,7 +38,7 @@ from services.chat.contracts import (
     ToolCallRecord,
 )
 from services.chat.events import InputOptionView, InputRequest, RetrievedSource
-from services.chat.service import shown_source
+from services.chat.service import MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH, shown_source
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
@@ -43,7 +50,7 @@ REFUSALS: dict[str, Literal["rejected", "expired"]] = {
 
 class ChatRequest(BaseModel):
     conversation_id: UUID | None = Field(default=None, description="Omit to start a new conversation.")
-    query: str = Field(min_length=1, max_length=8000)
+    query: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
 
 
 class ToolCallSummaryResponse(BaseModel):
@@ -212,7 +219,9 @@ async def resume_events(
     run_id: UUID,
     caller: WidgetCallerDep,
     services: ServicesDep,
-    last_event_id: Annotated[str | None, Header(alias="Last-Event-ID", max_length=64)] = None,
+    last_event_id: Annotated[
+        str | None, Header(alias=LAST_EVENT_ID_HEADER, max_length=LAST_EVENT_ID_MAX_LENGTH)
+    ] = None,
 ) -> EventStreamResponse:
     """Reconnect to a run's events after `Last-Event-ID` (or from the start)."""
     run = await run_in_threadpool(services.chat.run, caller, RunId(run_id))
@@ -251,7 +260,7 @@ def stop_run(run_id: UUID, caller: WidgetCallerDep, services: ServicesDep) -> No
 def list_widget_conversations(
     caller: WidgetCallerDep,
     services: ServicesDep,
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    limit: Annotated[int, Query(ge=1, le=MAX_CONVERSATION_LIST_LIMIT)] = 50,
 ) -> list[ConversationSummaryResponse]:
     """List the caller's past conversations on this deployment, newest activity first."""
     return [_conversation_summary(row) for row in services.chat.list_conversations(caller, limit)]

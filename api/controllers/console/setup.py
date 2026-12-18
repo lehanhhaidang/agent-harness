@@ -6,11 +6,10 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, EmailStr, Field
 
 from extensions.dependencies import ServicesDep
+from services.accounts.contracts import PASSWORD_MAX, PASSWORD_MIN
 from services.accounts.setup import SetupInput
 
 router = APIRouter(prefix="/console/api/setup", tags=["setup"])
-
-PASSWORD_MIN, PASSWORD_MAX = 8, 128
 
 
 class SetupStatusResponse(BaseModel):

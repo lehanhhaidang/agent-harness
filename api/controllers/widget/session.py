@@ -17,6 +17,7 @@ from controllers.widget.client_ip import ClientIpDep
 from enums.deployments import StandaloneAccessMode
 from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller, EndUserCaller
+from services.widget.admission import MAX_SESSION_ID_LENGTH
 from services.widget.contracts import InvalidWidgetTokenError, WidgetSession
 
 router = APIRouter(prefix="/widget/api", tags=["widget"])
@@ -31,7 +32,7 @@ class HostSessionRequest(BaseModel):
 class AnonymousSessionRequest(BaseModel):
     app_code: str = Field(min_length=1, max_length=64)
     site_key: str = Field(min_length=1, max_length=64)
-    session_id: str = Field(min_length=1, max_length=128)
+    session_id: str = Field(min_length=1, max_length=MAX_SESSION_ID_LENGTH)
     origin: str = Field(
         min_length=1, max_length=2048, description="The host page's origin, as the browser reported it to the widget."
     )
@@ -56,7 +57,7 @@ class StandaloneSettingsResponse(BaseModel):
 
 
 class StandaloneSessionRequest(BaseModel):
-    session_id: str = Field(min_length=1, max_length=128)
+    session_id: str = Field(min_length=1, max_length=MAX_SESSION_ID_LENGTH)
 
 
 class CallerResponse(BaseModel):
