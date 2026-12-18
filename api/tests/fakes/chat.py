@@ -39,6 +39,7 @@ from services.chat.contracts import (
 )
 from services.chat.events import RunEvent, Usage
 from services.retrieval.contracts import (
+    AppRetrievalPolicy,
     AppRetrievalResult,
     DocumentContextRequest,
     KnowledgeBaseSummary,
@@ -283,14 +284,25 @@ class FixedKnowledge:
         bases: Sequence[KnowledgeBaseSummary] = (),
         app_missing: bool = False,
         context_chunks: Sequence[RetrievedChunk] = (),
+        policy: AppRetrievalPolicy | None = None,
     ) -> None:
         self.result = result or AppRetrievalResult()
         self.bases = list(bases)
         self.app_missing = app_missing
         self.context_chunks = list(context_chunks)
+        self.policy = policy or AppRetrievalPolicy(
+            has_knowledge=self.result.searched or bool(self.result.chunks) or bool(self.bases),
+            show_sources=self.result.show_sources,
+            query_rewrite_enabled=False,
+        )
         self.asked: list[Requester] = []
+        self.queries: list[str] = []
         self.listed_for: list[Requester] = []
         self.context_requests: list[DocumentContextRequest] = []
+
+    def retrieval_policy(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRetrievalPolicy:
+        del workspace_id, app_id
+        return self.policy
 
     def readable_knowledge_bases(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester
@@ -307,5 +319,7 @@ class FixedKnowledge:
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
+        del workspace_id, app_id
         self.asked.append(requester)
+        self.queries.append(query)
         return self.result

@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import RetrievalMethod, RetrievalMode
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
@@ -126,6 +126,8 @@ class AppRetrievalBody(BaseModel):
     rerank_provider: str | None = Field(default=None, max_length=64)
     rerank_model: str | None = Field(default=None, max_length=200)
     show_sources: bool = True
+    retrieval_mode: RetrievalMode = RetrievalMode.AUTOMATIC
+    query_rewrite_enabled: bool = True
 
 
 class AppKnowledgeBody(BaseModel):
@@ -161,5 +163,7 @@ def _knowledge(knowledge: AppKnowledge) -> AppKnowledgeBody:
             rerank_provider=r.rerank_provider,
             rerank_model=r.rerank_model,
             show_sources=r.show_sources,
+            retrieval_mode=r.retrieval_mode,
+            query_rewrite_enabled=r.query_rewrite_enabled,
         ),
     )

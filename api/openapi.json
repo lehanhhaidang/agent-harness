@@ -459,6 +459,11 @@
       },
       "AppRetrievalBody": {
         "properties": {
+          "query_rewrite_enabled": {
+            "default": true,
+            "title": "Query Rewrite Enabled",
+            "type": "boolean"
+          },
           "rerank_enabled": {
             "default": false,
             "title": "Rerank Enabled",
@@ -487,6 +492,10 @@
               }
             ],
             "title": "Rerank Provider"
+          },
+          "retrieval_mode": {
+            "$ref": "#/components/schemas/RetrievalMode",
+            "default": "automatic"
           },
           "score_threshold": {
             "anyOf": [
@@ -5519,6 +5528,7 @@
           "model_missing",
           "prompt_unpublished",
           "knowledge_not_indexed",
+          "agent_driven_without_knowledge_tool",
           "tool_unavailable",
           "tool_blocked",
           "tool_changed",
@@ -5726,6 +5736,15 @@
           "hybrid"
         ],
         "title": "RetrievalMethod",
+        "type": "string"
+      },
+      "RetrievalMode": {
+        "description": "Whether an app retrieves before every answer or lets the agent drive search via tools.",
+        "enum": [
+          "automatic",
+          "agent_driven"
+        ],
+        "title": "RetrievalMode",
         "type": "string"
       },
       "RetrievalTestBody": {

@@ -10,7 +10,16 @@ from datetime import datetime
 from typing import Literal, NewType, Protocol
 from uuid import UUID
 
-from enums.knowledge import ChunkMode, DocumentStatus, FusionMode, ParentMode, ReaderKind, RetrievalMethod, SearchMode
+from enums.knowledge import (
+    ChunkMode,
+    DocumentStatus,
+    FusionMode,
+    ParentMode,
+    ReaderKind,
+    RetrievalMethod,
+    RetrievalMode,
+    SearchMode,
+)
 from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.external_knowledge.contracts import ExternalApiId
@@ -110,6 +119,10 @@ class AppRetrievalSettings:
     rerank_model: str | None = None
     show_sources: bool = True
     """Send the sources to the widget. They are stored on the message either way."""
+    retrieval_mode: RetrievalMode = RetrievalMode.AUTOMATIC
+    """Automatic injects chunks before the LLM; agent_driven lets the agent search via tools."""
+    query_rewrite_enabled: bool = True
+    """Rewrite multi-turn follow-up queries before automatic retrieval; skipped on turn 1."""
 
 
 @dataclass(frozen=True, slots=True)

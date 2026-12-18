@@ -94,6 +94,8 @@ def test_app_knowledge_refuses_bases_and_apps_it_cannot_see(client: TestClient) 
             "rerank_provider": None,
             "rerank_model": None,
             "show_sources": True,
+            "retrieval_mode": "automatic",
+            "query_rewrite_enabled": True,
         },
     }
     missing = client.put(url, json={"knowledge_base_ids": [str(UUID(int=1))]}, headers=csrf)

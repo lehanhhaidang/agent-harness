@@ -291,6 +291,10 @@ export type AppResponse = {
  */
 export type AppRetrievalBody = {
     /**
+     * Query Rewrite Enabled
+     */
+    query_rewrite_enabled?: boolean;
+    /**
      * Rerank Enabled
      */
     rerank_enabled?: boolean;
@@ -302,6 +306,7 @@ export type AppRetrievalBody = {
      * Rerank Provider
      */
     rerank_provider?: string | null;
+    retrieval_mode?: RetrievalMode;
     /**
      * Score Threshold
      */
@@ -3221,7 +3226,7 @@ export type ReaderStatusResponse = {
  *
  * Stable identifier for each readiness check shown on an agent's Overview page.
  */
-export type ReadinessCheckCode = 'model_missing' | 'prompt_unpublished' | 'knowledge_not_indexed' | 'tool_unavailable' | 'tool_blocked' | 'tool_changed' | 'tool_nested_approval' | 'many_tools' | 'widget_no_entry' | 'no_deployment' | 'connection_broken';
+export type ReadinessCheckCode = 'model_missing' | 'prompt_unpublished' | 'knowledge_not_indexed' | 'agent_driven_without_knowledge_tool' | 'tool_unavailable' | 'tool_blocked' | 'tool_changed' | 'tool_nested_approval' | 'many_tools' | 'widget_no_entry' | 'no_deployment' | 'connection_broken';
 
 /**
  * ReadinessCheckResponse
@@ -3344,6 +3349,13 @@ export type RetrievalBody = {
  * RetrievalMethod
  */
 export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
+
+/**
+ * RetrievalMode
+ *
+ * Whether an app retrieves before every answer or lets the agent drive search via tools.
+ */
+export type RetrievalMode = 'automatic' | 'agent_driven';
 
 /**
  * RetrievalTestBody

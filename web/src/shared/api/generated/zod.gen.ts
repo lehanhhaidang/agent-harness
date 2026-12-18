@@ -103,26 +103,6 @@ export const zApiKeyResponse = z.object({
 });
 
 /**
- * AppRetrievalBody
- */
-export const zAppRetrievalBody = z.object({
-    rerank_enabled: z.boolean().optional().default(false),
-    rerank_model: z.string().max(200).nullish(),
-    rerank_provider: z.string().max(64).nullish(),
-    score_threshold: z.number().nullish(),
-    show_sources: z.boolean().optional().default(true),
-    top_k: z.int().optional().default(4)
-});
-
-/**
- * AppKnowledgeBody
- */
-export const zAppKnowledgeBody = z.object({
-    knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
-    retrieval: zAppRetrievalBody.optional()
-});
-
-/**
  * AppToolRequest
  */
 export const zAppToolRequest = z.object({
@@ -1411,6 +1391,7 @@ export const zReadinessCheckCode = z.enum([
     'model_missing',
     'prompt_unpublished',
     'knowledge_not_indexed',
+    'agent_driven_without_knowledge_tool',
     'tool_unavailable',
     'tool_blocked',
     'tool_changed',
@@ -1492,6 +1473,35 @@ export const zKnowledgeBaseBody = z.object({
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
     retrieval: zRetrievalBody.optional()
+});
+
+/**
+ * RetrievalMode
+ *
+ * Whether an app retrieves before every answer or lets the agent drive search via tools.
+ */
+export const zRetrievalMode = z.enum(['automatic', 'agent_driven']);
+
+/**
+ * AppRetrievalBody
+ */
+export const zAppRetrievalBody = z.object({
+    query_rewrite_enabled: z.boolean().optional().default(true),
+    rerank_enabled: z.boolean().optional().default(false),
+    rerank_model: z.string().max(200).nullish(),
+    rerank_provider: z.string().max(64).nullish(),
+    retrieval_mode: zRetrievalMode.optional().default('automatic'),
+    score_threshold: z.number().nullish(),
+    show_sources: z.boolean().optional().default(true),
+    top_k: z.int().optional().default(4)
+});
+
+/**
+ * AppKnowledgeBody
+ */
+export const zAppKnowledgeBody = z.object({
+    knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
+    retrieval: zAppRetrievalBody.optional()
 });
 
 /**

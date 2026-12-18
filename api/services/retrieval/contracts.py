@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import RetrievalMethod, RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts
 from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
@@ -164,6 +164,16 @@ class AppRetrievalResult:
     show_sources: bool = True
     searched: bool = False
     """False when the app has no knowledge bases, so nothing was searched."""
+
+
+@dataclass(frozen=True, slots=True)
+class AppRetrievalPolicy:
+    """How `ChatRunService` should run pre-turn retrieval for an app (spec P1-later-04)."""
+
+    has_knowledge: bool = False
+    retrieval_mode: RetrievalMode = RetrievalMode.AUTOMATIC
+    query_rewrite_enabled: bool = True
+    show_sources: bool = True
 
 
 @dataclass(frozen=True, slots=True)

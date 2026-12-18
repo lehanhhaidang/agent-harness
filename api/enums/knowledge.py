@@ -39,6 +39,13 @@ class FusionMode(StrEnum):
     """Linear weighted sum of cosine similarity and candidate-pool TF-IDF cosine."""
 
 
+class RetrievalMode(StrEnum):
+    """Whether an app retrieves before every answer or lets the agent drive search via tools."""
+
+    AUTOMATIC = "automatic"
+    AGENT_DRIVEN = "agent_driven"
+
+
 class DocumentStatus(StrEnum):
     """Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change)."""
 

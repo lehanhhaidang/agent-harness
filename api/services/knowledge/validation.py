@@ -132,4 +132,6 @@ def check_app_retrieval(retrieval: AppRetrievalSettings) -> AppRetrievalSettings
         rerank_provider=provider,
         rerank_model=model,
         show_sources=retrieval.show_sources,
+        retrieval_mode=retrieval.retrieval_mode,
+        query_rewrite_enabled=retrieval.query_rewrite_enabled,
     )

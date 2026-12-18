@@ -3,10 +3,11 @@
 from dataclasses import replace
 from uuid import uuid4
 
+from enums.accounts import WorkspaceRole
 from enums.deployments import DeploymentKind
-from libs.caller import AppId
+from libs.caller import AccountId, AdminCaller, AppId, WorkspaceId
 from services.readiness.contracts import AppState, DeploymentState, KnowledgeState, ToolState
-from services.readiness.service import evaluate, tool_checks
+from services.readiness.service import ReadinessService, evaluate, tool_checks
 
 APP = AppId(uuid4())
 WIDGET = DeploymentState(
@@ -129,3 +130,29 @@ def test_channel_deployment_blocks_only_when_enabled_with_broken_connection() ->
     assert not evaluate(replace(READY, deployments=(broken,))).ready
     assert ("connection_broken", "blocked", "d-chan") in failing(replace(READY, deployments=(broken,)))
     assert evaluate(replace(READY, deployments=(disabled_broken,))).ready
+
+
+def test_agent_driven_without_knowledge_tool_warns_and_links_to_tools() -> None:
+    class _Source:
+        def app_state(self, workspace_id: WorkspaceId, app_id: AppId) -> AppState:
+            del workspace_id, app_id
+            return replace(READY, agent_driven_retrieval=True)
+
+    class _Tools:
+        warn_above = 20
+
+        def __init__(self, items: tuple[ToolState, ...]) -> None:
+            self._items = items
+
+        def of_app(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[ToolState, ...]:
+            del workspace_id, app_id
+            return self._items
+
+    caller = AdminCaller(AccountId(APP), WorkspaceId(APP), WorkspaceRole.ADMIN)
+    warned = ReadinessService(_Source(), _Tools(())).check(caller, APP)
+    assert warned.ready
+    check = next(c for c in warned.checks if c.code == "agent_driven_without_knowledge_tool")
+    assert (check.status, check.fix) == ("warning", f"/agents/{APP}/tools")
+
+    clean = ReadinessService(_Source(), _Tools((tool(name="search_knowledge"),))).check(caller, APP)
+    assert "agent_driven_without_knowledge_tool" not in {c.code for c in clean.checks}

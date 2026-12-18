@@ -37,6 +37,7 @@ from services.knowledge.contracts import (
 from services.retrieval.contracts import (
     MAX_QUERY_CHARS,
     AppKnowledgeSource,
+    AppRetrievalPolicy,
     AppRetrievalResult,
     Candidate,
     ContextWindow,
@@ -125,6 +126,17 @@ class RetrievalService:
             cutoffs.score_threshold if cutoffs is not None and cutoffs.override_threshold else settings.score_threshold
         )
         return self._search(kb, _Request(workspace_id, requester, query, effective_top_k, effective_threshold))
+
+    def retrieval_policy(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRetrievalPolicy:
+        """How chat should retrieve for `app_id` before calling the model."""
+        knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
+        settings = knowledge.retrieval
+        return AppRetrievalPolicy(
+            has_knowledge=bool(knowledge.knowledge_base_ids),
+            retrieval_mode=settings.retrieval_mode,
+            query_rewrite_enabled=settings.query_rewrite_enabled,
+            show_sources=settings.show_sources,
+        )
 
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str

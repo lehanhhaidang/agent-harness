@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.knowledge import RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from models import App, AppKnowledgeBase, KnowledgeBase
 from models import AppRetrievalSettings as AppRetrievalSettingsRow
@@ -92,12 +93,15 @@ def _settings_json(settings: AppRetrievalSettings) -> dict[str, Any]:
         "rerank_provider": settings.rerank_provider,
         "rerank_model": settings.rerank_model,
         "show_sources": settings.show_sources,
+        "retrieval_mode": settings.retrieval_mode.value,
+        "query_rewrite_enabled": settings.query_rewrite_enabled,
     }
 
 
 def _settings(data: dict[str, Any]) -> AppRetrievalSettings:
     default = AppRetrievalSettings()
     threshold = data.get("score_threshold", default.score_threshold)
+    raw_mode = data.get("retrieval_mode")
     return AppRetrievalSettings(
         top_k=int(data.get("top_k", default.top_k)),
         score_threshold=None if threshold is None else float(threshold),
@@ -105,4 +109,6 @@ def _settings(data: dict[str, Any]) -> AppRetrievalSettings:
         rerank_provider=data.get("rerank_provider"),
         rerank_model=data.get("rerank_model"),
         show_sources=bool(data.get("show_sources", default.show_sources)),
+        retrieval_mode=RetrievalMode(raw_mode) if raw_mode is not None else default.retrieval_mode,
+        query_rewrite_enabled=bool(data.get("query_rewrite_enabled", default.query_rewrite_enabled)),
     )

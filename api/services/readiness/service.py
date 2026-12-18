@@ -32,7 +32,17 @@ class ReadinessService:
     def check(self, caller: AdminCaller, app_id: AppId) -> Readiness:
         state = self.source.app_state(caller.workspace_id, app_id)
         tools = self.tools.of_app(caller.workspace_id, app_id)
-        return evaluate(state, tool_checks(app_id, tools, self.tools.warn_above))
+        checks = tool_checks(app_id, tools, self.tools.warn_above)
+        if state.agent_driven_retrieval and not any(t.name == "search_knowledge" for t in tools):
+            checks.append(
+                ReadinessCheck(
+                    ReadinessCheckCode.AGENT_DRIVEN_WITHOUT_KNOWLEDGE_TOOL,
+                    "warning",
+                    CheckSubject("app", str(app_id), ""),
+                    f"/agents/{app_id}/tools",
+                )
+            )
+        return evaluate(state, checks)
 
 
 def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) -> list[ReadinessCheck]:

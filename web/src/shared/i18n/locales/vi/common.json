@@ -735,6 +735,16 @@
       "docCount_other": "{{count}} tài liệu",
       "openBase": "Mở",
       "topKHint": "Số đoạn đưa cho model mỗi câu hỏi (1 đến 20).",
+      "retrievalMode": "Chế độ truy xuất",
+      "retrievalModeHint": "Tự động sẽ nhồi đoạn khớp trước mỗi lượt trả lời; Agent chủ động để model tự quyết định lúc nào gọi tool tìm kiếm.",
+      "retrievalModes": {
+        "automatic": "Tự động (trước mỗi câu trả lời)",
+        "agent_driven": "Agent chủ động (qua công cụ Kiến thức)"
+      },
+      "queryRewrite": "Viết lại câu hỏi nối tiếp trước khi tìm",
+      "queryRewriteHint": "Làm rõ đại từ theo lịch sử hội thoại gần nhất (bỏ qua ở lượt 1).",
+      "agentDrivenToolsHint": "Hãy đảm bảo công cụ Kiến thức (search_knowledge & read_document_context) đã được bật cho agent này.",
+      "openTools": "Mở Công cụ",
       "showSources": "Hiện nguồn dưới câu trả lời trong widget",
       "saved": "Đã lưu cài đặt kiến thức.",
       "grantRead": "Cấp quyền đọc",
@@ -813,6 +823,9 @@
       "knowledge_not_indexed": {
         "done": "{{name}} đã có tài liệu được index",
         "failing": "{{name}} chưa có tài liệu nào được index"
+      },
+      "agent_driven_without_knowledge_tool": {
+        "failing": "Đang bật chế độ Agent chủ động nhưng chưa bật công cụ Kiến thức"
       },
       "tool_unavailable": {
         "done": "{{name}} dùng được",

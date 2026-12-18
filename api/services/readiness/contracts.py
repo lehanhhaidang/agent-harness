@@ -65,6 +65,7 @@ class AppState:
     prompt_published: bool
     knowledge: tuple[KnowledgeState, ...]
     deployments: tuple[DeploymentState, ...]
+    agent_driven_retrieval: bool = False
 
 
 @dataclass(frozen=True, slots=True)
