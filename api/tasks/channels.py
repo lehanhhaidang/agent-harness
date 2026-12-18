@@ -5,6 +5,11 @@ from uuid import UUID
 
 from celery import shared_task
 
+from adapters.queue.names import (
+    TASK_CHANNEL_DELIVER_RUN,
+    TASK_CHANNEL_HANDLE_BUTTON,
+    TASK_CHANNEL_HANDLE_MESSAGE,
+)
 from extensions.celery_setup import task_services
 from libs.caller import DeploymentId
 from services.channels.contracts import InboundButtonPress, InboundMessage
@@ -12,7 +17,7 @@ from services.chat.contracts import RunId
 from tasks.base import HarnessTask
 
 
-@shared_task(base=HarnessTask, name="channels.handle_message")
+@shared_task(base=HarnessTask, name=TASK_CHANNEL_HANDLE_MESSAGE)
 def handle_channel_message(deployment_id: str, payload: dict[str, Any]) -> None:
     message = InboundMessage(
         update_id=str(payload["update_id"]),
@@ -28,7 +33,7 @@ def handle_channel_message(deployment_id: str, payload: dict[str, Any]) -> None:
     task_services().channel_chat.handle_message(DeploymentId(UUID(deployment_id)), message)
 
 
-@shared_task(base=HarnessTask, name="channels.handle_button")
+@shared_task(base=HarnessTask, name=TASK_CHANNEL_HANDLE_BUTTON)
 def handle_channel_button(deployment_id: str, payload: dict[str, Any]) -> None:
     press = InboundButtonPress(
         update_id=str(payload["update_id"]),
@@ -43,6 +48,6 @@ def handle_channel_button(deployment_id: str, payload: dict[str, Any]) -> None:
     task_services().channel_chat.handle_button(DeploymentId(UUID(deployment_id)), press)
 
 
-@shared_task(base=HarnessTask, name="channels.deliver_run")
+@shared_task(base=HarnessTask, name=TASK_CHANNEL_DELIVER_RUN)
 def deliver_channel_run(run_id: str) -> None:
     task_services().channel_chat.deliver_resumed_run(RunId(UUID(run_id)))

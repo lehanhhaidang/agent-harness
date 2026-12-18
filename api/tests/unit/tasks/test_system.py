@@ -1,6 +1,16 @@
 import pytest
 
-from adapters.queue.celery_run_queue import CHAT_RESUME_TASK, CHAT_RUN_TASK
+from adapters.queue.names import (
+    TASK_APPROVALS_EXPIRE,
+    TASK_CHANNEL_DELIVER_RUN,
+    TASK_CHANNEL_HANDLE_BUTTON,
+    TASK_CHANNEL_HANDLE_MESSAGE,
+    TASK_CHAT_RESUME,
+    TASK_CHAT_RUN,
+    TASK_INDEX_DOCUMENT,
+    TASK_WORKFLOW_ADVANCE,
+    TASK_WORKFLOW_TICK,
+)
 from configs import HarnessSettings
 from extensions.celery_setup import build_celery, init_task_services
 from tasks.system import ping
@@ -24,4 +34,15 @@ def test_beat_sends_only_tasks_the_workers_know(settings: HarnessSettings) -> No
     celery.loader.import_default_modules()
 
     assert {entry["task"] for entry in celery.conf.beat_schedule.values()} <= set(celery.tasks)
-    assert {CHAT_RUN_TASK, CHAT_RESUME_TASK} <= set(celery.tasks)
+    expected_tasks = {
+        TASK_CHAT_RUN,
+        TASK_CHAT_RESUME,
+        TASK_INDEX_DOCUMENT,
+        TASK_APPROVALS_EXPIRE,
+        TASK_WORKFLOW_ADVANCE,
+        TASK_WORKFLOW_TICK,
+        TASK_CHANNEL_HANDLE_MESSAGE,
+        TASK_CHANNEL_HANDLE_BUTTON,
+        TASK_CHANNEL_DELIVER_RUN,
+    }
+    assert expected_tasks <= set(celery.tasks)

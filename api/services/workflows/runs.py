@@ -21,7 +21,7 @@ from domain.workflows.values import VariableMissingError, all_or_any, evaluate_r
 from enums.audit import AuditAction, AuditActor
 from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from libs.caller import AdminCaller
-from libs.rate_limits import RateLimitedError, RateLimiter, RateRule
+from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLimiter, RateRule, rate_limit_key
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.contracts import (
     CronSchedules,
@@ -165,8 +165,10 @@ class WorkflowRunService:
             raise WebhookBodyError from error
         if not isinstance(body, dict):
             raise WebhookBodyError
-        key = f"ratelimit:{target.workspace_id}:workflow-hook:{target.workflow_id}"
-        decision = self.limiter.hit([RateRule(key, self.steps.limits.webhook_calls_per_minute, 60)])
+        key = rate_limit_key(target.workspace_id, "workflow-hook", target.workflow_id)
+        decision = self.limiter.hit(
+            [RateRule(key, self.steps.limits.webhook_calls_per_minute, RATE_LIMIT_WINDOW_SECONDS)]
+        )
         if not decision.allowed:
             raise RateLimitedError(decision.retry_after_seconds)
         return self._start_system(target, graph, RunTrigger.WEBHOOK, body)

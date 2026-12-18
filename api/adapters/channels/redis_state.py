@@ -5,6 +5,14 @@ from uuid import UUID
 
 from redis import Redis
 
+from adapters.redis_keys import (
+    CHANNEL_BUTTON_PREFIX,
+    CHANNEL_DELIVERY_PREFIX,
+    CHANNEL_NEW_CONV_PREFIX,
+    CHANNEL_SEEN_PREFIX,
+    CHANNELS_RELOAD_CHANNEL,
+    redis_key,
+)
 from enums.approvals import InputAction
 from libs.caller import DeploymentId, WorkspaceId
 from services.approvals.contracts import ApprovalId
@@ -12,11 +20,6 @@ from services.channels.chat import ButtonActionData, PendingChannelDelivery
 from services.channels.contracts import ChannelButton, ConnectionId
 from services.chat.contracts import RunId
 
-RELOAD_CHANNEL = "channels:reload"
-DEDUP_PREFIX = "channel:seen:"
-BUTTON_PREFIX = "channel:btn:"
-DELIVERY_PREFIX = "channel:deliver:"
-NEW_CONV_PREFIX = "channel:newconv:"
 NEW_CONV_TTL_SECONDS = 24 * 60 * 60
 
 
@@ -25,7 +28,7 @@ class RedisChannelState:
         self._redis = redis
 
     def mark_seen_update(self, deployment_id: DeploymentId, update_id: str, *, ttl_seconds: int) -> bool:
-        key = f"{DEDUP_PREFIX}{deployment_id}:{update_id}"
+        key = redis_key(CHANNEL_SEEN_PREFIX, deployment_id, update_id)
         return bool(self._redis.set(key, "1", nx=True, ex=ttl_seconds))
 
     def store_button_action(self, token: str, data: ButtonActionData, *, ttl_seconds: int) -> None:
@@ -39,10 +42,10 @@ class RedisChannelState:
             "prompt_text": data.prompt_text,
             "buttons": [{"id": b.id, "label": b.label} for b in data.buttons],
         }
-        self._redis.set(f"{BUTTON_PREFIX}{token}", json.dumps(payload), ex=ttl_seconds)
+        self._redis.set(redis_key(CHANNEL_BUTTON_PREFIX, token), json.dumps(payload), ex=ttl_seconds)
 
     def get_button_action(self, token: str) -> ButtonActionData | None:
-        raw = self._redis.get(f"{BUTTON_PREFIX}{token}")
+        raw = self._redis.get(redis_key(CHANNEL_BUTTON_PREFIX, token))
         if not raw:
             return None
         data = json.loads(str(raw))
@@ -68,10 +71,10 @@ class RedisChannelState:
             "sender_username": data.sender_username,
             "read_from": data.read_from,
         }
-        self._redis.set(f"{DELIVERY_PREFIX}{run_id}", json.dumps(payload), ex=ttl_seconds)
+        self._redis.set(redis_key(CHANNEL_DELIVERY_PREFIX, run_id), json.dumps(payload), ex=ttl_seconds)
 
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
-        key = f"{DELIVERY_PREFIX}{run_id}"
+        key = redis_key(CHANNEL_DELIVERY_PREFIX, run_id)
         pipe = self._redis.pipeline()
         pipe.get(key)
         pipe.delete(key)
@@ -91,10 +94,10 @@ class RedisChannelState:
         )
 
     def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> None:
-        self._redis.set(f"{NEW_CONV_PREFIX}{deployment_id}:{sender_id}", "1", ex=NEW_CONV_TTL_SECONDS)
+        self._redis.set(redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id), "1", ex=NEW_CONV_TTL_SECONDS)
 
     def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> bool:
-        return bool(self._redis.delete(f"{NEW_CONV_PREFIX}{deployment_id}:{sender_id}"))
+        return bool(self._redis.delete(redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id)))
 
     def notify_reload(self) -> None:
-        self._redis.publish(RELOAD_CHANNEL, "1")
+        self._redis.publish(CHANNELS_RELOAD_CHANNEL, "1")

@@ -9,7 +9,14 @@ from domain.tools.policy import CallPolicy
 from enums.deployments import DeploymentKind
 from enums.tool_policy import ToolApprover, ToolMode
 from enums.tools import AdminToolGroup, ToolErrorCode, ToolSource
-from libs.rate_limits import UNLIMITED, RateLimiter, RateRule, effective_limit
+from libs.rate_limits import (
+    RATE_LIMIT_WINDOW_SECONDS,
+    UNLIMITED,
+    RateLimiter,
+    RateRule,
+    effective_limit,
+    rate_limit_key,
+)
 from services.admin_tools.contracts import ADMIN_DEPLOYMENTS, ASK_BEFORE_CHANGING, AdminChannels
 from services.chat.contracts import ApprovalTerms, RunRecord, RunTool, RunToolset, ToolCall, ToolNotice, ToolOutcome
 from services.mcp.run import McpToolService
@@ -19,7 +26,6 @@ from services.tool_policy.contracts import AttachedTool
 from services.tool_policy.service import ToolPolicyService, approval_terms, current_definition, unavailable_reason
 from services.tools.contracts import ToolContext, ToolsError
 
-WINDOW_SECONDS = 60
 MCP_UNAVAILABLE = "mcp_unavailable"
 INVALID_SETTINGS = "invalid_settings"
 ADMIN_CONSOLE_ONLY = "admin_tool_console_only"
@@ -166,12 +172,12 @@ class RunToolsetService:
         )
 
     def _admission(self, limit: int, attached: AttachedTool, run: RunRecord) -> Callable[[], ToolOutcome | None]:
-        key = f"ratelimit:{run.owner.workspace_id}:tool:{attached.id}:{run.owner.end_user_id}"
+        key = rate_limit_key(run.owner.workspace_id, "tool", attached.id, run.owner.end_user_id)
 
         def admit() -> ToolOutcome | None:
             if limit == UNLIMITED:
                 return None
-            decision = self.limiter.hit([RateRule(key, limit, WINDOW_SECONDS)])
+            decision = self.limiter.hit([RateRule(key, limit, RATE_LIMIT_WINDOW_SECONDS)])
             if decision.allowed:
                 return None
             wait = f"It can be used again in {decision.retry_after_seconds} seconds; tell the user."

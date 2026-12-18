@@ -6,6 +6,7 @@ from uuid import UUID
 
 from celery import Task, shared_task
 
+from adapters.queue.names import TASK_WORKFLOW_ADVANCE, TASK_WORKFLOW_TICK
 from extensions.celery_setup import task_services
 from services.workflows.run_contracts import WorkflowRunId
 from tasks.base import HarnessTask
@@ -16,7 +17,7 @@ BUSY_RETRY_SECONDS = 30
 BUSY_MAX_RETRIES = 80
 
 
-@shared_task(base=HarnessTask, bind=True, name="workflows.advance", max_retries=BUSY_MAX_RETRIES)
+@shared_task(base=HarnessTask, bind=True, name=TASK_WORKFLOW_ADVANCE, max_retries=BUSY_MAX_RETRIES)
 def advance_workflow(self: Task, run_id: str) -> None:
     services = task_services()
     run = WorkflowRunId(UUID(run_id))
@@ -31,7 +32,7 @@ def advance_workflow(self: Task, run_id: str) -> None:
         raise self.retry(countdown=BUSY_RETRY_SECONDS)
 
 
-@shared_task(base=HarnessTask, name="workflows.tick")
+@shared_task(base=HarnessTask, name=TASK_WORKFLOW_TICK)
 def tick_workflows() -> int:
     """Sent by `beat` every minute: requests nobody decided in time end and their runs go on, due schedules start
     runs, and runs past the retention time are deleted."""

@@ -3,6 +3,22 @@
 from enum import StrEnum
 
 
+class ChannelName(StrEnum):
+    """Installed messaging channel plugin identifiers."""
+
+    TELEGRAM = "telegram"
+    DISCORD = "discord"
+
+
+class ChannelSendErrorKind(StrEnum):
+    """Failure categories returned by channel plugins to decide retry vs credential health."""
+
+    TEMPORARY = "temporary"
+    CREDENTIALS = "credentials"
+    REFUSED = "refused"
+    UNKNOWN = "unknown"
+
+
 class ConnectionStatus(StrEnum):
     WORKING = "working"
     NEEDS_ATTENTION = "needs_attention"

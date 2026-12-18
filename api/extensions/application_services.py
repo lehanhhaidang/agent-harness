@@ -48,6 +48,7 @@ from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.queue.celery_workflow_queue import CeleryWorkflowQueue
 from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
 from adapters.readers.catalog import OptionalReaders, build_reader_registry
+from adapters.redis_keys import WORKFLOW_RUN_LOCK_PREFIX
 from adapters.setup_agent.bundle import bundle_source
 from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
@@ -828,7 +829,9 @@ def _workflow_slice(
         workflows=store,
         runs=SqlWorkflowRunStore(session_factory),
         queue=queue,
-        lock=RedisRunLock(redis, settings.WORKFLOW_RUN_MAX_SECONDS + RESUME_LOCK_MARGIN_SECONDS, "workflow:run"),
+        lock=RedisRunLock(
+            redis, settings.WORKFLOW_RUN_MAX_SECONDS + RESUME_LOCK_MARGIN_SECONDS, WORKFLOW_RUN_LOCK_PREFIX
+        ),
         steps=steps,
         graph_limits=limits,
         audit=parts.audit,

@@ -11,11 +11,9 @@ from uuid import UUID
 
 from redis import Redis
 
+from adapters.redis_keys import AUTH_LOGIN_FAILURES_PREFIX, AUTH_REFRESH_PREFIX, redis_key
 from libs.caller import AccountId, WorkspaceId
 from services.accounts.contracts import AccessClaims
-
-REFRESH_PREFIX = "auth:refresh:"
-FAILURES_PREFIX = "auth:login_failures:"
 
 
 def _digest(value: str) -> str:
@@ -32,11 +30,11 @@ class RedisRefreshTokenStore:
     def create(self, claims: AccessClaims) -> str:
         token = secrets.token_urlsafe(32)
         value = json.dumps({"account_id": str(claims.account_id), "workspace_id": str(claims.workspace_id)})
-        self._redis.set(REFRESH_PREFIX + _digest(token), value, ex=self._ttl)
+        self._redis.set(redis_key(AUTH_REFRESH_PREFIX, _digest(token)), value, ex=self._ttl)
         return token
 
     def consume(self, token: str) -> AccessClaims | None:
-        raw = self._redis.getdel(REFRESH_PREFIX + _digest(token))
+        raw = self._redis.getdel(redis_key(AUTH_REFRESH_PREFIX, _digest(token)))
         if not isinstance(raw, str):
             return None
         data = json.loads(raw)
@@ -46,7 +44,7 @@ class RedisRefreshTokenStore:
         )
 
     def revoke(self, token: str) -> None:
-        self._redis.delete(REFRESH_PREFIX + _digest(token))
+        self._redis.delete(redis_key(AUTH_REFRESH_PREFIX, _digest(token)))
 
 
 class RedisLoginLimiter:
@@ -58,15 +56,15 @@ class RedisLoginLimiter:
         self._window = lockout_seconds
 
     def is_locked(self, email: str) -> bool:
-        count = self._redis.get(FAILURES_PREFIX + _digest(email))
+        count = self._redis.get(redis_key(AUTH_LOGIN_FAILURES_PREFIX, _digest(email)))
         return isinstance(count, str) and int(count) >= self._max
 
     def record_failure(self, email: str) -> None:
-        key = FAILURES_PREFIX + _digest(email)
+        key = redis_key(AUTH_LOGIN_FAILURES_PREFIX, _digest(email))
         pipeline = self._redis.pipeline()
         pipeline.incr(key)
         pipeline.expire(key, self._window, nx=True)
         pipeline.execute()
 
     def reset(self, email: str) -> None:
-        self._redis.delete(FAILURES_PREFIX + _digest(email))
+        self._redis.delete(redis_key(AUTH_LOGIN_FAILURES_PREFIX, _digest(email)))

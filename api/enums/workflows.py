@@ -44,3 +44,12 @@ class RunTrigger(StrEnum):
     """A run of the draft from the canvas."""
     SCHEDULE = "schedule"
     WEBHOOK = "webhook"
+
+
+class WorkflowRequestStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    ANSWERED = "answered"
+    DECLINED = "declined"
+    EXPIRED = "expired"

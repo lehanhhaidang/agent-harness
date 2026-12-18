@@ -79,8 +79,8 @@ logger = logging.getLogger(__name__)
 ModelFactory = Callable[[str, str, dict[str, str], httpx.AsyncClient], Model]
 """(provider, model id, credentials, HTTP client) → Pydantic AI model."""
 
-TOOL_ERROR = "tool_error"
-TOOL_TIMEOUT = "tool_timeout"
+TOOL_ERROR = ToolErrorCode.TOOL_ERROR
+TOOL_TIMEOUT = ToolErrorCode.TOOL_TIMEOUT
 MAX_RECORDED_NAME = 128
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "requests", "tool_calls")
 NO_PAUSE = ToolOutcome.error(

@@ -73,6 +73,8 @@ class ToolErrorCode(StrEnum):
     APP_TOOL_LOOP = "app_tool_loop"
     APP_TOOL_DEPTH_EXCEEDED = "app_tool_depth_exceeded"
     APP_TOOL_FAILED = "app_tool_failed"
+    TOOL_ERROR = "tool_error"
+    TOOL_TIMEOUT = "tool_timeout"
 
 
 class AdminToolGroup(StrEnum):

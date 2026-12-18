@@ -20,6 +20,8 @@ from services.retrieval.contracts import AppRetrievalResult, Requester
 ConversationId = NewType("ConversationId", UUID)
 RunId = NewType("RunId", UUID)
 """A run id is the id of the message it answers."""
+STREAM_START_POSITION = "0-0"
+"""Cursor before the first entry of a run's event stream."""
 
 # ---------- records ----------
 

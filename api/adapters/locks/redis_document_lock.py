@@ -8,9 +8,8 @@ from redis import Redis
 from redis.exceptions import LockError
 from redis.lock import Lock
 
+from adapters.redis_keys import INGESTION_DOCUMENT_LOCK_PREFIX, redis_key
 from services.knowledge.contracts import DocumentId
-
-KEY_PREFIX = "ingestion:document"
 
 
 class RedisLockHandle:
@@ -31,5 +30,7 @@ class RedisDocumentLock:
         self._timeout = timeout_seconds
 
     def acquire(self, doc_id: DocumentId) -> RedisLockHandle | None:
-        lock = self._redis.lock(f"{KEY_PREFIX}:{doc_id}", timeout=self._timeout, blocking=False)
+        lock = self._redis.lock(
+            redis_key(INGESTION_DOCUMENT_LOCK_PREFIX, doc_id), timeout=self._timeout, blocking=False
+        )
         return RedisLockHandle(lock) if lock.acquire(blocking=False) else None

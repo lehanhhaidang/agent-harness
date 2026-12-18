@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
+from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRequestStatus, WorkflowRunStatus
 from libs.clock import utcnow
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
@@ -119,7 +119,7 @@ class WorkflowRequest(IdMixin, TimestampMixin, TypeBase):
     message: Mapped[str] = mapped_column(LongText)
     details: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    status: Mapped[str] = mapped_column(String(32), default="pending")
+    status: Mapped[str] = mapped_column(String(32), default=WorkflowRequestStatus.PENDING)
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
     decided_by: Mapped[str | None] = mapped_column(String(64), default=None)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

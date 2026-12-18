@@ -9,10 +9,12 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Protocol
 
+from domain.inputs.forms import CHOSEN
 from enums.approvals import InputAction, InputKind
 from enums.channels import (
     ChannelAccessMode,
     ChannelConnectionState,
+    ChannelName,
     ChannelReceiveMode,
     DiscordReplyScope,
 )
@@ -22,6 +24,7 @@ from libs.rate_limits import RateLimitedError, TooManyActiveRunsError
 from services.approvals.contracts import AlreadyDecidedError, ApprovalId, ApprovalNotFoundError, NotApproverError
 from services.approvals.service import ApprovalService
 from services.channels.contracts import (
+    BUTTON_CALLBACK_PREFIX,
     ChannelButton,
     ChannelDeploymentSettings,
     ChannelSendError,
@@ -380,7 +383,7 @@ class ChannelChatService:
             return
         text = (message.text or "").strip()
         if not text:
-            reply = PRIVATE_TEXT_ONLY_REPLY if target.channel == "telegram" else TEXT_ONLY_REPLY
+            reply = PRIVATE_TEXT_ONLY_REPLY if target.channel == ChannelName.TELEGRAM else TEXT_ONLY_REPLY
             self._send_text(target, message.chat_id, reply, markdown=False)
             return
         if self._handle_command(target, message, text):
@@ -395,7 +398,11 @@ class ChannelChatService:
             return
         plugin = self.connections.plugin(target.channel)
         creds = self.connections.credentials(target.workspace_id, target.connection_id)
-        token = press.callback_data.removeprefix("req:") if press.callback_data.startswith("req:") else ""
+        token = (
+            press.callback_data.removeprefix(BUTTON_CALLBACK_PREFIX)
+            if press.callback_data.startswith(BUTTON_CALLBACK_PREFIX)
+            else ""
+        )
         action_data = self.state.get_button_action(token) if token else None
         if action_data is None or action_data.deployment_id != deployment_id:
             if press.callback_id:
@@ -452,12 +459,12 @@ class ChannelChatService:
         )
 
     def _scope_allows(self, target: ChannelDeploymentTarget, message: InboundMessage) -> bool:
-        if target.channel == "telegram":
+        if target.channel == ChannelName.TELEGRAM:
             if message.chat_kind != "private":
                 self._send_text(target, message.chat_id, PRIVATE_TEXT_ONLY_REPLY, markdown=False)
                 return False
             return True
-        if target.channel == "discord":
+        if target.channel == ChannelName.DISCORD:
             if message.chat_kind == "private":
                 return True
             return target.settings.discord_scope is DiscordReplyScope.DM_AND_MENTIONS and message.is_mention
@@ -475,7 +482,7 @@ class ChannelChatService:
             self.state.mark_new_conversation(target.deployment_id, message.sender_id)
             self._send_text(target, message.chat_id, NEW_CONVERSATION_REPLY, markdown=False)
             return True
-        if lower == "/start" and target.channel == "telegram":
+        if lower == "/start" and target.channel == ChannelName.TELEGRAM:
             if target.settings.welcome_message:
                 self._send_text(target, message.chat_id, target.settings.welcome_message, markdown=True)
             return True
@@ -589,7 +596,7 @@ class ChannelChatService:
         pending_tokens: list[tuple[str, InputAction, str | None]] = []
         for label, action, option_id in choices:
             token = self.new_token(12)
-            buttons.append(ChannelButton(id=f"req:{token}", label=label))
+            buttons.append(ChannelButton(id=f"{BUTTON_CALLBACK_PREFIX}{token}", label=label))
             pending_tokens.append((token, action, option_id))
         button_tuple = tuple(buttons)
         for token, action, option_id in pending_tokens:
@@ -632,7 +639,7 @@ class ChannelChatService:
         creds: Mapping[str, str],
         press: InboundButtonPress,
     ) -> bool:
-        content = {"choice": [action_data.option_id]} if action_data.option_id is not None else None
+        content = {CHOSEN: [action_data.option_id]} if action_data.option_id is not None else None
         try:
             run = self.chat.run(caller, action_data.run_id)
             self.approvals.answer(caller, run, action_data.request_id, action_data.action, content)

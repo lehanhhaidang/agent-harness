@@ -11,18 +11,18 @@ from uuid import UUID
 from redis import Redis
 from redis.exceptions import LockError
 
-KEY_PREFIX = "chat:resume"
+from adapters.redis_keys import CHAT_RESUME_LOCK_PREFIX, redis_key
 
 
 class RedisRunLock:
-    def __init__(self, redis: Redis, timeout_seconds: int, key_prefix: str = KEY_PREFIX) -> None:
+    def __init__(self, redis: Redis, timeout_seconds: int, key_prefix: str = CHAT_RESUME_LOCK_PREFIX) -> None:
         self._redis = redis
         self._timeout = timeout_seconds
         self._prefix = key_prefix
 
     @contextmanager
     def hold(self, run_id: UUID) -> Generator[bool]:
-        lock = self._redis.lock(f"{self._prefix}:{run_id}", timeout=self._timeout, blocking=False)
+        lock = self._redis.lock(redis_key(self._prefix, run_id), timeout=self._timeout, blocking=False)
         held = bool(lock.acquire(blocking=False))
         try:
             yield held

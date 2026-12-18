@@ -8,10 +8,15 @@ from celery import Celery
 from celery.signals import worker_process_init
 from kombu import Queue
 
+from adapters.queue.names import (
+    CELERY_APP_NAME,
+    DEFAULT_QUEUE,
+    TASK_APPROVALS_EXPIRE,
+    TASK_WORKFLOW_TICK,
+)
 from configs import HarnessSettings
 from extensions.application_services import ApplicationServices, build_application_services
 
-DEFAULT_QUEUE = "default"
 QUEUES = (DEFAULT_QUEUE,)
 TASK_MODULES = [
     "tasks.system",
@@ -22,17 +27,19 @@ TASK_MODULES = [
     "tasks.channels",
 ]
 EXPIRE_APPROVALS_SECONDS = 60
+WORKFLOW_TICK_SECONDS = 60
+RESULT_EXPIRES_SECONDS = 3600
 BEAT_SCHEDULE = {
     "expire-approvals": {
-        "task": "approvals.expire",
+        "task": TASK_APPROVALS_EXPIRE,
         "schedule": EXPIRE_APPROVALS_SECONDS,
         # A message no worker picked up before the next one is dropped, so they do not pile up.
         "options": {"queue": DEFAULT_QUEUE, "expires": EXPIRE_APPROVALS_SECONDS},
     },
     "workflows-tick": {
-        "task": "workflows.tick",
-        "schedule": EXPIRE_APPROVALS_SECONDS,
-        "options": {"queue": DEFAULT_QUEUE, "expires": EXPIRE_APPROVALS_SECONDS},
+        "task": TASK_WORKFLOW_TICK,
+        "schedule": WORKFLOW_TICK_SECONDS,
+        "options": {"queue": DEFAULT_QUEUE, "expires": WORKFLOW_TICK_SECONDS},
     },
 }
 
@@ -58,7 +65,7 @@ def build_celery(settings: HarnessSettings) -> Celery:
     Tasks are acknowledged after they finish and re-queued if a worker dies, so
     every task must be idempotent.
     """
-    celery = Celery("harness", broker=settings.REDIS_URL, backend=settings.REDIS_URL, include=TASK_MODULES)
+    celery = Celery(CELERY_APP_NAME, broker=settings.REDIS_URL, backend=settings.REDIS_URL, include=TASK_MODULES)
     celery.conf.update(
         task_default_queue=DEFAULT_QUEUE,
         task_queues=[Queue(name) for name in QUEUES],
@@ -68,7 +75,7 @@ def build_celery(settings: HarnessSettings) -> Celery:
         task_serializer="json",
         result_serializer="json",
         accept_content=["json"],
-        result_expires=3600,
+        result_expires=RESULT_EXPIRES_SECONDS,
         broker_connection_retry_on_startup=True,
         timezone="UTC",
         beat_schedule=BEAT_SCHEDULE,
