@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import FusionMode, RetrievalMethod
 from libs.caller import WorkspaceId
 from models import Segment
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
@@ -178,7 +178,13 @@ def test_the_score_threshold_applies_after_fusion(world: World, retrieval: Retri
     indexed(world, kb, "leave.txt", LEAVE)
     indexed(world, kb, "salary.txt", SALARY)
 
-    result = retrieval.retrieve(world.workspace_id, kb, Requester(), LEAVE, RetrievalSettings(score_threshold=0.9))
+    result = retrieval.retrieve(
+        world.workspace_id,
+        kb,
+        Requester(),
+        LEAVE,
+        RetrievalSettings(fusion_mode=FusionMode.WEIGHTED, score_threshold=0.9),
+    )
 
     assert names(result) == ["leave.txt"]
     assert all(chunk.score >= 0.9 for chunk in result.chunks)
