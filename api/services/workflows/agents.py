@@ -12,7 +12,7 @@ from typing import Protocol
 from uuid import UUID
 
 from domain.tools.policy import CallPolicy
-from enums.chat import MessageStatus
+from enums.chat import TERMINAL_STATUSES, MessageStatus
 from enums.tool_policy import ToolApprover, ToolMode
 from libs.caller import AppId, WorkspaceId
 from services.apps.contracts import PromptStore
@@ -24,7 +24,7 @@ from services.workflows.run_contracts import AgentState, DefinedAgent, NodeFaile
 MANAGED_WORKFLOW_AGENT = "workflow_agent"
 MAX_TOOLS = 50
 TITLE_LENGTH = 80
-ENDED = {MessageStatus.SUCCEEDED, MessageStatus.FAILED, MessageStatus.STOPPED}
+ENDED = TERMINAL_STATUSES
 
 
 @dataclass(frozen=True, slots=True)

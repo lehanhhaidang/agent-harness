@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from domain.tools.mcp_pinning import definition_hash
 from domain.tools.naming import prefixed
 from enums.mcp import McpToolStatus
-from enums.tools import ToolSource
+from enums.tools import ToolErrorCode, ToolSource
 from libs.caller import WorkspaceId
 from services.chat.contracts import RunTool, ToolCall, ToolOutcome
 from services.mcp.connections import McpConnections
@@ -24,7 +24,7 @@ from services.tools.contracts import ToolContext, ToolDefinition
 
 logger = logging.getLogger(__name__)
 
-TOOL_ERROR = "tool_error"
+TOOL_ERROR = ToolErrorCode.TOOL_ERROR
 NOT_AVAILABLE = "This tool is not available right now. Tell the user."
 
 

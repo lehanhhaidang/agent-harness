@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.workflows import WorkflowRequestStatus
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import Workflow, WorkflowRequest, WorkflowRun
@@ -19,7 +20,7 @@ from services.workflows.request_contracts import (
 )
 from services.workflows.run_contracts import NewRequest, RequestState, WorkflowRunId
 
-PENDING = "pending"
+PENDING = WorkflowRequestStatus.PENDING
 
 
 class SqlWorkflowRequests:

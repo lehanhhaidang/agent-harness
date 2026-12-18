@@ -22,6 +22,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.types import CallToolResult, ContentBlock, Implementation, TextContent, Tool
 
 from enums.mcp import McpFailure
+from enums.tools import ToolErrorCode
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from services.chat.contracts import ToolOutcome
 from services.mcp.contracts import McpConnectionError, McpSession, McpTarget
@@ -29,7 +30,7 @@ from services.mcp.contracts import McpConnectionError, McpSession, McpTarget
 logger = logging.getLogger(__name__)
 
 DEFAULT_RESPONSE_MAX_BYTES = 10 * 1024 * 1024
-TOOL_ERROR = "tool_error"
+TOOL_ERROR = ToolErrorCode.TOOL_ERROR
 CLIENT_INFO = Implementation(name="agent-harness", version="0.1")
 DEFINITION_FIELDS = ("name", "title", "description", "inputSchema", "outputSchema", "annotations")
 MAX_PAGES = 50

@@ -11,6 +11,13 @@ from typing import Protocol
 
 UNLIMITED = 0
 """A limit of 0 means no limit."""
+RATE_LIMIT_PREFIX = "ratelimit"
+RATE_LIMIT_WINDOW_SECONDS = 60
+
+
+def rate_limit_key(workspace_id: object, scope: str, *parts: object) -> str:
+    """Tenant-scoped rate-limit key: `ratelimit:{workspace_id}:{scope}:{parts...}`."""
+    return ":".join((RATE_LIMIT_PREFIX, str(workspace_id), scope, *(str(part) for part in parts)))
 
 
 @dataclass(frozen=True, slots=True)

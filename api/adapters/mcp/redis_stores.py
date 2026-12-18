@@ -7,11 +7,10 @@ from pydantic import TypeAdapter
 from redis import Redis
 from redis.exceptions import LockError
 
+from adapters.redis_keys import MCP_SIGN_IN_PREFIX, MCP_TOKEN_LOCK_PREFIX, redis_key
 from enums.mcp import McpFailure
 from services.mcp.contracts import McpConnectionError, McpServerId, PendingSignIn
 
-SIGN_IN_PREFIX = "mcp:sign-in"
-LOCK_PREFIX = "mcp:token"
 SIGN_IN = TypeAdapter(PendingSignIn)
 
 
@@ -21,10 +20,10 @@ class RedisSignInStore:
         self._ttl = ttl_seconds
 
     def put(self, state: str, sign_in: PendingSignIn) -> None:
-        self._redis.set(f"{SIGN_IN_PREFIX}:{state}", SIGN_IN.dump_json(sign_in), ex=self._ttl)
+        self._redis.set(redis_key(MCP_SIGN_IN_PREFIX, state), SIGN_IN.dump_json(sign_in), ex=self._ttl)
 
     def take(self, state: str) -> PendingSignIn | None:
-        raw = self._redis.getdel(f"{SIGN_IN_PREFIX}:{state}")
+        raw = self._redis.getdel(redis_key(MCP_SIGN_IN_PREFIX, state))
         return SIGN_IN.validate_json(raw) if isinstance(raw, str | bytes) else None
 
 
@@ -38,7 +37,9 @@ class RedisTokenLock:
 
     @contextmanager
     def hold(self, server_id: McpServerId) -> Generator[None]:
-        lock = self._redis.lock(f"{LOCK_PREFIX}:{server_id}", timeout=self._hold, blocking_timeout=self._wait)
+        lock = self._redis.lock(
+            redis_key(MCP_TOKEN_LOCK_PREFIX, server_id), timeout=self._hold, blocking_timeout=self._wait
+        )
         if not lock.acquire():
             raise McpConnectionError(McpFailure.HANDSHAKE, "Another run is still refreshing the sign-in.")
         try:

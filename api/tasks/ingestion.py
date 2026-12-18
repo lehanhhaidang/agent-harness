@@ -5,6 +5,7 @@ from uuid import UUID
 
 from celery import Task, shared_task
 
+from adapters.queue.names import TASK_INDEX_DOCUMENT
 from extensions.celery_setup import task_services
 from libs.caller import WorkspaceId
 from services.ingestion.indexing import IndexOutcome
@@ -17,7 +18,7 @@ BUSY_RETRY_SECONDS = 30
 BUSY_MAX_RETRIES = 40
 
 
-@shared_task(base=HarnessTask, bind=True, name="knowledge.index_document", max_retries=BUSY_MAX_RETRIES)
+@shared_task(base=HarnessTask, bind=True, name=TASK_INDEX_DOCUMENT, max_retries=BUSY_MAX_RETRIES)
 def index_document(self: Task, workspace_id: str, knowledge_base_id: str, document_id: str) -> str:
     services = task_services()
     ids = (WorkspaceId(UUID(workspace_id)), KnowledgeBaseId(UUID(knowledge_base_id)), DocumentId(UUID(document_id)))

@@ -11,12 +11,10 @@ from typing import cast
 from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 
-from services.chat.contracts import RunId, StoredEvent
+from adapters.redis_keys import RUN_STOP_PREFIX, STREAM_RUN_PREFIX, redis_key
+from services.chat.contracts import STREAM_START_POSITION, RunId, StoredEvent
 from services.chat.events import RUN_EVENT, RunEvent
 
-STREAM_PREFIX = "stream:run:"
-STOP_PREFIX = "run:stop:"
-START_POSITION = "0-0"
 MAX_LENGTH = 5000
 READ_BATCH = 100
 
@@ -25,7 +23,7 @@ StreamResponse = list[tuple[str, list[tuple[str, dict[str, str]]]]]
 
 
 def _key(run_id: RunId) -> str:
-    return f"{STREAM_PREFIX}{run_id}"
+    return redis_key(STREAM_RUN_PREFIX, run_id)
 
 
 class RedisRunEventStream:
@@ -35,7 +33,7 @@ class RedisRunEventStream:
 
     def position(self, run_id: RunId) -> str:
         latest = self._redis.xrevrange(_key(run_id), count=1)
-        return str(latest[0][0]) if latest else START_POSITION
+        return str(latest[0][0]) if latest else STREAM_START_POSITION
 
     def publish(self, run_id: RunId, event: RunEvent) -> str:
         key = _key(run_id)
@@ -81,7 +79,7 @@ class RedisStopFlags:
         self._ttl = ttl_seconds
 
     def request_stop(self, run_id: RunId) -> None:
-        self._redis.set(f"{STOP_PREFIX}{run_id}", "1", ex=self._ttl)
+        self._redis.set(redis_key(RUN_STOP_PREFIX, run_id), "1", ex=self._ttl)
 
     def is_stop_requested(self, run_id: RunId) -> bool:
-        return bool(self._redis.exists(f"{STOP_PREFIX}{run_id}"))
+        return bool(self._redis.exists(redis_key(RUN_STOP_PREFIX, run_id)))

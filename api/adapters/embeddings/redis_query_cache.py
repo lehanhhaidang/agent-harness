@@ -2,11 +2,10 @@
 
 from redis import Redis
 
+from adapters.redis_keys import EMBEDDING_QUERY_PREFIX, redis_key
 from libs.caller import WorkspaceId
 from libs.vectors import pack_vector, unpack_vector
 from services.embeddings.contracts import Vector
-
-KEY_PREFIX = "embedding:query"
 
 
 class RedisQueryEmbeddingCache:
@@ -29,4 +28,4 @@ class RedisQueryEmbeddingCache:
 
 
 def _key(workspace_id: WorkspaceId, provider: str, model: str, text_hash: str) -> str:
-    return f"{KEY_PREFIX}:{workspace_id}:{provider}:{model}:{text_hash}"
+    return redis_key(EMBEDDING_QUERY_PREFIX, workspace_id, provider, model, text_hash)

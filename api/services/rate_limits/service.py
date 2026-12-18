@@ -14,17 +14,20 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from libs.caller import DeploymentId, WorkspaceId
-from libs.rate_limits import UNLIMITED, RateLimitedError, RateLimiter, RateRule, TooManyActiveRunsError
+from libs.rate_limits import (
+    RATE_LIMIT_WINDOW_SECONDS,
+    UNLIMITED,
+    RateLimitedError,
+    RateLimiter,
+    RateRule,
+    TooManyActiveRunsError,
+    rate_limit_key,
+)
 from services.chat.contracts import Owner
 from services.deployments.contracts import RateLimitCeilings, effective_rate_limits
 from services.rate_limits.contracts import RateLimitSource
 
-WINDOW_SECONDS = 60
 STALE_RUN_SECONDS = 10 * 60
-
-
-def _key(workspace_id: WorkspaceId, scope: str, item: object) -> str:
-    return f"ratelimit:{workspace_id}:{scope}:{item}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,25 +51,25 @@ class RateLimitService:
         if limits.messages_per_end_user_per_minute != UNLIMITED:
             rules.append(
                 RateRule(
-                    _key(owner.workspace_id, "end_user", owner.end_user_id),
+                    rate_limit_key(owner.workspace_id, "end_user", owner.end_user_id),
                     limits.messages_per_end_user_per_minute,
-                    WINDOW_SECONDS,
+                    RATE_LIMIT_WINDOW_SECONDS,
                 )
             )
         if limits.messages_per_deployment_per_minute != UNLIMITED:
             rules.append(
                 RateRule(
-                    _key(owner.workspace_id, "deployment", owner.deployment_id),
+                    rate_limit_key(owner.workspace_id, "deployment", owner.deployment_id),
                     limits.messages_per_deployment_per_minute,
-                    WINDOW_SECONDS,
+                    RATE_LIMIT_WINDOW_SECONDS,
                 )
             )
         if api_key_id is not None and limits.messages_per_api_key_per_minute != UNLIMITED:
             rules.append(
                 RateRule(
-                    _key(owner.workspace_id, "api_key", api_key_id),
+                    rate_limit_key(owner.workspace_id, "api_key", api_key_id),
                     limits.messages_per_api_key_per_minute,
-                    WINDOW_SECONDS,
+                    RATE_LIMIT_WINDOW_SECONDS,
                 )
             )
         decision = self.limiter.hit(rules)
@@ -80,9 +83,9 @@ class RateLimitService:
             return
         digest = hashlib.sha256(client_ip.encode()).hexdigest()
         rule = RateRule(
-            _key(workspace_id, "session_ip", f"{deployment_id}:{digest}"),
+            rate_limit_key(workspace_id, "session_ip", deployment_id, digest),
             limits.session_starts_per_ip_per_minute,
-            WINDOW_SECONDS,
+            RATE_LIMIT_WINDOW_SECONDS,
         )
         decision = self.limiter.hit([rule])
         if not decision.allowed:

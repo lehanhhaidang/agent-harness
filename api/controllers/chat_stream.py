@@ -14,11 +14,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import RootModel
 
 from extensions.application_services import ApplicationServices, ChatTransportSettings
-from services.chat.contracts import RunId, StoredEvent
+from services.chat.contracts import STREAM_START_POSITION, RunId, StoredEvent
 from services.chat.events import RUN_EVENT, RunEvent, ends_stream
 
 READ_BLOCK_MS = 1000
-START_POSITION = "0-0"
+START_POSITION = STREAM_START_POSITION
 
 
 class EventStreamResponse(StreamingResponse):

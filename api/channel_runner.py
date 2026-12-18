@@ -14,13 +14,20 @@ from typing import Any, Literal
 
 import discord
 
-from adapters.channels.redis_state import RELOAD_CHANNEL
+from adapters.redis_keys import CHANNELS_RELOAD_CHANNEL
 from configs import HarnessSettings
-from enums.channels import ChannelConnectionState, ChannelReceiveMode, ConnectionStatus
+from enums.channels import (
+    ChannelConnectionState,
+    ChannelName,
+    ChannelReceiveMode,
+    ChannelSendErrorKind,
+    ConnectionStatus,
+)
 from extensions.application_services import ApplicationServices, build_application_services
 from extensions.logging_setup import configure_logging
 from libs.caller import DeploymentId
 from services.channels.contracts import (
+    BUTTON_CALLBACK_PREFIX,
     ChannelSendError,
     ConnectionChange,
     InboundButtonPress,
@@ -107,7 +114,7 @@ async def _run_telegram_polling(services: ApplicationServices, target: ChannelDe
             raise
         except ChannelSendError as error:
             connected = False
-            if error.kind == "credentials":
+            if error.kind == ChannelSendErrorKind.CREDENTIALS:
                 await _mark_connection_broken(services, target, error.message)
                 return
             await _set_state(services, target, ChannelConnectionState.ERROR, error.message)
@@ -148,7 +155,7 @@ def _discord_button_event(interaction: discord.Interaction) -> InboundButtonPres
     if not isinstance(data, dict):
         return None
     custom_id = data.get("custom_id")
-    if not isinstance(custom_id, str) or not custom_id.startswith("req:"):
+    if not isinstance(custom_id, str) or not custom_id.startswith(BUTTON_CALLBACK_PREFIX):
         return None
     if interaction.channel_id is None or interaction.message is None or interaction.user is None:
         return None
@@ -246,9 +253,9 @@ async def _reconcile_targets(
 
 
 def _runner_coro(services: ApplicationServices, target: ChannelDeploymentTarget, token: str, proxy: str | None) -> Any:
-    if target.channel == "telegram" and target.settings.receive_mode is ChannelReceiveMode.POLLING:
+    if target.channel == ChannelName.TELEGRAM and target.settings.receive_mode is ChannelReceiveMode.POLLING:
         return _run_telegram_polling(services, target, token)
-    if target.channel == "discord" and target.settings.receive_mode is ChannelReceiveMode.GATEWAY:
+    if target.channel == ChannelName.DISCORD and target.settings.receive_mode is ChannelReceiveMode.GATEWAY:
         return _run_discord_gateway(services, target, token, proxy)
     return None
 
@@ -263,7 +270,7 @@ async def run_supervisor(settings: HarnessSettings) -> None:
             loop.add_signal_handler(sig, stop_event.set)
 
     pubsub = services.resources.async_redis.pubsub()
-    await pubsub.subscribe(RELOAD_CHANNEL)
+    await pubsub.subscribe(CHANNELS_RELOAD_CHANNEL)
     try:
         await _reconcile_targets(services, running, settings.OUTBOUND_PROXY_URL)
         while not stop_event.is_set():
@@ -275,7 +282,7 @@ async def run_supervisor(settings: HarnessSettings) -> None:
             if not stop_event.is_set():
                 await _reconcile_targets(services, running, settings.OUTBOUND_PROXY_URL)
     finally:
-        await pubsub.unsubscribe(RELOAD_CHANNEL)
+        await pubsub.unsubscribe(CHANNELS_RELOAD_CHANNEL)
         await pubsub.aclose()
         for _, task in running.values():
             task.cancel()

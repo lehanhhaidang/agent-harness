@@ -22,6 +22,8 @@ from libs.caller import WorkspaceId
 from services.providers.contracts import CredentialValues, FormField
 
 ConnectionId = NewType("ConnectionId", UUID)
+BUTTON_CALLBACK_PREFIX = "req:"
+"""Prefix on Telegram `callback_data` and Discord `custom_id` values owned by interactive button prompts."""
 
 # ---------- manifests and checks ----------
 

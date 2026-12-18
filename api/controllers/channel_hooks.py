@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, status
 
+from enums.channels import ChannelName
 from extensions.dependencies import ServicesDep
 from libs.caller import DeploymentId
 
@@ -20,7 +21,7 @@ def telegram_webhook(
 ) -> dict[str, bool]:
     """Receive one Telegram Bot API update, verify its secret token, and queue handling."""
     accepted = services.channel_chat.accept_webhook(
-        "telegram",
+        ChannelName.TELEGRAM,
         DeploymentId(deployment_id),
         x_telegram_bot_api_secret_token,
         body,
