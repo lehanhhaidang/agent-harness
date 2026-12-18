@@ -40,7 +40,8 @@ class PydanticAIEmbeddingPlugin(ABC):
             return asyncio.run(asyncio.wait_for(self._embed(credentials, model, texts, purpose), TIMEOUT_SECONDS))
         except (ModelAPIError, AgentRunError, TimeoutError, OSError, OutboundRefusedError) as error:
             kind = classify_model_error(error)
-            raise EmbeddingError(kind, error_message(kind)) from error
+            retry_after = error.retry_after if isinstance(error, ModelAPIError) else None
+            raise EmbeddingError(kind, error_message(kind), retry_after=retry_after) from error
 
     async def _embed(
         self, credentials: Mapping[str, str], model: str, texts: Sequence[str], purpose: EmbeddingPurpose

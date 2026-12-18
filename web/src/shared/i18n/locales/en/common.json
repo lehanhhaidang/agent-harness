@@ -573,6 +573,7 @@
       "parsing": "Reading",
       "chunking": "Chunking",
       "embedding": "Embedding",
+      "embeddingProgressLabel": "Embedding progress: {{percent}}%",
       "ready": "Ready",
       "error": "Error"
     },

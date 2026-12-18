@@ -22,6 +22,7 @@ RUN_STOP_PREFIX = "run:stop"
 # Caches & distributed locks
 EMBEDDING_QUERY_PREFIX = "embedding:query"
 INGESTION_DOCUMENT_LOCK_PREFIX = "ingestion:document"
+INGESTION_PROGRESS_PREFIX = "ingestion:progress"
 CHAT_RESUME_LOCK_PREFIX = "chat:resume"
 WORKFLOW_RUN_LOCK_PREFIX = "workflow:run"
 MCP_SIGN_IN_PREFIX = "mcp:sign-in"

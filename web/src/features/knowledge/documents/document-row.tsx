@@ -35,7 +35,7 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
         {enable.isError ? <p className="text-xs text-danger">{errorText(enable.error)}</p> : null}
       </td>
       <td className="py-2 pr-3">
-        <DocumentStatusBadge status={doc.status} />
+        <DocumentStatusBadge status={doc.status} progress={doc.progress} />
         {doc.error ? <p className="mt-1 max-w-xs text-xs text-danger">{doc.error}</p> : null}
       </td>
       <td className="py-2 pr-3 text-muted tabular-nums whitespace-nowrap">

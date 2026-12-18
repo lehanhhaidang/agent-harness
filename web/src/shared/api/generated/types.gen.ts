@@ -1696,6 +1696,20 @@ export type DeploymentResponse = {
 export type DiscordReplyScope = 'dm_only' | 'dm_and_mentions';
 
 /**
+ * DocumentProgressResponse
+ */
+export type DocumentProgressResponse = {
+    /**
+     * Done
+     */
+    done: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * DocumentRequest
  */
 export type DocumentRequest = {
@@ -1749,6 +1763,7 @@ export type DocumentResponse = {
      * Name
      */
     name: string;
+    progress?: DocumentProgressResponse | null;
     /**
      * Segment Count
      */

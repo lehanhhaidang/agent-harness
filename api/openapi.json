@@ -3003,6 +3003,24 @@
         "title": "DiscordReplyScope",
         "type": "string"
       },
+      "DocumentProgressResponse": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "DocumentProgressResponse",
+        "type": "object"
+      },
       "DocumentRequest": {
         "properties": {
           "document": {
@@ -3078,6 +3096,16 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "segment_count": {
             "title": "Segment Count",

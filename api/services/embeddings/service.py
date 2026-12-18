@@ -11,8 +11,12 @@ Invariants:
 """
 
 import hashlib
+import logging
 import math
-from collections.abc import Sequence
+import secrets
+import time
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -29,12 +33,35 @@ from services.embeddings.contracts import (
     EmbeddingProviderSummary,
     EmbeddingUnavailableError,
     EmbeddingUsageLedger,
+    EmbedDocumentsRequest,
     QueryEmbeddingCache,
+    RawEmbeddings,
     UsageEntry,
     Vector,
 )
 
+logger = logging.getLogger(__name__)
+
 CHECK_TEXT = "ok"
+EMBEDDING_BATCH_MAX_RETRIES = 5
+EMBEDDING_RETRY_BASE_SECONDS = 2.0
+EMBEDDING_RETRY_MIN_SECONDS = 1.0
+EMBEDDING_RETRY_MAX_SECONDS = 60.0
+_JITTER_RNG = secrets.SystemRandom()
+
+
+def _default_jitter() -> float:
+    return _JITTER_RNG.uniform(0.75, 1.25)
+
+
+def retry_delay_seconds(attempt: int, retry_after: float | None, jitter: Callable[[], float]) -> float:
+    """Backoff before retry `attempt` (0-indexed), respecting a provider's `Retry-After` within [1s, 60s]."""
+    exponential = min(EMBEDDING_RETRY_BASE_SECONDS * (2**attempt), EMBEDDING_RETRY_MAX_SECONDS)
+    jittered = min(max(exponential * jitter(), EMBEDDING_RETRY_MIN_SECONDS), EMBEDDING_RETRY_MAX_SECONDS)
+    if retry_after is None or not math.isfinite(retry_after) or retry_after <= 0:
+        return jittered
+    honored = min(max(retry_after, EMBEDDING_RETRY_MIN_SECONDS), EMBEDDING_RETRY_MAX_SECONDS)
+    return max(jittered, honored)
 
 
 def text_hash(text: str) -> str:
@@ -76,6 +103,9 @@ class EmbeddingService:
     documents: DocumentEmbeddingCache
     queries: QueryEmbeddingCache
     usage: EmbeddingUsageLedger
+    sleep: Callable[[float], None] = time.sleep
+    jitter: Callable[[], float] = _default_jitter
+    max_batch_retries: int = EMBEDDING_BATCH_MAX_RETRIES
 
     # ---------- admin ----------
 
@@ -115,37 +145,71 @@ class EmbeddingService:
 
     # ---------- documents and queries ----------
 
-    def embed_documents(
-        self,
-        workspace_id: WorkspaceId,
-        provider: str,
-        model: str,
-        texts: Sequence[str],
-        knowledge_base_id: UUID | None = None,
-    ) -> EmbeddedTexts:
-        """Raises `EmbeddingUnavailableError` or `EmbeddingError`. Nothing is cached for a failed batch."""
-        plugin, credentials = self._ready(workspace_id, provider)
-        hashes = [text_hash(t) for t in texts]
-        found = self.documents.get_many(workspace_id, provider, model, sorted(set(hashes)))
+    def embed_documents(self, request: EmbedDocumentsRequest) -> EmbeddedTexts:
+        """Embed document texts in batches, retrying transient provider failures (`429`, `5xx`) per batch.
+
+        Raises `EmbeddingUnavailableError` or `EmbeddingError`. Completed batches stay cached even if
+        a later batch fails, so retries resume without re-billing.
+        """
+        plugin, credentials = self._ready(request.workspace_id, request.provider)
+        hashes = [text_hash(t) for t in request.texts]
+        hash_counts = Counter(hashes)
+        found = self.documents.get_many(request.workspace_id, request.provider, request.model, sorted(hash_counts))
         missing = [i for i, h in enumerate(hashes) if h not in found]
         unique_missing = list({hashes[i]: i for i in missing}.values())
+        total = len(request.texts)
+        done = total - len(missing)
+        if request.on_progress is not None:
+            request.on_progress(done, total)
         billed = 0
         limits = plugin.manifest
-        for group in batches([texts[i] for i in unique_missing], limits.max_batch_inputs, limits.max_batch_chars):
+        for group in batches(
+            [request.texts[i] for i in unique_missing], limits.max_batch_inputs, limits.max_batch_chars
+        ):
             indexes = [unique_missing[g] for g in group]
-            raw = plugin.embed(credentials, model, [texts[i] for i in indexes], EmbeddingPurpose.DOCUMENT)
-            if len(raw.vectors) != len(indexes):
-                raise EmbeddingError(
-                    ProviderErrorKind.UNAVAILABLE, "The provider returned the wrong number of embeddings."
-                )
+            raw = self._embed_batch_with_retry(plugin, credentials, request.model, [request.texts[i] for i in indexes])
             fresh = {hashes[i]: normalized(v) for i, v in zip(indexes, raw.vectors, strict=True)}
-            self.documents.put_many(workspace_id, provider, model, fresh)
+            self.documents.put_many(request.workspace_id, request.provider, request.model, fresh)
             found.update(fresh)
             billed += raw.input_tokens
             self.usage.record(
-                workspace_id, _entry(plugin, model, EmbeddingPurpose.DOCUMENT, raw.input_tokens, knowledge_base_id)
+                request.workspace_id,
+                _entry(plugin, request.model, EmbeddingPurpose.DOCUMENT, raw.input_tokens, request.knowledge_base_id),
             )
-        return EmbeddedTexts(vectors=[found[h] for h in hashes], billed_tokens=billed, cached=len(texts) - len(missing))
+            done += sum(hash_counts[h] for h in fresh)
+            if request.on_progress is not None:
+                request.on_progress(done, total)
+        return EmbeddedTexts(vectors=[found[h] for h in hashes], billed_tokens=billed, cached=total - len(missing))
+
+    def _embed_batch_with_retry(
+        self,
+        plugin: EmbeddingPlugin,
+        credentials: Mapping[str, str],
+        model: str,
+        batch_texts: Sequence[str],
+    ) -> RawEmbeddings:
+        for attempt in range(self.max_batch_retries + 1):
+            try:
+                raw = plugin.embed(credentials, model, batch_texts, EmbeddingPurpose.DOCUMENT)
+            except EmbeddingError as error:
+                if not error.retryable or attempt >= self.max_batch_retries:
+                    raise
+                delay = retry_delay_seconds(attempt, error.retry_after, self.jitter)
+                logger.warning(
+                    "embedding batch failed with %s (%s/%s); retrying in %.1fs",
+                    error.kind.value,
+                    attempt + 1,
+                    self.max_batch_retries,
+                    delay,
+                )
+                self.sleep(delay)
+                continue
+            if len(raw.vectors) != len(batch_texts):
+                raise EmbeddingError(
+                    ProviderErrorKind.UNAVAILABLE, "The provider returned the wrong number of embeddings."
+                )
+            return raw
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def embed_query(self, workspace_id: WorkspaceId, provider: str, model: str, text: str) -> EmbeddedTexts:
         """Raises `EmbeddingUnavailableError` or `EmbeddingError`."""

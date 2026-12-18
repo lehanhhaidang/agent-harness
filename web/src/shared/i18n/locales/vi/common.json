@@ -573,6 +573,7 @@
       "parsing": "Đang đọc",
       "chunking": "Đang cắt",
       "embedding": "Đang embedding",
+      "embeddingProgressLabel": "Tiến trình embedding: {{percent}}%",
       "ready": "Sẵn sàng",
       "error": "Lỗi"
     },

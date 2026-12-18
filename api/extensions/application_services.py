@@ -30,6 +30,7 @@ from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
 from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
+from adapters.ingestion.redis_progress import RedisIndexingProgressStore
 from adapters.locks.redis_document_lock import RedisDocumentLock
 from adapters.locks.redis_run_lock import RedisRunLock
 from adapters.mcp.addresses import McpAddressChecker
@@ -616,6 +617,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             embeddings=embeddings,
             index_queue=CeleryIndexQueue(settings.REDIS_URL),
             readers=readers,
+            progress=RedisIndexingProgressStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
         ),
         retrieval=retrieval,
         external_knowledge=external_knowledge,
@@ -627,6 +629,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             files=files.store,
             readers=readers,
             embedder=embeddings,
+            progress=RedisIndexingProgressStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
         ),
         csrf=CsrfTokens(derive_key(master_key, "admin-csrf")),
         console=ConsoleTransportSettings(

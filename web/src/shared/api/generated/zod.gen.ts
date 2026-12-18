@@ -557,6 +557,14 @@ export const zChannelDeploymentSettingsResponse = z.object({
 });
 
 /**
+ * DocumentProgressResponse
+ */
+export const zDocumentProgressResponse = z.object({
+    done: z.int(),
+    total: z.int()
+});
+
+/**
  * DocumentRequest
  */
 export const zDocumentRequest = z.object({
@@ -590,6 +598,7 @@ export const zDocumentResponse = z.object({
     id: z.uuid(),
     knowledge_base_id: z.uuid(),
     name: z.string(),
+    progress: zDocumentProgressResponse.nullish(),
     segment_count: z.int(),
     size_bytes: z.int(),
     status: zDocumentStatus,

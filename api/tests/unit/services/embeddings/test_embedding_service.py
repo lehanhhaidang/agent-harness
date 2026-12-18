@@ -16,11 +16,12 @@ from services.embeddings.contracts import (
     EmbeddingPlugin,
     EmbeddingPluginManifest,
     EmbeddingUnavailableError,
+    EmbedDocumentsRequest,
     RawEmbeddings,
     UsageEntry,
     Vector,
 )
-from services.embeddings.service import EmbeddingService, batches, normalized, text_hash
+from services.embeddings.service import EmbeddingService, batches, normalized, retry_delay_seconds, text_hash
 
 WS = WorkspaceId(UUID(int=1))
 OTHER_WS = WorkspaceId(UUID(int=2))
@@ -37,6 +38,7 @@ class FakePlugin:
     tokens_per_call: int = 7
     calls: list[tuple[list[str], EmbeddingPurpose]] = field(default_factory=list)
     vectors: list[list[float]] | None = None
+    failures: list[EmbeddingError | None] = field(default_factory=list)
 
     @property
     def manifest(self) -> EmbeddingPluginManifest:
@@ -47,6 +49,10 @@ class FakePlugin:
     ) -> RawEmbeddings:
         assert credentials == {"api_key": "k"}
         self.calls.append((list(texts), purpose))
+        if self.failures:
+            error = self.failures.pop(0)
+            if error is not None:
+                raise error
         vectors = self.vectors if self.vectors is not None else [[float(len(t)), 1.0] for t in texts]
         return RawEmbeddings(vectors=vectors, input_tokens=self.tokens_per_call)
 
@@ -58,6 +64,8 @@ class Fakes:
     doc_cache: dict[tuple[WorkspaceId, str, str, str], Vector] = field(default_factory=dict)
     query_cache: dict[tuple[WorkspaceId, str, str, str], Vector] = field(default_factory=dict)
     usage: list[tuple[WorkspaceId, UsageEntry]] = field(default_factory=list)
+    sleeps: list[float] = field(default_factory=list)
+    max_batch_retries: int = 5
 
     # catalog
     def all(self) -> list[EmbeddingPlugin]:
@@ -100,7 +108,14 @@ class Fakes:
                 outer.usage.append((workspace_id, entry))
 
         return EmbeddingService(
-            plugins=self, credentials=Credentials(), documents=DocCache(), queries=QueryCache(), usage=Ledger()
+            plugins=self,
+            credentials=Credentials(),
+            documents=DocCache(),
+            queries=QueryCache(),
+            usage=Ledger(),
+            sleep=outer.sleeps.append,
+            jitter=lambda: 1.0,
+            max_batch_retries=outer.max_batch_retries,
         )
 
 
@@ -126,7 +141,7 @@ def test_documents_use_the_cache_and_only_bill_misses() -> None:
     fakes = Fakes()
     service = fakes.service()
 
-    first = service.embed_documents(WS, "fake", "m", ["aa", "bbb", "aa"], knowledge_base_id=KB)
+    first = service.embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["aa", "bbb", "aa"], knowledge_base_id=KB))
 
     assert [c[0] for c in fakes.plugin.calls] == [["aa", "bbb"]]
     assert first.vectors[0] == first.vectors[2]
@@ -136,7 +151,7 @@ def test_documents_use_the_cache_and_only_bill_misses() -> None:
         (WS, EmbeddingPurpose.DOCUMENT, 7, KB)
     ]
 
-    second = service.embed_documents(WS, "fake", "m", ["bbb", "cccc"])
+    second = service.embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["bbb", "cccc"]))
 
     assert [c[0] for c in fakes.plugin.calls][-1] == ["cccc"]
     assert (second.billed_tokens, second.cached) == (7, 1)
@@ -146,9 +161,9 @@ def test_documents_use_the_cache_and_only_bill_misses() -> None:
 def test_the_cache_is_per_workspace() -> None:
     fakes = Fakes(configured={WS: {"fake"}, OTHER_WS: {"fake"}})
     service = fakes.service()
-    service.embed_documents(WS, "fake", "m", ["secret text"])
+    service.embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["secret text"]))
 
-    other = service.embed_documents(OTHER_WS, "fake", "m", ["secret text"])
+    other = service.embed_documents(EmbedDocumentsRequest(OTHER_WS, "fake", "m", ["secret text"]))
 
     assert (other.cached, len(fakes.plugin.calls)) == (0, 2)
 
@@ -156,7 +171,7 @@ def test_the_cache_is_per_workspace() -> None:
 def test_misses_are_sent_in_batches_each_billed() -> None:
     fakes = Fakes(plugin=FakePlugin(max_inputs=2))
 
-    result = fakes.service().embed_documents(WS, "fake", "m", ["a", "b", "c", "d", "e"])
+    result = fakes.service().embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["a", "b", "c", "d", "e"]))
 
     assert [len(c[0]) for c in fakes.plugin.calls] == [2, 2, 1]
     assert (result.billed_tokens, len(fakes.usage)) == (21, 3)
@@ -166,8 +181,84 @@ def test_a_wrong_number_of_vectors_fails_and_caches_nothing() -> None:
     fakes = Fakes(plugin=FakePlugin(vectors=[[1.0, 0.0]]))
 
     with pytest.raises(EmbeddingError):
-        fakes.service().embed_documents(WS, "fake", "m", ["a", "b"])
+        fakes.service().embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["a", "b"]))
     assert fakes.doc_cache == {}
+
+
+def test_progress_reports_cache_hits_duplicates_and_batches() -> None:
+    fakes = Fakes(plugin=FakePlugin(max_inputs=2))
+    service = fakes.service()
+    service.embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["cached"]))
+
+    seen: list[tuple[int, int]] = []
+    service.embed_documents(
+        EmbedDocumentsRequest(
+            WS,
+            "fake",
+            "m",
+            ["cached", "dup", "dup", "x", "y"],
+            on_progress=lambda done, total: seen.append((done, total)),
+        )
+    )
+
+    assert seen == [(1, 5), (4, 5), (5, 5)]
+
+
+def test_batch_retries_rate_limits_and_honors_retry_after() -> None:
+    fakes = Fakes(
+        plugin=FakePlugin(
+            max_inputs=2,
+            failures=[
+                EmbeddingError(ProviderErrorKind.RATE_LIMIT, "slow down", retry_after=12.0),
+                EmbeddingError(ProviderErrorKind.UNAVAILABLE, "503"),
+                None,
+            ],
+        )
+    )
+
+    result = fakes.service().embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["a", "b"]))
+
+    assert len(result.vectors) == 2
+    assert fakes.sleeps == [12.0, 4.0]
+    assert len(fakes.plugin.calls) == 3
+
+
+def test_permanent_errors_never_retry() -> None:
+    for kind in (ProviderErrorKind.AUTH, ProviderErrorKind.QUOTA, ProviderErrorKind.INVALID_REQUEST):
+        fakes = Fakes(plugin=FakePlugin(failures=[EmbeddingError(kind, "nope")]))
+        with pytest.raises(EmbeddingError) as exc:
+            fakes.service().embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["a"]))
+        assert exc.value.kind is kind
+        assert fakes.sleeps == []
+        assert len(fakes.plugin.calls) == 1
+
+
+def test_exhausting_retries_preserves_prior_batches_in_cache() -> None:
+    fakes = Fakes(
+        plugin=FakePlugin(
+            max_inputs=1,
+            failures=[
+                None,
+                EmbeddingError(ProviderErrorKind.RATE_LIMIT, "429"),
+                EmbeddingError(ProviderErrorKind.RATE_LIMIT, "429"),
+                EmbeddingError(ProviderErrorKind.RATE_LIMIT, "429"),
+            ],
+        ),
+        max_batch_retries=2,
+    )
+
+    with pytest.raises(EmbeddingError) as exc:
+        fakes.service().embed_documents(EmbedDocumentsRequest(WS, "fake", "m", ["first", "second"]))
+    assert exc.value.kind is ProviderErrorKind.RATE_LIMIT
+    assert fakes.sleeps == [2.0, 4.0]
+    assert (WS, "fake", "m", text_hash("first")) in fakes.doc_cache
+    assert (WS, "fake", "m", text_hash("second")) not in fakes.doc_cache
+
+
+def test_retry_delay_clamps_retry_after() -> None:
+    assert retry_delay_seconds(0, None, lambda: 1.0) == 2.0
+    assert retry_delay_seconds(1, 0.2, lambda: 1.0) == 4.0
+    assert retry_delay_seconds(0, 999.0, lambda: 1.0) == 60.0
 
 
 def test_queries_are_cached_and_billed_once() -> None:

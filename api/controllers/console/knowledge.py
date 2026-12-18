@@ -118,6 +118,11 @@ class KnowledgeBaseResponse(KnowledgeBaseBody):
     created_at: datetime
 
 
+class DocumentProgressResponse(BaseModel):
+    done: int
+    total: int
+
+
 class DocumentResponse(BaseModel):
     id: UUID
     knowledge_base_id: UUID
@@ -131,6 +136,8 @@ class DocumentResponse(BaseModel):
     segment_count: int
     warnings: list[str]
     """From the last indexing, for example `legacy_vietnamese_font` or `no_embedding_model`."""
+    progress: DocumentProgressResponse | None = None
+    """Present while `status` is `embedding` and live progress is available; null otherwise."""
     created_at: datetime
 
 
@@ -247,6 +254,11 @@ def document_response(record: DocumentRecord) -> DocumentResponse:
         char_count=record.char_count,
         segment_count=record.segment_count,
         warnings=list(record.warnings),
+        progress=(
+            DocumentProgressResponse(done=record.progress.done, total=record.progress.total)
+            if record.progress is not None
+            else None
+        ),
         created_at=record.created_at,
     )
 
