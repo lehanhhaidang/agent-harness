@@ -37,6 +37,7 @@ dependencies = [
     "e2b-code-interpreter>=2.11,<3",
     "croniter>=8.0.0",
     "telegramify-markdown>=1.4.4,<2",
+    "discord.py>=2.5,<3",
 ]
 
 [dependency-groups]

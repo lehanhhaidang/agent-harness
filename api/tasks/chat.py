@@ -34,5 +34,8 @@ def resume_chat(self: Task, run_id: str) -> None:
 
     When the run is locked, its worker is busy with it or died; trying again later covers both.
     """
-    if not task_services().chat_runs.resume(RunId(UUID(run_id))):
+    services = task_services()
+    run = RunId(UUID(run_id))
+    if not services.chat_runs.resume(run):
         raise self.retry(countdown=RESUME_RETRY_SECONDS)
+    services.channel_chat.deliver_resumed_run(run)

@@ -9,12 +9,14 @@ from typing import Any
 
 from domain.appearance import DeploymentAppearance, InvalidAppearanceError, normalize_appearance
 from enums.accounts import AccountStatus
+from enums.channels import ChannelReceiveMode
 from enums.deployments import DeploymentKind, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller
 from services.accounts.contracts import AccountStore, InvalidSessionError
 from services.admin_tools.contracts import AdminToolUse
 from services.apps.contracts import InvalidAppSettingsError
 from services.apps.validation import normalize_origins, optional_text
+from services.channels.contracts import ConnectionId
 from services.deployments.contracts import (
     CREATABLE_KINDS,
     FIELDS_BY_KIND,
@@ -23,6 +25,8 @@ from services.deployments.contracts import (
     ActiveConsoleDeployment,
     AdminToolsAttachedError,
     ApiDeploymentInput,
+    ChannelDeploymentHooks,
+    ChannelDeploymentInput,
     ChatPage,
     ConsoleAdminsOnlyError,
     ConsoleDeploymentInput,
@@ -82,6 +86,8 @@ class DeploymentService:
     max_per_app: int = 20
     admin_tools: AdminToolUse | None = None
     """Keeps apps with admin tools in the Admin UI; None checks nothing (no admin tools exist)."""
+    channel_hooks: ChannelDeploymentHooks | None = None
+    """Connects and disconnects messaging channel deployments (specs P4-08, P4-12)."""
 
     def list_by_app(self, caller: AdminCaller, app_id: AppId) -> list[DeploymentRecord]:
         return self.store.list_by_app(caller.workspace_id, app_id)
@@ -107,9 +113,8 @@ class DeploymentService:
         )
 
     def create(self, caller: AdminCaller, app_id: AppId, kind: DeploymentKind, name: str) -> DeploymentRecord:
-        """A new, disabled deployment of `kind`. Raises `InvalidDeploymentKindError` for `console`,
-        `InvalidDeploymentSettingsError`, `AppNotFoundError`, or `DeploymentLimitReachedError`."""
-        if kind not in CREATABLE_KINDS:
+        """A new, disabled widget, standalone, or api deployment."""
+        if kind not in CREATABLE_KINDS or kind is DeploymentKind.CHANNEL:
             raise InvalidDeploymentKindError
         site_key = SITE_KEY_PREFIX + self.new_token(SITE_KEY_BYTES) if kind is DeploymentKind.WIDGET else None
         return self.store.create_deployment(
@@ -120,6 +125,35 @@ class DeploymentService:
             ),
             max_per_app=self.max_per_app,
         )
+
+    def create_channel(
+        self,
+        caller: AdminCaller,
+        app_id: AppId,
+        name: str,
+        connection_id: ConnectionId,
+        receive_mode: ChannelReceiveMode | None = None,
+    ) -> DeploymentRecord:
+        """Create an enabled channel deployment bound to `connection_id` and connect it immediately."""
+        if self.channel_hooks is None:
+            raise InvalidDeploymentKindError
+        self._may_open(caller, app_id, opening=True)
+        settings = self.channel_hooks.prepare_create(caller.workspace_id, connection_id, receive_mode)
+        created = self.store.create_deployment(
+            caller.workspace_id,
+            app_id,
+            NewDeployment(
+                kind=DeploymentKind.CHANNEL,
+                name=_check_name(name),
+                code=self.new_token(CONSOLE_CODE_BYTES),
+                site_key=None,
+                enabled=True,
+                connection_id=connection_id,
+                channel_settings=settings,
+            ),
+            max_per_app=self.max_per_app,
+        )
+        return self.channel_hooks.sync_live(caller.workspace_id, created, previous_enabled=False, previous_mode=None)
 
     def update(self, caller: AdminCaller, deployment_id: DeploymentId, patch: DeploymentPatch) -> DeploymentRecord:
         """Change the sent fields of a widget, standalone, or api deployment; the others keep their value.
@@ -158,8 +192,39 @@ class DeploymentService:
                 appearance=_check_appearance(pick("appearance", current.appearance)),
             )
             return self.store.save_standalone(caller.workspace_id, deployment_id, name, data)
+        if current.kind is DeploymentKind.CHANNEL:
+            if current.channel_settings is None:
+                raise InvalidDeploymentKindError
+            base = ChannelDeploymentInput(
+                enabled=enabled, name=name, history_enabled=history, settings=current.channel_settings
+            )
+            return self._update_channel(caller, current, patch, base)
         return self.store.save_api(
             caller.workspace_id, deployment_id, ApiDeploymentInput(enabled=enabled, name=name, history_enabled=history)
+        )
+
+    def _update_channel(
+        self,
+        caller: AdminCaller,
+        current: DeploymentRecord,
+        patch: DeploymentPatch,
+        base: ChannelDeploymentInput,
+    ) -> DeploymentRecord:
+        if self.channel_hooks is None or current.channel is None or current.channel_settings is None:
+            raise InvalidDeploymentKindError
+        next_settings = self.channel_hooks.validate_update(current.channel, current.channel_settings, patch)
+        saved = self.store.save_channel(
+            caller.workspace_id,
+            current.id,
+            ChannelDeploymentInput(
+                enabled=base.enabled, name=base.name, history_enabled=base.history_enabled, settings=next_settings
+            ),
+        )
+        return self.channel_hooks.sync_live(
+            caller.workspace_id,
+            saved,
+            previous_enabled=current.enabled,
+            previous_mode=current.channel_settings.receive_mode,
         )
 
     def _may_open(self, caller: AdminCaller, app_id: AppId, *, opening: bool) -> None:
@@ -176,6 +241,9 @@ class DeploymentService:
 
     def delete(self, caller: AdminCaller, deployment_id: DeploymentId) -> None:
         """Raises `DeploymentNotFoundError` or `InvalidDeploymentKindError` (console)."""
+        current = self.store.get_deployment(caller.workspace_id, deployment_id)
+        if current.kind is DeploymentKind.CHANNEL and self.channel_hooks is not None:
+            self.channel_hooks.disconnect(caller.workspace_id, current)
         self.store.delete_deployment(caller.workspace_id, deployment_id)
 
     def list_chat_pages(self, caller: AdminCaller) -> list[ChatPage]:

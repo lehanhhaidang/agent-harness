@@ -23,6 +23,8 @@ from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.tokens import CsrfTokens, JwtAccessTokenCodec
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
+from adapters.channels.celery_queue import CeleryChannelQueue
+from adapters.channels.redis_state import RedisChannelState
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
 from adapters.evaluation.ragas.orchestration import RetryPolicy
@@ -64,6 +66,7 @@ from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
 from extensions.redis_setup import build_async_redis, build_redis
 from extensions.secret_key import resolve_secret_key
+from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from libs.ids import new_id
 from libs.keys import derive_key
@@ -87,7 +90,12 @@ from repositories.approvals.approval_repository import SqlApprovalStore
 from repositories.apps.app_repository import SqlAppStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.audit.audit_repository import SqlAuditLog
-from repositories.channels.connection_repository import SqlConnectionStore, SqlConnectionUsages
+from repositories.channels.connection_repository import (
+    SqlChannelDeploymentStore,
+    SqlChannelSeenChatStore,
+    SqlConnectionStore,
+    SqlConnectionUsages,
+)
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
@@ -121,6 +129,7 @@ from services.api_keys.service import ApiAdmissionService, ApiKeyService
 from services.approvals.service import ApprovalService
 from services.apps.service import AppService, PromptService
 from services.audit.service import AuditService
+from services.channels.chat import ChannelChatService, ChannelDeploymentLifecycle
 from services.channels.contracts import ConnectionId
 from services.channels.service import ConnectionService
 from services.chat.service import ChatRunService, ChatService
@@ -221,6 +230,8 @@ class ApplicationServices:
     members: MemberService
     providers: ProviderService
     connections: ConnectionService
+    channel_lifecycle: ChannelDeploymentLifecycle
+    channel_chat: ChannelChatService
     tools: ToolService
     tool_policies: ToolPolicyService
     tool_trials: ToolTrialService
@@ -458,10 +469,23 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         refusals=audit,
     )
     nested_chat.use(chat_runs)
-    public_apps, end_users = SqlPublicAppDirectory(session_factory), SqlEndUserStore(session_factory)
-    api_key_store = SqlApiKeyStore(session_factory)
-    init_password = settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None
-
+    public_apps, end_users, api_key_store = (
+        SqlPublicAppDirectory(session_factory),
+        SqlEndUserStore(session_factory),
+        SqlApiKeyStore(session_factory),
+    )
+    chat_service = ChatService(
+        conversations=chat_store,
+        events=run_events,
+        stop_flags=stop_flags,
+        queue=run_queue,
+        gate=rate_limits,
+        waiter=AsyncRedisRunEventWaiter(async_redis),
+        pauses=approvals,
+    )
+    connections, channel_lifecycle, channel_chat = _channel_slice(
+        settings, session_factory, redis, outbound, master_key, chat_service, approvals, run_events
+    )
     workflow = _workflow_slice(
         settings,
         session_factory,
@@ -474,7 +498,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             retrieval=retrieval,
             knowledge_store=knowledge_store,
             audit=audit_log,
-            connections=_connection_service(session_factory, outbound, master_key),
+            connections=connections,
         ),
         run_ended,
     )
@@ -489,7 +513,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             store=SqlSetupStore(session_factory),
             hasher=hasher,
             clock=utcnow,
-            init_password=init_password,
+            init_password=settings.INIT_PASSWORD.get_secret_value() if settings.INIT_PASSWORD else None,
             after_setup=setup_agent.ensure,
         ),
         sessions=SessionService(
@@ -508,6 +532,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
         connections=workflow.connections,
+        channel_lifecycle=channel_lifecycle,
+        channel_chat=channel_chat,
         tools=tools,
         tool_policies=tool_policies,
         tool_trials=ToolTrialService(
@@ -539,6 +565,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             rate_limit_ceilings=rate_limit_ceilings,
             max_per_app=settings.DEPLOYMENT_MAX_PER_APP,
             admin_tools=admin_db,
+            channel_hooks=channel_lifecycle,
         ),
         prompts=PromptService(prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
@@ -549,15 +576,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
             gate=rate_limits,
         ),
-        chat=ChatService(
-            conversations=chat_store,
-            events=run_events,
-            stop_flags=stop_flags,
-            queue=run_queue,
-            gate=rate_limits,
-            waiter=AsyncRedisRunEventWaiter(async_redis),
-            pauses=approvals,
-        ),
+        chat=chat_service,
         chat_runs=chat_runs,
         approvals=approvals,
         audit=audit,
@@ -616,16 +635,50 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
     return _with_admin_tools(services, admin_tools, admin_db, settings.PUBLIC_URL)
 
 
-def _connection_service(
-    session_factory: sessionmaker[Session], outbound: GuardedOutboundHttp, master_key: str
-) -> ConnectionService:
-    return ConnectionService(
+def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channels slice
+    settings: HarnessSettings,
+    session_factory: sessionmaker[Session],
+    redis: Redis,
+    outbound: GuardedOutboundHttp,
+    master_key: str,
+    chat: ChatService,
+    approvals: ApprovalService,
+    run_events: RedisRunEventStream,
+) -> tuple[ConnectionService, ChannelDeploymentLifecycle, ChannelChatService]:
+    seen_chats = SqlChannelSeenChatStore(session_factory)
+    deployments = SqlChannelDeploymentStore(session_factory)
+    state = RedisChannelState(redis)
+    holder: list[ChannelDeploymentLifecycle] = []
+
+    def on_credentials_changed(ws: WorkspaceId, cid: ConnectionId) -> None:
+        if holder:
+            holder[0].reconnect_connection(ws, cid)
+
+    connections = ConnectionService(
         catalog=build_channel_catalog(outbound),
         store=SqlConnectionStore(session_factory),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "channel-connections")),
         usages=SqlConnectionUsages(session_factory),
         new_id=lambda: ConnectionId(new_id()),
+        seen_chats=seen_chats,
+        on_credentials_changed=on_credentials_changed,
     )
+    lifecycle = ChannelDeploymentLifecycle(
+        connections=connections, deployments=deployments, state=state, public_url=settings.PUBLIC_URL
+    )
+    holder.append(lifecycle)
+    channel_chat = ChannelChatService(
+        connections=connections,
+        deployments=deployments,
+        seen_chats=seen_chats,
+        state=state,
+        chat=chat,
+        approvals=approvals,
+        events=run_events,
+        clock=utcnow,
+        inbound_queue=CeleryChannelQueue(settings.REDIS_URL),
+    )
+    return connections, lifecycle, channel_chat
 
 
 def _setup_agent_service(  # noqa: PLR0913 - the stores the Setup Agent is installed through

@@ -27,6 +27,7 @@ from services.channels.contracts import (
     NewConnection,
     OutgoingMessage,
 )
+from services.channels.settings import ChannelSeenChatStore
 from services.providers.contracts import CredentialCipher, CredentialValues
 from services.providers.credentials import mask_values, merge_and_validate
 
@@ -49,6 +50,8 @@ class ConnectionService:
     usages: ConnectionUsages
     new_id: Callable[[], ConnectionId]
     max_per_workspace: int = DEFAULT_MAX_PER_WORKSPACE
+    seen_chats: ChannelSeenChatStore | None = None
+    on_credentials_changed: Callable[[WorkspaceId, ConnectionId], None] | None = None
 
     def channels(self) -> list[ChannelPluginManifest]:
         return [plugin.manifest for plugin in self.catalog.all()]
@@ -104,6 +107,8 @@ class ConnectionService:
                 status=ConnectionStatus.WORKING,
             )
         self.store.update(ws, connection_id, change)
+        if submitted is not None and self.on_credentials_changed is not None:
+            self.on_credentials_changed(ws, connection_id)
         return self.get(caller, connection_id)
 
     def check(self, caller: AdminCaller, connection_id: ConnectionId) -> ConnectionView:
@@ -132,21 +137,27 @@ class ConnectionService:
         self.store.delete(caller.workspace_id, connection_id)
 
     def recent_chats(self, caller: AdminCaller, connection_id: ConnectionId) -> list[ChatInfo]:
-        """Chats the bot has seen lately, to pick where a workflow sends (spec P4-08, item 8).
-
-        Raises `ConnectionNotFoundError`, `ChannelUnreachableError`, `ChannelRefusedError`, or
-        `ConnectionCredentialsInvalidError` (the connection is then marked **Needs attention**)."""
+        """Chats the bot has seen lately, merging recorded deployment chats with live platform chats."""
         ws = caller.workspace_id
         record = self.store.get(ws, connection_id)
+        recorded = self.seen_chats.list(ws, connection_id) if self.seen_chats is not None else []
         try:
-            return self.catalog.get(record.channel).recent_chats(self._values(ws, connection_id))
+            live = self.catalog.get(record.channel).recent_chats(self._values(ws, connection_id))
         except ChannelSendError as error:
             if error.kind == "credentials":
                 self._needs_attention(ws, connection_id, error.message)
                 raise ConnectionCredentialsInvalidError(error.message) from error
             if error.kind == "refused":
+                if recorded:
+                    return recorded
                 raise ChannelRefusedError(error.message) from error
+            if recorded:
+                return recorded
             raise ChannelUnreachableError(error.message) from error
+        merged: dict[str, ChatInfo] = {c.id: c for c in recorded}
+        for chat in live:
+            merged.setdefault(chat.id, chat)
+        return list(merged.values())
 
     def prepare(
         self, workspace_id: WorkspaceId, connection_id: ConnectionId, text: str, *, markdown: bool

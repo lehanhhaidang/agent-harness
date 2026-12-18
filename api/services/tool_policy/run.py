@@ -107,15 +107,19 @@ class RunToolsetService:
         return tools
 
     def _workflow_channel(self, run: RunRecord) -> bool:
+        return self._deployment_kind(run) is DeploymentKind.WORKFLOW
+
+    def _no_end_user_approval(self, run: RunRecord) -> bool:
+        """Workflows and external messaging channels never ask end users to approve tool calls (specs P4-05, P4-08)."""
+        return self._deployment_kind(run) in (DeploymentKind.WORKFLOW, DeploymentKind.CHANNEL)
+
+    def _deployment_kind(self, run: RunRecord) -> DeploymentKind | None:
         if self.channels is None:
-            return False
-        return self.channels.deployment_kind(run.owner.workspace_id, run.owner.deployment_id) is DeploymentKind.WORKFLOW
+            return None
+        return self.channels.deployment_kind(run.owner.workspace_id, run.owner.deployment_id)
 
     def _admin_channel(self, run: RunRecord) -> bool:
-        if self.channels is None:
-            return False
-        kind = self.channels.deployment_kind(run.owner.workspace_id, run.owner.deployment_id)
-        return kind in ADMIN_DEPLOYMENTS
+        return self._deployment_kind(run) in ADMIN_DEPLOYMENTS
 
     def _confirmation(
         self, tool: RunTool, attached: AttachedTool, policy: CallPolicy
@@ -140,8 +144,8 @@ class RunToolsetService:
             needs_approval, terms = self._confirmation(tool, attached, policy)
         elif policy.mode is ToolMode.APPROVAL:
             needs_approval, terms = policy.needs_approval, approval_terms(attached, self.policy.limits)
-            if terms.approver is ToolApprover.END_USER and self._workflow_channel(run):
-                terms = replace(terms, approver=ToolApprover.ADMIN)  # nobody is chatting (spec P4-05, item 5)
+            if terms.approver is ToolApprover.END_USER and self._no_end_user_approval(run):
+                terms = replace(terms, approver=ToolApprover.ADMIN)  # workflows and channels fall back to admin
         limit = effective_limit(attached.calls_per_minute, UNLIMITED, self.policy.limits.calls_per_minute)
         admit = self._admission(limit, attached, run)
 

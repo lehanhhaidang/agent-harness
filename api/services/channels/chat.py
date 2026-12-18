@@ -1,0 +1,698 @@
+"""Channel deployment lifecycle and inbound chat orchestration (specs P4-08 part C, P4-12)."""
+
+import hmac
+import logging
+import secrets
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import Any, Protocol
+
+from enums.approvals import InputAction, InputKind
+from enums.channels import (
+    ChannelAccessMode,
+    ChannelConnectionState,
+    ChannelReceiveMode,
+    DiscordReplyScope,
+)
+from enums.tool_policy import ToolApprover
+from libs.caller import DeploymentId, EndUserCaller, WorkspaceId
+from libs.rate_limits import RateLimitedError, TooManyActiveRunsError
+from services.approvals.contracts import AlreadyDecidedError, ApprovalId, ApprovalNotFoundError, NotApproverError
+from services.approvals.service import ApprovalService
+from services.channels.contracts import (
+    ChannelButton,
+    ChannelDeploymentSettings,
+    ChannelSendError,
+    ChatInfo,
+    ConnectionId,
+    InboundButtonPress,
+    InboundMessage,
+    MessageEdit,
+)
+from services.channels.service import ConnectionService
+from services.channels.settings import (
+    ChannelDeploymentStore,
+    ChannelDeploymentTarget,
+    ChannelSeenChatStore,
+    default_receive_mode,
+)
+from services.chat.contracts import InvalidQuestionError, RunEventStream, RunId
+from services.chat.events import InputRequest, InputRequired, MessageEnd, Retrieval, RunError, Stopped, TextDelta
+from services.chat.service import LATEST_CONVERSATION, ChatService
+from services.deployments.contracts import (
+    ChannelConnectError,
+    DeploymentPatch,
+    DeploymentRecord,
+    InvalidDeploymentSettingsError,
+    PublicHttpsRequiredError,
+)
+
+logger = logging.getLogger(__name__)
+
+MAX_BUTTON_OPTIONS = 8
+MAX_BUTTON_LABEL_LENGTH = 60
+EVENT_BLOCK_MS = 2000
+TYPING_INTERVAL_SECONDS = 4.0
+RUN_WAIT_TIMEOUT_SECONDS = 180.0
+UPDATE_DEDUP_SECONDS = 24 * 60 * 60
+BUTTON_TOKEN_TTL_SECONDS = 60 * 60
+PENDING_DELIVERY_TTL_SECONDS = 24 * 60 * 60
+
+NOT_ALLOWED_REPLY = "You cannot use this bot."
+PRIVATE_TEXT_ONLY_REPLY = "I can only read text messages in a private chat."
+TEXT_ONLY_REPLY = "I can only read text messages."
+RATE_LIMIT_REPLY = "Too many messages. Please wait a moment."
+WAITING_ADMIN_REPLY = "Waiting for an admin to approve..."
+NEW_CONVERSATION_REPLY = "Started a new conversation."
+UNSUPPORTED_QUESTION_REPLY = "This question could not be answered here, so it was skipped."
+WRONG_USER_BUTTON_REPLY = "Only the person who asked can choose."
+EXPIRED_BUTTON_REPLY = "This button is no longer active."
+UNEXPECTED_ERROR_REPLY = "Something went wrong. Try again."
+
+
+@dataclass(frozen=True, slots=True)
+class ButtonActionData:
+    deployment_id: DeploymentId
+    run_id: RunId
+    request_id: ApprovalId
+    expected_sender_id: str
+    action: InputAction
+    option_id: str | None
+    prompt_text: str
+    buttons: tuple[ChannelButton, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _ReplyContext:
+    run_id: RunId
+    chat_id: str
+    sender_id: str
+    sender_name: str
+    sender_username: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class PendingChannelDelivery:
+    workspace_id: WorkspaceId
+    deployment_id: DeploymentId
+    connection_id: ConnectionId
+    chat_id: str
+    sender_id: str
+    sender_name: str
+    sender_username: str | None
+    read_from: str
+
+
+class ChannelStateStore(Protocol):
+    """Short-lived coordination state in Redis for inbound deduplication, buttons, and reload signals."""
+
+    def mark_seen_update(self, deployment_id: DeploymentId, update_id: str, *, ttl_seconds: int) -> bool:
+        """Returns True the first time `(deployment_id, update_id)` is seen, False on duplicates."""
+        ...
+
+    def store_button_action(self, token: str, data: ButtonActionData, *, ttl_seconds: int) -> None: ...
+
+    def get_button_action(self, token: str) -> ButtonActionData | None: ...
+
+    def store_pending_delivery(self, run_id: RunId, data: PendingChannelDelivery, *, ttl_seconds: int) -> None: ...
+
+    def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None: ...
+
+    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> None: ...
+
+    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> bool: ...
+
+    def notify_reload(self) -> None: ...
+
+
+class ChannelInboundQueue(Protocol):
+    def enqueue_message(self, deployment_id: DeploymentId, message: InboundMessage) -> None: ...
+
+    def enqueue_button(self, deployment_id: DeploymentId, press: InboundButtonPress) -> None: ...
+
+    def enqueue_deliver_run(self, run_id: RunId) -> None: ...
+
+
+# ---------- deployment lifecycle hooks ----------
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelDeploymentLifecycle:
+    """Connects and disconnects Telegram webhooks and notifies the `channels` runner (specs P4-08, P4-12)."""
+
+    connections: ConnectionService
+    deployments: ChannelDeploymentStore
+    state: ChannelStateStore
+    public_url: str | None
+    new_secret: Callable[[int], str] = secrets.token_urlsafe
+
+    @property
+    def https_public_url(self) -> str | None:
+        url = (self.public_url or "").strip().rstrip("/")
+        return url if url.startswith("https://") else None
+
+    def prepare_create(
+        self, workspace_id: WorkspaceId, connection_id: ConnectionId, receive_mode: ChannelReceiveMode | None
+    ) -> ChannelDeploymentSettings:
+        conn = self.connections.store.get(workspace_id, connection_id)
+        plugin = self.connections.plugin(conn.channel)
+        mode = receive_mode or default_receive_mode(conn.channel, https_public_url=self.https_public_url is not None)
+        self._check_mode(conn.channel, plugin.manifest.receive_modes, mode)
+        secret = self.new_secret(32) if conn.channel == "telegram" else None
+        return ChannelDeploymentSettings(receive_mode=mode, webhook_secret=secret)
+
+    def validate_update(
+        self, channel: str, current: ChannelDeploymentSettings, patch: DeploymentPatch
+    ) -> ChannelDeploymentSettings:
+        plugin = self.connections.plugin(channel)
+        mode = patch.receive_mode if "receive_mode" in patch.fields and patch.receive_mode else current.receive_mode
+        self._check_mode(channel, plugin.manifest.receive_modes, mode)
+        access = (
+            patch.channel_access_mode
+            if "channel_access_mode" in patch.fields and patch.channel_access_mode
+            else current.access_mode
+        )
+        allowed = (
+            patch.allowed_users
+            if "allowed_users" in patch.fields and patch.allowed_users is not None
+            else current.allowed_users
+        )
+        welcome = patch.welcome_message if "welcome_message" in patch.fields else current.welcome_message
+        if isinstance(welcome, str):
+            welcome = welcome.strip()[:1000] or None
+        scope = (
+            patch.discord_scope if "discord_scope" in patch.fields and patch.discord_scope else current.discord_scope
+        )
+        secret = current.webhook_secret or (self.new_secret(32) if channel == "telegram" else None)
+        return replace(
+            current,
+            receive_mode=mode,
+            access_mode=access,
+            allowed_users=tuple(allowed),
+            welcome_message=welcome,
+            discord_scope=scope,
+            webhook_secret=secret,
+        )
+
+    def sync_live(
+        self,
+        workspace_id: WorkspaceId,
+        deployment: DeploymentRecord,
+        *,
+        previous_enabled: bool,
+        previous_mode: ChannelReceiveMode | None,
+    ) -> DeploymentRecord:
+        if deployment.connection_id is None or deployment.channel is None or deployment.channel_settings is None:
+            return deployment
+        settings = deployment.channel_settings
+        plugin = self.connections.plugin(deployment.channel)
+        creds = self.connections.credentials(workspace_id, deployment.connection_id)
+        if not deployment.enabled:
+            self._disconnect_if_needed(plugin, creds, previous_enabled, previous_mode)
+            self.deployments.set_connection_state(workspace_id, deployment.id, ChannelConnectionState.DISCONNECTED)
+            self.state.notify_reload()
+            return replace(
+                deployment,
+                channel_settings=replace(
+                    settings, connection_state=ChannelConnectionState.DISCONNECTED, connection_error=None
+                ),
+            )
+        if (
+            previous_enabled
+            and previous_mode is ChannelReceiveMode.WEBHOOK
+            and settings.receive_mode is not ChannelReceiveMode.WEBHOOK
+        ):
+            self._safe_delete_webhook(plugin, creds)
+        if settings.receive_mode is ChannelReceiveMode.WEBHOOK:
+            return self._connect_webhook(workspace_id, deployment, plugin, creds, settings)
+        self._safe_delete_webhook(plugin, creds) if deployment.channel == "telegram" else None
+        self.deployments.set_connection_state(workspace_id, deployment.id, ChannelConnectionState.CONNECTED)
+        self.state.notify_reload()
+        return replace(
+            deployment,
+            channel_settings=replace(
+                settings, connection_state=ChannelConnectionState.CONNECTED, connection_error=None
+            ),
+        )
+
+    def disconnect(self, workspace_id: WorkspaceId, deployment: DeploymentRecord) -> None:
+        if deployment.connection_id is None or deployment.channel is None or deployment.channel_settings is None:
+            return
+        if deployment.enabled and deployment.channel_settings.receive_mode is ChannelReceiveMode.WEBHOOK:
+            plugin = self.connections.plugin(deployment.channel)
+            creds = self.connections.credentials(workspace_id, deployment.connection_id)
+            self._safe_delete_webhook(plugin, creds)
+        self.state.notify_reload()
+
+    def reconnect_connection(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> None:
+        """Called when a connection's token is replaced (spec P4-08 item 4)."""
+        target = self.deployments.find_by_connection(workspace_id, connection_id)
+        if target is None or not target.enabled:
+            return
+        if target.settings.receive_mode is ChannelReceiveMode.WEBHOOK and self.https_public_url:
+            plugin = self.connections.plugin(target.channel)
+            creds = self.connections.credentials(workspace_id, connection_id)
+            url = self._webhook_url(target.channel, target.deployment_id)
+            try:
+                plugin.connect_webhook(creds, url, target.settings.webhook_secret or self.new_secret(32))
+                self.deployments.set_connection_state(
+                    workspace_id, target.deployment_id, ChannelConnectionState.CONNECTED
+                )
+            except ChannelSendError as error:
+                self.deployments.set_connection_state(
+                    workspace_id, target.deployment_id, ChannelConnectionState.ERROR, error.message
+                )
+        self.state.notify_reload()
+
+    def _connect_webhook(
+        self,
+        workspace_id: WorkspaceId,
+        deployment: DeploymentRecord,
+        plugin: Any,
+        creds: Mapping[str, str],
+        settings: ChannelDeploymentSettings,
+    ) -> DeploymentRecord:
+        assert deployment.channel is not None
+        url = self._webhook_url(deployment.channel, deployment.id)
+        try:
+            plugin.connect_webhook(creds, url, settings.webhook_secret or self.new_secret(32))
+        except ChannelSendError as error:
+            self.deployments.set_connection_state(
+                workspace_id, deployment.id, ChannelConnectionState.ERROR, error.message
+            )
+            raise ChannelConnectError(error.message) from error
+        self.deployments.set_connection_state(workspace_id, deployment.id, ChannelConnectionState.CONNECTED)
+        self.state.notify_reload()
+        return replace(
+            deployment,
+            channel_settings=replace(
+                settings, connection_state=ChannelConnectionState.CONNECTED, connection_error=None
+            ),
+        )
+
+    def _disconnect_if_needed(
+        self,
+        plugin: Any,
+        creds: Mapping[str, str],
+        previous_enabled: bool,
+        previous_mode: ChannelReceiveMode | None,
+    ) -> None:
+        if previous_enabled and previous_mode is ChannelReceiveMode.WEBHOOK:
+            self._safe_delete_webhook(plugin, creds)
+
+    @staticmethod
+    def _safe_delete_webhook(plugin: Any, creds: Mapping[str, str]) -> None:
+        try:
+            plugin.disconnect_webhook(creds)
+        except ChannelSendError:
+            logger.warning("Ignoring failure while deleting webhook during disconnect")
+
+    def _webhook_url(self, channel: str, deployment_id: DeploymentId) -> str:
+        base = self.https_public_url
+        if not base:
+            raise PublicHttpsRequiredError
+        return f"{base}/hooks/channels/{channel}/{deployment_id}"
+
+    def _check_mode(self, channel: str, supported: Sequence[ChannelReceiveMode], mode: ChannelReceiveMode) -> None:
+        if mode not in supported:
+            raise InvalidDeploymentSettingsError(f"{channel} does not support receive mode {mode.value}.")
+        if mode is ChannelReceiveMode.WEBHOOK and not self.https_public_url:
+            raise PublicHttpsRequiredError
+
+
+# ---------- inbound chat & button handling ----------
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelChatService:
+    """Channel-neutral chat orchestration for Telegram and Discord deployments (specs P4-08 C, P4-12)."""
+
+    connections: ConnectionService
+    deployments: ChannelDeploymentStore
+    seen_chats: ChannelSeenChatStore
+    state: ChannelStateStore
+    chat: ChatService
+    approvals: ApprovalService
+    events: RunEventStream
+    clock: Callable[[], datetime]
+    inbound_queue: ChannelInboundQueue | None = None
+    new_token: Callable[[int], str] = secrets.token_urlsafe
+
+    def accept_webhook(
+        self,
+        channel: str,
+        deployment_id: DeploymentId,
+        secret_header: str | None,
+        payload: Mapping[str, Any],
+    ) -> bool:
+        """Verify secret token and enqueue an inbound webhook update. Returns False when unauthorized (HTTP 403)."""
+        target = self.deployments.get_target(deployment_id)
+        if target is None or target.channel != channel:
+            return False
+        expected = target.settings.webhook_secret
+        if not expected or not secret_header or not hmac.compare_digest(secret_header, expected):
+            return False
+        if not target.enabled or target.settings.receive_mode is not ChannelReceiveMode.WEBHOOK:
+            return True
+        parsed = self.connections.plugin(channel).parse_update(payload)
+        if parsed is None or self.inbound_queue is None:
+            return True
+        if isinstance(parsed, InboundButtonPress):
+            self.inbound_queue.enqueue_button(deployment_id, parsed)
+        else:
+            self.inbound_queue.enqueue_message(deployment_id, parsed)
+        return True
+
+    def handle_message(self, deployment_id: DeploymentId, message: InboundMessage) -> None:
+        target = self.deployments.get_target(deployment_id)
+        if target is None or not target.enabled:
+            return
+        if not self.state.mark_seen_update(deployment_id, message.update_id, ttl_seconds=UPDATE_DEDUP_SECONDS):
+            return
+        self._record_seen(target, message)
+        if not self._scope_allows(target, message):
+            return
+        if not self._user_allowed(target, message.sender_id):
+            self._send_text(target, message.chat_id, NOT_ALLOWED_REPLY, markdown=False)
+            return
+        text = (message.text or "").strip()
+        if not text:
+            reply = PRIVATE_TEXT_ONLY_REPLY if target.channel == "telegram" else TEXT_ONLY_REPLY
+            self._send_text(target, message.chat_id, reply, markdown=False)
+            return
+        if self._handle_command(target, message, text):
+            return
+        self._start_and_deliver(target, message, text)
+
+    def handle_button(self, deployment_id: DeploymentId, press: InboundButtonPress) -> None:
+        target = self.deployments.get_target(deployment_id)
+        if target is None or not target.enabled:
+            return
+        if not self.state.mark_seen_update(deployment_id, press.update_id, ttl_seconds=UPDATE_DEDUP_SECONDS):
+            return
+        plugin = self.connections.plugin(target.channel)
+        creds = self.connections.credentials(target.workspace_id, target.connection_id)
+        token = press.callback_data.removeprefix("req:") if press.callback_data.startswith("req:") else ""
+        action_data = self.state.get_button_action(token) if token else None
+        if action_data is None or action_data.deployment_id != deployment_id:
+            if press.callback_id:
+                plugin.answer_callback(creds, press.callback_id, EXPIRED_BUTTON_REPLY)
+            return
+        if press.sender_id != action_data.expected_sender_id:
+            if press.callback_id:
+                plugin.answer_callback(creds, press.callback_id, WRONG_USER_BUTTON_REPLY)
+            return
+        caller = self._caller(target, press.sender_id, press.sender_name, press.sender_username)
+        read_from = self.chat.position(action_data.run_id)
+        if not self._apply_button_answer(caller, action_data, plugin, creds, press):
+            return
+        plugin.edit_message(
+            creds,
+            MessageEdit(
+                chat=press.chat_id,
+                message_id=press.message_id,
+                text=action_data.prompt_text,
+                buttons=action_data.buttons,
+                chosen_id=press.callback_data,
+            ),
+        )
+        if press.callback_id:
+            plugin.answer_callback(creds, press.callback_id)
+        ctx = _ReplyContext(
+            action_data.run_id, press.chat_id, press.sender_id, press.sender_name, press.sender_username
+        )
+        self._watch_and_deliver(target, caller, read_from, ctx)
+
+    def deliver_resumed_run(self, run_id: RunId) -> None:
+        """When an admin approves a channel run's tool call, watch the resumed run and post its answer."""
+        pending = self.state.pop_pending_delivery(run_id)
+        if pending is None:
+            return
+        target = self.deployments.get_target(pending.deployment_id)
+        if target is None or not target.enabled:
+            return
+        caller = self._caller(target, pending.sender_id, pending.sender_name, pending.sender_username)
+        ctx = _ReplyContext(run_id, pending.chat_id, pending.sender_id, pending.sender_name, pending.sender_username)
+        self._watch_and_deliver(target, caller, pending.read_from, ctx)
+
+    def _record_seen(self, target: ChannelDeploymentTarget, message: InboundMessage) -> None:
+        self.seen_chats.record(
+            target.workspace_id,
+            target.connection_id,
+            ChatInfo(
+                id=message.sender_id if message.chat_kind == "private" else message.chat_id,
+                title=message.sender_name if message.chat_kind == "private" else message.chat_title,
+                kind=message.chat_kind,
+                username=message.sender_username if message.chat_kind == "private" else None,
+            ),
+            self.clock(),
+        )
+
+    def _scope_allows(self, target: ChannelDeploymentTarget, message: InboundMessage) -> bool:
+        if target.channel == "telegram":
+            if message.chat_kind != "private":
+                self._send_text(target, message.chat_id, PRIVATE_TEXT_ONLY_REPLY, markdown=False)
+                return False
+            return True
+        if target.channel == "discord":
+            if message.chat_kind == "private":
+                return True
+            return target.settings.discord_scope is DiscordReplyScope.DM_AND_MENTIONS and message.is_mention
+        return message.chat_kind == "private"
+
+    @staticmethod
+    def _user_allowed(target: ChannelDeploymentTarget, sender_id: str) -> bool:
+        if target.settings.access_mode is ChannelAccessMode.ANYONE:
+            return True
+        return any(user.id == sender_id for user in target.settings.allowed_users)
+
+    def _handle_command(self, target: ChannelDeploymentTarget, message: InboundMessage, text: str) -> bool:
+        lower = text.split()[0].lower()
+        if lower == "/new":
+            self.state.mark_new_conversation(target.deployment_id, message.sender_id)
+            self._send_text(target, message.chat_id, NEW_CONVERSATION_REPLY, markdown=False)
+            return True
+        if lower == "/start" and target.channel == "telegram":
+            if target.settings.welcome_message:
+                self._send_text(target, message.chat_id, target.settings.welcome_message, markdown=True)
+            return True
+        return False
+
+    def _start_and_deliver(self, target: ChannelDeploymentTarget, message: InboundMessage, text: str) -> None:
+        caller = self._caller(target, message.sender_id, message.sender_name, message.sender_username)
+        force_new = self.state.consume_new_conversation(target.deployment_id, message.sender_id)
+        conversation: Any = None if (not target.history_enabled or force_new) else LATEST_CONVERSATION
+        try:
+            started = self.chat.start(caller, conversation, text)
+        except (RateLimitedError, TooManyActiveRunsError):
+            self._send_text(target, message.chat_id, RATE_LIMIT_REPLY, markdown=False)
+            return
+        except InvalidQuestionError:
+            self._send_text(target, message.chat_id, TEXT_ONLY_REPLY, markdown=False)
+            return
+        ctx = _ReplyContext(
+            started.run_id, message.chat_id, message.sender_id, message.sender_name, message.sender_username
+        )
+        self._watch_and_deliver(target, caller, started.read_from, ctx)
+
+    def _watch_and_deliver(
+        self,
+        target: ChannelDeploymentTarget,
+        caller: EndUserCaller,
+        read_from: str,
+        ctx: _ReplyContext,
+    ) -> None:
+        plugin = self.connections.plugin(target.channel)
+        creds = self.connections.credentials(target.workspace_id, target.connection_id)
+        plugin.send_typing(creds, ctx.chat_id)
+        last_typing = time.monotonic()
+        deadline = last_typing + RUN_WAIT_TIMEOUT_SECONDS
+        cursor = read_from
+        chunks: list[str] = []
+        sources: list[str] = []
+        while time.monotonic() < deadline:
+            batch = self.events.read(ctx.run_id, cursor, EVENT_BLOCK_MS)
+            for stored in batch:
+                cursor = stored.event_id
+                event = stored.event
+                if isinstance(event, TextDelta):
+                    chunks.append(event.text)
+                elif isinstance(event, Retrieval):
+                    sources = _source_names(event)
+                elif isinstance(event, MessageEnd):
+                    self._deliver_answer(target, ctx.chat_id, "".join(chunks), sources)
+                    return
+                elif isinstance(event, RunError):
+                    self._send_text(target, ctx.chat_id, event.message or UNEXPECTED_ERROR_REPLY, markdown=False)
+                    return
+                elif isinstance(event, Stopped):
+                    return
+                elif isinstance(event, InputRequired):
+                    self._handle_input_required(target, caller, cursor, event.requests, ctx)
+                    return
+            now = time.monotonic()
+            if now - last_typing >= TYPING_INTERVAL_SECONDS:
+                plugin.send_typing(creds, ctx.chat_id)
+                last_typing = now
+
+    def _handle_input_required(
+        self,
+        target: ChannelDeploymentTarget,
+        caller: EndUserCaller,
+        cursor: str,
+        requests: Sequence[InputRequest],
+        ctx: _ReplyContext,
+    ) -> None:
+        admin_waiting = any(req.approver is ToolApprover.ADMIN for req in requests)
+        if admin_waiting:
+            self.state.store_pending_delivery(
+                ctx.run_id,
+                PendingChannelDelivery(
+                    workspace_id=target.workspace_id,
+                    deployment_id=target.deployment_id,
+                    connection_id=target.connection_id,
+                    chat_id=ctx.chat_id,
+                    sender_id=ctx.sender_id,
+                    sender_name=ctx.sender_name,
+                    sender_username=ctx.sender_username,
+                    read_from=cursor,
+                ),
+                ttl_seconds=PENDING_DELIVERY_TTL_SECONDS,
+            )
+            self._send_text(target, ctx.chat_id, WAITING_ADMIN_REPLY, markdown=False)
+        cancelled_any = False
+        for req in requests:
+            if req.approver is ToolApprover.ADMIN:
+                continue
+            if not self._send_question_buttons(target, ctx.run_id, req, ctx.chat_id, ctx.sender_id):
+                cancelled_any = self._cancel_unsupported(caller, ctx.run_id, req) or cancelled_any
+        if cancelled_any and not admin_waiting:
+            self._send_text(target, ctx.chat_id, UNSUPPORTED_QUESTION_REPLY, markdown=False)
+            self._watch_and_deliver(target, caller, cursor, ctx)
+
+    def _send_question_buttons(
+        self,
+        target: ChannelDeploymentTarget,
+        run_id: RunId,
+        req: InputRequest,
+        chat_id: str,
+        sender_id: str,
+    ) -> bool:
+        choices = _button_choices(req)
+        if choices is None:
+            return False
+        prompt_text = (req.message or req.label or "Please choose:").strip()
+        buttons: list[ChannelButton] = []
+        pending_tokens: list[tuple[str, InputAction, str | None]] = []
+        for label, action, option_id in choices:
+            token = self.new_token(12)
+            buttons.append(ChannelButton(id=f"req:{token}", label=label))
+            pending_tokens.append((token, action, option_id))
+        button_tuple = tuple(buttons)
+        for token, action, option_id in pending_tokens:
+            self.state.store_button_action(
+                token,
+                ButtonActionData(
+                    deployment_id=target.deployment_id,
+                    run_id=run_id,
+                    request_id=ApprovalId(req.request_id),
+                    expected_sender_id=sender_id,
+                    action=action,
+                    option_id=option_id,
+                    prompt_text=prompt_text,
+                    buttons=button_tuple,
+                ),
+                ttl_seconds=BUTTON_TOKEN_TTL_SECONDS,
+            )
+        plugin = self.connections.plugin(target.channel)
+        creds = self.connections.credentials(target.workspace_id, target.connection_id)
+        prepared = plugin.prepare(prompt_text, markdown=True)
+        try:
+            plugin.send_buttons(creds, chat_id, prepared[0], button_tuple)
+        except ChannelSendError:
+            logger.warning("Failed to send buttons on %s deployment %s", target.channel, target.deployment_id)
+        return True
+
+    def _cancel_unsupported(self, caller: EndUserCaller, run_id: RunId, req: InputRequest) -> bool:
+        try:
+            run = self.chat.run(caller, run_id)
+            self.approvals.answer(caller, run, ApprovalId(req.request_id), InputAction.CANCEL)
+            return True
+        except (AlreadyDecidedError, ApprovalNotFoundError, NotApproverError):
+            return False
+
+    def _apply_button_answer(
+        self,
+        caller: EndUserCaller,
+        action_data: ButtonActionData,
+        plugin: Any,
+        creds: Mapping[str, str],
+        press: InboundButtonPress,
+    ) -> bool:
+        content = {"choice": [action_data.option_id]} if action_data.option_id is not None else None
+        try:
+            run = self.chat.run(caller, action_data.run_id)
+            self.approvals.answer(caller, run, action_data.request_id, action_data.action, content)
+            return True
+        except (AlreadyDecidedError, ApprovalNotFoundError, NotApproverError):
+            if press.callback_id:
+                plugin.answer_callback(creds, press.callback_id, EXPIRED_BUTTON_REPLY)
+            return False
+
+    def _caller(
+        self, target: ChannelDeploymentTarget, sender_id: str, sender_name: str, sender_username: str | None
+    ) -> EndUserCaller:
+        subject = f"{target.channel}:{sender_id}"
+        end_user_id = self.deployments.upsert_channel_end_user(
+            target.workspace_id, target.app_id, target.deployment_id, subject
+        )
+        attrs: dict[str, str] = {}
+        if sender_name:
+            attrs["name"] = sender_name
+        if sender_username:
+            attrs["username"] = sender_username
+        return EndUserCaller(
+            workspace_id=target.workspace_id,
+            app_id=target.app_id,
+            deployment_id=target.deployment_id,
+            end_user_id=end_user_id,
+            attributes=attrs,
+        )
+
+    def _deliver_answer(self, target: ChannelDeploymentTarget, chat_id: str, answer: str, sources: list[str]) -> None:
+        text = answer.strip()
+        if not text:
+            return
+        if sources:
+            text = f"{text}\n\nSources: {', '.join(sources)}"
+        self._send_text(target, chat_id, text, markdown=True)
+
+    def _send_text(self, target: ChannelDeploymentTarget, chat_id: str, text: str, *, markdown: bool) -> None:
+        try:
+            parts = self.connections.prepare(target.workspace_id, target.connection_id, text, markdown=markdown)
+            for part in parts:
+                self.connections.deliver(target.workspace_id, target.connection_id, chat_id, part)
+        except ChannelSendError:
+            logger.warning("Channel send refused on %s deployment %s", target.channel, target.deployment_id)
+
+
+def _source_names(event: Retrieval) -> list[str]:
+    seen: list[str] = []
+    for src in event.sources:
+        if src.document_name and src.document_name not in seen:
+            seen.append(src.document_name)
+    return seen
+
+
+def _button_choices(req: InputRequest) -> list[tuple[str, InputAction, str | None]] | None:
+    if req.kind is InputKind.CONFIRM:
+        return [("Yes", InputAction.ACCEPT, None), ("No", InputAction.DECLINE, None)]
+    if req.kind is InputKind.CHOOSE and not req.multiple:
+        if not req.options or len(req.options) > MAX_BUTTON_OPTIONS:
+            return None
+        if any(len(opt.label) > MAX_BUTTON_LABEL_LENGTH for opt in req.options):
+            return None
+        return [(opt.label, InputAction.ACCEPT, opt.id) for opt in req.options]
+    return None

@@ -9,15 +9,23 @@ from pydantic import BaseModel, Field
 
 from controllers.appearance import DeploymentAppearanceSchema
 from controllers.console.admission import AccountDep, AdminDep
+from enums.channels import (
+    ChannelAccessMode,
+    ChannelConnectionState,
+    ChannelReceiveMode,
+    DiscordReplyScope,
+)
 from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller
+from services.channels.contracts import AllowedChannelUser, ChannelDeploymentSettings, ConnectionId
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
     ConsoleDeploymentInput,
     DeploymentPatch,
     DeploymentRecord,
+    InvalidDeploymentSettingsError,
     RateLimitReport,
     RateLimitValues,
     SigningKeyId,
@@ -45,6 +53,22 @@ class SigningKeyResponse(BaseModel):
     created_at: datetime
 
 
+class AllowedChannelUserSchema(BaseModel):
+    id: str = Field(min_length=1, max_length=128)
+    name: str = Field(default="", max_length=255)
+    username: str | None = Field(default=None, max_length=255)
+
+
+class ChannelDeploymentSettingsResponse(BaseModel):
+    receive_mode: ChannelReceiveMode
+    access_mode: ChannelAccessMode
+    allowed_users: list[AllowedChannelUserSchema]
+    welcome_message: str | None
+    discord_scope: DiscordReplyScope
+    connection_state: ChannelConnectionState
+    connection_error: str | None
+
+
 class DeploymentResponse(BaseModel):
     id: UUID
     app_id: UUID
@@ -61,6 +85,9 @@ class DeploymentResponse(BaseModel):
     history_enabled: bool
     appearance: DeploymentAppearanceSchema
     signing_keys: list[SigningKeyResponse]
+    connection_id: UUID | None = None
+    channel: str | None = None
+    channel_settings: ChannelDeploymentSettingsResponse | None = None
     created_at: datetime
 
 
@@ -137,6 +164,22 @@ def _signing_key(record: SigningKeyRecord) -> SigningKeyResponse:
     )
 
 
+def _channel_settings(settings: ChannelDeploymentSettings | None) -> ChannelDeploymentSettingsResponse | None:
+    if settings is None:
+        return None
+    return ChannelDeploymentSettingsResponse(
+        receive_mode=settings.receive_mode,
+        access_mode=settings.access_mode,
+        allowed_users=[
+            AllowedChannelUserSchema(id=u.id, name=u.name, username=u.username) for u in settings.allowed_users
+        ],
+        welcome_message=settings.welcome_message,
+        discord_scope=settings.discord_scope,
+        connection_state=settings.connection_state,
+        connection_error=settings.connection_error,
+    )
+
+
 def _deployment(record: DeploymentRecord) -> DeploymentResponse:
     return DeploymentResponse(
         id=record.id,
@@ -154,6 +197,9 @@ def _deployment(record: DeploymentRecord) -> DeploymentResponse:
         history_enabled=record.history_enabled,
         appearance=DeploymentAppearanceSchema.from_domain(record.appearance),
         signing_keys=[_signing_key(key) for key in record.signing_keys],
+        connection_id=record.connection_id,
+        channel=record.channel,
+        channel_settings=_channel_settings(record.channel_settings),
         created_at=record.created_at,
     )
 
@@ -399,8 +445,10 @@ def list_my_chat_pages(caller: AccountDep, services: ServicesDep) -> list[ChatPa
 
 
 class NewDeploymentBody(BaseModel):
-    kind: Literal["widget", "standalone", "api"]
+    kind: Literal["widget", "standalone", "api", "channel"]
     name: str = Field(min_length=1, max_length=128)
+    connection_id: UUID | None = None
+    receive_mode: ChannelReceiveMode | None = None
 
 
 class DeploymentPatchBody(BaseModel):
@@ -416,13 +464,26 @@ class DeploymentPatchBody(BaseModel):
     jwks_url: str | None = Field(default=None, max_length=2048)
     access_mode: StandaloneAccessMode | None = None
     appearance: DeploymentAppearanceSchema | None = None
+    receive_mode: ChannelReceiveMode | None = None
+    channel_access_mode: ChannelAccessMode | None = None
+    allowed_users: list[AllowedChannelUserSchema] | None = None
+    welcome_message: str | None = Field(default=None, max_length=1000)
+    discord_scope: DiscordReplyScope | None = None
 
 
 @router.post("/apps/{app_id}/deployments", response_model=DeploymentResponse, status_code=status.HTTP_201_CREATED)
 def create_deployment(
     app_id: UUID, body: NewDeploymentBody, caller: AdminDep, services: ServicesDep
 ) -> DeploymentResponse:
-    """Add a disabled widget, standalone, or api deployment to the app."""
+    """Add a widget, standalone, api, or channel deployment to the app."""
+    if body.kind == "channel":
+        if body.connection_id is None:
+            raise InvalidDeploymentSettingsError("Choose a connection for this channel deployment.")
+        return _deployment(
+            services.deployments.create_channel(
+                caller, AppId(app_id), body.name, ConnectionId(body.connection_id), body.receive_mode
+            )
+        )
     return _deployment(services.deployments.create(caller, AppId(app_id), DeploymentKind(body.kind), body.name))
 
 
@@ -430,7 +491,7 @@ def create_deployment(
 def update_deployment(
     deployment_id: UUID, body: DeploymentPatchBody, caller: AdminDep, services: ServicesDep
 ) -> DeploymentResponse:
-    """Change the sent settings of a widget, standalone, or api deployment."""
+    """Change the sent settings of a widget, standalone, api, or channel deployment."""
     patch = DeploymentPatch(
         fields=frozenset(body.model_fields_set),
         name=body.name,
@@ -443,6 +504,15 @@ def update_deployment(
         jwks_url=body.jwks_url,
         access_mode=body.access_mode,
         appearance=body.appearance.to_domain() if body.appearance is not None else None,
+        receive_mode=body.receive_mode,
+        channel_access_mode=body.channel_access_mode,
+        allowed_users=(
+            tuple(AllowedChannelUser(id=u.id, name=u.name, username=u.username) for u in body.allowed_users)
+            if body.allowed_users is not None
+            else None
+        ),
+        welcome_message=body.welcome_message,
+        discord_scope=body.discord_scope,
     )
     return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))
 

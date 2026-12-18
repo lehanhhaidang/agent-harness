@@ -107,3 +107,22 @@ def test_many_tools_are_a_warning() -> None:
 
     assert "many_tools" not in {c.code for c in tool_checks(APP, tools, 3)}
     assert tool_checks(APP, tools, 2)[-1].code == "many_tools"
+
+
+def test_channel_deployment_blocks_only_when_enabled_with_broken_connection() -> None:
+    healthy = DeploymentState(
+        id="d-chan",
+        name="Telegram bot",
+        kind=DeploymentKind.CHANNEL,
+        enabled=True,
+        anonymous_ready=False,
+        host_sign_in=False,
+        connection_broken=False,
+    )
+    broken = replace(healthy, connection_broken=True)
+    disabled_broken = replace(broken, enabled=False)
+
+    assert evaluate(replace(READY, deployments=(healthy,))).ready
+    assert not evaluate(replace(READY, deployments=(broken,))).ready
+    assert ("connection_broken", "blocked", "d-chan") in failing(replace(READY, deployments=(broken,)))
+    assert evaluate(replace(READY, deployments=(disabled_broken,))).ready

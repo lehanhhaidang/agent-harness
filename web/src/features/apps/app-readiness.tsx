@@ -30,6 +30,7 @@ const GROUP_OF: Record<string, Group> = {
   widget_no_entry: "deployments",
   no_deployment: "deployments",
   console_replaced: "deployments",
+  connection_broken: "deployments",
 };
 const GROUPS: readonly Group[] = ["model", "prompt", "knowledge", "tools", "deployments"];
 

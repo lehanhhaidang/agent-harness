@@ -3,12 +3,14 @@
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.channels import ChannelConnectionState, ConnectionStatus
 from enums.deployments import HIDDEN_DEPLOYMENT_KINDS, DeploymentKind
 from enums.knowledge import DocumentStatus
 from libs.caller import AppId, WorkspaceId
 from models import (
     App,
     AppKnowledgeBase,
+    ChannelConnection,
     Deployment,
     DeploymentSigningKey,
     Document,
@@ -95,6 +97,20 @@ def _deployment_state(session: Session, workspace_id: WorkspaceId, row: Deployme
         )
     )
     needs_origin = row.kind is DeploymentKind.WIDGET
+    broken = False
+    if row.kind is DeploymentKind.CHANNEL:
+        conn_status = (
+            session.scalar(
+                select(ChannelConnection.status).where(
+                    ChannelConnection.workspace_id == workspace_id,
+                    ChannelConnection.id == row.connection_id,
+                )
+            )
+            if row.connection_id is not None
+            else None
+        )
+        live_state = (row.channel_settings or {}).get("connection_state")
+        broken = conn_status is not ConnectionStatus.WORKING or live_state == ChannelConnectionState.ERROR.value
     return DeploymentState(
         id=str(row.id),
         name=row.name,
@@ -102,4 +118,5 @@ def _deployment_state(session: Session, workspace_id: WorkspaceId, row: Deployme
         enabled=row.enabled,
         anonymous_ready=row.anonymous_enabled and (bool(row.allowed_origins) or not needs_origin),
         host_sign_in=bool(signing_keys) or bool(row.jwks_url),
+        connection_broken=broken,
     )

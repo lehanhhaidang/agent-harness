@@ -7,9 +7,11 @@ from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
 from domain.appearance import DeploymentAppearance
+from enums.channels import ChannelAccessMode, ChannelReceiveMode, DiscordReplyScope
 from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.rate_limits import effective_limit
+from services.channels.contracts import AllowedChannelUser, ChannelDeploymentSettings, ConnectionId
 from services.widget.contracts import WidgetSession
 
 SigningKeyId = NewType("SigningKeyId", UUID)
@@ -131,6 +133,17 @@ class NewDeployment:
     name: str
     code: str
     site_key: str | None
+    enabled: bool = False
+    connection_id: ConnectionId | None = None
+    channel_settings: ChannelDeploymentSettings | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelDeploymentInput:
+    enabled: bool
+    name: str
+    history_enabled: bool
+    settings: ChannelDeploymentSettings
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,9 +176,15 @@ class DeploymentPatch:
     jwks_url: str | None = None
     access_mode: StandaloneAccessMode | None = None
     appearance: DeploymentAppearance | None = None
+    receive_mode: ChannelReceiveMode | None = None
+    channel_access_mode: ChannelAccessMode | None = None
+    allowed_users: tuple[AllowedChannelUser, ...] | None = None
+    welcome_message: str | None = None
+    discord_scope: DiscordReplyScope | None = None
 
 
 COMMON_FIELDS = frozenset({"name", "enabled", "history_enabled"})
+CHANNEL_FIELDS = frozenset({"receive_mode", "channel_access_mode", "allowed_users", "welcome_message", "discord_scope"})
 FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
     DeploymentKind.WIDGET: COMMON_FIELDS
     | {
@@ -178,6 +197,7 @@ FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
     },
     DeploymentKind.STANDALONE: COMMON_FIELDS | {"access_mode", "appearance"},
     DeploymentKind.API: COMMON_FIELDS,
+    DeploymentKind.CHANNEL: COMMON_FIELDS | CHANNEL_FIELDS,
 }
 CREATABLE_KINDS = frozenset(FIELDS_BY_KIND)
 
@@ -238,6 +258,9 @@ class DeploymentRecord:
     created_at: datetime
     history_enabled: bool = True
     appearance: DeploymentAppearance = DeploymentAppearance()
+    connection_id: ConnectionId | None = None
+    channel: str | None = None
+    channel_settings: ChannelDeploymentSettings | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,6 +359,41 @@ class LimitAboveCeilingError(DeploymentsError):
     message = "A rate limit is above the ceiling the operator set for this install."
 
 
+class ChannelConnectionInUseError(DeploymentsError):
+    message = "This connection already receives messages for another deployment."
+
+
+class PublicHttpsRequiredError(DeploymentsError):
+    message = "Webhook mode needs a public HTTPS address (PUBLIC_URL)."
+
+
+class ChannelConnectError(DeploymentsError):
+    message = "Could not connect the deployment on the messaging platform."
+
+
+class ChannelDeploymentHooks(Protocol):
+    """Lifecycle hooks for `channel` deployments, owned by the channels slice."""
+
+    def prepare_create(
+        self, workspace_id: WorkspaceId, connection_id: ConnectionId, receive_mode: ChannelReceiveMode | None
+    ) -> ChannelDeploymentSettings: ...
+
+    def validate_update(
+        self, channel: str, current: ChannelDeploymentSettings, patch: DeploymentPatch
+    ) -> ChannelDeploymentSettings: ...
+
+    def sync_live(
+        self,
+        workspace_id: WorkspaceId,
+        deployment: DeploymentRecord,
+        *,
+        previous_enabled: bool,
+        previous_mode: ChannelReceiveMode | None,
+    ) -> DeploymentRecord: ...
+
+    def disconnect(self, workspace_id: WorkspaceId, deployment: DeploymentRecord) -> None: ...
+
+
 # ---------- ports ----------
 
 
@@ -394,6 +452,10 @@ class DeploymentStore(Protocol):
 
     def save_api(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ApiDeploymentInput
+    ) -> DeploymentRecord: ...
+
+    def save_channel(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ChannelDeploymentInput
     ) -> DeploymentRecord: ...
 
     def rotate_site_key(

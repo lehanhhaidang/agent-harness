@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from controllers.console.providers import FormFieldResponse, field_response
+from enums.channels import ChannelReceiveMode
 from extensions.dependencies import ServicesDep
 from services.channels.contracts import ChannelPluginManifest, ConnectionId, ConnectionView
 
@@ -22,6 +23,8 @@ class ChannelResponse(BaseModel):
     credential_schema: list[FormFieldResponse]
     max_message_length: int
     buttons: bool
+    receive_modes: list[ChannelReceiveMode]
+    public_https_available: bool
 
 
 class AccountResponse(BaseModel):
@@ -69,7 +72,7 @@ class UpdateConnectionBody(BaseModel):
     )
 
 
-def _channel(manifest: ChannelPluginManifest) -> ChannelResponse:
+def _channel(manifest: ChannelPluginManifest, *, public_https: bool) -> ChannelResponse:
     return ChannelResponse(
         name=manifest.name,
         label=manifest.label,
@@ -77,6 +80,8 @@ def _channel(manifest: ChannelPluginManifest) -> ChannelResponse:
         credential_schema=[field_response(f) for f in manifest.credential_schema],
         max_message_length=manifest.max_message_length,
         buttons=manifest.buttons,
+        receive_modes=list(manifest.receive_modes),
+        public_https_available=public_https,
     )
 
 
@@ -98,7 +103,8 @@ def _connection(view: ConnectionView) -> ConnectionResponse:
 
 @router.get("/channels", response_model=list[ChannelResponse])
 def list_channels(_: AdminDep, services: ServicesDep) -> list[ChannelResponse]:
-    return [_channel(manifest) for manifest in services.connections.channels()]
+    public_https = services.channel_lifecycle.https_public_url is not None
+    return [_channel(manifest, public_https=public_https) for manifest in services.connections.channels()]
 
 
 @router.get("/connections", response_model=list[ConnectionResponse])

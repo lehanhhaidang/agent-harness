@@ -161,6 +161,39 @@
         "title": "AddMcpServerRequest",
         "type": "object"
       },
+      "AllowedChannelUserSchema": {
+        "properties": {
+          "id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AllowedChannelUserSchema",
+        "type": "object"
+      },
       "AnonymousSessionRequest": {
         "properties": {
           "app_code": {
@@ -1415,6 +1448,88 @@
         "title": "CallerResponse",
         "type": "object"
       },
+      "ChannelAccessMode": {
+        "enum": [
+          "anyone",
+          "allowlist"
+        ],
+        "title": "ChannelAccessMode",
+        "type": "string"
+      },
+      "ChannelConnectionState": {
+        "enum": [
+          "connected",
+          "disconnected",
+          "error"
+        ],
+        "title": "ChannelConnectionState",
+        "type": "string"
+      },
+      "ChannelDeploymentSettingsResponse": {
+        "properties": {
+          "access_mode": {
+            "$ref": "#/components/schemas/ChannelAccessMode"
+          },
+          "allowed_users": {
+            "items": {
+              "$ref": "#/components/schemas/AllowedChannelUserSchema"
+            },
+            "title": "Allowed Users",
+            "type": "array"
+          },
+          "connection_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Error"
+          },
+          "connection_state": {
+            "$ref": "#/components/schemas/ChannelConnectionState"
+          },
+          "discord_scope": {
+            "$ref": "#/components/schemas/DiscordReplyScope"
+          },
+          "receive_mode": {
+            "$ref": "#/components/schemas/ChannelReceiveMode"
+          },
+          "welcome_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Message"
+          }
+        },
+        "required": [
+          "receive_mode",
+          "access_mode",
+          "allowed_users",
+          "welcome_message",
+          "discord_scope",
+          "connection_state",
+          "connection_error"
+        ],
+        "title": "ChannelDeploymentSettingsResponse",
+        "type": "object"
+      },
+      "ChannelReceiveMode": {
+        "enum": [
+          "webhook",
+          "polling",
+          "gateway"
+        ],
+        "title": "ChannelReceiveMode",
+        "type": "string"
+      },
       "ChannelResponse": {
         "properties": {
           "buttons": {
@@ -1443,6 +1558,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "public_https_available": {
+            "title": "Public Https Available",
+            "type": "boolean"
+          },
+          "receive_modes": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelReceiveMode"
+            },
+            "title": "Receive Modes",
+            "type": "array"
           }
         },
         "required": [
@@ -1451,7 +1577,9 @@
           "description",
           "credential_schema",
           "max_message_length",
-          "buttons"
+          "buttons",
+          "receive_modes",
+          "public_https_available"
         ],
         "title": "ChannelResponse",
         "type": "object"
@@ -2524,6 +2652,7 @@
           "console",
           "standalone",
           "api",
+          "channel",
           "app_tool",
           "playground",
           "workflow"
@@ -2558,6 +2687,20 @@
             ],
             "title": "Allowed Origins"
           },
+          "allowed_users": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AllowedChannelUserSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Users"
+          },
           "anonymous_enabled": {
             "anyOf": [
               {
@@ -2573,6 +2716,26 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DeploymentAppearanceSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel_access_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelAccessMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discord_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscordReplyScope"
               },
               {
                 "type": "null"
@@ -2649,6 +2812,28 @@
               }
             ],
             "title": "Name"
+          },
+          "receive_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelReceiveMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "welcome_message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Message"
           }
         },
         "title": "DeploymentPatchBody",
@@ -2675,9 +2860,42 @@
           "appearance": {
             "$ref": "#/components/schemas/DeploymentAppearanceSchema"
           },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "channel_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelDeploymentSettingsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
           },
           "created_at": {
             "format": "date-time",
@@ -2776,6 +2994,14 @@
         ],
         "title": "DeploymentResponse",
         "type": "object"
+      },
+      "DiscordReplyScope": {
+        "enum": [
+          "dm_only",
+          "dm_and_mentions"
+        ],
+        "title": "DiscordReplyScope",
+        "type": "string"
       },
       "DocumentRequest": {
         "properties": {
@@ -4462,11 +4688,24 @@
       },
       "NewDeploymentBody": {
         "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
           "kind": {
             "enum": [
               "widget",
               "standalone",
-              "api"
+              "api",
+              "channel"
             ],
             "title": "Kind",
             "type": "string"
@@ -4476,6 +4715,16 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "receive_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelReceiveMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8996,7 +9245,7 @@
         ]
       },
       "post": {
-        "description": "Add a disabled widget, standalone, or api deployment to the app.",
+        "description": "Add a widget, standalone, api, or channel deployment to the app.",
         "operationId": "create_deployment",
         "parameters": [
           {
@@ -10852,7 +11101,7 @@
         ]
       },
       "patch": {
-        "description": "Change the sent settings of a widget, standalone, or api deployment.",
+        "description": "Change the sent settings of a widget, standalone, api, or channel deployment.",
         "operationId": "update_deployment",
         "parameters": [
           {
@@ -15142,6 +15391,82 @@
         "summary": "Get Health",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/hooks/channels/telegram/{deployment_id}": {
+      "post": {
+        "description": "Receive one Telegram Bot API update, verify its secret token, and queue handling.",
+        "operationId": "telegram_webhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-telegram-bot-api-secret-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Telegram-Bot-Api-Secret-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Telegram Webhook",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Telegram Webhook",
+        "tags": [
+          "channel-hooks"
         ]
       }
     },

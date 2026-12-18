@@ -9,6 +9,7 @@ import { useAppReadiness } from "../apps/app-readiness";
 import { AnonymousAccess, HostSignIn, StandaloneAccess } from "./access";
 import { ApiKeys } from "./api-keys";
 import { AppearanceSettings } from "./appearance-settings";
+import { ChannelSettings } from "./channel-settings";
 import {
   CopyPromptPanel,
   QuickStart,
@@ -42,9 +43,15 @@ export function DeploymentManagePage({
   const firstWidget = deployments.data
     .filter((d) => d.kind === "widget")
     .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const kindLabel =
+    deployment.kind === "channel" && deployment.channel
+      ? t(`deployments.channelNames.${deployment.channel}`, {
+          defaultValue: deployment.channel.charAt(0).toUpperCase() + deployment.channel.slice(1),
+        })
+      : t(`deployments.kinds.${deployment.kind}`);
   return (
     <>
-      <PageHeader title={deployment.name} description={t(`deployments.kinds.${deployment.kind}`)} />
+      <PageHeader title={deployment.name} description={kindLabel} />
       <BasicSections deployment={deployment} />
       <AdvancedSections
         appId={appId}
@@ -65,14 +72,14 @@ function BasicSections({ deployment }: { deployment: DeploymentResponse }) {
       {deployment.kind === "widget" ? <AnonymousAccess deployment={deployment} /> : null}
       {deployment.kind === "standalone" ? <StandaloneAccess deployment={deployment} /> : null}
       {deployment.kind === "api" ? <ApiKeys deployment={deployment} /> : null}
+      {deployment.kind === "channel" ? <ChannelSettings deployment={deployment} /> : null}
       {deployment.kind === "widget" || deployment.kind === "standalone" ? (
         <AppearanceSettings deployment={deployment} />
       ) : null}
-      {deployment.kind === "standalone" ? (
-        <StandaloneLink deployment={deployment} />
-      ) : (
+      {deployment.kind === "standalone" ? <StandaloneLink deployment={deployment} /> : null}
+      {deployment.kind === "widget" || deployment.kind === "api" ? (
         <QuickStart deployment={deployment} />
-      )}
+      ) : null}
     </>
   );
 }

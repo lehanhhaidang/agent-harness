@@ -15,7 +15,7 @@ from models.apps import (
 )
 from models.audit import AuditEvent
 from models.base import TypeBase
-from models.channels import ChannelConnection
+from models.channels import ChannelConnection, ChannelSeenChat
 from models.chat import Conversation, Message, MessageAttachment
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
@@ -40,6 +40,7 @@ __all__ = [
     "Account",
     "App",
     "ChannelConnection",
+    "ChannelSeenChat",
     "AppKnowledgeBase",
     "AppRetrievalSettings",
     "AppTool",

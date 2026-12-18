@@ -83,6 +83,12 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
             unique=True,
             postgresql_where=column("kind") == "playground",
         ),
+        Index(
+            "uq_deployments_connection_id",
+            "connection_id",
+            unique=True,
+            postgresql_where=column("connection_id").is_not(None),
+        ),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
@@ -102,6 +108,12 @@ class Deployment(IdMixin, TimestampMixin, TypeBase):
     """Saved per-deployment rate limits by name; a missing name means the suggested default."""
     appearance: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
     """Saved visual customization for widget and standalone deployments."""
+    connection_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("channel_connections.id", ondelete="RESTRICT"), default=None
+    )
+    """For `channel` deployments: the workspace channel connection this deployment receives through."""
+    channel_settings: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    """Saved channel-specific receive mode, access policy, allowlist, and live connection state."""
 
 
 class DeploymentSigningKey(IdMixin, TimestampMixin, TypeBase):

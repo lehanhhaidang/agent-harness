@@ -4,21 +4,25 @@ The token is part of every Bot API URL, so no error message or log line may incl
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal, cast
 
 import httpx
 import telegramify_markdown
 
-from enums.channels import ChannelErrorKind
+from enums.channels import ChannelErrorKind, ChannelReceiveMode
 from enums.providers import FieldType
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from services.channels.contracts import (
     ChannelAccount,
+    ChannelButton,
     ChannelCheck,
     ChannelPluginManifest,
     ChannelSendError,
     ChatInfo,
+    InboundButtonPress,
+    InboundMessage,
+    MessageEdit,
     OutgoingMessage,
 )
 from services.providers.contracts import CredentialValues, FormField
@@ -54,6 +58,7 @@ MANIFEST = ChannelPluginManifest(
     ),
     max_message_length=4096,
     buttons=True,
+    receive_modes=(ChannelReceiveMode.WEBHOOK, ChannelReceiveMode.POLLING),
 )
 
 
@@ -127,6 +132,109 @@ class TelegramChannelPlugin:
                 chats[chat.id] = chat
         return list(chats.values())
 
+    def send_buttons(
+        self, credentials: CredentialValues, chat: str, message: OutgoingMessage, buttons: Sequence[ChannelButton]
+    ) -> str:
+        token = credentials.get("bot_token", "")
+        keyboard = [[{"text": b.label[:64], "callback_data": b.id[:64]}] for b in buttons]
+        payload: dict[str, Any] = {
+            "chat_id": chat.strip(),
+            "text": message.text,
+            "reply_markup": {"inline_keyboard": keyboard},
+        }
+        if message.formatting:
+            payload["entities"] = list(message.formatting)
+        status, body = self._send(token, payload)
+        if not body.get("ok") and message.formatting and _bad_formatting(body):
+            payload.pop("entities")
+            status, body = self._send(token, payload)
+        if body.get("ok"):
+            return str((body.get("result") or {}).get("message_id", ""))
+        raise _send_error(status, body)
+
+    def edit_message(self, credentials: CredentialValues, edit: MessageEdit) -> None:
+        token = credentials.get("bot_token", "")
+        chosen = next((b.label for b in edit.buttons if b.id == edit.chosen_id), None)
+        body_text = f"{edit.text}\n\n✓ {chosen}" if chosen else edit.text
+        payload: dict[str, Any] = {
+            "chat_id": edit.chat.strip(),
+            "message_id": int(edit.message_id) if edit.message_id.isdigit() else edit.message_id,
+            "text": body_text[:MAX_LENGTH],
+            "reply_markup": {"inline_keyboard": []},
+        }
+        try:
+            self._post(token, "editMessageText", payload, CHECK_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError):
+            return
+
+    def send_typing(self, credentials: CredentialValues, chat: str) -> None:
+        token = credentials.get("bot_token", "")
+        try:
+            self._post(token, "sendChatAction", {"chat_id": chat.strip(), "action": "typing"}, CHECK_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError):
+            return
+
+    def connect_webhook(self, credentials: CredentialValues, url: str, secret_token: str) -> None:
+        token = credentials.get("bot_token", "")
+        payload = {
+            "url": url,
+            "secret_token": secret_token,
+            "allowed_updates": ["message", "callback_query"],
+        }
+        try:
+            status, body = self._post(token, "setWebhook", payload, CHECK_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        if not body.get("ok"):
+            raise _send_error(status, body)
+
+    def disconnect_webhook(self, credentials: CredentialValues) -> None:
+        token = credentials.get("bot_token", "")
+        try:
+            status, body = self._post(token, "deleteWebhook", {}, CHECK_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        if not body.get("ok"):
+            raise _send_error(status, body)
+
+    def poll_updates(self, credentials: CredentialValues, *, offset: int | None, timeout: int) -> list[dict[str, Any]]:
+        token = credentials.get("bot_token", "")
+        payload: dict[str, Any] = {"timeout": timeout, "allowed_updates": ["message", "callback_query"]}
+        if offset is not None:
+            payload["offset"] = offset
+        try:
+            status, body = self._post(token, "getUpdates", payload, float(timeout + 10))
+        except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        if status == 409:
+            raise ChannelSendError("refused", WEBHOOK_SET)
+        if not body.get("ok"):
+            raise _send_error(status, body)
+        result = body.get("result")
+        return [u for u in result if isinstance(u, dict)] if isinstance(result, list) else []
+
+    def answer_callback(self, credentials: CredentialValues, callback_id: str, text: str | None = None) -> None:
+        token = credentials.get("bot_token", "")
+        payload: dict[str, Any] = {"callback_query_id": callback_id}
+        if text:
+            payload["text"] = text[:200]
+        try:
+            self._post(token, "answerCallbackQuery", payload, CHECK_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError):
+            return
+
+    def parse_update(self, update: Mapping[str, Any]) -> InboundMessage | InboundButtonPress | None:
+        if "update_id" not in update:
+            return None
+        update_id = str(update["update_id"])
+        callback = update.get("callback_query")
+        if isinstance(callback, Mapping):
+            return _parse_callback(update_id, callback)
+        message = update.get("message")
+        if isinstance(message, Mapping):
+            return _parse_message(update_id, message)
+        return None
+
     def _send(self, token: str, payload: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
         try:
             return self._post(token, "sendMessage", payload, SEND_TIMEOUT_SECONDS)
@@ -195,3 +303,53 @@ def _chat_of(update: Mapping[str, Any]) -> ChatInfo | None:
             kinds = cast(Literal["private", "group", "channel"], kind)
             return ChatInfo(id=str(chat["id"]), title=title, kind=kinds, username=chat.get("username"))
     return None
+
+
+def _person_name(user: Mapping[str, Any]) -> str:
+    parts = (user.get("first_name"), user.get("last_name"))
+    return " ".join(str(p) for p in parts if p) or str(user.get("username") or user.get("id") or "")
+
+
+def _parse_message(update_id: str, message: Mapping[str, Any]) -> InboundMessage | None:
+    chat = message.get("chat")
+    sender = message.get("from")
+    if not isinstance(chat, Mapping) or not isinstance(sender, Mapping) or sender.get("is_bot"):
+        return None
+    kind = CHAT_KINDS.get(str(chat.get("type")))
+    if kind is None or "id" not in chat or "id" not in sender:
+        return None
+    title_parts = (chat.get("title"), chat.get("first_name"), chat.get("last_name"))
+    title = " ".join(str(p) for p in title_parts if p) or str(chat["id"])
+    raw_text = message.get("text")
+    text = raw_text if isinstance(raw_text, str) else None
+    return InboundMessage(
+        update_id=update_id,
+        chat_id=str(chat["id"]),
+        chat_kind=cast(Literal["private", "group", "channel"], kind),
+        chat_title=title,
+        sender_id=str(sender["id"]),
+        sender_name=_person_name(sender),
+        sender_username=str(sender["username"]) if sender.get("username") else None,
+        text=text,
+    )
+
+
+def _parse_callback(update_id: str, callback: Mapping[str, Any]) -> InboundButtonPress | None:
+    sender = callback.get("from")
+    message = callback.get("message")
+    data = callback.get("data")
+    if not isinstance(sender, Mapping) or not isinstance(message, Mapping) or not isinstance(data, str):
+        return None
+    chat = message.get("chat")
+    if not isinstance(chat, Mapping) or "id" not in chat or "id" not in sender or "message_id" not in message:
+        return None
+    return InboundButtonPress(
+        update_id=update_id,
+        chat_id=str(chat["id"]),
+        message_id=str(message["message_id"]),
+        sender_id=str(sender["id"]),
+        sender_name=_person_name(sender),
+        sender_username=str(sender["username"]) if sender.get("username") else None,
+        callback_data=data,
+        callback_id=str(callback["id"]) if "id" in callback else None,
+    )

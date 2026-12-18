@@ -81,9 +81,14 @@ def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness
 
 
 def _deployment_checks(base: str, deployment: DeploymentState) -> list[ReadinessCheck]:
-    if not deployment.enabled or deployment.kind is not DeploymentKind.WIDGET:
+    if not deployment.enabled:
         return []
     subject = CheckSubject("deployment", deployment.id, deployment.name)
     fix = f"{base}/deployments/{deployment.id}"
-    has_entry = deployment.anonymous_ready or deployment.host_sign_in
-    return [ReadinessCheck("widget_no_entry", "done" if has_entry else "blocked", subject, fix)]
+    if deployment.kind is DeploymentKind.WIDGET:
+        has_entry = deployment.anonymous_ready or deployment.host_sign_in
+        return [ReadinessCheck("widget_no_entry", "done" if has_entry else "blocked", subject, fix)]
+    if deployment.kind is DeploymentKind.CHANNEL:
+        status = "blocked" if deployment.connection_broken else "done"
+        return [ReadinessCheck("connection_broken", status, subject, fix)]
+    return []

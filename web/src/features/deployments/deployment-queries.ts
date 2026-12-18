@@ -12,6 +12,7 @@ import {
   listApiKeysOptions,
   listApiKeysQueryKey,
   listAppDeploymentsOptions,
+  listConnectionsQueryKey,
   revokeApiKeyMutation,
   rotateDeploymentSiteKeyMutation,
   setRateLimitsMutation,
@@ -31,7 +32,11 @@ export function useCreateDeployment() {
   const queryClient = useQueryClient();
   return useMutation({
     ...createDeploymentMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: DEPLOYMENTS }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: DEPLOYMENTS }),
+        queryClient.invalidateQueries({ queryKey: listConnectionsQueryKey() }),
+      ]),
   });
 }
 
@@ -47,7 +52,11 @@ export function useDeleteDeployment() {
   const queryClient = useQueryClient();
   return useMutation({
     ...deleteDeploymentMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: DEPLOYMENTS }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: DEPLOYMENTS }),
+        queryClient.invalidateQueries({ queryKey: listConnectionsQueryKey() }),
+      ]),
   });
 }
 
