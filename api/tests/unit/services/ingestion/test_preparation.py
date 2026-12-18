@@ -52,3 +52,32 @@ def test_text_that_normalizes_to_nothing_is_refused() -> None:
     with pytest.raises(ReadError) as raised:
         prepare(extracted("​​", " \x00 "), GeneralChunking())
     assert raised.value.failure is ReadFailure.NO_TEXT
+
+
+def test_repeated_running_headers_and_footers_are_stripped_on_multipage_pdfs() -> None:
+    pages = tuple(Section(f"Quang Âm Chi Ngoại\nNội dung trang số {i}.\nTrang {i}", page=i) for i in range(1, 8))
+    prepared = prepare(
+        ExtractedDocument(sections=pages, continuous=True), GeneralChunking(max_chars=500, overlap_chars=0)
+    )
+
+    combined = "\n".join(c.content for c in prepared.chunks)
+    assert "Quang Âm Chi Ngoại" not in combined
+    assert "Trang 1" not in combined
+    assert "Trang 7" not in combined
+    assert "Nội dung trang số 1." in combined
+    assert "Nội dung trang số 7." in combined
+
+
+def test_short_documents_and_non_continuous_tables_keep_repeated_lines() -> None:
+    short = tuple(Section(f"Header\nBody {i}\nPage {i}", page=i) for i in range(1, 4))
+    short_prepared = prepare(
+        ExtractedDocument(sections=short, continuous=True), GeneralChunking(max_chars=500, overlap_chars=0)
+    )
+    assert "Header" in short_prepared.chunks[0].content
+
+    rows = tuple(Section("col: val\nstatus: ok", page=i) for i in range(1, 8))
+    table_prepared = prepare(
+        ExtractedDocument(sections=rows, continuous=False), GeneralChunking(max_chars=500, overlap_chars=0)
+    )
+    assert len(table_prepared.chunks) == 7
+    assert all("col: val" in c.content for c in table_prepared.chunks)

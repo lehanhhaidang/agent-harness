@@ -149,3 +149,41 @@ def test_full_document_parent_holds_every_section() -> None:
     assert all(len(child) <= 50 for child in parent.children)
     assert not any("leave" in child and "年假" in child for child in parent.children)
     assert full_document_parent_chunk([Section("  ")], 50) == []
+
+
+def test_continuous_parent_child_crosses_pages_and_preserves_starting_page() -> None:
+    pages = [
+        Section("\n\n".join("Page one sentence. " * 10 for _ in range(4)), page=1),
+        Section("\n\n".join("Page two sentence. " * 10 for _ in range(4)), page=2),
+        Section("\n\n".join("Page three sentence. " * 10 for _ in range(4)), page=3),
+    ]
+    merged = paragraph_parent_chunks(pages, parent_max_chars=1300, child_max_chars=400, continuous=True)
+
+    assert len(merged) == 2
+    assert merged[0].page == 1
+    assert "Page one" in merged[0].content
+    assert "Page two" in merged[0].content
+    assert merged[1].page == 2
+    assert "Page two" in merged[1].content
+    assert "Page three" in merged[1].content
+
+
+def test_continuous_general_joins_mid_sentence_page_breaks_with_space() -> None:
+    sections = [
+        Section("Hứa Thanh nhìn lên bầu trời", page=1),
+        Section("rồi bước vào sơn môn.", page=2),
+    ]
+
+    chunks = general_chunks(sections, max_chars=500, overlap_chars=50, continuous=True)
+
+    assert len(chunks) == 1
+    assert chunks[0].content == "Hứa Thanh nhìn lên bầu trời rồi bước vào sơn môn."
+    assert chunks[0].page == 1
+
+
+def test_non_continuous_sections_never_merge_rows() -> None:
+    rows = [Section("name: Alice", page=None), Section("name: Bob", page=None)]
+
+    chunks = general_chunks(rows, max_chars=1500, overlap_chars=50, continuous=False)
+
+    assert [c.content for c in chunks] == ["name: Alice", "name: Bob"]

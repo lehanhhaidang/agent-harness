@@ -34,6 +34,9 @@ class ReadWarning(StrEnum):
 class ExtractedDocument:
     sections: tuple[Section, ...]
     warnings: tuple[ReadWarning, ...] = ()
+    continuous: bool = True
+    """True for prose formats (PDF, DOCX, TXT, MD, HTML) whose sections may merge across page breaks;
+    False for tabular/record formats (CSV, XLSX) where each section is an independent row."""
 
 
 class ReadError(Exception):
