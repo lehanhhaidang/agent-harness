@@ -9,5 +9,5 @@ export {
   HTTP_UNAUTHORIZED,
 } from "./http-status";
 export { useApiErrorText } from "./use-api-error-text";
-export { zStreamedEvent } from "./generated/zod.gen";
+export { zAuditAction, zAuditActor, zStreamedEvent } from "./generated/zod.gen";
 export { widgetClient } from "./widget-client";

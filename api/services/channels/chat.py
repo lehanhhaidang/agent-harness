@@ -55,7 +55,7 @@ MAX_BUTTON_OPTIONS = 8
 MAX_BUTTON_LABEL_LENGTH = 60
 EVENT_BLOCK_MS = 2000
 TYPING_INTERVAL_SECONDS = 4.0
-RUN_WAIT_TIMEOUT_SECONDS = 180.0
+DEFAULT_RUN_WAIT_TIMEOUT_SECONDS = 330.0
 UPDATE_DEDUP_SECONDS = 24 * 60 * 60
 BUTTON_TOKEN_TTL_SECONDS = 60 * 60
 PENDING_DELIVERY_TTL_SECONDS = 24 * 60 * 60
@@ -339,6 +339,7 @@ class ChannelChatService:
     clock: Callable[[], datetime]
     inbound_queue: ChannelInboundQueue | None = None
     new_token: Callable[[int], str] = secrets.token_urlsafe
+    run_wait_timeout_seconds: float = DEFAULT_RUN_WAIT_TIMEOUT_SECONDS
 
     def accept_webhook(
         self,
@@ -508,7 +509,7 @@ class ChannelChatService:
         creds = self.connections.credentials(target.workspace_id, target.connection_id)
         plugin.send_typing(creds, ctx.chat_id)
         last_typing = time.monotonic()
-        deadline = last_typing + RUN_WAIT_TIMEOUT_SECONDS
+        deadline = last_typing + self.run_wait_timeout_seconds
         cursor = read_from
         chunks: list[str] = []
         sources: list[str] = []

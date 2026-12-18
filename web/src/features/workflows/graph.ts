@@ -57,7 +57,7 @@ export const OUTPUTS: Record<NodeKind, string[]> = {
   end: [],
 };
 
-const CAN_FAIL: NodeKind[] = ["agent", "llm", "tool"];
+export const CAN_FAIL: readonly NodeKind[] = ["agent", "llm", "tool"];
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   start: {},

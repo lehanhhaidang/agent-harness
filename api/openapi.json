@@ -5450,11 +5450,28 @@
         "title": "ReaderStatusResponse",
         "type": "object"
       },
+      "ReadinessCheckCode": {
+        "description": "Stable identifier for each readiness check shown on an agent's Overview page.",
+        "enum": [
+          "model_missing",
+          "prompt_unpublished",
+          "knowledge_not_indexed",
+          "tool_unavailable",
+          "tool_blocked",
+          "tool_changed",
+          "tool_nested_approval",
+          "many_tools",
+          "widget_no_entry",
+          "no_deployment",
+          "connection_broken"
+        ],
+        "title": "ReadinessCheckCode",
+        "type": "string"
+      },
       "ReadinessCheckResponse": {
         "properties": {
           "code": {
-            "title": "Code",
-            "type": "string"
+            "$ref": "#/components/schemas/ReadinessCheckCode"
           },
           "fix": {
             "description": "Admin UI route where the admin fixes it.",

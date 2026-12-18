@@ -13,6 +13,8 @@ import {
   type AuditEventResponse,
   listAuditEvents,
   useApiErrorText,
+  zAuditAction,
+  zAuditActor,
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import {
@@ -33,33 +35,20 @@ import { type AuditFilters, dayEnd, dayStart, exportHref } from "./audit-filters
 
 const PAGE = 50;
 const ALL = "all";
-const ACTORS: readonly AuditActor[] = ["account", "end_user", "model", "system"];
-const ACTIONS = [
-  "tool_call.allowed",
-  "tool_call.refused",
-  "tool_call.succeeded",
-  "tool_call.failed",
-  "tool_call.outcome_unknown",
-  "tool_call.tested",
-  "approval.requested",
-  "approval.approved",
-  "approval.rejected",
-  "approval.expired",
-  "approval.cancelled",
-  "config.tool_attached",
-  "config.tool_detached",
-  "config.tool_policy_changed",
-  "config.mcp_tools_approved",
-] as const satisfies readonly AuditAction[];
+const ACTORS: readonly AuditActor[] = zAuditActor.options;
+const ACTIONS: readonly AuditAction[] = zAuditAction.options;
 
 const TONES: Partial<Record<AuditAction, BadgeTone>> = {
   "tool_call.succeeded": "success",
   "approval.approved": "success",
+  "input.answered": "success",
   "tool_call.failed": "danger",
   "tool_call.refused": "danger",
   "approval.rejected": "danger",
+  "input.declined": "danger",
   "tool_call.outcome_unknown": "warning",
   "approval.expired": "warning",
+  "input.expired": "warning",
 };
 
 /** Locale keys cannot hold the dots of an action. */

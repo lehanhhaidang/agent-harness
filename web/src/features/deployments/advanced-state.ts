@@ -1,7 +1,7 @@
-import type { DeploymentResponse, ReadinessResponse } from "@/shared/api";
+import type { DeploymentResponse, ReadinessCheckCode, ReadinessResponse } from "@/shared/api";
 
 /** Readiness checks whose fix may lie in host sign-in. */
-const DEPLOYMENT_BLOCKERS = new Set(["widget_no_entry"]);
+const DEPLOYMENT_BLOCKERS: ReadonlySet<ReadinessCheckCode> = new Set(["widget_no_entry"]);
 
 /** True once the admin has set up anything under Advanced, so the section opens by default. */
 export function usesAdvancedSettings(deployment: DeploymentResponse): boolean {

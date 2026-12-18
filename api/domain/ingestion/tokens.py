@@ -10,11 +10,11 @@ produce the same tokens.
 import re
 import unicodedata
 
-_CJK = "぀-ゟ゠-ヿㇰ-ㇿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ"
+CJK_LETTERS = "\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f"
 """Hiragana, Katakana (with phonetic extensions and half-width), CJK ideographs (with extension A, compatibility)."""
-_TOKEN = re.compile(rf"[{_CJK}]+|[^\W{_CJK}_]+")
+_TOKEN = re.compile(rf"[{CJK_LETTERS}]+|[^\W{CJK_LETTERS}_]+")
 """A run of CJK characters, or a run of other word characters (letters and digits)."""
-_CJK_RUN = re.compile(rf"[{_CJK}]+")
+_CJK_RUN = re.compile(rf"[{CJK_LETTERS}]+")
 
 
 def tokenize(text: str) -> list[str]:

@@ -1383,10 +1383,29 @@ export const zReaderStatusResponse = z.object({
 });
 
 /**
+ * ReadinessCheckCode
+ *
+ * Stable identifier for each readiness check shown on an agent's Overview page.
+ */
+export const zReadinessCheckCode = z.enum([
+    'model_missing',
+    'prompt_unpublished',
+    'knowledge_not_indexed',
+    'tool_unavailable',
+    'tool_blocked',
+    'tool_changed',
+    'tool_nested_approval',
+    'many_tools',
+    'widget_no_entry',
+    'no_deployment',
+    'connection_broken'
+]);
+
+/**
  * ReadinessCheckResponse
  */
 export const zReadinessCheckResponse = z.object({
-    code: z.string(),
+    code: zReadinessCheckCode,
     fix: z.string(),
     status: z.enum([
         'done',

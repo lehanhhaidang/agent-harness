@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { zAuditAction, zReadinessCheckCode } from "@/shared/api/generated/zod.gen";
+
 import { resources, supportedLanguages } from "./resources";
 
 function keyPaths(value: unknown, prefix = ""): string[] {
@@ -27,5 +29,19 @@ describe("locales", () => {
 
   it.each(supportedLanguages)("%s uses the variables the English text gets", (language) => {
     expect(variables(resources[language])).toEqual(variables(resources.en));
+  });
+
+  it("translates every OpenAPI AuditAction", () => {
+    const keys = new Set(Object.keys(resources.en.common.audit.actions));
+    for (const action of zAuditAction.options) {
+      expect(keys.has(action.replace(".", "_"))).toBe(true);
+    }
+  });
+
+  it("translates every OpenAPI ReadinessCheckCode", () => {
+    const keys = new Set(Object.keys(resources.en.common.readiness.checks));
+    for (const code of zReadinessCheckCode.options) {
+      expect(keys.has(code)).toBe(true);
+    }
   });
 });

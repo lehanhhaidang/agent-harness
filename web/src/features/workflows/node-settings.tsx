@@ -15,6 +15,7 @@ import {
 } from "@/shared/api";
 import { CheckboxField, Input } from "@/shared/ui";
 
+import { LIMITS, OPERATORS } from "./checks";
 import type { FieldIssue } from "./field-issues";
 import { canFail, type GraphNode, type NodeKind } from "./graph";
 import {
@@ -442,24 +443,13 @@ function KnowledgeSettings(props: SettingsProps) {
         label={t("workflows.knowledge.topK")}
         value={props.settings.top_k ?? 5}
         min={1}
-        max={20}
+        max={LIMITS.topK}
         onChange={(value) => set("top_k", value)}
         issue={props.issueOf("top_k")}
       />
     </>
   );
 }
-
-const OPERATORS = [
-  "equals",
-  "not_equals",
-  "contains",
-  "not_contains",
-  "greater_than",
-  "less_than",
-  "is_empty",
-  "is_not_empty",
-] as const;
 
 type Rule = { left: string; operator: string; right?: string };
 
@@ -630,7 +620,7 @@ function LoopSettings(props: SettingsProps) {
         label={t("workflows.loop.waitSeconds")}
         value={props.settings.wait_seconds ?? 30}
         min={0}
-        max={3600}
+        max={LIMITS.loopWaitSeconds}
         onChange={(value) => set("wait_seconds", value)}
         issue={props.issueOf("wait_seconds")}
       />
@@ -638,7 +628,7 @@ function LoopSettings(props: SettingsProps) {
         label={t("workflows.loop.maxRounds")}
         value={props.settings.max_rounds ?? 10}
         min={1}
-        max={100}
+        max={LIMITS.loopRounds}
         onChange={(value) => set("max_rounds", value)}
         issue={props.issueOf("max_rounds")}
       />
@@ -700,7 +690,7 @@ function AskSettings(props: SettingsProps) {
         label={t("workflows.ask.waitHours")}
         value={props.settings.wait_hours ?? 24}
         min={1}
-        max={720}
+        max={LIMITS.waitHours}
         onChange={(value) => set("wait_hours", value)}
         issue={props.issueOf("wait_hours")}
       />
@@ -761,7 +751,7 @@ function FailureSettings(props: SettingsProps) {
         label={t("workflows.failure.retry")}
         value={props.settings.retry ?? 0}
         min={0}
-        max={3}
+        max={LIMITS.retries}
         onChange={(value) => set("retry", value)}
         issue={props.issueOf("retry")}
       />

@@ -35,7 +35,6 @@ from services.chat.service import shown_source
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
-READ_BLOCK_MS = 1000
 REFUSALS: dict[str, Literal["rejected", "expired"]] = {
     ToolErrorCode.APPROVAL_REJECTED: "rejected",
     ToolErrorCode.APPROVAL_EXPIRED: "expired",

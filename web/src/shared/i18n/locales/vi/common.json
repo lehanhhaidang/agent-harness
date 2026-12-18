@@ -785,9 +785,6 @@
       "no_deployment": {
         "failing": "Người dùng cuối chưa truy cập được. Thêm deployment, hoặc dùng agent trong workflow hay làm tool."
       },
-      "console_replaced": {
-        "failing": "{{name}} đang tắt: trợ lý console của agent khác đang hoạt động"
-      },
       "prompt_unpublished": {
         "done": "Prompt đã được xuất bản",
         "failing": "Prompt chưa được xuất bản"
@@ -1448,6 +1445,15 @@
       "approval_rejected": "Đã từ chối",
       "approval_expired": "Hết hạn duyệt",
       "approval_cancelled": "Hủy yêu cầu duyệt",
+      "input_requested": "Hỏi người dùng",
+      "input_answered": "Đã trả lời",
+      "input_declined": "Đã từ chối trả lời",
+      "input_cancelled": "Hủy câu hỏi",
+      "input_expired": "Hết hạn trả lời",
+      "workflow_published": "Xuất bản workflow",
+      "workflow_turned_on": "Bật workflow",
+      "workflow_turned_off": "Tắt workflow",
+      "workflow_run_started": "Bắt đầu chạy workflow",
       "config_tool_attached": "Gắn công cụ",
       "config_tool_detached": "Gỡ công cụ",
       "config_tool_policy_changed": "Đổi quyền công cụ",

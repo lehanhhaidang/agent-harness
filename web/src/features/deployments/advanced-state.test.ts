@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { DeploymentResponse, ReadinessResponse } from "@/shared/api";
+import type { DeploymentResponse, ReadinessCheckCode, ReadinessResponse } from "@/shared/api";
 
 import { needsAttention, usesAdvancedSettings } from "./advanced-state";
 
@@ -10,7 +10,7 @@ const base = {
   jwks_url: null,
 } as unknown as DeploymentResponse;
 
-function check(code: string, status: "done" | "blocked", id = "d1") {
+function check(code: ReadinessCheckCode, status: "done" | "blocked", id = "d1") {
   return { code, status, fix: "", subject: { id, kind: "deployment", name: "Widget" } } as const;
 }
 
