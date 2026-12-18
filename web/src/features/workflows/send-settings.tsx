@@ -18,6 +18,9 @@ export function SendSettings(props: SettingsProps) {
   const set = (name: string, value: unknown) =>
     props.onChange({ ...props.settings, [name]: value });
   const connectionId = String(props.settings.connection_id ?? "");
+  const channel = connections.data?.find((c) => c.id === connectionId)?.channel;
+  const chatHint =
+    channel === "discord" ? t("workflows.send.discordChatHint") : t("workflows.send.chatHint");
   const options = (connections.data ?? []).map((c) => ({
     value: c.id,
     label: c.account.username ? `${c.name} (@${c.account.username})` : c.name,
@@ -52,9 +55,13 @@ export function SendSettings(props: SettingsProps) {
           </Link>
         </p>
       ) : null}
-      {textSetting("chat", t("workflows.send.chat"), false, t("workflows.send.chatHint"))}
+      {textSetting("chat", t("workflows.send.chat"), false, chatHint)}
       {connectionId ? (
-        <RecentChats connectionId={connectionId} onPick={(chat) => set("chat", chat)} />
+        <RecentChats
+          connectionId={connectionId}
+          channel={channel}
+          onPick={(chat) => set("chat", chat)}
+        />
       ) : null}
       {textSetting("message", t("workflows.fields.message"), true)}
       <ChoiceSetting
@@ -73,15 +80,19 @@ export function SendSettings(props: SettingsProps) {
 
 function RecentChats({
   connectionId,
+  channel,
   onPick,
 }: {
   connectionId: string;
+  channel?: string;
   onPick: (chat: string) => void;
 }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const [asked, setAsked] = useState(false);
   const chats = useRecentChats(connectionId, asked);
+  const notListed =
+    channel === "discord" ? t("workflows.send.discordNotListed") : t("workflows.send.notListed");
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -120,9 +131,7 @@ function RecentChats({
           ))}
         </ul>
       ) : null}
-      {asked && !chats.isFetching ? (
-        <p className="text-xs text-muted">{t("workflows.send.notListed")}</p>
-      ) : null}
+      {asked && !chats.isFetching ? <p className="text-xs text-muted">{notListed}</p> : null}
     </div>
   );
 }

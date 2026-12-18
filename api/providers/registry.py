@@ -14,6 +14,7 @@ import httpx
 from pydantic_ai.models import Model
 
 from libs.outbound_http import GuardedOutboundHttp, OutboundHttp
+from providers.channel.discord import DiscordChannelPlugin
 from providers.channel.telegram import TelegramChannelPlugin
 from providers.embedding.openai import OpenAIEmbeddingPlugin
 from providers.embedding.openrouter import OpenRouterEmbeddingPlugin
@@ -98,7 +99,7 @@ class ChannelPluginCatalog:
 
 
 def build_channel_catalog(outbound: OutboundHttp) -> ChannelPluginCatalog:
-    return ChannelPluginCatalog([TelegramChannelPlugin(outbound)])
+    return ChannelPluginCatalog([TelegramChannelPlugin(outbound), DiscordChannelPlugin(outbound)])
 
 
 def builtin_model_plugins(outbound: OutboundHttp) -> list[ModelPlugin]:
