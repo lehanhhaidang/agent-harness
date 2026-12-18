@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from enums.deployments import DeploymentKind
+from enums.readiness import ReadinessCheckCode
 from libs.caller import AppId, WorkspaceId
 
 CheckStatus = Literal["done", "missing", "blocked", "warning"]
@@ -75,7 +76,7 @@ class CheckSubject:
 
 @dataclass(frozen=True, slots=True)
 class ReadinessCheck:
-    code: str
+    code: ReadinessCheckCode
     status: CheckStatus
     subject: CheckSubject
     fix: str

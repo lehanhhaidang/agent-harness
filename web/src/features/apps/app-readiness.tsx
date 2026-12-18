@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import {
   getAppReadinessOptions,
   getAppReadinessQueryKey,
+  type ReadinessCheckCode,
   type ReadinessCheckResponse,
   type ReadinessResponse,
   useApiErrorText,
@@ -18,7 +19,7 @@ import { cx, FormError, ListCard, PageHeader, Skeleton } from "@/shared/ui";
 type Status = ReadinessCheckResponse["status"];
 type Group = "model" | "prompt" | "knowledge" | "tools" | "deployments";
 
-const GROUP_OF: Record<string, Group> = {
+const GROUP_OF: Record<ReadinessCheckCode, Group> = {
   model_missing: "model",
   prompt_unpublished: "prompt",
   knowledge_not_indexed: "knowledge",
@@ -29,7 +30,6 @@ const GROUP_OF: Record<string, Group> = {
   many_tools: "tools",
   widget_no_entry: "deployments",
   no_deployment: "deployments",
-  console_replaced: "deployments",
   connection_broken: "deployments",
 };
 const GROUPS: readonly Group[] = ["model", "prompt", "knowledge", "tools", "deployments"];
@@ -139,7 +139,9 @@ export function ReadinessPanel({ appId }: { appId: string }) {
   const count = toFix(readiness.data);
   const grouped = GROUPS.map((group) => ({
     group,
-    checks: readiness.data.checks.filter((check) => GROUP_OF[check.code] === group),
+    checks: readiness.data.checks.filter(
+      (check) => (GROUP_OF[check.code] ?? "deployments") === group,
+    ),
   })).filter((entry) => entry.checks.length > 0);
 
   return (

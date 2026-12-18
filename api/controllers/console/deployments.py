@@ -16,6 +16,7 @@ from enums.channels import (
     DiscordReplyScope,
 )
 from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
+from enums.readiness import ReadinessCheckCode
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller
 from services.channels.contracts import AllowedChannelUser, ChannelDeploymentSettings, ConnectionId
@@ -536,7 +537,7 @@ class CheckSubjectResponse(BaseModel):
 
 
 class ReadinessCheckResponse(BaseModel):
-    code: str
+    code: ReadinessCheckCode
     status: Literal["done", "missing", "blocked", "warning"]
     subject: CheckSubjectResponse
     fix: str = Field(description="Admin UI route where the admin fixes it.")

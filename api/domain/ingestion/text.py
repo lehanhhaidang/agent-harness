@@ -8,12 +8,15 @@ Invariant: `normalize_text` is idempotent.
 import re
 import unicodedata
 
+from domain.ingestion.tokens import CJK_LETTERS
+
 _ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
 """Zero-width spaces and joiners, word joiner, byte order mark, soft hyphen."""
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f￾￿]")
 _SPACES = re.compile(r"[ \t   -   　]+")
 _BLANK_LINES = re.compile(r"\n{3,}")
-_CJK = r"、-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯"
+_CJK_PUNCTUATION = "\u3001-\u303f\uff00-\uffef"
+_CJK = f"{CJK_LETTERS}{_CJK_PUNCTUATION}"
 _CJK_GAP = re.compile(rf"(?<=[{_CJK}]) (?=[{_CJK}])")
 """A space between two Chinese or Japanese characters. Their text has none; OCR (Tesseract) adds one
 between every character, which would break keyword bigrams."""

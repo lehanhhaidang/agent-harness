@@ -6,7 +6,7 @@
  * whether agents, tools, and knowledge bases exist. Both sides run the cases in
  * `api/tests/fixtures/workflow_checks.json`, so they cannot drift apart unnoticed.
  */
-import { type Graph, type GraphNode, handlesOf, type NodeKind, OUTPUTS } from "./graph";
+import { CAN_FAIL, type Graph, type GraphNode, handlesOf, type NodeKind, OUTPUTS } from "./graph";
 
 export type Problem = { code: string; node: string | null; setting: string | null };
 
@@ -17,10 +17,9 @@ const REFERENCE = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)((?:\.[A-Za-z0-9_]+)*)\s*\}\}/g
 const WHOLE_REFERENCE = /^\{\{\s*[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*\s*\}\}$/;
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
-const CAN_FAIL: NodeKind[] = ["agent", "llm", "tool"];
-const STEP_TYPES: NodeKind[] = ["agent", "llm", "tool"];
+const STEP_TYPES: readonly NodeKind[] = ["agent", "llm", "tool"];
 const TOOL_MODES = ["allow", "approval"];
-const OPERATORS = [
+export const OPERATORS = [
   "equals",
   "not_equals",
   "contains",
@@ -29,11 +28,11 @@ const OPERATORS = [
   "less_than",
   "is_empty",
   "is_not_empty",
-];
+] as const;
 const UNARY = ["is_empty", "is_not_empty"];
 const ASK_KINDS = ["approval", "confirm", "choose", "form"];
 const FIELD_TYPES = ["string", "number", "integer", "boolean", "array"];
-const LIMITS = {
+export const LIMITS = {
   retries: 3,
   topK: 20,
   rules: 20,
@@ -305,7 +304,9 @@ function knowledgeProblems(settings: Settings): Found[] {
 }
 
 function ruleOk(rule: unknown): boolean {
-  if (!isObject(rule) || !OPERATORS.includes(String(rule.operator))) return false;
+  if (!isObject(rule) || !(OPERATORS as readonly string[]).includes(String(rule.operator))) {
+    return false;
+  }
   if (typeof rule.left !== "string" || !rule.left) return false;
   return UNARY.includes(String(rule.operator)) || typeof rule.right === "string";
 }

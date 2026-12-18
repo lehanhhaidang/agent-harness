@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from enums.deployments import DeploymentKind
+from enums.readiness import ReadinessCheckCode
 from libs.caller import AdminCaller, AppId
 from services.readiness.contracts import (
     AppState,
@@ -41,16 +42,22 @@ def tool_checks(app_id: AppId, tools: tuple[ToolState, ...], warn_above: int) ->
     for tool in tools:
         fix = f"{page}#{tool.name}"
         subject = CheckSubject("tool", tool.name, tool.name)
-        checks.append(ReadinessCheck("tool_unavailable", "done" if tool.usable else "blocked", subject, fix))
+        checks.append(
+            ReadinessCheck(ReadinessCheckCode.TOOL_UNAVAILABLE, "done" if tool.usable else "blocked", subject, fix)
+        )
         for code, found in (
-            ("tool_blocked", tool.blocked_for_all),
-            ("tool_changed", tool.changed),
-            ("tool_nested_approval", tool.nested_approval),
+            (ReadinessCheckCode.TOOL_BLOCKED, tool.blocked_for_all),
+            (ReadinessCheckCode.TOOL_CHANGED, tool.changed),
+            (ReadinessCheckCode.TOOL_NESTED_APPROVAL, tool.nested_approval),
         ):
             if found:
                 checks.append(ReadinessCheck(code, "warning", subject, fix))
     if len(tools) > warn_above:
-        checks.append(ReadinessCheck("many_tools", "warning", CheckSubject("app", str(app_id), str(len(tools))), page))
+        checks.append(
+            ReadinessCheck(
+                ReadinessCheckCode.MANY_TOOLS, "warning", CheckSubject("app", str(app_id), str(len(tools))), page
+            )
+        )
     return checks
 
 
@@ -60,22 +67,22 @@ def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness
     has_model = bool(state.model_provider and state.model_name and state.model_provider in state.configured_providers)
     checks: list[ReadinessCheck] = []
     if has_model:
-        checks.append(ReadinessCheck("model_missing", "done", app, f"{base}/model"))
+        checks.append(ReadinessCheck(ReadinessCheckCode.MODEL_MISSING, "done", app, f"{base}/model"))
     else:
         fix = "/providers" if state.model_provider else f"{base}/model"
-        checks.append(ReadinessCheck("model_missing", "missing", app, fix))
+        checks.append(ReadinessCheck(ReadinessCheckCode.MODEL_MISSING, "missing", app, fix))
     in_use = any(d.enabled for d in state.deployments)
     prompt_status = "done" if state.prompt_published else "blocked" if in_use else "warning"
-    checks.append(ReadinessCheck("prompt_unpublished", prompt_status, app, f"{base}/prompt"))
+    checks.append(ReadinessCheck(ReadinessCheckCode.PROMPT_UNPUBLISHED, prompt_status, app, f"{base}/prompt"))
     for kb in state.knowledge:
         subject = CheckSubject("knowledge_base", kb.id, kb.name)
         status = "done" if kb.indexed else "warning"
-        checks.append(ReadinessCheck("knowledge_not_indexed", status, subject, f"{base}/knowledge"))
+        checks.append(ReadinessCheck(ReadinessCheckCode.KNOWLEDGE_NOT_INDEXED, status, subject, f"{base}/knowledge"))
     for deployment in state.deployments:
         checks.extend(_deployment_checks(base, deployment))
     if not in_use:
         # A warning, not a failure: an agent used only in workflows or as a tool needs no deployment (spec AC-02).
-        checks.append(ReadinessCheck("no_deployment", "warning", app, f"{base}/deployments"))
+        checks.append(ReadinessCheck(ReadinessCheckCode.NO_DEPLOYMENT, "warning", app, f"{base}/deployments"))
     checks.extend(tools)
     return Readiness(ready=not any(c.status in NOT_READY for c in checks), checks=tuple(checks))
 
@@ -87,8 +94,8 @@ def _deployment_checks(base: str, deployment: DeploymentState) -> list[Readiness
     fix = f"{base}/deployments/{deployment.id}"
     if deployment.kind is DeploymentKind.WIDGET:
         has_entry = deployment.anonymous_ready or deployment.host_sign_in
-        return [ReadinessCheck("widget_no_entry", "done" if has_entry else "blocked", subject, fix)]
+        return [ReadinessCheck(ReadinessCheckCode.WIDGET_NO_ENTRY, "done" if has_entry else "blocked", subject, fix)]
     if deployment.kind is DeploymentKind.CHANNEL:
         status = "blocked" if deployment.connection_broken else "done"
-        return [ReadinessCheck("connection_broken", status, subject, fix)]
+        return [ReadinessCheck(ReadinessCheckCode.CONNECTION_BROKEN, status, subject, fix)]
     return []

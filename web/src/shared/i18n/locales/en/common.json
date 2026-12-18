@@ -787,9 +787,6 @@
       "no_deployment": {
         "failing": "Not reachable by end users yet. Add a deployment, or use the agent in a workflow or as a tool."
       },
-      "console_replaced": {
-        "failing": "{{name}} is off: another agent's console assistant is active"
-      },
       "prompt_unpublished": {
         "done": "The prompt is published",
         "failing": "The prompt is not published yet"
@@ -1448,6 +1445,15 @@
       "approval_rejected": "Rejected",
       "approval_expired": "Approval expired",
       "approval_cancelled": "Approval cancelled",
+      "input_requested": "Question asked",
+      "input_answered": "Question answered",
+      "input_declined": "Question declined",
+      "input_cancelled": "Question cancelled",
+      "input_expired": "Question expired",
+      "workflow_published": "Workflow published",
+      "workflow_turned_on": "Workflow turned on",
+      "workflow_turned_off": "Workflow turned off",
+      "workflow_run_started": "Workflow run started",
       "config_tool_attached": "Tool attached",
       "config_tool_detached": "Tool removed",
       "config_tool_policy_changed": "Policy changed",

@@ -3187,13 +3187,17 @@ export type ReaderStatusResponse = {
 };
 
 /**
+ * ReadinessCheckCode
+ *
+ * Stable identifier for each readiness check shown on an agent's Overview page.
+ */
+export type ReadinessCheckCode = 'model_missing' | 'prompt_unpublished' | 'knowledge_not_indexed' | 'tool_unavailable' | 'tool_blocked' | 'tool_changed' | 'tool_nested_approval' | 'many_tools' | 'widget_no_entry' | 'no_deployment' | 'connection_broken';
+
+/**
  * ReadinessCheckResponse
  */
 export type ReadinessCheckResponse = {
-    /**
-     * Code
-     */
-    code: string;
+    code: ReadinessCheckCode;
     /**
      * Fix
      *
