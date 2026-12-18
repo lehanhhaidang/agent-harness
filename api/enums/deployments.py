@@ -8,6 +8,8 @@ class DeploymentKind(StrEnum):
     CONSOLE = "console"
     STANDALONE = "standalone"
     API = "api"
+    CHANNEL = "channel"
+    """A messaging platform bot bound to one workspace channel connection (specs P4-08, P4-12)."""
     APP_TOOL = "app_tool"
     """Hidden channel through which another app calls this one as a tool (spec P3-04); never listed or edited."""
     PLAYGROUND = "playground"

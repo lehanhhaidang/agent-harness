@@ -4,13 +4,20 @@ A channel plugin is described by a manifest and implements `ChannelPlugin`. Like
 settings or the database: it receives validated, decrypted credentials.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
-from enums.channels import ChannelErrorKind, ConnectionStatus
+from enums.channels import (
+    ChannelAccessMode,
+    ChannelConnectionState,
+    ChannelErrorKind,
+    ChannelReceiveMode,
+    ConnectionStatus,
+    DiscordReplyScope,
+)
 from libs.caller import WorkspaceId
 from services.providers.contracts import CredentialValues, FormField
 
@@ -29,6 +36,76 @@ class ChannelPluginManifest:
     """Longer texts are split before sending."""
     buttons: bool
     """Whether a message can carry answer buttons."""
+    receive_modes: tuple[ChannelReceiveMode, ...] = ()
+    """How deployments on this channel receive incoming messages."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelButton:
+    id: str
+    label: str
+
+
+@dataclass(frozen=True, slots=True)
+class MessageEdit:
+    chat: str
+    message_id: str
+    text: str
+    buttons: tuple[ChannelButton, ...] = ()
+    chosen_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InboundMessage:
+    """One normalized message sent by a user on a messaging platform (specs P4-08, P4-12)."""
+
+    update_id: str
+    chat_id: str
+    chat_kind: Literal["private", "group", "channel"]
+    chat_title: str
+    sender_id: str
+    sender_name: str
+    sender_username: str | None = None
+    text: str | None = None
+    """None when the message contained only media (photo, voice, file) with no text."""
+    is_mention: bool = False
+    """True when the bot was explicitly mentioned in a guild/group channel."""
+
+
+@dataclass(frozen=True, slots=True)
+class InboundButtonPress:
+    """One normalized button click from an `Ask the user` prompt."""
+
+    update_id: str
+    chat_id: str
+    message_id: str
+    sender_id: str
+    sender_name: str
+    callback_data: str
+    sender_username: str | None = None
+    callback_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AllowedChannelUser:
+    id: str
+    name: str = ""
+    username: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelDeploymentSettings:
+    """Settings of a `channel` deployment (specs P4-08 part C, P4-12)."""
+
+    receive_mode: ChannelReceiveMode
+    access_mode: ChannelAccessMode = ChannelAccessMode.ANYONE
+    allowed_users: tuple[AllowedChannelUser, ...] = ()
+    welcome_message: str | None = None
+    discord_scope: DiscordReplyScope = DiscordReplyScope.DM_AND_MENTIONS
+    connection_state: ChannelConnectionState = ChannelConnectionState.DISCONNECTED
+    connection_error: str | None = None
+    webhook_secret: str | None = None
+    """Telegram webhook secret token; never returned to Admin UI clients."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,6 +296,40 @@ class ChannelPlugin(Protocol):
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
         """Chats the account has seen lately. Raises `ChannelSendError` (`refused` when the platform cannot list
         them, such as a Telegram bot receiving through a webhook)."""
+        ...
+
+    def send_buttons(
+        self, credentials: CredentialValues, chat: str, message: OutgoingMessage, buttons: Sequence[ChannelButton]
+    ) -> str:
+        """Send one message with interactive answer buttons; returns the platform's message id."""
+        ...
+
+    def edit_message(self, credentials: CredentialValues, edit: MessageEdit) -> None:
+        """Update a sent message (for locking buttons and marking the chosen answer). Best-effort."""
+        ...
+
+    def send_typing(self, credentials: CredentialValues, chat: str) -> None:
+        """Show a typing indicator while the agent works. Best-effort; never raises."""
+        ...
+
+    def connect_webhook(self, credentials: CredentialValues, url: str, secret_token: str) -> None:
+        """Register an incoming webhook route on the platform. Raises `ChannelSendError`."""
+        ...
+
+    def disconnect_webhook(self, credentials: CredentialValues) -> None:
+        """Remove an incoming webhook route on the platform. Raises `ChannelSendError`."""
+        ...
+
+    def poll_updates(self, credentials: CredentialValues, *, offset: int | None, timeout: int) -> list[dict[str, Any]]:
+        """Fetch incoming updates via long polling (Telegram). Raises `ChannelSendError`."""
+        ...
+
+    def answer_callback(self, credentials: CredentialValues, callback_id: str, text: str | None = None) -> None:
+        """Close a button click spinner on platforms that require it (Telegram). Best-effort."""
+        ...
+
+    def parse_update(self, update: Mapping[str, Any]) -> InboundMessage | InboundButtonPress | None:
+        """Normalize one raw webhook/polling update into a message or button press, or None if ignored."""
         ...
 
 

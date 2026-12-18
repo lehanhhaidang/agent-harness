@@ -36,6 +36,15 @@ export const zAddDocumentsBody = z.object({
 });
 
 /**
+ * AllowedChannelUserSchema
+ */
+export const zAllowedChannelUserSchema = z.object({
+    id: z.string().min(1).max(128),
+    name: z.string().max(255).optional().default(''),
+    username: z.string().max(255).nullish()
+});
+
+/**
  * AnonymousSessionRequest
  */
 export const zAnonymousSessionRequest = z.object({
@@ -251,6 +260,29 @@ export const zCallerResponse = z.object({
     end_user_id: z.uuid(),
     kind: z.string()
 });
+
+/**
+ * ChannelAccessMode
+ */
+export const zChannelAccessMode = z.enum(['anyone', 'allowlist']);
+
+/**
+ * ChannelConnectionState
+ */
+export const zChannelConnectionState = z.enum([
+    'connected',
+    'disconnected',
+    'error'
+]);
+
+/**
+ * ChannelReceiveMode
+ */
+export const zChannelReceiveMode = z.enum([
+    'webhook',
+    'polling',
+    'gateway'
+]);
 
 /**
  * ChatErrorCode
@@ -500,10 +532,29 @@ export const zDeploymentKind = z.enum([
     'console',
     'standalone',
     'api',
+    'channel',
     'app_tool',
     'playground',
     'workflow'
 ]);
+
+/**
+ * DiscordReplyScope
+ */
+export const zDiscordReplyScope = z.enum(['dm_only', 'dm_and_mentions']);
+
+/**
+ * ChannelDeploymentSettingsResponse
+ */
+export const zChannelDeploymentSettingsResponse = z.object({
+    access_mode: zChannelAccessMode,
+    allowed_users: z.array(zAllowedChannelUserSchema),
+    connection_error: z.string().nullable(),
+    connection_state: zChannelConnectionState,
+    discord_scope: zDiscordReplyScope,
+    receive_mode: zChannelReceiveMode,
+    welcome_message: z.string().nullable()
+});
 
 /**
  * DocumentRequest
@@ -620,7 +671,9 @@ export const zChannelResponse = z.object({
     description: z.string(),
     label: z.string(),
     max_message_length: z.int(),
-    name: z.string()
+    name: z.string(),
+    public_https_available: z.boolean(),
+    receive_modes: z.array(zChannelReceiveMode)
 });
 
 /**
@@ -996,12 +1049,15 @@ export const zCreateAppBody = z.object({
  * NewDeploymentBody
  */
 export const zNewDeploymentBody = z.object({
+    connection_id: z.uuid().nullish(),
     kind: z.enum([
         'widget',
         'standalone',
-        'api'
+        'api',
+        'channel'
     ]),
-    name: z.string().min(1).max(128)
+    name: z.string().min(1).max(128),
+    receive_mode: zChannelReceiveMode.nullish()
 });
 
 /**
@@ -1734,7 +1790,10 @@ export const zDeploymentResponse = z.object({
     anonymous_enabled: z.boolean(),
     app_id: z.uuid(),
     appearance: zDeploymentAppearanceSchema,
+    channel: z.string().nullish(),
+    channel_settings: zChannelDeploymentSettingsResponse.nullish(),
     code: z.string(),
+    connection_id: z.uuid().nullish(),
     created_at: z.iso.datetime(),
     enabled: z.boolean(),
     history_enabled: z.boolean(),
@@ -1761,14 +1820,19 @@ export const zStandaloneAccessMode = z.enum(['public', 'private']);
 export const zDeploymentPatchBody = z.object({
     access_mode: zStandaloneAccessMode.nullish(),
     allowed_origins: z.array(z.string()).nullish(),
+    allowed_users: z.array(zAllowedChannelUserSchema).nullish(),
     anonymous_enabled: z.boolean().nullish(),
     appearance: zDeploymentAppearanceSchema.nullish(),
+    channel_access_mode: zChannelAccessMode.nullish(),
+    discord_scope: zDiscordReplyScope.nullish(),
     enabled: z.boolean().nullish(),
     history_enabled: z.boolean().nullish(),
     jwks_url: z.string().max(2048).nullish(),
     jwt_audience: z.string().max(2048).nullish(),
     jwt_issuer: z.string().max(2048).nullish(),
-    name: z.string().min(1).max(128).nullish()
+    name: z.string().min(1).max(128).nullish(),
+    receive_mode: zChannelReceiveMode.nullish(),
+    welcome_message: z.string().max(1000).nullish()
 });
 
 /**
@@ -3968,6 +4032,26 @@ export const zSetUploadLimitsResponse = zUploadLimitsResponse;
  * Successful Response
  */
 export const zGetHealthResponse = zHealthResponse;
+
+/**
+ * Body
+ */
+export const zTelegramWebhookBody = z.record(z.string(), z.unknown());
+
+export const zTelegramWebhookHeaders = z.object({
+    'x-telegram-bot-api-secret-token': z.string().nullish()
+});
+
+export const zTelegramWebhookPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Response Telegram Webhook
+ *
+ * Successful Response
+ */
+export const zTelegramWebhookResponse = z.record(z.string(), z.boolean());
 
 export const zStartWorkflowFromHookPath = z.object({
     token: z.string()

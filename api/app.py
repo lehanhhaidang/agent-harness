@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 
 from configs import HarnessSettings
 from controllers.approval_errors import register_approval_error_handlers
+from controllers.channel_hooks import router as channel_hooks_router
 from controllers.console.api_keys import router as console_api_keys_router
 from controllers.console.app_tools import router as console_app_tools_router
 from controllers.console.approvals import router as console_approvals_router
@@ -120,6 +121,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_workflows_router,
         console_workflow_requests_router,
         workflow_hooks_router,
+        channel_hooks_router,
         widget_session_router,
         widget_chat_router,
         v1_chat_router,

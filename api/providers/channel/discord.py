@@ -6,20 +6,24 @@ Malformed tokens and non-snowflake targets are rejected before calling Discord t
 
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import httpx
 
-from enums.channels import ChannelErrorKind
+from enums.channels import ChannelErrorKind, ChannelReceiveMode
 from enums.providers import FieldType
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from services.channels.contracts import (
     ChannelAccount,
+    ChannelButton,
     ChannelCheck,
     ChannelPluginManifest,
     ChannelSendError,
     ChatInfo,
+    InboundButtonPress,
+    InboundMessage,
+    MessageEdit,
     OutgoingMessage,
 )
 from services.providers.contracts import CredentialValues, FormField
@@ -65,6 +69,7 @@ MANIFEST = ChannelPluginManifest(
     ),
     max_message_length=MAX_LENGTH,
     buttons=True,
+    receive_modes=(ChannelReceiveMode.GATEWAY,),
 )
 
 
@@ -122,6 +127,64 @@ class DiscordChannelPlugin:
         for guild_id, guild_name in guilds:
             chats.extend(self._guild_channels(token, guild_id, guild_name))
         return chats
+
+    def send_buttons(
+        self, credentials: CredentialValues, chat: str, message: OutgoingMessage, buttons: Sequence[ChannelButton]
+    ) -> str:
+        token = credentials.get("bot_token", "").strip()
+        channel_id = self._resolve_channel(token, chat)
+        payload = {"content": message.text, "components": _button_rows(buttons)}
+        status, body, retry_after = self._send_post(f"/channels/{channel_id}/messages", token, payload)
+        if status in (200, 201) and isinstance(body, dict):
+            return str(body.get("id", ""))
+        raise _send_error(status, body, retry_after)
+
+    def edit_message(self, credentials: CredentialValues, edit: MessageEdit) -> None:
+        """Disable all buttons and highlight the chosen option green with a checkmark (spec P4-12)."""
+        token = credentials.get("bot_token", "").strip()
+        try:
+            channel_id = self._resolve_channel(token, edit.chat)
+        except ChannelSendError:
+            return
+        payload: dict[str, Any] = {"content": edit.text[:MAX_LENGTH]}
+        if edit.buttons:
+            payload["components"] = _button_rows(edit.buttons, disabled=True, chosen_id=edit.chosen_id)
+        try:
+            self._request(
+                "PATCH",
+                f"/channels/{channel_id}/messages/{edit.message_id}",
+                token,
+                json=payload,
+                timeout=CHECK_TIMEOUT_SECONDS,
+            )
+        except (httpx.HTTPError, OutboundRefusedError, ValueError):
+            return
+
+    def send_typing(self, credentials: CredentialValues, chat: str) -> None:
+        token = credentials.get("bot_token", "").strip()
+        try:
+            channel_id = self._resolve_channel(token, chat)
+            self._request("POST", f"/channels/{channel_id}/typing", token, timeout=CHECK_TIMEOUT_SECONDS)
+        except (ChannelSendError, httpx.HTTPError, OutboundRefusedError, ValueError):
+            return
+
+    def connect_webhook(self, credentials: CredentialValues, url: str, secret_token: str) -> None:
+        del credentials, url, secret_token
+        raise ChannelSendError("refused", "Discord receives messages over the Gateway, not a webhook.")
+
+    def disconnect_webhook(self, credentials: CredentialValues) -> None:
+        del credentials
+
+    def poll_updates(self, credentials: CredentialValues, *, offset: int | None, timeout: int) -> list[dict[str, Any]]:
+        del credentials, offset, timeout
+        return []
+
+    def answer_callback(self, credentials: CredentialValues, callback_id: str, text: str | None = None) -> None:
+        del credentials, callback_id, text
+
+    def parse_update(self, update: Mapping[str, Any]) -> InboundMessage | InboundButtonPress | None:
+        del update
+        return None
 
     def _resolve_channel(self, token: str, chat: str) -> str:
         target = chat.strip()
@@ -193,6 +256,8 @@ class DiscordChannelPlugin:
             response = client.request(method, f"{API_BASE}{path}", headers=headers, json=json, timeout=timeout)
         if response.status_code >= 500:
             raise httpx.HTTPStatusError("Discord error", request=response.request, response=response)
+        if response.status_code == 204 or not response.content:
+            return response.status_code, None, None
         body = response.json()
         retry_after = _parse_retry_after(body, response.headers.get("Retry-After"))
         return response.status_code, body, retry_after
@@ -306,3 +371,26 @@ def _track_fence(chunk: str) -> tuple[str, str] | None:
         elif not lang.strip() and len(ticks) >= len(fence[0]):
             fence = None
     return fence
+
+
+def _button_rows(
+    buttons: Sequence[ChannelButton], *, disabled: bool = False, chosen_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Discord ActionRow components: at most 5 buttons per row."""
+    rows: list[dict[str, Any]] = []
+    for i in range(0, len(buttons), 5):
+        row_buttons = []
+        for btn in buttons[i : i + 5]:
+            is_chosen = chosen_id is not None and btn.id == chosen_id
+            label = f"✓ {btn.label}" if is_chosen and not btn.label.startswith("✓ ") else btn.label
+            row_buttons.append(
+                {
+                    "type": 2,
+                    "style": 3 if is_chosen else 2,
+                    "label": label[:80],
+                    "custom_id": btn.id[:100],
+                    "disabled": disabled,
+                }
+            )
+        rows.append({"type": 1, "components": row_buttons})
+    return rows

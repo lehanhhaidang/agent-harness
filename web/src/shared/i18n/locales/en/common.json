@@ -129,7 +129,10 @@
     "connection_exists": "This bot is already connected, in this workspace or another one.",
     "connection_in_use": "This connection is in use. Stop using it there first.",
     "connection_limit_reached": "This workspace has reached the maximum number of connections.",
-    "channel_refused": "The platform refused the request."
+    "channel_refused": "The platform refused the request.",
+    "channel_connection_in_use": "This bot is already connected to another deployment.",
+    "public_https_required": "Webhook mode needs PUBLIC_URL to be set to a public HTTPS address.",
+    "channel_connect_failed": "Could not register the bot on the platform. Check the connection and try again."
   },
   "nav": {
     "label": "Main",
@@ -793,6 +796,10 @@
       },
       "tool_blocked": {
         "failing": "{{name}} is blocked"
+      },
+      "connection_broken": {
+        "done": "{{name}} is connected",
+        "failing": "{{name}} has a broken connection and cannot receive messages"
       }
     }
   },
@@ -818,7 +825,61 @@
       "console": "Admin console",
       "app_tool": "Called as a tool",
       "playground": "Playground",
-      "workflow": "Workflows"
+      "workflow": "Workflows",
+      "channel": "Channel"
+    },
+    "channelNames": {
+      "telegram": "Telegram",
+      "discord": "Discord"
+    },
+    "channel": {
+      "connectionTitle": "Bot connection",
+      "connectionHint": "Messages come in and go out through this connection.",
+      "connectionLabel": "Connection",
+      "chooseConnection": "Choose a connection",
+      "noConnections": "No connection for this channel yet. Add one on",
+      "usedByDeployment": "used by {{name}}",
+      "manageConnections": "Manage connections",
+      "states": {
+        "connected": "Connected",
+        "disconnected": "Disconnected",
+        "error": "Needs attention"
+      },
+      "receiveMode": "Receive messages by",
+      "receiveModeHint": "Webhook receives messages immediately over HTTPS; polling works without a public address.",
+      "webhookNeedsHttps": "Webhook needs a public HTTPS address (PUBLIC_URL). Polling works everywhere.",
+      "receiveModes": {
+        "webhook": "Webhook",
+        "polling": "Polling",
+        "gateway": "Gateway"
+      },
+      "welcomeMessage": "Welcome message",
+      "welcomeMessageHint": "Sent when someone sends /start to the bot. Leave empty to use the default greeting.",
+      "welcomePlaceholder": "Hi! Send me a message to start chatting.",
+      "discordScope": "Where the bot replies",
+      "discordScopeHint": "Choose whether the bot answers only direct messages or also when mentioned in servers.",
+      "discordScopes": {
+        "dm_and_mentions": "Direct messages and @mentions in servers",
+        "dm_only": "Direct messages only"
+      },
+      "discordGatewayHint": "Connects outbound through the Discord Gateway (no public HTTPS URL needed). Enable Message Content Intent in the Discord Developer Portal so the bot can read messages.",
+      "whoCanChat": "Who can chat",
+      "whoCanChatHint": "Anyone who finds the bot, or only the people you allow.",
+      "accessModes": {
+        "anyone": "Anyone",
+        "allowlist": "Only people you allow"
+      },
+      "allowlistEmpty": "No one is allowed yet. Add at least one person below.",
+      "removePerson": "Remove {{name}}",
+      "addPeople": "Add people",
+      "recentPeople": "People who messaged the bot recently",
+      "noRecentPeople": "No one has messaged this bot yet. Have them send /start or enter their user ID below.",
+      "noRecentPeopleDiscord": "No direct messages seen yet. Have them DM the bot or enter their Discord user ID below.",
+      "userId": "User ID",
+      "userIdPlaceholder": "e.g. 123456789",
+      "userLabel": "Name (optional)",
+      "userLabelPlaceholder": "e.g. Alex",
+      "addOne": "Add"
     },
     "kindHints": {
       "widget": "embed the chat on a website",

@@ -29,6 +29,8 @@ class DeploymentState:
     """Anonymous access on, with (for widgets) at least one allowed origin."""
     host_sign_in: bool
     """A signing key or JWKS URL is configured."""
+    connection_broken: bool = False
+    """For `channel` deployments: the bound connection needs attention or failed to connect."""
 
 
 @dataclass(frozen=True, slots=True)

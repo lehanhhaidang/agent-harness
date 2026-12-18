@@ -38,6 +38,8 @@ from services.channels.contracts import (
 )
 from services.deployments.contracts import (
     AdminToolsAttachedError,
+    ChannelConnectError,
+    ChannelConnectionInUseError,
     ConsoleAdminsOnlyError,
     ConsoleReservedError,
     DeploymentLimitReachedError,
@@ -48,6 +50,7 @@ from services.deployments.contracts import (
     InvalidRateLimitsError,
     InvalidSigningKeyError,
     LimitAboveCeilingError,
+    PublicHttpsRequiredError,
     SigningKeyConflictError,
     SigningKeyLimitReachedError,
     SigningKeyNotFoundError,
@@ -280,6 +283,9 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     InvalidDeploymentSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_deployment_settings"),
     DeploymentLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "deployment_limit_reached"),
     LimitAboveCeilingError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "limit_above_ceiling"),
+    ChannelConnectionInUseError: (status.HTTP_409_CONFLICT, "channel_connection_in_use"),
+    PublicHttpsRequiredError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "public_https_required"),
+    ChannelConnectError: (status.HTTP_502_BAD_GATEWAY, "channel_connect_failed"),
     KnowledgeBaseNotFoundError: (status.HTTP_404_NOT_FOUND, "knowledge_base_not_found"),
     DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),
     SegmentNotFoundError: (status.HTTP_404_NOT_FOUND, "segment_not_found"),

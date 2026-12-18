@@ -9,7 +9,7 @@ import pytest
 
 from enums.channels import ChannelErrorKind
 from providers.channel.discord import DiscordChannelPlugin
-from services.channels.contracts import ChannelSendError
+from services.channels.contracts import ChannelButton, ChannelSendError, MessageEdit, OutgoingMessage
 
 TOKEN = ".".join(["A" * 24, "B" * 6, "test_discord_hmac_0123456789"])
 CREDENTIALS = {"bot_token": TOKEN}
@@ -252,3 +252,32 @@ def test_recent_chats_surfaces_revoked_token_and_rate_limit() -> None:
     with pytest.raises(ChannelSendError) as limited:
         DiscordChannelPlugin(MockOutbound(answer(429, {"retry_after": 2.5}))).recent_chats(CREDENTIALS)
     assert (limited.value.kind, limited.value.retry_after_seconds) == ("temporary", 3)
+
+
+# ---------- interactive buttons & typing (spec P4-12) ----------
+
+
+def test_send_buttons_edit_message_and_typing_204() -> None:
+    def route(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/typing"):
+            return httpx.Response(204)
+        return httpx.Response(200, json={"id": "msg-77"})
+
+    outbound = MockOutbound(route)
+    plugin = DiscordChannelPlugin(outbound)
+    buttons = tuple(ChannelButton(f"req:{i}", f"Opt {i}") for i in range(6))
+
+    msg_id = plugin.send_buttons(CREDENTIALS, CHANNEL_ID, OutgoingMessage("Choose"), buttons)
+    plugin.edit_message(CREDENTIALS, MessageEdit(CHANNEL_ID, msg_id, "Choose", buttons, chosen_id="req:2"))
+    plugin.send_typing(CREDENTIALS, CHANNEL_ID)
+
+    assert msg_id == "msg-77"
+    sent = json.loads(outbound.requests[0].content)
+    assert [len(row["components"]) for row in sent["components"]] == [5, 1]
+    edited = json.loads(outbound.requests[1].content)
+    all_buttons = [b for row in edited["components"] for b in row["components"]]
+    assert all(b["disabled"] is True for b in all_buttons)
+    chosen = next(b for b in all_buttons if b["custom_id"] == "req:2")
+    assert chosen["style"] == 3
+    assert chosen["label"] == "✓ Opt 2"
+    assert outbound.requests[2].url.path.endswith(f"/channels/{CHANNEL_ID}/typing")

@@ -1,12 +1,15 @@
 """In-memory fakes of the channels ports."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from typing import Any
 
-from enums.channels import ChannelErrorKind, ConnectionStatus
+from enums.channels import ChannelErrorKind, ChannelReceiveMode, ConnectionStatus
 from enums.providers import FieldType
 from libs.caller import WorkspaceId
 from services.channels.contracts import (
     ChannelAccount,
+    ChannelButton,
     ChannelCheck,
     ChannelPlugin,
     ChannelPluginManifest,
@@ -20,6 +23,9 @@ from services.channels.contracts import (
     ConnectionNotFoundError,
     ConnectionRecord,
     ConnectionUsage,
+    InboundButtonPress,
+    InboundMessage,
+    MessageEdit,
     NewConnection,
     OutgoingMessage,
     UnknownChannelError,
@@ -34,6 +40,7 @@ FAKE_CHANNEL = ChannelPluginManifest(
     credential_schema=(FormField(name="token", label="Token", type=FieldType.SECRET, required=True),),
     max_message_length=100,
     buttons=True,
+    receive_modes=(ChannelReceiveMode.WEBHOOK, ChannelReceiveMode.POLLING),
 )
 
 
@@ -75,6 +82,47 @@ class FakeChannelPlugin:
 
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
         return [ChatInfo(id="42", title="Dang", kind="private", username="dang")]
+
+    buttons_sent: list[tuple[str, str, list[ChannelButton]]] = field(default_factory=list)
+    edits: list[tuple[str, str, str, str | None]] = field(default_factory=list)
+    typings: list[str] = field(default_factory=list)
+    webhooks: list[tuple[str, str]] = field(default_factory=list)
+    disconnected: int = 0
+    callbacks: list[tuple[str, str | None]] = field(default_factory=list)
+
+    def send_buttons(
+        self, credentials: CredentialValues, chat: str, message: OutgoingMessage, buttons: Sequence[ChannelButton]
+    ) -> str:
+        self.buttons_sent.append((chat, message.text, list(buttons)))
+        return f"btn-{len(self.buttons_sent)}"
+
+    def edit_message(self, credentials: CredentialValues, edit: MessageEdit) -> None:
+        del credentials
+        self.edits.append((edit.chat, edit.message_id, edit.text, edit.chosen_id))
+
+    def send_typing(self, credentials: CredentialValues, chat: str) -> None:
+        del credentials
+        self.typings.append(chat)
+
+    def connect_webhook(self, credentials: CredentialValues, url: str, secret_token: str) -> None:
+        del credentials
+        self.webhooks.append((url, secret_token))
+
+    def disconnect_webhook(self, credentials: CredentialValues) -> None:
+        del credentials
+        self.disconnected += 1
+
+    def poll_updates(self, credentials: CredentialValues, *, offset: int | None, timeout: int) -> list[dict[str, Any]]:
+        del credentials, offset, timeout
+        return []
+
+    def answer_callback(self, credentials: CredentialValues, callback_id: str, text: str | None = None) -> None:
+        del credentials
+        self.callbacks.append((callback_id, text))
+
+    def parse_update(self, update: Mapping[str, Any]) -> InboundMessage | InboundButtonPress | None:
+        del update
+        return None
 
 
 @dataclass

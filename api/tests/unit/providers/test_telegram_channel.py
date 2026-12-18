@@ -9,7 +9,14 @@ import pytest
 
 from enums.channels import ChannelErrorKind
 from providers.channel.telegram import TelegramChannelPlugin
-from services.channels.contracts import ChannelSendError
+from services.channels.contracts import (
+    ChannelButton,
+    ChannelSendError,
+    InboundButtonPress,
+    InboundMessage,
+    MessageEdit,
+    OutgoingMessage,
+)
 
 TOKEN = "123456789:AAH-abcdefghijklmnopqrstuvwxyz012345"
 
@@ -170,3 +177,63 @@ def test_recent_chats_explain_a_bot_on_a_webhook() -> None:
 
     with pytest.raises(ChannelSendError, match="webhook"):
         plugin.recent_chats(CREDENTIALS)
+
+
+# ---------- receiving & interactive buttons (spec P4-08 part C, P4-12) ----------
+
+
+def test_send_buttons_edit_message_and_typing() -> None:
+    outbound = MockOutbound(answer(200, ok=True, result={"message_id": 88}))
+    plugin = TelegramChannelPlugin(outbound)
+    buttons = (ChannelButton("req:1", "Yes"), ChannelButton("req:2", "No"))
+
+    msg_id = plugin.send_buttons(CREDENTIALS, "42", OutgoingMessage("Proceed?"), buttons)
+    plugin.edit_message(CREDENTIALS, MessageEdit("42", msg_id, "Proceed?", buttons, chosen_id="req:1"))
+    plugin.send_typing(CREDENTIALS, "42")
+
+    assert msg_id == "88"
+    send_body = json.loads(outbound.requests[0].content)
+    assert send_body["reply_markup"]["inline_keyboard"][0][0] == {"text": "Yes", "callback_data": "req:1"}
+    edit_body = json.loads(outbound.requests[1].content)
+    assert "✓ Yes" in edit_body["text"]
+    assert edit_body["reply_markup"] == {"inline_keyboard": []}
+    assert str(outbound.requests[2].url).endswith("/sendChatAction")
+
+
+def test_webhook_connect_disconnect_and_parse_updates() -> None:
+    outbound = MockOutbound(answer(200, ok=True, result=True))
+    plugin = TelegramChannelPlugin(outbound)
+
+    plugin.connect_webhook(CREDENTIALS, "https://bot.example.com/hooks/channels/telegram/1", "sec-123")
+    plugin.disconnect_webhook(CREDENTIALS)
+
+    set_body = json.loads(outbound.requests[0].content)
+    assert set_body["secret_token"] == "sec-123"
+    assert str(outbound.requests[1].url).endswith("/deleteWebhook")
+
+    msg = plugin.parse_update(
+        {
+            "update_id": 10,
+            "message": {
+                "chat": {"id": 42, "type": "private", "first_name": "Dang"},
+                "from": {"id": 42, "first_name": "Dang", "username": "dang"},
+                "text": "hi",
+            },
+        }
+    )
+    assert isinstance(msg, InboundMessage)
+    assert (msg.update_id, msg.chat_id, msg.sender_id, msg.text) == ("10", "42", "42", "hi")
+
+    press = plugin.parse_update(
+        {
+            "update_id": 11,
+            "callback_query": {
+                "id": "cb-1",
+                "from": {"id": 42, "first_name": "Dang"},
+                "message": {"message_id": 88, "chat": {"id": 42}},
+                "data": "req:1",
+            },
+        }
+    )
+    assert isinstance(press, InboundButtonPress)
+    assert (press.update_id, press.message_id, press.callback_data, press.callback_id) == ("11", "88", "req:1", "cb-1")

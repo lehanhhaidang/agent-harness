@@ -9,15 +9,20 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from domain.appearance import appearance_from_dict, appearance_to_dict
+from enums.channels import ChannelReceiveMode
 from enums.deployments import HIDDEN_DEPLOYMENT_KINDS, DeploymentKind, StandaloneAccessMode
 from libs.caller import AccountId, AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
-from models import App, Deployment, DeploymentSigningKey, EndUser, Workspace
+from models import App, ChannelConnection, Deployment, DeploymentSigningKey, EndUser, Workspace
 from services.apps.contracts import AppNotFoundError
+from services.channels.contracts import ConnectionId
+from services.channels.settings import channel_settings_from_dict, channel_settings_to_dict
 from services.deployments.contracts import (
     RATE_LIMIT_FIELDS,
     ActiveConsoleDeployment,
     ApiDeploymentInput,
+    ChannelConnectionInUseError,
+    ChannelDeploymentInput,
     ChatPage,
     ConsoleDeploymentInput,
     DeploymentLimitReachedError,
@@ -55,7 +60,15 @@ def _key_record(row: DeploymentSigningKey) -> SigningKeyRecord:
     )
 
 
-def _deployment_record(row: Deployment, keys: Sequence[SigningKeyRecord]) -> DeploymentRecord:
+def _deployment_record(
+    row: Deployment, keys: Sequence[SigningKeyRecord], channel: str | None = None
+) -> DeploymentRecord:
+    default_mode = ChannelReceiveMode.GATEWAY if channel == "discord" else ChannelReceiveMode.POLLING
+    ch_settings = (
+        channel_settings_from_dict(row.channel_settings, default_mode=default_mode)
+        if row.kind is DeploymentKind.CHANNEL
+        else None
+    )
     return DeploymentRecord(
         id=DeploymentId(row.id),
         app_id=AppId(row.app_id),
@@ -73,6 +86,9 @@ def _deployment_record(row: Deployment, keys: Sequence[SigningKeyRecord]) -> Dep
         created_at=row.created_at,
         history_enabled=row.history_enabled,
         appearance=appearance_from_dict(row.appearance),
+        connection_id=ConnectionId(row.connection_id) if row.connection_id is not None else None,
+        channel=channel,
+        channel_settings=ch_settings,
     )
 
 
@@ -99,7 +115,11 @@ class SqlDeploymentStore:
                 return []
             dep_ids = [dep.id for dep in deployments]
             keys_by_dep = self._load_keys(session, workspace_id, dep_ids)
-            return [_deployment_record(dep, keys_by_dep.get(dep.id, ())) for dep in deployments]
+            channels_by_conn = self._load_channels(session, workspace_id, deployments)
+            return [
+                _deployment_record(dep, keys_by_dep.get(dep.id, ()), channels_by_conn.get(dep.connection_id))
+                for dep in deployments
+            ]
 
     def get_deployment(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> DeploymentRecord:
         with self._sessions() as session:
@@ -287,31 +307,40 @@ class SqlDeploymentStore:
     def create_deployment(
         self, workspace_id: WorkspaceId, app_id: AppId, new: NewDeployment, *, max_per_app: int
     ) -> DeploymentRecord:
-        with self._sessions.begin() as session:
-            app = session.scalar(
-                select(App).where(App.workspace_id == workspace_id, App.id == app_id).with_for_update()
-            )
-            if app is None:
-                raise AppNotFoundError
-            count = session.scalar(
-                select(func.count()).where(Deployment.workspace_id == workspace_id, Deployment.app_id == app_id)
-            )
-            if (count or 0) >= max_per_app:
-                raise DeploymentLimitReachedError
-            dep = Deployment(
-                workspace_id=workspace_id,
-                app_id=app_id,
-                kind=new.kind,
-                name=new.name,
-                code=new.code,
-                enabled=False,
-                site_key=new.site_key,
-                allowed_origins=[],
-                anonymous_enabled=False,
-            )
-            session.add(dep)
-            session.flush()
-            return _deployment_record(dep, ())
+        try:
+            with self._sessions.begin() as session:
+                app = session.scalar(
+                    select(App).where(App.workspace_id == workspace_id, App.id == app_id).with_for_update()
+                )
+                if app is None:
+                    raise AppNotFoundError
+                count = session.scalar(
+                    select(func.count()).where(Deployment.workspace_id == workspace_id, Deployment.app_id == app_id)
+                )
+                if (count or 0) >= max_per_app:
+                    raise DeploymentLimitReachedError
+                dep = Deployment(
+                    workspace_id=workspace_id,
+                    app_id=app_id,
+                    kind=new.kind,
+                    name=new.name,
+                    code=new.code,
+                    enabled=new.enabled,
+                    site_key=new.site_key,
+                    allowed_origins=[],
+                    anonymous_enabled=False,
+                    connection_id=new.connection_id,
+                    channel_settings=(
+                        channel_settings_to_dict(new.channel_settings) if new.channel_settings is not None else {}
+                    ),
+                )
+                session.add(dep)
+                session.flush()
+                return self._record(session, workspace_id, dep)
+        except IntegrityError as error:
+            if "uq_deployments_connection_id" in str(error.orig):
+                raise ChannelConnectionInUseError from error
+            raise
 
     def save_widget(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: WidgetSettingsInput
@@ -358,6 +387,19 @@ class SqlDeploymentStore:
             session.flush()
             return self._record(session, workspace_id, dep)
 
+    def save_channel(
+        self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ChannelDeploymentInput
+    ) -> DeploymentRecord:
+        with self._sessions.begin() as session:
+            dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.CHANNEL)
+            dep.name = data.name
+            dep.enabled = data.enabled
+            dep.history_enabled = data.history_enabled
+            dep.channel_settings = channel_settings_to_dict(data.settings)
+            dep.updated_at = utcnow()
+            session.flush()
+            return self._record(session, workspace_id, dep)
+
     def rotate_site_key(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, site_key: str
     ) -> DeploymentRecord:
@@ -385,7 +427,23 @@ class SqlDeploymentStore:
 
     def _record(self, session: Session, workspace_id: WorkspaceId, dep: Deployment) -> DeploymentRecord:
         keys = self._load_keys(session, workspace_id, [dep.id]).get(dep.id, ())
-        return _deployment_record(dep, keys)
+        channels = self._load_channels(session, workspace_id, [dep])
+        return _deployment_record(dep, keys, channels.get(dep.connection_id))
+
+    @staticmethod
+    def _load_channels(
+        session: Session, workspace_id: WorkspaceId, deployments: Sequence[Deployment]
+    ) -> dict[UUID | None, str]:
+        conn_ids = [d.connection_id for d in deployments if d.connection_id is not None]
+        if not conn_ids:
+            return {}
+        rows = session.execute(
+            select(ChannelConnection.id, ChannelConnection.channel).where(
+                ChannelConnection.workspace_id == workspace_id,
+                ChannelConnection.id.in_(conn_ids),
+            )
+        ).all()
+        return dict(rows)
 
     def list_chat_pages(self, workspace_id: WorkspaceId) -> list[ChatPage]:
         statement = (

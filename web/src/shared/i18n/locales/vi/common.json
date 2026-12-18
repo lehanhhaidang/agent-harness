@@ -129,7 +129,10 @@
     "connection_exists": "Bot này đã được kết nối, ở workspace này hoặc workspace khác.",
     "connection_in_use": "Kết nối đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
     "connection_limit_reached": "Workspace đã đạt số kết nối tối đa.",
-    "channel_refused": "Nền tảng từ chối yêu cầu."
+    "channel_refused": "Nền tảng từ chối yêu cầu.",
+    "channel_connection_in_use": "Bot này đã được gắn với một deployment khác.",
+    "public_https_required": "Chế độ webhook cần PUBLIC_URL là một địa chỉ HTTPS công khai.",
+    "channel_connect_failed": "Không thể kết nối bot trên nền tảng. Kiểm tra lại kết nối rồi thử lại."
   },
   "nav": {
     "label": "Chính",
@@ -791,6 +794,10 @@
       },
       "tool_blocked": {
         "failing": "{{name}} đang bị chặn"
+      },
+      "connection_broken": {
+        "done": "{{name}} đã kết nối",
+        "failing": "{{name}} bị lỗi kết nối nên không nhận được tin nhắn"
       }
     },
     "toFix_one": "{{count}} mục cần sửa",
@@ -818,7 +825,61 @@
       "console": "Trợ lý console",
       "app_tool": "Được gọi như công cụ",
       "playground": "Playground",
-      "workflow": "Workflow"
+      "workflow": "Workflow",
+      "channel": "Kênh nhắn tin"
+    },
+    "channelNames": {
+      "telegram": "Telegram",
+      "discord": "Discord"
+    },
+    "channel": {
+      "connectionTitle": "Kết nối bot",
+      "connectionHint": "Tin nhắn đến và đi đều qua kết nối này.",
+      "connectionLabel": "Kết nối",
+      "chooseConnection": "Chọn một kết nối",
+      "noConnections": "Chưa có kết nối nào cho kênh này. Thêm ở trang",
+      "usedByDeployment": "đang dùng ở {{name}}",
+      "manageConnections": "Quản lý kết nối",
+      "states": {
+        "connected": "Đã kết nối",
+        "disconnected": "Chưa kết nối",
+        "error": "Cần xử lý"
+      },
+      "receiveMode": "Cách nhận tin nhắn",
+      "receiveModeHint": "Webhook nhận tin ngay qua HTTPS; polling chạy được mà không cần địa chỉ công khai.",
+      "webhookNeedsHttps": "Webhook cần địa chỉ HTTPS công khai (PUBLIC_URL). Polling hoạt động ở mọi nơi.",
+      "receiveModes": {
+        "webhook": "Webhook",
+        "polling": "Polling",
+        "gateway": "Gateway"
+      },
+      "welcomeMessage": "Lời chào",
+      "welcomeMessageHint": "Gửi khi có người nhắn /start cho bot. Để trống để dùng lời chào mặc định.",
+      "welcomePlaceholder": "Xin chào! Hãy nhắn tin để bắt đầu trò chuyện.",
+      "discordScope": "Nơi bot trả lời",
+      "discordScopeHint": "Chọn xem bot chỉ trả lời tin nhắn riêng hay trả lời cả khi được @mention trong server.",
+      "discordScopes": {
+        "dm_and_mentions": "Tin nhắn riêng và khi được @mention trong server",
+        "dm_only": "Chỉ tin nhắn riêng"
+      },
+      "discordGatewayHint": "Kết nối chủ động qua Discord Gateway (không cần địa chỉ HTTPS công khai). Nhớ bật Message Content Intent trong Discord Developer Portal để bot đọc được tin nhắn.",
+      "whoCanChat": "Ai được nhắn với bot",
+      "whoCanChatHint": "Bất kỳ ai tìm thấy bot, hoặc chỉ những người bạn cho phép.",
+      "accessModes": {
+        "anyone": "Bất kỳ ai",
+        "allowlist": "Chỉ người bạn cho phép"
+      },
+      "allowlistEmpty": "Chưa có ai được cho phép. Thêm ít nhất một người bên dưới.",
+      "removePerson": "Gỡ {{name}}",
+      "addPeople": "Thêm người",
+      "recentPeople": "Người vừa nhắn với bot gần đây",
+      "noRecentPeople": "Chưa có ai nhắn với bot này. Bảo họ nhắn /start hoặc nhập user ID bên dưới.",
+      "noRecentPeopleDiscord": "Chưa thấy tin nhắn riêng nào. Bảo họ nhắn DM cho bot hoặc nhập Discord user ID bên dưới.",
+      "userId": "User ID",
+      "userIdPlaceholder": "vd. 123456789",
+      "userLabel": "Tên hiển thị (không bắt buộc)",
+      "userLabelPlaceholder": "vd. Minh",
+      "addOne": "Thêm"
     },
     "kindHints": {
       "widget": "nhúng chat vào website",

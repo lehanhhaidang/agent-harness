@@ -112,6 +112,19 @@ services:
       api:
         condition: service_healthy
 
+  # Receives messages for Telegram (polling) and Discord (Gateway WebSocket) deployments. Never scale past one.
+  channels:
+    <<: *backend
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      MODE: channels
+    depends_on:
+      api:
+        condition: service_healthy
+
   # Runs Python that the model writes (the `run_code` tool). It gets none of the settings in .env, sits on a
   # network without a way out, and writes only the key it shares with api and worker.
   sandbox:

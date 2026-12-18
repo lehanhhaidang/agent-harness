@@ -5,25 +5,11 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
-import {
-  cx,
-  Field,
-  FieldControl,
-  FormDialog,
-  FormError,
-  formText,
-  ListCard,
-  ListCardSkeleton,
-  PageHeader,
-  SelectField,
-  Switch,
-} from "@/shared/ui";
+import { cx, FormError, ListCard, ListCardSkeleton, PageHeader, Switch } from "@/shared/ui";
 
 import { useAppReadiness } from "../apps/app-readiness";
-import { useCreateDeployment, useDeployments, useUpdateDeployment } from "./deployment-queries";
-
-const CREATABLE = ["widget", "standalone", "api"] as const;
-type Creatable = (typeof CREATABLE)[number];
+import { AddDeploymentDialog } from "./add-deployment-dialog";
+import { useDeployments, useUpdateDeployment } from "./deployment-queries";
 
 export function deploymentHref(appId: string, deployment: DeploymentResponse): string {
   return `/agents/${appId}/deployments/${deployment.id}`;
@@ -65,6 +51,15 @@ export function DeploymentsPage({ appId }: { appId: string }) {
   );
 }
 
+function channelLabel(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  channel: string | null | undefined,
+): string {
+  if (!channel) return t("deployments.kinds.channel");
+  const fallback = channel.charAt(0).toUpperCase() + channel.slice(1);
+  return t(`deployments.channelNames.${channel}`, { defaultValue: fallback });
+}
+
 function summary(
   t: (key: string, options?: Record<string, unknown>) => string,
   deployment: DeploymentResponse,
@@ -79,6 +74,15 @@ function summary(
       return `/s/${deployment.code} · ${deployment.anonymous_enabled ? t("deployments.public") : t("deployments.private")}`;
     case "api":
       return t("deployments.summary.api");
+    case "channel": {
+      const settings = deployment.channel_settings;
+      const parts = [channelLabel(t, deployment.channel)];
+      if (settings) {
+        parts.push(t(`deployments.channel.receiveModes.${settings.receive_mode}`));
+        parts.push(t(`deployments.channel.states.${settings.connection_state}`));
+      }
+      return parts.join(" · ");
+    }
     default:
       return deployment.enabled
         ? t("deployments.summary.consoleOn")
@@ -86,15 +90,23 @@ function summary(
   }
 }
 
+function dotTone(hasIssue: boolean, enabled: boolean): string {
+  if (hasIssue) return "bg-danger";
+  return enabled ? "bg-success" : "bg-muted/35";
+}
+
 function DeploymentRow({ appId, deployment }: { appId: string; deployment: DeploymentResponse }) {
   const { t } = useTranslation();
-  const update = useUpdateDeployment();
   const readiness = useAppReadiness(appId);
   const failing = readiness.data?.checks.filter(
     (check) => check.subject.id === deployment.id && check.status !== "done",
   );
   const href = deploymentHref(appId, deployment);
   const hasIssue = Boolean(failing && failing.length > 0);
+  const kindBadge =
+    deployment.kind === "channel"
+      ? channelLabel(t as never, deployment.channel)
+      : t(`deployments.kinds.${deployment.kind}`);
 
   return (
     <div className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4">
@@ -102,14 +114,11 @@ function DeploymentRow({ appId, deployment }: { appId: string; deployment: Deplo
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             aria-hidden="true"
-            className={cx(
-              "size-2 shrink-0 rounded-full",
-              hasIssue ? "bg-danger" : deployment.enabled ? "bg-success" : "bg-muted/35",
-            )}
+            className={cx("size-2 shrink-0 rounded-full", dotTone(hasIssue, deployment.enabled))}
           />
           <span className="truncate text-sm font-medium text-foreground">{deployment.name}</span>
           <span className="rounded bg-foreground/6 px-1.5 py-0.5 text-[11px] text-muted">
-            {t(`deployments.kinds.${deployment.kind}`)}
+            {kindBadge}
           </span>
           {hasIssue && failing ? (
             <span className="text-xs font-medium text-danger">
@@ -119,91 +128,58 @@ function DeploymentRow({ appId, deployment }: { appId: string; deployment: Deplo
         </div>
         <p className="pl-4.5 text-xs text-muted">{summary(t as never, deployment)}</p>
       </Link>
-
-      <div className="flex items-center gap-2.5">
-        {deployment.kind === "standalone" ? (
-          <a
-            href={`/s/${deployment.code}`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
-          >
-            {t("deployments.open")}
-            <ExternalLink size={12} aria-hidden="true" />
-          </a>
-        ) : null}
-        {deployment.kind === "console" ? null : (
-          <Switch
-            aria-label={t("deployments.enabled", { name: deployment.name })}
-            checked={
-              update.isPending
-                ? (update.variables?.body.enabled ?? deployment.enabled)
-                : deployment.enabled
-            }
-            onCheckedChange={(checked) => {
-              if (!update.isPending) {
-                update.mutate({
-                  path: { deployment_id: deployment.id },
-                  body: { enabled: checked },
-                });
-              }
-            }}
-          />
-        )}
-        <Link
-          href={href}
-          className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
-        >
-          {t("deployments.manage")}
-          <ArrowRight
-            size={13}
-            aria-hidden="true"
-            className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
-          />
-        </Link>
-      </div>
+      <DeploymentRowActions deployment={deployment} href={href} />
     </div>
   );
 }
 
-function AddDeploymentDialog({ appId }: { appId: string }) {
+function DeploymentRowActions({
+  deployment,
+  href,
+}: {
+  deployment: DeploymentResponse;
+  href: string;
+}) {
   const { t } = useTranslation();
-  const errorText = useApiErrorText();
-  const create = useCreateDeployment();
+  const update = useUpdateDeployment();
+  const checked = update.isPending
+    ? (update.variables?.body.enabled ?? deployment.enabled)
+    : deployment.enabled;
+  const toggle = (enabled: boolean) => {
+    if (!update.isPending)
+      update.mutate({ path: { deployment_id: deployment.id }, body: { enabled } });
+  };
   return (
-    <FormDialog
-      label={t("deployments.add")}
-      title={t("deployments.addTitle")}
-      cancelLabel={t("common.cancel")}
-      error={create.isError ? errorText(create.error) : null}
-      pending={create.isPending}
-      onOpen={create.reset}
-      onSubmit={(form, close) =>
-        create.mutate(
-          {
-            path: { app_id: appId },
-            body: {
-              kind: formText(form, "kind") as Creatable,
-              name: formText(form, "name").trim(),
-            },
-          },
-          { onSuccess: close },
-        )
-      }
-    >
-      <SelectField
-        name="kind"
-        label={t("deployments.kind")}
-        defaultValue="widget"
-        required
-        options={CREATABLE.map((kind) => ({
-          value: kind,
-          label: t(`deployments.kinds.${kind}`),
-        }))}
-      />
-      <Field label={t("fields.name")}>
-        <FieldControl name="name" required maxLength={128} />
-      </Field>
-    </FormDialog>
+    <div className="flex items-center gap-2.5">
+      {deployment.kind === "standalone" ? (
+        <a
+          href={`/s/${deployment.code}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
+        >
+          {t("deployments.open")}
+          <ExternalLink size={12} aria-hidden="true" />
+        </a>
+      ) : null}
+      {deployment.kind === "console" ? null : (
+        <Switch
+          aria-label={t("deployments.enabled", { name: deployment.name })}
+          checked={checked}
+          onCheckedChange={toggle}
+        />
+      )}
+      <Link
+        href={href}
+        className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
+      >
+        {t("deployments.manage")}
+        <ArrowRight
+          size={13}
+          aria-hidden="true"
+          className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
+      </Link>
+    </div>
   );
 }

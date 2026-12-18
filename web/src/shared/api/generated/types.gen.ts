@@ -103,6 +103,24 @@ export type AddMcpServerRequest = {
 };
 
 /**
+ * AllowedChannelUserSchema
+ */
+export type AllowedChannelUserSchema = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name?: string;
+    /**
+     * Username
+     */
+    username?: string | null;
+};
+
+/**
  * AnonymousSessionRequest
  */
 export type AnonymousSessionRequest = {
@@ -844,6 +862,43 @@ export type CallerResponse = {
 };
 
 /**
+ * ChannelAccessMode
+ */
+export type ChannelAccessMode = 'anyone' | 'allowlist';
+
+/**
+ * ChannelConnectionState
+ */
+export type ChannelConnectionState = 'connected' | 'disconnected' | 'error';
+
+/**
+ * ChannelDeploymentSettingsResponse
+ */
+export type ChannelDeploymentSettingsResponse = {
+    access_mode: ChannelAccessMode;
+    /**
+     * Allowed Users
+     */
+    allowed_users: Array<AllowedChannelUserSchema>;
+    /**
+     * Connection Error
+     */
+    connection_error: string | null;
+    connection_state: ChannelConnectionState;
+    discord_scope: DiscordReplyScope;
+    receive_mode: ChannelReceiveMode;
+    /**
+     * Welcome Message
+     */
+    welcome_message: string | null;
+};
+
+/**
+ * ChannelReceiveMode
+ */
+export type ChannelReceiveMode = 'webhook' | 'polling' | 'gateway';
+
+/**
  * ChannelResponse
  */
 export type ChannelResponse = {
@@ -871,6 +926,14 @@ export type ChannelResponse = {
      * Name
      */
     name: string;
+    /**
+     * Public Https Available
+     */
+    public_https_available: boolean;
+    /**
+     * Receive Modes
+     */
+    receive_modes: Array<ChannelReceiveMode>;
 };
 
 /**
@@ -1499,7 +1562,7 @@ export type DeploymentAppearanceSchema = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'app_tool' | 'playground' | 'workflow';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'channel' | 'app_tool' | 'playground' | 'workflow';
 
 /**
  * DeploymentPatchBody
@@ -1513,10 +1576,16 @@ export type DeploymentPatchBody = {
      */
     allowed_origins?: Array<string> | null;
     /**
+     * Allowed Users
+     */
+    allowed_users?: Array<AllowedChannelUserSchema> | null;
+    /**
      * Anonymous Enabled
      */
     anonymous_enabled?: boolean | null;
     appearance?: DeploymentAppearanceSchema | null;
+    channel_access_mode?: ChannelAccessMode | null;
+    discord_scope?: DiscordReplyScope | null;
     /**
      * Enabled
      */
@@ -1541,6 +1610,11 @@ export type DeploymentPatchBody = {
      * Name
      */
     name?: string | null;
+    receive_mode?: ChannelReceiveMode | null;
+    /**
+     * Welcome Message
+     */
+    welcome_message?: string | null;
 };
 
 /**
@@ -1561,9 +1635,18 @@ export type DeploymentResponse = {
     app_id: string;
     appearance: DeploymentAppearanceSchema;
     /**
+     * Channel
+     */
+    channel?: string | null;
+    channel_settings?: ChannelDeploymentSettingsResponse | null;
+    /**
      * Code
      */
     code: string;
+    /**
+     * Connection Id
+     */
+    connection_id?: string | null;
     /**
      * Created At
      */
@@ -1606,6 +1689,11 @@ export type DeploymentResponse = {
      */
     site_key: string | null;
 };
+
+/**
+ * DiscordReplyScope
+ */
+export type DiscordReplyScope = 'dm_only' | 'dm_and_mentions';
 
 /**
  * DocumentRequest
@@ -2628,13 +2716,18 @@ export type ModelChoiceBody = {
  */
 export type NewDeploymentBody = {
     /**
+     * Connection Id
+     */
+    connection_id?: string | null;
+    /**
      * Kind
      */
-    kind: 'widget' | 'standalone' | 'api';
+    kind: 'widget' | 'standalone' | 'api' | 'channel';
     /**
      * Name
      */
     name: string;
+    receive_mode?: ChannelReceiveMode | null;
 };
 
 /**
@@ -9309,6 +9402,51 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type TelegramWebhookData = {
+    /**
+     * Body
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    headers?: {
+        /**
+         * X-Telegram-Bot-Api-Secret-Token
+         */
+        'x-telegram-bot-api-secret-token'?: string | null;
+    };
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/hooks/channels/telegram/{deployment_id}';
+};
+
+export type TelegramWebhookErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TelegramWebhookError = TelegramWebhookErrors[keyof TelegramWebhookErrors];
+
+export type TelegramWebhookResponses = {
+    /**
+     * Response Telegram Webhook
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: boolean;
+    };
+};
+
+export type TelegramWebhookResponse = TelegramWebhookResponses[keyof TelegramWebhookResponses];
 
 export type StartWorkflowFromHookData = {
     body?: never;

@@ -21,6 +21,7 @@ from services.apps.contracts import AppNotFoundError
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
+    ChannelDeploymentInput,
     ChatPage,
     ConsoleAdminsOnlyError,
     ConsoleDeploymentInput,
@@ -76,6 +77,9 @@ class FakeDeploymentStore:
         raise NotImplementedError
 
     def save_api(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ApiDeploymentInput):
+        raise NotImplementedError
+
+    def save_channel(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ChannelDeploymentInput):
         raise NotImplementedError
 
     def rotate_site_key(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, site_key: str):
