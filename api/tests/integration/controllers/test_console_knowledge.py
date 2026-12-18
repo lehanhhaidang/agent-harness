@@ -49,7 +49,7 @@ def test_create_update_and_list(client: TestClient) -> None:
     kb = create_kb(client, csrf)
 
     assert kb["chunking"] == {"mode": "general", "max_chars": 500, "overlap_chars": 50}
-    assert kb["retrieval"]["top_k"] == 4
+    assert "retrieval" not in kb
     assert kb["document_count"] == 0
 
     body = {**kb, "name": "HR policies", "chunking": {"mode": "general", "max_chars": 800, "overlap_chars": 80}}

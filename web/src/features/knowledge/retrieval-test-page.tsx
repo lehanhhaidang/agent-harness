@@ -1,9 +1,11 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  type FusionMode,
+  type RetrievalMethod,
   type RetrievalTestResponse,
   type RetrievedChunkResponse,
   useApiErrorText,
@@ -13,33 +15,60 @@ import {
   Field,
   FieldControl,
   FormError,
+  formChecked,
   formOptionalText,
   formText,
   Panel,
   PanelSkeleton,
+  SelectField,
   TextareaField,
 } from "@/shared/ui";
 
-import { useRetrievalTest } from "./knowledge-queries";
+import { useKnowledgeBase, useRetrievalTest } from "./knowledge-queries";
+import { RerankFields } from "./source-fields";
 
 const DEFAULT_TEST_TOP_K = 4;
+const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
+const FUSION_MODES: FusionMode[] = ["rrf", "weighted"];
 
-/** Ask the base a question as an end user would (source: an established platform's retrieval testing). */
+/** Ask the base a question as an end user would, choosing retrieval parameters on the spot. */
 export function RetrievalTestPage({ kbId }: { kbId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
+  const kb = useKnowledgeBase(kbId);
   const test = useRetrievalTest();
+  const [method, setMethod] = useState<RetrievalMethod>("hybrid");
+  const [fusionMode, setFusionMode] = useState<FusionMode>("rrf");
+  const [rerank, setRerank] = useState<{
+    rerank_enabled: boolean;
+    rerank_provider: string | null;
+    rerank_model: string | null;
+  }>({ rerank_enabled: false, rerank_provider: null, rerank_model: null });
+
+  const isExternal = Boolean(kb.data?.external);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const threshold = formOptionalText(form, "score_threshold");
+    const rawWeight = formOptionalText(form, "vector_weight");
+    const rerankEnabled = !isExternal && formChecked(form, "rerank_enabled");
     test.mutate({
       path: { kb_id: kbId },
       body: {
         query: formText(form, "query").trim(),
+        method,
+        fusion_mode: fusionMode,
+        vector_weight: rawWeight === null ? 0.7 : Number(rawWeight),
         top_k: Number(formText(form, "top_k")) || DEFAULT_TEST_TOP_K,
         score_threshold: threshold === null ? null : Number(threshold),
+        rerank_enabled: rerankEnabled,
+        rerank_provider: rerankEnabled
+          ? (formOptionalText(form, "rerank_provider") ?? rerank.rerank_provider)
+          : null,
+        rerank_model: rerankEnabled
+          ? (formOptionalText(form, "rerank_model") ?? rerank.rerank_model)
+          : null,
       },
     });
   }
@@ -49,6 +78,45 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
       <Panel title={t("knowledge.test.title")} description={t("knowledge.test.hint")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <TextareaField name="query" label={t("knowledge.test.query")} required maxLength={2000} />
+          {!isExternal ? (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <SelectField
+                name="method"
+                label={t("knowledge.method")}
+                value={method}
+                onValueChange={(next) => setMethod(next as RetrievalMethod)}
+                options={METHODS.map((item) => ({
+                  value: item,
+                  label: t(`knowledge.methods.${item}`),
+                }))}
+              />
+              {method === "hybrid" ? (
+                <>
+                  <SelectField
+                    name="fusion_mode"
+                    label={t("knowledge.fusionMode")}
+                    value={fusionMode}
+                    onValueChange={(next) => setFusionMode(next as FusionMode)}
+                    options={FUSION_MODES.map((item) => ({
+                      value: item,
+                      label: t(`knowledge.fusionModes.${item}`),
+                    }))}
+                  />
+                  <Field label={t("knowledge.vectorWeight")}>
+                    <FieldControl
+                      name="vector_weight"
+                      type="number"
+                      required
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      defaultValue={0.7}
+                    />
+                  </Field>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("knowledge.topK")}>
               <FieldControl
@@ -67,6 +135,18 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
               <FieldControl name="score_threshold" type="number" min={0} max={1} step={0.05} />
             </Field>
           </div>
+          {!isExternal ? (
+            <div className="border-t border-border pt-4">
+              <RerankFields
+                enabled={rerank.rerank_enabled}
+                provider={rerank.rerank_provider}
+                model={rerank.rerank_model}
+                onCommit={(patch) => {
+                  if (patch) setRerank(patch);
+                }}
+              />
+            </div>
+          ) : null}
           <FormError>{test.isError ? errorText(test.error) : null}</FormError>
           <div className="flex justify-end">
             <Button type="submit" className="min-w-24" disabled={test.isPending}>

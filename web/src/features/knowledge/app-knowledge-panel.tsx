@@ -5,7 +5,13 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type AppKnowledgeBody, type RetrievalMode, useApiErrorText } from "@/shared/api";
+import {
+  type AppKnowledgeBody,
+  type FusionMode,
+  type RetrievalMethod,
+  type RetrievalMode,
+  useApiErrorText,
+} from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
 import {
   CheckboxField,
@@ -28,7 +34,13 @@ import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
 import { RerankFields } from "./source-fields";
 
+const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
+const FUSION_MODES: FusionMode[] = ["rrf", "weighted"];
+
 type AppRetrievalOverride = {
+  method?: RetrievalMethod;
+  fusion_mode?: FusionMode;
+  vector_weight?: number;
   rerank_enabled?: boolean;
   rerank_provider?: string | null;
   rerank_model?: string | null;
@@ -38,6 +50,7 @@ type AppRetrievalOverride = {
 
 function readAppKnowledge(
   form: FormData,
+  fallback: AppKnowledgeBody["retrieval"],
   extraBaseId?: string,
   override?: AppRetrievalOverride,
 ): AppKnowledgeBody {
@@ -46,9 +59,19 @@ function readAppKnowledge(
   if (extraBaseId && !ids.includes(extraBaseId)) ids.push(extraBaseId);
   const mode = (override?.retrieval_mode ??
     (formText(form, "retrieval_mode") || "automatic")) as RetrievalMode;
+  const method = (override?.method ??
+    (formText(form, "method") || fallback?.method || "hybrid")) as RetrievalMethod;
+  const rawFusion = formText(form, "fusion_mode");
+  const rawWeight = formText(form, "vector_weight").trim();
   return {
     knowledge_base_ids: ids,
     retrieval: {
+      method,
+      fusion_mode: (override?.fusion_mode ??
+        (rawFusion || fallback?.fusion_mode || "rrf")) as FusionMode,
+      vector_weight:
+        override?.vector_weight ??
+        (rawWeight ? Number(rawWeight) : (fallback?.vector_weight ?? 0.7)),
       top_k: Number(formText(form, "top_k")),
       score_threshold: threshold ? Number(threshold) : null,
       rerank_enabled: override?.rerank_enabled ?? formChecked(form, "rerank_enabled"),
@@ -74,6 +97,9 @@ function sameAppKnowledge(a: AppKnowledgeBody, b: AppKnowledgeBody): boolean {
   const idsB = [...(b.knowledge_base_ids ?? [])].toSorted();
   if (idsA.length !== idsB.length || idsA.some((id, idx) => id !== idsB[idx])) return false;
   return (
+    (a.retrieval?.method ?? "hybrid") === (b.retrieval?.method ?? "hybrid") &&
+    (a.retrieval?.fusion_mode ?? "rrf") === (b.retrieval?.fusion_mode ?? "rrf") &&
+    (a.retrieval?.vector_weight ?? 0.7) === (b.retrieval?.vector_weight ?? 0.7) &&
     (a.retrieval?.top_k ?? 4) === (b.retrieval?.top_k ?? 4) &&
     (a.retrieval?.score_threshold ?? null) === (b.retrieval?.score_threshold ?? null) &&
     (a.retrieval?.rerank_enabled ?? false) === (b.retrieval?.rerank_enabled ?? false) &&
@@ -134,10 +160,17 @@ function AppKnowledgeForm({
   const savedMode: RetrievalMode = retrieval?.retrieval_mode ?? "automatic";
   const [retrievalMode, setRetrievalMode] = useState<RetrievalMode>(savedMode);
   const [prevMode, setPrevMode] = useState<RetrievalMode>(savedMode);
+  const savedMethod: RetrievalMethod = retrieval?.method ?? "hybrid";
+  const [method, setMethod] = useState<RetrievalMethod>(savedMethod);
+  const [prevMethod, setPrevMethod] = useState<RetrievalMethod>(savedMethod);
 
   if (prevMode !== savedMode) {
     setPrevMode(savedMode);
     setRetrievalMode(savedMode);
+  }
+  if (prevMethod !== savedMethod) {
+    setPrevMethod(savedMethod);
+    setMethod(savedMethod);
   }
 
   useEffect(
@@ -158,7 +191,7 @@ function AppKnowledgeForm({
       formEl.reportValidity();
       return;
     }
-    const body = readAppKnowledge(new FormData(formEl), extraBaseId, override);
+    const body = readAppKnowledge(new FormData(formEl), current.retrieval, extraBaseId, override);
     if (sameAppKnowledge(body, current)) return;
     indicator.markSaving();
     save.mutate(
@@ -227,6 +260,49 @@ function AppKnowledgeForm({
             </Link>
           </div>
         )}
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-3">
+          <SelectField
+            name="method"
+            label={t("knowledge.method")}
+            value={method}
+            onValueChange={(next) => {
+              const nextMethod = next as RetrievalMethod;
+              setMethod(nextMethod);
+              commit(undefined, { method: nextMethod });
+            }}
+            options={METHODS.map((item) => ({
+              value: item,
+              label: t(`knowledge.methods.${item}`),
+            }))}
+          />
+          {method === "hybrid" ? (
+            <>
+              <SelectField
+                name="fusion_mode"
+                label={t("knowledge.fusionMode")}
+                defaultValue={retrieval?.fusion_mode ?? "rrf"}
+                onValueChange={(next) => commit(undefined, { fusion_mode: next as FusionMode })}
+                options={FUSION_MODES.map((fusion) => ({
+                  value: fusion,
+                  label: t(`knowledge.fusionModes.${fusion}`),
+                }))}
+              />
+              <Field label={t("knowledge.vectorWeight")}>
+                <FieldControl
+                  name="vector_weight"
+                  type="number"
+                  required
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  className="w-28"
+                  defaultValue={retrieval?.vector_weight ?? 0.7}
+                  onBlur={() => commit()}
+                />
+              </Field>
+            </>
+          ) : null}
+        </div>
         <div className="grid max-w-md gap-4 sm:grid-cols-2">
           <Field label={t("knowledge.topK")} description={t("knowledge.app.topKHint")}>
             <FieldControl

@@ -88,6 +88,9 @@ def test_app_knowledge_refuses_bases_and_apps_it_cannot_see(client: TestClient) 
     assert client.get(url).json() == {
         "knowledge_base_ids": [],
         "retrieval": {
+            "method": "hybrid",
+            "fusion_mode": "rrf",
+            "vector_weight": 0.7,
             "top_k": 4,
             "score_threshold": None,
             "rerank_enabled": False,

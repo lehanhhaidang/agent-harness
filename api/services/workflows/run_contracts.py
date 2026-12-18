@@ -232,10 +232,24 @@ class WorkflowTools(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class KnowledgeSearch:
+    """Caller-side retrieval options for a Workflow Knowledge node."""
+
+    knowledge_base_ids: Sequence[str]
+    query: str
+    top_k: int = 5
+    method: str = "hybrid"
+    fusion_mode: str = "rrf"
+    vector_weight: float = 0.7
+    score_threshold: float | None = None
+    rerank_enabled: bool = False
+    rerank_provider: str | None = None
+    rerank_model: str | None = None
+
+
 class WorkflowKnowledge(Protocol):
-    def search(
-        self, workspace_id: WorkspaceId, knowledge_base_ids: Sequence[str], query: str, top_k: int
-    ) -> list[Passage]:
+    def search(self, workspace_id: WorkspaceId, request: KnowledgeSearch) -> list[Passage]:
         """Passages of the bases, best first. Raises `NodeFailedError` (`knowledge_base_not_found`)."""
         ...
 

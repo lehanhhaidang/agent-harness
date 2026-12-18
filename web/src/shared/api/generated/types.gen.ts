@@ -290,6 +290,8 @@ export type AppResponse = {
  * AppRetrievalBody
  */
 export type AppRetrievalBody = {
+    fusion_mode?: FusionMode;
+    method?: RetrievalMethod;
     /**
      * Query Rewrite Enabled
      */
@@ -319,6 +321,10 @@ export type AppRetrievalBody = {
      * Top K
      */
     top_k?: number;
+    /**
+     * Vector Weight
+     */
+    vector_weight?: number;
 };
 
 /**
@@ -2441,7 +2447,6 @@ export type KnowledgeBaseBody = {
      * Reader Fallback
      */
     reader_fallback?: boolean;
-    retrieval?: RetrievalBody;
 };
 
 /**
@@ -2487,7 +2492,6 @@ export type KnowledgeBaseResponse = {
      * Reader Fallback
      */
     reader_fallback?: boolean;
-    retrieval?: RetrievalBody;
     search_mode: SearchMode;
 };
 
@@ -3314,11 +3318,27 @@ export type Retrieval = {
 };
 
 /**
- * RetrievalBody
+ * RetrievalMethod
  */
-export type RetrievalBody = {
+export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
+
+/**
+ * RetrievalMode
+ *
+ * Whether an app retrieves before every answer or lets the agent drive search via tools.
+ */
+export type RetrievalMode = 'automatic' | 'agent_driven';
+
+/**
+ * RetrievalTestBody
+ */
+export type RetrievalTestBody = {
     fusion_mode?: FusionMode;
     method?: RetrievalMethod;
+    /**
+     * Query
+     */
+    query: string;
     /**
      * Rerank Enabled
      */
@@ -3343,36 +3363,6 @@ export type RetrievalBody = {
      * Vector Weight
      */
     vector_weight?: number;
-};
-
-/**
- * RetrievalMethod
- */
-export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
-
-/**
- * RetrievalMode
- *
- * Whether an app retrieves before every answer or lets the agent drive search via tools.
- */
-export type RetrievalMode = 'automatic' | 'agent_driven';
-
-/**
- * RetrievalTestBody
- */
-export type RetrievalTestBody = {
-    /**
-     * Query
-     */
-    query: string;
-    /**
-     * Score Threshold
-     */
-    score_threshold?: number | null;
-    /**
-     * Top K
-     */
-    top_k?: number | null;
 };
 
 /**

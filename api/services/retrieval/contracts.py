@@ -19,6 +19,7 @@ from services.knowledge.contracts import (
     ExternalSource,
     KnowledgeBaseId,
     KnowledgeBaseRecord,
+    RetrievalSettings,
     SegmentId,
 )
 
@@ -41,12 +42,15 @@ class Requester:
 
 
 @dataclass(frozen=True, slots=True)
-class RetrievalCutoffs:
-    """Optional test-time cutoffs overriding a knowledge base's stored top_k / score_threshold."""
+class MultiRetrievalRequest:
+    """Query across one or more knowledge bases with caller-supplied retrieval settings."""
 
-    top_k: int | None = None
-    score_threshold: float | None = None
-    override_threshold: bool = False
+    workspace_id: WorkspaceId
+    knowledge_base_ids: Sequence[KnowledgeBaseId]
+    requester: Requester
+    query: str
+    settings: RetrievalSettings = field(default_factory=RetrievalSettings)
+    skip_missing: bool = False
 
 
 @dataclass(frozen=True, slots=True)

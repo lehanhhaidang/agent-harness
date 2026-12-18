@@ -51,7 +51,6 @@ class KnowledgeService:
     readers: ReaderAvailability
     progress: IndexingProgressStore | None = None
     cancels: IndexingCancelStore | None = None
-    rerankers: EmbeddingProviders | None = None
 
     # ---------- knowledge bases ----------
 
@@ -114,14 +113,6 @@ class KnowledgeService:
         checked = check_settings(settings)
         if not self.readers.is_configured(checked.reader):
             raise InvalidKnowledgeSettingsError(f"The {checked.reader.value} reader is not installed on this server.")
-        if checked.retrieval.rerank_enabled and checked.retrieval.rerank_provider and self.rerankers is not None:
-            r_avail = self.rerankers.availability(caller.workspace_id, checked.retrieval.rerank_provider)
-            if r_avail is EmbeddingAvailability.UNSUPPORTED:
-                raise InvalidKnowledgeSettingsError(f"{checked.retrieval.rerank_provider} does not support reranking.")
-            if r_avail is EmbeddingAvailability.NOT_CONFIGURED:
-                raise InvalidKnowledgeSettingsError(
-                    f"Save the {checked.retrieval.rerank_provider} credentials before using it for reranking."
-                )
         provider = checked.embedding.provider
         if provider is None:
             return checked

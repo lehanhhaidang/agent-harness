@@ -6,15 +6,14 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import RetrievalMethod, RetrievalMode
+from enums.knowledge import FusionMode, RetrievalMethod, RetrievalMode
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
-from services.knowledge.contracts import AppKnowledge, AppRetrievalSettings, KnowledgeBaseId
+from services.knowledge.contracts import AppKnowledge, AppRetrievalSettings, KnowledgeBaseId, RetrievalSettings
 from services.knowledge.validation import MAX_TOP_K
 from services.retrieval.contracts import (
     MAX_QUERY_CHARS,
-    RetrievalCutoffs,
     RetrievalResult,
     RetrievalWarning,
     RetrievedChunk,
@@ -25,8 +24,14 @@ router = APIRouter(prefix="/console/api", tags=["retrieval"])
 
 class RetrievalTestBody(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
-    top_k: int | None = Field(default=None, ge=1, le=MAX_TOP_K)
+    method: RetrievalMethod = RetrievalMethod.HYBRID
+    fusion_mode: FusionMode = FusionMode.RRF
+    vector_weight: float = Field(default=0.7, ge=0.0, le=1.0)
+    top_k: int = Field(default=4, ge=1, le=MAX_TOP_K)
     score_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+    rerank_enabled: bool = False
+    rerank_provider: str | None = Field(default=None, max_length=64)
+    rerank_model: str | None = Field(default=None, max_length=200)
 
 
 class MatchedChildResponse(BaseModel):
@@ -84,10 +89,15 @@ def test_retrieval(
         caller,
         KnowledgeBaseId(kb_id),
         body.query,
-        RetrievalCutoffs(
+        RetrievalSettings(
+            method=body.method,
+            fusion_mode=body.fusion_mode,
+            vector_weight=body.vector_weight,
             top_k=body.top_k,
             score_threshold=body.score_threshold,
-            override_threshold="score_threshold" in body.model_fields_set,
+            rerank_enabled=body.rerank_enabled,
+            rerank_provider=body.rerank_provider,
+            rerank_model=body.rerank_model,
         ),
     )
     return _result(result)
@@ -120,6 +130,9 @@ def _chunk(chunk: RetrievedChunk) -> RetrievedChunkResponse:
 
 
 class AppRetrievalBody(BaseModel):
+    method: RetrievalMethod = RetrievalMethod.HYBRID
+    fusion_mode: FusionMode = FusionMode.RRF
+    vector_weight: float = Field(default=0.7, ge=0.0, le=1.0)
     top_k: int = 4
     score_threshold: float | None = None
     rerank_enabled: bool = False
@@ -157,6 +170,9 @@ def _knowledge(knowledge: AppKnowledge) -> AppKnowledgeBody:
     return AppKnowledgeBody(
         knowledge_base_ids=list(knowledge.knowledge_base_ids),
         retrieval=AppRetrievalBody(
+            method=r.method,
+            fusion_mode=r.fusion_mode,
+            vector_weight=r.vector_weight,
             top_k=r.top_k,
             score_threshold=r.score_threshold,
             rerank_enabled=r.rerank_enabled,

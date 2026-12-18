@@ -728,7 +728,7 @@
     },
     "app": {
       "title": "Kiến thức",
-      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này. Ai chat được với agent này cũng đọc được chúng, nên hãy để tài liệu nội bộ ở một agent riêng. Mỗi knowledge base dùng cách tìm riêng; top K và ngưỡng bên dưới cắt kết quả sau khi gộp.",
+      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này bằng cấu hình truy xuất bên dưới. Ai chat được với agent này cũng đọc được chúng, nên hãy để tài liệu nội bộ ở một agent riêng. Knowledge base không có embedding model sẽ tự động chuyển về tìm từ khoá.",
       "bases": "Knowledge base",
       "noBases": "Chưa có knowledge base.",
       "docCount_one": "{{count}} tài liệu",

@@ -50,6 +50,8 @@ OPERATORS = frozenset(
 UNARY_OPERATORS = frozenset({"is_empty", "is_not_empty"})
 ASK_KINDS = frozenset({"approval", "confirm", "choose", "form"})
 SEND_FORMATS = frozenset({"markdown", "plain"})
+RETRIEVAL_METHODS = frozenset({"hybrid", "vector", "full_text"})
+FUSION_MODES = frozenset({"rrf", "weighted"})
 NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 MAX_RETRIES = 3
 MAX_TOP_K = 20
@@ -195,6 +197,28 @@ def _check_knowledge(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _missing(settings, "knowledge_base_ids", "query")
     if not _is_int(settings.get("top_k", 5), 1, MAX_TOP_K):
         yield "top_k"
+    if settings.get("method", "hybrid") not in RETRIEVAL_METHODS:
+        yield "method"
+    if settings.get("fusion_mode", "rrf") not in FUSION_MODES:
+        yield "fusion_mode"
+    weight = settings.get("vector_weight", 0.7)
+    if isinstance(weight, bool) or not isinstance(weight, int | float) or not 0.0 <= float(weight) <= 1.0:
+        yield "vector_weight"
+    threshold = settings.get("score_threshold")
+    if threshold is not None and (
+        isinstance(threshold, bool) or not isinstance(threshold, int | float) or not 0.0 <= float(threshold) <= 1.0
+    ):
+        yield "score_threshold"
+    rerank_enabled = settings.get("rerank_enabled", False)
+    if not isinstance(rerank_enabled, bool):
+        yield "rerank_enabled"
+    elif rerank_enabled:
+        provider = settings.get("rerank_provider")
+        model = settings.get("rerank_model")
+        if not isinstance(provider, str) or not provider.strip():
+            yield "rerank_provider"
+        if not isinstance(model, str) or not model.strip():
+            yield "rerank_model"
 
 
 def _check_condition(settings: Settings) -> Iterable[str | tuple[str, str]]:

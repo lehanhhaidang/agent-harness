@@ -459,6 +459,14 @@
       },
       "AppRetrievalBody": {
         "properties": {
+          "fusion_mode": {
+            "$ref": "#/components/schemas/FusionMode",
+            "default": "rrf"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RetrievalMethod",
+            "default": "hybrid"
+          },
           "query_rewrite_enabled": {
             "default": true,
             "title": "Query Rewrite Enabled",
@@ -517,6 +525,13 @@
             "default": 4,
             "title": "Top K",
             "type": "integer"
+          },
+          "vector_weight": {
+            "default": 0.7,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vector Weight",
+            "type": "number"
           }
         },
         "title": "AppRetrievalBody",
@@ -4258,9 +4273,6 @@
             "default": false,
             "title": "Reader Fallback",
             "type": "boolean"
-          },
-          "retrieval": {
-            "$ref": "#/components/schemas/RetrievalBody"
           }
         },
         "required": [
@@ -4347,9 +4359,6 @@
             "default": false,
             "title": "Reader Fallback",
             "type": "boolean"
-          },
-          "retrieval": {
-            "$ref": "#/components/schemas/RetrievalBody"
           },
           "search_mode": {
             "$ref": "#/components/schemas/SearchMode"
@@ -5665,7 +5674,25 @@
         "title": "Retrieval",
         "type": "object"
       },
-      "RetrievalBody": {
+      "RetrievalMethod": {
+        "enum": [
+          "vector",
+          "full_text",
+          "hybrid"
+        ],
+        "title": "RetrievalMethod",
+        "type": "string"
+      },
+      "RetrievalMode": {
+        "description": "Whether an app retrieves before every answer or lets the agent drive search via tools.",
+        "enum": [
+          "automatic",
+          "agent_driven"
+        ],
+        "title": "RetrievalMode",
+        "type": "string"
+      },
+      "RetrievalTestBody": {
         "properties": {
           "fusion_mode": {
             "$ref": "#/components/schemas/FusionMode",
@@ -5674,6 +5701,12 @@
           "method": {
             "$ref": "#/components/schemas/RetrievalMethod",
             "default": "hybrid"
+          },
+          "query": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
           },
           "rerank_enabled": {
             "default": false,
@@ -5707,57 +5740,6 @@
           "score_threshold": {
             "anyOf": [
               {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Score Threshold"
-          },
-          "top_k": {
-            "default": 4,
-            "title": "Top K",
-            "type": "integer"
-          },
-          "vector_weight": {
-            "default": 0.7,
-            "title": "Vector Weight",
-            "type": "number"
-          }
-        },
-        "title": "RetrievalBody",
-        "type": "object"
-      },
-      "RetrievalMethod": {
-        "enum": [
-          "vector",
-          "full_text",
-          "hybrid"
-        ],
-        "title": "RetrievalMethod",
-        "type": "string"
-      },
-      "RetrievalMode": {
-        "description": "Whether an app retrieves before every answer or lets the agent drive search via tools.",
-        "enum": [
-          "automatic",
-          "agent_driven"
-        ],
-        "title": "RetrievalMode",
-        "type": "string"
-      },
-      "RetrievalTestBody": {
-        "properties": {
-          "query": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Query",
-            "type": "string"
-          },
-          "score_threshold": {
-            "anyOf": [
-              {
                 "maximum": 1.0,
                 "minimum": 0.0,
                 "type": "number"
@@ -5769,17 +5751,18 @@
             "title": "Score Threshold"
           },
           "top_k": {
-            "anyOf": [
-              {
-                "maximum": 20.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Top K"
+            "default": 4,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "vector_weight": {
+            "default": 0.7,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vector Weight",
+            "type": "number"
           }
         },
         "required": [

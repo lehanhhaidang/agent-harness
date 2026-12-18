@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from enums.knowledge import RetrievalMethod
 from libs.caller import WorkspaceId
-from models import KnowledgeBase, Segment
+from models import Segment
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.retrieval.search_repository import SqlSearchIndex
 from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
@@ -177,11 +177,8 @@ def test_the_score_threshold_applies_after_fusion(world: World, retrieval: Retri
     kb = general_base(world)
     indexed(world, kb, "leave.txt", LEAVE)
     indexed(world, kb, "salary.txt", SALARY)
-    with world.sessions.begin() as session:
-        settings = {"method": "hybrid", "vector_weight": 0.7, "top_k": 4, "score_threshold": 0.9}
-        session.execute(update(KnowledgeBase).where(KnowledgeBase.id == kb).values(retrieval_settings=settings))
 
-    result = retrieval.retrieve(world.workspace_id, kb, Requester(), LEAVE)
+    result = retrieval.retrieve(world.workspace_id, kb, Requester(), LEAVE, RetrievalSettings(score_threshold=0.9))
 
     assert names(result) == ["leave.txt"]
     assert all(chunk.score >= 0.9 for chunk in result.chunks)

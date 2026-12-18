@@ -623,7 +623,6 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             readers=readers,
             progress=RedisIndexingProgressStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
             cancels=RedisIndexingCancelStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
-            rerankers=rerank,
         ),
         retrieval=retrieval,
         rerank=rerank,

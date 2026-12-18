@@ -728,7 +728,7 @@
     },
     "app": {
       "title": "Knowledge",
-      "hint": "Every question searches these bases. Everyone who can chat with this agent can read them, so keep internal documents on an agent of their own. Each base uses its own search method; top K and the threshold below cut the merged results.",
+      "hint": "Every question searches these bases using the retrieval settings below. Everyone who can chat with this agent can read them, so keep internal documents on an agent of their own. Bases without an embedding model automatically fall back to keyword search.",
       "bases": "Knowledge bases",
       "noBases": "No knowledge bases yet.",
       "docCount_one": "{{count}} document",

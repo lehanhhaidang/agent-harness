@@ -9,7 +9,6 @@ import {
   type KnowledgeBaseBody,
   type KnowledgeBaseResponse,
   type ReaderKind,
-  type RetrievalBody,
   useApiErrorText,
 } from "@/shared/api";
 import {
@@ -45,11 +44,10 @@ import {
   ChunkingFields,
   NameFields,
   readKnowledgeSettings,
-  RetrievalFields,
 } from "./knowledge-settings-fields";
 import { EmbeddingFields, ReaderFields } from "./source-fields";
 
-type Section = "general" | "indexing" | "retrieval" | "external";
+type Section = "general" | "indexing" | "external";
 
 type PendingReindex = {
   body: KnowledgeBaseBody;
@@ -157,11 +155,8 @@ function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePa
     );
   }
 
-  /** Auto-save General/Retrieval without accidentally committing unsaved Indexing drafts. */
-  function saveNonIndexing(
-    section: "general" | "retrieval" | "external",
-    patch?: Partial<KnowledgeBaseBody>,
-  ) {
+  /** Auto-save General/External without accidentally committing unsaved Indexing drafts. */
+  function saveNonIndexing(section: "general" | "external", patch?: Partial<KnowledgeBaseBody>) {
     const body = readForm(patch, true);
     if (!body) return;
     const safeBody: KnowledgeBaseBody = kb.external
@@ -303,14 +298,6 @@ function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePa
             onIndexingInput={() => requestAnimationFrame(() => refreshIndexingDirty())}
             onReaderChange={(next) => refreshIndexingDirty(next)}
             onEmbeddingChange={(embedding) => refreshIndexingDirty({ embedding })}
-            onRetrievalCommit={(retrievalPatch) => {
-              const body = readForm(undefined, true);
-              if (!body) return;
-              const retrieval = retrievalPatch
-                ? { ...body.retrieval, ...retrievalPatch }
-                : body.retrieval;
-              saveNonIndexing("retrieval", { retrieval });
-            }}
           />
         )}
         {!pendingReindex ? (
@@ -447,7 +434,6 @@ function InternalSourcePanels({
   onIndexingInput,
   onReaderChange,
   onEmbeddingChange,
-  onRetrievalCommit,
 }: {
   kb: KnowledgeBaseResponse;
   mode: ChunkMode;
@@ -459,65 +445,45 @@ function InternalSourcePanels({
   onIndexingInput: () => void;
   onReaderChange: (next: { reader: ReaderKind; reader_fallback: boolean }) => void;
   onEmbeddingChange: (embedding: Required<EmbeddingBody>) => void;
-  onRetrievalCommit: (patch?: Partial<RetrievalBody>) => void;
 }) {
   const { t } = useTranslation();
   const savingLabel = t("common.saving");
   const savedLabel = t("common.saved");
 
   return (
-    <>
-      <Panel
-        title={t("knowledge.indexingSection.title")}
-        description={t("knowledge.indexingSection.hint")}
-        saveState={stateFor("indexing")}
-        savingLabel={savingLabel}
-        savedLabel={savedLabel}
-        actions={
-          indexingDirty ? (
-            <span className="inline-flex items-center gap-1.5 rounded-control border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
-              {t("knowledge.indexingSection.unsavedBadge")}
-            </span>
-          ) : null
-        }
-      >
-        <div className="flex flex-col gap-5" onInput={onIndexingInput} onChange={onIndexingInput}>
-          <ChunkingFields
-            mode={mode}
-            value={kb.chunking}
-            onModeChange={onModeChange}
-            onParentModeChange={onIndexingInput}
-          />
-          <ReaderFields
-            reader={kb.reader}
-            fallback={kb.reader_fallback}
-            onChange={onReaderChange}
-          />
-          <div className="border-t border-border pt-4">
-            <EmbeddingFields
-              provider={kb.embedding?.provider}
-              model={kb.embedding?.model}
-              onChange={onEmbeddingChange}
-            />
-          </div>
-        </div>
-        <InlineIndexingBanner
-          kbId={kb.id}
-          active={trackingIndexing}
-          onDismiss={onDismissTracking}
+    <Panel
+      title={t("knowledge.indexingSection.title")}
+      description={t("knowledge.indexingSection.hint")}
+      saveState={stateFor("indexing")}
+      savingLabel={savingLabel}
+      savedLabel={savedLabel}
+      actions={
+        indexingDirty ? (
+          <span className="inline-flex items-center gap-1.5 rounded-control border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+            {t("knowledge.indexingSection.unsavedBadge")}
+          </span>
+        ) : null
+      }
+    >
+      <div className="flex flex-col gap-5" onInput={onIndexingInput} onChange={onIndexingInput}>
+        <ChunkingFields
+          mode={mode}
+          value={kb.chunking}
+          onModeChange={onModeChange}
+          onParentModeChange={onIndexingInput}
         />
-      </Panel>
-      <Panel
-        title={t("knowledge.retrieval")}
-        description={t("knowledge.retrievalHint")}
-        saveState={stateFor("retrieval")}
-        savingLabel={savingLabel}
-        savedLabel={savedLabel}
-      >
-        <RetrievalFields value={kb.retrieval} onCommit={onRetrievalCommit} />
-      </Panel>
-    </>
+        <ReaderFields reader={kb.reader} fallback={kb.reader_fallback} onChange={onReaderChange} />
+        <div className="border-t border-border pt-4">
+          <EmbeddingFields
+            provider={kb.embedding?.provider}
+            model={kb.embedding?.model}
+            onChange={onEmbeddingChange}
+          />
+        </div>
+      </div>
+      <InlineIndexingBanner kbId={kb.id} active={trackingIndexing} onDismiss={onDismissTracking} />
+    </Panel>
   );
 }
 

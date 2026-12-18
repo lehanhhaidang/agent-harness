@@ -1374,6 +1374,22 @@ export const zChunkPreviewBody = z.object({
 });
 
 /**
+ * KnowledgeBaseBody
+ */
+export const zKnowledgeBaseBody = z.object({
+    chunking: z.discriminatedUnion('mode', [
+        zGeneralChunkingBody,
+        zParentChildChunkingBody
+    ]).optional(),
+    description: z.string().max(2000).optional().default(''),
+    embedding: zEmbeddingBody.optional(),
+    external: zExternalSourceBody.nullish(),
+    name: z.string().min(1).max(255),
+    reader: zReaderKind.optional().default('builtin'),
+    reader_fallback: z.boolean().optional().default(false)
+});
+
+/**
  * ReaderStatusResponse
  */
 export const zReaderStatusResponse = z.object({
@@ -1445,37 +1461,6 @@ export const zRetrievalMethod = z.enum([
 ]);
 
 /**
- * RetrievalBody
- */
-export const zRetrievalBody = z.object({
-    fusion_mode: zFusionMode.optional().default('rrf'),
-    method: zRetrievalMethod.optional().default('hybrid'),
-    rerank_enabled: z.boolean().optional().default(false),
-    rerank_model: z.string().max(200).nullish(),
-    rerank_provider: z.string().max(64).nullish(),
-    score_threshold: z.number().nullish(),
-    top_k: z.int().optional().default(4),
-    vector_weight: z.number().optional().default(0.7)
-});
-
-/**
- * KnowledgeBaseBody
- */
-export const zKnowledgeBaseBody = z.object({
-    chunking: z.discriminatedUnion('mode', [
-        zGeneralChunkingBody,
-        zParentChildChunkingBody
-    ]).optional(),
-    description: z.string().max(2000).optional().default(''),
-    embedding: zEmbeddingBody.optional(),
-    external: zExternalSourceBody.nullish(),
-    name: z.string().min(1).max(255),
-    reader: zReaderKind.optional().default('builtin'),
-    reader_fallback: z.boolean().optional().default(false),
-    retrieval: zRetrievalBody.optional()
-});
-
-/**
  * RetrievalMode
  *
  * Whether an app retrieves before every answer or lets the agent drive search via tools.
@@ -1486,6 +1471,8 @@ export const zRetrievalMode = z.enum(['automatic', 'agent_driven']);
  * AppRetrievalBody
  */
 export const zAppRetrievalBody = z.object({
+    fusion_mode: zFusionMode.optional().default('rrf'),
+    method: zRetrievalMethod.optional().default('hybrid'),
     query_rewrite_enabled: z.boolean().optional().default(true),
     rerank_enabled: z.boolean().optional().default(false),
     rerank_model: z.string().max(200).nullish(),
@@ -1493,7 +1480,8 @@ export const zAppRetrievalBody = z.object({
     retrieval_mode: zRetrievalMode.optional().default('automatic'),
     score_threshold: z.number().nullish(),
     show_sources: z.boolean().optional().default(true),
-    top_k: z.int().optional().default(4)
+    top_k: z.int().optional().default(4),
+    vector_weight: z.number().gte(0).lte(1).optional().default(0.7)
 });
 
 /**
@@ -1508,9 +1496,15 @@ export const zAppKnowledgeBody = z.object({
  * RetrievalTestBody
  */
 export const zRetrievalTestBody = z.object({
+    fusion_mode: zFusionMode.optional().default('rrf'),
+    method: zRetrievalMethod.optional().default('hybrid'),
     query: z.string().min(1).max(2000),
+    rerank_enabled: z.boolean().optional().default(false),
+    rerank_model: z.string().max(200).nullish(),
+    rerank_provider: z.string().max(64).nullish(),
     score_threshold: z.number().gte(0).lte(1).nullish(),
-    top_k: z.int().gte(1).lte(20).nullish()
+    top_k: z.int().gte(1).lte(20).optional().default(4),
+    vector_weight: z.number().gte(0).lte(1).optional().default(0.7)
 });
 
 /**
@@ -1758,7 +1752,6 @@ export const zKnowledgeBaseResponse = z.object({
     name: z.string().min(1).max(255),
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
-    retrieval: zRetrievalBody.optional(),
     search_mode: zSearchMode
 });
 

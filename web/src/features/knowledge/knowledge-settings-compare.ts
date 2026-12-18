@@ -32,20 +32,6 @@ export function sameEmbedding(
   );
 }
 
-function sameRetrieval(
-  next: KnowledgeBaseBody["retrieval"],
-  current: KnowledgeBaseResponse["retrieval"],
-): boolean {
-  return (
-    (next?.method ?? "hybrid") === (current?.method ?? "hybrid") &&
-    (next?.fusion_mode ?? "rrf") === (current?.fusion_mode ?? "weighted") &&
-    (next?.vector_weight ?? 0.7) === (current?.vector_weight ?? 0.7) &&
-    (next?.rerank_enabled ?? false) === (current?.rerank_enabled ?? false) &&
-    (next?.rerank_provider ?? null) === (current?.rerank_provider ?? null) &&
-    (next?.rerank_model ?? null) === (current?.rerank_model ?? null)
-  );
-}
-
 export function sameKnowledgeBody(body: KnowledgeBaseBody, kb: KnowledgeBaseResponse): boolean {
   if (body.name !== kb.name || (body.description ?? "") !== kb.description) return false;
   if (kb.external) {
@@ -58,8 +44,7 @@ export function sameKnowledgeBody(body: KnowledgeBaseBody, kb: KnowledgeBaseResp
     sameChunking(body.chunking, kb.chunking) &&
     sameEmbedding(body.embedding, kb.embedding) &&
     (body.reader ?? "builtin") === kb.reader &&
-    (body.reader_fallback ?? false) === kb.reader_fallback &&
-    sameRetrieval(body.retrieval, kb.retrieval)
+    (body.reader_fallback ?? false) === kb.reader_fallback
   );
 }
 
@@ -99,7 +84,10 @@ export function formatChunkingSummary(
   return `${labels.parentChild} (${parent} / ${chunking.child_max_chars ?? DEFAULT_PARENT_CHILD.child_max_chars})`;
 }
 
-export function readExternalSettings(form: FormData, kb: KnowledgeBaseResponse): KnowledgeBaseBody {
+export function readExternalSettings(
+  form: FormData,
+  _kb: KnowledgeBaseResponse,
+): KnowledgeBaseBody {
   return {
     name: formText(form, "name").trim(),
     description: formText(form, "description").trim(),
@@ -107,6 +95,5 @@ export function readExternalSettings(form: FormData, kb: KnowledgeBaseResponse):
       api_id: formText(form, "api_id"),
       knowledge_id: formText(form, "knowledge_id").trim(),
     },
-    retrieval: kb.retrieval,
   };
 }

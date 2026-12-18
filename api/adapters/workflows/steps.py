@@ -4,13 +4,14 @@ connections (spec P4-08, part B).
 They reuse the chat's model runner, the tool registry, and retrieval, so a step behaves as the same call in a chat.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
 from domain.tools.arguments import ArgumentTypeError, typed_arguments
 from domain.tools.calls import arguments_hash
 from enums.audit import AuditAction, AuditActor
+from enums.knowledge import FusionMode, RetrievalMethod
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
@@ -25,12 +26,19 @@ from services.chat.contracts import (
     TextChunk,
     ToolCall,
 )
-from services.knowledge.contracts import KnowledgeBaseId, KnowledgeBaseNotFoundError
-from services.retrieval.contracts import Requester
+from services.knowledge.contracts import KnowledgeBaseId, KnowledgeBaseNotFoundError, RetrievalSettings
+from services.retrieval.contracts import MultiRetrievalRequest, Requester
 from services.retrieval.service import RetrievalService
 from services.tools.contracts import ToolContext, ToolsError
 from services.tools.service import ToolService
-from services.workflows.run_contracts import ModelAnswer, NodeFailedError, Passage, SendLaterError, WorkflowRunId
+from services.workflows.run_contracts import (
+    KnowledgeSearch,
+    ModelAnswer,
+    NodeFailedError,
+    Passage,
+    SendLaterError,
+    WorkflowRunId,
+)
 
 NO_APP = AppId(UUID(int=0))
 """Workflow tool calls belong to no agent; the nil id matches no row."""
@@ -118,20 +126,32 @@ class RetrievalWorkflowKnowledge:
     def __init__(self, retrieval: RetrievalService) -> None:
         self._retrieval = retrieval
 
-    def search(
-        self, workspace_id: WorkspaceId, knowledge_base_ids: Sequence[str], query: str, top_k: int
-    ) -> list[Passage]:
-        requester = Requester()
-        passages: list[Passage] = []
-        for raw in knowledge_base_ids:
-            try:
-                kb_id = KnowledgeBaseId(UUID(raw))
-                found = self._retrieval.retrieve(workspace_id, kb_id, requester, query)
-            except (ValueError, KnowledgeBaseNotFoundError) as error:
-                raise NodeFailedError("knowledge_base_not_found", "A knowledge base no longer exists.") from error
-            passages.extend(Passage(c.document_name, c.content, c.score) for c in found.chunks)
-        passages.sort(key=lambda p: p.score, reverse=True)
-        return passages[:top_k]
+    def search(self, workspace_id: WorkspaceId, request: KnowledgeSearch) -> list[Passage]:
+        try:
+            kb_ids = [KnowledgeBaseId(UUID(raw)) for raw in request.knowledge_base_ids]
+            settings = RetrievalSettings(
+                method=RetrievalMethod(request.method),
+                fusion_mode=FusionMode(request.fusion_mode),
+                vector_weight=request.vector_weight,
+                top_k=request.top_k,
+                score_threshold=request.score_threshold,
+                rerank_enabled=request.rerank_enabled,
+                rerank_provider=request.rerank_provider,
+                rerank_model=request.rerank_model,
+            )
+            found = self._retrieval.retrieve_many(
+                MultiRetrievalRequest(
+                    workspace_id=workspace_id,
+                    knowledge_base_ids=kb_ids,
+                    requester=Requester(),
+                    query=request.query,
+                    settings=settings,
+                    skip_missing=False,
+                )
+            )
+        except (ValueError, KnowledgeBaseNotFoundError) as error:
+            raise NodeFailedError("knowledge_base_not_found", "A knowledge base no longer exists.") from error
+        return [Passage(c.document_name, c.content, c.score) for c in found.chunks]
 
 
 NO_CONNECTION = NodeFailedError("connection_not_found", "The chosen connection no longer exists.")
