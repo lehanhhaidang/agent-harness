@@ -336,6 +336,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         limiter=RedisSlidingWindowLimiter(redis),
         ceilings=rate_limit_ceilings,
         clock=utcnow,
+        stale_run_seconds=settings.CHAT_STALE_RUN_SECONDS,
     )
     tool_credentials = SqlToolCredentialStore(session_factory)
     tool_cipher = AesGcmCredentialCipher(derive_key(master_key, "tool-credentials"))
@@ -468,6 +469,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             + RESUME_LOCK_MARGIN_SECONDS,
         ),
         refusals=audit,
+        history_turns=settings.CHAT_HISTORY_TURNS,
     )
     nested_chat.use(chat_runs)
     public_apps, end_users, api_key_store = (
@@ -617,7 +619,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         retrieval=retrieval,
         external_knowledge=external_knowledge,
-        app_knowledge=AppKnowledgeService(store=app_knowledge_store),
+        app_knowledge=AppKnowledgeService(store=app_knowledge_store, max_per_app=settings.APP_MAX_KNOWLEDGE_BASES),
         chunk_preview=ChunkPreviewService(store=knowledge_store, files=files.store, readers=readers),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),
@@ -661,6 +663,7 @@ def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channe
         cipher=AesGcmCredentialCipher(derive_key(master_key, "channel-connections")),
         usages=SqlConnectionUsages(session_factory),
         new_id=lambda: ConnectionId(new_id()),
+        max_per_workspace=settings.CHANNEL_MAX_PER_WORKSPACE,
         seen_chats=seen_chats,
         on_credentials_changed=on_credentials_changed,
     )

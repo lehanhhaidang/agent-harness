@@ -15,6 +15,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from domain.ingestion.chunking import Section
+from libs.outbound_http import HEALTH_CHECK_TIMEOUT_SECONDS
 from services.ingestion.contracts import ExtractedDocument, ReadError, ReadFailure
 
 SUBMIT_PATH = "/v1/convert/file/async"
@@ -83,7 +84,9 @@ class DoclingReader:
 
     def reachable(self) -> bool:
         try:
-            return self._client.get(self._base_url + HEALTH_PATH, headers=self._headers, timeout=3).is_success
+            return self._client.get(
+                self._base_url + HEALTH_PATH, headers=self._headers, timeout=HEALTH_CHECK_TIMEOUT_SECONDS
+            ).is_success
         except httpx.HTTPError:
             return False
 

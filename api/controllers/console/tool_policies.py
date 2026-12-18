@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from controllers.console.providers import FormFieldResponse, field_response
-from domain.tools.policy import ApprovalCondition, ApprovalRule, CallPolicy
+from domain.tools.policy import MAX_RULES, ApprovalCondition, ApprovalRule, CallPolicy
 from enums.approvals import ApprovalDecision
 from enums.tool_policy import RuleMatch, RuleOperator, ToolApprover, ToolMode
 from enums.tools import ToolSource
@@ -35,7 +35,7 @@ class RuleModel(BaseModel):
 
 class ConditionModel(BaseModel):
     match: RuleMatch = RuleMatch.ANY
-    rules: list[RuleModel] = Field(min_length=1, max_length=20)
+    rules: list[RuleModel] = Field(min_length=1, max_length=MAX_RULES)
 
     def to_condition(self) -> ApprovalCondition:
         return ApprovalCondition(self.match, tuple(ApprovalRule(r.argument, r.operator, r.value) for r in self.rules))

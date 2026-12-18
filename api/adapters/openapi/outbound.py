@@ -2,12 +2,12 @@
 
 import httpx
 
-from libs.outbound_http import OutboundHttp, OutboundRefusedError, OutboundUrlCheck
+from libs.outbound_http import DEFAULT_HTTP_TIMEOUT, OutboundHttp, OutboundRefusedError, OutboundUrlCheck
 from providers.tool.base import download
 from providers.tool.web import USER_AGENT
 from services.tools.custom_contracts import OpenApiFetchError, OpenApiTooLargeError, ToolUrlBlockedError
 
-FETCH_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
+FETCH_TIMEOUT = DEFAULT_HTTP_TIMEOUT
 
 
 class GuardedAddressChecker:

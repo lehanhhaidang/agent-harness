@@ -9,10 +9,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.chat import MessageStatus
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import CODE_LENGTH, MODEL_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
-CODE_LENGTH = 64
-MODEL_LENGTH = 200
 TITLE_LENGTH = 255
 
 

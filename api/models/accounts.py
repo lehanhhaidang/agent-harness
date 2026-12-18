@@ -12,9 +12,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.accounts import AccountStatus, WorkspaceRole
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import NAME_LENGTH
 from models.types import EnumText, StringUUID
 
-NAME_LENGTH = 255
 EMAIL_LENGTH = 320
 
 

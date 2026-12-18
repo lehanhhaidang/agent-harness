@@ -15,6 +15,14 @@ class ChatSettings(BaseSettings):
     CHAT_RUN_TIMEOUT_SECONDS: int = Field(
         default=300, gt=0, description="A whole chat run, model requests and tool calls together, ends after this."
     )
+    CHAT_HISTORY_TURNS: int = Field(
+        default=10, ge=0, le=100, description="Prior conversation turns included in each model prompt."
+    )
+    CHAT_STALE_RUN_SECONDS: int = Field(
+        default=600,
+        ge=60,
+        description="Running messages older than this stop counting toward the active-run concurrency cap.",
+    )
     CHAT_TOOL_TIMEOUT_SECONDS: int = Field(default=30, gt=0, description="One tool call fails after this long.")
     CHAT_MAX_TOOL_CALLS_PER_RUN: int = Field(
         default=10, ge=0, description="Tool calls allowed in one run; the run fails with `tool_limit_reached` past it."
@@ -32,6 +40,9 @@ class ChatSettings(BaseSettings):
         default=2, ge=0, description="How deep apps called as tools may nest below the run a user started (P3-04)."
     )
     APP_MAX_TOOLS: int = Field(default=30, gt=0, description="Tools one app may have attached (P3-06).")
+    APP_MAX_KNOWLEDGE_BASES: int = Field(
+        default=50, gt=0, description="Maximum knowledge bases one app may attach at once."
+    )
     APP_WARN_ABOVE_TOOLS: int = Field(
         default=20, gt=0, description="The readiness list warns above this many enabled tools: models choose worse."
     )

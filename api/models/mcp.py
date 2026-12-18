@@ -9,11 +9,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.mcp import McpAuthKind, McpGrant, McpServerStatus, McpToolStatus
 from models.base import IdMixin, TimestampMixin, TypeBase
+from models.column_lengths import HASH_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
 SERVER_NAME_LENGTH = 100
 IDENTIFIER_LENGTH = 24
-HASH_LENGTH = 64
 TOOL_NAME_LENGTH = 255
 
 

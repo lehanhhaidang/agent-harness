@@ -19,6 +19,7 @@ from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, T
 from enums.readiness import ReadinessCheckCode
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserCaller
+from services.channels.chat import MAX_WELCOME_MESSAGE_LENGTH
 from services.channels.contracts import AllowedChannelUser, ChannelDeploymentSettings, ConnectionId
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
@@ -35,6 +36,7 @@ from services.deployments.contracts import (
     TokenHeaderInfo,
     TokenInspectionReport,
 )
+from services.deployments.service import MAX_LABEL_LENGTH
 from services.widget.contracts import WidgetSession
 
 router = APIRouter(prefix="/console/api", tags=["deployments"])
@@ -447,7 +449,7 @@ def list_my_chat_pages(caller: AccountDep, services: ServicesDep) -> list[ChatPa
 
 class NewDeploymentBody(BaseModel):
     kind: Literal["widget", "standalone", "api", "channel"]
-    name: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=MAX_LABEL_LENGTH)
     connection_id: UUID | None = None
     receive_mode: ChannelReceiveMode | None = None
 
@@ -455,7 +457,7 @@ class NewDeploymentBody(BaseModel):
 class DeploymentPatchBody(BaseModel):
     """Only the sent fields change. Fields that do not belong to the deployment's kind are refused."""
 
-    name: str | None = Field(default=None, min_length=1, max_length=128)
+    name: str | None = Field(default=None, min_length=1, max_length=MAX_LABEL_LENGTH)
     enabled: bool | None = None
     history_enabled: bool | None = None
     allowed_origins: list[str] | None = None
@@ -468,7 +470,7 @@ class DeploymentPatchBody(BaseModel):
     receive_mode: ChannelReceiveMode | None = None
     channel_access_mode: ChannelAccessMode | None = None
     allowed_users: list[AllowedChannelUserSchema] | None = None
-    welcome_message: str | None = Field(default=None, max_length=1000)
+    welcome_message: str | None = Field(default=None, max_length=MAX_WELCOME_MESSAGE_LENGTH)
     discord_scope: DiscordReplyScope | None = None
 
 

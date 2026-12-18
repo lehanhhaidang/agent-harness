@@ -15,7 +15,9 @@ from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from libs.csv_export import csv_text
 from services.approvals.contracts import ApprovalId, ApprovalView
+from services.approvals.service import MAX_LISTED
 from services.audit.contracts import AuditEntry, AuditEventId, AuditFilter
+from services.audit.service import MAX_PAGE
 
 router = APIRouter(prefix="/console/api", tags=["approvals"])
 
@@ -94,7 +96,7 @@ class AuditFilterQuery(BaseModel):
 
 class AuditQuery(AuditFilterQuery):
     before: UUID | None = Field(default=None, description="The last id of the previous page.")
-    limit: int = Field(default=50, ge=1, le=200)
+    limit: int = Field(default=50, ge=1, le=MAX_PAGE)
 
 
 def _approval(view: ApprovalView) -> ApprovalResponse:
@@ -143,7 +145,7 @@ def list_approvals(
     caller: AdminDep,
     services: ServicesDep,
     status: Literal["pending", "decided"] = "pending",
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    limit: Annotated[int, Query(ge=1, le=MAX_LISTED)] = 50,
 ) -> ApprovalListResponse:
     """Requests that admins decide. Those the end user confirms are not listed here."""
     found = services.approvals.inbox(caller, decided=status == "decided", limit=limit)

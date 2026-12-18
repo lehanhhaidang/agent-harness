@@ -12,6 +12,7 @@ from controllers.console.providers import FormFieldResponse, field_response
 from enums.channels import ChannelReceiveMode
 from extensions.dependencies import ServicesDep
 from services.channels.contracts import ChannelPluginManifest, ConnectionId, ConnectionView
+from services.channels.service import MAX_NAME_LENGTH
 
 router = APIRouter(prefix="/console/api", tags=["connections"])
 
@@ -61,12 +62,12 @@ class ChatResponse(BaseModel):
 
 class CreateConnectionBody(BaseModel):
     channel: str = Field(min_length=1, max_length=64)
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
     credentials: dict[str, str]
 
 
 class UpdateConnectionBody(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=100)
+    name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
     credentials: dict[str, str] | None = Field(
         default=None, description="New credentials, checked with the platform before they are saved."
     )

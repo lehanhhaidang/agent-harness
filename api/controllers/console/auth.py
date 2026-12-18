@@ -9,14 +9,14 @@ from controllers.console.admission import AccountDep
 from controllers.console.cookies import REFRESH_COOKIE, clear_session_cookies, read_cookie, set_session_cookies
 from controllers.console.errors import console_error_response
 from extensions.dependencies import ServicesDep
-from services.accounts.contracts import InvalidSessionError, SessionTokens
+from services.accounts.contracts import PASSWORD_MAX, InvalidSessionError, SessionTokens
 
 router = APIRouter(prefix="/console/api", tags=["auth"])
 
 
 class SignInRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=PASSWORD_MAX)
 
 
 class SessionResponse(BaseModel):
