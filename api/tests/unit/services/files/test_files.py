@@ -130,7 +130,7 @@ def test_defaults_are_clipped_to_the_operator_ceiling(tmp_path: Path) -> None:
 
 
 def test_saved_limits_apply_per_workspace_and_are_validated(tmp_path: Path) -> None:
-    files = service(tmp_path, ceiling=50 * 1024 * 1024)
+    files = service(tmp_path, ceiling=150 * 1024 * 1024)
 
     saved = files.set_limits(admin(), UploadLimits(max_file_bytes=1024, allowed_extensions=frozenset({".PDF", "txt"})))
 
@@ -138,7 +138,7 @@ def test_saved_limits_apply_per_workspace_and_are_validated(tmp_path: Path) -> N
     assert files.limits_for(admin()) == saved
     assert files.limits_for(admin(OTHER_WORKSPACE)).max_file_bytes == DEFAULT_MAX_FILE_BYTES
     for bad in (
-        UploadLimits(max_file_bytes=51 * 1024 * 1024, allowed_extensions=frozenset({"pdf"})),
+        UploadLimits(max_file_bytes=151 * 1024 * 1024, allowed_extensions=frozenset({"pdf"})),
         UploadLimits(max_file_bytes=0, allowed_extensions=frozenset({"pdf"})),
         UploadLimits(max_file_bytes=1024, allowed_extensions=frozenset()),
         UploadLimits(max_file_bytes=1024, allowed_extensions=frozenset({"exe"})),

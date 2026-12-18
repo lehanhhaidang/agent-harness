@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
     // Proxied API requests are cut after 30 s of silence by default. A blocking `/v1` request waits up to
     // API_BLOCKING_TIMEOUT_SECONDS (default 120) with no bytes, so allow more (milliseconds).
     proxyTimeout: 150_000,
+    // Next.js defaults to 10 MB, which silently truncates larger document uploads before they reach the API.
+    // Match UPLOAD_MAX_FILE_SIZE_MB (default 100 MB) with headroom for multipart form overhead.
+    proxyClientMaxBodySize: "105mb",
   },
   // Apps were renamed to agents (spec P4-04): old bookmarks and links keep working.
   async redirects() {

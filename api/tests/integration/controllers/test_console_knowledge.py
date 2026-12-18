@@ -100,7 +100,7 @@ def test_uploads_are_checked(client: TestClient, files_root: Path) -> None:
     assert (unlisted.status_code, unlisted.json()["code"]) == (415, "file_type_not_allowed")
     empty = upload(client, csrf, kb["id"], "empty.txt", b"")
     assert (empty.status_code, empty.json()["code"]) == (422, "empty_file")
-    too_big = upload(client, csrf, kb["id"], "big.txt", b"x" * (15 * 1024 * 1024 + 1))
+    too_big = upload(client, csrf, kb["id"], "big.txt", b"x" * (20 * 1024 * 1024 + 1))
     assert (too_big.status_code, too_big.json()["code"]) == (413, "file_too_large")
     missing = upload(client, csrf, "00000000-0000-7000-8000-000000000000")
     assert missing.json()["code"] == "knowledge_base_not_found"
@@ -110,7 +110,7 @@ def test_uploads_are_checked(client: TestClient, files_root: Path) -> None:
 def test_workspace_upload_limits(client: TestClient) -> None:
     csrf = signed_in(client)
     defaults = client.get("/console/api/workspace/upload-limits").json()
-    assert (defaults["max_file_mb"], defaults["ceiling_mb"]) == (15, 20)
+    assert (defaults["max_file_mb"], defaults["ceiling_mb"]) == (20, 20)
     assert defaults["allowed_extensions"] == defaults["supported_extensions"]
 
     saved = client.put(

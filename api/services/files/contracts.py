@@ -18,8 +18,8 @@ FileKey = NewType("FileKey", str)
 SUPPORTED_EXTENSIONS = frozenset({"txt", "md", "pdf", "docx", "html", "csv", "xlsx"})
 """What the built-in reader can read; a workspace may narrow it, never widen it."""
 
-DEFAULT_MAX_FILE_BYTES = 15 * 1024 * 1024
-"""Suggested per-file limit for a workspace that has not set its own."""
+DEFAULT_MAX_FILE_BYTES = 100 * 1024 * 1024
+"""Suggested per-file limit for a workspace that has not set its own (clipped to UPLOAD_MAX_FILE_SIZE_MB)."""
 
 
 # ---------- records ----------
