@@ -108,7 +108,7 @@ def test_hybrid_ranks_the_exact_chunk_first_with_both_scores(world: World, retri
     assert best.vector_score == pytest.approx(1.0)
     assert best.keyword_score is not None
     assert best.keyword_score > 0.5
-    assert best.score == pytest.approx(0.7 * best.vector_score + 0.3 * best.keyword_score)
+    assert best.score == pytest.approx(1.0)  # RRF default for new bases: rank #1 in both branches scores 1.0
 
 
 def test_full_text_only_bases_search_keywords(world: World, retrieval: RetrievalService) -> None:
