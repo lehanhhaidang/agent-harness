@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import { cx, FormError, ListCard, ListCardSkeleton, PageHeader, Switch } from "@/shared/ui";
 
 import { useAppReadiness } from "../apps/app-readiness";
@@ -12,7 +13,7 @@ import { AddDeploymentDialog } from "./add-deployment-dialog";
 import { useDeployments, useUpdateDeployment } from "./deployment-queries";
 
 export function deploymentHref(appId: string, deployment: DeploymentResponse): string {
-  return `/agents/${appId}/deployments/${deployment.id}`;
+  return ROUTES.agentDeployment(appId, deployment.id);
 }
 
 /** Every channel of the app as a divided list, with a dialog to add another channel. */
@@ -71,7 +72,7 @@ function summary(
         mode: deployment.anonymous_enabled ? t("deployments.anonymous") : t("deployments.signedIn"),
       });
     case "standalone":
-      return `/s/${deployment.code} · ${deployment.anonymous_enabled ? t("deployments.public") : t("deployments.private")}`;
+      return `${ROUTES.standaloneChat(deployment.code)} · ${deployment.anonymous_enabled ? t("deployments.public") : t("deployments.private")}`;
     case "api":
       return t("deployments.summary.api");
     case "channel": {
@@ -153,7 +154,7 @@ function DeploymentRowActions({
     <div className="flex items-center gap-2.5">
       {deployment.kind === "standalone" ? (
         <a
-          href={`/s/${deployment.code}`}
+          href={ROUTES.standaloneChat(deployment.code)}
           target="_blank"
           rel="noreferrer"
           className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"

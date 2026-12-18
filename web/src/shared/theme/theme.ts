@@ -2,14 +2,14 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 
+import { THEME_CHANGE_EVENT } from "@/shared/storage";
+
 import {
   DEFAULT_THEME,
   THEME_STORAGE_KEY,
   type ResolvedTheme,
   type ThemePreference,
 } from "./theme-script";
-
-const THEME_CHANGE_EVENT = "harness-theme-change";
 
 function isThemePreference(value: string | null): value is ThemePreference {
   return value === "dark" || value === "light" || value === "system";

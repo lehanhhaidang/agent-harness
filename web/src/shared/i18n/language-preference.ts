@@ -2,10 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 
+import { LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY } from "@/shared/storage";
+
 import { fallbackLanguage, type Language, supportedLanguages } from "./resources";
 
-export const LANGUAGE_STORAGE_KEY = "harness-language";
-const LANGUAGE_CHANGE_EVENT = "harness-language-change";
+export { LANGUAGE_STORAGE_KEY };
 
 function isLanguage(value: string | null): value is Language {
   return value !== null && supportedLanguages.includes(value as Language);

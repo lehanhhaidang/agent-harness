@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import {
   CheckboxField,
   Field,
@@ -130,7 +131,7 @@ export function DeleteDeployment({
           onConfirm={() =>
             remove.mutate(
               { path },
-              { onSuccess: () => router.replace(`/agents/${appId}/deployments`) },
+              { onSuccess: () => router.replace(ROUTES.agentDeployments(appId)) },
             )
           }
         />

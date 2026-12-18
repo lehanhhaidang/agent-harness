@@ -25,6 +25,8 @@ import {
   getToolImportQueryKey,
   listAppToolsOptions,
   listAppToolsQueryKey,
+  listAttachedToolsQueryKey,
+  listAvailableToolsQueryKey,
   listMcpServersOptions,
   listMcpServersQueryKey,
   listToolImportsOptions,
@@ -45,18 +47,19 @@ import {
   updateHttpToolMutation,
   updateToolImportMutation,
 } from "@/shared/api";
+import { operationKeyPrefix } from "@/shared/query";
+
+const ATTACHED_TOOLS = operationKeyPrefix(listAttachedToolsQueryKey({ path: { app_id: "" } }));
+const AVAILABLE_TOOLS = operationKeyPrefix(listAvailableToolsQueryKey({ path: { app_id: "" } }));
 
 /** A change of any tool may change what apps can attach and which attachments still work. */
 function useInvalidateTools() {
   const queryClient = useQueryClient();
   return (...keys: readonly (readonly unknown[])[]) =>
     Promise.all(
-      [
-        ...keys,
-        listToolUsesQueryKey(),
-        [{ _id: "listAttachedTools" }],
-        [{ _id: "listAvailableTools" }],
-      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      [...keys, listToolUsesQueryKey(), ATTACHED_TOOLS, AVAILABLE_TOOLS].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
     );
 }
 

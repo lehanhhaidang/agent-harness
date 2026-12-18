@@ -15,6 +15,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import { Badge, type BadgeTone, FormError, Panel, SelectField, TextareaField } from "@/shared/ui";
+import { ROUTES } from "@/shared/routes";
 
 import { ChannelAccessPanel } from "./channel-access";
 import { useUpdateDeployment } from "./deployment-queries";
@@ -115,7 +116,7 @@ function ConnectionSummaryBar({
         {account ? <span className="truncate text-xs text-muted">{account}</span> : null}
         <Badge tone={STATE_TONE[state]}>{t(`deployments.channel.states.${state}`)}</Badge>
       </div>
-      <Link href="/connections" className="text-xs font-medium text-primary hover:underline">
+      <Link href={ROUTES.connections} className="text-xs font-medium text-primary hover:underline">
         {t("deployments.channel.manageConnections")}
       </Link>
     </div>

@@ -1,9 +1,8 @@
-import { HTTP_FORBIDDEN, type InputAction } from "@/shared/api";
+import { HTTP_FORBIDDEN, HTTP_UNPROCESSABLE, type InputAction } from "@/shared/api";
 
 import type { RequestOutcome } from "./chat-reducer";
 import type { AnswerResult } from "./question-card";
 
-const HTTP_UNPROCESSABLE = 422;
 export const OUTCOME_OF_ACTION: Record<InputAction, RequestOutcome> = {
   accept: "answered",
   decline: "declined",

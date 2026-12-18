@@ -7,11 +7,10 @@ import {
   type StandaloneSettingsResponse,
   startPrivateStandaloneSession,
   startPublicStandaloneSession,
+  tokenRenewalDelayMs,
   widgetClient,
 } from "@/shared/api";
-
-const RENEW_BEFORE_SECONDS = 60;
-const STANDALONE_SESSION_PREFIX = "harness-standalone-session:";
+import { STANDALONE_SESSION_PREFIX } from "@/shared/storage";
 
 function standaloneSessionId(code: string): string {
   const key = `${STANDALONE_SESSION_PREFIX}${code}`;
@@ -76,10 +75,7 @@ export function useStandaloneSession(
     },
     enabled: Boolean(settings),
     staleTime: Number.POSITIVE_INFINITY,
-    refetchInterval: (query) => {
-      const expiresIn = query.state.data?.expiresIn;
-      return expiresIn ? Math.max(expiresIn - RENEW_BEFORE_SECONDS, 30) * 1000 : false;
-    },
+    refetchInterval: (query) => tokenRenewalDelayMs(query.state.data?.expiresIn),
     retry: false,
   });
 }

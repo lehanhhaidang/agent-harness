@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +11,7 @@ import {
   useApiErrorText,
   type WorkflowRunResponse,
 } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import { Button, Field, FieldControl, FormDialog, TextareaField } from "@/shared/ui";
 
 import type { Graph } from "./graph";
@@ -157,9 +159,9 @@ export function NodeRunDetails({ run, nodeKey }: { run: WorkflowRunResponse; nod
         ) : null}
       </div>
       {node.status === "waiting" ? (
-        <a href="/approvals" className="text-primary hover:underline">
+        <Link href={ROUTES.approvals} className="text-primary hover:underline">
           {t("workflows.waitingLink")}
-        </a>
+        </Link>
       ) : null}
       {node.error_code ? (
         <p role="alert" className="text-danger">

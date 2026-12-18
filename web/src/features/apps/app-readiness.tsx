@@ -15,6 +15,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import { cx, FormError, ListCard, PageHeader, Skeleton } from "@/shared/ui";
+import { ROUTES } from "@/shared/routes";
 
 type Status = ReadinessCheckResponse["status"];
 type Group = "model" | "prompt" | "knowledge" | "tools" | "deployments";
@@ -106,7 +107,7 @@ export function ReadinessBadge({ appId, linked = true }: { appId: string; linked
   );
   if (!linked) return <span className={className}>{content}</span>;
   return (
-    <Link href={`/agents/${appId}`} className={className}>
+    <Link href={ROUTES.agent(appId)} className={className}>
       {content}
     </Link>
   );
