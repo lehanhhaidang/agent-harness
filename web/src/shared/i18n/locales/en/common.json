@@ -534,6 +534,15 @@
       "full_text": "Keywords"
     },
     "vectorWeight": "Vector weight (hybrid)",
+    "fusionMode": "Hybrid fusion",
+    "fusionModes": {
+      "rrf": "Reciprocal Rank Fusion (RRF)",
+      "weighted": "Weighted score"
+    },
+    "rerank": "Rerank retrieved chunks with a rerank model",
+    "rerankProvider": "Rerank provider",
+    "rerankModel": "Rerank model",
+    "rerankHint": "Reorders the over-fetched candidate pool before final top K.",
     "topK": "Top K",
     "scoreThreshold": "Score threshold",
     "scoreThresholdHint": "Empty: no threshold.",
@@ -749,7 +758,8 @@
         "query_embedding_failed": "The question could not be embedded, so only keywords were searched.",
         "no_vectors": "No vectors are stored yet, so only keywords were searched.",
         "no_keywords": "The question has no keywords.",
-        "external_failed": "The external service could not be reached."
+        "external_failed": "The external service could not be reached.",
+        "rerank_failed": "Reranking failed, so pre-rerank results were returned."
       }
     }
   },

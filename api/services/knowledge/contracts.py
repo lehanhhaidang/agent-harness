@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Literal, NewType, Protocol
 from uuid import UUID
 
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
+from enums.knowledge import ChunkMode, DocumentStatus, FusionMode, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.external_knowledge.contracts import ExternalApiId
@@ -54,12 +54,16 @@ class EmbeddingChoice:
 @dataclass(frozen=True, slots=True)
 class RetrievalSettings:
     method: RetrievalMethod = RetrievalMethod.HYBRID
+    fusion_mode: FusionMode = FusionMode.RRF
+    """Hybrid only: scale-free RRF (default for new bases) or weighted linear sum."""
     vector_weight: float = 0.7
     """Hybrid only; the keyword weight is `1 - vector_weight`."""
     top_k: int = 4
     score_threshold: float | None = None
     """None: no threshold."""
     rerank_enabled: bool = False
+    rerank_provider: str | None = None
+    rerank_model: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +105,9 @@ class AppRetrievalSettings:
     score_threshold: float | None = None
     """None: no threshold."""
     rerank_enabled: bool = False
-    """Rerank the merged list with a rerank model; refused until one is installed."""
+    """Rerank the merged list with a rerank model when enabled and configured."""
+    rerank_provider: str | None = None
+    rerank_model: str | None = None
     show_sources: bool = True
     """Send the sources to the widget. They are stored on the message either way."""
 

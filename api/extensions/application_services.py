@@ -78,6 +78,7 @@ from providers.registry import (
     build_channel_catalog,
     build_embedding_registry,
     build_plugin_catalog,
+    build_rerank_registry,
     build_sandbox_catalog,
     build_tool_catalog,
 )
@@ -154,6 +155,7 @@ from services.mcp.service import McpServerService
 from services.providers.service import ProviderService
 from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
+from services.retrieval.rerank import RerankService
 from services.retrieval.service import RetrievalService
 from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
@@ -267,6 +269,7 @@ class ApplicationServices:
     knowledge: KnowledgeService
     chunk_preview: ChunkPreviewService
     retrieval: RetrievalService
+    rerank: RerankService
     external_knowledge: ExternalKnowledgeService
     app_knowledge: AppKnowledgeService
     indexing: IndexingService
@@ -297,8 +300,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         store=SqlCredentialStore(session_factory),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
     )
-    accounts = SqlAccountStore(session_factory)
-    readers = build_reader_registry(_optional_readers(settings))
+    accounts, readers = SqlAccountStore(session_factory), build_reader_registry(_optional_readers(settings))
     embeddings = EmbeddingService(
         plugins=build_embedding_registry(outbound),
         credentials=ProviderEmbeddingCredentials(providers),
@@ -318,12 +320,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         gateway=HttpExternalGateway(outbound),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "external-knowledge")),
     )
+    rerank = RerankService(plugins=build_rerank_registry(outbound), credentials=ProviderEmbeddingCredentials(providers))
     retrieval = RetrievalService(
         knowledge_bases=knowledge_store,
         apps=app_knowledge_store,
         index=SqlSearchIndex(session_factory),
         embedder=embeddings,
         external=external_knowledge,
+        reranker=rerank,
     )
     rate_limit_ceilings = RateLimitCeilings(
         messages_per_end_user_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_END_USER_PER_MINUTE,
@@ -619,10 +623,14 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             readers=readers,
             progress=RedisIndexingProgressStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
             cancels=RedisIndexingCancelStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
+            rerankers=rerank,
         ),
         retrieval=retrieval,
+        rerank=rerank,
         external_knowledge=external_knowledge,
-        app_knowledge=AppKnowledgeService(store=app_knowledge_store, max_per_app=settings.APP_MAX_KNOWLEDGE_BASES),
+        app_knowledge=AppKnowledgeService(
+            store=app_knowledge_store, max_per_app=settings.APP_MAX_KNOWLEDGE_BASES, rerankers=rerank
+        ),
         chunk_preview=ChunkPreviewService(store=knowledge_store, files=files.store, readers=readers),
         indexing=IndexingService(
             store=SqlIndexStore(session_factory),

@@ -107,6 +107,8 @@ export const zApiKeyResponse = z.object({
  */
 export const zAppRetrievalBody = z.object({
     rerank_enabled: z.boolean().optional().default(false),
+    rerank_model: z.string().max(200).nullish(),
+    rerank_provider: z.string().max(64).nullish(),
     score_threshold: z.number().nullish(),
     show_sources: z.boolean().optional().default(true),
     top_k: z.int().optional().default(4)
@@ -686,6 +688,13 @@ export const zChannelResponse = z.object({
     public_https_available: z.boolean(),
     receive_modes: z.array(zChannelReceiveMode)
 });
+
+/**
+ * FusionMode
+ *
+ * How hybrid retrieval fuses vector and keyword matches.
+ */
+export const zFusionMode = z.enum(['rrf', 'weighted']);
 
 /**
  * GeneralChunkingBody
@@ -1436,6 +1445,16 @@ export const zReadinessResponse = z.object({
 });
 
 /**
+ * RerankProviderResponse
+ */
+export const zRerankProviderResponse = z.object({
+    configured: z.boolean(),
+    label: z.string(),
+    model_placeholder: z.string(),
+    name: z.string()
+});
+
+/**
  * RetrievalMethod
  */
 export const zRetrievalMethod = z.enum([
@@ -1448,8 +1467,11 @@ export const zRetrievalMethod = z.enum([
  * RetrievalBody
  */
 export const zRetrievalBody = z.object({
+    fusion_mode: zFusionMode.optional().default('rrf'),
     method: zRetrievalMethod.optional().default('hybrid'),
     rerank_enabled: z.boolean().optional().default(false),
+    rerank_model: z.string().max(200).nullish(),
+    rerank_provider: z.string().max(64).nullish(),
     score_threshold: z.number().nullish(),
     top_k: z.int().optional().default(4),
     vector_weight: z.number().optional().default(0.7)
@@ -1488,7 +1510,8 @@ export const zRetrievalWarning = z.enum([
     'query_embedding_failed',
     'no_vectors',
     'no_keywords',
-    'external_failed'
+    'external_failed',
+    'rerank_failed'
 ]);
 
 /**
@@ -3725,6 +3748,13 @@ export const zListReaderStatusesResponse = z.array(zReaderStatusResponse);
  * Successful Response
  */
 export const zRefreshResponse = zControllersConsoleAuthSessionResponse;
+
+/**
+ * Response List Rerank Providers
+ *
+ * Successful Response
+ */
+export const zListRerankProvidersResponse = z.array(zRerankProviderResponse);
 
 /**
  * Successful Response

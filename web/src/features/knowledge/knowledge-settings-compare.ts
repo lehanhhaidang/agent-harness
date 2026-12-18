@@ -38,7 +38,11 @@ function sameRetrieval(
 ): boolean {
   return (
     (next?.method ?? "hybrid") === (current?.method ?? "hybrid") &&
-    (next?.vector_weight ?? 0.7) === (current?.vector_weight ?? 0.7)
+    (next?.fusion_mode ?? "rrf") === (current?.fusion_mode ?? "weighted") &&
+    (next?.vector_weight ?? 0.7) === (current?.vector_weight ?? 0.7) &&
+    (next?.rerank_enabled ?? false) === (current?.rerank_enabled ?? false) &&
+    (next?.rerank_provider ?? null) === (current?.rerank_provider ?? null) &&
+    (next?.rerank_model ?? null) === (current?.rerank_model ?? null)
   );
 }
 

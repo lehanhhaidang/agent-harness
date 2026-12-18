@@ -9,7 +9,7 @@ import {
   type KnowledgeBaseBody,
   type KnowledgeBaseResponse,
   type ReaderKind,
-  type RetrievalMethod,
+  type RetrievalBody,
   useApiErrorText,
 } from "@/shared/api";
 import {
@@ -303,11 +303,13 @@ function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePa
             onIndexingInput={() => requestAnimationFrame(() => refreshIndexingDirty())}
             onReaderChange={(next) => refreshIndexingDirty(next)}
             onEmbeddingChange={(embedding) => refreshIndexingDirty({ embedding })}
-            onRetrievalCommit={(methodOverride) => {
+            onRetrievalCommit={(retrievalPatch) => {
               const body = readForm(undefined, true);
               if (!body) return;
-              if (methodOverride && body.retrieval) body.retrieval.method = methodOverride;
-              saveNonIndexing("retrieval", { retrieval: body.retrieval });
+              const retrieval = retrievalPatch
+                ? { ...body.retrieval, ...retrievalPatch }
+                : body.retrieval;
+              saveNonIndexing("retrieval", { retrieval });
             }}
           />
         )}
@@ -457,7 +459,7 @@ function InternalSourcePanels({
   onIndexingInput: () => void;
   onReaderChange: (next: { reader: ReaderKind; reader_fallback: boolean }) => void;
   onEmbeddingChange: (embedding: Required<EmbeddingBody>) => void;
-  onRetrievalCommit: (methodOverride?: RetrievalMethod) => void;
+  onRetrievalCommit: (patch?: Partial<RetrievalBody>) => void;
 }) {
   const { t } = useTranslation();
   const savingLabel = t("common.saving");

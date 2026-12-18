@@ -295,6 +295,14 @@ export type AppRetrievalBody = {
      */
     rerank_enabled?: boolean;
     /**
+     * Rerank Model
+     */
+    rerank_model?: string | null;
+    /**
+     * Rerank Provider
+     */
+    rerank_provider?: string | null;
+    /**
      * Score Threshold
      */
     score_threshold?: number | null;
@@ -2047,6 +2055,13 @@ export type FormFieldResponse = {
 };
 
 /**
+ * FusionMode
+ *
+ * How hybrid retrieval fuses vector and keyword matches.
+ */
+export type FusionMode = 'rrf' | 'weighted';
+
+/**
  * GeneralChunkingBody
  */
 export type GeneralChunkingBody = {
@@ -3243,6 +3258,28 @@ export type ReadinessResponse = {
 };
 
 /**
+ * RerankProviderResponse
+ */
+export type RerankProviderResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Model Placeholder
+     */
+    model_placeholder: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * Retrieval
  *
  * Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
@@ -3275,11 +3312,20 @@ export type Retrieval = {
  * RetrievalBody
  */
 export type RetrievalBody = {
+    fusion_mode?: FusionMode;
     method?: RetrievalMethod;
     /**
      * Rerank Enabled
      */
     rerank_enabled?: boolean;
+    /**
+     * Rerank Model
+     */
+    rerank_model?: string | null;
+    /**
+     * Rerank Provider
+     */
+    rerank_provider?: string | null;
     /**
      * Score Threshold
      */
@@ -3335,7 +3381,7 @@ export type RetrievalTestResponse = {
 /**
  * RetrievalWarning
  */
-export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed';
+export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed' | 'rerank_failed';
 
 /**
  * RetrievedChunkResponse
@@ -8393,6 +8439,24 @@ export type RefreshResponses = {
 };
 
 export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type ListRerankProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/rerank-providers';
+};
+
+export type ListRerankProvidersResponses = {
+    /**
+     * Response List Rerank Providers
+     *
+     * Successful Response
+     */
+    200: Array<RerankProviderResponse>;
+};
+
+export type ListRerankProvidersResponse = ListRerankProvidersResponses[keyof ListRerankProvidersResponses];
 
 export type GetSetupStatusData = {
     body?: never;

@@ -6,7 +6,7 @@ import pytest
 
 from domain.ingestion.legacy_encoding import looks_like_legacy_vietnamese
 from domain.ingestion.text import normalize_text
-from domain.ingestion.tokens import tokenize
+from domain.ingestion.tokens import query_tokens, tokenize
 
 VI = "Nhân viên được nghỉ phép 12 ngày mỗi năm tại Hà Nội, Việt Nam."
 
@@ -97,3 +97,9 @@ def test_spaces_that_ocr_puts_between_cjk_characters_are_removed() -> None:
     assert normalize_text("RAG 検索 と Vector 検 索") == "RAG 検索と Vector 検索"
     assert normalize_text("Hà Nội 河 内") == "Hà Nội 河内"
     assert tokenize(normalize_text("帶 薪 年 假")) == ["帶薪", "薪年", "年假"]
+
+
+def test_query_tokens_drop_en_and_vi_stopwords_with_fallback() -> None:
+    assert query_tokens("Lôi đội trưởng là ai?") == ["lôi", "đội", "trưởng"]
+    assert query_tokens("Who is the strongest in the sect?") == ["strongest", "sect"]
+    assert query_tokens("có không") == ["có", "không"]

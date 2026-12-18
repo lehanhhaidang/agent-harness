@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
+from enums.knowledge import ChunkMode, DocumentStatus, FusionMode, ParentMode, ReaderKind, RetrievalMethod, SearchMode
 from extensions.dependencies import ServicesDep
 from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
@@ -59,10 +59,13 @@ class EmbeddingBody(BaseModel):
 
 class RetrievalBody(BaseModel):
     method: RetrievalMethod = RetrievalMethod.HYBRID
+    fusion_mode: FusionMode = FusionMode.RRF
     vector_weight: float = 0.7
     top_k: int = 4
     score_threshold: float | None = None
     rerank_enabled: bool = False
+    rerank_provider: str | None = Field(default=None, max_length=64)
+    rerank_model: str | None = Field(default=None, max_length=200)
 
 
 class ExternalSourceBody(BaseModel):
@@ -224,10 +227,13 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
         reader_fallback=settings.reader_fallback,
         retrieval=RetrievalBody(
             method=retrieval.method,
+            fusion_mode=retrieval.fusion_mode,
             vector_weight=retrieval.vector_weight,
             top_k=retrieval.top_k,
             score_threshold=retrieval.score_threshold,
             rerank_enabled=retrieval.rerank_enabled,
+            rerank_provider=retrieval.rerank_provider,
+            rerank_model=retrieval.rerank_model,
         ),
         external=(
             ExternalSourceBody(api_id=settings.external.api_id, knowledge_id=settings.external.knowledge_id)

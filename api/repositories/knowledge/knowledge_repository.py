@@ -13,6 +13,7 @@ from enums.knowledge import (
     ACTIVE_DOCUMENT_STATUSES,
     ChunkMode,
     DocumentStatus,
+    FusionMode,
     ParentMode,
     ReaderKind,
     RetrievalMethod,
@@ -81,21 +82,30 @@ def _chunking(mode: ChunkMode, data: dict[str, Any]) -> ChunkSettings:
 def _retrieval_json(retrieval: RetrievalSettings) -> dict[str, Any]:
     return {
         "method": retrieval.method.value,
+        "fusion_mode": retrieval.fusion_mode.value,
         "vector_weight": retrieval.vector_weight,
         "top_k": retrieval.top_k,
         "score_threshold": retrieval.score_threshold,
         "rerank_enabled": retrieval.rerank_enabled,
+        "rerank_provider": retrieval.rerank_provider,
+        "rerank_model": retrieval.rerank_model,
     }
 
 
 def _retrieval(data: dict[str, Any]) -> RetrievalSettings:
     defaults = RetrievalSettings()
+    # Existing rows stored before P1-later-02 lack `fusion_mode` and preserve weighted fusion.
+    raw_fusion = data.get("fusion_mode")
+    fusion = FusionMode(raw_fusion) if raw_fusion is not None else FusionMode.WEIGHTED
     return RetrievalSettings(
         method=RetrievalMethod(data.get("method", defaults.method)),
+        fusion_mode=fusion,
         vector_weight=float(data.get("vector_weight", defaults.vector_weight)),
         top_k=int(data.get("top_k", defaults.top_k)),
         score_threshold=data.get("score_threshold"),
         rerank_enabled=bool(data.get("rerank_enabled", False)),
+        rerank_provider=data.get("rerank_provider"),
+        rerank_model=data.get("rerank_model"),
     )
 
 

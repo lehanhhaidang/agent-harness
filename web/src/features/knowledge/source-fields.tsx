@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { EmbeddingBody, ReaderKind, ReaderStatusResponse } from "@/shared/api";
-import { CheckboxField, PairedModelFields, SelectField } from "@/shared/ui";
+import { CheckboxField, Field, FieldControl, PairedModelFields, SelectField } from "@/shared/ui";
 
-import { useEmbeddingProviders, useReaderStatuses } from "./knowledge-queries";
+import { useEmbeddingProviders, useReaderStatuses, useRerankProviders } from "./knowledge-queries";
 
 function readerProblem(
   status: ReaderStatusResponse,
@@ -112,5 +112,111 @@ export function EmbeddingFields({
       onCommit={onCommit}
       onChange={onChange}
     />
+  );
+}
+
+/** Optional cross-encoder rerank toggle and provider/model selector. */
+export function RerankFields({
+  enabled = false,
+  provider,
+  model,
+  onCommit,
+}: {
+  enabled?: boolean;
+  provider?: string | null;
+  model?: string | null;
+  onCommit?: (patch?: {
+    rerank_enabled: boolean;
+    rerank_provider: string | null;
+    rerank_model: string | null;
+  }) => void;
+}) {
+  const { t } = useTranslation();
+  const providers = useRerankProviders();
+  const [isEnabled, setIsEnabled] = useState(enabled);
+  const [selectedProvider, setSelectedProvider] = useState(provider ?? "");
+  const [selectedModel, setSelectedModel] = useState(model ?? "");
+  const [prev, setPrev] = useState({ enabled, provider, model });
+
+  if (prev.enabled !== enabled || prev.provider !== provider || prev.model !== model) {
+    setPrev({ enabled, provider, model });
+    setIsEnabled(enabled);
+    setSelectedProvider(provider ?? "");
+    setSelectedModel(model ?? "");
+  }
+
+  const list = providers.data ?? [];
+  const activeOption = list.find((item) => item.name === selectedProvider);
+  const placeholder = activeOption?.model_placeholder ?? "cohere/rerank-v3.5";
+
+  function commitNext(nextEnabled: boolean, nextProvider: string, nextModel: string) {
+    const cleanProvider = nextProvider.trim() || null;
+    const cleanModel = nextModel.trim() || null;
+    if (nextEnabled && (!cleanProvider || !cleanModel)) return;
+    onCommit?.({
+      rerank_enabled: nextEnabled,
+      rerank_provider: cleanProvider,
+      rerank_model: cleanModel,
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <CheckboxField
+        name="rerank_enabled"
+        label={t("knowledge.rerank")}
+        checked={isEnabled}
+        onCheckedChange={(checked) => {
+          const defaultProvider = selectedProvider || list.find((p) => p.configured)?.name || "";
+          const defaultModel =
+            selectedModel || list.find((p) => p.name === defaultProvider)?.model_placeholder || "";
+          setIsEnabled(checked);
+          if (checked && !selectedProvider && defaultProvider) setSelectedProvider(defaultProvider);
+          if (checked && !selectedModel && defaultModel) setSelectedModel(defaultModel);
+          commitNext(
+            checked,
+            checked ? defaultProvider : selectedProvider,
+            checked ? defaultModel : selectedModel,
+          );
+        }}
+      />
+      {isEnabled ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            name="rerank_provider"
+            label={t("knowledge.rerankProvider")}
+            value={selectedProvider}
+            onValueChange={(next) => {
+              const nextPlaceholder =
+                list.find((item) => item.name === next)?.model_placeholder ?? "";
+              const nextModel = selectedModel || nextPlaceholder;
+              setSelectedProvider(next);
+              if (!selectedModel && nextPlaceholder) setSelectedModel(nextPlaceholder);
+              commitNext(true, next, nextModel);
+            }}
+            options={list.map((item) => ({
+              value: item.name,
+              label: item.configured
+                ? item.label
+                : t("model.notConfigured", { provider: item.label }),
+            }))}
+          />
+          <Field label={t("knowledge.rerankModel")} description={t("knowledge.rerankHint")}>
+            <FieldControl
+              name="rerank_model"
+              value={selectedModel}
+              placeholder={placeholder}
+              onChange={(event) => setSelectedModel(event.target.value)}
+              onBlur={() => commitNext(true, selectedProvider, selectedModel)}
+            />
+          </Field>
+        </div>
+      ) : (
+        <>
+          <input type="hidden" name="rerank_provider" value={selectedProvider} />
+          <input type="hidden" name="rerank_model" value={selectedModel} />
+        </>
+      )}
+    </div>
   );
 }

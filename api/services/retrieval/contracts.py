@@ -116,9 +116,11 @@ class RetrievalWarning(StrEnum):
     NO_VECTORS = "no_vectors"
     """The base has an embedding model but no stored vectors yet, so only keywords were searched."""
     NO_KEYWORDS = "no_keywords"
+    """The question has no keyword tokens (only punctuation, for example)."""
     EXTERNAL_FAILED = "external_failed"
     """An external knowledge service could not be reached or answered outside the contract."""
-    """The question has no keyword tokens (only punctuation, for example)."""
+    RERANK_FAILED = "rerank_failed"
+    """The rerank provider failed or timed out; results fell back to pre-rerank ordering."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,7 +198,69 @@ class QueryEmbedder(Protocol):
         ...
 
 
-class Reranker(Protocol):
-    """Reorders scored chunks with a rerank model. No plugin implements it yet."""
+class RerankError(Exception):
+    """Reranking failed (timeout, provider error, or invalid response); callers fall back cleanly."""
 
-    def rerank(self, query: str, chunks: Sequence[RetrievedChunk], top_n: int) -> list[RetrievedChunk]: ...
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+@dataclass(frozen=True, slots=True)
+class RerankPluginManifest:
+    name: str
+    label: str
+    description: str
+    model_placeholder: str = "cohere/rerank-v3.5"
+
+
+@dataclass(frozen=True, slots=True)
+class RerankProviderSummary:
+    name: str
+    label: str
+    configured: bool
+    model_placeholder: str = "cohere/rerank-v3.5"
+
+
+class RerankPlugin(Protocol):
+    @property
+    def manifest(self) -> RerankPluginManifest: ...
+
+    def rerank(
+        self,
+        credentials: Mapping[str, str],
+        model: str,
+        query: str,
+        documents: Sequence[str],
+        top_n: int,
+    ) -> list[tuple[int, float]]:
+        """Return `(document_index, score)` pairs in descending relevance order. Raises `RerankError`."""
+        ...
+
+
+class RerankPluginCatalog(Protocol):
+    def all(self) -> list[RerankPlugin]: ...
+
+    def find(self, name: str) -> RerankPlugin | None: ...
+
+
+class RerankCredentials(Protocol):
+    def get(self, workspace_id: WorkspaceId, provider: str) -> Mapping[str, str] | None: ...
+
+    def configured(self, workspace_id: WorkspaceId) -> set[str]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class RerankRequest:
+    workspace_id: WorkspaceId
+    provider: str
+    model: str
+    query: str
+    chunks: Sequence[RetrievedChunk]
+    top_n: int
+
+
+class Reranker(Protocol):
+    """Reorders scored chunks with a rerank model. Raises `RerankError` on failure."""
+
+    def rerank(self, request: RerankRequest) -> list[RetrievedChunk]: ...

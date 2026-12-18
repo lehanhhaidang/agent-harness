@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import FusionMode, RetrievalMethod
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts, EmbeddingError
@@ -28,6 +28,8 @@ from services.retrieval.contracts import (
     Candidate,
     ParentSegment,
     Requester,
+    RerankError,
+    RerankRequest,
     RetrievalCutoffs,
     RetrievalWarning,
     RetrievedChunk,
@@ -146,8 +148,9 @@ def test_hybrid_unions_candidates_once_and_scores_both_on_one_scale() -> None:
     vector_only = candidate("lương tháng", 0.9)
     keyword_only = candidate("nghỉ phép", 0.1)
     index = FakeIndex(vector_hits=[vector_only, both], keyword_hits=[both, keyword_only])
+    record = base(RetrievalSettings(fusion_mode=FusionMode.WEIGHTED))
 
-    result = service(index).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
+    result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
 
     assert index.calls == ["vector", "keyword+vector"]
     assert len(result.chunks) == 3
@@ -159,11 +162,24 @@ def test_hybrid_unions_candidates_once_and_scores_both_on_one_scale() -> None:
     assert [c.score for c in result.chunks] == sorted((c.score for c in result.chunks), reverse=True)
 
 
+def test_rrf_hybrid_promotes_candidates_strong_in_both_branches() -> None:
+    strong_both = candidate("Huyết Luyện Tử", 0.46)
+    vector_only = candidate("Thất Huyết Đồng", 0.48)
+    keyword_only = candidate("tu luyện", 0.1)
+    index = FakeIndex(vector_hits=[vector_only, strong_both], keyword_hits=[strong_both, keyword_only])
+    record = base(RetrievalSettings(fusion_mode=FusionMode.RRF, vector_weight=0.5))
+
+    result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "Huyết Luyện Tử")
+
+    assert result.chunks[0].content == "Huyết Luyện Tử"
+    assert 0.0 < result.chunks[0].score <= 1.0
+
+
 def test_the_threshold_applies_to_the_fused_score_not_to_vector_hits() -> None:
     lifted = candidate("nghỉ phép", 0.5)  # 0.7 × 0.5 + 0.3 × 1.0 = 0.65
     weak = candidate("lương tháng", 0.6)  # 0.42
     index = FakeIndex(vector_hits=[weak, lifted], keyword_hits=[lifted])
-    record = base(RetrievalSettings(score_threshold=0.6))
+    record = base(RetrievalSettings(fusion_mode=FusionMode.WEIGHTED, score_threshold=0.6))
 
     result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
 
@@ -249,19 +265,62 @@ def test_top_k_counts_children_so_parents_can_be_fewer() -> None:
     assert len(result.chunks[0].children) == 4
 
 
-def test_an_enabled_rerank_model_reorders_the_results() -> None:
+def test_an_enabled_rerank_model_reorders_overfetched_pool_before_top_k() -> None:
     @dataclass
     class Reverse:
-        def rerank(self, query: str, chunks: Sequence[RetrievedChunk], top_n: int) -> list[RetrievedChunk]:
-            return list(reversed(chunks))[:top_n]
+        seen_counts: list[int] = field(default_factory=list)
 
-    hits = [candidate("a", 0.9), candidate("b", 0.5)]
-    record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, rerank_enabled=True))
+        def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
+            self.seen_counts.append(len(request.chunks))
+            return list(reversed(request.chunks))[: request.top_n]
+
+    reranker = Reverse()
+    hits = [candidate("a", 0.9), candidate("b", 0.7), candidate("c", 0.5)]
+    record = base(
+        RetrievalSettings(
+            method=RetrievalMethod.VECTOR,
+            top_k=2,
+            rerank_enabled=True,
+            rerank_provider="openrouter",
+            rerank_model="cohere/rerank-v3.5",
+        )
+    )
     svc = RetrievalService(
-        FakeBases(record), FakeApps(), FakeIndex(vector_hits=hits), FakeEmbedder(), FakeExternal(), reranker=Reverse()
+        FakeBases(record), FakeApps(), FakeIndex(vector_hits=hits), FakeEmbedder(), FakeExternal(), reranker=reranker
     )
 
-    assert [c.content for c in svc.retrieve(WORKSPACE, KB, Requester(), "q").chunks] == ["b", "a"]
+    assert [c.content for c in svc.retrieve(WORKSPACE, KB, Requester(), "q").chunks] == ["c", "b"]
+    assert reranker.seen_counts == [3]
+
+
+def test_failing_reranker_falls_back_to_fused_order_with_warning() -> None:
+    class FailingReranker:
+        def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
+            del request
+            raise RerankError("timeout")
+
+    hits = [candidate("a", 0.9), candidate("b", 0.5)]
+    record = base(
+        RetrievalSettings(
+            method=RetrievalMethod.VECTOR,
+            top_k=2,
+            rerank_enabled=True,
+            rerank_provider="openrouter",
+            rerank_model="cohere/rerank-v3.5",
+        )
+    )
+    svc = RetrievalService(
+        FakeBases(record),
+        FakeApps(),
+        FakeIndex(vector_hits=hits),
+        FakeEmbedder(),
+        FakeExternal(),
+        reranker=FailingReranker(),
+    )
+
+    result = svc.retrieve(WORKSPACE, KB, Requester(), "q")
+    assert [c.content for c in result.chunks] == ["a", "b"]
+    assert result.warnings == (RetrievalWarning.RERANK_FAILED,)
 
 
 @dataclass
@@ -303,7 +362,7 @@ def test_an_app_merges_its_bases_by_score_and_cuts_with_its_own_settings() -> No
 
     result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "q")
 
-    assert index.limits == [2, 2]  # each base returns the app's top_k; its own top_k and threshold do not apply
+    assert index.limits == [50, 50]  # over-fetched before scoring; final result is cut by app's top_k and threshold
     assert [c.content for c in result.chunks] == ["b1", "a1"]
     assert [c.knowledge_base_id for c in result.chunks] == [second, first]
     assert result.searched

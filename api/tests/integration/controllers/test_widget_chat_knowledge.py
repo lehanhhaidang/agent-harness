@@ -87,7 +87,14 @@ def test_app_knowledge_refuses_bases_and_apps_it_cannot_see(client: TestClient) 
 
     assert client.get(url).json() == {
         "knowledge_base_ids": [],
-        "retrieval": {"top_k": 4, "score_threshold": None, "rerank_enabled": False, "show_sources": True},
+        "retrieval": {
+            "top_k": 4,
+            "score_threshold": None,
+            "rerank_enabled": False,
+            "rerank_provider": None,
+            "rerank_model": None,
+            "show_sources": True,
+        },
     }
     missing = client.put(url, json={"knowledge_base_ids": [str(UUID(int=1))]}, headers=csrf)
     assert missing.status_code == 404

@@ -14,6 +14,7 @@ import {
   FieldControl,
   FormError,
   formChecked,
+  formOptionalText,
   formText,
   PageHeader,
   Panel,
@@ -24,8 +25,17 @@ import {
 import { CreateKnowledgeBaseDialog } from "./create-knowledge-base-dialog";
 import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
+import { RerankFields } from "./source-fields";
 
-function readAppKnowledge(form: FormData, extraBaseId?: string): AppKnowledgeBody {
+function readAppKnowledge(
+  form: FormData,
+  extraBaseId?: string,
+  rerankOverride?: {
+    rerank_enabled: boolean;
+    rerank_provider: string | null;
+    rerank_model: string | null;
+  },
+): AppKnowledgeBody {
   const threshold = formText(form, "score_threshold").trim();
   const ids = form.getAll("knowledge_base_ids").map(String);
   if (extraBaseId && !ids.includes(extraBaseId)) ids.push(extraBaseId);
@@ -34,6 +44,15 @@ function readAppKnowledge(form: FormData, extraBaseId?: string): AppKnowledgeBod
     retrieval: {
       top_k: Number(formText(form, "top_k")),
       score_threshold: threshold ? Number(threshold) : null,
+      rerank_enabled: rerankOverride?.rerank_enabled ?? formChecked(form, "rerank_enabled"),
+      rerank_provider:
+        rerankOverride !== undefined
+          ? rerankOverride.rerank_provider
+          : formOptionalText(form, "rerank_provider"),
+      rerank_model:
+        rerankOverride !== undefined
+          ? rerankOverride.rerank_model
+          : formOptionalText(form, "rerank_model"),
       show_sources: formChecked(form, "show_sources"),
     },
   };
@@ -46,6 +65,9 @@ function sameAppKnowledge(a: AppKnowledgeBody, b: AppKnowledgeBody): boolean {
   return (
     (a.retrieval?.top_k ?? 4) === (b.retrieval?.top_k ?? 4) &&
     (a.retrieval?.score_threshold ?? null) === (b.retrieval?.score_threshold ?? null) &&
+    (a.retrieval?.rerank_enabled ?? false) === (b.retrieval?.rerank_enabled ?? false) &&
+    (a.retrieval?.rerank_provider ?? null) === (b.retrieval?.rerank_provider ?? null) &&
+    (a.retrieval?.rerank_model ?? null) === (b.retrieval?.rerank_model ?? null) &&
     (a.retrieval?.show_sources ?? true) === (b.retrieval?.show_sources ?? true)
   );
 }
@@ -104,7 +126,14 @@ function AppKnowledgeForm({
     [],
   );
 
-  function commit(extraBaseId?: string) {
+  function commit(
+    extraBaseId?: string,
+    rerankOverride?: {
+      rerank_enabled: boolean;
+      rerank_provider: string | null;
+      rerank_model: string | null;
+    },
+  ) {
     if (debounceRef.current !== null) {
       clearTimeout(debounceRef.current);
       debounceRef.current = null;
@@ -115,7 +144,7 @@ function AppKnowledgeForm({
       formEl.reportValidity();
       return;
     }
-    const body = readAppKnowledge(new FormData(formEl), extraBaseId);
+    const body = readAppKnowledge(new FormData(formEl), extraBaseId, rerankOverride);
     if (sameAppKnowledge(body, current)) return;
     indicator.markSaving();
     save.mutate(
@@ -174,6 +203,12 @@ function AppKnowledgeForm({
             />
           </Field>
         </div>
+        <RerankFields
+          enabled={retrieval?.rerank_enabled ?? false}
+          provider={retrieval?.rerank_provider}
+          model={retrieval?.rerank_model}
+          onCommit={(patch) => commit(undefined, patch)}
+        />
         <CheckboxField
           name="show_sources"
           label={t("knowledge.app.showSources")}

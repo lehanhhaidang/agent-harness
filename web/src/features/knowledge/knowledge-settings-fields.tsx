@@ -4,6 +4,7 @@ import { useRef, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
+  FusionMode,
   GeneralChunkingBody,
   KnowledgeBaseBody,
   ParentChildChunkingBody,
@@ -21,6 +22,8 @@ import {
   SelectField,
   TextareaField,
 } from "@/shared/ui";
+
+import { RerankFields } from "./source-fields";
 
 export type ChunkMode = "general" | "parent_child";
 type Chunking = KnowledgeBaseBody["chunking"];
@@ -68,7 +71,11 @@ export function readKnowledgeSettings(form: FormData, mode: ChunkMode): Knowledg
     },
     retrieval: {
       method: formText(form, "method") as RetrievalMethod,
+      fusion_mode: (formText(form, "fusion_mode") || "rrf") as FusionMode,
       vector_weight: formNumber(form, "vector_weight"),
+      rerank_enabled: formChecked(form, "rerank_enabled"),
+      rerank_provider: formOptionalText(form, "rerank_provider"),
+      rerank_model: formOptionalText(form, "rerank_model"),
     },
   };
 }
@@ -271,37 +278,62 @@ function NumberField({
 }
 
 const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
+const FUSION_MODES: FusionMode[] = ["rrf", "weighted"];
 
-/** Search method and hybrid vector weight used whenever this base is queried. */
+/** Search method, hybrid fusion mode, vector weight, and optional reranking for this base. */
 export function RetrievalFields({
   value,
   onCommit,
 }: {
   value?: RetrievalBody;
-  onCommit?: (methodOverride?: RetrievalMethod) => void;
+  onCommit?: (patch?: Partial<RetrievalBody>) => void;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <SelectField
-        name="method"
-        label={t("knowledge.method")}
-        defaultValue={value?.method ?? "hybrid"}
-        onValueChange={(next) => requestAnimationFrame(() => onCommit?.(next as RetrievalMethod))}
-        options={METHODS.map((method) => ({
-          value: method,
-          label: t(`knowledge.methods.${method}`),
-        }))}
-      />
-      <NumberField
-        name="vector_weight"
-        label={t("knowledge.vectorWeight")}
-        min={0}
-        max={1}
-        step={0.05}
-        value={value?.vector_weight ?? 0.7}
-        onBlur={() => onCommit?.()}
-      />
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <SelectField
+          name="method"
+          label={t("knowledge.method")}
+          defaultValue={value?.method ?? "hybrid"}
+          onValueChange={(next) =>
+            requestAnimationFrame(() => onCommit?.({ method: next as RetrievalMethod }))
+          }
+          options={METHODS.map((method) => ({
+            value: method,
+            label: t(`knowledge.methods.${method}`),
+          }))}
+        />
+        <SelectField
+          name="fusion_mode"
+          label={t("knowledge.fusionMode")}
+          defaultValue={value?.fusion_mode ?? "rrf"}
+          onValueChange={(next) =>
+            requestAnimationFrame(() => onCommit?.({ fusion_mode: next as FusionMode }))
+          }
+          options={FUSION_MODES.map((fusion) => ({
+            value: fusion,
+            label: t(`knowledge.fusionModes.${fusion}`),
+          }))}
+        />
+        <NumberField
+          name="vector_weight"
+          label={t("knowledge.vectorWeight")}
+          min={0}
+          max={1}
+          step={0.05}
+          value={value?.vector_weight ?? 0.7}
+          onBlur={() => onCommit?.()}
+        />
+      </div>
+      <div className="border-t border-border pt-4">
+        <RerankFields
+          enabled={value?.rerank_enabled ?? false}
+          provider={value?.rerank_provider}
+          model={value?.rerank_model}
+          onCommit={(patch) => onCommit?.(patch)}
+        />
+      </div>
     </div>
   );
 }

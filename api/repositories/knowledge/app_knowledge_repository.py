@@ -89,6 +89,8 @@ def _settings_json(settings: AppRetrievalSettings) -> dict[str, Any]:
         "top_k": settings.top_k,
         "score_threshold": settings.score_threshold,
         "rerank_enabled": settings.rerank_enabled,
+        "rerank_provider": settings.rerank_provider,
+        "rerank_model": settings.rerank_model,
         "show_sources": settings.show_sources,
     }
 
@@ -100,5 +102,7 @@ def _settings(data: dict[str, Any]) -> AppRetrievalSettings:
         top_k=int(data.get("top_k", default.top_k)),
         score_threshold=None if threshold is None else float(threshold),
         rerank_enabled=bool(data.get("rerank_enabled", default.rerank_enabled)),
+        rerank_provider=data.get("rerank_provider"),
+        rerank_model=data.get("rerank_model"),
         show_sources=bool(data.get("show_sources", default.show_sources)),
     )

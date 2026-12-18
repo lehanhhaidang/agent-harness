@@ -56,6 +56,26 @@ class RetrievalTestResponse(BaseModel):
     chunks: list[RetrievedChunkResponse]
 
 
+class RerankProviderResponse(BaseModel):
+    name: str
+    label: str
+    configured: bool
+    model_placeholder: str
+
+
+@router.get("/rerank-providers", response_model=list[RerankProviderResponse])
+def list_rerank_providers(caller: AdminDep, services: ServicesDep) -> list[RerankProviderResponse]:
+    return [
+        RerankProviderResponse(
+            name=p.name,
+            label=p.label,
+            configured=p.configured,
+            model_placeholder=p.model_placeholder,
+        )
+        for p in services.rerank.list_providers(caller)
+    ]
+
+
 @router.post("/knowledge-bases/{kb_id}/retrieval-test", response_model=RetrievalTestResponse)
 def test_retrieval(
     kb_id: UUID, body: RetrievalTestBody, caller: AdminDep, services: ServicesDep
@@ -103,6 +123,8 @@ class AppRetrievalBody(BaseModel):
     top_k: int = 4
     score_threshold: float | None = None
     rerank_enabled: bool = False
+    rerank_provider: str | None = Field(default=None, max_length=64)
+    rerank_model: str | None = Field(default=None, max_length=200)
     show_sources: bool = True
 
 
@@ -136,6 +158,8 @@ def _knowledge(knowledge: AppKnowledge) -> AppKnowledgeBody:
             top_k=r.top_k,
             score_threshold=r.score_threshold,
             rerank_enabled=r.rerank_enabled,
+            rerank_provider=r.rerank_provider,
+            rerank_model=r.rerank_model,
             show_sources=r.show_sources,
         ),
     )
