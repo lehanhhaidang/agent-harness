@@ -45,6 +45,7 @@ from services.retrieval.contracts import (
     QueryEmbedder,
     Requester,
     Reranker,
+    RetrievalCutoffs,
     RetrievalResult,
     RetrievalWarning,
     RetrievedChunk,
@@ -74,23 +75,40 @@ class RetrievalService:
     external: ExternalSearch
     reranker: Reranker | None = None
 
-    def test(self, caller: AdminCaller, kb_id: KnowledgeBaseId, query: str) -> RetrievalResult:
+    def test(
+        self,
+        caller: AdminCaller,
+        kb_id: KnowledgeBaseId,
+        query: str,
+        cutoffs: RetrievalCutoffs | None = None,
+    ) -> RetrievalResult:
         """Retrieval as an end user would get it, for an admin trying out a base.
 
-        Any admin of the workspace may test. Raises `KnowledgeBaseNotFoundError`.
+        Any admin of the workspace may test. Optional ``cutoffs`` let the admin try different
+        ``top_k`` and ``score_threshold`` values without mutating the base's saved settings. Raises
+        ``KnowledgeBaseNotFoundError``.
         """
-        return self.retrieve(caller.workspace_id, kb_id, Requester(), query)
+        return self.retrieve(caller.workspace_id, kb_id, Requester(), query, cutoffs)
 
     def retrieve(
-        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, requester: Requester, query: str
+        self,
+        workspace_id: WorkspaceId,
+        kb_id: KnowledgeBaseId,
+        requester: Requester,
+        query: str,
+        cutoffs: RetrievalCutoffs | None = None,
     ) -> RetrievalResult:
-        """Chunks of `kb_id`, best first, cut by the base's own settings.
+        """Chunks of `kb_id`, best first, cut by the base's own settings or explicit test cutoffs.
 
         Raises `KnowledgeBaseNotFoundError`. An empty question finds nothing.
         """
         kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
         settings = kb.settings.retrieval
-        return self._search(kb, _Request(workspace_id, requester, query, settings.top_k, settings.score_threshold))
+        effective_top_k = settings.top_k if cutoffs is None or cutoffs.top_k is None else cutoffs.top_k
+        effective_threshold = (
+            cutoffs.score_threshold if cutoffs is not None and cutoffs.override_threshold else settings.score_threshold
+        )
+        return self._search(kb, _Request(workspace_id, requester, query, effective_top_k, effective_threshold))
 
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str

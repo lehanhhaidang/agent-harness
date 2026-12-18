@@ -8,9 +8,21 @@ import {
   type RetrievedChunkResponse,
   useApiErrorText,
 } from "@/shared/api";
-import { Button, FormError, formText, Panel, PanelSkeleton, TextareaField } from "@/shared/ui";
+import {
+  Button,
+  Field,
+  FieldControl,
+  FormError,
+  formOptionalText,
+  formText,
+  Panel,
+  PanelSkeleton,
+  TextareaField,
+} from "@/shared/ui";
 
 import { useRetrievalTest } from "./knowledge-queries";
+
+const DEFAULT_TEST_TOP_K = 4;
 
 /** Ask the base a question as an end user would (source: an established platform's retrieval testing). */
 export function RetrievalTestPage({ kbId }: { kbId: string }) {
@@ -21,9 +33,14 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const threshold = formOptionalText(form, "score_threshold");
     test.mutate({
       path: { kb_id: kbId },
-      body: { query: formText(form, "query").trim() },
+      body: {
+        query: formText(form, "query").trim(),
+        top_k: Number(formText(form, "top_k")) || DEFAULT_TEST_TOP_K,
+        score_threshold: threshold === null ? null : Number(threshold),
+      },
     });
   }
 
@@ -32,6 +49,24 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
       <Panel title={t("knowledge.test.title")} description={t("knowledge.test.hint")}>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <TextareaField name="query" label={t("knowledge.test.query")} required maxLength={2000} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("knowledge.topK")}>
+              <FieldControl
+                name="top_k"
+                type="number"
+                required
+                min={1}
+                max={20}
+                defaultValue={DEFAULT_TEST_TOP_K}
+              />
+            </Field>
+            <Field
+              label={t("knowledge.scoreThreshold")}
+              description={t("knowledge.scoreThresholdHint")}
+            >
+              <FieldControl name="score_threshold" type="number" min={0} max={1} step={0.05} />
+            </Field>
+          </div>
           <FormError>{test.isError ? errorText(test.error) : null}</FormError>
           <div className="flex justify-end">
             <Button type="submit" className="min-w-24" disabled={test.isPending}>

@@ -1476,7 +1476,9 @@ export const zKnowledgeBaseBody = z.object({
  * RetrievalTestBody
  */
 export const zRetrievalTestBody = z.object({
-    query: z.string().min(1).max(2000)
+    query: z.string().min(1).max(2000),
+    score_threshold: z.number().gte(0).lte(1).nullish(),
+    top_k: z.int().gte(1).lte(20).nullish()
 });
 
 /**

@@ -56,7 +56,6 @@ export function readChunking(form: FormData, mode: ChunkMode): NonNullable<Chunk
 
 /** Name, chunking, reader, embedding, and retrieval from a form that renders all the fields below. */
 export function readKnowledgeSettings(form: FormData, mode: ChunkMode): KnowledgeBaseBody {
-  const threshold = formOptionalText(form, "score_threshold");
   return {
     name: formText(form, "name").trim(),
     description: formText(form, "description").trim(),
@@ -70,8 +69,6 @@ export function readKnowledgeSettings(form: FormData, mode: ChunkMode): Knowledg
     retrieval: {
       method: formText(form, "method") as RetrievalMethod,
       vector_weight: formNumber(form, "vector_weight"),
-      top_k: formNumber(form, "top_k"),
-      score_threshold: threshold === null ? null : Number(threshold),
     },
   };
 }
@@ -275,7 +272,7 @@ function NumberField({
 
 const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
 
-/** Search method, weights, `top_k`, and threshold used when this base is searched on its own. */
+/** Search method and hybrid vector weight used whenever this base is queried. */
 export function RetrievalFields({
   value,
   onCommit,
@@ -305,25 +302,6 @@ export function RetrievalFields({
         value={value?.vector_weight ?? 0.7}
         onBlur={() => onCommit?.()}
       />
-      <NumberField
-        name="top_k"
-        label={t("knowledge.topK")}
-        min={1}
-        max={20}
-        value={value?.top_k ?? 4}
-        onBlur={() => onCommit?.()}
-      />
-      <Field label={t("knowledge.scoreThreshold")} description={t("knowledge.scoreThresholdHint")}>
-        <FieldControl
-          name="score_threshold"
-          type="number"
-          min={0}
-          max={1}
-          step={0.05}
-          defaultValue={value?.score_threshold ?? undefined}
-          onBlur={() => onCommit?.()}
-        />
-      </Field>
     </div>
   );
 }

@@ -526,7 +526,7 @@
     "embeddingModel": "Model embedding",
     "embeddingModelHint": "Tên model của nhà cung cấp.",
     "retrieval": "Truy xuất",
-    "retrievalHint": "Dùng khi thử riêng knowledge base này. Agent dùng nó có top K và ngưỡng riêng.",
+    "retrievalHint": "Cách knowledge base này chấm điểm kết quả. Top K và ngưỡng điểm được chỉnh riêng ở từng agent, node workflow hoặc ngay tại tab Thử truy xuất.",
     "method": "Cách tìm",
     "methods": {
       "hybrid": "Kết hợp (vector và từ khoá)",

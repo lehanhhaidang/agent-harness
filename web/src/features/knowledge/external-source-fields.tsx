@@ -49,33 +49,6 @@ export function ExternalSourceFields({
           onBlur={() => onCommit()}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("knowledge.topK")}>
-          <FieldControl
-            name="top_k"
-            type="number"
-            required
-            min={1}
-            max={20}
-            defaultValue={kb.retrieval?.top_k ?? 4}
-            onBlur={() => onCommit()}
-          />
-        </Field>
-        <Field
-          label={t("knowledge.scoreThreshold")}
-          description={t("knowledge.scoreThresholdHint")}
-        >
-          <FieldControl
-            name="score_threshold"
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            defaultValue={kb.retrieval?.score_threshold ?? undefined}
-            onBlur={() => onCommit()}
-          />
-        </Field>
-      </div>
     </Panel>
   );
 }

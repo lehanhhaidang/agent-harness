@@ -41,6 +41,15 @@ class Requester:
 
 
 @dataclass(frozen=True, slots=True)
+class RetrievalCutoffs:
+    """Optional test-time cutoffs overriding a knowledge base's stored top_k / score_threshold."""
+
+    top_k: int | None = None
+    score_threshold: float | None = None
+    override_threshold: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class SearchScope:
     """Where to search; every index query is limited to it."""
 

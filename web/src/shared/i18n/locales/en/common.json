@@ -526,7 +526,7 @@
     "embeddingModel": "Embedding model",
     "embeddingModelHint": "The provider's model name.",
     "retrieval": "Retrieval",
-    "retrievalHint": "Used when this base is tested on its own. Agents that use it set their own top K and threshold.",
+    "retrievalHint": "How this base scores matches. Top K and score threshold are configured per agent, workflow node, or in Retrieval testing.",
     "method": "Search method",
     "methods": {
       "hybrid": "Hybrid (vector and keywords)",

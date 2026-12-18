@@ -11,13 +11,22 @@ from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
 from services.knowledge.contracts import AppKnowledge, AppRetrievalSettings, KnowledgeBaseId
-from services.retrieval.contracts import MAX_QUERY_CHARS, RetrievalResult, RetrievalWarning, RetrievedChunk
+from services.knowledge.validation import MAX_TOP_K
+from services.retrieval.contracts import (
+    MAX_QUERY_CHARS,
+    RetrievalCutoffs,
+    RetrievalResult,
+    RetrievalWarning,
+    RetrievedChunk,
+)
 
 router = APIRouter(prefix="/console/api", tags=["retrieval"])
 
 
 class RetrievalTestBody(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
+    top_k: int | None = Field(default=None, ge=1, le=MAX_TOP_K)
+    score_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class MatchedChildResponse(BaseModel):
@@ -51,7 +60,16 @@ class RetrievalTestResponse(BaseModel):
 def test_retrieval(
     kb_id: UUID, body: RetrievalTestBody, caller: AdminDep, services: ServicesDep
 ) -> RetrievalTestResponse:
-    result = services.retrieval.test(caller, KnowledgeBaseId(kb_id), body.query)
+    result = services.retrieval.test(
+        caller,
+        KnowledgeBaseId(kb_id),
+        body.query,
+        RetrievalCutoffs(
+            top_k=body.top_k,
+            score_threshold=body.score_threshold,
+            override_threshold="score_threshold" in body.model_fields_set,
+        ),
+    )
     return _result(result)
 
 
