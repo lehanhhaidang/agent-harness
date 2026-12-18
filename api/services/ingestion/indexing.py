@@ -16,7 +16,6 @@ Invariants:
 
 import hashlib
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -27,11 +26,22 @@ from domain.ingestion.tokens import tokenize
 from enums.knowledge import DocumentStatus, ReaderKind
 from libs.caller import WorkspaceId
 from libs.ids import new_id
-from services.embeddings.contracts import EmbeddedTexts, EmbeddingError, EmbeddingUnavailableError
+from services.embeddings.contracts import (
+    EmbeddedTexts,
+    EmbeddingError,
+    EmbeddingUnavailableError,
+    EmbedDocumentsRequest,
+)
 from services.files.contracts import FileKey, StoredFileMissingError
 from services.ingestion.contracts import DocumentReader, IndexWarning, ReadError
 from services.ingestion.preparation import PreparedDocument, prepare
-from services.knowledge.contracts import ChunkSettings, DocumentId, EmbeddingChoice, KnowledgeBaseId
+from services.knowledge.contracts import (
+    ChunkSettings,
+    DocumentId,
+    EmbeddingChoice,
+    IndexingProgressStore,
+    KnowledgeBaseId,
+)
 
 # ---------- records ----------
 
@@ -99,6 +109,8 @@ class IndexOutcome(StrEnum):
     """The document is now `error` with a message."""
     BUSY = "busy"
     """Another indexer holds the document; the caller retries later."""
+    RETRY = "retry"
+    """A transient provider failure exhausted in-process retries; the caller retries later."""
     GONE = "gone"
     """The document no longer exists."""
     STALE = "stale"
@@ -148,14 +160,7 @@ class StoredFiles(Protocol):
 
 
 class DocumentEmbedder(Protocol):
-    def embed_documents(
-        self,
-        workspace_id: WorkspaceId,
-        provider: str,
-        model: str,
-        texts: Sequence[str],
-        knowledge_base_id: UUID | None = None,
-    ) -> EmbeddedTexts:
+    def embed_documents(self, request: EmbedDocumentsRequest) -> EmbeddedTexts:
         """Raises `EmbeddingUnavailableError` or `EmbeddingError`."""
         ...
 
@@ -180,38 +185,72 @@ class IndexingService:
     files: StoredFiles
     readers: ReaderCatalog
     embedder: DocumentEmbedder
+    progress: IndexingProgressStore | None = None
 
-    def index(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexOutcome:
+    def index(
+        self,
+        workspace_id: WorkspaceId,
+        kb_id: KnowledgeBaseId,
+        doc_id: DocumentId,
+        *,
+        allow_transient_retry: bool = False,
+    ) -> IndexOutcome:
         handle = self.locks.acquire(doc_id)
         if handle is None:
             return IndexOutcome.BUSY
         try:
-            return self._index(workspace_id, kb_id, doc_id)
+            return self._index(workspace_id, kb_id, doc_id, allow_transient_retry=allow_transient_retry)
         finally:
             handle.release()
 
     def fail_unexpectedly(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         """Called by the task adapter after an unexpected error, so the document never stays mid-way."""
         self.store.fail(workspace_id, kb_id, doc_id, UNEXPECTED_FAILURE)
+        self._clear_progress(doc_id)
 
-    def _index(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexOutcome:
+    def _index(
+        self,
+        workspace_id: WorkspaceId,
+        kb_id: KnowledgeBaseId,
+        doc_id: DocumentId,
+        *,
+        allow_transient_retry: bool = False,
+    ) -> IndexOutcome:
         job = self.store.load_job(workspace_id, kb_id, doc_id)
         if job is None:
+            self._clear_progress(doc_id)
             return IndexOutcome.GONE
         if job.status is DocumentStatus.READY and job.indexed_version == job.version:
+            self._clear_progress(doc_id)
             return IndexOutcome.UNCHANGED
+        failure = self._run_build(job, allow_transient_retry=allow_transient_retry)
+        if isinstance(failure, IndexOutcome):
+            return failure
+        saved = self.store.save(job, failure)
+        self._clear_progress(doc_id)
+        return IndexOutcome.INDEXED if saved else IndexOutcome.STALE
+
+    def _run_build(self, job: IndexJob, *, allow_transient_retry: bool) -> IndexedDocument | IndexOutcome:
+        ids = (job.workspace_id, job.knowledge_base_id, job.document_id)
         try:
-            result = self._build(job)
-        except (ReadError, EmbeddingError, EmbeddingUnavailableError) as error:
-            self.store.fail(workspace_id, kb_id, doc_id, error.message)
-            return IndexOutcome.FAILED
+            return self._build(job)
+        except EmbeddingError as error:
+            if allow_transient_retry and error.retryable:
+                return IndexOutcome.RETRY
+            message = error.message
+        except (ReadError, EmbeddingUnavailableError) as error:
+            message = error.message
         except StoredFileMissingError:
-            self.store.fail(workspace_id, kb_id, doc_id, FILE_MISSING)
-            return IndexOutcome.FAILED
+            message = FILE_MISSING
         except _ReaderUnavailableError:
-            self.store.fail(workspace_id, kb_id, doc_id, READER_UNAVAILABLE)
-            return IndexOutcome.FAILED
-        return IndexOutcome.INDEXED if self.store.save(job, result) else IndexOutcome.STALE
+            message = READER_UNAVAILABLE
+        self.store.fail(*ids, message)
+        self._clear_progress(job.document_id)
+        return IndexOutcome.FAILED
+
+    def _clear_progress(self, doc_id: DocumentId) -> None:
+        if self.progress is not None:
+            self.progress.clear(doc_id)
 
     def _build(self, job: IndexJob) -> IndexedDocument:
         ids = (job.workspace_id, job.knowledge_base_id, job.document_id)
@@ -227,12 +266,18 @@ class IndexingService:
             warnings.append(IndexWarning.NO_EMBEDDING_MODEL.value)
             return IndexedDocument(job.version, segments, tokens, {}, prepared.char_count, 0, tuple(warnings))
         self.store.set_status(*ids, DocumentStatus.EMBEDDING)
+        on_progress = (
+            (lambda done, total: self.progress.set(job.document_id, done, total)) if self.progress is not None else None
+        )
         embedded = self.embedder.embed_documents(
-            job.workspace_id,
-            job.embedding.provider,
-            job.embedding.model,
-            [s.content for s in searchable],
-            job.knowledge_base_id,
+            EmbedDocumentsRequest(
+                workspace_id=job.workspace_id,
+                provider=job.embedding.provider,
+                model=job.embedding.model,
+                texts=[s.content for s in searchable],
+                knowledge_base_id=job.knowledge_base_id,
+                on_progress=on_progress,
+            )
         )
         vectors = {s.id: v for s, v in zip(searchable, embedded.vectors, strict=True)}
         return IndexedDocument(

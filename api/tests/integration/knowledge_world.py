@@ -2,10 +2,9 @@
 
 import hashlib
 import math
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -17,7 +16,11 @@ from libs.caller import AccountId, WorkspaceId
 from models import Account, Document, Segment, Workspace
 from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
-from services.embeddings.contracts import EmbeddedTexts, EmbeddingUnavailableError
+from services.embeddings.contracts import (
+    EmbeddedTexts,
+    EmbeddingUnavailableError,
+    EmbedDocumentsRequest,
+)
 from services.files.contracts import FileKey, StoredFile
 from services.ingestion.indexing import IndexingService, IndexOutcome
 from services.knowledge.contracts import (
@@ -40,19 +43,12 @@ class FakeEmbedder:
     on_embed: object = None
     fail_queries: bool = False
 
-    def embed_documents(
-        self,
-        workspace_id: WorkspaceId,
-        provider: str,
-        model: str,
-        texts: Sequence[str],
-        knowledge_base_id: UUID | None = None,
-    ) -> EmbeddedTexts:
-        self.calls.append(list(texts))
+    def embed_documents(self, request: EmbedDocumentsRequest) -> EmbeddedTexts:
+        self.calls.append(list(request.texts))
         if callable(self.on_embed):
             self.on_embed()
-        vectors = [_vector(t, self.dimension) for t in texts]
-        return EmbeddedTexts(vectors=vectors, billed_tokens=len(texts) * 3, cached=0)
+        vectors = [_vector(t, self.dimension) for t in request.texts]
+        return EmbeddedTexts(vectors=vectors, billed_tokens=len(request.texts) * 3, cached=0)
 
     def embed_query(self, workspace_id: WorkspaceId, provider: str, model: str, text: str) -> EmbeddedTexts:
         """The same vector a document with exactly this text gets."""

@@ -10,7 +10,7 @@ from domain.ingestion.chunking import Section
 from enums.knowledge import DocumentStatus, ReaderKind
 from enums.providers import ProviderErrorKind
 from libs.caller import WorkspaceId
-from services.embeddings.contracts import EmbeddedTexts, EmbeddingError
+from services.embeddings.contracts import EmbeddedTexts, EmbeddingError, EmbedDocumentsRequest
 from services.files.contracts import FileKey, StoredFileMissingError
 from services.ingestion.contracts import DocumentReader, ExtractedDocument
 from services.ingestion.indexing import (
@@ -21,7 +21,13 @@ from services.ingestion.indexing import (
     IndexJob,
     IndexOutcome,
 )
-from services.knowledge.contracts import DocumentId, EmbeddingChoice, GeneralChunking, KnowledgeBaseId
+from services.knowledge.contracts import (
+    DocumentId,
+    EmbeddingChoice,
+    GeneralChunking,
+    IndexingProgress,
+    KnowledgeBaseId,
+)
 
 WS, KB, DOC = WorkspaceId(UUID(int=1)), KnowledgeBaseId(UUID(int=2)), DocumentId(UUID(int=3))
 JOB = IndexJob(
@@ -50,6 +56,8 @@ class Fakes:
     readers: dict[ReaderKind, DocumentReader] = field(default_factory=dict)
     embed_error: EmbeddingError | None = None
     file_missing: bool = False
+    progress_updates: list[tuple[DocumentId, int, int]] = field(default_factory=list)
+    progress_clears: list[DocumentId] = field(default_factory=list)
 
     # store
     def load_job(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexJob | None:
@@ -84,21 +92,28 @@ class Fakes:
     def find(self, kind: ReaderKind) -> DocumentReader | None:
         return self.readers.get(kind)
 
+    # progress
+    def set(self, doc_id: DocumentId, done: int, total: int) -> None:
+        self.progress_updates.append((doc_id, done, total))
+
+    def clear(self, doc_id: DocumentId) -> None:
+        self.progress_clears.append(doc_id)
+
+    def get_many(self, doc_ids: Sequence[DocumentId]) -> dict[DocumentId, IndexingProgress]:
+        return {}
+
     # embedder
-    def embed_documents(
-        self,
-        workspace_id: WorkspaceId,
-        provider: str,
-        model: str,
-        texts: Sequence[str],
-        knowledge_base_id: UUID | None = None,
-    ) -> EmbeddedTexts:
+    def embed_documents(self, request: EmbedDocumentsRequest) -> EmbeddedTexts:
+        if request.on_progress is not None:
+            request.on_progress(0, len(request.texts))
         if self.embed_error:
             raise self.embed_error
-        return EmbeddedTexts(vectors=[(1.0, 0.0)] * len(texts), billed_tokens=5, cached=0)
+        if request.on_progress is not None:
+            request.on_progress(len(request.texts), len(request.texts))
+        return EmbeddedTexts(vectors=[(1.0, 0.0)] * len(request.texts), billed_tokens=5, cached=0)
 
     def service(self) -> IndexingService:
-        return IndexingService(store=self, locks=self, files=self, readers=self, embedder=self)
+        return IndexingService(store=self, locks=self, files=self, readers=self, embedder=self, progress=self)
 
 
 class OneSection:
@@ -162,3 +177,51 @@ def test_the_version_changes_with_the_embedding_model_and_the_file() -> None:
     assert replace(JOB, embedding=EmbeddingChoice("fake", "other")).version != JOB.version
     assert replace(JOB, content_hash="other").version != JOB.version
     assert replace(JOB, status=DocumentStatus.ERROR).version == JOB.version
+
+
+def test_progress_updates_during_embedding_and_clears_on_completion() -> None:
+    fakes = Fakes(readers={ReaderKind.BUILTIN: OneSection()})
+
+    assert run(fakes) is IndexOutcome.INDEXED
+    assert fakes.progress_updates == [(DOC, 0, 1), (DOC, 1, 1)]
+    assert fakes.progress_clears == [DOC]
+
+
+def test_transient_embedding_error_returns_retry_and_preserves_progress_when_allowed() -> None:
+    fakes = Fakes(
+        readers={ReaderKind.BUILTIN: OneSection()},
+        embed_error=EmbeddingError(ProviderErrorKind.RATE_LIMIT, "Rate limited."),
+    )
+
+    outcome = fakes.service().index(WS, KB, DOC, allow_transient_retry=True)
+
+    assert outcome is IndexOutcome.RETRY
+    assert fakes.failures == []
+    assert fakes.progress_updates == [(DOC, 0, 1)]
+    assert fakes.progress_clears == []
+
+
+def test_transient_embedding_error_fails_and_clears_progress_on_final_attempt() -> None:
+    fakes = Fakes(
+        readers={ReaderKind.BUILTIN: OneSection()},
+        embed_error=EmbeddingError(ProviderErrorKind.RATE_LIMIT, "Rate limited."),
+    )
+
+    outcome = fakes.service().index(WS, KB, DOC, allow_transient_retry=False)
+
+    assert outcome is IndexOutcome.FAILED
+    assert fakes.failures == ["Rate limited."]
+    assert fakes.progress_clears == [DOC]
+
+
+def test_permanent_embedding_error_fails_even_when_transient_retry_is_allowed() -> None:
+    fakes = Fakes(
+        readers={ReaderKind.BUILTIN: OneSection()},
+        embed_error=EmbeddingError(ProviderErrorKind.QUOTA, "No credit."),
+    )
+
+    outcome = fakes.service().index(WS, KB, DOC, allow_transient_retry=True)
+
+    assert outcome is IndexOutcome.FAILED
+    assert fakes.failures == ["No credit."]
+    assert fakes.progress_clears == [DOC]

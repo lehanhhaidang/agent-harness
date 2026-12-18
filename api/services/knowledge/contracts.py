@@ -134,6 +134,14 @@ class KnowledgeBaseRecord:
 
 
 @dataclass(frozen=True, slots=True)
+class IndexingProgress:
+    """Live per-document embedding progress (`done <= total`)."""
+
+    done: int
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
 class DocumentRecord:
     id: DocumentId
     knowledge_base_id: KnowledgeBaseId
@@ -148,6 +156,8 @@ class DocumentRecord:
     created_at: datetime
     warnings: tuple[str, ...] = ()
     """From the last indexing: a legacy font (`legacy_vietnamese_font`), no embedding model (`no_embedding_model`)."""
+    progress: IndexingProgress | None = None
+    """Present while `status` is `embedding` and live progress is available; None otherwise."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -343,6 +353,22 @@ class EmbeddingProviders(Protocol):
 class IndexQueue(Protocol):
     def enqueue(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         """Ask a worker to index the document. Sent after the write that made it necessary commits."""
+        ...
+
+
+class IndexingProgressStore(Protocol):
+    """Ephemeral per-document embedding progress, kept out of Postgres to avoid per-batch writes."""
+
+    def set(self, doc_id: DocumentId, done: int, total: int) -> None:
+        """Record `done` of `total` chunks embedded for `doc_id`, refreshing its TTL."""
+        ...
+
+    def clear(self, doc_id: DocumentId) -> None:
+        """Remove any progress entry for `doc_id` once indexing finishes or fails."""
+        ...
+
+    def get_many(self, doc_ids: Sequence[DocumentId]) -> dict[DocumentId, IndexingProgress]:
+        """Current progress for each id that has a live entry; missing or invalid entries are omitted."""
         ...
 
 

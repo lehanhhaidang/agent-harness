@@ -23,7 +23,6 @@ import {
   deleteExternalApiMutation,
   deleteKnowledgeBaseMutation,
   discardKnowledgeFileMutation,
-  type DocumentResponse,
   getKnowledgeBaseOptions,
   getKnowledgeBaseQueryKey,
   type KnowledgeBaseResponse,

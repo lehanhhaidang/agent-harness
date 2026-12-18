@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui";
 
-import { DocumentStatusBadge } from "./document-status-badge";
+import { DocumentStatusBadge, embeddingProgressPercent } from "./document-status-badge";
 import { FINISHED_DOCUMENT_STATUSES } from "./knowledge-constants";
 import { useIndexingDocuments } from "./knowledge-queries";
 
@@ -61,7 +61,12 @@ export function InlineIndexingBanner({
 
   if (minimized && !inProgress) return null;
 
-  const percent = Math.round((done / total) * 100);
+  const completedUnits = list.reduce((sum, doc) => {
+    if (FINISHED.has(doc.status)) return sum + 1;
+    const docPercent = embeddingProgressPercent(doc.status, doc.progress);
+    return sum + (docPercent !== null ? docPercent / 100 : 0);
+  }, 0);
+  const percent = Math.round((completedUnits / total) * 100);
   const summary = inProgress
     ? t("knowledge.indexingBanner.running", { done, total })
     : errors > 0
@@ -114,7 +119,7 @@ export function InlineIndexingBanner({
               {doc.error ? (
                 <span className="max-w-60 truncate text-danger">{doc.error}</span>
               ) : null}
-              <DocumentStatusBadge status={doc.status} />
+              <DocumentStatusBadge status={doc.status} progress={doc.progress} />
             </span>
           </li>
         ))}

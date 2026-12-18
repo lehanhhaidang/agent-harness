@@ -10,6 +10,7 @@ never a row pointing at nothing.
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from enums.knowledge import DocumentStatus
 from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller
 from services.files.contracts import Upload
@@ -21,6 +22,7 @@ from services.knowledge.contracts import (
     EmbeddingProviders,
     ExternalKnowledgeBaseError,
     FileId,
+    IndexingProgressStore,
     IndexQueue,
     InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
@@ -46,6 +48,7 @@ class KnowledgeService:
     embeddings: EmbeddingProviders
     index_queue: IndexQueue
     readers: ReaderAvailability
+    progress: IndexingProgressStore | None = None
 
     # ---------- knowledge bases ----------
 
@@ -161,10 +164,21 @@ class KnowledgeService:
         return record
 
     def list_documents(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> list[DocumentRecord]:
-        return self.store.list_documents(caller.workspace_id, kb_id)
+        return self._with_progress(self.store.list_documents(caller.workspace_id, kb_id))
 
     def get_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> DocumentRecord:
-        return self.store.get_document(caller.workspace_id, kb_id, doc_id)
+        return self._with_progress([self.store.get_document(caller.workspace_id, kb_id, doc_id)])[0]
+
+    def _with_progress(self, documents: list[DocumentRecord]) -> list[DocumentRecord]:
+        if self.progress is None:
+            return documents
+        embedding_ids = [doc.id for doc in documents if doc.status is DocumentStatus.EMBEDDING]
+        if not embedding_ids:
+            return documents
+        live = self.progress.get_many(embedding_ids)
+        if not live:
+            return documents
+        return [replace(doc, progress=live.get(doc.id)) if doc.id in live else doc for doc in documents]
 
     def set_document_enabled(
         self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool

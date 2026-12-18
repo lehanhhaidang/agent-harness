@@ -43,7 +43,7 @@ export function ProcessStep({ kbId }: { kbId: string }) {
             <span className="truncate">{doc.name}</span>
             <span className="flex items-center gap-3">
               {doc.error ? <span className="text-danger">{doc.error}</span> : null}
-              <DocumentStatusBadge status={doc.status} />
+              <DocumentStatusBadge status={doc.status} progress={doc.progress} />
             </span>
           </li>
         ))}

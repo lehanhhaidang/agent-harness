@@ -5,7 +5,7 @@ saved for chat also embeds. Vectors leave this slice unit-length (L2-normalized)
 similarity is a dot product.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
@@ -14,6 +14,11 @@ from enums.providers import EmbeddingPurpose, ProviderErrorKind
 from libs.caller import WorkspaceId
 
 Vector = tuple[float, ...]
+ProgressCallback = Callable[[int, int], None]
+"""Called with `(done, total)` chunks embedded so far during document indexing."""
+
+TRANSIENT_EMBEDDING_ERROR_KINDS = frozenset({ProviderErrorKind.RATE_LIMIT, ProviderErrorKind.UNAVAILABLE})
+"""Provider failures that may succeed on retry (429 rate limits, 5xx, timeouts, network glitches)."""
 
 # ---------- records ----------
 
@@ -64,6 +69,18 @@ class EmbeddingProviderSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class EmbedDocumentsRequest:
+    """Inputs for embedding a document's searchable chunks."""
+
+    workspace_id: WorkspaceId
+    provider: str
+    model: str
+    texts: Sequence[str]
+    knowledge_base_id: UUID | None = None
+    on_progress: ProgressCallback | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class UsageEntry:
     provider: str
     model: str
@@ -79,10 +96,16 @@ class UsageEntry:
 class EmbeddingError(Exception):
     """A provider call failed. `kind` is the shared provider error category; `message` is safe to show."""
 
-    def __init__(self, kind: ProviderErrorKind, message: str) -> None:
+    def __init__(self, kind: ProviderErrorKind, message: str, *, retry_after: float | None = None) -> None:
         super().__init__(message)
         self.kind = kind
         self.message = message
+        self.retry_after = retry_after
+
+    @property
+    def retryable(self) -> bool:
+        """True when waiting and retrying the same request may succeed (never true for auth/quota/bad input)."""
+        return self.kind in TRANSIENT_EMBEDDING_ERROR_KINDS
 
 
 class EmbeddingUnavailableError(Exception):

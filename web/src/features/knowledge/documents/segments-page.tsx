@@ -35,7 +35,11 @@ export function SegmentsPage({ kbId, docId }: { kbId: string; docId: string }) {
           <Skeleton className="h-4 w-28" />
         )
       }
-      actions={doc.data ? <DocumentStatusBadge status={doc.data.status} /> : null}
+      actions={
+        doc.data ? (
+          <DocumentStatusBadge status={doc.data.status} progress={doc.data.progress} />
+        ) : null
+      }
     >
       <FormError>{segments.isError ? errorText(segments.error) : null}</FormError>
       {!segments.data && !segments.isError ? (
