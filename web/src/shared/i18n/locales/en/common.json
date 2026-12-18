@@ -1811,9 +1811,11 @@
       "noConnections": "No connection yet. Add a bot on",
       "chat": "Chat",
       "chatHint": "A chat id, or @name of a public channel the bot administers.",
+      "discordChatHint": "A Discord channel id (17-20 digits), or user:<user_id> for a direct message.",
       "recentChats": "Recent chats",
       "noChats": "The bot has seen no chat lately.",
       "notListed": "Not listed? Send /start to the bot, or add it to the channel as an admin, then look again.",
+      "discordNotListed": "Not listed? Invite the bot to the server with View Channels and Send Messages permissions, then look again.",
       "chatKinds": {
         "private": "person",
         "group": "group",

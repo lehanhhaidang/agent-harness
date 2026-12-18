@@ -1811,9 +1811,11 @@
       "noConnections": "Chưa có kết nối nào. Thêm bot ở trang",
       "chat": "Chat",
       "chatHint": "Id của chat, hoặc @tên của channel công khai mà bot làm admin.",
+      "discordChatHint": "Id của channel Discord (17-20 chữ số), hoặc user:<user_id> để nhắn trực tiếp (DM).",
       "recentChats": "Chat gần đây",
       "noChats": "Gần đây bot chưa thấy chat nào.",
       "notListed": "Không thấy chat cần tìm? Nhắn /start cho bot, hoặc thêm bot làm admin của channel, rồi xem lại.",
+      "discordNotListed": "Không thấy channel cần tìm? Hãy mời bot vào server với quyền View Channels và Send Messages, rồi xem lại.",
       "chatKinds": {
         "private": "người",
         "group": "nhóm",

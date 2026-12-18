@@ -26,15 +26,18 @@ def fake_platform(client: TestClient) -> None:
     client.app.state.services = replace(services, connections=connections)  # pyrefly: ignore[missing-attribute]
 
 
-def test_telegram_is_offered_with_its_token_form(client: TestClient) -> None:
+def test_built_in_channels_are_offered_with_their_token_forms(client: TestClient) -> None:
     signed_in(client)
 
-    [telegram] = client.get("/console/api/channels").json()
+    channels = {c["name"]: c for c in client.get("/console/api/channels").json()}
 
-    assert (telegram["name"], telegram["max_message_length"], telegram["buttons"]) == ("telegram", 4096, True)
-    assert [(f["name"], f["type"], f["required"]) for f in telegram["credential_schema"]] == [
-        ("bot_token", "secret", True)
-    ]
+    assert set(channels) == {"telegram", "discord"}
+    assert (channels["telegram"]["max_message_length"], channels["telegram"]["buttons"]) == (4096, True)
+    assert (channels["discord"]["max_message_length"], channels["discord"]["buttons"]) == (2000, True)
+    for channel in channels.values():
+        assert [(f["name"], f["type"], f["required"]) for f in channel["credential_schema"]] == [
+            ("bot_token", "secret", True)
+        ]
 
 
 def test_add_rename_replace_check_and_delete(client: TestClient) -> None:
