@@ -9,9 +9,11 @@ import {
   deleteDeploymentMutation,
   deleteDeploymentSigningKeyMutation,
   getRateLimitsOptions,
+  getRateLimitsQueryKey,
   listApiKeysOptions,
   listApiKeysQueryKey,
   listAppDeploymentsOptions,
+  listAppDeploymentsQueryKey,
   listConnectionsQueryKey,
   revokeApiKeyMutation,
   rotateDeploymentSiteKeyMutation,
@@ -19,9 +21,10 @@ import {
   updateDeploymentMutation,
   verifyDeploymentTokenMutation,
 } from "@/shared/api";
+import { operationKeyPrefix } from "@/shared/query";
 
-const DEPLOYMENTS = [{ _id: "listAppDeployments" }];
-const RATE_LIMITS = [{ _id: "getRateLimits" }];
+const DEPLOYMENTS = operationKeyPrefix(listAppDeploymentsQueryKey({ path: { app_id: "" } }));
+const RATE_LIMITS = operationKeyPrefix(getRateLimitsQueryKey({ path: { deployment_id: "" } }));
 
 export function useDeployments(appId: string) {
   return useQuery(listAppDeploymentsOptions({ path: { app_id: appId } }));

@@ -43,39 +43,39 @@ declare global {
   }
 }
 
+import { ROUTE_PATTERNS, ROUTES } from "@/shared/routes";
+import { SIDEBAR_CHANGE_EVENT, SIDEBAR_STORAGE_KEY } from "@/shared/storage";
 /** The sidebar, grouped by what the workspace holds (spec P4-04, item 2). */
 const NAV_GROUPS = [
   {
     label: "nav.groups.build",
     items: [
-      { href: "/agents", label: "nav.apps", icon: LayoutGrid },
-      { href: "/workflows", label: "nav.workflows", icon: Workflow },
-      { href: "/knowledge", label: "nav.knowledge", icon: BookOpen },
-      { href: "/tools", label: "nav.tools", icon: Wrench },
-      { href: "/connections", label: "nav.connections", icon: Cable },
+      { href: ROUTES.agents, label: "nav.apps", icon: LayoutGrid },
+      { href: ROUTES.workflows, label: "nav.workflows", icon: Workflow },
+      { href: ROUTES.knowledge, label: "nav.knowledge", icon: BookOpen },
+      { href: ROUTES.tools, label: "nav.tools", icon: Wrench },
+      { href: ROUTES.connections, label: "nav.connections", icon: Cable },
     ],
   },
   {
     label: "nav.groups.operate",
     items: [
-      { href: "/approvals", label: "nav.approvals", icon: ShieldCheck },
-      { href: "/audit-log", label: "nav.auditLog", icon: ScrollText },
+      { href: ROUTES.approvals, label: "nav.approvals", icon: ShieldCheck },
+      { href: ROUTES.auditLog, label: "nav.auditLog", icon: ScrollText },
     ],
   },
   {
     label: "nav.groups.workspace",
     items: [
-      { href: "/providers", label: "nav.providers", icon: Cpu },
-      { href: "/members", label: "nav.members", icon: Users },
+      { href: ROUTES.providers, label: "nav.providers", icon: Cpu },
+      { href: ROUTES.members, label: "nav.members", icon: Users },
     ],
   },
 ] as const;
 
-const APP_DETAIL_PATH = /^\/agents\/[^/]+|^\/workflows\/[^/]+$/;
+const APP_DETAIL_PATH = ROUTE_PATTERNS.appOrWorkflowDetail;
 /** Keyboard shortcut that expands or collapses the workspace sidebar (as in Linear and Notion). */
 const TOGGLE_SIDEBAR_KEY = "[";
-const SIDEBAR_STORAGE_KEY = "harness.sidebar.expanded";
-const SIDEBAR_CHANGE_EVENT = "harness-sidebar-change";
 
 /**
  * Frame of every signed-in page. The workspace navigation stays expanded by default — even inside

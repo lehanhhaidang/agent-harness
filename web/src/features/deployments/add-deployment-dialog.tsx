@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { useChannels, useConnections } from "@/features/connections";
 import { type ChannelResponse, type ConnectionResponse, useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import { Field, FieldControl, FormDialog, formText, SelectField } from "@/shared/ui";
 
 import { useCreateDeployment } from "./deployment-queries";
@@ -113,7 +114,7 @@ function ChannelConnectionSelect({
     return (
       <p className="text-xs text-muted">
         {t("deployments.channel.noConnections")}{" "}
-        <Link href="/connections" className="font-medium text-primary hover:underline">
+        <Link href={ROUTES.connections} className="font-medium text-primary hover:underline">
           {t("connections.title")}
         </Link>
         .

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { useConnections, useRecentChats } from "@/features/connections";
 import { useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 
 import { ChoiceSetting, TextSetting } from "./node-fields";
@@ -50,7 +51,7 @@ export function SendSettings(props: SettingsProps) {
       {connections.data?.length === 0 ? (
         <p className="text-xs text-muted">
           {t("workflows.send.noConnections")}{" "}
-          <Link href="/connections" className="text-primary hover:underline">
+          <Link href={ROUTES.connections} className="text-primary hover:underline">
             {t("nav.connections")}
           </Link>
         </p>

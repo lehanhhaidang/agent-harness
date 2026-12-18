@@ -4,22 +4,21 @@ import { useQuery } from "@tanstack/react-query";
 
 import {
   type EmbedSettingsResponse,
+  ERROR_CODES,
   getEmbedSettings,
   startAnonymousSession,
   startHostSession,
+  tokenRenewalDelayMs,
   widgetClient,
 } from "@/shared/api";
+import { WIDGET_SESSION_ID_KEY } from "@/shared/storage";
 
 import type { ConsoleSessionGrant } from "./host-messages";
 import type { HostLink } from "./use-host-bridge";
 
-/** Renew the widget token this long before it expires. */
-const RENEW_BEFORE_SECONDS = 60;
-const SESSION_ID_KEY = "harness-chat-session";
-
 /** Neither sign-in path is open to this visitor. Carries a code like API errors do. */
 class SignInRequiredError extends Error {
-  readonly code = "sign_in_required";
+  readonly code = ERROR_CODES.signInRequired;
 }
 
 export function useEmbedSettings(appCode: string) {
@@ -41,10 +40,10 @@ export function useEmbedSettings(appCode: string) {
 /** A random id for this browser, kept so an anonymous visitor stays the same end user. */
 function anonymousSessionId(): string {
   try {
-    const stored = localStorage.getItem(SESSION_ID_KEY);
+    const stored = localStorage.getItem(WIDGET_SESSION_ID_KEY);
     if (stored) return stored;
     const created = crypto.randomUUID();
-    localStorage.setItem(SESSION_ID_KEY, created);
+    localStorage.setItem(WIDGET_SESSION_ID_KEY, created);
     return created;
   } catch {
     // Storage can be blocked in third-party frames; the visitor is then new on each load.
@@ -124,10 +123,7 @@ export function useWidgetSession(admission: Partial<Admission> & { appCode: stri
     },
     enabled: Boolean(host && settings && requestHostToken && requestConsoleSession),
     staleTime: Number.POSITIVE_INFINITY,
-    refetchInterval: (query) => {
-      const expiresIn = query.state.data?.expires_in;
-      return expiresIn ? Math.max(expiresIn - RENEW_BEFORE_SECONDS, 30) * 1000 : false;
-    },
+    refetchInterval: (query) => tokenRenewalDelayMs(query.state.data?.expires_in),
     retry: false,
   });
 }

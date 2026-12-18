@@ -1,0 +1,50 @@
+/** Canonical route builders and path matchers for the Admin UI, Standalone Chat, and Widget. */
+
+export const ROUTES = {
+  agents: "/agents",
+  agent: (appId: string) => `/agents/${appId}`,
+  agentPrompt: (appId: string) => `/agents/${appId}/prompt`,
+  agentModel: (appId: string) => `/agents/${appId}/model`,
+  agentKnowledge: (appId: string) => `/agents/${appId}/knowledge`,
+  agentTools: (appId: string) => `/agents/${appId}/tools`,
+  agentDeployments: (appId: string) => `/agents/${appId}/deployments`,
+  agentDeployment: (appId: string, deploymentId: string) =>
+    `/agents/${appId}/deployments/${deploymentId}`,
+
+  knowledge: "/knowledge",
+  knowledgeNew: "/knowledge/new",
+  knowledgeExternal: "/knowledge/external",
+  knowledgeBase: (kbId: string) => `/knowledge/${kbId}`,
+  knowledgeDocuments: (kbId: string) => `/knowledge/${kbId}/documents`,
+  knowledgeDocument: (kbId: string, docId: string) => `/knowledge/${kbId}/documents/${docId}`,
+  knowledgeSettings: (kbId: string) => `/knowledge/${kbId}/settings`,
+  knowledgeTest: (kbId: string) => `/knowledge/${kbId}/test`,
+
+  workflows: "/workflows",
+  workflow: (workflowId: string) => `/workflows/${workflowId}`,
+  workflowRuns: (workflowId: string, runId?: string) =>
+    runId ? `/workflows/${workflowId}/runs?run=${runId}` : `/workflows/${workflowId}/runs`,
+
+  tools: "/tools",
+  mcpServer: (serverId: string) => `/tools/mcp/${serverId}`,
+
+  connections: "/connections",
+  providers: "/providers",
+  approvals: "/approvals",
+  auditLog: "/audit-log",
+  members: "/members",
+
+  myChats: "/my-chats",
+  standaloneChat: (code: string) => `/s/${code}`,
+  signIn: "/sign-in",
+  setup: "/setup",
+
+  embedScript: "/embed.js",
+  v1ChatMessages: "/v1/chat/messages",
+} as const;
+
+export const ROUTE_PATTERNS = {
+  appOrWorkflowDetail: /^\/agents\/[^/]+|^\/workflows\/[^/]+$/,
+  agentDeploymentId: /^\/agents\/[^/]+\/deployments\/([^/]+)/,
+  knowledgeDocumentId: /^\/knowledge\/[^/]+\/documents\/([^/]+)/,
+} as const;
