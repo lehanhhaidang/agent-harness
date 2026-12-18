@@ -3307,6 +3307,14 @@ export type RetrievalTestBody = {
      * Query
      */
     query: string;
+    /**
+     * Score Threshold
+     */
+    score_threshold?: number | null;
+    /**
+     * Top K
+     */
+    top_k?: number | null;
 };
 
 /**

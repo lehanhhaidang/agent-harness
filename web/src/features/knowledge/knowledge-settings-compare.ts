@@ -38,9 +38,7 @@ function sameRetrieval(
 ): boolean {
   return (
     (next?.method ?? "hybrid") === (current?.method ?? "hybrid") &&
-    (next?.vector_weight ?? 0.7) === (current?.vector_weight ?? 0.7) &&
-    (next?.top_k ?? 4) === (current?.top_k ?? 4) &&
-    (next?.score_threshold ?? null) === (current?.score_threshold ?? null)
+    (next?.vector_weight ?? 0.7) === (current?.vector_weight ?? 0.7)
   );
 }
 
@@ -49,9 +47,7 @@ export function sameKnowledgeBody(body: KnowledgeBaseBody, kb: KnowledgeBaseResp
   if (kb.external) {
     return (
       body.external?.api_id === kb.external.api_id &&
-      body.external?.knowledge_id === kb.external.knowledge_id &&
-      (body.retrieval?.top_k ?? 4) === (kb.retrieval?.top_k ?? 4) &&
-      (body.retrieval?.score_threshold ?? null) === (kb.retrieval?.score_threshold ?? null)
+      body.external?.knowledge_id === kb.external.knowledge_id
     );
   }
   return (
@@ -100,7 +96,6 @@ export function formatChunkingSummary(
 }
 
 export function readExternalSettings(form: FormData, kb: KnowledgeBaseResponse): KnowledgeBaseBody {
-  const threshold = formText(form, "score_threshold").trim();
   return {
     name: formText(form, "name").trim(),
     description: formText(form, "description").trim(),
@@ -108,10 +103,6 @@ export function readExternalSettings(form: FormData, kb: KnowledgeBaseResponse):
       api_id: formText(form, "api_id"),
       knowledge_id: formText(form, "knowledge_id").trim(),
     },
-    retrieval: {
-      ...kb.retrieval,
-      top_k: Number(formText(form, "top_k")),
-      score_threshold: threshold ? Number(threshold) : null,
-    },
+    retrieval: kb.retrieval,
   };
 }

@@ -28,6 +28,7 @@ from services.retrieval.contracts import (
     Candidate,
     ParentSegment,
     Requester,
+    RetrievalCutoffs,
     RetrievalWarning,
     RetrievedChunk,
     SearchScope,
@@ -396,3 +397,19 @@ def test_a_failing_external_service_finds_nothing_with_a_warning() -> None:
     result = svc.retrieve(WORKSPACE, KB, Requester(), "q")
 
     assert (result.chunks, result.warnings) == ((), (RetrievalWarning.EXTERNAL_FAILED,))
+
+
+def test_retrieve_supports_explicit_top_k_and_score_threshold_overrides() -> None:
+    hits = [candidate(f"p{i}", i / 10) for i in range(1, 7)]
+    record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=2, score_threshold=0.5))
+    svc = service(FakeIndex(vector_hits=hits), record)
+
+    custom = svc.retrieve(
+        WORKSPACE, KB, Requester(), "q", RetrievalCutoffs(top_k=4, score_threshold=0.4, override_threshold=True)
+    )
+    assert [c.vector_score for c in custom.chunks] == [0.6, 0.5, 0.4]
+
+    cleared = svc.retrieve(
+        WORKSPACE, KB, Requester(), "q", RetrievalCutoffs(top_k=5, score_threshold=None, override_threshold=True)
+    )
+    assert [c.vector_score for c in cleared.chunks] == [0.6, 0.5, 0.4, 0.3, 0.2]
