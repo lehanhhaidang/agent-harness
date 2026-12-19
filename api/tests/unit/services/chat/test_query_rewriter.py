@@ -6,7 +6,13 @@ from dataclasses import dataclass, field
 from enums.providers import ProviderErrorKind
 from services.chat.contracts import ChatConfig, ChatModelError, ModelRequest, ModelResult, RunnerEvent, TextChunk, Turn
 from services.chat.events import Usage
-from services.chat.query_rewriter import REWRITE_MAX_OUTPUT_CHARS, rewrite_query
+from services.chat.query_rewriter import (
+    REWRITE_MAX_OUTPUT_CHARS,
+    REWRITE_MAX_TOKENS,
+    REWRITE_TEMPERATURE,
+    REWRITE_TIMEOUT_SECONDS,
+    rewrite_query,
+)
 
 
 @dataclass
@@ -45,6 +51,9 @@ def test_rewrite_resolves_follow_up_and_caps_length() -> None:
     assert rewritten == "Lôi đội trưởng còn sống hay đã chết trong Quang Âm Chi Ngoại"
     assert len(runner.requests) == 1
     assert "Lôi Đội" in runner.requests[0].question
+    assert runner.requests[0].temperature == REWRITE_TEMPERATURE
+    assert runner.requests[0].max_tokens == REWRITE_MAX_TOKENS
+    assert runner.requests[0].timeout_seconds == REWRITE_TIMEOUT_SECONDS
 
     long_runner = _FakeRunner(answer="x" * 500)
     assert len(rewrite_query(long_runner, CONFIG, {"api_key": "k"}, history, "tiếp")) == REWRITE_MAX_OUTPUT_CHARS

@@ -331,6 +331,12 @@ class ModelRequest:
     """Whether the run may wait for approval. When it may not, a call that needs approval is refused."""
     resume: AgentResume | None = None
     """When set, `history` and `question` are ignored: they are part of the paused state."""
+    temperature: float | None = None
+    """Optional override for auxiliary calls such as query rewriting; None uses the provider default."""
+    max_tokens: int | None = None
+    """Optional output token cap for auxiliary calls; None uses the provider default."""
+    timeout_seconds: float | None = None
+    """Optional run timeout override in seconds; None uses `ToolLimits.run_timeout_seconds`."""
 
 
 @dataclass(frozen=True, slots=True)

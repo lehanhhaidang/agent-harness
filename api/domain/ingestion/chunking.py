@@ -10,9 +10,11 @@ overlap, a new chunk starts with the last `overlap_chars` characters of the prev
 Sentence and clause ends cover the languages in scope: Latin punctuation followed by a space
 (English, Vietnamese) and CJK punctuation, which needs no space (Chinese, Japanese).
 
-Chunks never cross sections: a PDF page, a spreadsheet row, a document section each split on
-their own, so a chunk keeps one page number. Parent-child mode embeds the small children and
-returns the parent (a paragraph-sized chunk, or the whole document) as context.
+Continuous prose formats (`pdf`, `txt`, `md`, `docx`, `html`) join consecutive sections across
+page breaks when `continuous=True` while mapping each chunk's starting offset back to its page
+number; record-based formats (`csv`, `xlsx`) pass `continuous=False` so rows remain isolated
+boundaries. Parent-child mode embeds the small children and returns the parent (a paragraph-sized
+chunk, or the whole document) as context.
 
 Invariants:
 - Every chunk is non-empty, stripped, and at most `max_chars` long (children at most

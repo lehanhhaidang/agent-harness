@@ -531,3 +531,64 @@ def test_read_document_context_clamps_window_and_caps_total_chars() -> None:
     assert len(found) == 1  # second 7000-char chunk would exceed MAX_CONTEXT_READ_CHARS (12,000)
     assert (index.context_windows[0].before, index.context_windows[0].after) == (5, 5)
     assert index.context_windows[0].knowledge_base_ids == (KB,)
+
+
+def test_retrieve_many_reranks_children_before_expanding_parents() -> None:
+    @dataclass
+    class RecordingReranker:
+        seen_contents: list[list[str]] = field(default_factory=list)
+
+        def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
+            self.seen_contents.append([chunk.content for chunk in request.chunks])
+            return [replace(chunk, score=0.95 - i * 0.1) for i, chunk in enumerate(reversed(request.chunks))][
+                : request.top_n
+            ]
+
+    @dataclass
+    class ParentIndex(IndexPerBase):
+        parent_map: dict[tuple[KnowledgeBaseId, SegmentId], ParentSegment] = field(default_factory=dict)
+
+        def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
+            return [
+                self.parent_map[(scope.knowledge_base_id, pid)]
+                for pid in parent_ids
+                if (scope.knowledge_base_id, pid) in self.parent_map
+            ]
+
+    first, second = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
+    p1, p2 = SegmentId(uuid4()), SegmentId(uuid4())
+    pc_settings = replace(base().settings, chunking=ParentChildChunking())
+    records = {
+        first: replace(base(settings=pc_settings), id=first),
+        second: replace(base(settings=pc_settings), id=second),
+    }
+    index = ParentIndex(
+        hits={
+            first: [candidate("child-a", 0.9, p1)],
+            second: [candidate("child-b", 0.6, p2)],
+        },
+        parent_map={
+            (first, p1): ParentSegment(p1, "full parent A", 1, 10),
+            (second, p2): ParentSegment(p2, "full parent B", 2, 20),
+        },
+    )
+    reranker = RecordingReranker()
+    apps = FakeApps(
+        AppKnowledge(
+            (first, second),
+            AppRetrievalSettings(
+                method=RetrievalMethod.VECTOR,
+                top_k=2,
+                rerank_enabled=True,
+                rerank_provider="openrouter",
+                rerank_model="cohere/rerank-v3.5",
+            ),
+        )
+    )
+    svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder(), FakeExternal(), reranker=reranker)
+
+    result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "q")
+
+    assert reranker.seen_contents == [["child-a", "child-b"]]
+    assert [c.content for c in result.chunks] == ["full parent B", "full parent A"]
+    assert all(c.parent_id is None for c in result.chunks)
