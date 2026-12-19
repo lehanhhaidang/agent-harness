@@ -26,6 +26,8 @@ export type PairedModelFieldsProps = {
   modelSuggestions?: readonly string[];
   modelSuggestionsByProvider?: Readonly<Record<string, readonly string[]>>;
   modelPlaceholdersByProvider?: Readonly<Record<string, string | undefined>>;
+  onAddModel?: (provider: string, model: string) => void;
+  onRemoveModel?: (provider: string, model: string) => void;
   onCommit?: (next: PairedModelValue) => void;
   onChange?: (next: PairedModelValue) => void;
 };
@@ -47,6 +49,8 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
     modelSuggestions,
     modelSuggestionsByProvider,
     modelPlaceholdersByProvider,
+    onAddModel,
+    onRemoveModel,
   } = props;
   const groupRef = useRef<HTMLDivElement>(null);
   const modelRef = useRef<HTMLInputElement>(null);
@@ -64,12 +68,22 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
     ? (modelSuggestionsByProvider[selectedProvider] ?? [])
     : (modelSuggestions ?? []);
   const activePlaceholder = modelPlaceholdersByProvider?.[selectedProvider] ?? modelPlaceholder;
-  const hasSuggestions = activeSuggestions.length > 0;
+  const hasSuggestions = Boolean(
+    modelSuggestionsByProvider ? selectedProvider !== "" : activeSuggestions.length > 0,
+  );
   const modelDisabled = onCommit || onChange ? selectedProvider === "" : false;
 
+  function maybeAddModel(targetProvider: string, targetModel: string) {
+    if (!onAddModel || !targetProvider || !targetModel) return;
+    if (!activeSuggestions.includes(targetModel)) {
+      onAddModel(targetProvider, targetModel);
+    }
+  }
+
   function commitIfComplete(nextProvider: string, nextModel: string) {
-    if (!onCommit) return;
     const trimmed = nextModel.trim();
+    if (nextProvider && trimmed) maybeAddModel(nextProvider, trimmed);
+    if (!onCommit) return;
     const normalized: PairedModelValue =
       nextProvider === ""
         ? { provider: null, model: null }
@@ -159,6 +173,9 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
               notifyChange(selectedProvider, next);
             }}
             onSelectOption={(item) => commitIfComplete(selectedProvider, item)}
+            onRemoveOption={
+              onRemoveModel ? (item) => onRemoveModel(selectedProvider, item) : undefined
+            }
             onCommit={onCommit ? (val) => commitIfComplete(selectedProvider, val) : undefined}
           />
         ) : (

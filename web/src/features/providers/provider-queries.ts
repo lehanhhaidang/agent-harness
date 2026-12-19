@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  addProviderModelMutation,
   checkConnectionMutation,
   checkCustomProviderMutation,
   createCustomProviderMutation,
@@ -14,6 +15,7 @@ import {
   listCustomProvidersQueryKey,
   listProvidersOptions,
   listProvidersQueryKey,
+  removeProviderModelMutation,
   saveCredentialsMutation,
   updateCustomProviderMutation,
 } from "@/shared/api";
@@ -98,4 +100,22 @@ export function useCheckConnection() {
 /** Checks a custom OpenAI-compatible provider without saving changes. */
 export function useCheckCustomProvider() {
   return useMutation(checkCustomProviderMutation());
+}
+
+/** Saves a model ID into a provider's dropdown list for this workspace. */
+export function useAddProviderModel() {
+  const invalidate = useInvalidateCustomProviders();
+  return useMutation({
+    ...addProviderModelMutation(),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** Removes a model ID from a provider's dropdown list for this workspace. */
+export function useRemoveProviderModel() {
+  const invalidate = useInvalidateCustomProviders();
+  return useMutation({
+    ...removeProviderModelMutation(),
+    onSuccess: () => invalidate(),
+  });
 }

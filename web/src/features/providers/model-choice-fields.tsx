@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ModelChoiceBody, ProviderResponse } from "@/shared/api";
 import { formOptionalText, PairedModelFields } from "@/shared/ui";
 
-import { useProviders } from "./provider-queries";
+import { useAddProviderModel, useProviders, useRemoveProviderModel } from "./provider-queries";
 
 /**
  * Provider and model inputs for a model choice. Leaving both empty means
@@ -24,6 +24,8 @@ export function ModelChoiceFields({
 }) {
   const { t } = useTranslation();
   const providers = useProviders();
+  const addModel = useAddProviderModel();
+  const removeModel = useRemoveProviderModel();
   const current = value.provider ?? "";
   const options =
     providers.data?.map((item) => ({
@@ -52,6 +54,18 @@ export function ModelChoiceFields({
         modelDescription={t("model.modelHint")}
         modelSuggestionsByProvider={suggestionsByProvider}
         modelPlaceholdersByProvider={placeholdersByProvider}
+        onAddModel={(providerName, modelId) => {
+          const target = providers.data?.find((item) => item.name === providerName);
+          if (target?.configured) {
+            addModel.mutate({ path: { provider: providerName }, body: { model: modelId } });
+          }
+        }}
+        onRemoveModel={(providerName, modelId) => {
+          const target = providers.data?.find((item) => item.name === providerName);
+          if (target?.configured) {
+            removeModel.mutate({ path: { provider: providerName, model: modelId } });
+          }
+        }}
         onCommit={onCommit}
       />
       {chosen && !chosen.configured ? (

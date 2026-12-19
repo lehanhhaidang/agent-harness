@@ -186,7 +186,11 @@ class InMemoryCustomProviderStore:
 def test_custom_providers_crud_masking_and_resolution(plugin, store) -> None:
     custom = InMemoryCustomProviderStore()
     svc = ProviderService(
-        catalog=FakeCatalog(plugin), store=store, cipher=AesGcmCredentialCipher(b"k" * 32), custom=custom
+        catalog=FakeCatalog(plugin),
+        store=store,
+        cipher=AesGcmCredentialCipher(b"k" * 32),
+        custom=custom,
+        model_overrides=store,
     )
     caller = admin()
     other = admin()
@@ -245,3 +249,29 @@ def test_custom_providers_crud_masking_and_resolution(plugin, store) -> None:
 
     svc.delete_custom(caller, local.id)
     assert svc.decrypted_credentials(caller.workspace_id, local.provider) is None
+
+
+def test_add_and_remove_provider_models_for_builtin_and_custom(plugin, store) -> None:
+    custom = InMemoryCustomProviderStore()
+    svc = ProviderService(
+        catalog=FakeCatalog(plugin),
+        store=store,
+        cipher=AesGcmCredentialCipher(b"k" * 32),
+        custom=custom,
+        model_overrides=store,
+    )
+    caller = admin()
+
+    svc.save_credentials(caller, "fake", {"api_key": VALID_KEY})
+    assert svc.add_model(caller, "fake", "openai/gpt-6-custom") == ("openai/gpt-6-custom",)
+    assert svc.add_model(caller, "fake", "openai/gpt-6-custom") == ("openai/gpt-6-custom",)
+    assert svc.list(caller)[0].manifest.suggested_models == ("openai/gpt-6-custom",)
+    assert svc.remove_model(caller, "fake", "openai/gpt-6-custom") == ()
+    assert svc.list(caller)[0].manifest.suggested_models == ()
+
+    created = svc.create_custom(
+        caller,
+        CustomProviderInput(label="VLLM", base_url="http://localhost:8000/v1", models=("m1",)),
+    )
+    assert svc.add_model(caller, created.provider, "m2") == ("m1", "m2")
+    assert svc.remove_model(caller, created.provider, "m1") == ("m2",)

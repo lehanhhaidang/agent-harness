@@ -23,6 +23,10 @@ class ProviderCredential(IdMixin, TimestampMixin, TypeBase):
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     provider: Mapped[str] = mapped_column(String(PROVIDER_NAME_LENGTH))
     encrypted_values: Mapped[str] = mapped_column(LongText)
+    added_models: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
+    """Model IDs saved by the workspace admin for this built-in provider."""
+    removed_models: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
+    """Built-in suggested model IDs hidden by the workspace admin."""
 
 
 class CustomProvider(IdMixin, TimestampMixin, TypeBase):

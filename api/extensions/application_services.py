@@ -301,6 +301,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         store=SqlCredentialStore(session_factory),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
         custom=SqlCustomProviderStore(session_factory),
+        model_overrides=SqlCredentialStore(session_factory),
     )
     accounts, readers = SqlAccountStore(session_factory), build_reader_registry(_optional_readers(settings))
     embeddings = EmbeddingService(

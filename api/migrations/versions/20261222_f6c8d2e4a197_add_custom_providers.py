@@ -42,8 +42,18 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_custom_providers")),
         sa.UniqueConstraint("workspace_id", "slug", name=op.f("uq_custom_providers_workspace_id_slug")),
     )
+    op.add_column(
+        "provider_credentials",
+        sa.Column("added_models", models.types.JSONColumn(), server_default="[]", nullable=False),
+    )
+    op.add_column(
+        "provider_credentials",
+        sa.Column("removed_models", models.types.JSONColumn(), server_default="[]", nullable=False),
+    )
 
 
 def downgrade() -> None:
     """Downgrade schema."""
+    op.drop_column("provider_credentials", "removed_models")
+    op.drop_column("provider_credentials", "added_models")
     op.drop_table("custom_providers")

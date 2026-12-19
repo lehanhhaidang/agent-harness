@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from "react";
 
 import { cx } from "./class-names";
@@ -16,6 +16,7 @@ export type ComboboxInputProps = {
   placeholder?: string;
   onValueChange: (value: string) => void;
   onSelectOption?: (value: string) => void;
+  onRemoveOption?: (value: string) => void;
   onCommit?: (value: string) => void;
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
 };
@@ -35,6 +36,7 @@ export function ComboboxInput({
   placeholder,
   onValueChange,
   onSelectOption,
+  onRemoveOption,
   onCommit,
   onBlur,
 }: ComboboxInputProps) {
@@ -184,10 +186,27 @@ export function ComboboxInput({
                   isSelected && "font-medium",
                 )}
               >
-                <span className="min-w-0 truncate">{item}</span>
-                {isSelected ? (
-                  <Check size={14} className="shrink-0 text-primary" aria-hidden="true" />
-                ) : null}
+                <span className="min-w-0 flex-1 truncate">{item}</span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {isSelected ? (
+                    <Check size={14} className="text-primary" aria-hidden="true" />
+                  ) : null}
+                  {onRemoveOption ? (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`Remove ${item}`}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onRemoveOption(item);
+                      }}
+                      className="flex size-5 cursor-pointer items-center justify-center rounded text-muted transition-colors hover:bg-foreground/10 hover:text-danger"
+                    >
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </span>
               </li>
             );
           })}

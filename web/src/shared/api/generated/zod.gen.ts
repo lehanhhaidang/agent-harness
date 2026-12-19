@@ -1353,6 +1353,20 @@ export const zEmbeddingCheckResponse = z.object({
 });
 
 /**
+ * ProviderModelRequest
+ */
+export const zProviderModelRequest = z.object({
+    model: z.string().min(1).max(200)
+});
+
+/**
+ * ProviderModelsResponse
+ */
+export const zProviderModelsResponse = z.object({
+    models: z.array(z.string())
+});
+
+/**
  * ProviderResponse
  */
 export const zProviderResponse = z.object({
@@ -3833,6 +3847,27 @@ export const zSaveCredentialsPath = z.object({
  * Successful Response
  */
 export const zSaveCredentialsResponse = zCredentialsResponse;
+
+export const zAddProviderModelBody = zProviderModelRequest;
+
+export const zAddProviderModelPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddProviderModelResponse = zProviderModelsResponse;
+
+export const zRemoveProviderModelPath = z.object({
+    provider: z.string(),
+    model: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveProviderModelResponse = zProviderModelsResponse;
 
 /**
  * Response List Reader Statuses

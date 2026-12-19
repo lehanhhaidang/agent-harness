@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -26,6 +26,8 @@ from services.providers.contracts import (
     MaskedCredentials,
     ModelPluginCatalog,
     ModelPluginManifest,
+    ProviderModelOverrides,
+    ProviderModelOverrideStore,
     ProviderSummary,
     UnknownProviderError,
 )
@@ -52,16 +54,88 @@ class ProviderService:
     store: CredentialStore
     cipher: CredentialCipher
     custom: CustomProviderStore | None = None
+    model_overrides: ProviderModelOverrideStore | None = None
 
     def list(self, caller: AdminCaller) -> list[ProviderSummary]:
         configured = self.store.configured_providers(caller.workspace_id)
-        summaries = [
-            ProviderSummary(manifest=p.manifest, configured=p.manifest.name in configured) for p in self.catalog.all()
-        ]
+        summaries: list[ProviderSummary] = []
+        for plugin in self.catalog.all():
+            manifest = plugin.manifest
+            is_configured = manifest.name in configured
+            if is_configured and self.model_overrides is not None:
+                overrides = self.model_overrides.get_model_overrides(caller.workspace_id, manifest.name)
+                manifest = replace(manifest, suggested_models=_merge_models(manifest.suggested_models, overrides))
+            summaries.append(ProviderSummary(manifest=manifest, configured=is_configured))
         if self.custom is not None:
             for item in self.custom.list(caller.workspace_id):
                 summaries.append(_custom_provider_summary(item))
         return summaries
+
+    def add_model(self, caller: AdminCaller, provider: str, model: str) -> tuple[str, ...]:
+        """Save `model` into the workspace's model list for a built-in or custom provider."""
+        cleaned = _clean_model_id(model)
+        if provider.startswith(CUSTOM_PROVIDER_PREFIX):
+            store = self._require_custom()
+            item = self._get_custom_by_name(caller.workspace_id, provider)
+            models = item.models if cleaned in item.models else (*item.models, cleaned)
+            if models != item.models:
+                store.update(
+                    caller.workspace_id,
+                    item.id,
+                    label=item.label,
+                    base_url=item.base_url,
+                    encrypted_api_key=item.encrypted_api_key,
+                    models=models,
+                )
+            return models
+        plugin = self.catalog.get(provider)
+        if provider not in self.store.configured_providers(caller.workspace_id):
+            raise CredentialsNotConfiguredError
+        if self.model_overrides is None:
+            return plugin.manifest.suggested_models
+        overrides = self.model_overrides.get_model_overrides(caller.workspace_id, provider)
+        removed = tuple(m for m in overrides.removed if m != cleaned)
+        added = (
+            overrides.added
+            if cleaned in plugin.manifest.suggested_models or cleaned in overrides.added
+            else (*overrides.added, cleaned)
+        )
+        updated = ProviderModelOverrides(added=added, removed=removed)
+        self.model_overrides.save_model_overrides(caller.workspace_id, provider, updated)
+        return _merge_models(plugin.manifest.suggested_models, updated)
+
+    def remove_model(self, caller: AdminCaller, provider: str, model: str) -> tuple[str, ...]:
+        """Remove `model` from the workspace's model list for a built-in or custom provider."""
+        cleaned = model.strip()
+        if provider.startswith(CUSTOM_PROVIDER_PREFIX):
+            store = self._require_custom()
+            item = self._get_custom_by_name(caller.workspace_id, provider)
+            models = tuple(m for m in item.models if m != cleaned)
+            if models != item.models:
+                store.update(
+                    caller.workspace_id,
+                    item.id,
+                    label=item.label,
+                    base_url=item.base_url,
+                    encrypted_api_key=item.encrypted_api_key,
+                    models=models,
+                )
+            return models
+        plugin = self.catalog.get(provider)
+        if provider not in self.store.configured_providers(caller.workspace_id):
+            raise CredentialsNotConfiguredError
+        if self.model_overrides is None:
+            return plugin.manifest.suggested_models
+        overrides = self.model_overrides.get_model_overrides(caller.workspace_id, provider)
+        added = tuple(m for m in overrides.added if m != cleaned)
+        removed = (
+            (*overrides.removed, cleaned)
+            if cleaned in plugin.manifest.suggested_models and cleaned not in overrides.removed
+            else overrides.removed
+        )
+        updated = ProviderModelOverrides(added=added, removed=removed)
+        self.model_overrides.save_model_overrides(caller.workspace_id, provider, updated)
+        return _merge_models(plugin.manifest.suggested_models, updated)
 
     def get_credentials(self, caller: AdminCaller, provider: str) -> MaskedCredentials:
         """Raises `UnknownProviderError` or `CredentialsNotConfiguredError`."""
@@ -287,6 +361,24 @@ def _validate_custom(data: CustomProviderInput) -> tuple[str, str, tuple[str, ..
         seen.add(model)
         cleaned_models.append(model)
     return label, base_url, tuple(cleaned_models)
+
+
+def _clean_model_id(raw: str) -> str:
+    model = raw.strip()
+    if not model or len(model) > CUSTOM_MODEL_MAX:
+        raise InvalidCredentialsInputError(f"Model id must be 1 to {CUSTOM_MODEL_MAX} characters.")
+    return model
+
+
+def _merge_models(base: tuple[str, ...], overrides: ProviderModelOverrides) -> tuple[str, ...]:
+    removed = set(overrides.removed)
+    merged: list[str] = [m for m in base if m not in removed]
+    seen = set(merged)
+    for model in overrides.added:
+        if model not in seen and model not in removed:
+            seen.add(model)
+            merged.append(model)
+    return tuple(merged)
 
 
 def _validate_base_url(raw: str) -> str:

@@ -104,6 +104,14 @@ class ConnectionCheckResponse(BaseModel):
     message: str | None
 
 
+class ProviderModelRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+
+
+class ProviderModelsResponse(BaseModel):
+    models: list[str]
+
+
 def field_response(spec: FormField) -> FormFieldResponse:
     return FormFieldResponse(
         name=spec.name,
@@ -237,3 +245,17 @@ def check_connection(
 ) -> ConnectionCheckResponse:
     """Makes one real, minimal request to the provider (a few tokens)."""
     return _check(services.providers.check_connection(caller, provider, body.model, body.values))
+
+
+@router.post("/{provider}/models", response_model=ProviderModelsResponse)
+def add_provider_model(
+    provider: str, body: ProviderModelRequest, caller: AdminDep, services: ServicesDep
+) -> ProviderModelsResponse:
+    """Save a model ID into this workspace's dropdown list for `provider`."""
+    return ProviderModelsResponse(models=list(services.providers.add_model(caller, provider, body.model)))
+
+
+@router.delete("/{provider}/models/{model:path}", response_model=ProviderModelsResponse)
+def remove_provider_model(provider: str, model: str, caller: AdminDep, services: ServicesDep) -> ProviderModelsResponse:
+    """Remove a model ID from this workspace's dropdown list for `provider`."""
+    return ProviderModelsResponse(models=list(services.providers.remove_model(caller, provider, model)))

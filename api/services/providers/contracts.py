@@ -121,6 +121,14 @@ class MaskedCredentials:
     values: Mapping[str, str]
 
 
+@dataclass(frozen=True, slots=True)
+class ProviderModelOverrides:
+    """Workspace-level model list adjustments for a built-in provider."""
+
+    added: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
+
+
 # ---------- errors ----------
 
 
@@ -197,6 +205,14 @@ class CredentialStore(Protocol):
         ...
 
     def delete(self, workspace_id: WorkspaceId, provider: str) -> None: ...
+
+
+class ProviderModelOverrideStore(Protocol):
+    def get_model_overrides(self, workspace_id: WorkspaceId, provider: str) -> ProviderModelOverrides: ...
+
+    def save_model_overrides(self, workspace_id: WorkspaceId, provider: str, overrides: ProviderModelOverrides) -> None:
+        """Persist added/removed model IDs for a configured built-in provider."""
+        ...
 
 
 class CustomProviderStore(Protocol):

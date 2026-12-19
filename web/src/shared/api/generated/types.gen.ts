@@ -3214,6 +3214,26 @@ export type PromptVersionResponse = {
 export type ProviderErrorKind = 'auth' | 'rate_limit' | 'quota' | 'invalid_request' | 'unavailable' | 'blocked_address';
 
 /**
+ * ProviderModelRequest
+ */
+export type ProviderModelRequest = {
+    /**
+     * Model
+     */
+    model: string;
+};
+
+/**
+ * ProviderModelsResponse
+ */
+export type ProviderModelsResponse = {
+    /**
+     * Models
+     */
+    models: Array<string>;
+};
+
+/**
  * ProviderResponse
  */
 export type ProviderResponse = {
@@ -8666,6 +8686,70 @@ export type SaveCredentialsResponses = {
 };
 
 export type SaveCredentialsResponse = SaveCredentialsResponses[keyof SaveCredentialsResponses];
+
+export type AddProviderModelData = {
+    body: ProviderModelRequest;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/models';
+};
+
+export type AddProviderModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddProviderModelError = AddProviderModelErrors[keyof AddProviderModelErrors];
+
+export type AddProviderModelResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProviderModelsResponse;
+};
+
+export type AddProviderModelResponse = AddProviderModelResponses[keyof AddProviderModelResponses];
+
+export type RemoveProviderModelData = {
+    body?: never;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+        /**
+         * Model
+         */
+        model: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/models/{model}';
+};
+
+export type RemoveProviderModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveProviderModelError = RemoveProviderModelErrors[keyof RemoveProviderModelErrors];
+
+export type RemoveProviderModelResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProviderModelsResponse;
+};
+
+export type RemoveProviderModelResponse = RemoveProviderModelResponses[keyof RemoveProviderModelResponses];
 
 export type ListReaderStatusesData = {
     body?: never;

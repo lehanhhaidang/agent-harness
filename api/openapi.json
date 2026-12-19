@@ -5531,6 +5531,37 @@
         "title": "ProviderErrorKind",
         "type": "string"
       },
+      "ProviderModelRequest": {
+        "properties": {
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ProviderModelRequest",
+        "type": "object"
+      },
+      "ProviderModelsResponse": {
+        "properties": {
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "title": "ProviderModelsResponse",
+        "type": "object"
+      },
       "ProviderResponse": {
         "properties": {
           "configured": {
@@ -14361,6 +14392,111 @@
           }
         },
         "summary": "Save Credentials",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/console/api/providers/{provider}/models": {
+      "post": {
+        "description": "Save a model ID into this workspace's dropdown list for `provider`.",
+        "operationId": "add_provider_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Provider Model",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/console/api/providers/{provider}/models/{model}": {
+      "delete": {
+        "description": "Remove a model ID from this workspace's dropdown list for `provider`.",
+        "operationId": "remove_provider_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "title": "Model",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Provider Model",
         "tags": [
           "providers"
         ]

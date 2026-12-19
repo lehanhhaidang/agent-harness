@@ -10,6 +10,7 @@ from services.providers.contracts import (
     FormField,
     ModelPlugin,
     ModelPluginManifest,
+    ProviderModelOverrides,
     UnknownProviderError,
 )
 
@@ -56,6 +57,7 @@ class FakeCatalog:
 class InMemoryCredentialStore:
     def __init__(self) -> None:
         self.rows: dict[tuple[WorkspaceId, str], str] = {}
+        self.overrides: dict[tuple[WorkspaceId, str], ProviderModelOverrides] = {}
 
     def get(self, workspace_id: WorkspaceId, provider: str) -> str | None:
         return self.rows.get((workspace_id, provider))
@@ -68,3 +70,11 @@ class InMemoryCredentialStore:
 
     def delete(self, workspace_id: WorkspaceId, provider: str) -> None:
         self.rows.pop((workspace_id, provider), None)
+        self.overrides.pop((workspace_id, provider), None)
+
+    def get_model_overrides(self, workspace_id: WorkspaceId, provider: str) -> ProviderModelOverrides:
+        return self.overrides.get((workspace_id, provider), ProviderModelOverrides())
+
+    def save_model_overrides(self, workspace_id: WorkspaceId, provider: str, overrides: ProviderModelOverrides) -> None:
+        if (workspace_id, provider) in self.rows:
+            self.overrides[(workspace_id, provider)] = overrides
