@@ -1604,6 +1604,10 @@ export type DeploymentPatchBody = {
     anonymous_enabled?: boolean | null;
     appearance?: DeploymentAppearanceSchema | null;
     channel_access_mode?: ChannelAccessMode | null;
+    /**
+     * Connection Id
+     */
+    connection_id?: string | null;
     discord_scope?: DiscordReplyScope | null;
     /**
      * Enabled

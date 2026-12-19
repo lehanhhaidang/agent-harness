@@ -899,6 +899,13 @@
       "noConnections": "Chưa có kết nối nào cho kênh này. Thêm ở trang",
       "usedByDeployment": "đang dùng ở {{name}}",
       "manageConnections": "Quản lý kết nối",
+      "changeBot": "Đổi bot",
+      "changeBotTitle": "Đổi kết nối bot",
+      "changeBotHint": "Ngắt bot hiện tại và gắn một kết nối khác cùng loại kênh. Quyền truy cập và cài đặt sẽ được giữ nguyên.",
+      "changeBotConfirm": "Chuyển bot",
+      "currentBot": "Hiện tại",
+      "noOtherConnections": "Chưa có kết nối rảnh khác cho kênh này. Thêm mới tại",
+      "removeBot": "Gỡ bot",
       "states": {
         "connected": "Đã kết nối",
         "disconnected": "Chưa kết nối",

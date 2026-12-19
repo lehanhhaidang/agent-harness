@@ -899,6 +899,13 @@
       "noConnections": "No connection for this channel yet. Add one on",
       "usedByDeployment": "used by {{name}}",
       "manageConnections": "Manage connections",
+      "changeBot": "Change bot",
+      "changeBotTitle": "Change bot connection",
+      "changeBotHint": "Disconnects the current bot and binds another connection of the same channel. Access rules and settings are kept.",
+      "changeBotConfirm": "Switch bot",
+      "currentBot": "Current",
+      "noOtherConnections": "No other unused connections for this channel. Add one in",
+      "removeBot": "Remove bot",
       "states": {
         "connected": "Connected",
         "disconnected": "Disconnected",

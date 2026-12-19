@@ -46,6 +46,7 @@ from services.chat.events import InputRequest, InputRequired, MessageEnd, Retrie
 from services.chat.service import LATEST_CONVERSATION, ChatService
 from services.deployments.contracts import (
     ChannelConnectError,
+    ChannelConnectionInUseError,
     DeploymentPatch,
     DeploymentRecord,
     InvalidDeploymentSettingsError,
@@ -166,6 +167,22 @@ class ChannelDeploymentLifecycle:
         self._check_mode(conn.channel, plugin.manifest.receive_modes, mode)
         secret = self.new_secret(32) if conn.channel == "telegram" else None
         return ChannelDeploymentSettings(receive_mode=mode, webhook_secret=secret)
+
+    def prepare_swap(
+        self,
+        workspace_id: WorkspaceId,
+        channel: str,
+        connection_id: ConnectionId,
+        current: ChannelDeploymentSettings,
+    ) -> ChannelDeploymentSettings:
+        conn = self.connections.store.get(workspace_id, connection_id)
+        if conn.channel != channel:
+            raise InvalidDeploymentSettingsError(
+                f"Choose a {channel} connection for this deployment (got {conn.channel})."
+            )
+        if self.deployments.find_by_connection(workspace_id, connection_id) is not None:
+            raise ChannelConnectionInUseError
+        return replace(current, connection_state=ChannelConnectionState.DISCONNECTED, connection_error=None)
 
     def validate_update(
         self, channel: str, current: ChannelDeploymentSettings, patch: DeploymentPatch

@@ -1882,6 +1882,7 @@ export const zDeploymentPatchBody = z.object({
     anonymous_enabled: z.boolean().nullish(),
     appearance: zDeploymentAppearanceSchema.nullish(),
     channel_access_mode: zChannelAccessMode.nullish(),
+    connection_id: z.uuid().nullish(),
     discord_scope: zDiscordReplyScope.nullish(),
     enabled: z.boolean().nullish(),
     history_enabled: z.boolean().nullish(),

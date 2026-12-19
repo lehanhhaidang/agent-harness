@@ -59,7 +59,13 @@ from services.chat.events import (
     TextDelta,
     Usage,
 )
-from services.deployments.contracts import DeploymentPatch, DeploymentRecord, PublicHttpsRequiredError
+from services.deployments.contracts import (
+    ChannelConnectionInUseError,
+    DeploymentPatch,
+    DeploymentRecord,
+    InvalidDeploymentSettingsError,
+    PublicHttpsRequiredError,
+)
 from tests.fakes.accounts import FIXED_NOW
 from tests.fakes.channels import FakeChannelCatalog, FakeChannelPlugin, FixedUsages, InMemoryConnections
 
@@ -568,3 +574,54 @@ def test_lifecycle_requires_https_for_webhook_and_verifies_secret() -> None:
         DeploymentPatch(fields=frozenset({"welcome_message"}), welcome_message="  Hello  "),
     )
     assert updated.welcome_message == "Hello"
+
+
+def test_prepare_swap_validates_channel_kind_and_availability() -> None:
+    _, lifecycle, _, _, _, _, _, _ = _make_harness(channel="telegram")
+    store = lifecycle.connections.store
+    cipher = lifecycle.connections.cipher
+    second_tg = ConnectionId(uuid4())
+    discord_conn = ConnectionId(uuid4())
+    store.create(
+        WS,
+        NewConnection(
+            id=second_tg,
+            channel="telegram",
+            name="Backup Telegram",
+            account=ChannelAccount(id="200", name="Backup", username="backup_bot"),
+            encrypted_credentials=cipher.encrypt(
+                '{"token":"good-bot-9876543210"}', f"channel-connection:{WS}:{second_tg}"
+            ),
+        ),
+        max_per_workspace=20,
+    )
+    store.create(
+        WS,
+        NewConnection(
+            id=discord_conn,
+            channel="discord",
+            name="Discord bot",
+            account=ChannelAccount(id="300", name="Discord", username="disc_bot"),
+            encrypted_credentials=cipher.encrypt(
+                '{"token":"good-bot-5555555555"}', f"channel-connection:{WS}:{discord_conn}"
+            ),
+        ),
+        max_per_workspace=20,
+    )
+    current = ChannelDeploymentSettings(
+        receive_mode=ChannelReceiveMode.POLLING,
+        connection_state=ChannelConnectionState.CONNECTED,
+        connection_error="stale error",
+        webhook_secret="sec_123",
+    )
+
+    swapped = lifecycle.prepare_swap(WS, "telegram", second_tg, current)
+    assert swapped.connection_state is ChannelConnectionState.DISCONNECTED
+    assert swapped.connection_error is None
+    assert swapped.webhook_secret == "sec_123"
+
+    with pytest.raises(InvalidDeploymentSettingsError):
+        lifecycle.prepare_swap(WS, "telegram", discord_conn, current)
+
+    with pytest.raises(ChannelConnectionInUseError):
+        lifecycle.prepare_swap(WS, "telegram", CONN, current)

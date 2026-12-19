@@ -14,10 +14,12 @@ from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.signing_keys import PyJwkSigningKeyValidator
 from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from enums.accounts import WorkspaceRole
+from enums.channels import ChannelConnectionState, ChannelReceiveMode
 from enums.deployments import DeploymentKind, KeySource, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AccountId, AdminCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
 from services.accounts.contracts import NewAccount
 from services.apps.contracts import AppNotFoundError
+from services.channels.contracts import ChannelDeploymentSettings, ConnectionId
 from services.deployments.contracts import (
     ActiveConsoleDeployment,
     ApiDeploymentInput,
@@ -26,8 +28,10 @@ from services.deployments.contracts import (
     ConsoleAdminsOnlyError,
     ConsoleDeploymentInput,
     ConsoleReservedError,
+    DeploymentPatch,
     DeploymentRecord,
     InvalidDeploymentKindError,
+    InvalidDeploymentSettingsError,
     InvalidRateLimitsError,
     LimitAboveCeilingError,
     NewDeployment,
@@ -402,3 +406,87 @@ def test_rate_limits_outside_bounds_are_refused(values: RateLimitValues, error: 
         service.set_rate_limits(_admin(), DeploymentId(uuid4()), values)
 
     assert service.get_rate_limits(_admin(), DeploymentId(uuid4())).values == RateLimitValues()
+
+
+def test_update_channel_swaps_connection_after_validating_and_disconnects_old_bot() -> None:
+    old_conn = ConnectionId(uuid4())
+    new_conn = ConnectionId(uuid4())
+    events: list[str] = []
+
+    class FakeChannelStore(FakeDeploymentStore):
+        def save_channel(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ChannelDeploymentInput):
+            del workspace_id, deployment_id
+            events.append(f"save:{data.connection_id}")
+            self.deployment = replace(
+                self.deployment,
+                name=data.name,
+                enabled=data.enabled,
+                history_enabled=data.history_enabled,
+                connection_id=data.connection_id or self.deployment.connection_id,
+                channel_settings=data.settings,
+            )
+            return self.deployment
+
+    class FakeHooks:
+        def prepare_create(self, workspace_id, connection_id, receive_mode):
+            raise NotImplementedError
+
+        def prepare_swap(self, workspace_id, channel, connection_id, current):
+            del workspace_id, channel, connection_id
+            events.append("prepare_swap")
+            return replace(current, connection_state=ChannelConnectionState.DISCONNECTED, connection_error=None)
+
+        def validate_update(self, channel, current, patch):
+            del channel, patch
+            events.append("validate_update")
+            return current
+
+        def sync_live(self, workspace_id, deployment, *, previous_enabled, previous_mode):
+            del workspace_id
+            events.append(f"sync_live:{previous_enabled}:{previous_mode}")
+            return deployment
+
+        def disconnect(self, workspace_id, deployment):
+            del workspace_id
+            events.append(f"disconnect:{deployment.connection_id}")
+
+    channel_dep = DeploymentRecord(
+        id=DeploymentId(uuid4()),
+        app_id=AppId(uuid4()),
+        kind=DeploymentKind.CHANNEL,
+        name="Telegram",
+        code="tg_1",
+        enabled=True,
+        site_key=None,
+        allowed_origins=(),
+        anonymous_enabled=False,
+        jwt_issuer=None,
+        jwt_audience=None,
+        jwks_url=None,
+        signing_keys=(),
+        created_at=datetime.now(UTC),
+        connection_id=old_conn,
+        channel="telegram",
+        channel_settings=ChannelDeploymentSettings(receive_mode=ChannelReceiveMode.POLLING),
+    )
+    service, *_ = _build_fixture()
+    store = FakeChannelStore(deployment=channel_dep)
+    service = replace(service, store=store, channel_hooks=FakeHooks())
+
+    with pytest.raises(InvalidDeploymentSettingsError):
+        service.update(
+            _admin(), channel_dep.id, DeploymentPatch(fields=frozenset({"connection_id"}), connection_id=None)
+        )
+    assert events == []
+
+    updated = service.update(
+        _admin(), channel_dep.id, DeploymentPatch(fields=frozenset({"connection_id"}), connection_id=new_conn)
+    )
+    assert updated.connection_id == new_conn
+    assert events == [
+        "prepare_swap",
+        "validate_update",
+        f"disconnect:{old_conn}",
+        f"save:{new_conn}",
+        "sync_live:False:None",
+    ]
