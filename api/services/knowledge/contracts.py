@@ -10,7 +10,16 @@ from datetime import datetime
 from typing import Literal, NewType, Protocol
 from uuid import UUID
 
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
+from enums.knowledge import (
+    ChunkMode,
+    DocumentStatus,
+    FusionMode,
+    ParentMode,
+    ReaderKind,
+    RetrievalMethod,
+    RetrievalMode,
+    SearchMode,
+)
 from enums.providers import EmbeddingAvailability
 from libs.caller import AccountId, AppId, WorkspaceId
 from services.external_knowledge.contracts import ExternalApiId
@@ -53,13 +62,19 @@ class EmbeddingChoice:
 
 @dataclass(frozen=True, slots=True)
 class RetrievalSettings:
+    """How a caller searches one or more knowledge bases (retrieval test, workflow node, etc.)."""
+
     method: RetrievalMethod = RetrievalMethod.HYBRID
+    fusion_mode: FusionMode = FusionMode.RRF
+    """Hybrid only: scale-free RRF (default) or weighted linear sum."""
     vector_weight: float = 0.7
     """Hybrid only; the keyword weight is `1 - vector_weight`."""
     top_k: int = 4
     score_threshold: float | None = None
     """None: no threshold."""
     rerank_enabled: bool = False
+    rerank_provider: str | None = None
+    rerank_model: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +87,11 @@ class ExternalSource:
 
 @dataclass(frozen=True, slots=True)
 class KnowledgeBaseSettings:
-    """Validated and normalized by the service."""
+    """Indexing and source settings of a knowledge base, validated and normalized by the service.
+
+    Retrieval settings (search method, fusion, rerank, top_k, threshold) belong to callers
+    (agents, workflow knowledge nodes, and retrieval testing), not the knowledge base itself.
+    """
 
     name: str
     description: str = ""
@@ -81,7 +100,6 @@ class KnowledgeBaseSettings:
     reader: ReaderKind = ReaderKind.BUILTIN
     reader_fallback: bool = False
     """When the chosen reader fails, try the built-in one instead of reporting an error."""
-    retrieval: RetrievalSettings = field(default_factory=RetrievalSettings)
     external: ExternalSource | None = None
     """Set for an external knowledge base: no documents; chunking, embedding, and reader do not apply.
     Fixed at creation: a base cannot switch between internal and external."""
@@ -89,21 +107,26 @@ class KnowledgeBaseSettings:
 
 @dataclass(frozen=True, slots=True)
 class AppRetrievalSettings:
-    """How an app merges what its knowledge bases find (sources: an established platform's app-level
-    settings for retrieving from several knowledge bases).
+    """How an app searches and merges what its knowledge bases find."""
 
-    Each knowledge base searches with its own method and weights and returns up to `top_k`
-    candidates; the merged list is cut by `score_threshold` and `top_k` here, because one
-    knowledge base can serve several apps with different needs.
-    """
-
+    method: RetrievalMethod = RetrievalMethod.HYBRID
+    fusion_mode: FusionMode = FusionMode.RRF
+    """Hybrid only: scale-free RRF (default) or weighted linear sum."""
+    vector_weight: float = 0.7
+    """Hybrid only; the keyword weight is `1 - vector_weight`."""
     top_k: int = 4
     score_threshold: float | None = None
     """None: no threshold."""
     rerank_enabled: bool = False
-    """Rerank the merged list with a rerank model; refused until one is installed."""
+    """Rerank the merged list with a rerank model when enabled and configured."""
+    rerank_provider: str | None = None
+    rerank_model: str | None = None
     show_sources: bool = True
     """Send the sources to the widget. They are stored on the message either way."""
+    retrieval_mode: RetrievalMode = RetrievalMode.AUTOMATIC
+    """Automatic injects chunks before the LLM; agent_driven lets the agent search via tools."""
+    query_rewrite_enabled: bool = True
+    """Rewrite multi-turn follow-up queries before automatic retrieval; skipped on turn 1."""
 
 
 @dataclass(frozen=True, slots=True)

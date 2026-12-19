@@ -9,6 +9,7 @@ import { ModelChoiceFields } from "@/features/providers";
 import {
   listKnowledgeBasesOptions,
   listMcpServersOptions,
+  listRerankProvidersOptions,
   listToolImportsOptions,
   listToolPluginsOptions,
   type ModelChoiceBody,
@@ -420,7 +421,17 @@ function KnowledgeSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
   const bases = useQuery(listKnowledgeBasesOptions());
+  const rerankProviders = useQuery(listRerankProvidersOptions());
   const chosen = new Set((props.settings.knowledge_base_ids as string[] | undefined) ?? []);
+  const method = (props.settings.method as string | undefined) ?? "hybrid";
+  const rerankEnabled = props.settings.rerank_enabled === true;
+  const providerList = rerankProviders.data ?? [];
+  const selectedProvider = (props.settings.rerank_provider as string | undefined) ?? "";
+  const placeholder =
+    providerList.find((item) => item.name === selectedProvider)?.model_placeholder ??
+    "cohere/rerank-v3.5";
+  const rawThreshold = props.settings.score_threshold;
+
   return (
     <>
       <Row label={t("workflows.knowledge.bases")} issue={props.issueOf("knowledge_base_ids")}>
@@ -439,6 +450,40 @@ function KnowledgeSettings(props: SettingsProps) {
         ))}
       </Row>
       {text(props, "query", t("workflows.knowledge.query"))}
+      <ChoiceSetting
+        label={t("knowledge.method")}
+        issue={props.issueOf("method")}
+        value={method}
+        options={[
+          { value: "hybrid", label: t("knowledge.methods.hybrid") },
+          { value: "vector", label: t("knowledge.methods.vector") },
+          { value: "full_text", label: t("knowledge.methods.full_text") },
+        ]}
+        onChange={(value) => set("method", value)}
+      />
+      {method === "hybrid" ? (
+        <>
+          <ChoiceSetting
+            label={t("knowledge.fusionMode")}
+            issue={props.issueOf("fusion_mode")}
+            value={props.settings.fusion_mode ?? "rrf"}
+            options={[
+              { value: "rrf", label: t("knowledge.fusionModes.rrf") },
+              { value: "weighted", label: t("knowledge.fusionModes.weighted") },
+            ]}
+            onChange={(value) => set("fusion_mode", value)}
+          />
+          <NumberSetting
+            label={t("knowledge.vectorWeight")}
+            value={props.settings.vector_weight ?? 0.7}
+            min={0}
+            max={1}
+            step={0.05}
+            onChange={(value) => set("vector_weight", value)}
+            issue={props.issueOf("vector_weight")}
+          />
+        </>
+      ) : null}
       <NumberSetting
         label={t("workflows.knowledge.topK")}
         value={props.settings.top_k ?? 5}
@@ -447,6 +492,81 @@ function KnowledgeSettings(props: SettingsProps) {
         onChange={(value) => set("top_k", value)}
         issue={props.issueOf("top_k")}
       />
+      <Row
+        label={t("knowledge.scoreThreshold")}
+        hint={t("knowledge.scoreThresholdHint")}
+        issue={props.issueOf("score_threshold")}
+      >
+        <Input
+          type="number"
+          min={0}
+          max={1}
+          step={0.05}
+          value={typeof rawThreshold === "number" ? rawThreshold : ""}
+          onChange={(event) => {
+            const raw = event.target.value.trim();
+            set("score_threshold", raw === "" ? null : Number(raw));
+          }}
+        />
+      </Row>
+      <FlagSetting
+        label={t("knowledge.rerank")}
+        value={rerankEnabled}
+        onChange={(on) => {
+          if (!on) {
+            set("rerank_enabled", false);
+            return;
+          }
+          const defaultProvider =
+            selectedProvider || providerList.find((p) => p.configured)?.name || "";
+          const defaultModel =
+            ((props.settings.rerank_model as string | undefined) ?? "") ||
+            providerList.find((p) => p.name === defaultProvider)?.model_placeholder ||
+            "";
+          props.onChange({
+            ...props.settings,
+            rerank_enabled: true,
+            rerank_provider: defaultProvider || null,
+            rerank_model: defaultModel || null,
+          });
+        }}
+      />
+      {rerankEnabled ? (
+        <>
+          <ChoiceSetting
+            label={t("knowledge.rerankProvider")}
+            issue={props.issueOf("rerank_provider")}
+            value={selectedProvider}
+            options={providerList.map((item) => ({
+              value: item.name,
+              label: item.configured
+                ? item.label
+                : t("model.notConfigured", { provider: item.label }),
+            }))}
+            onChange={(next) => {
+              const nextPlaceholder =
+                providerList.find((item) => item.name === next)?.model_placeholder ?? "";
+              const existingModel = (props.settings.rerank_model as string | undefined) ?? "";
+              props.onChange({
+                ...props.settings,
+                rerank_provider: next,
+                rerank_model: existingModel || nextPlaceholder || null,
+              });
+            }}
+          />
+          <Row
+            label={t("knowledge.rerankModel")}
+            hint={t("knowledge.rerankHint")}
+            issue={props.issueOf("rerank_model")}
+          >
+            <Input
+              value={(props.settings.rerank_model as string | undefined) ?? ""}
+              placeholder={placeholder}
+              onChange={(event) => set("rerank_model", event.target.value)}
+            />
+          </Row>
+        </>
+      ) : null}
     </>
   );
 }

@@ -105,14 +105,17 @@ def test_full_document_parent(world: World) -> None:
 
 
 def test_pdf_pages_are_kept_and_a_scan_fails_with_a_message(world: World) -> None:
-    kb = world.knowledge_base()
+    kb = world.knowledge_base(chunking=GeneralChunking(max_chars=60, overlap_chars=0))
     pdf = world.upload(kb, "four.pdf", (FIXTURES / "four_languages.pdf").read_bytes())
     scan = world.upload(kb, "scan.pdf", (FIXTURES / "scan_no_text.pdf").read_bytes())
 
     assert world.index(kb, pdf) is IndexOutcome.INDEXED
     assert world.index(kb, scan) is IndexOutcome.FAILED
 
-    assert [s.page for s in world.segments(pdf)] == [1, 2, 3, 4]
+    segments = world.segments(pdf)
+    assert [s.page for s in segments] == [1, 2, 3]
+    assert "員工" in segments[2].content
+    assert "社員" in segments[2].content
     failed = world.document(scan)
     assert failed.status is DocumentStatus.ERROR
     assert failed.error is not None

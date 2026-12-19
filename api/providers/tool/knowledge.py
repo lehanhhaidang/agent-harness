@@ -8,6 +8,7 @@ description for a run names the app's bases.
 
 from collections.abc import Sequence
 from typing import Protocol
+from uuid import UUID
 
 from pydantic import Field
 
@@ -16,15 +17,28 @@ from libs.caller import AppId, WorkspaceId
 from providers.tool.base import NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.apps.contracts import AppNotFoundError
 from services.chat.contracts import MessageSource, ToolOutcome
-from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, Requester
+from services.knowledge.contracts import DocumentId
+from services.retrieval.contracts import (
+    AppRetrievalResult,
+    DocumentContextRequest,
+    KnowledgeBaseSummary,
+    Requester,
+    RetrievedChunk,
+)
 from services.tools.contracts import ToolContext, ToolHints, ToolInvocation, ToolPluginManifest, ToolSpec
 
 NOTHING_FOUND = "Nothing in the knowledge base matches this search."
 NO_KNOWLEDGE = "This app has no knowledge base to search."
+DOCUMENT_UNAVAILABLE = "Document not found or not accessible."
 GENERAL_DESCRIPTION = (
     "Search this app's knowledge base. Use it when the knowledge given with the question "
     "is missing or not enough, for example for a follow-up or a different wording. Returns numbered sources."
 )
+READ_CONTEXT_DESCRIPTION = (
+    "Read adjacent passages before and after a chunk returned by search_knowledge (using its doc_id and pos) "
+    "when a scene, list, or explanation continues past the excerpt boundary."
+)
+MAX_CONTEXT_NEIGHBORS = 5
 LISTED_BASES_MAX = 20
 """Bases named in the description; the tool still searches every base (spec P3-02, item 10)."""
 BASE_DESCRIPTION_MAX_CHARS = 200
@@ -43,9 +57,30 @@ class AppKnowledgeSearch(Protocol):
         """The app's bases, in the app's order."""
         ...
 
+    def read_document_context(self, request: DocumentContextRequest) -> list[RetrievedChunk]:
+        """Neighboring top-level chunks of one document within the app's readable bases."""
+        ...
+
 
 class SearchKnowledgeArgs(ToolArguments):
     query: str = Field(min_length=1, max_length=1_000, description="What to look for, as a short question.")
+
+
+class ReadDocumentContextArgs(ToolArguments):
+    document_id: UUID = Field(description="The doc_id attribute from a previously returned <source> tag.")
+    position: int = Field(ge=1, description="The pos attribute (1-based chunk position) from that <source> tag.")
+    before: int = Field(
+        default=1,
+        ge=0,
+        le=MAX_CONTEXT_NEIGHBORS,
+        description="Number of preceding passages to read (0 to 5).",
+    )
+    after: int = Field(
+        default=2,
+        ge=0,
+        le=MAX_CONTEXT_NEIGHBORS,
+        description="Number of following passages to read (0 to 5).",
+    )
 
 
 MANIFEST = ToolPluginManifest(
@@ -62,21 +97,33 @@ MANIFEST = ToolPluginManifest(
             parameters=schema_of(SearchKnowledgeArgs),
             hints=ToolHints(read_only=True),
         ),
+        ToolSpec(
+            name="read_document_context",
+            label="Read document context",
+            description="Reads adjacent passages before and after a matched chunk within the same document.",
+            model_description=READ_CONTEXT_DESCRIPTION,
+            parameters=schema_of(ReadDocumentContextArgs),
+            hints=ToolHints(read_only=True),
+        ),
     ),
 )
 
 
 class KnowledgeToolPlugin(NativeToolPlugin):
     def __init__(self, knowledge: AppKnowledgeSearch) -> None:
-        super().__init__(MANIFEST, {"search_knowledge": self._search})
+        super().__init__(
+            MANIFEST,
+            {
+                "search_knowledge": self._search,
+                "read_document_context": self._read_context,
+            },
+        )
         self._knowledge = knowledge
 
-    def model_description(self, tool: str, context: ToolContext) -> str:  # noqa: ARG002 - the plugin has one tool
-        """The general description, followed by the bases the run's caller may read, when there are any.
-
-        An app deleted while its run starts keeps the general description, so building the run's
-        tools never fails on it (the search then finds nothing, as chat retrieval would).
-        """
+    def model_description(self, tool: str, context: ToolContext) -> str:
+        """List readable bases for `search_knowledge`; keep the fixed description for `read_document_context`."""
+        if tool != "search_knowledge":
+            return READ_CONTEXT_DESCRIPTION
         try:
             bases = self._knowledge.readable_knowledge_bases(context.workspace_id, context.app_id, context.requester)
         except AppNotFoundError:
@@ -93,21 +140,57 @@ class KnowledgeToolPlugin(NativeToolPlugin):
             return ToolOutcome.ok(NO_KNOWLEDGE)
         if not result.chunks:
             return ToolOutcome.ok(NOTHING_FOUND)
-        sources = tuple(
-            MessageSource(
-                position=0,
-                knowledge_base_id=chunk.knowledge_base_id,
-                document_id=chunk.document_id,
-                document_name=chunk.document_name,
-                segment_id=chunk.segment_id,
-                page=chunk.page,
-                score=chunk.score,
-                content=chunk.content,
+        return _chunks_outcome(result.chunks)
+
+    def _read_context(self, invocation: ToolInvocation) -> ToolOutcome:
+        args = parse_arguments(ReadDocumentContextArgs, invocation.call.arguments)
+        if isinstance(args, ToolOutcome):
+            return args
+        context = invocation.context
+        chunks = self._knowledge.read_document_context(
+            DocumentContextRequest(
+                workspace_id=context.workspace_id,
+                app_id=context.app_id,
+                requester=context.requester,
+                document_id=DocumentId(args.document_id),
+                position=args.position,
+                before=args.before,
+                after=args.after,
             )
-            for chunk in result.chunks
         )
-        text = source_blocks([Passage(s.document_name, s.page, s.content) for s in sources])
-        return ToolOutcome.ok(text, sources=sources)
+        if not chunks:
+            return ToolOutcome.ok(DOCUMENT_UNAVAILABLE)
+        return _chunks_outcome(chunks)
+
+
+def _chunks_outcome(chunks: Sequence[RetrievedChunk]) -> ToolOutcome:
+    sources = tuple(
+        MessageSource(
+            position=0,
+            knowledge_base_id=chunk.knowledge_base_id,
+            document_id=chunk.document_id,
+            document_name=chunk.document_name,
+            segment_id=chunk.segment_id,
+            page=chunk.page,
+            score=chunk.score,
+            content=chunk.content,
+            segment_position=chunk.position if chunk.document_id is not None else None,
+        )
+        for chunk in chunks
+    )
+    text = source_blocks(
+        [
+            Passage(
+                s.document_name,
+                s.page,
+                s.content,
+                document_id=str(s.document_id) if s.document_id is not None else None,
+                position=s.segment_position,
+            )
+            for s in sources
+        ]
+    )
+    return ToolOutcome.ok(text, sources=sources)
 
 
 def describe_search(bases: Sequence[KnowledgeBaseSummary]) -> str:

@@ -34,6 +34,7 @@ import {
   listKnowledgeBasesOptions,
   listKnowledgeBasesQueryKey,
   listReaderStatusesOptions,
+  listRerankProvidersOptions,
   previewKnowledgeFileChunksMutation,
   updateExternalApiMutation,
   updateKnowledgeBaseMutation,
@@ -69,6 +70,10 @@ export function useReaderStatuses() {
 
 export function useEmbeddingProviders() {
   return useQuery(listEmbeddingProvidersOptions());
+}
+
+export function useRerankProviders() {
+  return useQuery(listRerankProvidersOptions());
 }
 
 export function useExternalApis() {

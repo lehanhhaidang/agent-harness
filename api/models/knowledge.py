@@ -74,6 +74,7 @@ class KnowledgeBase(IdMixin, TimestampMixin, TypeBase):
     reader: Mapped[ReaderKind] = mapped_column(EnumText(ReaderKind), default=ReaderKind.BUILTIN)
     reader_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
     retrieval_settings: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict)
+    """Legacy unused column; retrieval settings live on callers (app, workflow node, retrieval test)."""
     external_api_id: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("external_knowledge_apis.id", ondelete="RESTRICT"), default=None, index=True
     )

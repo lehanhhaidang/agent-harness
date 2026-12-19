@@ -28,6 +28,10 @@ from sqlalchemy.orm import Session
 
 HNSW_VECTOR_MAX_DIMENSIONS = 2000
 HNSW_HALFVEC_MAX_DIMENSIONS = 4000
+MIN_HNSW_EF_SEARCH = 100
+MAX_TSVECTOR_POSITION = 16383
+MAX_POSITIONS_PER_LEXEME = 256
+MAX_ADJACENT_QUERY_TOKENS = 8
 ADVISORY_LOCK_SPACE = 0x6B62
 """First key of the two-key advisory locks taken here ("kb"), apart from other advisory lock users."""
 
@@ -121,7 +125,7 @@ def insert_rows(session: Session, knowledge_base_id: UUID, rows: Sequence[IndexR
             text(
                 f"INSERT INTO {table} (segment_id, workspace_id, document_id, tokens, embedding)"
                 " VALUES (:segment_id, :workspace_id, :document_id,"
-                " array_to_tsvector(CAST(:tokens AS text[])), CAST(:embedding AS vector))"
+                " CAST(:tokens_tsv AS tsvector), CAST(:embedding AS vector))"
             ),
             [_params(r) | {"embedding": _vector_literal(r.embedding or ())} for r in with_vectors],
         )
@@ -129,7 +133,7 @@ def insert_rows(session: Session, knowledge_base_id: UUID, rows: Sequence[IndexR
         session.execute(
             text(
                 f"INSERT INTO {table} (segment_id, workspace_id, document_id, tokens)"
-                " VALUES (:segment_id, :workspace_id, :document_id, array_to_tsvector(CAST(:tokens AS text[])))"
+                " VALUES (:segment_id, :workspace_id, :document_id, CAST(:tokens_tsv AS tsvector))"
             ),
             [_params(r) for r in without_vectors],
         )
@@ -144,8 +148,23 @@ def _params(row: IndexRow) -> dict[str, object]:
         "segment_id": row.segment_id,
         "workspace_id": row.workspace_id,
         "document_id": row.document_id,
-        "tokens": sorted(set(row.tokens)),
+        "tokens_tsv": to_tsvector_literal(row.tokens),
     }
+
+
+def to_tsvector_literal(tokens: Sequence[str]) -> str:
+    """Positional PostgreSQL `tsvector` literal (`'tok':1,4 'other':2`) without Postgres stemming."""
+    positions: dict[str, list[int]] = {}
+    for index, token in enumerate(tokens, start=1):
+        if not token:
+            continue
+        pos = min(index, MAX_TSVECTOR_POSITION)
+        bucket = positions.setdefault(token, [])
+        if len(bucket) < MAX_POSITIONS_PER_LEXEME and (not bucket or bucket[-1] != pos):
+            bucket.append(pos)
+    return " ".join(
+        f"{_quote_lexeme(token)}:{','.join(str(p) for p in locs)}" for token, locs in sorted(positions.items())
+    )
 
 
 def _vector_literal(vector: Sequence[float]) -> str:
@@ -202,7 +221,9 @@ def vector_search(session: Session, where: SearchFilter, query_vector: Sequence[
         return []
     table = table_name(where.knowledge_base_id)
     distance = _distance(dimension)
+    ef_search = max(MIN_HNSW_EF_SEARCH, limit * 2)
     session.execute(text("SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)"))
+    session.execute(text("SELECT set_config('hnsw.ef_search', :ef_search, true)"), {"ef_search": str(ef_search)})
     rows = session.execute(
         text(
             f"SELECT * FROM (SELECT {_COLUMNS}, {distance} AS distance {_ACCESS.format(table=table)}"
@@ -221,7 +242,7 @@ def keyword_search(
     query_vector: Sequence[float] | None,
     limit: int,
 ) -> list[SearchHit]:
-    """Rows sharing at least one token with the query, most shared tokens first.
+    """Rows sharing at least one token with the query, ranked by cover density and adjacent bigrams.
 
     With `query_vector` (and stored vectors of the same dimension) each hit carries its cosine
     similarity too. Empty when the table is missing or the query has no tokens.
@@ -232,13 +253,22 @@ def keyword_search(
     dimension = embedding_dimension(session, where.knowledge_base_id)
     with_vector = query_vector is not None and dimension == len(query_vector)
     vector_column = f"1 - {_distance(dimension or 0)}" if with_vector else "NULL"
-    params = _params_for(where) | {"query": to_tsquery_literal(query_tokens), "limit": limit}
+    phrase_query = to_adjacent_tsquery_literal(query_tokens)
+    params: dict[str, object] = _params_for(where) | {"query": to_tsquery_literal(query_tokens), "limit": limit}
     if with_vector:
         params["query_vector"] = _vector_literal(query_vector or ())
+    if phrase_query is not None:
+        params["phrase_query"] = phrase_query
+        rank_expr = (
+            "ts_rank_cd(i.tokens, CAST(:query AS tsquery), 32)"
+            " + CASE WHEN i.tokens @@ CAST(:phrase_query AS tsquery)"
+            " THEN ts_rank_cd(i.tokens, CAST(:phrase_query AS tsquery), 32) ELSE 0 END"
+        )
+    else:
+        rank_expr = "ts_rank_cd(i.tokens, CAST(:query AS tsquery), 32)"
     rows = session.execute(
         text(
-            f"SELECT {_COLUMNS}, {vector_column} AS vector_score,"
-            " ts_rank(i.tokens, CAST(:query AS tsquery)) AS rank"
+            f"SELECT {_COLUMNS}, {vector_column} AS vector_score, {rank_expr} AS rank"
             f" {_ACCESS.format(table=table)} AND i.tokens @@ CAST(:query AS tsquery)"
             " ORDER BY rank DESC, i.segment_id LIMIT :limit"
         ),
@@ -248,12 +278,21 @@ def keyword_search(
 
 
 def to_tsquery_literal(tokens: Sequence[str]) -> str:
-    """`'a' | 'b'` with every token quoted, so the cast keeps tokens as they are (no parser, no stemming).
+    """`'a' | 'b'` with every token quoted, so the cast keeps tokens as they are (no parser, no stemming)."""
+    return " | ".join(_quote_lexeme(token) for token in sorted(set(tokens)) if token)
 
-    Inside a quoted lexeme, quotes and backslashes are doubled (PostgreSQL text search syntax).
-    """
-    quoted = ("'" + token.replace("\\", "\\\\").replace("'", "''") + "'" for token in sorted(set(tokens)))
-    return " | ".join(quoted)
+
+def to_adjacent_tsquery_literal(tokens: Sequence[str]) -> str | None:
+    """`('a' <-> 'b') | ('b' <-> 'c')` for adjacent query token pairs; None when fewer than 2 tokens."""
+    capped = [t for t in tokens if t][:MAX_ADJACENT_QUERY_TOKENS]
+    pairs = list(dict.fromkeys((capped[i], capped[i + 1]) for i in range(len(capped) - 1)))
+    if not pairs:
+        return None
+    return " | ".join(f"({_quote_lexeme(left)} <-> {_quote_lexeme(right)})" for left, right in pairs)
+
+
+def _quote_lexeme(token: str) -> str:
+    return "'" + token.replace("\\", "\\\\").replace("'", "''") + "'"
 
 
 def _distance(dimension: int) -> str:

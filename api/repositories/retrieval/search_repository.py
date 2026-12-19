@@ -11,9 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.vector_store import pgvector_index
-from models import Segment
-from services.knowledge.contracts import DocumentId, SegmentId
-from services.retrieval.contracts import Candidate, ParentSegment, SearchScope
+from models import Document, Segment
+from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
+from services.retrieval.contracts import Candidate, ContextWindow, ParentSegment, RetrievedChunk, SearchScope
 
 
 class SqlSearchIndex:
@@ -47,6 +47,44 @@ class SqlSearchIndex:
         return [
             ParentSegment(segment_id=SegmentId(row.id), content=row.content, position=row.position, page=row.page)
             for row in rows
+        ]
+
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        if not window.knowledge_base_ids:
+            return []
+        low = max(1, window.position - max(0, window.before))
+        high = window.position + max(0, window.after)
+        with self._sessions() as session:
+            rows = session.execute(
+                select(Segment, Document.name)
+                .join(Document, Document.id == Segment.document_id)
+                .where(
+                    Segment.workspace_id == window.workspace_id,
+                    Document.workspace_id == window.workspace_id,
+                    Document.knowledge_base_id.in_(window.knowledge_base_ids),
+                    Segment.document_id == window.document_id,
+                    Document.enabled.is_(True),
+                    Segment.enabled.is_(True),
+                    Segment.parent_id.is_(None),
+                    Segment.position >= low,
+                    Segment.position <= high,
+                )
+                .order_by(Segment.position.asc())
+            ).all()
+        return [
+            RetrievedChunk(
+                knowledge_base_id=KnowledgeBaseId(segment.knowledge_base_id),
+                document_id=DocumentId(segment.document_id),
+                document_name=document_name,
+                segment_id=SegmentId(segment.id),
+                content=segment.content,
+                position=segment.position,
+                page=segment.page,
+                score=1.0,
+                vector_score=None,
+                keyword_score=None,
+            )
+            for segment, document_name in rows
         ]
 
 

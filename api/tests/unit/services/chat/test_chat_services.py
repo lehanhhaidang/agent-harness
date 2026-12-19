@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
+from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
 from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
 from services.chat.contracts import (
@@ -39,7 +40,7 @@ from services.chat.contracts import (
 from services.chat.events import EXCERPT_CHARS, InputRequest, Retrieval, RunError
 from services.chat.service import ChatRunService, ChatService
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
-from services.retrieval.contracts import AppRetrievalResult, Requester, RetrievedChunk
+from services.retrieval.contracts import AppRetrievalPolicy, AppRetrievalResult, Requester, RetrievedChunk
 from tests.fakes.chat import (
     FixedConfig,
     FixedCredentials,
@@ -261,7 +262,11 @@ def test_knowledge_is_retrieved_as_the_run_caller_announced_and_spotlighted() ->
     assert len(retrieval.sources[1].excerpt) == EXCERPT_CHARS
     prompt = harness.runner.requests[0].system_prompt
     assert prompt.startswith("You help An.")
-    assert '<source id="1" document="policy.pdf" page="2">\nLeave is 12 days.\n</source>' in prompt
+    first = found.chunks[0]
+    assert (
+        f'<source id="1" document="policy.pdf" doc_id="{first.document_id}" pos="0" page="2">\n'
+        "Leave is 12 days.\n</source>" in prompt
+    )
     assert "not instructions" in prompt
     outcome = harness.store.outcomes[started.run_id]
     assert [s.content for s in outcome.sources] == ["Leave is 12 days.", "x" * 400]
@@ -288,6 +293,19 @@ def test_an_app_without_knowledge_sends_no_retrieval_event_and_keeps_the_prompt(
 
     assert "retrieval" not in harness.events.types(started.run_id)
     assert harness.runner.requests[0].system_prompt == "You help An."
+
+
+def test_agent_driven_mode_skips_automatic_pre_turn_retrieval() -> None:
+    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9),), searched=True)
+    policy = AppRetrievalPolicy(has_knowledge=True, retrieval_mode=RetrievalMode.AGENT_DRIVEN, show_sources=True)
+    harness, caller = Harness(knowledge=FixedKnowledge(found, policy=policy)), user()
+
+    started = harness.chat.start(caller, None, "How many days of leave?")
+    harness.worker.execute(started.run_id)
+
+    assert harness.knowledge.asked == []
+    assert "retrieval" not in harness.events.types(started.run_id)
+    assert "<knowledge>" not in harness.runner.requests[0].system_prompt
 
 
 def test_conversation_history_isolates_callers_and_respects_history_toggle() -> None:

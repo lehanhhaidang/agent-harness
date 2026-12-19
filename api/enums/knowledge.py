@@ -30,6 +30,22 @@ class RetrievalMethod(StrEnum):
     HYBRID = "hybrid"
 
 
+class FusionMode(StrEnum):
+    """How hybrid retrieval fuses vector and keyword matches."""
+
+    RRF = "rrf"
+    """Reciprocal Rank Fusion (scale-invariant across embedding models and chunk lengths)."""
+    WEIGHTED = "weighted"
+    """Linear weighted sum of cosine similarity and candidate-pool TF-IDF cosine."""
+
+
+class RetrievalMode(StrEnum):
+    """Whether an app retrieves before every answer or lets the agent drive search via tools."""
+
+    AUTOMATIC = "automatic"
+    AGENT_DRIVEN = "agent_driven"
+
+
 class DocumentStatus(StrEnum):
     """Ingestion progress. `QUEUED` also means "needs indexing again" (for example after an embedding change)."""
 

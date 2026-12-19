@@ -7,6 +7,7 @@ import pytest
 from enums.knowledge import ParentMode
 from services.external_knowledge.contracts import ExternalApiId
 from services.knowledge.contracts import (
+    AppRetrievalSettings,
     EmbeddingChoice,
     ExternalSource,
     GeneralChunking,
@@ -15,7 +16,7 @@ from services.knowledge.contracts import (
     ParentChildChunking,
     RetrievalSettings,
 )
-from services.knowledge.validation import check_settings
+from services.knowledge.validation import check_app_retrieval, check_retrieval, check_settings
 
 
 def test_defaults_are_valid_and_text_is_trimmed() -> None:
@@ -23,7 +24,7 @@ def test_defaults_are_valid_and_text_is_trimmed() -> None:
 
     assert (checked.name, checked.description) == ("HR docs", "Policies")
     assert checked.chunking == GeneralChunking(max_chars=500, overlap_chars=50)
-    assert checked.retrieval == RetrievalSettings(top_k=4, vector_weight=0.7, score_threshold=None)
+    assert check_retrieval(RetrievalSettings()) == RetrievalSettings(top_k=4, vector_weight=0.7, score_threshold=None)
 
 
 def test_parent_child_defaults_follow_paragraph_1024_and_512() -> None:
@@ -49,16 +50,31 @@ def test_embedding_needs_both_parts_or_neither() -> None:
         KnowledgeBaseSettings(name="KB", chunking=GeneralChunking(max_chars=500, overlap_chars=500)),
         KnowledgeBaseSettings(name="KB", chunking=GeneralChunking(max_chars=5000)),
         KnowledgeBaseSettings(name="KB", chunking=ParentChildChunking(parent_max_chars=300, child_max_chars=400)),
-        KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(vector_weight=1.5)),
-        KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(top_k=0)),
-        KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(top_k=21)),
-        KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(score_threshold=1.2)),
-        KnowledgeBaseSettings(name="KB", retrieval=RetrievalSettings(rerank_enabled=True)),
     ],
 )
 def test_invalid_settings_are_refused(settings: KnowledgeBaseSettings) -> None:
     with pytest.raises(InvalidKnowledgeSettingsError):
         check_settings(settings)
+
+
+@pytest.mark.parametrize(
+    "retrieval",
+    [
+        RetrievalSettings(vector_weight=1.5),
+        RetrievalSettings(top_k=0),
+        RetrievalSettings(top_k=21),
+        RetrievalSettings(score_threshold=1.2),
+        RetrievalSettings(rerank_enabled=True),
+    ],
+)
+def test_invalid_retrieval_settings_are_refused(retrieval: RetrievalSettings) -> None:
+    with pytest.raises(InvalidKnowledgeSettingsError):
+        check_retrieval(retrieval)
+
+
+def test_invalid_app_retrieval_vector_weight_is_refused() -> None:
+    with pytest.raises(InvalidKnowledgeSettingsError):
+        check_app_retrieval(AppRetrievalSettings(vector_weight=1.2))
 
 
 def test_an_external_base_keeps_only_name_retrieval_and_source() -> None:

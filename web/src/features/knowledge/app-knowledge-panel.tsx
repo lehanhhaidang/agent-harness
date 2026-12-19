@@ -5,7 +5,13 @@ import Link from "next/link";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type AppKnowledgeBody, useApiErrorText } from "@/shared/api";
+import {
+  type AppKnowledgeBody,
+  type FusionMode,
+  type RetrievalMethod,
+  type RetrievalMode,
+  useApiErrorText,
+} from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
 import {
   CheckboxField,
@@ -14,9 +20,11 @@ import {
   FieldControl,
   FormError,
   formChecked,
+  formOptionalText,
   formText,
   PageHeader,
   Panel,
+  SelectField,
   SkeletonLines,
   useSaveIndicator,
 } from "@/shared/ui";
@@ -24,17 +32,62 @@ import {
 import { CreateKnowledgeBaseDialog } from "./create-knowledge-base-dialog";
 import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
+import { RerankFields } from "./source-fields";
 
-function readAppKnowledge(form: FormData, extraBaseId?: string): AppKnowledgeBody {
+const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
+const FUSION_MODES: FusionMode[] = ["rrf", "weighted"];
+
+type AppRetrievalOverride = {
+  method?: RetrievalMethod;
+  fusion_mode?: FusionMode;
+  vector_weight?: number;
+  rerank_enabled?: boolean;
+  rerank_provider?: string | null;
+  rerank_model?: string | null;
+  retrieval_mode?: RetrievalMode;
+  query_rewrite_enabled?: boolean;
+};
+
+function readAppKnowledge(
+  form: FormData,
+  fallback: AppKnowledgeBody["retrieval"],
+  extraBaseId?: string,
+  override?: AppRetrievalOverride,
+): AppKnowledgeBody {
   const threshold = formText(form, "score_threshold").trim();
   const ids = form.getAll("knowledge_base_ids").map(String);
   if (extraBaseId && !ids.includes(extraBaseId)) ids.push(extraBaseId);
+  const mode = (override?.retrieval_mode ??
+    (formText(form, "retrieval_mode") || "automatic")) as RetrievalMode;
+  const method = (override?.method ??
+    (formText(form, "method") || fallback?.method || "hybrid")) as RetrievalMethod;
+  const rawFusion = formText(form, "fusion_mode");
+  const rawWeight = formText(form, "vector_weight").trim();
   return {
     knowledge_base_ids: ids,
     retrieval: {
+      method,
+      fusion_mode: (override?.fusion_mode ??
+        (rawFusion || fallback?.fusion_mode || "rrf")) as FusionMode,
+      vector_weight:
+        override?.vector_weight ??
+        (rawWeight ? Number(rawWeight) : (fallback?.vector_weight ?? 0.7)),
       top_k: Number(formText(form, "top_k")),
       score_threshold: threshold ? Number(threshold) : null,
+      rerank_enabled: override?.rerank_enabled ?? formChecked(form, "rerank_enabled"),
+      rerank_provider:
+        override && "rerank_provider" in override
+          ? override.rerank_provider
+          : formOptionalText(form, "rerank_provider"),
+      rerank_model:
+        override && "rerank_model" in override
+          ? override.rerank_model
+          : formOptionalText(form, "rerank_model"),
       show_sources: formChecked(form, "show_sources"),
+      retrieval_mode: mode,
+      query_rewrite_enabled:
+        override?.query_rewrite_enabled ??
+        (mode === "automatic" ? formChecked(form, "query_rewrite_enabled") : true),
     },
   };
 }
@@ -44,9 +97,17 @@ function sameAppKnowledge(a: AppKnowledgeBody, b: AppKnowledgeBody): boolean {
   const idsB = [...(b.knowledge_base_ids ?? [])].toSorted();
   if (idsA.length !== idsB.length || idsA.some((id, idx) => id !== idsB[idx])) return false;
   return (
+    (a.retrieval?.method ?? "hybrid") === (b.retrieval?.method ?? "hybrid") &&
+    (a.retrieval?.fusion_mode ?? "rrf") === (b.retrieval?.fusion_mode ?? "rrf") &&
+    (a.retrieval?.vector_weight ?? 0.7) === (b.retrieval?.vector_weight ?? 0.7) &&
     (a.retrieval?.top_k ?? 4) === (b.retrieval?.top_k ?? 4) &&
     (a.retrieval?.score_threshold ?? null) === (b.retrieval?.score_threshold ?? null) &&
-    (a.retrieval?.show_sources ?? true) === (b.retrieval?.show_sources ?? true)
+    (a.retrieval?.rerank_enabled ?? false) === (b.retrieval?.rerank_enabled ?? false) &&
+    (a.retrieval?.rerank_provider ?? null) === (b.retrieval?.rerank_provider ?? null) &&
+    (a.retrieval?.rerank_model ?? null) === (b.retrieval?.rerank_model ?? null) &&
+    (a.retrieval?.show_sources ?? true) === (b.retrieval?.show_sources ?? true) &&
+    (a.retrieval?.retrieval_mode ?? "automatic") === (b.retrieval?.retrieval_mode ?? "automatic") &&
+    (a.retrieval?.query_rewrite_enabled ?? true) === (b.retrieval?.query_rewrite_enabled ?? true)
   );
 }
 
@@ -96,6 +157,21 @@ function AppKnowledgeForm({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const linked = new Set(current.knowledge_base_ids);
   const retrieval = current.retrieval;
+  const savedMode: RetrievalMode = retrieval?.retrieval_mode ?? "automatic";
+  const [retrievalMode, setRetrievalMode] = useState<RetrievalMode>(savedMode);
+  const [prevMode, setPrevMode] = useState<RetrievalMode>(savedMode);
+  const savedMethod: RetrievalMethod = retrieval?.method ?? "hybrid";
+  const [method, setMethod] = useState<RetrievalMethod>(savedMethod);
+  const [prevMethod, setPrevMethod] = useState<RetrievalMethod>(savedMethod);
+
+  if (prevMode !== savedMode) {
+    setPrevMode(savedMode);
+    setRetrievalMode(savedMode);
+  }
+  if (prevMethod !== savedMethod) {
+    setPrevMethod(savedMethod);
+    setMethod(savedMethod);
+  }
 
   useEffect(
     () => () => {
@@ -104,7 +180,7 @@ function AppKnowledgeForm({
     [],
   );
 
-  function commit(extraBaseId?: string) {
+  function commit(extraBaseId?: string, override?: AppRetrievalOverride) {
     if (debounceRef.current !== null) {
       clearTimeout(debounceRef.current);
       debounceRef.current = null;
@@ -115,7 +191,7 @@ function AppKnowledgeForm({
       formEl.reportValidity();
       return;
     }
-    const body = readAppKnowledge(new FormData(formEl), extraBaseId);
+    const body = readAppKnowledge(new FormData(formEl), current.retrieval, extraBaseId, override);
     if (sameAppKnowledge(body, current)) return;
     indicator.markSaving();
     save.mutate(
@@ -145,6 +221,88 @@ function AppKnowledgeForm({
         onQuickCreated={(kbId) => commit(kbId)}
       />
       <div className="flex flex-col gap-4 border-t border-border pt-5">
+        <div className="max-w-md">
+          <SelectField
+            name="retrieval_mode"
+            label={t("knowledge.app.retrievalMode")}
+            description={t("knowledge.app.retrievalModeHint")}
+            value={retrievalMode}
+            onValueChange={(next) => {
+              const mode = next as RetrievalMode;
+              setRetrievalMode(mode);
+              commit(undefined, { retrieval_mode: mode });
+            }}
+            options={[
+              { value: "automatic", label: t("knowledge.app.retrievalModes.automatic") },
+              { value: "agent_driven", label: t("knowledge.app.retrievalModes.agent_driven") },
+            ]}
+          />
+        </div>
+        {retrievalMode === "automatic" ? (
+          <div className="flex flex-col gap-1">
+            <CheckboxField
+              name="query_rewrite_enabled"
+              label={t("knowledge.app.queryRewrite")}
+              defaultChecked={retrieval?.query_rewrite_enabled ?? true}
+              onCheckedChange={scheduleCommit}
+            />
+            <p className="pl-6 text-xs text-muted">{t("knowledge.app.queryRewriteHint")}</p>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-background/60 px-3 py-2 text-xs text-muted">
+            <span>{t("knowledge.app.agentDrivenToolsHint")}</span>
+            <Link
+              href={`/agents/${appId}/tools`}
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
+              {t("knowledge.app.openTools")}
+              <ArrowRight size={12} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-3">
+          <SelectField
+            name="method"
+            label={t("knowledge.method")}
+            value={method}
+            onValueChange={(next) => {
+              const nextMethod = next as RetrievalMethod;
+              setMethod(nextMethod);
+              commit(undefined, { method: nextMethod });
+            }}
+            options={METHODS.map((item) => ({
+              value: item,
+              label: t(`knowledge.methods.${item}`),
+            }))}
+          />
+          {method === "hybrid" ? (
+            <>
+              <SelectField
+                name="fusion_mode"
+                label={t("knowledge.fusionMode")}
+                defaultValue={retrieval?.fusion_mode ?? "rrf"}
+                onValueChange={(next) => commit(undefined, { fusion_mode: next as FusionMode })}
+                options={FUSION_MODES.map((fusion) => ({
+                  value: fusion,
+                  label: t(`knowledge.fusionModes.${fusion}`),
+                }))}
+              />
+              <Field label={t("knowledge.vectorWeight")}>
+                <FieldControl
+                  name="vector_weight"
+                  type="number"
+                  required
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  className="w-28"
+                  defaultValue={retrieval?.vector_weight ?? 0.7}
+                  onBlur={() => commit()}
+                />
+              </Field>
+            </>
+          ) : null}
+        </div>
         <div className="grid max-w-md gap-4 sm:grid-cols-2">
           <Field label={t("knowledge.topK")} description={t("knowledge.app.topKHint")}>
             <FieldControl
@@ -174,6 +332,12 @@ function AppKnowledgeForm({
             />
           </Field>
         </div>
+        <RerankFields
+          enabled={retrieval?.rerank_enabled ?? false}
+          provider={retrieval?.rerank_provider}
+          model={retrieval?.rerank_model}
+          onCommit={(patch) => commit(undefined, patch)}
+        />
         <CheckboxField
           name="show_sources"
           label={t("knowledge.app.showSources")}

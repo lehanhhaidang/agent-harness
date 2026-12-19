@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from domain.retrieval.scoring import keyword_scores, weighted_score
+from domain.retrieval.scoring import keyword_scores, rrf_score, weighted_score
 
 
 def test_keyword_scores_are_tf_idf_cosines_over_the_candidates() -> None:
@@ -35,3 +35,10 @@ def test_weighted_score_mixes_both_scales() -> None:
     assert weighted_score(0.5, 1.0, 0.7) == pytest.approx(0.65)
     assert weighted_score(0.2, 0.9, 1.0) == pytest.approx(0.2)
     assert weighted_score(0.2, 0.9, 0.0) == pytest.approx(0.9)
+
+
+def test_rrf_score_normalizes_and_rewards_agreement() -> None:
+    assert rrf_score(1, 1, 0.5) == pytest.approx(1.0)
+    assert rrf_score(1, None, 0.5) == pytest.approx(0.5)
+    assert rrf_score(None, 1, 0.5) == pytest.approx(0.5)
+    assert rrf_score(2, 1, 0.5) > rrf_score(1, 20, 0.5)

@@ -5,7 +5,7 @@
 """
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -16,11 +16,13 @@ from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
+from enums.knowledge import RetrievalMode
 from enums.tools import ToolErrorCode
 from libs.caller import AppId, ChatCaller, EndUserCaller
 from services.chat.contracts import (
     ERROR_MAP,
     AgentResume,
+    ChatConfig,
     ChatConfigSource,
     ChatModelError,
     ChatModelRunner,
@@ -73,6 +75,7 @@ from services.chat.contracts import (
     ToolLimitReachedError,
     ToolNotice,
     ToolOutcome,
+    Turn,
 )
 from services.chat.events import (
     EXCERPT_CHARS,
@@ -88,6 +91,7 @@ from services.chat.events import (
     ToolCallFinished,
     ToolCallStarted,
 )
+from services.chat.query_rewriter import rewrite_query
 from services.retrieval.contracts import Requester
 
 MAX_QUESTION_LENGTH = 8000
@@ -346,15 +350,27 @@ class ChatRunService:
     def _answer(self, run: RunRecord, started: float) -> None:
         config = self.configs.resolve(run.owner)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
-        sources, show_sources = self._retrieve(run)
-        block = knowledge_block([Passage(s.document_name, s.page, s.content) for s in sources])
+        history = self.runs.history(run, self.history_turns)
+        sources, show_sources = self._retrieve(run, config, credentials, history)
+        block = knowledge_block(
+            [
+                Passage(
+                    s.document_name,
+                    s.page,
+                    s.content,
+                    document_id=str(s.document_id) if s.document_id is not None else None,
+                    position=s.segment_position,
+                )
+                for s in sources
+            ]
+        )
         template, extra = with_knowledge(config.prompt_template, block)
         request = ModelRequest(
             provider=config.provider,
             model=config.model,
             credentials=credentials,
             system_prompt=render_prompt(template, {**run.variables, **extra}),
-            history=self.runs.history(run, self.history_turns),
+            history=history,
             question=run.query,
         )
         self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)
@@ -468,11 +484,23 @@ class ChatRunService:
         if self.stop_flags.is_stop_requested(run.run_id):  # asked between the last check and the pause
             self.pauses.cancel(run.run_id)
 
-    def _retrieve(self, run: RunRecord) -> tuple[tuple[MessageSource, ...], bool]:
-        """Search the app's knowledge bases and announce the sources. Nothing is sent when the app has none.
+    def _retrieve(
+        self, run: RunRecord, config: ChatConfig, credentials: Mapping[str, str], history: Sequence[Turn]
+    ) -> tuple[tuple[MessageSource, ...], bool]:
+        """Search the app's knowledge bases when automatic retrieval is active; skip in agent-driven mode.
 
         Returns the sources and whether the app shows them to the end user."""
-        result = self.knowledge.retrieve_for_app(run.owner.workspace_id, run.owner.app_id, _requester(run), run.query)
+        policy = self.knowledge.retrieval_policy(run.owner.workspace_id, run.owner.app_id)
+        if not policy.has_knowledge or policy.retrieval_mode is RetrievalMode.AGENT_DRIVEN:
+            return (), policy.show_sources
+        search_query = (
+            rewrite_query(self.model, config, credentials, history, run.query)
+            if policy.query_rewrite_enabled and history
+            else run.query
+        )
+        result = self.knowledge.retrieve_for_app(
+            run.owner.workspace_id, run.owner.app_id, _requester(run), search_query
+        )
         sources = tuple(
             MessageSource(
                 position=position,
@@ -483,6 +511,7 @@ class ChatRunService:
                 page=chunk.page,
                 score=chunk.score,
                 content=chunk.content,
+                segment_position=chunk.position if chunk.document_id is not None else None,
             )
             for position, chunk in enumerate(result.chunks, start=1)
         )

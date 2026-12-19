@@ -103,24 +103,6 @@ export const zApiKeyResponse = z.object({
 });
 
 /**
- * AppRetrievalBody
- */
-export const zAppRetrievalBody = z.object({
-    rerank_enabled: z.boolean().optional().default(false),
-    score_threshold: z.number().nullish(),
-    show_sources: z.boolean().optional().default(true),
-    top_k: z.int().optional().default(4)
-});
-
-/**
- * AppKnowledgeBody
- */
-export const zAppKnowledgeBody = z.object({
-    knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
-    retrieval: zAppRetrievalBody.optional()
-});
-
-/**
  * AppToolRequest
  */
 export const zAppToolRequest = z.object({
@@ -686,6 +668,13 @@ export const zChannelResponse = z.object({
     public_https_available: z.boolean(),
     receive_modes: z.array(zChannelReceiveMode)
 });
+
+/**
+ * FusionMode
+ *
+ * How hybrid retrieval fuses vector and keyword matches.
+ */
+export const zFusionMode = z.enum(['rrf', 'weighted']);
 
 /**
  * GeneralChunkingBody
@@ -1385,6 +1374,22 @@ export const zChunkPreviewBody = z.object({
 });
 
 /**
+ * KnowledgeBaseBody
+ */
+export const zKnowledgeBaseBody = z.object({
+    chunking: z.discriminatedUnion('mode', [
+        zGeneralChunkingBody,
+        zParentChildChunkingBody
+    ]).optional(),
+    description: z.string().max(2000).optional().default(''),
+    embedding: zEmbeddingBody.optional(),
+    external: zExternalSourceBody.nullish(),
+    name: z.string().min(1).max(255),
+    reader: zReaderKind.optional().default('builtin'),
+    reader_fallback: z.boolean().optional().default(false)
+});
+
+/**
  * ReaderStatusResponse
  */
 export const zReaderStatusResponse = z.object({
@@ -1402,6 +1407,7 @@ export const zReadinessCheckCode = z.enum([
     'model_missing',
     'prompt_unpublished',
     'knowledge_not_indexed',
+    'agent_driven_without_knowledge_tool',
     'tool_unavailable',
     'tool_blocked',
     'tool_changed',
@@ -1436,6 +1442,16 @@ export const zReadinessResponse = z.object({
 });
 
 /**
+ * RerankProviderResponse
+ */
+export const zRerankProviderResponse = z.object({
+    configured: z.boolean(),
+    label: z.string(),
+    model_placeholder: z.string(),
+    name: z.string()
+});
+
+/**
  * RetrievalMethod
  */
 export const zRetrievalMethod = z.enum([
@@ -1445,40 +1461,50 @@ export const zRetrievalMethod = z.enum([
 ]);
 
 /**
- * RetrievalBody
+ * RetrievalMode
+ *
+ * Whether an app retrieves before every answer or lets the agent drive search via tools.
  */
-export const zRetrievalBody = z.object({
+export const zRetrievalMode = z.enum(['automatic', 'agent_driven']);
+
+/**
+ * AppRetrievalBody
+ */
+export const zAppRetrievalBody = z.object({
+    fusion_mode: zFusionMode.optional().default('rrf'),
     method: zRetrievalMethod.optional().default('hybrid'),
+    query_rewrite_enabled: z.boolean().optional().default(true),
     rerank_enabled: z.boolean().optional().default(false),
+    rerank_model: z.string().max(200).nullish(),
+    rerank_provider: z.string().max(64).nullish(),
+    retrieval_mode: zRetrievalMode.optional().default('automatic'),
     score_threshold: z.number().nullish(),
+    show_sources: z.boolean().optional().default(true),
     top_k: z.int().optional().default(4),
-    vector_weight: z.number().optional().default(0.7)
+    vector_weight: z.number().gte(0).lte(1).optional().default(0.7)
 });
 
 /**
- * KnowledgeBaseBody
+ * AppKnowledgeBody
  */
-export const zKnowledgeBaseBody = z.object({
-    chunking: z.discriminatedUnion('mode', [
-        zGeneralChunkingBody,
-        zParentChildChunkingBody
-    ]).optional(),
-    description: z.string().max(2000).optional().default(''),
-    embedding: zEmbeddingBody.optional(),
-    external: zExternalSourceBody.nullish(),
-    name: z.string().min(1).max(255),
-    reader: zReaderKind.optional().default('builtin'),
-    reader_fallback: z.boolean().optional().default(false),
-    retrieval: zRetrievalBody.optional()
+export const zAppKnowledgeBody = z.object({
+    knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
+    retrieval: zAppRetrievalBody.optional()
 });
 
 /**
  * RetrievalTestBody
  */
 export const zRetrievalTestBody = z.object({
+    fusion_mode: zFusionMode.optional().default('rrf'),
+    method: zRetrievalMethod.optional().default('hybrid'),
     query: z.string().min(1).max(2000),
+    rerank_enabled: z.boolean().optional().default(false),
+    rerank_model: z.string().max(200).nullish(),
+    rerank_provider: z.string().max(64).nullish(),
     score_threshold: z.number().gte(0).lte(1).nullish(),
-    top_k: z.int().gte(1).lte(20).nullish()
+    top_k: z.int().gte(1).lte(20).optional().default(4),
+    vector_weight: z.number().gte(0).lte(1).optional().default(0.7)
 });
 
 /**
@@ -1488,7 +1514,8 @@ export const zRetrievalWarning = z.enum([
     'query_embedding_failed',
     'no_vectors',
     'no_keywords',
-    'external_failed'
+    'external_failed',
+    'rerank_failed'
 ]);
 
 /**
@@ -1725,7 +1752,6 @@ export const zKnowledgeBaseResponse = z.object({
     name: z.string().min(1).max(255),
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
-    retrieval: zRetrievalBody.optional(),
     search_mode: zSearchMode
 });
 
@@ -3725,6 +3751,13 @@ export const zListReaderStatusesResponse = z.array(zReaderStatusResponse);
  * Successful Response
  */
 export const zRefreshResponse = zControllersConsoleAuthSessionResponse;
+
+/**
+ * Response List Rerank Providers
+ *
+ * Successful Response
+ */
+export const zListRerankProvidersResponse = z.array(zRerankProviderResponse);
 
 /**
  * Successful Response

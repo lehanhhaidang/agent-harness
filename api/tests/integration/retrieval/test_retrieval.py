@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import FusionMode, RetrievalMethod
 from libs.caller import WorkspaceId
-from models import KnowledgeBase, Segment
+from models import Segment
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.retrieval.search_repository import SqlSearchIndex
 from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
@@ -108,7 +108,7 @@ def test_hybrid_ranks_the_exact_chunk_first_with_both_scores(world: World, retri
     assert best.vector_score == pytest.approx(1.0)
     assert best.keyword_score is not None
     assert best.keyword_score > 0.5
-    assert best.score == pytest.approx(0.7 * best.vector_score + 0.3 * best.keyword_score)
+    assert best.score == pytest.approx(1.0)  # RRF default for new bases: rank #1 in both branches scores 1.0
 
 
 def test_full_text_only_bases_search_keywords(world: World, retrieval: RetrievalService) -> None:
@@ -177,11 +177,14 @@ def test_the_score_threshold_applies_after_fusion(world: World, retrieval: Retri
     kb = general_base(world)
     indexed(world, kb, "leave.txt", LEAVE)
     indexed(world, kb, "salary.txt", SALARY)
-    with world.sessions.begin() as session:
-        settings = {"method": "hybrid", "vector_weight": 0.7, "top_k": 4, "score_threshold": 0.9}
-        session.execute(update(KnowledgeBase).where(KnowledgeBase.id == kb).values(retrieval_settings=settings))
 
-    result = retrieval.retrieve(world.workspace_id, kb, Requester(), LEAVE)
+    result = retrieval.retrieve(
+        world.workspace_id,
+        kb,
+        Requester(),
+        LEAVE,
+        RetrievalSettings(fusion_mode=FusionMode.WEIGHTED, score_threshold=0.9),
+    )
 
     assert names(result) == ["leave.txt"]
     assert all(chunk.score >= 0.9 for chunk in result.chunks)

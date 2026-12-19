@@ -25,6 +25,7 @@ from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from services.workflows.run_contracts import (
     DefinedAgent,
+    KnowledgeSearch,
     NewRequest,
     NodeFailedError,
     NodeResult,
@@ -142,12 +143,22 @@ def _tool(step: Step, deps: StepTools) -> NodeResult:
 
 
 def _knowledge(step: Step, deps: StepTools) -> NodeResult:
-    passages = deps.knowledge.search(
-        step.workspace_id,
-        [str(kb) for kb in step.settings.get("knowledge_base_ids", [])],
-        fill(str(step.settings["query"]), step.scope),
-        int(step.settings.get("top_k", 5)),
+    raw_threshold = step.settings.get("score_threshold")
+    raw_provider = step.settings.get("rerank_provider")
+    raw_model = step.settings.get("rerank_model")
+    request = KnowledgeSearch(
+        knowledge_base_ids=[str(kb) for kb in step.settings.get("knowledge_base_ids", [])],
+        query=fill(str(step.settings["query"]), step.scope),
+        top_k=int(step.settings.get("top_k", 5)),
+        method=str(step.settings.get("method", "hybrid")),
+        fusion_mode=str(step.settings.get("fusion_mode", "rrf")),
+        vector_weight=float(step.settings.get("vector_weight", 0.7)),
+        score_threshold=None if raw_threshold is None or raw_threshold == "" else float(raw_threshold),
+        rerank_enabled=bool(step.settings.get("rerank_enabled", False)),
+        rerank_provider=str(raw_provider).strip() or None if raw_provider else None,
+        rerank_model=str(raw_model).strip() or None if raw_model else None,
     )
+    passages = deps.knowledge.search(step.workspace_id, request)
     listed = [{"document": p.document, "text": p.text, "score": p.score} for p in passages]
     return NodeResult({"passages": listed, "text": "\n\n".join(p.text for p in passages)}, OUT)
 

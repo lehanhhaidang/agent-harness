@@ -23,14 +23,16 @@ _READERS: dict[str, Callable[[bytes], list[Section]]] = {
 }
 
 SUPPORTED = frozenset(_READERS)
+NON_CONTINUOUS_EXTENSIONS = frozenset({"csv", "xlsx"})
 
 
 class BuiltinReader:
     def read(self, extension: str, data: bytes) -> ExtractedDocument:
-        reader = _READERS.get(extension.lower())
+        normalized = extension.lower()
+        reader = _READERS.get(normalized)
         if reader is None:
             raise ReadError(ReadFailure.UNSUPPORTED)
         sections = [s for s in reader(data) if s.text.strip()]
         if not sections:
             raise ReadError(ReadFailure.NO_TEXT)
-        return ExtractedDocument(sections=tuple(sections))
+        return ExtractedDocument(sections=tuple(sections), continuous=normalized not in NON_CONTINUOUS_EXTENSIONS)

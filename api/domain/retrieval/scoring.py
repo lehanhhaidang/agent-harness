@@ -10,6 +10,29 @@ import math
 from collections import Counter
 from collections.abc import Sequence
 
+RRF_K = 60
+"""Standard Reciprocal Rank Fusion dampening constant (Cormack et al., 2009)."""
+
+
+def rrf_score(
+    vector_rank: int | None,
+    keyword_rank: int | None,
+    vector_weight: float = 0.5,
+    *,
+    k: int = RRF_K,
+) -> float:
+    """Normalized weighted RRF score in [0, 1].
+
+    Dividing by `1 / (k + 1)` maps a candidate ranked #1 in both lists to `1.0`, keeping scores
+    comparable with `score_threshold` and weighted mode.
+    """
+    raw = 0.0
+    if vector_rank is not None:
+        raw += vector_weight / (k + vector_rank)
+    if keyword_rank is not None:
+        raw += (1.0 - vector_weight) / (k + keyword_rank)
+    return min(1.0, raw * (k + 1))
+
 
 def keyword_scores(query_tokens: Sequence[str], candidate_tokens: Sequence[Sequence[str]]) -> list[float]:
     """TF-IDF cosine between the query and each candidate, IDF computed over the candidates.

@@ -5,11 +5,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from enums.channels import ChannelConnectionState, ConnectionStatus
 from enums.deployments import HIDDEN_DEPLOYMENT_KINDS, DeploymentKind
-from enums.knowledge import DocumentStatus
+from enums.knowledge import DocumentStatus, RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from models import (
     App,
     AppKnowledgeBase,
+    AppRetrievalSettings,
     ChannelConnection,
     Deployment,
     DeploymentSigningKey,
@@ -35,14 +36,25 @@ class SqlReadinessSource:
                     select(ProviderCredential.provider).where(ProviderCredential.workspace_id == workspace_id)
                 )
             )
+            knowledge = _knowledge(session, workspace_id, app_id)
+            retrieval_settings = session.scalar(
+                select(AppRetrievalSettings.settings).where(
+                    AppRetrievalSettings.workspace_id == workspace_id,
+                    AppRetrievalSettings.app_id == app_id,
+                )
+            )
+            agent_driven = bool(knowledge) and (
+                (retrieval_settings or {}).get("retrieval_mode") == RetrievalMode.AGENT_DRIVEN.value
+            )
             return AppState(
                 app_id=app_id,
                 model_provider=app.model_provider,
                 model_name=app.model_name,
                 configured_providers=providers,
                 prompt_published=app.published_version is not None,
-                knowledge=_knowledge(session, workspace_id, app_id),
+                knowledge=knowledge,
                 deployments=_deployments(session, workspace_id, app_id),
+                agent_driven_retrieval=agent_driven,
             )
 
 

@@ -15,7 +15,6 @@ from enums.knowledge import (
     DocumentStatus,
     ParentMode,
     ReaderKind,
-    RetrievalMethod,
 )
 from libs.caller import AccountId, WorkspaceId
 from models import (
@@ -46,7 +45,6 @@ from services.knowledge.contracts import (
     PendingFile,
     PendingFileNotFoundError,
     RemovedFiles,
-    RetrievalSettings,
     SegmentId,
     SegmentNotFoundError,
     SegmentPage,
@@ -78,27 +76,6 @@ def _chunking(mode: ChunkMode, data: dict[str, Any]) -> ChunkSettings:
     )
 
 
-def _retrieval_json(retrieval: RetrievalSettings) -> dict[str, Any]:
-    return {
-        "method": retrieval.method.value,
-        "vector_weight": retrieval.vector_weight,
-        "top_k": retrieval.top_k,
-        "score_threshold": retrieval.score_threshold,
-        "rerank_enabled": retrieval.rerank_enabled,
-    }
-
-
-def _retrieval(data: dict[str, Any]) -> RetrievalSettings:
-    defaults = RetrievalSettings()
-    return RetrievalSettings(
-        method=RetrievalMethod(data.get("method", defaults.method)),
-        vector_weight=float(data.get("vector_weight", defaults.vector_weight)),
-        top_k=int(data.get("top_k", defaults.top_k)),
-        score_threshold=data.get("score_threshold"),
-        rerank_enabled=bool(data.get("rerank_enabled", False)),
-    )
-
-
 def _columns(settings: KnowledgeBaseSettings) -> dict[str, Any]:
     return {
         "name": settings.name,
@@ -109,7 +86,6 @@ def _columns(settings: KnowledgeBaseSettings) -> dict[str, Any]:
         "embedding_model": settings.embedding.model,
         "reader": settings.reader,
         "reader_fallback": settings.reader_fallback,
-        "retrieval_settings": _retrieval_json(settings.retrieval),
         "external_api_id": settings.external.api_id if settings.external else None,
         "external_knowledge_id": settings.external.knowledge_id if settings.external else None,
     }
@@ -128,7 +104,6 @@ def _settings(kb: KnowledgeBase) -> KnowledgeBaseSettings:
         embedding=EmbeddingChoice(provider=kb.embedding_provider, model=kb.embedding_model),
         reader=ReaderKind(kb.reader),
         reader_fallback=kb.reader_fallback,
-        retrieval=_retrieval(kb.retrieval_settings),
         external=(
             ExternalSource(api_id=ExternalApiId(kb.external_api_id), knowledge_id=kb.external_knowledge_id or "")
             if kb.external_api_id

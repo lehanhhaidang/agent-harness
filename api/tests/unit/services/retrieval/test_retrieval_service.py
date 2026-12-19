@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import FusionMode, RetrievalMethod
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts, EmbeddingError
@@ -26,9 +26,12 @@ from services.knowledge.contracts import (
 )
 from services.retrieval.contracts import (
     Candidate,
+    ContextWindow,
+    DocumentContextRequest,
     ParentSegment,
     Requester,
-    RetrievalCutoffs,
+    RerankError,
+    RerankRequest,
     RetrievalWarning,
     RetrievedChunk,
     SearchScope,
@@ -53,13 +56,10 @@ def candidate(content: str, vector_score: float | None, parent: SegmentId | None
 
 
 def base(
-    retrieval: RetrievalSettings | None = None,
     settings: KnowledgeBaseSettings | None = None,
     embedding_dimension: int | None = 3,
 ) -> KnowledgeBaseRecord:
-    settings = settings or KnowledgeBaseSettings(
-        name="KB", embedding=EmbeddingChoice("fake", "small"), retrieval=retrieval or RetrievalSettings()
-    )
+    settings = settings or KnowledgeBaseSettings(name="KB", embedding=EmbeddingChoice("fake", "small"))
     return KnowledgeBaseRecord(
         id=KB,
         settings=settings,
@@ -74,6 +74,8 @@ class FakeIndex:
     vector_hits: list[Candidate] = field(default_factory=list)
     keyword_hits: list[Candidate] = field(default_factory=list)
     parent_rows: list[ParentSegment] = field(default_factory=list)
+    context_rows: list[RetrievedChunk] = field(default_factory=list)
+    context_windows: list[ContextWindow] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
 
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
@@ -88,6 +90,10 @@ class FakeIndex:
 
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
         return [p for p in self.parent_rows if p.segment_id in parent_ids]
+
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        self.context_windows.append(window)
+        return list(self.context_rows)
 
 
 @dataclass
@@ -147,7 +153,9 @@ def test_hybrid_unions_candidates_once_and_scores_both_on_one_scale() -> None:
     keyword_only = candidate("nghỉ phép", 0.1)
     index = FakeIndex(vector_hits=[vector_only, both], keyword_hits=[both, keyword_only])
 
-    result = service(index).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
+    result = service(index).retrieve(
+        WORKSPACE, KB, Requester(), "nghỉ phép", RetrievalSettings(fusion_mode=FusionMode.WEIGHTED)
+    )
 
     assert index.calls == ["vector", "keyword+vector"]
     assert len(result.chunks) == 3
@@ -159,13 +167,28 @@ def test_hybrid_unions_candidates_once_and_scores_both_on_one_scale() -> None:
     assert [c.score for c in result.chunks] == sorted((c.score for c in result.chunks), reverse=True)
 
 
+def test_rrf_hybrid_promotes_candidates_strong_in_both_branches() -> None:
+    strong_both = candidate("Huyết Luyện Tử", 0.46)
+    vector_only = candidate("Thất Huyết Đồng", 0.48)
+    keyword_only = candidate("tu luyện", 0.1)
+    index = FakeIndex(vector_hits=[vector_only, strong_both], keyword_hits=[strong_both, keyword_only])
+
+    result = service(index).retrieve(
+        WORKSPACE, KB, Requester(), "Huyết Luyện Tử", RetrievalSettings(fusion_mode=FusionMode.RRF, vector_weight=0.5)
+    )
+
+    assert result.chunks[0].content == "Huyết Luyện Tử"
+    assert 0.0 < result.chunks[0].score <= 1.0
+
+
 def test_the_threshold_applies_to_the_fused_score_not_to_vector_hits() -> None:
     lifted = candidate("nghỉ phép", 0.5)  # 0.7 × 0.5 + 0.3 × 1.0 = 0.65
     weak = candidate("lương tháng", 0.6)  # 0.42
     index = FakeIndex(vector_hits=[weak, lifted], keyword_hits=[lifted])
-    record = base(RetrievalSettings(score_threshold=0.6))
 
-    result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "nghỉ phép")
+    result = service(index).retrieve(
+        WORKSPACE, KB, Requester(), "nghỉ phép", RetrievalSettings(fusion_mode=FusionMode.WEIGHTED, score_threshold=0.6)
+    )
 
     assert [c.content for c in result.chunks] == ["nghỉ phép"]
 
@@ -173,9 +196,10 @@ def test_the_threshold_applies_to_the_fused_score_not_to_vector_hits() -> None:
 def test_top_k_keeps_the_best_after_scoring() -> None:
     hits = [candidate(f"đoạn {i}", i / 10) for i in range(6)]
     index = FakeIndex(vector_hits=hits)
-    record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=2))
 
-    result = service(index, record).retrieve(WORKSPACE, KB, Requester(), "câu hỏi")
+    result = service(index).retrieve(
+        WORKSPACE, KB, Requester(), "câu hỏi", RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=2)
+    )
 
     assert index.calls == ["vector"]
     assert [c.vector_score for c in result.chunks] == [0.5, 0.4]
@@ -218,13 +242,11 @@ def test_parent_child_returns_each_parent_once_scored_by_its_best_child() -> Non
     children = [candidate("a", 0.9, first), candidate("b", 0.8, second), candidate("c", 0.7, first)]
     parents = [ParentSegment(first, "parent one", 0, 1), ParentSegment(second, "parent two", 1, 2)]
     index = FakeIndex(vector_hits=children, parent_rows=parents)
-    settings = replace(
-        base().settings,
-        chunking=ParentChildChunking(),
-        retrieval=RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=3),
-    )
+    settings = replace(base().settings, chunking=ParentChildChunking())
 
-    result = service(index, base(settings=settings)).retrieve(WORKSPACE, KB, Requester(), "q")
+    result = service(index, base(settings=settings)).retrieve(
+        WORKSPACE, KB, Requester(), "q", RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=3)
+    )
 
     assert [c.content for c in result.chunks] == ["parent one", "parent two"]
     one = result.chunks[0]
@@ -236,32 +258,69 @@ def test_parent_child_returns_each_parent_once_scored_by_its_best_child() -> Non
 def test_top_k_counts_children_so_parents_can_be_fewer() -> None:
     parent = SegmentId(uuid4())
     children = [candidate(str(i), 0.9 - i / 10, parent) for i in range(4)]
-    settings = replace(
-        base().settings,
-        chunking=ParentChildChunking(),
-        retrieval=RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=4),
-    )
+    settings = replace(base().settings, chunking=ParentChildChunking())
     index = FakeIndex(vector_hits=children, parent_rows=[ParentSegment(parent, "p", 0, None)])
 
-    result = service(index, base(settings=settings)).retrieve(WORKSPACE, KB, Requester(), "q")
+    result = service(index, base(settings=settings)).retrieve(
+        WORKSPACE, KB, Requester(), "q", RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=4)
+    )
 
     assert len(result.chunks) == 1
     assert len(result.chunks[0].children) == 4
 
 
-def test_an_enabled_rerank_model_reorders_the_results() -> None:
+def test_an_enabled_rerank_model_reorders_overfetched_pool_before_top_k() -> None:
     @dataclass
     class Reverse:
-        def rerank(self, query: str, chunks: Sequence[RetrievedChunk], top_n: int) -> list[RetrievedChunk]:
-            return list(reversed(chunks))[:top_n]
+        seen_counts: list[int] = field(default_factory=list)
 
-    hits = [candidate("a", 0.9), candidate("b", 0.5)]
-    record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, rerank_enabled=True))
+        def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
+            self.seen_counts.append(len(request.chunks))
+            return list(reversed(request.chunks))[: request.top_n]
+
+    reranker = Reverse()
+    hits = [candidate("a", 0.9), candidate("b", 0.7), candidate("c", 0.5)]
+    retrieval_cfg = RetrievalSettings(
+        method=RetrievalMethod.VECTOR,
+        top_k=2,
+        rerank_enabled=True,
+        rerank_provider="openrouter",
+        rerank_model="cohere/rerank-v3.5",
+    )
     svc = RetrievalService(
-        FakeBases(record), FakeApps(), FakeIndex(vector_hits=hits), FakeEmbedder(), FakeExternal(), reranker=Reverse()
+        FakeBases(base()), FakeApps(), FakeIndex(vector_hits=hits), FakeEmbedder(), FakeExternal(), reranker=reranker
     )
 
-    assert [c.content for c in svc.retrieve(WORKSPACE, KB, Requester(), "q").chunks] == ["b", "a"]
+    assert [c.content for c in svc.retrieve(WORKSPACE, KB, Requester(), "q", retrieval_cfg).chunks] == ["c", "b"]
+    assert reranker.seen_counts == [3]
+
+
+def test_failing_reranker_falls_back_to_fused_order_with_warning() -> None:
+    class FailingReranker:
+        def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
+            del request
+            raise RerankError("timeout")
+
+    hits = [candidate("a", 0.9), candidate("b", 0.5)]
+    retrieval_cfg = RetrievalSettings(
+        method=RetrievalMethod.VECTOR,
+        top_k=2,
+        rerank_enabled=True,
+        rerank_provider="openrouter",
+        rerank_model="cohere/rerank-v3.5",
+    )
+    svc = RetrievalService(
+        FakeBases(base()),
+        FakeApps(),
+        FakeIndex(vector_hits=hits),
+        FakeEmbedder(),
+        FakeExternal(),
+        reranker=FailingReranker(),
+    )
+
+    result = svc.retrieve(WORKSPACE, KB, Requester(), "q", retrieval_cfg)
+    assert [c.content for c in result.chunks] == ["a", "b"]
+    assert result.warnings == (RetrievalWarning.RERANK_FAILED,)
 
 
 @dataclass
@@ -292,21 +351,59 @@ class IndexPerBase:
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
         return []
 
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        del window
+        return []
+
 
 def test_an_app_merges_its_bases_by_score_and_cuts_with_its_own_settings() -> None:
     first, second = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
-    vector_only = RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=1, score_threshold=0.95)
-    records = {kb: replace(base(vector_only), id=kb) for kb in (first, second)}
+    records = {kb: replace(base(), id=kb) for kb in (first, second)}
     index = IndexPerBase({first: [candidate("a1", 0.6), candidate("a2", 0.3)], second: [candidate("b1", 0.8)]})
-    apps = FakeApps(AppKnowledge((first, second), AppRetrievalSettings(top_k=2, score_threshold=0.5)))
+    apps = FakeApps(
+        AppKnowledge((first, second), AppRetrievalSettings(method=RetrievalMethod.VECTOR, top_k=2, score_threshold=0.5))
+    )
     svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder(), FakeExternal())
 
     result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "q")
 
-    assert index.limits == [2, 2]  # each base returns the app's top_k; its own top_k and threshold do not apply
+    assert index.limits == [50, 50]  # over-fetched before scoring; final result is cut by app's top_k and threshold
     assert [c.content for c in result.chunks] == ["b1", "a1"]
     assert [c.knowledge_base_id for c in result.chunks] == [second, first]
     assert result.searched
+
+
+def test_app_rerank_runs_exactly_once_across_multiple_bases() -> None:
+    @dataclass
+    class CountingReranker:
+        calls: int = 0
+
+        def rerank(self, request: RerankRequest) -> list[RetrievedChunk]:
+            self.calls += 1
+            return list(reversed(request.chunks))[: request.top_n]
+
+    first, second = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
+    records = {kb: replace(base(), id=kb) for kb in (first, second)}
+    index = IndexPerBase({first: [candidate("a1", 0.6)], second: [candidate("b1", 0.8)]})
+    reranker = CountingReranker()
+    apps = FakeApps(
+        AppKnowledge(
+            (first, second),
+            AppRetrievalSettings(
+                method=RetrievalMethod.VECTOR,
+                top_k=2,
+                rerank_enabled=True,
+                rerank_provider="openrouter",
+                rerank_model="cohere/rerank-v3.5",
+            ),
+        )
+    )
+    svc = RetrievalService(ManyBases(records), apps, index, FakeEmbedder(), FakeExternal(), reranker=reranker)
+
+    result = svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "q")
+
+    assert reranker.calls == 1
+    assert [c.content for c in result.chunks] == ["a1", "b1"]
 
 
 def test_an_app_without_bases_searches_nothing() -> None:
@@ -361,10 +458,9 @@ def test_listing_bases_skips_a_base_deleted_after_the_app_settings_were_read() -
     assert [b.id for b in listed] == [kept]
 
 
-def external_base(**retrieval: object) -> KnowledgeBaseRecord:
+def external_base() -> KnowledgeBaseRecord:
     settings = KnowledgeBaseSettings(
         name="Ext",
-        retrieval=RetrievalSettings(**retrieval),  # pyrefly: ignore[bad-argument-type]
         external=ExternalSource(api_id=ExternalApiId(uuid4()), knowledge_id="docs"),
     )
     return base(settings=settings, embedding_dimension=None)
@@ -374,10 +470,10 @@ def test_an_external_base_asks_its_service_with_the_requester_and_cuts_the_recor
     records = [ExternalRecord("a", 0.4, "A"), ExternalRecord("b", 0.9, None), ExternalRecord("c", 0.7, "C")]
     external = FakeExternal(records=records)
     index = FakeIndex()
-    svc = RetrievalService(FakeBases(external_base(top_k=2)), FakeApps(), index, FakeEmbedder(), external)
+    svc = RetrievalService(FakeBases(external_base()), FakeApps(), index, FakeEmbedder(), external)
     requester = Requester(subject="user-1", attributes={"name": "An"})
 
-    result = svc.retrieve(WORKSPACE, KB, requester, "  nghỉ phép  ")
+    result = svc.retrieve(WORKSPACE, KB, requester, "  nghỉ phép  ", RetrievalSettings(top_k=2))
 
     assert index.calls == []
     query, asked = external.asked[0]
@@ -399,17 +495,39 @@ def test_a_failing_external_service_finds_nothing_with_a_warning() -> None:
     assert (result.chunks, result.warnings) == ((), (RetrievalWarning.EXTERNAL_FAILED,))
 
 
-def test_retrieve_supports_explicit_top_k_and_score_threshold_overrides() -> None:
+def test_retrieve_uses_caller_supplied_top_k_and_score_threshold() -> None:
     hits = [candidate(f"p{i}", i / 10) for i in range(1, 7)]
-    record = base(RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=2, score_threshold=0.5))
-    svc = service(FakeIndex(vector_hits=hits), record)
+    svc = service(FakeIndex(vector_hits=hits))
 
     custom = svc.retrieve(
-        WORKSPACE, KB, Requester(), "q", RetrievalCutoffs(top_k=4, score_threshold=0.4, override_threshold=True)
+        WORKSPACE,
+        KB,
+        Requester(),
+        "q",
+        RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=4, score_threshold=0.4),
     )
     assert [c.vector_score for c in custom.chunks] == [0.6, 0.5, 0.4]
 
     cleared = svc.retrieve(
-        WORKSPACE, KB, Requester(), "q", RetrievalCutoffs(top_k=5, score_threshold=None, override_threshold=True)
+        WORKSPACE,
+        KB,
+        Requester(),
+        "q",
+        RetrievalSettings(method=RetrievalMethod.VECTOR, top_k=5, score_threshold=None),
     )
     assert [c.vector_score for c in cleared.chunks] == [0.6, 0.5, 0.4, 0.3, 0.2]
+
+
+def test_read_document_context_clamps_window_and_caps_total_chars() -> None:
+    rows = [
+        RetrievedChunk(KB, DOC, "book.pdf", SegmentId(uuid4()), "x" * 7000, i, 1, 1.0, None, None) for i in (1, 2, 3)
+    ]
+    index = FakeIndex(context_rows=rows)
+    apps = FakeApps(AppKnowledge((KB,)))
+    svc = RetrievalService(FakeBases(base()), apps, index, FakeEmbedder(), FakeExternal())
+
+    found = svc.read_document_context(DocumentContextRequest(WORKSPACE, AppId(uuid4()), Requester(), DOC, 2, 99, 99))
+
+    assert len(found) == 1  # second 7000-char chunk would exceed MAX_CONTEXT_READ_CHARS (12,000)
+    assert (index.context_windows[0].before, index.context_windows[0].after) == (5, 5)
+    assert index.context_windows[0].knowledge_base_ids == (KB,)

@@ -297,9 +297,37 @@ function toolProblems(settings: Settings): Found[] {
   return found;
 }
 
+const RETRIEVAL_METHODS = new Set(["hybrid", "vector", "full_text"]);
+const FUSION_MODES = new Set(["rrf", "weighted"]);
+
+function isUnitNumber(value: unknown): boolean {
+  return typeof value === "number" && !Number.isNaN(value) && value >= 0 && value <= 1;
+}
+
 function knowledgeProblems(settings: Settings): Found[] {
   const found = missing(settings, "knowledge_base_ids", "query");
   if (!isInt(or(settings.top_k, 5), 1, LIMITS.topK)) found.push("top_k");
+  if (!RETRIEVAL_METHODS.has(String(or(settings.method, "hybrid")))) found.push("method");
+  if (!FUSION_MODES.has(String(or(settings.fusion_mode, "rrf")))) found.push("fusion_mode");
+  if (!isUnitNumber(or(settings.vector_weight, 0.7))) found.push("vector_weight");
+  if (
+    settings.score_threshold !== undefined &&
+    settings.score_threshold !== null &&
+    !isUnitNumber(settings.score_threshold)
+  ) {
+    found.push("score_threshold");
+  }
+  const rerankEnabled = or(settings.rerank_enabled, false);
+  if (typeof rerankEnabled !== "boolean") {
+    found.push("rerank_enabled");
+  } else if (rerankEnabled) {
+    if (typeof settings.rerank_provider !== "string" || !settings.rerank_provider.trim()) {
+      found.push("rerank_provider");
+    }
+    if (typeof settings.rerank_model !== "string" || !settings.rerank_model.trim()) {
+      found.push("rerank_model");
+    }
+  }
   return found;
 }
 

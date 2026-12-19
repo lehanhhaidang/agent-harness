@@ -534,6 +534,15 @@
       "full_text": "Từ khoá"
     },
     "vectorWeight": "Trọng số vector (kết hợp)",
+    "fusionMode": "Cách gộp điểm (kết hợp)",
+    "fusionModes": {
+      "rrf": "Reciprocal Rank Fusion (RRF)",
+      "weighted": "Cộng trọng số"
+    },
+    "rerank": "Sắp xếp lại kết quả bằng model rerank",
+    "rerankProvider": "Nhà cung cấp rerank",
+    "rerankModel": "Model rerank",
+    "rerankHint": "Chấm điểm lại tập ứng viên trước khi cắt top K cuối.",
     "topK": "Top K",
     "scoreThreshold": "Ngưỡng điểm",
     "scoreThresholdHint": "Để trống: không có ngưỡng.",
@@ -719,13 +728,23 @@
     },
     "app": {
       "title": "Kiến thức",
-      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này. Ai chat được với agent này cũng đọc được chúng, nên hãy để tài liệu nội bộ ở một agent riêng. Mỗi knowledge base dùng cách tìm riêng; top K và ngưỡng bên dưới cắt kết quả sau khi gộp.",
+      "hint": "Mỗi câu hỏi được tìm trong các knowledge base này bằng cấu hình truy xuất bên dưới. Ai chat được với agent này cũng đọc được chúng, nên hãy để tài liệu nội bộ ở một agent riêng. Knowledge base không có embedding model sẽ tự động chuyển về tìm từ khoá.",
       "bases": "Knowledge base",
       "noBases": "Chưa có knowledge base.",
       "docCount_one": "{{count}} tài liệu",
       "docCount_other": "{{count}} tài liệu",
       "openBase": "Mở",
       "topKHint": "Số đoạn đưa cho model mỗi câu hỏi (1 đến 20).",
+      "retrievalMode": "Chế độ truy xuất",
+      "retrievalModeHint": "Tự động sẽ nhồi đoạn khớp trước mỗi lượt trả lời; Agent chủ động để model tự quyết định lúc nào gọi tool tìm kiếm.",
+      "retrievalModes": {
+        "automatic": "Tự động (trước mỗi câu trả lời)",
+        "agent_driven": "Agent chủ động (qua công cụ Kiến thức)"
+      },
+      "queryRewrite": "Viết lại câu hỏi nối tiếp trước khi tìm",
+      "queryRewriteHint": "Làm rõ đại từ theo lịch sử hội thoại gần nhất (bỏ qua ở lượt 1).",
+      "agentDrivenToolsHint": "Hãy đảm bảo công cụ Kiến thức (search_knowledge & read_document_context) đã được bật cho agent này.",
+      "openTools": "Mở Công cụ",
       "showSources": "Hiện nguồn dưới câu trả lời trong widget",
       "saved": "Đã lưu cài đặt kiến thức.",
       "grantRead": "Cấp quyền đọc",
@@ -749,7 +768,8 @@
         "query_embedding_failed": "Không embed được câu hỏi nên chỉ tìm theo từ khoá.",
         "no_vectors": "Chưa có vector nên chỉ tìm theo từ khoá.",
         "no_keywords": "Câu hỏi không có từ khoá.",
-        "external_failed": "Không kết nối được dịch vụ ngoài."
+        "external_failed": "Không kết nối được dịch vụ ngoài.",
+        "rerank_failed": "Rerank bị lỗi nên đang trả về thứ tự trước khi rerank."
       }
     }
   },
@@ -803,6 +823,9 @@
       "knowledge_not_indexed": {
         "done": "{{name}} đã có tài liệu được index",
         "failing": "{{name}} chưa có tài liệu nào được index"
+      },
+      "agent_driven_without_knowledge_tool": {
+        "failing": "Đang bật chế độ Agent chủ động nhưng chưa bật công cụ Kiến thức"
       },
       "tool_unavailable": {
         "done": "{{name}} dùng được",

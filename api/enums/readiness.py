@@ -9,6 +9,7 @@ class ReadinessCheckCode(StrEnum):
     MODEL_MISSING = "model_missing"
     PROMPT_UNPUBLISHED = "prompt_unpublished"
     KNOWLEDGE_NOT_INDEXED = "knowledge_not_indexed"
+    AGENT_DRIVEN_WITHOUT_KNOWLEDGE_TOOL = "agent_driven_without_knowledge_tool"
     TOOL_UNAVAILABLE = "tool_unavailable"
     TOOL_BLOCKED = "tool_blocked"
     TOOL_CHANGED = "tool_changed"

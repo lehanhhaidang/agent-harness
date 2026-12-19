@@ -290,10 +290,25 @@ export type AppResponse = {
  * AppRetrievalBody
  */
 export type AppRetrievalBody = {
+    fusion_mode?: FusionMode;
+    method?: RetrievalMethod;
+    /**
+     * Query Rewrite Enabled
+     */
+    query_rewrite_enabled?: boolean;
     /**
      * Rerank Enabled
      */
     rerank_enabled?: boolean;
+    /**
+     * Rerank Model
+     */
+    rerank_model?: string | null;
+    /**
+     * Rerank Provider
+     */
+    rerank_provider?: string | null;
+    retrieval_mode?: RetrievalMode;
     /**
      * Score Threshold
      */
@@ -306,6 +321,10 @@ export type AppRetrievalBody = {
      * Top K
      */
     top_k?: number;
+    /**
+     * Vector Weight
+     */
+    vector_weight?: number;
 };
 
 /**
@@ -2047,6 +2066,13 @@ export type FormFieldResponse = {
 };
 
 /**
+ * FusionMode
+ *
+ * How hybrid retrieval fuses vector and keyword matches.
+ */
+export type FusionMode = 'rrf' | 'weighted';
+
+/**
  * GeneralChunkingBody
  */
 export type GeneralChunkingBody = {
@@ -2421,7 +2447,6 @@ export type KnowledgeBaseBody = {
      * Reader Fallback
      */
     reader_fallback?: boolean;
-    retrieval?: RetrievalBody;
 };
 
 /**
@@ -2467,7 +2492,6 @@ export type KnowledgeBaseResponse = {
      * Reader Fallback
      */
     reader_fallback?: boolean;
-    retrieval?: RetrievalBody;
     search_mode: SearchMode;
 };
 
@@ -3206,7 +3230,7 @@ export type ReaderStatusResponse = {
  *
  * Stable identifier for each readiness check shown on an agent's Overview page.
  */
-export type ReadinessCheckCode = 'model_missing' | 'prompt_unpublished' | 'knowledge_not_indexed' | 'tool_unavailable' | 'tool_blocked' | 'tool_changed' | 'tool_nested_approval' | 'many_tools' | 'widget_no_entry' | 'no_deployment' | 'connection_broken';
+export type ReadinessCheckCode = 'model_missing' | 'prompt_unpublished' | 'knowledge_not_indexed' | 'agent_driven_without_knowledge_tool' | 'tool_unavailable' | 'tool_blocked' | 'tool_changed' | 'tool_nested_approval' | 'many_tools' | 'widget_no_entry' | 'no_deployment' | 'connection_broken';
 
 /**
  * ReadinessCheckResponse
@@ -3243,6 +3267,28 @@ export type ReadinessResponse = {
 };
 
 /**
+ * RerankProviderResponse
+ */
+export type RerankProviderResponse = {
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Model Placeholder
+     */
+    model_placeholder: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * Retrieval
  *
  * Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
@@ -3272,14 +3318,39 @@ export type Retrieval = {
 };
 
 /**
- * RetrievalBody
+ * RetrievalMethod
  */
-export type RetrievalBody = {
+export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
+
+/**
+ * RetrievalMode
+ *
+ * Whether an app retrieves before every answer or lets the agent drive search via tools.
+ */
+export type RetrievalMode = 'automatic' | 'agent_driven';
+
+/**
+ * RetrievalTestBody
+ */
+export type RetrievalTestBody = {
+    fusion_mode?: FusionMode;
     method?: RetrievalMethod;
+    /**
+     * Query
+     */
+    query: string;
     /**
      * Rerank Enabled
      */
     rerank_enabled?: boolean;
+    /**
+     * Rerank Model
+     */
+    rerank_model?: string | null;
+    /**
+     * Rerank Provider
+     */
+    rerank_provider?: string | null;
     /**
      * Score Threshold
      */
@@ -3292,29 +3363,6 @@ export type RetrievalBody = {
      * Vector Weight
      */
     vector_weight?: number;
-};
-
-/**
- * RetrievalMethod
- */
-export type RetrievalMethod = 'vector' | 'full_text' | 'hybrid';
-
-/**
- * RetrievalTestBody
- */
-export type RetrievalTestBody = {
-    /**
-     * Query
-     */
-    query: string;
-    /**
-     * Score Threshold
-     */
-    score_threshold?: number | null;
-    /**
-     * Top K
-     */
-    top_k?: number | null;
 };
 
 /**
@@ -3335,7 +3383,7 @@ export type RetrievalTestResponse = {
 /**
  * RetrievalWarning
  */
-export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed';
+export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed' | 'rerank_failed';
 
 /**
  * RetrievedChunkResponse
@@ -8393,6 +8441,24 @@ export type RefreshResponses = {
 };
 
 export type RefreshResponse = RefreshResponses[keyof RefreshResponses];
+
+export type ListRerankProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/rerank-providers';
+};
+
+export type ListRerankProvidersResponses = {
+    /**
+     * Response List Rerank Providers
+     *
+     * Successful Response
+     */
+    200: Array<RerankProviderResponse>;
+};
+
+export type ListRerankProvidersResponse = ListRerankProvidersResponses[keyof ListRerankProvidersResponses];
 
 export type GetSetupStatusData = {
     body?: never;

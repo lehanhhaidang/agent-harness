@@ -9,8 +9,6 @@ import type {
   ParentChildChunkingBody,
   ParentMode,
   ReaderKind,
-  RetrievalBody,
-  RetrievalMethod,
 } from "@/shared/api";
 import {
   Field,
@@ -54,7 +52,7 @@ export function readChunking(form: FormData, mode: ChunkMode): NonNullable<Chunk
   };
 }
 
-/** Name, chunking, reader, embedding, and retrieval from a form that renders all the fields below. */
+/** Name, chunking, reader, and embedding from a form that renders all the fields below. */
 export function readKnowledgeSettings(form: FormData, mode: ChunkMode): KnowledgeBaseBody {
   return {
     name: formText(form, "name").trim(),
@@ -65,10 +63,6 @@ export function readKnowledgeSettings(form: FormData, mode: ChunkMode): Knowledg
     embedding: {
       provider: formOptionalText(form, "provider"),
       model: formOptionalText(form, "model"),
-    },
-    retrieval: {
-      method: formText(form, "method") as RetrievalMethod,
-      vector_weight: formNumber(form, "vector_weight"),
     },
   };
 }
@@ -267,41 +261,5 @@ function NumberField({
         {...limits}
       />
     </Field>
-  );
-}
-
-const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
-
-/** Search method and hybrid vector weight used whenever this base is queried. */
-export function RetrievalFields({
-  value,
-  onCommit,
-}: {
-  value?: RetrievalBody;
-  onCommit?: (methodOverride?: RetrievalMethod) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <SelectField
-        name="method"
-        label={t("knowledge.method")}
-        defaultValue={value?.method ?? "hybrid"}
-        onValueChange={(next) => requestAnimationFrame(() => onCommit?.(next as RetrievalMethod))}
-        options={METHODS.map((method) => ({
-          value: method,
-          label: t(`knowledge.methods.${method}`),
-        }))}
-      />
-      <NumberField
-        name="vector_weight"
-        label={t("knowledge.vectorWeight")}
-        min={0}
-        max={1}
-        step={0.05}
-        value={value?.vector_weight ?? 0.7}
-        onBlur={() => onCommit?.()}
-      />
-    </div>
   );
 }

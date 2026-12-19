@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.knowledge import FusionMode, RetrievalMethod, RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from models import App, AppKnowledgeBase, KnowledgeBase
 from models import AppRetrievalSettings as AppRetrievalSettingsRow
@@ -86,19 +87,36 @@ def _load(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> AppKnow
 
 def _settings_json(settings: AppRetrievalSettings) -> dict[str, Any]:
     return {
+        "method": settings.method.value,
+        "fusion_mode": settings.fusion_mode.value,
+        "vector_weight": settings.vector_weight,
         "top_k": settings.top_k,
         "score_threshold": settings.score_threshold,
         "rerank_enabled": settings.rerank_enabled,
+        "rerank_provider": settings.rerank_provider,
+        "rerank_model": settings.rerank_model,
         "show_sources": settings.show_sources,
+        "retrieval_mode": settings.retrieval_mode.value,
+        "query_rewrite_enabled": settings.query_rewrite_enabled,
     }
 
 
 def _settings(data: dict[str, Any]) -> AppRetrievalSettings:
     default = AppRetrievalSettings()
     threshold = data.get("score_threshold", default.score_threshold)
+    raw_method = data.get("method")
+    raw_fusion = data.get("fusion_mode")
+    raw_mode = data.get("retrieval_mode")
     return AppRetrievalSettings(
+        method=RetrievalMethod(raw_method) if raw_method is not None else default.method,
+        fusion_mode=FusionMode(raw_fusion) if raw_fusion is not None else default.fusion_mode,
+        vector_weight=float(data.get("vector_weight", default.vector_weight)),
         top_k=int(data.get("top_k", default.top_k)),
         score_threshold=None if threshold is None else float(threshold),
         rerank_enabled=bool(data.get("rerank_enabled", default.rerank_enabled)),
+        rerank_provider=data.get("rerank_provider"),
+        rerank_model=data.get("rerank_model"),
         show_sources=bool(data.get("show_sources", default.show_sources)),
+        retrieval_mode=RetrievalMode(raw_mode) if raw_mode is not None else default.retrieval_mode,
+        query_rewrite_enabled=bool(data.get("query_rewrite_enabled", default.query_rewrite_enabled)),
     )

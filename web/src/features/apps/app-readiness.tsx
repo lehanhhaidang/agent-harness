@@ -24,6 +24,7 @@ const GROUP_OF: Record<ReadinessCheckCode, Group> = {
   model_missing: "model",
   prompt_unpublished: "prompt",
   knowledge_not_indexed: "knowledge",
+  agent_driven_without_knowledge_tool: "knowledge",
   tool_unavailable: "tools",
   tool_blocked: "tools",
   tool_changed: "tools",

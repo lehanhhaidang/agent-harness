@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
-from enums.knowledge import RetrievalMethod
+from enums.knowledge import RetrievalMethod, RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts
 from services.external_knowledge.contracts import ExternalQuery, ExternalRecord
@@ -19,6 +19,7 @@ from services.knowledge.contracts import (
     ExternalSource,
     KnowledgeBaseId,
     KnowledgeBaseRecord,
+    RetrievalSettings,
     SegmentId,
 )
 
@@ -41,12 +42,15 @@ class Requester:
 
 
 @dataclass(frozen=True, slots=True)
-class RetrievalCutoffs:
-    """Optional test-time cutoffs overriding a knowledge base's stored top_k / score_threshold."""
+class MultiRetrievalRequest:
+    """Query across one or more knowledge bases with caller-supplied retrieval settings."""
 
-    top_k: int | None = None
-    score_threshold: float | None = None
-    override_threshold: bool = False
+    workspace_id: WorkspaceId
+    knowledge_base_ids: Sequence[KnowledgeBaseId]
+    requester: Requester
+    query: str
+    settings: RetrievalSettings = field(default_factory=RetrievalSettings)
+    skip_missing: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +59,31 @@ class SearchScope:
 
     workspace_id: WorkspaceId
     knowledge_base_id: KnowledgeBaseId
+
+
+@dataclass(frozen=True, slots=True)
+class ContextWindow:
+    """Scoped lookup for top-level neighboring segments around `position` in one document."""
+
+    workspace_id: WorkspaceId
+    knowledge_base_ids: Sequence[KnowledgeBaseId]
+    document_id: DocumentId
+    position: int
+    before: int
+    after: int
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentContextRequest:
+    """App-scoped request to read neighboring passages of a document (spec P1-later-03)."""
+
+    workspace_id: WorkspaceId
+    app_id: AppId
+    requester: Requester
+    document_id: DocumentId
+    position: int
+    before: int = 1
+    after: int = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,9 +145,11 @@ class RetrievalWarning(StrEnum):
     NO_VECTORS = "no_vectors"
     """The base has an embedding model but no stored vectors yet, so only keywords were searched."""
     NO_KEYWORDS = "no_keywords"
+    """The question has no keyword tokens (only punctuation, for example)."""
     EXTERNAL_FAILED = "external_failed"
     """An external knowledge service could not be reached or answered outside the contract."""
-    """The question has no keyword tokens (only punctuation, for example)."""
+    RERANK_FAILED = "rerank_failed"
+    """The rerank provider failed or timed out; results fell back to pre-rerank ordering."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +168,16 @@ class AppRetrievalResult:
     show_sources: bool = True
     searched: bool = False
     """False when the app has no knowledge bases, so nothing was searched."""
+
+
+@dataclass(frozen=True, slots=True)
+class AppRetrievalPolicy:
+    """How `ChatRunService` should run pre-turn retrieval for an app (spec P1-later-04)."""
+
+    has_knowledge: bool = False
+    retrieval_mode: RetrievalMode = RetrievalMode.AUTOMATIC
+    query_rewrite_enabled: bool = True
+    show_sources: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,6 +230,10 @@ class SearchIndex(Protocol):
 
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]: ...
 
+    def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        """Top-level enabled segments in `window`, ordered by position ASC."""
+        ...
+
 
 class QueryEmbedder(Protocol):
     def embed_query(self, workspace_id: WorkspaceId, provider: str, model: str, text: str) -> EmbeddedTexts:
@@ -196,7 +241,71 @@ class QueryEmbedder(Protocol):
         ...
 
 
-class Reranker(Protocol):
-    """Reorders scored chunks with a rerank model. No plugin implements it yet."""
+class RerankError(Exception):
+    """Reranking failed (timeout, provider error, or invalid response); callers fall back cleanly."""
 
-    def rerank(self, query: str, chunks: Sequence[RetrievedChunk], top_n: int) -> list[RetrievedChunk]: ...
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+@dataclass(frozen=True, slots=True)
+class RerankPluginManifest:
+    name: str
+    label: str
+    description: str
+    model_placeholder: str = "cohere/rerank-v3.5"
+    requires_custom_base_url: bool = False
+    """True for OpenAI-compatible plugins whose default upstream (api.openai.com) has no `/rerank` endpoint."""
+
+
+@dataclass(frozen=True, slots=True)
+class RerankProviderSummary:
+    name: str
+    label: str
+    configured: bool
+    model_placeholder: str = "cohere/rerank-v3.5"
+
+
+class RerankPlugin(Protocol):
+    @property
+    def manifest(self) -> RerankPluginManifest: ...
+
+    def rerank(
+        self,
+        credentials: Mapping[str, str],
+        model: str,
+        query: str,
+        documents: Sequence[str],
+        top_n: int,
+    ) -> list[tuple[int, float]]:
+        """Return `(document_index, score)` pairs in descending relevance order. Raises `RerankError`."""
+        ...
+
+
+class RerankPluginCatalog(Protocol):
+    def all(self) -> list[RerankPlugin]: ...
+
+    def find(self, name: str) -> RerankPlugin | None: ...
+
+
+class RerankCredentials(Protocol):
+    def get(self, workspace_id: WorkspaceId, provider: str) -> Mapping[str, str] | None: ...
+
+    def configured(self, workspace_id: WorkspaceId) -> set[str]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class RerankRequest:
+    workspace_id: WorkspaceId
+    provider: str
+    model: str
+    query: str
+    chunks: Sequence[RetrievedChunk]
+    top_n: int
+
+
+class Reranker(Protocol):
+    """Reorders scored chunks with a rerank model. Raises `RerankError` on failure."""
+
+    def rerank(self, request: RerankRequest) -> list[RetrievedChunk]: ...

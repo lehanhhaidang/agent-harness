@@ -22,6 +22,7 @@ from providers.model.anthropic import AnthropicModelPlugin
 from providers.model.base import PydanticAIModelPlugin
 from providers.model.openai import OpenAIModelPlugin
 from providers.model.openrouter import OpenRouterModelPlugin
+from providers.rerank.cohere_compatible import openai_compatible_rerank_plugin, openrouter_rerank_plugin
 from providers.sandbox.e2b import E2BSandbox
 from providers.sandbox.monty import MontySandbox
 from providers.tool.admin import AdminToolPlugin
@@ -38,11 +39,13 @@ from services.admin_tools.service import AdminToolService
 from services.channels.contracts import ChannelPlugin, UnknownChannelError
 from services.embeddings.contracts import EmbeddingPlugin
 from services.providers.contracts import ModelPlugin, UnknownProviderError
+from services.retrieval.contracts import RerankPlugin
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
 from services.tools.contracts import ToolPlugin, UnknownToolError, UnknownToolPluginError
 
 MODEL_ENTRY_POINT_GROUP = "agent_harness.plugins.model"
 EMBEDDING_ENTRY_POINT_GROUP = "agent_harness.plugins.embedding"
+RERANK_ENTRY_POINT_GROUP = "agent_harness.plugins.rerank"
 TOOL_ENTRY_POINT_GROUP = "agent_harness.plugins.tool"
 CODE_SANDBOX_ENTRY_POINT_GROUP = "agent_harness.plugins.code_sandbox"
 
@@ -142,6 +145,33 @@ def build_embedding_registry(outbound: OutboundHttp) -> EmbeddingPluginRegistry:
         ep.load() for ep in entry_points(group=EMBEDDING_ENTRY_POINT_GROUP)
     ]
     return EmbeddingPluginRegistry([*builtin_embedding_plugins(outbound), *(f() for f in factories)])
+
+
+class RerankPluginRegistry:
+    """Invariant: plugin names are unique; a duplicate fails at startup instead of shadowing silently."""
+
+    def __init__(self, plugins: Iterable[RerankPlugin]) -> None:
+        self._plugins: dict[str, RerankPlugin] = {}
+        for plugin in plugins:
+            name = plugin.manifest.name
+            if name in self._plugins:
+                raise ValueError(f"duplicate rerank plugin name: {name}")
+            self._plugins[name] = plugin
+
+    def all(self) -> list[RerankPlugin]:
+        return list(self._plugins.values())
+
+    def find(self, name: str) -> RerankPlugin | None:
+        return self._plugins.get(name)
+
+
+def builtin_rerank_plugins(outbound: OutboundHttp) -> list[RerankPlugin]:
+    return [openrouter_rerank_plugin(outbound), openai_compatible_rerank_plugin(outbound)]
+
+
+def build_rerank_registry(outbound: OutboundHttp) -> RerankPluginRegistry:
+    factories: list[Callable[[], RerankPlugin]] = [ep.load() for ep in entry_points(group=RERANK_ENTRY_POINT_GROUP)]
+    return RerankPluginRegistry([*builtin_rerank_plugins(outbound), *(f() for f in factories)])
 
 
 class ToolCatalog:

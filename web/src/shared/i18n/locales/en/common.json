@@ -534,6 +534,15 @@
       "full_text": "Keywords"
     },
     "vectorWeight": "Vector weight (hybrid)",
+    "fusionMode": "Hybrid fusion",
+    "fusionModes": {
+      "rrf": "Reciprocal Rank Fusion (RRF)",
+      "weighted": "Weighted score"
+    },
+    "rerank": "Rerank retrieved chunks with a rerank model",
+    "rerankProvider": "Rerank provider",
+    "rerankModel": "Rerank model",
+    "rerankHint": "Reorders the over-fetched candidate pool before final top K.",
     "topK": "Top K",
     "scoreThreshold": "Score threshold",
     "scoreThresholdHint": "Empty: no threshold.",
@@ -719,13 +728,23 @@
     },
     "app": {
       "title": "Knowledge",
-      "hint": "Every question searches these bases. Everyone who can chat with this agent can read them, so keep internal documents on an agent of their own. Each base uses its own search method; top K and the threshold below cut the merged results.",
+      "hint": "Every question searches these bases using the retrieval settings below. Everyone who can chat with this agent can read them, so keep internal documents on an agent of their own. Bases without an embedding model automatically fall back to keyword search.",
       "bases": "Knowledge bases",
       "noBases": "No knowledge bases yet.",
       "docCount_one": "{{count}} document",
       "docCount_other": "{{count}} documents",
       "openBase": "Open",
       "topKHint": "Chunks given to the model per question (1 to 20).",
+      "retrievalMode": "Retrieval mode",
+      "retrievalModeHint": "Automatic injects matching chunks before every turn; Agent-driven lets the model decide when and what to search via tools.",
+      "retrievalModes": {
+        "automatic": "Automatic (before every answer)",
+        "agent_driven": "Agent-driven (via knowledge tools)"
+      },
+      "queryRewrite": "Rewrite follow-up questions before searching",
+      "queryRewriteHint": "Resolves pronouns using recent turns (skipped on turn 1).",
+      "agentDrivenToolsHint": "Make sure the Knowledge tool (search_knowledge & read_document_context) is enabled for this agent.",
+      "openTools": "Open Tools",
       "showSources": "Show the sources under answers in the widget",
       "saved": "Knowledge settings saved.",
       "grantRead": "Grant read access",
@@ -749,7 +768,8 @@
         "query_embedding_failed": "The question could not be embedded, so only keywords were searched.",
         "no_vectors": "No vectors are stored yet, so only keywords were searched.",
         "no_keywords": "The question has no keywords.",
-        "external_failed": "The external service could not be reached."
+        "external_failed": "The external service could not be reached.",
+        "rerank_failed": "Reranking failed, so pre-rerank results were returned."
       }
     }
   },
@@ -805,6 +825,9 @@
       "knowledge_not_indexed": {
         "done": "{{name}} has indexed documents",
         "failing": "{{name}} has no indexed document yet"
+      },
+      "agent_driven_without_knowledge_tool": {
+        "failing": "Agent-driven retrieval is on, but the Knowledge tool is not enabled"
       },
       "tool_unavailable": {
         "done": "{{name}} can be used",

@@ -117,6 +117,7 @@ export function NumberSetting({
   value,
   min,
   max,
+  step,
   onChange,
   issue,
 }: {
@@ -124,6 +125,7 @@ export function NumberSetting({
   value: unknown;
   min: number;
   max: number;
+  step?: number;
   onChange: (value: number) => void;
   issue?: FieldIssue;
 }) {
@@ -133,6 +135,7 @@ export function NumberSetting({
         type="number"
         min={min}
         max={max}
+        step={step}
         value={typeof value === "number" ? value : ""}
         onChange={(event) => onChange(Number(event.target.value))}
       />

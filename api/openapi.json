@@ -459,10 +459,51 @@
       },
       "AppRetrievalBody": {
         "properties": {
+          "fusion_mode": {
+            "$ref": "#/components/schemas/FusionMode",
+            "default": "rrf"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RetrievalMethod",
+            "default": "hybrid"
+          },
+          "query_rewrite_enabled": {
+            "default": true,
+            "title": "Query Rewrite Enabled",
+            "type": "boolean"
+          },
           "rerank_enabled": {
             "default": false,
             "title": "Rerank Enabled",
             "type": "boolean"
+          },
+          "rerank_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Model"
+          },
+          "rerank_provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Provider"
+          },
+          "retrieval_mode": {
+            "$ref": "#/components/schemas/RetrievalMode",
+            "default": "automatic"
           },
           "score_threshold": {
             "anyOf": [
@@ -484,6 +525,13 @@
             "default": 4,
             "title": "Top K",
             "type": "integer"
+          },
+          "vector_weight": {
+            "default": 0.7,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vector Weight",
+            "type": "number"
           }
         },
         "title": "AppRetrievalBody",
@@ -3614,6 +3662,15 @@
         "title": "FormFieldResponse",
         "type": "object"
       },
+      "FusionMode": {
+        "description": "How hybrid retrieval fuses vector and keyword matches.",
+        "enum": [
+          "rrf",
+          "weighted"
+        ],
+        "title": "FusionMode",
+        "type": "string"
+      },
       "GeneralChunkingBody": {
         "properties": {
           "max_chars": {
@@ -4216,9 +4273,6 @@
             "default": false,
             "title": "Reader Fallback",
             "type": "boolean"
-          },
-          "retrieval": {
-            "$ref": "#/components/schemas/RetrievalBody"
           }
         },
         "required": [
@@ -4305,9 +4359,6 @@
             "default": false,
             "title": "Reader Fallback",
             "type": "boolean"
-          },
-          "retrieval": {
-            "$ref": "#/components/schemas/RetrievalBody"
           },
           "search_mode": {
             "$ref": "#/components/schemas/SearchMode"
@@ -5486,6 +5537,7 @@
           "model_missing",
           "prompt_unpublished",
           "knowledge_not_indexed",
+          "agent_driven_without_knowledge_tool",
           "tool_unavailable",
           "tool_blocked",
           "tool_changed",
@@ -5553,6 +5605,34 @@
         "title": "ReadinessResponse",
         "type": "object"
       },
+      "RerankProviderResponse": {
+        "properties": {
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_placeholder": {
+            "title": "Model Placeholder",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "configured",
+          "model_placeholder"
+        ],
+        "title": "RerankProviderResponse",
+        "type": "object"
+      },
       "Retrieval": {
         "description": "Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the\ncaller may read matched, or when the app hides sources.",
         "properties": {
@@ -5594,42 +5674,6 @@
         "title": "Retrieval",
         "type": "object"
       },
-      "RetrievalBody": {
-        "properties": {
-          "method": {
-            "$ref": "#/components/schemas/RetrievalMethod",
-            "default": "hybrid"
-          },
-          "rerank_enabled": {
-            "default": false,
-            "title": "Rerank Enabled",
-            "type": "boolean"
-          },
-          "score_threshold": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Score Threshold"
-          },
-          "top_k": {
-            "default": 4,
-            "title": "Top K",
-            "type": "integer"
-          },
-          "vector_weight": {
-            "default": 0.7,
-            "title": "Vector Weight",
-            "type": "number"
-          }
-        },
-        "title": "RetrievalBody",
-        "type": "object"
-      },
       "RetrievalMethod": {
         "enum": [
           "vector",
@@ -5639,13 +5683,59 @@
         "title": "RetrievalMethod",
         "type": "string"
       },
+      "RetrievalMode": {
+        "description": "Whether an app retrieves before every answer or lets the agent drive search via tools.",
+        "enum": [
+          "automatic",
+          "agent_driven"
+        ],
+        "title": "RetrievalMode",
+        "type": "string"
+      },
       "RetrievalTestBody": {
         "properties": {
+          "fusion_mode": {
+            "$ref": "#/components/schemas/FusionMode",
+            "default": "rrf"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RetrievalMethod",
+            "default": "hybrid"
+          },
           "query": {
             "maxLength": 2000,
             "minLength": 1,
             "title": "Query",
             "type": "string"
+          },
+          "rerank_enabled": {
+            "default": false,
+            "title": "Rerank Enabled",
+            "type": "boolean"
+          },
+          "rerank_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Model"
+          },
+          "rerank_provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Provider"
           },
           "score_threshold": {
             "anyOf": [
@@ -5661,17 +5751,18 @@
             "title": "Score Threshold"
           },
           "top_k": {
-            "anyOf": [
-              {
-                "maximum": 20.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Top K"
+            "default": 4,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "vector_weight": {
+            "default": 0.7,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vector Weight",
+            "type": "number"
           }
         },
         "required": [
@@ -5720,7 +5811,8 @@
           "query_embedding_failed",
           "no_vectors",
           "no_keywords",
-          "external_failed"
+          "external_failed",
+          "rerank_failed"
         ],
         "title": "RetrievalWarning",
         "type": "string"
@@ -13885,6 +13977,31 @@
         "summary": "Refresh",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/console/api/rerank-providers": {
+      "get": {
+        "operationId": "list_rerank_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RerankProviderResponse"
+                  },
+                  "title": "Response List Rerank Providers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rerank Providers",
+        "tags": [
+          "retrieval"
         ]
       }
     },

@@ -16,13 +16,14 @@ Without a usable query vector (no embedding model, no vectors stored yet, or the
 failing) the search falls back to keywords and says so in the result.
 """
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from domain.ingestion.text import normalize_text
-from domain.ingestion.tokens import tokenize
-from domain.retrieval.scoring import keyword_scores, weighted_score
-from enums.knowledge import ChunkMode, RetrievalMethod, SearchMode
+from domain.ingestion.tokens import query_tokens, tokenize
+from domain.retrieval.scoring import keyword_scores, rrf_score, weighted_score
+from enums.knowledge import ChunkMode, FusionMode, RetrievalMethod, SearchMode
 from libs.caller import AdminCaller, AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddingError, EmbeddingUnavailableError
 from services.external_knowledge.contracts import ExternalApiNotFoundError, ExternalCallError, ExternalQuery
@@ -31,21 +32,28 @@ from services.knowledge.contracts import (
     KnowledgeBaseId,
     KnowledgeBaseNotFoundError,
     KnowledgeBaseRecord,
+    RetrievalSettings,
     SegmentId,
 )
+from services.knowledge.validation import check_retrieval
 from services.retrieval.contracts import (
     MAX_QUERY_CHARS,
     AppKnowledgeSource,
+    AppRetrievalPolicy,
     AppRetrievalResult,
     Candidate,
+    ContextWindow,
+    DocumentContextRequest,
     ExternalSearch,
     KnowledgeBases,
     KnowledgeBaseSummary,
     MatchedChild,
+    MultiRetrievalRequest,
     QueryEmbedder,
     Requester,
     Reranker,
-    RetrievalCutoffs,
+    RerankError,
+    RerankRequest,
     RetrievalResult,
     RetrievalWarning,
     RetrievedChunk,
@@ -53,15 +61,26 @@ from services.retrieval.contracts import (
     SearchScope,
 )
 
+logger = logging.getLogger(__name__)
+
+OVERFETCH_MULTIPLIER = 5
+MIN_FETCH_LIMIT = 50
+MAX_FETCH_LIMIT = 200
+RERANK_POOL_MULTIPLIER = 3
+MIN_RERANK_POOL = 30
+MAX_RERANK_CANDIDATES = 50
+MAX_CONTEXT_NEIGHBORS = 5
+MAX_CONTEXT_READ_CHARS = 12_000
+
 
 @dataclass(frozen=True, slots=True)
 class _Request:
     workspace_id: WorkspaceId
     requester: Requester
     query: str
-    top_k: int
-    score_threshold: float | None
-    """None: no threshold (an app applies its own after merging)."""
+    settings: RetrievalSettings
+    rerank: bool = True
+    """False when `retrieve_many` will rerank the merged pool once across bases."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,15 +99,15 @@ class RetrievalService:
         caller: AdminCaller,
         kb_id: KnowledgeBaseId,
         query: str,
-        cutoffs: RetrievalCutoffs | None = None,
+        settings: RetrievalSettings | None = None,
     ) -> RetrievalResult:
         """Retrieval as an end user would get it, for an admin trying out a base.
 
-        Any admin of the workspace may test. Optional ``cutoffs`` let the admin try different
-        ``top_k`` and ``score_threshold`` values without mutating the base's saved settings. Raises
-        ``KnowledgeBaseNotFoundError``.
+        Any admin of the workspace may test with arbitrary `RetrievalSettings` without mutating the
+        base. Raises `KnowledgeBaseNotFoundError` or `InvalidKnowledgeSettingsError`.
         """
-        return self.retrieve(caller.workspace_id, kb_id, Requester(), query, cutoffs)
+        checked = check_retrieval(settings or RetrievalSettings())
+        return self.retrieve(caller.workspace_id, kb_id, Requester(), query, checked)
 
     def retrieve(
         self,
@@ -96,53 +115,111 @@ class RetrievalService:
         kb_id: KnowledgeBaseId,
         requester: Requester,
         query: str,
-        cutoffs: RetrievalCutoffs | None = None,
+        settings: RetrievalSettings | None = None,
     ) -> RetrievalResult:
-        """Chunks of `kb_id`, best first, cut by the base's own settings or explicit test cutoffs.
+        """Chunks of `kb_id`, best first, searched with the caller's `RetrievalSettings`.
 
         Raises `KnowledgeBaseNotFoundError`. An empty question finds nothing.
         """
         kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
-        settings = kb.settings.retrieval
-        effective_top_k = settings.top_k if cutoffs is None or cutoffs.top_k is None else cutoffs.top_k
-        effective_threshold = (
-            cutoffs.score_threshold if cutoffs is not None and cutoffs.override_threshold else settings.score_threshold
+        return self._search(kb, _Request(workspace_id, requester, query, settings or RetrievalSettings()))
+
+    def retrieve_many(self, request: MultiRetrievalRequest) -> RetrievalResult:
+        """Chunks across `request.knowledge_base_ids`, merged and optionally reranked once.
+
+        Raises `KnowledgeBaseNotFoundError` unless `request.skip_missing` is True.
+        """
+        settings = request.settings
+        if not request.knowledge_base_ids:
+            return RetrievalResult(chunks=(), method=settings.method)
+        will_rerank = (
+            settings.rerank_enabled
+            and self.reranker is not None
+            and bool(settings.rerank_provider)
+            and bool(settings.rerank_model)
         )
-        return self._search(kb, _Request(workspace_id, requester, query, effective_top_k, effective_threshold))
+        per_kb_top_k = min(MAX_RERANK_CANDIDATES, max(settings.top_k * 2, 20)) if will_rerank else settings.top_k
+        per_kb_settings = replace(settings, top_k=per_kb_top_k, score_threshold=None, rerank_enabled=False)
+        sub_req = _Request(request.workspace_id, request.requester, request.query, per_kb_settings, rerank=False)
+        order = {kb_id: i for i, kb_id in enumerate(request.knowledge_base_ids)}
+        chunks: list[RetrievedChunk] = []
+        warnings: list[RetrievalWarning] = []
+        for kb_id in request.knowledge_base_ids:
+            try:
+                kb = self.knowledge_bases.get_knowledge_base(request.workspace_id, kb_id)
+            except KnowledgeBaseNotFoundError:
+                if request.skip_missing:
+                    continue
+                raise
+            result = self._search(kb, sub_req)
+            chunks.extend(result.chunks)
+            warnings.extend(result.warnings)
+        chunks.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
+        if will_rerank and chunks:
+            text = normalize_text(request.query)[:MAX_QUERY_CHARS]
+            rerank_req = RerankRequest(
+                workspace_id=request.workspace_id,
+                provider=settings.rerank_provider or "",
+                model=settings.rerank_model or "",
+                query=text,
+                chunks=chunks[:MAX_RERANK_CANDIDATES],
+                top_n=settings.top_k,
+            )
+            chunks, rerank_warning = self._rerank(rerank_req)
+            if rerank_warning is not None:
+                warnings.append(rerank_warning)
+        if settings.score_threshold is not None:
+            chunks = [c for c in chunks if c.score >= settings.score_threshold]
+        return RetrievalResult(
+            chunks=tuple(chunks[: settings.top_k]),
+            method=settings.method,
+            warnings=tuple(dict.fromkeys(warnings)),
+        )
+
+    def retrieval_policy(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRetrievalPolicy:
+        """How chat should retrieve for `app_id` before calling the model."""
+        knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
+        settings = knowledge.retrieval
+        return AppRetrievalPolicy(
+            has_knowledge=bool(knowledge.knowledge_base_ids),
+            retrieval_mode=settings.retrieval_mode,
+            query_rewrite_enabled=settings.query_rewrite_enabled,
+            show_sources=settings.show_sources,
+        )
 
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
-        """Chunks from every knowledge base of the app, best first.
+        """Chunks from every knowledge base of the app, searched and merged with the app's settings.
 
-        Each base searches with its own method and weights and returns up to the app's `top_k`;
-        the merged list is cut by the app's threshold and `top_k` (sources: an established
-        platform's retrieval across several knowledge bases). Scores are comparable because every
-        method scores on 0..1; bases on different embedding models are not perfectly comparable,
-        which an app-level rerank model will fix once one exists. Raises `AppNotFoundError`.
+        Raises `AppNotFoundError`.
         """
         knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
         settings = knowledge.retrieval
         if not knowledge.knowledge_base_ids:
             return AppRetrievalResult(show_sources=settings.show_sources)
-        request = _Request(workspace_id, requester, query, settings.top_k, None)
-        order = {kb_id: i for i, kb_id in enumerate(knowledge.knowledge_base_ids)}
-        chunks: list[RetrievedChunk] = []
-        warnings: list[RetrievalWarning] = []
-        for kb_id in knowledge.knowledge_base_ids:
-            try:
-                kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
-            except KnowledgeBaseNotFoundError:
-                continue  # deleted after the app settings were read
-            result = self._search(kb, request)
-            chunks.extend(result.chunks)
-            warnings.extend(result.warnings)
-        if settings.score_threshold is not None:
-            chunks = [c for c in chunks if c.score >= settings.score_threshold]
-        chunks.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
+        result = self.retrieve_many(
+            MultiRetrievalRequest(
+                workspace_id=workspace_id,
+                knowledge_base_ids=knowledge.knowledge_base_ids,
+                requester=requester,
+                query=query,
+                settings=RetrievalSettings(
+                    method=settings.method,
+                    fusion_mode=settings.fusion_mode,
+                    vector_weight=settings.vector_weight,
+                    top_k=settings.top_k,
+                    score_threshold=settings.score_threshold,
+                    rerank_enabled=settings.rerank_enabled,
+                    rerank_provider=settings.rerank_provider,
+                    rerank_model=settings.rerank_model,
+                ),
+                skip_missing=True,
+            )
+        )
         return AppRetrievalResult(
-            chunks=tuple(chunks[: settings.top_k]),
-            warnings=tuple(dict.fromkeys(warnings)),
+            chunks=result.chunks,
+            warnings=result.warnings,
             show_sources=settings.show_sources,
             searched=True,
         )
@@ -168,8 +245,26 @@ class RetrievalService:
             readable.append(KnowledgeBaseSummary(kb.id, kb.settings.name, kb.settings.description))
         return readable
 
+    def read_document_context(self, request: DocumentContextRequest) -> list[RetrievedChunk]:
+        """Read neighboring top-level segments around `request.position` within the app's readable bases."""
+        knowledge = self.apps.get_app_knowledge(request.workspace_id, request.app_id)
+        if not knowledge.knowledge_base_ids:
+            return []
+        before = min(max(0, request.before), MAX_CONTEXT_NEIGHBORS)
+        after = min(max(0, request.after), MAX_CONTEXT_NEIGHBORS)
+        window = ContextWindow(
+            workspace_id=request.workspace_id,
+            knowledge_base_ids=knowledge.knowledge_base_ids,
+            document_id=request.document_id,
+            position=max(1, request.position),
+            before=before,
+            after=after,
+        )
+        chunks = self.index.read_context(window)
+        return _cap_context_chars(chunks, MAX_CONTEXT_READ_CHARS)
+
     def _search(self, kb: KnowledgeBaseRecord, request: "_Request") -> RetrievalResult:
-        settings = kb.settings.retrieval
+        settings = request.settings
         method = settings.method if kb.search_mode is SearchMode.HYBRID else RetrievalMethod.FULL_TEXT
         text = normalize_text(request.query)[:MAX_QUERY_CHARS]
         if not text:
@@ -186,13 +281,36 @@ class RetrievalService:
                 method = RetrievalMethod.FULL_TEXT
                 warnings.append(warning or RetrievalWarning.QUERY_EMBEDDING_FAILED)
 
-        tokens = tokenize(text)
+        tokens = query_tokens(text)
         if method is not RetrievalMethod.VECTOR and not tokens:
             warnings.append(RetrievalWarning.NO_KEYWORDS)
-        candidates = self._candidates(scope, method, vector, tokens, request.top_k)
-        chunks = _best(kb, candidates, tokens, method, request)
-        if settings.rerank_enabled and self.reranker is not None and chunks:
-            chunks = self.reranker.rerank(text, chunks, request.top_k)
+        fetch_limit = min(MAX_FETCH_LIMIT, max(settings.top_k * OVERFETCH_MULTIPLIER, MIN_FETCH_LIMIT))
+        pool = self._candidates(scope, method, vector, tokens, fetch_limit)
+        chunks = _scored(kb.id, pool, tokens, method, settings)
+        if (
+            request.rerank
+            and settings.rerank_enabled
+            and self.reranker is not None
+            and settings.rerank_provider
+            and settings.rerank_model
+            and chunks
+        ):
+            pool_size = min(MAX_RERANK_CANDIDATES, max(settings.top_k * RERANK_POOL_MULTIPLIER, MIN_RERANK_POOL))
+            chunks, rerank_warning = self._rerank(
+                RerankRequest(
+                    workspace_id=request.workspace_id,
+                    provider=settings.rerank_provider,
+                    model=settings.rerank_model,
+                    query=text,
+                    chunks=chunks[:pool_size],
+                    top_n=settings.top_k,
+                )
+            )
+            if rerank_warning is not None:
+                warnings.append(rerank_warning)
+        if settings.score_threshold is not None:
+            chunks = [c for c in chunks if c.score >= settings.score_threshold]
+        chunks = chunks[: settings.top_k]
         if kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
             chunks = self._parents(scope, chunks)
         return RetrievalResult(chunks=tuple(chunks), method=method, warnings=tuple(warnings))
@@ -201,11 +319,12 @@ class RetrievalService:
         self, kb: KnowledgeBaseRecord, source: ExternalSource, request: "_Request", text: str
     ) -> RetrievalResult:
         """Ask the external service."""
+        settings = request.settings
         query = ExternalQuery(
             knowledge_id=source.knowledge_id,
             query=text,
-            top_k=request.top_k,
-            score_threshold=request.score_threshold or 0.0,
+            top_k=settings.top_k,
+            score_threshold=settings.score_threshold or 0.0,
         )
         try:
             records = self.external.search(request.workspace_id, source, query, request.requester)
@@ -225,10 +344,10 @@ class RetrievalService:
                 keyword_score=None,
             )
             for position, record in enumerate(records)
-            if request.score_threshold is None or record.score >= request.score_threshold
+            if settings.score_threshold is None or record.score >= settings.score_threshold
         ]
         chunks.sort(key=lambda c: (-c.score, c.position))
-        return RetrievalResult(chunks=tuple(chunks[: request.top_k]), method=None)
+        return RetrievalResult(chunks=tuple(chunks[: settings.top_k]), method=None)
 
     def _candidates(
         self,
@@ -237,16 +356,28 @@ class RetrievalService:
         vector: Sequence[float] | None,
         tokens: Sequence[str],
         limit: int,
-    ) -> list[Candidate]:
-        """Union of the vector and keyword candidates the method uses, without duplicates."""
+    ) -> "_CandidatePool":
+        """Union of vector and keyword candidates with their 1-based rank in each branch."""
         found: dict[SegmentId, Candidate] = {}
+        vector_ranks: dict[SegmentId, int] = {}
+        keyword_ranks: dict[SegmentId, int] = {}
         if vector is not None:
-            for candidate in self.index.vector_search(scope, vector, limit):
+            for rank, candidate in enumerate(self.index.vector_search(scope, vector, limit), start=1):
+                vector_ranks.setdefault(candidate.segment_id, rank)
                 found.setdefault(candidate.segment_id, candidate)
         if method is not RetrievalMethod.VECTOR and tokens:
-            for candidate in self.index.keyword_search(scope, tokens, vector, limit):
+            for rank, candidate in enumerate(self.index.keyword_search(scope, tokens, vector, limit), start=1):
+                keyword_ranks.setdefault(candidate.segment_id, rank)
                 found.setdefault(candidate.segment_id, candidate)
-        return list(found.values())
+        return _CandidatePool(list(found.values()), vector_ranks, keyword_ranks)
+
+    def _rerank(self, request: RerankRequest) -> tuple[list[RetrievedChunk], RetrievalWarning | None]:
+        assert self.reranker is not None
+        try:
+            return self.reranker.rerank(request), None
+        except RerankError as error:
+            logger.warning("Rerank failed for provider=%s model=%s: %s", request.provider, request.model, error.message)
+            return list(request.chunks), RetrievalWarning.RERANK_FAILED
 
     def _query_vector(
         self, workspace_id: WorkspaceId, kb: KnowledgeBaseRecord, text: str
@@ -291,28 +422,41 @@ class RetrievalService:
         return result
 
 
-def _best(
-    kb: KnowledgeBaseRecord,
-    candidates: list[Candidate],
-    query_tokens: Sequence[str],
+@dataclass(frozen=True, slots=True)
+class _CandidatePool:
+    candidates: list[Candidate]
+    vector_ranks: dict[SegmentId, int]
+    keyword_ranks: dict[SegmentId, int]
+
+
+def _scored(
+    kb_id: KnowledgeBaseId,
+    pool: _CandidatePool,
+    tokens: Sequence[str],
     method: RetrievalMethod,
-    request: "_Request",
+    retrieval: RetrievalSettings,
 ) -> list[RetrievedChunk]:
+    candidates = pool.candidates
     keywords: list[float | None] = [None] * len(candidates)
     if method is not RetrievalMethod.VECTOR:
-        keywords = list(keyword_scores(query_tokens, [tokenize(c.content) for c in candidates]))
+        keywords = list(keyword_scores(tokens, [tokenize(c.content) for c in candidates]))
     chunks = []
     for candidate, keyword in zip(candidates, keywords, strict=True):
         vector = candidate.vector_score if method is not RetrievalMethod.FULL_TEXT else None
         if method is RetrievalMethod.HYBRID:
-            score = weighted_score(vector or 0.0, keyword or 0.0, kb.settings.retrieval.vector_weight)
+            if retrieval.fusion_mode is FusionMode.RRF:
+                score = rrf_score(
+                    pool.vector_ranks.get(candidate.segment_id),
+                    pool.keyword_ranks.get(candidate.segment_id),
+                    retrieval.vector_weight,
+                )
+            else:
+                score = weighted_score(vector or 0.0, keyword or 0.0, retrieval.vector_weight)
         else:
             score = (vector if method is RetrievalMethod.VECTOR else keyword) or 0.0
-        if request.score_threshold is not None and score < request.score_threshold:
-            continue
-        chunks.append(_chunk(kb.id, candidate, score, vector, keyword))
+        chunks.append(_chunk(kb_id, candidate, score, vector, keyword))
     chunks.sort(key=lambda c: (-c.score, str(c.document_id), c.position))
-    return chunks[: request.top_k]
+    return chunks
 
 
 def _chunk(
@@ -331,3 +475,14 @@ def _chunk(
         keyword_score=keyword,
         parent_id=candidate.parent_id,
     )
+
+
+def _cap_context_chars(chunks: list[RetrievedChunk], max_chars: int) -> list[RetrievedChunk]:
+    kept: list[RetrievedChunk] = []
+    total = 0
+    for chunk in chunks:
+        if kept and total + len(chunk.content) > max_chars:
+            break
+        kept.append(chunk)
+        total += len(chunk.content)
+    return kept

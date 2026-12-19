@@ -11,7 +11,6 @@ import {
   ChunkingFields,
   NameFields,
   readKnowledgeSettings,
-  RetrievalFields,
 } from "../knowledge-settings-fields";
 import { ChunkPreviewPanel } from "./chunk-preview-panel";
 import { EmbeddingFields, ReaderFields } from "../source-fields";
@@ -51,9 +50,6 @@ export function SettingsStep({
         </Panel>
         <Panel title={t("knowledge.embedding")}>
           <EmbeddingFields />
-        </Panel>
-        <Panel title={t("knowledge.retrieval")} description={t("knowledge.retrievalHint")}>
-          <RetrievalFields />
         </Panel>
         <FormError>{error}</FormError>
         <div className="flex justify-between">

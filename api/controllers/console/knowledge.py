@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, RetrievalMethod, SearchMode
+from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, SearchMode
 from extensions.dependencies import ServicesDep
 from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
@@ -24,7 +24,6 @@ from services.knowledge.contracts import (
     KnowledgeBaseRecord,
     KnowledgeBaseSettings,
     ParentChildChunking,
-    RetrievalSettings,
     SegmentId,
     SegmentRecord,
 )
@@ -57,14 +56,6 @@ class EmbeddingBody(BaseModel):
     model: str | None = Field(default=None, max_length=200)
 
 
-class RetrievalBody(BaseModel):
-    method: RetrievalMethod = RetrievalMethod.HYBRID
-    vector_weight: float = 0.7
-    top_k: int = 4
-    score_threshold: float | None = None
-    rerank_enabled: bool = False
-
-
 class ExternalSourceBody(BaseModel):
     api_id: UUID
     knowledge_id: str = Field(min_length=1, max_length=512)
@@ -78,7 +69,6 @@ class KnowledgeBaseBody(BaseModel):
     embedding: EmbeddingBody = Field(default_factory=EmbeddingBody)
     reader: ReaderKind = ReaderKind.BUILTIN
     reader_fallback: bool = False
-    retrieval: RetrievalBody = Field(default_factory=RetrievalBody)
     external: ExternalSourceBody | None = None
     """Set to create an external knowledge base, searched by that connection. Fixed at creation."""
 
@@ -191,7 +181,6 @@ def _settings(body: KnowledgeBaseBody) -> KnowledgeBaseSettings:
         embedding=EmbeddingChoice(provider=body.embedding.provider, model=body.embedding.model),
         reader=body.reader,
         reader_fallback=body.reader_fallback,
-        retrieval=RetrievalSettings(**body.retrieval.model_dump()),
         external=(
             ExternalSource(api_id=ExternalApiId(body.external.api_id), knowledge_id=body.external.knowledge_id)
             if body.external
@@ -213,7 +202,6 @@ def _chunking_body(record: KnowledgeBaseRecord) -> GeneralChunkingBody | ParentC
 
 def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
     settings = record.settings
-    retrieval = settings.retrieval
     return KnowledgeBaseResponse(
         id=record.id,
         name=settings.name,
@@ -222,13 +210,6 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
         embedding=EmbeddingBody(provider=settings.embedding.provider, model=settings.embedding.model),
         reader=settings.reader,
         reader_fallback=settings.reader_fallback,
-        retrieval=RetrievalBody(
-            method=retrieval.method,
-            vector_weight=retrieval.vector_weight,
-            top_k=retrieval.top_k,
-            score_threshold=retrieval.score_threshold,
-            rerank_enabled=retrieval.rerank_enabled,
-        ),
         external=(
             ExternalSourceBody(api_id=settings.external.api_id, knowledge_id=settings.external.knowledge_id)
             if settings.external

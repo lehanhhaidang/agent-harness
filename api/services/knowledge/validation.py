@@ -42,7 +42,6 @@ def check_settings(settings: KnowledgeBaseSettings) -> KnowledgeBaseSettings:
         return KnowledgeBaseSettings(
             name=name,
             description=description,
-            retrieval=check_retrieval(settings.retrieval),
             external=ExternalSource(api_id=settings.external.api_id, knowledge_id=knowledge_id),
         )
     return KnowledgeBaseSettings(
@@ -52,7 +51,6 @@ def check_settings(settings: KnowledgeBaseSettings) -> KnowledgeBaseSettings:
         embedding=check_embedding(settings.embedding),
         reader=settings.reader,
         reader_fallback=settings.reader_fallback,
-        retrieval=check_retrieval(settings.retrieval),
     )
 
 
@@ -89,6 +87,16 @@ def check_embedding(embedding: EmbeddingChoice) -> EmbeddingChoice:
     return EmbeddingChoice(provider=provider, model=model)
 
 
+def _check_rerank(enabled: bool, provider: str | None, model: str | None) -> tuple[str | None, str | None]:
+    clean_provider = (provider or "").strip() or None
+    clean_model = (model or "").strip() or None
+    if enabled and (clean_provider is None or clean_model is None):
+        raise InvalidKnowledgeSettingsError("Choose both a rerank provider and a model to enable reranking.")
+    if (clean_provider is None) != (clean_model is None):
+        raise InvalidKnowledgeSettingsError("Choose both a rerank provider and a model, or neither.")
+    return clean_provider, clean_model
+
+
 def check_retrieval(retrieval: RetrievalSettings) -> RetrievalSettings:
     if not 0.0 <= retrieval.vector_weight <= 1.0:
         raise InvalidKnowledgeSettingsError("The vector weight must be between 0 and 1.")
@@ -96,16 +104,37 @@ def check_retrieval(retrieval: RetrievalSettings) -> RetrievalSettings:
         raise InvalidKnowledgeSettingsError(f"Top K must be between 1 and {MAX_TOP_K}.")
     if retrieval.score_threshold is not None and not 0.0 <= retrieval.score_threshold <= 1.0:
         raise InvalidKnowledgeSettingsError("The score threshold must be between 0 and 1.")
-    if retrieval.rerank_enabled:
-        raise InvalidKnowledgeSettingsError("Reranking needs a rerank model, and none is installed yet.")
-    return retrieval
+    provider, model = _check_rerank(retrieval.rerank_enabled, retrieval.rerank_provider, retrieval.rerank_model)
+    return RetrievalSettings(
+        method=retrieval.method,
+        fusion_mode=retrieval.fusion_mode,
+        vector_weight=retrieval.vector_weight,
+        top_k=retrieval.top_k,
+        score_threshold=retrieval.score_threshold,
+        rerank_enabled=retrieval.rerank_enabled,
+        rerank_provider=provider,
+        rerank_model=model,
+    )
 
 
 def check_app_retrieval(retrieval: AppRetrievalSettings) -> AppRetrievalSettings:
+    if not 0.0 <= retrieval.vector_weight <= 1.0:
+        raise InvalidKnowledgeSettingsError("The vector weight must be between 0 and 1.")
     if not 1 <= retrieval.top_k <= MAX_TOP_K:
         raise InvalidKnowledgeSettingsError(f"Top K must be between 1 and {MAX_TOP_K}.")
     if retrieval.score_threshold is not None and not 0.0 <= retrieval.score_threshold <= 1.0:
         raise InvalidKnowledgeSettingsError("The score threshold must be between 0 and 1.")
-    if retrieval.rerank_enabled:
-        raise InvalidKnowledgeSettingsError("Reranking needs a rerank model, and none is installed yet.")
-    return retrieval
+    provider, model = _check_rerank(retrieval.rerank_enabled, retrieval.rerank_provider, retrieval.rerank_model)
+    return AppRetrievalSettings(
+        method=retrieval.method,
+        fusion_mode=retrieval.fusion_mode,
+        vector_weight=retrieval.vector_weight,
+        top_k=retrieval.top_k,
+        score_threshold=retrieval.score_threshold,
+        rerank_enabled=retrieval.rerank_enabled,
+        rerank_provider=provider,
+        rerank_model=model,
+        show_sources=retrieval.show_sources,
+        retrieval_mode=retrieval.retrieval_mode,
+        query_rewrite_enabled=retrieval.query_rewrite_enabled,
+    )

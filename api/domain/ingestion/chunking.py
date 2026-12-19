@@ -23,6 +23,7 @@ Invariants:
 """
 
 import re
+from bisect import bisect_right
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
@@ -33,6 +34,9 @@ _LEVELS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?<=[,;:])[ ]+|(?<=[，、；：])"),
     re.compile(r"[ ]+"),
 )
+_TERMINAL_PUNCTUATION = frozenset(".!?:;\"'”’)]。！？；：」』】）…")
+_CJK_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]")
+_BLOCK_START = re.compile(r"^(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|\|)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +72,17 @@ def split_text(text: str, max_chars: int, overlap_chars: int = 0) -> list[str]:
     return [chunk for chunk in (c.strip() for c in _merge(units, max_chars, overlap_chars)) if chunk]
 
 
-def general_chunks(sections: Sequence[Section], max_chars: int, overlap_chars: int) -> list[Chunk]:
+def general_chunks(
+    sections: Sequence[Section], max_chars: int, overlap_chars: int, *, continuous: bool = False
+) -> list[Chunk]:
+    if continuous and len(sections) > 1:
+        joined, spans = _join_sections(sections)
+        if not joined:
+            return []
+        return [
+            Chunk(position=pos, content=content, page=_page_at(offset, spans))
+            for pos, (offset, content) in enumerate(_split_with_offsets(joined, max_chars, overlap_chars), start=1)
+        ]
     chunks: list[Chunk] = []
     for section in sections:
         for content in split_text(section.text, max_chars, overlap_chars):
@@ -77,8 +91,21 @@ def general_chunks(sections: Sequence[Section], max_chars: int, overlap_chars: i
 
 
 def paragraph_parent_chunks(
-    sections: Sequence[Section], parent_max_chars: int, child_max_chars: int
+    sections: Sequence[Section], parent_max_chars: int, child_max_chars: int, *, continuous: bool = False
 ) -> list[ParentChunk]:
+    if continuous and len(sections) > 1:
+        joined, spans = _join_sections(sections)
+        if not joined:
+            return []
+        return [
+            ParentChunk(
+                position=pos,
+                content=content,
+                page=_page_at(offset, spans),
+                children=tuple(split_text(content, child_max_chars)),
+            )
+            for pos, (offset, content) in enumerate(_split_with_offsets(joined, parent_max_chars), start=1)
+        ]
     parents: list[ParentChunk] = []
     for section in sections:
         for content in split_text(section.text, parent_max_chars):
@@ -87,8 +114,17 @@ def paragraph_parent_chunks(
     return parents
 
 
-def full_document_parent_chunk(sections: Sequence[Section], child_max_chars: int) -> list[ParentChunk]:
-    """One parent holding the whole document; children are cut per section so none crosses a page."""
+def full_document_parent_chunk(
+    sections: Sequence[Section], child_max_chars: int, *, continuous: bool = False
+) -> list[ParentChunk]:
+    """One parent holding the whole document; children span pages when `continuous` is True."""
+    if continuous and len(sections) > 1:
+        content, _ = _join_sections(sections)
+        if not content:
+            return []
+        children = tuple(split_text(content, child_max_chars))
+        page = next((s.page for s in sections if s.text.strip()), None)
+        return [ParentChunk(position=1, content=content, page=page, children=children)]
     content = "\n\n".join(s.text.strip() for s in sections if s.text.strip())
     if not content:
         return []
@@ -148,3 +184,74 @@ def _overlap(previous: str, overlap_chars: int, unit: str, max_chars: int) -> st
         tail = tail[tail.index(" ") + 1 :]
     tail = tail.lstrip() + previous[len(body) :]
     return tail if len((tail + unit).rstrip()) <= max_chars else ""
+
+
+def _split_with_offsets(text: str, max_chars: int, overlap_chars: int = 0) -> list[tuple[int, str]]:
+    """Like `split_text`, paired with each chunk's starting character offset in `text`."""
+    if max_chars < 1 or not 0 <= overlap_chars < max_chars:
+        raise ValueError("need max_chars >= 1 and 0 <= overlap_chars < max_chars")
+    units = list(_units(text, max_chars, 0))
+    result: list[tuple[int, str]] = []
+    current = ""
+    current_start = 0
+    cursor = 0
+    for unit in units:
+        if current.strip() and len((current + unit).rstrip()) > max_chars:
+            stripped = current.strip()
+            leading = len(current) - len(current.lstrip())
+            result.append((current_start + leading, stripped))
+            overlap = _overlap(current, overlap_chars, unit, max_chars)
+            current_start = cursor - len(overlap)
+            current = overlap
+        if not current:
+            current_start = cursor
+        current += unit
+        cursor += len(unit)
+    if current.strip():
+        leading = len(current) - len(current.lstrip())
+        result.append((current_start + leading, current.strip()))
+    return result
+
+
+def _join_sections(sections: Sequence[Section]) -> tuple[str, list[tuple[int, int | None]]]:
+    """Join consecutive prose sections, preserving each section's start offset and page number."""
+    parts: list[str] = []
+    spans: list[tuple[int, int | None]] = []
+    offset = 0
+    previous_text = ""
+    for section in sections:
+        body = section.text.strip()
+        if not body:
+            continue
+        if parts:
+            separator = _section_separator(previous_text, body)
+            parts.append(separator)
+            offset += len(separator)
+        spans.append((offset, section.page))
+        parts.append(body)
+        offset += len(body)
+        previous_text = body
+    return "".join(parts), spans
+
+
+def _section_separator(previous: str, following: str) -> str:
+    """Keep mid-sentence page breaks whole; separate paragraphs and headings with a blank line."""
+    if _BLOCK_START.match(following):
+        return "\n\n"
+    last_char = previous[-1]
+    first_char = following[0]
+    if last_char in _TERMINAL_PUNCTUATION:
+        return "\n\n"
+    if _CJK_CHAR.match(last_char) and _CJK_CHAR.match(first_char):
+        return ""
+    if first_char.islower():
+        return " "
+    return "\n\n"
+
+
+def _page_at(offset: int, spans: Sequence[tuple[int, int | None]]) -> int | None:
+    if not spans:
+        return None
+    starts = [start for start, _ in spans]
+    index = max(0, bisect_right(starts, max(0, offset)) - 1)
+    return spans[index][1]

@@ -15,7 +15,7 @@ from enums.tools import AdminToolGroup
 from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from services.chat.events import InputRequest, RunEvent, Usage
 from services.files.contracts import FileId
-from services.retrieval.contracts import AppRetrievalResult, Requester
+from services.retrieval.contracts import AppRetrievalPolicy, AppRetrievalResult, Requester
 
 ConversationId = NewType("ConversationId", UUID)
 RunId = NewType("RunId", UUID)
@@ -82,6 +82,8 @@ class MessageSource:
     page: int | None
     score: float
     content: str
+    segment_position: int | None = None
+    """1-based segment position within `document_id`, for `read_document_context`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -670,6 +672,10 @@ class ChatConfigSource(Protocol):
 
 
 class KnowledgeRetriever(Protocol):
+    def retrieval_policy(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRetrievalPolicy:
+        """Whether automatic retrieval or agent-driven tools run for `app_id`."""
+        ...
+
     def retrieve_for_app(
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
