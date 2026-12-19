@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
+import { ComboboxInput } from "./combobox";
 import { Field, FieldControl } from "./field";
 import { SelectField, type SelectOption } from "./select";
 import { FieldSkeleton } from "./skeleton";
@@ -22,6 +23,11 @@ export type PairedModelFieldsProps = {
   modelLabel: ReactNode;
   modelDescription?: ReactNode;
   modelPlaceholder?: string;
+  modelSuggestions?: readonly string[];
+  modelSuggestionsByProvider?: Readonly<Record<string, readonly string[]>>;
+  modelPlaceholdersByProvider?: Readonly<Record<string, string | undefined>>;
+  onAddModel?: (provider: string, model: string) => void;
+  onRemoveModel?: (provider: string, model: string) => void;
   onCommit?: (next: PairedModelValue) => void;
   onChange?: (next: PairedModelValue) => void;
 };
@@ -30,11 +36,22 @@ export type PairedModelFieldsProps = {
  * Paired `(provider, model)` controls shared by chat models and embedding models.
  * Selecting the empty option clears both and commits immediately; selecting a provider
  * focuses the model input if empty and commits once focus leaves the pair (or on Enter).
+ * When `modelSuggestions` is provided, renders the shared `ComboboxInput`.
  */
 export function PairedModelFields(props: PairedModelFieldsProps) {
   const { provider, model, loading, emptyLabel, options, onCommit, onChange } = props;
-  const { providerLabel, providerDescription, modelLabel, modelDescription, modelPlaceholder } =
-    props;
+  const {
+    providerLabel,
+    providerDescription,
+    modelLabel,
+    modelDescription,
+    modelPlaceholder,
+    modelSuggestions,
+    modelSuggestionsByProvider,
+    modelPlaceholdersByProvider,
+    onAddModel,
+    onRemoveModel,
+  } = props;
   const groupRef = useRef<HTMLDivElement>(null);
   const modelRef = useRef<HTMLInputElement>(null);
   const [selectedProvider, setSelectedProvider] = useState(provider ?? "");
@@ -47,9 +64,26 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
     setModelText(model ?? "");
   }
 
+  const activeSuggestions = modelSuggestionsByProvider
+    ? (modelSuggestionsByProvider[selectedProvider] ?? [])
+    : (modelSuggestions ?? []);
+  const activePlaceholder = modelPlaceholdersByProvider?.[selectedProvider] ?? modelPlaceholder;
+  const hasSuggestions = Boolean(
+    modelSuggestionsByProvider ? selectedProvider !== "" : activeSuggestions.length > 0,
+  );
+  const modelDisabled = onCommit || onChange ? selectedProvider === "" : false;
+
+  function maybeAddModel(targetProvider: string, targetModel: string) {
+    if (!onAddModel || !targetProvider || !targetModel) return;
+    if (!activeSuggestions.includes(targetModel)) {
+      onAddModel(targetProvider, targetModel);
+    }
+  }
+
   function commitIfComplete(nextProvider: string, nextModel: string) {
-    if (!onCommit) return;
     const trimmed = nextModel.trim();
+    if (nextProvider && trimmed) maybeAddModel(nextProvider, trimmed);
+    if (!onCommit) return;
     const normalized: PairedModelValue =
       nextProvider === ""
         ? { provider: null, model: null }
@@ -112,8 +146,8 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
           description={providerDescription}
           value={selectedProvider}
           onValueChange={handleProviderChange}
-          onOpenChange={(open) => {
-            if (!open) {
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
               requestAnimationFrame(() => {
                 if (groupRef.current && !groupRef.current.contains(document.activeElement)) {
                   commitIfComplete(selectedProvider, modelText);
@@ -125,19 +159,40 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
         />
       )}
       <Field label={modelLabel} description={modelDescription}>
-        <FieldControl
-          ref={modelRef}
-          name="model"
-          maxLength={200}
-          value={modelText}
-          onChange={(event) => {
-            setModelText(event.target.value);
-            notifyChange(selectedProvider, event.target.value);
-          }}
-          disabled={onCommit || onChange ? selectedProvider === "" : false}
-          placeholder={modelPlaceholder}
-          onKeyDown={handleKeyDown}
-        />
+        {hasSuggestions ? (
+          <ComboboxInput
+            ref={modelRef}
+            name="model"
+            maxLength={200}
+            value={modelText}
+            options={activeSuggestions}
+            disabled={modelDisabled}
+            placeholder={activePlaceholder}
+            onValueChange={(next) => {
+              setModelText(next);
+              notifyChange(selectedProvider, next);
+            }}
+            onSelectOption={(item) => commitIfComplete(selectedProvider, item)}
+            onRemoveOption={
+              onRemoveModel ? (item) => onRemoveModel(selectedProvider, item) : undefined
+            }
+            onCommit={onCommit ? (val) => commitIfComplete(selectedProvider, val) : undefined}
+          />
+        ) : (
+          <FieldControl
+            ref={modelRef}
+            name="model"
+            maxLength={200}
+            value={modelText}
+            onChange={(event) => {
+              setModelText(event.target.value);
+              notifyChange(selectedProvider, event.target.value);
+            }}
+            disabled={modelDisabled}
+            placeholder={activePlaceholder}
+            onKeyDown={handleKeyDown}
+          />
+        )}
       </Field>
     </div>
   );

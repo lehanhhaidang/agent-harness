@@ -100,6 +100,8 @@ from services.mcp.contracts import (
 )
 from services.providers.contracts import (
     CredentialsNotConfiguredError,
+    CustomProviderNotFoundError,
+    CustomProviderSlugTakenError,
     InvalidCredentialsInputError,
     ProvidersError,
     UnknownProviderError,
@@ -202,6 +204,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     EmailTakenError: (status.HTTP_409_CONFLICT, "email_taken"),
     MemberNotFoundError: (status.HTTP_404_NOT_FOUND, "member_not_found"),
     UnknownProviderError: (status.HTTP_404_NOT_FOUND, "unknown_provider"),
+    CustomProviderNotFoundError: (status.HTTP_404_NOT_FOUND, "custom_provider_not_found"),
+    CustomProviderSlugTakenError: (status.HTTP_409_CONFLICT, "custom_provider_exists"),
     CredentialsNotConfiguredError: (status.HTTP_404_NOT_FOUND, "credentials_not_configured"),
     InvalidCredentialsInputError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_credentials_input"),
     UnknownToolPluginError: (status.HTTP_404_NOT_FOUND, "tool_plugin_not_found"),

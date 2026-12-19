@@ -38,7 +38,7 @@ from providers.tool.wikipedia import WikipediaToolPlugin
 from services.admin_tools.service import AdminToolService
 from services.channels.contracts import ChannelPlugin, UnknownChannelError
 from services.embeddings.contracts import EmbeddingPlugin
-from services.providers.contracts import ModelPlugin, UnknownProviderError
+from services.providers.contracts import CUSTOM_PROVIDER_PREFIX, ModelPlugin, UnknownProviderError
 from services.retrieval.contracts import RerankPlugin
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
 from services.tools.contracts import ToolPlugin, UnknownToolError, UnknownToolPluginError
@@ -74,7 +74,8 @@ class PluginCatalog:
         self, provider: str, model: str, credentials: dict[str, str], http_client: httpx.AsyncClient
     ) -> Model:
         """A Pydantic AI model from the named plugin, sending through `http_client`. Raises `UnknownProviderError`."""
-        plugin = self.get(provider)
+        target = "openai" if provider.startswith(CUSTOM_PROVIDER_PREFIX) else provider
+        plugin = self.get(target)
         if not isinstance(plugin, PydanticAIModelPlugin):
             raise UnknownProviderError
         return plugin.build_model(credentials, model, http_client)

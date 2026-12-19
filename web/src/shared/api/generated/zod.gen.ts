@@ -454,6 +454,51 @@ export const zCredentialsResponse = z.object({
 });
 
 /**
+ * CustomProviderCheckRequest
+ */
+export const zCustomProviderCheckRequest = z.object({
+    api_key: z.string().max(512).nullish(),
+    base_url: z.string().max(2048).nullish(),
+    model: z.string().min(1).max(200)
+});
+
+/**
+ * CustomProviderCreateRequest
+ */
+export const zCustomProviderCreateRequest = z.object({
+    api_key: z.string().max(512).nullish(),
+    base_url: z.string().min(1).max(2048),
+    label: z.string().min(1).max(120),
+    models: z.array(z.string()).optional()
+});
+
+/**
+ * CustomProviderResponse
+ */
+export const zCustomProviderResponse = z.object({
+    base_url: z.string(),
+    created_at: z.iso.datetime(),
+    has_api_key: z.boolean(),
+    id: z.uuid(),
+    label: z.string(),
+    masked_api_key: z.string().nullable(),
+    models: z.array(z.string()),
+    provider: z.string(),
+    slug: z.string(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CustomProviderUpdateRequest
+ */
+export const zCustomProviderUpdateRequest = z.object({
+    api_key: z.string().max(512).nullish(),
+    base_url: z.string().min(1).max(2048),
+    label: z.string().min(1).max(120),
+    models: z.array(z.string()).optional()
+});
+
+/**
  * DailyUsageResponse
  */
 export const zDailyUsageResponse = z.object({
@@ -1308,16 +1353,33 @@ export const zEmbeddingCheckResponse = z.object({
 });
 
 /**
+ * ProviderModelRequest
+ */
+export const zProviderModelRequest = z.object({
+    model: z.string().min(1).max(200)
+});
+
+/**
+ * ProviderModelsResponse
+ */
+export const zProviderModelsResponse = z.object({
+    models: z.array(z.string())
+});
+
+/**
  * ProviderResponse
  */
 export const zProviderResponse = z.object({
     configured: z.boolean(),
     credential_schema: z.array(zFormFieldResponse),
+    custom_id: z.uuid().nullish(),
     description: z.string(),
+    is_custom: z.boolean().optional().default(false),
     label: z.string(),
     model_placeholder: z.string().nullable(),
     name: z.string(),
-    parameter_schema: z.array(zFormFieldResponse)
+    parameter_schema: z.array(zFormFieldResponse),
+    suggested_models: z.array(z.string()).optional()
 });
 
 /**
@@ -3701,6 +3763,51 @@ export const zRemoveMemberResponse = z.void();
  */
 export const zListProvidersResponse = z.array(zProviderResponse);
 
+/**
+ * Response List Custom Providers
+ *
+ * Successful Response
+ */
+export const zListCustomProvidersResponse = z.array(zCustomProviderResponse);
+
+export const zCreateCustomProviderBody = zCustomProviderCreateRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateCustomProviderResponse = zCustomProviderResponse;
+
+export const zDeleteCustomProviderPath = z.object({
+    provider_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteCustomProviderResponse = z.void();
+
+export const zUpdateCustomProviderBody = zCustomProviderUpdateRequest;
+
+export const zUpdateCustomProviderPath = z.object({
+    provider_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateCustomProviderResponse = zCustomProviderResponse;
+
+export const zCheckCustomProviderBody = zCustomProviderCheckRequest;
+
+export const zCheckCustomProviderPath = z.object({
+    provider_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCheckCustomProviderResponse = zConnectionCheckResponse;
+
 export const zCheckConnectionBody = zConnectionCheckRequest;
 
 export const zCheckConnectionPath = z.object({
@@ -3740,6 +3847,27 @@ export const zSaveCredentialsPath = z.object({
  * Successful Response
  */
 export const zSaveCredentialsResponse = zCredentialsResponse;
+
+export const zAddProviderModelBody = zProviderModelRequest;
+
+export const zAddProviderModelPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddProviderModelResponse = zProviderModelsResponse;
+
+export const zRemoveProviderModelPath = z.object({
+    provider: z.string(),
+    model: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveProviderModelResponse = zProviderModelsResponse;
 
 /**
  * Response List Reader Statuses

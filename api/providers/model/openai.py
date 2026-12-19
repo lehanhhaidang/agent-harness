@@ -25,7 +25,13 @@ MANIFEST = ModelPluginManifest(
             help="Leave empty for OpenAI. Set it for an OpenAI-compatible server.",
         ),
     ),
-    model_placeholder="gpt-4o-mini",
+    model_placeholder="gpt-6-luna",
+    suggested_models=(
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna",
+    ),
 )
 
 

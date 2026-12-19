@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import ProviderCredential
+from services.providers.contracts import ProviderModelOverrides
 
 
 class SqlCredentialStore:
@@ -43,6 +44,29 @@ class SqlCredentialStore:
             session.execute(
                 delete(ProviderCredential).where(
                     ProviderCredential.workspace_id == workspace_id, ProviderCredential.provider == provider
+                )
+            )
+
+    def get_model_overrides(self, workspace_id: WorkspaceId, provider: str) -> ProviderModelOverrides:
+        with self._sessions() as session:
+            row = session.execute(
+                select(ProviderCredential.added_models, ProviderCredential.removed_models).where(
+                    ProviderCredential.workspace_id == workspace_id, ProviderCredential.provider == provider
+                )
+            ).first()
+            if row is None:
+                return ProviderModelOverrides()
+            return ProviderModelOverrides(added=tuple(row[0] or ()), removed=tuple(row[1] or ()))
+
+    def save_model_overrides(self, workspace_id: WorkspaceId, provider: str, overrides: ProviderModelOverrides) -> None:
+        with self._sessions.begin() as session:
+            session.execute(
+                update(ProviderCredential)
+                .where(ProviderCredential.workspace_id == workspace_id, ProviderCredential.provider == provider)
+                .values(
+                    added_models=list(overrides.added),
+                    removed_models=list(overrides.removed),
+                    updated_at=utcnow(),
                 )
             )
 

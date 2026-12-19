@@ -92,7 +92,7 @@ def test_its_settings_choose_the_model_and_turn_it_off(client: TestClient) -> No
     assert client.get("/console/api/setup-agent").json() == {
         "enabled": True,
         "provider": "openai",
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
         "ready": True,
     }
     refused = client.put(

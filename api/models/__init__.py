@@ -30,7 +30,7 @@ from models.knowledge import (
     WorkspaceUploadLimits,
 )
 from models.mcp import McpServer, McpTool
-from models.providers import ProviderCredential
+from models.providers import CustomProvider, ProviderCredential
 from models.sandbox import CodeSandboxSetting
 from models.tool_policy import AppToolAttachment
 from models.tools import AppTool, ToolCredential, ToolImport
@@ -49,6 +49,7 @@ __all__ = [
     "AuditEvent",
     "CodeSandboxSetting",
     "Conversation",
+    "CustomProvider",
     "Deployment",
     "DeploymentApiKey",
     "DeploymentSigningKey",
