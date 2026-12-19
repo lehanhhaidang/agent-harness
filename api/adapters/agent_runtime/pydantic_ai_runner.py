@@ -26,7 +26,15 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from pydantic_ai import Agent, AgentRunResultEvent, DeferredToolRequests, DeferredToolResults, RunContext, Tool
+from pydantic_ai import (
+    Agent,
+    AgentRunResultEvent,
+    DeferredToolRequests,
+    DeferredToolResults,
+    ModelSettings,
+    RunContext,
+    Tool,
+)
 from pydantic_ai.exceptions import AgentRunError, ApprovalRequired, ModelAPIError, UsageLimitExceeded
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
@@ -339,14 +347,17 @@ class PydanticAIChatRunner:
             for decision in request.resume.decisions if request.resume else ():
                 if decision.refusal is not None:
                     state.deny(decision, decision.refusal)
+            model_settings = _model_settings(request)
+            timeout = request.timeout_seconds if request.timeout_seconds is not None else limits.run_timeout_seconds
             pending, agent_state = (), None
             async with agent.run_stream_events(
                 start.prompt,
                 message_history=start.history,
                 deferred_tool_results=start.results,
+                model_settings=model_settings,
                 usage=start.usage,
                 usage_limits=usage_limits,
-                timeout=limits.run_timeout_seconds,
+                timeout=timeout,
             ) as events:
                 completed = False
                 async for event in events:
@@ -368,3 +379,12 @@ class PydanticAIChatRunner:
         return ModelResult(
             usage=usage, completed=completed, tool_calls=tuple(state.calls), pending=pending, state=agent_state
         )
+
+
+def _model_settings(request: ModelRequest) -> ModelSettings | None:
+    settings: ModelSettings = {}
+    if request.temperature is not None:
+        settings["temperature"] = request.temperature
+    if request.max_tokens is not None:
+        settings["max_tokens"] = request.max_tokens
+    return settings or None

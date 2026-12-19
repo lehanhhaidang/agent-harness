@@ -3,14 +3,18 @@
 Flow (sources: the vector, full-text, and weighted hybrid flow of an established platform's
 retrieval service; see `domain.retrieval.scoring`):
 
-1. The question is normalized and tokenized exactly like documents.
-2. Vector search and keyword search each take `top_k` candidates; hybrid takes the union.
+1. The question is normalized and tokenized exactly like documents (EN/VI stopwords are dropped from
+   the query when non-stopwords remain).
+2. Vector search and keyword search over-fetch `max(top_k × 5, 50)` (capped at 200) candidates; hybrid
+   takes the union.
 3. Every candidate is scored on one scale: vector cosine, TF-IDF cosine over the candidates,
-   or the weighted sum of both. The score threshold applies only after this, never inside
-   one search method (thresholding vector hits early drops chunks that keywords would lift).
-4. The best `top_k` remain; a rerank model may reorder them.
-5. Parent-child bases return each matched child's parent, scored by its best child. `top_k`
-   counts children, as established platforms do, so a long parent cannot multiply the context.
+   reciprocal rank fusion (RRF, k=60), or the weighted sum of both. The score threshold applies only
+   after this (and after reranking), never inside one search branch.
+4. When reranking is enabled, the top candidate pool is reranked before thresholding and slicing to
+   `top_k`. Multi-base calls rerank once over the merged child pool.
+5. Parent-child bases return each matched child's parent, scored by its best child, expanded only
+   after scoring, reranking, and slicing to `top_k`. `top_k` counts children, as established platforms
+   do, so a long parent cannot multiply the context.
 
 Without a usable query vector (no embedding model, no vectors stored yet, or the provider
 failing) the search falls back to keywords and says so in the result.
@@ -81,6 +85,8 @@ class _Request:
     settings: RetrievalSettings
     rerank: bool = True
     """False when `retrieve_many` will rerank the merged pool once across bases."""
+    expand_parents: bool = True
+    """False when `retrieve_many` will expand parents after cross-base reranking and slicing."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,10 +146,18 @@ class RetrievalService:
         )
         per_kb_top_k = min(MAX_RERANK_CANDIDATES, max(settings.top_k * 2, 20)) if will_rerank else settings.top_k
         per_kb_settings = replace(settings, top_k=per_kb_top_k, score_threshold=None, rerank_enabled=False)
-        sub_req = _Request(request.workspace_id, request.requester, request.query, per_kb_settings, rerank=False)
+        sub_req = _Request(
+            request.workspace_id,
+            request.requester,
+            request.query,
+            per_kb_settings,
+            rerank=False,
+            expand_parents=False,
+        )
         order = {kb_id: i for i, kb_id in enumerate(request.knowledge_base_ids)}
         chunks: list[RetrievedChunk] = []
         warnings: list[RetrievalWarning] = []
+        parent_child_kbs: set[KnowledgeBaseId] = set()
         for kb_id in request.knowledge_base_ids:
             try:
                 kb = self.knowledge_bases.get_knowledge_base(request.workspace_id, kb_id)
@@ -151,6 +165,8 @@ class RetrievalService:
                 if request.skip_missing:
                     continue
                 raise
+            if kb.settings.external is None and kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
+                parent_child_kbs.add(kb.id)
             result = self._search(kb, sub_req)
             chunks.extend(result.chunks)
             warnings.extend(result.warnings)
@@ -170,8 +186,11 @@ class RetrievalService:
                 warnings.append(rerank_warning)
         if settings.score_threshold is not None:
             chunks = [c for c in chunks if c.score >= settings.score_threshold]
+        chunks = chunks[: settings.top_k]
+        if parent_child_kbs and chunks:
+            chunks = self._expand_parents_many(request.workspace_id, parent_child_kbs, chunks, order)
         return RetrievalResult(
-            chunks=tuple(chunks[: settings.top_k]),
+            chunks=tuple(chunks),
             method=settings.method,
             warnings=tuple(dict.fromkeys(warnings)),
         )
@@ -311,7 +330,7 @@ class RetrievalService:
         if settings.score_threshold is not None:
             chunks = [c for c in chunks if c.score >= settings.score_threshold]
         chunks = chunks[: settings.top_k]
-        if kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
+        if request.expand_parents and kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
             chunks = self._parents(scope, chunks)
         return RetrievalResult(chunks=tuple(chunks), method=method, warnings=tuple(warnings))
 
@@ -420,6 +439,26 @@ class RetrievalService:
                     )
                 )
         return result
+
+    def _expand_parents_many(
+        self,
+        workspace_id: WorkspaceId,
+        parent_child_kbs: set[KnowledgeBaseId],
+        chunks: list[RetrievedChunk],
+        order: dict[KnowledgeBaseId, int],
+    ) -> list[RetrievedChunk]:
+        """Expand surviving children of parent-child bases after cross-base reranking and slicing."""
+        expanded: list[RetrievedChunk] = []
+        by_kb: dict[KnowledgeBaseId, list[RetrievedChunk]] = {}
+        for chunk in chunks:
+            if chunk.knowledge_base_id in parent_child_kbs:
+                by_kb.setdefault(chunk.knowledge_base_id, []).append(chunk)
+            else:
+                expanded.append(chunk)
+        for kb_id, members in by_kb.items():
+            expanded.extend(self._parents(SearchScope(workspace_id=workspace_id, knowledge_base_id=kb_id), members))
+        expanded.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
+        return expanded
 
 
 @dataclass(frozen=True, slots=True)

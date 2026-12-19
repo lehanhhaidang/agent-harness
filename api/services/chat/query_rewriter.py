@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 REWRITE_HISTORY_TURNS = 4
 REWRITE_MESSAGE_MAX_CHARS = 500
 REWRITE_MAX_OUTPUT_CHARS = 300
+REWRITE_TEMPERATURE = 0.0
+REWRITE_MAX_TOKENS = 128
+REWRITE_TIMEOUT_SECONDS = 8.0
 REWRITE_SYSTEM_PROMPT = (
     "Rewrite the latest user message into a single self-contained search query for knowledge retrieval. "
     "Resolve pronouns and references using the conversation history. Keep the same language as the user's "
@@ -57,6 +60,9 @@ def rewrite_query(
         system_prompt=REWRITE_SYSTEM_PROMPT,
         history=[],
         question="\n".join(lines),
+        temperature=REWRITE_TEMPERATURE,
+        max_tokens=REWRITE_MAX_TOKENS,
+        timeout_seconds=REWRITE_TIMEOUT_SECONDS,
     )
     parts: list[str] = []
 
@@ -73,7 +79,9 @@ def rewrite_query(
     rewritten = " ".join("".join(parts).strip().strip("\"'").split())
     if not rewritten:
         return query
-    return rewritten[:REWRITE_MAX_OUTPUT_CHARS]
+    result = rewritten[:REWRITE_MAX_OUTPUT_CHARS]
+    logger.debug("Rewrote follow-up query for retrieval (chars=%d->%d)", len(query), len(result))
+    return result
 
 
 def _clip(text: str, limit: int) -> str:

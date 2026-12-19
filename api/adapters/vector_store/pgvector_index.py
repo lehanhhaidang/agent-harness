@@ -8,10 +8,11 @@ One table per knowledge base, `kb_index_<knowledge base id hex>`:
     tokens        tsvector not null   -- our own tokens (domain.ingestion.tokens), no Postgres parser
     embedding     vector(<dimension>) -- added with the first vectors; absent in full-text-only bases
 
-`tokens` is built with `array_to_tsvector`, so documents and queries share one tokenizer and
-Chinese and Japanese bigrams survive untouched; a GIN index serves full-text search. The
-embedding column gets an HNSW cosine index; above 2,000 dimensions (pgvector's HNSW limit for
-`vector`) the index is built on a `halfvec` cast, which allows up to 4,000.
+`tokens` is built as a positional `tsvector` literal (`to_tsvector_literal`) so documents and
+queries share one tokenizer, Chinese and Japanese bigrams survive untouched, and `ts_rank_cd` can
+score term proximity; a GIN index serves full-text search. The embedding column gets an HNSW cosine
+index; above 2,000 dimensions (pgvector's HNSW limit for `vector`) the index is built on a `halfvec`
+cast, which allows up to 4,000.
 
 Every function takes the caller's session and runs inside the caller's transaction, so index
 rows change together with the segments they belong to. Table names come only from UUIDs, never
