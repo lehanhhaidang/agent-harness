@@ -19,6 +19,12 @@ MANIFEST = ModelPluginManifest(
         FormField(name="api_key", label="API key", type=FieldType.SECRET, required=True, placeholder="sk-ant-..."),
     ),
     model_placeholder="claude-haiku-5-5",
+    suggested_models=(
+        "claude-fable-5-2",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+    ),
 )
 
 

@@ -109,6 +109,7 @@ from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.mcp.server_repository import SqlMcpServerStore
 from repositories.providers.credential_repository import SqlCredentialStore
+from repositories.providers.custom_provider_repository import SqlCustomProviderStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
@@ -299,6 +300,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         catalog=catalog,
         store=SqlCredentialStore(session_factory),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
+        custom=SqlCustomProviderStore(session_factory),
     )
     accounts, readers = SqlAccountStore(session_factory), build_reader_registry(_optional_readers(settings))
     embeddings = EmbeddingService(

@@ -1475,6 +1475,116 @@ export type CredentialsResponse = {
 };
 
 /**
+ * CustomProviderCheckRequest
+ */
+export type CustomProviderCheckRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Model
+     */
+    model: string;
+};
+
+/**
+ * CustomProviderCreateRequest
+ */
+export type CustomProviderCreateRequest = {
+    /**
+     * Api Key
+     */
+    api_key?: string | null;
+    /**
+     * Base Url
+     */
+    base_url: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Models
+     */
+    models?: Array<string>;
+};
+
+/**
+ * CustomProviderResponse
+ */
+export type CustomProviderResponse = {
+    /**
+     * Base Url
+     */
+    base_url: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Has Api Key
+     */
+    has_api_key: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Masked Api Key
+     */
+    masked_api_key: string | null;
+    /**
+     * Models
+     */
+    models: Array<string>;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * CustomProviderUpdateRequest
+ */
+export type CustomProviderUpdateRequest = {
+    /**
+     * Api Key
+     *
+     * Omit or send masked echo to keep the stored key; send empty string to clear it.
+     */
+    api_key?: string | null;
+    /**
+     * Base Url
+     */
+    base_url: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Models
+     */
+    models?: Array<string>;
+};
+
+/**
  * DailyUsageResponse
  */
 export type DailyUsageResponse = {
@@ -3116,9 +3226,17 @@ export type ProviderResponse = {
      */
     credential_schema: Array<FormFieldResponse>;
     /**
+     * Custom Id
+     */
+    custom_id?: string | null;
+    /**
      * Description
      */
     description: string;
+    /**
+     * Is Custom
+     */
+    is_custom?: boolean;
     /**
      * Label
      */
@@ -3135,6 +3253,10 @@ export type ProviderResponse = {
      * Parameter Schema
      */
     parameter_schema: Array<FormFieldResponse>;
+    /**
+     * Suggested Models
+     */
+    suggested_models?: Array<string>;
 };
 
 /**
@@ -8291,6 +8413,139 @@ export type ListProvidersResponses = {
 };
 
 export type ListProvidersResponse = ListProvidersResponses[keyof ListProvidersResponses];
+
+export type ListCustomProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/providers/custom';
+};
+
+export type ListCustomProvidersResponses = {
+    /**
+     * Response List Custom Providers
+     *
+     * Successful Response
+     */
+    200: Array<CustomProviderResponse>;
+};
+
+export type ListCustomProvidersResponse = ListCustomProvidersResponses[keyof ListCustomProvidersResponses];
+
+export type CreateCustomProviderData = {
+    body: CustomProviderCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/providers/custom';
+};
+
+export type CreateCustomProviderErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateCustomProviderError = CreateCustomProviderErrors[keyof CreateCustomProviderErrors];
+
+export type CreateCustomProviderResponses = {
+    /**
+     * Successful Response
+     */
+    201: CustomProviderResponse;
+};
+
+export type CreateCustomProviderResponse = CreateCustomProviderResponses[keyof CreateCustomProviderResponses];
+
+export type DeleteCustomProviderData = {
+    body?: never;
+    path: {
+        /**
+         * Provider Id
+         */
+        provider_id: string;
+    };
+    query?: never;
+    url: '/console/api/providers/custom/{provider_id}';
+};
+
+export type DeleteCustomProviderErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteCustomProviderError = DeleteCustomProviderErrors[keyof DeleteCustomProviderErrors];
+
+export type DeleteCustomProviderResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCustomProviderResponse = DeleteCustomProviderResponses[keyof DeleteCustomProviderResponses];
+
+export type UpdateCustomProviderData = {
+    body: CustomProviderUpdateRequest;
+    path: {
+        /**
+         * Provider Id
+         */
+        provider_id: string;
+    };
+    query?: never;
+    url: '/console/api/providers/custom/{provider_id}';
+};
+
+export type UpdateCustomProviderErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateCustomProviderError = UpdateCustomProviderErrors[keyof UpdateCustomProviderErrors];
+
+export type UpdateCustomProviderResponses = {
+    /**
+     * Successful Response
+     */
+    200: CustomProviderResponse;
+};
+
+export type UpdateCustomProviderResponse = UpdateCustomProviderResponses[keyof UpdateCustomProviderResponses];
+
+export type CheckCustomProviderData = {
+    body: CustomProviderCheckRequest;
+    path: {
+        /**
+         * Provider Id
+         */
+        provider_id: string;
+    };
+    query?: never;
+    url: '/console/api/providers/custom/{provider_id}/check';
+};
+
+export type CheckCustomProviderErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckCustomProviderError = CheckCustomProviderErrors[keyof CheckCustomProviderErrors];
+
+export type CheckCustomProviderResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionCheckResponse;
+};
+
+export type CheckCustomProviderResponse = CheckCustomProviderResponses[keyof CheckCustomProviderResponses];
 
 export type CheckConnectionData = {
     body: ConnectionCheckRequest;

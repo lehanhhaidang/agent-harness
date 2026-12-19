@@ -8,6 +8,7 @@ export {
 export { Badge, type BadgeTone } from "./badge";
 export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Checkbox, CheckboxField, type CheckboxFieldProps, type CheckboxProps } from "./checkbox";
+export { ComboboxInput, type ComboboxInputProps } from "./combobox";
 export { cx } from "./class-names";
 export { ConfirmButton, type ConfirmButtonProps } from "./confirm-button";
 export { Disclosure, type DisclosureProps } from "./disclosure";

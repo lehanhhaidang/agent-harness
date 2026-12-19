@@ -1,11 +1,22 @@
-"""Model providers: installed plugins, encrypted credentials, and connection checks."""
+"""Model providers: installed plugins, custom OpenAI-compatible providers, encrypted credentials, and checks."""
+
+from datetime import datetime
+from uuid import UUID
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from extensions.dependencies import ServicesDep
-from services.providers.contracts import ConnectionCheck, FormField, MaskedCredentials, ProviderSummary
+from services.providers.contracts import (
+    ConnectionCheck,
+    CustomProviderId,
+    CustomProviderInput,
+    CustomProviderSummary,
+    FormField,
+    MaskedCredentials,
+    ProviderSummary,
+)
 
 router = APIRouter(prefix="/console/api/providers", tags=["providers"])
 
@@ -27,8 +38,48 @@ class ProviderResponse(BaseModel):
     description: str
     configured: bool
     model_placeholder: str | None
+    suggested_models: list[str] = Field(default_factory=list)
+    is_custom: bool = False
+    custom_id: UUID | None = None
     credential_schema: list[FormFieldResponse]
     parameter_schema: list[FormFieldResponse]
+
+
+class CustomProviderResponse(BaseModel):
+    id: UUID
+    provider: str
+    slug: str
+    label: str
+    base_url: str
+    has_api_key: bool
+    masked_api_key: str | None
+    models: list[str]
+    created_at: datetime
+    updated_at: datetime
+
+
+class CustomProviderCreateRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    base_url: str = Field(min_length=1, max_length=2048)
+    api_key: str | None = Field(default=None, max_length=512)
+    models: list[str] = Field(default_factory=list)
+
+
+class CustomProviderUpdateRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    base_url: str = Field(min_length=1, max_length=2048)
+    api_key: str | None = Field(
+        default=None,
+        max_length=512,
+        description="Omit or send masked echo to keep the stored key; send empty string to clear it.",
+    )
+    models: list[str] = Field(default_factory=list)
+
+
+class CustomProviderCheckRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    base_url: str | None = Field(default=None, max_length=2048)
+    api_key: str | None = Field(default=None, max_length=512)
 
 
 class CredentialsResponse(BaseModel):
@@ -74,8 +125,26 @@ def _provider(summary: ProviderSummary) -> ProviderResponse:
         description=manifest.description,
         configured=summary.configured,
         model_placeholder=manifest.model_placeholder,
+        suggested_models=list(manifest.suggested_models),
+        is_custom=summary.is_custom,
+        custom_id=summary.custom_id,
         credential_schema=[field_response(f) for f in manifest.credential_schema],
         parameter_schema=[field_response(f) for f in manifest.parameter_schema],
+    )
+
+
+def _custom_provider(summary: CustomProviderSummary) -> CustomProviderResponse:
+    return CustomProviderResponse(
+        id=summary.id,
+        provider=summary.provider,
+        slug=summary.slug,
+        label=summary.label,
+        base_url=summary.base_url,
+        has_api_key=summary.has_api_key,
+        masked_api_key=summary.masked_api_key,
+        models=list(summary.models),
+        created_at=summary.created_at,
+        updated_at=summary.updated_at,
     )
 
 
@@ -91,6 +160,58 @@ def _check(result: ConnectionCheck) -> ConnectionCheckResponse:
 @router.get("", response_model=list[ProviderResponse])
 def list_providers(caller: AdminDep, services: ServicesDep) -> list[ProviderResponse]:
     return [_provider(summary) for summary in services.providers.list(caller)]
+
+
+@router.get("/custom", response_model=list[CustomProviderResponse])
+def list_custom_providers(caller: AdminDep, services: ServicesDep) -> list[CustomProviderResponse]:
+    return [_custom_provider(item) for item in services.providers.list_custom(caller)]
+
+
+@router.post("/custom", response_model=CustomProviderResponse, status_code=status.HTTP_201_CREATED)
+def create_custom_provider(
+    body: CustomProviderCreateRequest, caller: AdminDep, services: ServicesDep
+) -> CustomProviderResponse:
+    data = CustomProviderInput(
+        label=body.label,
+        base_url=body.base_url,
+        models=tuple(body.models),
+        api_key=body.api_key,
+    )
+    return _custom_provider(services.providers.create_custom(caller, data))
+
+
+@router.patch("/custom/{provider_id}", response_model=CustomProviderResponse)
+def update_custom_provider(
+    provider_id: UUID, body: CustomProviderUpdateRequest, caller: AdminDep, services: ServicesDep
+) -> CustomProviderResponse:
+    data = CustomProviderInput(
+        label=body.label,
+        base_url=body.base_url,
+        models=tuple(body.models),
+        api_key=body.api_key,
+    )
+    return _custom_provider(services.providers.update_custom(caller, CustomProviderId(provider_id), data))
+
+
+@router.delete("/custom/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_custom_provider(provider_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
+    services.providers.delete_custom(caller, CustomProviderId(provider_id))
+
+
+@router.post("/custom/{provider_id}/check", response_model=ConnectionCheckResponse)
+def check_custom_provider(
+    provider_id: UUID, body: CustomProviderCheckRequest, caller: AdminDep, services: ServicesDep
+) -> ConnectionCheckResponse:
+    """Makes one real, minimal request to the custom OpenAI-compatible endpoint."""
+    return _check(
+        services.providers.check_custom(
+            caller,
+            CustomProviderId(provider_id),
+            body.model,
+            base_url=body.base_url,
+            api_key=body.api_key,
+        )
+    )
 
 
 @router.get("/{provider}/credentials", response_model=CredentialsResponse)

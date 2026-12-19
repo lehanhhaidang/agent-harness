@@ -16,27 +16,37 @@ import {
 } from "@/shared/ui";
 
 import { CredentialsForm } from "./credentials-form";
-import { useCredentials, useDeleteCredentials, useProviders } from "./provider-queries";
+import { CustomProvidersSection } from "./custom-providers-section";
+import {
+  useCredentials,
+  useCustomProviders,
+  useDeleteCredentials,
+  useProviders,
+} from "./provider-queries";
 
 export function ProvidersPage() {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const providers = useProviders();
+  const customProviders = useCustomProviders();
+  const builtIn = providers.data?.filter((provider) => !provider.is_custom) ?? [];
 
   return (
     <>
       <PageHeader title={t("providers.title")} description={t("providers.description")} />
       <FormError>{providers.isError ? errorText(providers.error) : null}</FormError>
+      <FormError>{customProviders.isError ? errorText(customProviders.error) : null}</FormError>
       {!providers.data && !providers.isError ? (
         <ListCardSkeleton rows={4} pill={false} label={t("common.loading")} />
       ) : null}
-      {providers.data?.length ? (
+      {builtIn.length ? (
         <ListCard>
-          {providers.data.map((provider) => (
+          {builtIn.map((provider) => (
             <ProviderRow key={provider.name} provider={provider} />
           ))}
         </ListCard>
       ) : null}
+      <CustomProvidersSection providers={customProviders.data ?? []} />
     </>
   );
 }

@@ -32,6 +32,12 @@ export function ModelChoiceFields({
     })) ?? (current ? [{ value: current, label: current }] : []);
 
   const chosen = providers.data?.find((item) => item.name === current);
+  const suggestionsByProvider = Object.fromEntries(
+    (providers.data ?? []).map((item) => [item.name, item.suggested_models ?? []]),
+  );
+  const placeholdersByProvider = Object.fromEntries(
+    (providers.data ?? []).map((item) => [item.name, item.model_placeholder ?? undefined]),
+  );
   return (
     <div className="flex flex-col gap-1">
       <PairedModelFields
@@ -44,6 +50,8 @@ export function ModelChoiceFields({
         providerDescription={t("model.providerHint")}
         modelLabel={t("model.model")}
         modelDescription={t("model.modelHint")}
+        modelSuggestionsByProvider={suggestionsByProvider}
+        modelPlaceholdersByProvider={placeholdersByProvider}
         onCommit={onCommit}
       />
       {chosen && !chosen.configured ? (

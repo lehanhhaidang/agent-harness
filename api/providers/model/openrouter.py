@@ -18,7 +18,13 @@ MANIFEST = ModelPluginManifest(
     credential_schema=(
         FormField(name="api_key", label="API key", type=FieldType.SECRET, required=True, placeholder="sk-or-..."),
     ),
-    model_placeholder="openai/gpt-4o-mini",
+    model_placeholder="openai/gpt-6-luna",
+    suggested_models=(
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6-luna",
+        "anthropic/claude-sonnet-5-5",
+        "anthropic/claude-haiku-5-5",
+    ),
 )
 
 

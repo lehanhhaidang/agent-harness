@@ -7,10 +7,19 @@ receive validated, decrypted credentials.
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Protocol
+from datetime import datetime
+from typing import NewType, Protocol
+from uuid import UUID
 
 from enums.providers import FieldType, ProviderErrorKind
 from libs.caller import WorkspaceId
+
+CUSTOM_PROVIDER_PREFIX = "custom:"
+"""Prefix for workspace-defined OpenAI-compatible provider identifiers (`custom:<slug>`)."""
+CUSTOM_PROVIDER_NO_KEY = "not-needed"
+"""Placeholder passed to the OpenAI SDK when a local endpoint requires no API key."""
+
+CustomProviderId = NewType("CustomProviderId", UUID)
 
 # ---------- manifests ----------
 
@@ -38,6 +47,8 @@ class ModelPluginManifest:
     parameter_schema: tuple[FormField, ...] = field(default=())
     model_placeholder: str | None = None
     """Example model id shown in the Admin UI; the admin types the model id."""
+    suggested_models: tuple[str, ...] = field(default=())
+    """Active model ids offered in the searchable chat model combobox."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +69,48 @@ CredentialValues = Mapping[str, str]
 class ProviderSummary:
     manifest: ModelPluginManifest
     configured: bool
+    is_custom: bool = False
+    custom_id: CustomProviderId | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CustomProviderRecord:
+    id: CustomProviderId
+    workspace_id: WorkspaceId
+    slug: str
+    label: str
+    base_url: str
+    encrypted_api_key: str | None
+    models: tuple[str, ...]
+    created_at: datetime
+    updated_at: datetime
+
+    @property
+    def provider_name(self) -> str:
+        return f"{CUSTOM_PROVIDER_PREFIX}{self.slug}"
+
+
+@dataclass(frozen=True, slots=True)
+class CustomProviderInput:
+    label: str
+    base_url: str
+    models: tuple[str, ...] = ()
+    api_key: str | None = None
+    """When updating: None keeps the existing key, empty string clears it, non-empty replaces it."""
+
+
+@dataclass(frozen=True, slots=True)
+class CustomProviderSummary:
+    id: CustomProviderId
+    provider: str
+    slug: str
+    label: str
+    base_url: str
+    has_api_key: bool
+    masked_api_key: str | None
+    models: tuple[str, ...]
+    created_at: datetime
+    updated_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +145,14 @@ class CredentialsNotConfiguredError(ProvidersError):
 
 class InvalidCredentialsInputError(ProvidersError):
     message = "Some credential values are missing or invalid."
+
+
+class CustomProviderNotFoundError(ProvidersError):
+    message = "This custom provider was not found."
+
+
+class CustomProviderSlugTakenError(ProvidersError):
+    message = "A custom provider with this name already exists."
 
 
 # ---------- ports ----------
@@ -136,3 +197,44 @@ class CredentialStore(Protocol):
         ...
 
     def delete(self, workspace_id: WorkspaceId, provider: str) -> None: ...
+
+
+class CustomProviderStore(Protocol):
+    def list(self, workspace_id: WorkspaceId) -> list[CustomProviderRecord]: ...
+
+    def get(self, workspace_id: WorkspaceId, provider_id: CustomProviderId) -> CustomProviderRecord:
+        """Raises `CustomProviderNotFoundError`."""
+        ...
+
+    def get_by_slug(self, workspace_id: WorkspaceId, slug: str) -> CustomProviderRecord | None: ...
+
+    def create(  # noqa: PLR0913 - mirrors columns of a new custom provider row
+        self,
+        workspace_id: WorkspaceId,
+        *,
+        provider_id: CustomProviderId,
+        slug: str,
+        label: str,
+        base_url: str,
+        encrypted_api_key: str | None,
+        models: tuple[str, ...],
+    ) -> CustomProviderRecord:
+        """Raises `CustomProviderSlugTakenError`."""
+        ...
+
+    def update(  # noqa: PLR0913 - mirrors editable columns of a custom provider row
+        self,
+        workspace_id: WorkspaceId,
+        provider_id: CustomProviderId,
+        *,
+        label: str,
+        base_url: str,
+        encrypted_api_key: str | None,
+        models: tuple[str, ...],
+    ) -> CustomProviderRecord:
+        """Raises `CustomProviderNotFoundError`."""
+        ...
+
+    def delete(self, workspace_id: WorkspaceId, provider_id: CustomProviderId) -> None:
+        """Raises `CustomProviderNotFoundError`."""
+        ...
