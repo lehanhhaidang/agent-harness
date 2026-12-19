@@ -390,15 +390,22 @@ class SqlDeploymentStore:
     def save_channel(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, data: ChannelDeploymentInput
     ) -> DeploymentRecord:
-        with self._sessions.begin() as session:
-            dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.CHANNEL)
-            dep.name = data.name
-            dep.enabled = data.enabled
-            dep.history_enabled = data.history_enabled
-            dep.channel_settings = channel_settings_to_dict(data.settings)
-            dep.updated_at = utcnow()
-            session.flush()
-            return self._record(session, workspace_id, dep)
+        try:
+            with self._sessions.begin() as session:
+                dep = self._load_kind(session, workspace_id, deployment_id, DeploymentKind.CHANNEL)
+                dep.name = data.name
+                dep.enabled = data.enabled
+                dep.history_enabled = data.history_enabled
+                if data.connection_id is not None:
+                    dep.connection_id = data.connection_id
+                dep.channel_settings = channel_settings_to_dict(data.settings)
+                dep.updated_at = utcnow()
+                session.flush()
+                return self._record(session, workspace_id, dep)
+        except IntegrityError as error:
+            if "uq_deployments_connection_id" in str(error.orig):
+                raise ChannelConnectionInUseError from error
+            raise
 
     def rotate_site_key(
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, site_key: str

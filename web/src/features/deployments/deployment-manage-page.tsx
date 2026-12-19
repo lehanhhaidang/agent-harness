@@ -56,7 +56,7 @@ export function DeploymentManagePage({
       <AdvancedSections
         appId={appId}
         deployment={deployment}
-        deletable={firstWidget?.id !== deployment.id}
+        deletable={firstWidget?.id !== deployment.id && deployment.kind !== "channel"}
       />
     </>
   );

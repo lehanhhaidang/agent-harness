@@ -472,6 +472,7 @@ class DeploymentPatchBody(BaseModel):
     allowed_users: list[AllowedChannelUserSchema] | None = None
     welcome_message: str | None = Field(default=None, max_length=MAX_WELCOME_MESSAGE_LENGTH)
     discord_scope: DiscordReplyScope | None = None
+    connection_id: UUID | None = None
 
 
 @router.post("/apps/{app_id}/deployments", response_model=DeploymentResponse, status_code=status.HTTP_201_CREATED)
@@ -516,6 +517,7 @@ def update_deployment(
         ),
         welcome_message=body.welcome_message,
         discord_scope=body.discord_scope,
+        connection_id=ConnectionId(body.connection_id) if body.connection_id is not None else None,
     )
     return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))
 

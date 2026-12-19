@@ -2780,6 +2780,18 @@
               }
             ]
           },
+          "connection_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
           "discord_scope": {
             "anyOf": [
               {

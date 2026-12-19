@@ -212,19 +212,35 @@ class DeploymentService:
     ) -> DeploymentRecord:
         if self.channel_hooks is None or current.channel is None or current.channel_settings is None:
             raise InvalidDeploymentKindError
-        next_settings = self.channel_hooks.validate_update(current.channel, current.channel_settings, patch)
+        swapping = "connection_id" in patch.fields and patch.connection_id != current.connection_id
+        new_connection_id: ConnectionId | None = None
+        settings = current.channel_settings
+        if swapping:
+            if patch.connection_id is None:
+                raise InvalidDeploymentSettingsError("A channel deployment must be linked to a connection.")
+            new_connection_id = patch.connection_id
+            settings = self.channel_hooks.prepare_swap(
+                caller.workspace_id, current.channel, new_connection_id, settings
+            )
+        next_settings = self.channel_hooks.validate_update(current.channel, settings, patch)
+        if swapping:
+            self.channel_hooks.disconnect(caller.workspace_id, current)
         saved = self.store.save_channel(
             caller.workspace_id,
             current.id,
             ChannelDeploymentInput(
-                enabled=base.enabled, name=base.name, history_enabled=base.history_enabled, settings=next_settings
+                enabled=base.enabled,
+                name=base.name,
+                history_enabled=base.history_enabled,
+                settings=next_settings,
+                connection_id=new_connection_id,
             ),
         )
         return self.channel_hooks.sync_live(
             caller.workspace_id,
             saved,
-            previous_enabled=current.enabled,
-            previous_mode=current.channel_settings.receive_mode,
+            previous_enabled=False if swapping else current.enabled,
+            previous_mode=None if swapping else current.channel_settings.receive_mode,
         )
 
     def _may_open(self, caller: AdminCaller, app_id: AppId, *, opening: bool) -> None:

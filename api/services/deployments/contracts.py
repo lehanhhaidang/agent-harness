@@ -144,6 +144,8 @@ class ChannelDeploymentInput:
     name: str
     history_enabled: bool
     settings: ChannelDeploymentSettings
+    connection_id: ConnectionId | None = None
+    """Set only when swapping the deployment's bound channel connection."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,10 +183,13 @@ class DeploymentPatch:
     allowed_users: tuple[AllowedChannelUser, ...] | None = None
     welcome_message: str | None = None
     discord_scope: DiscordReplyScope | None = None
+    connection_id: ConnectionId | None = None
 
 
 COMMON_FIELDS = frozenset({"name", "enabled", "history_enabled"})
-CHANNEL_FIELDS = frozenset({"receive_mode", "channel_access_mode", "allowed_users", "welcome_message", "discord_scope"})
+CHANNEL_FIELDS = frozenset(
+    {"connection_id", "receive_mode", "channel_access_mode", "allowed_users", "welcome_message", "discord_scope"}
+)
 FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
     DeploymentKind.WIDGET: COMMON_FIELDS
     | {
@@ -377,6 +382,20 @@ class ChannelDeploymentHooks(Protocol):
     def prepare_create(
         self, workspace_id: WorkspaceId, connection_id: ConnectionId, receive_mode: ChannelReceiveMode | None
     ) -> ChannelDeploymentSettings: ...
+
+    def prepare_swap(
+        self,
+        workspace_id: WorkspaceId,
+        channel: str,
+        connection_id: ConnectionId,
+        current: ChannelDeploymentSettings,
+    ) -> ChannelDeploymentSettings:
+        """Validate a replacement connection for an existing channel deployment before disconnecting the old one.
+
+        Raises `ConnectionNotFoundError`, `InvalidDeploymentSettingsError` (different channel kind), or
+        `ChannelConnectionInUseError` (already bound to another deployment).
+        """
+        ...
 
     def validate_update(
         self, channel: str, current: ChannelDeploymentSettings, patch: DeploymentPatch
