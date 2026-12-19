@@ -100,10 +100,7 @@ function ChannelConnectionPanel({
         state={settings.connection_state}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <ChangeBotDialog
-          deployment={deployment}
-          connections={sameChannelConnections}
-        />
+        <ChangeBotDialog deployment={deployment} connections={sameChannelConnections} />
         <TypeToConfirmButton
           label={t("deployments.channel.removeBot")}
           title={t("deployments.deleteConfirm", { name: deployment.name })}
@@ -155,9 +152,7 @@ function ChangeBotDialog({
 
   const options = connections.map((item) => {
     const isCurrent = item.id === deployment.connection_id;
-    const otherUse = !isCurrent
-      ? item.used_by.find((use) => use.kind === "deployment")
-      : undefined;
+    const otherUse = !isCurrent ? item.used_by.find((use) => use.kind === "deployment") : undefined;
     const suffix = isCurrent
       ? t("deployments.channel.currentBot")
       : otherUse
