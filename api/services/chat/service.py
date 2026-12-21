@@ -90,6 +90,7 @@ from services.chat.events import (
     TextDelta,
     ToolCallFinished,
     ToolCallStarted,
+    Usage,
 )
 from services.chat.query_rewriter import rewrite_query
 from services.retrieval.contracts import Requester
@@ -422,18 +423,23 @@ class ChatRunService:
                 offered = replace(
                     request,
                     tools=toolset.tools,
+                    should_stop=lambda: self.stop_flags.is_stop_requested(run.run_id),
                     max_tool_calls=toolset.max_tool_calls,
                     can_pause=self.pauses is not None and run.parent_run_id is None and prompt_version is not None,
                     resume=_still_allowed(request.resume, toolset),
                 )
                 result = self.model.run(offered, on_event)
-        except ToolLimitReachedError as error:
+        except (ToolLimitReachedError, ChatModelError) as error:
+            failure = (
+                ERROR_MAP[error.kind]
+                if isinstance(error, ChatModelError)
+                else (ChatErrorCode.TOOL_LIMIT_REACHED, 422, TOOL_LIMIT_MESSAGE)
+            )
             self._fail(
-                run,
+                replace(run, usage=error.usage if error.usage != Usage() else run.usage),
                 started,
-                ChatErrorCode.TOOL_LIMIT_REACHED,
-                422,
-                TOOL_LIMIT_MESSAGE,
+                *failure,
+                sources=sources,
                 answer="".join(chunks),
                 tool_calls=_placed(error.tool_calls, labels, positions),
                 tool_notices=toolset.notices,
@@ -529,6 +535,7 @@ class ChatRunService:
         message: str,
         *,
         answer: str | None = None,
+        sources: tuple[MessageSource, ...] | None = None,
         tool_calls: tuple[ToolCallRecord, ...] = (),
         tool_notices: tuple[ToolNotice, ...] = (),
     ) -> None:
@@ -537,7 +544,7 @@ class ChatRunService:
             usage=run.usage,
             latency_ms=run.latency_ms + _elapsed_ms(started),
             error_code=code.value,
-            sources=run.sources,
+            sources=run.sources if sources is None else sources,
             tool_calls=(*run.tool_calls, *tool_calls),
             tool_notices=tool_notices,
         )

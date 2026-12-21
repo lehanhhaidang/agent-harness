@@ -19,6 +19,7 @@ from providers.tool.knowledge import (
     NOTHING_FOUND,
     KnowledgeToolPlugin,
 )
+from services.chat.contracts import ToolOutcome
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
 from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, RetrievedChunk
 from tests.fakes.chat import FixedKnowledge
@@ -156,15 +157,19 @@ def test_read_document_context_returns_neighbors_or_generic_unavailable_message(
     knowledge = FixedKnowledge(context_chunks=[neighbor])
     plugin = KnowledgeToolPlugin(knowledge)
 
+    ctx = context()
     ok = plugin.invoke(
         invocation(
             "read_document_context",
             {"document_id": str(neighbor.document_id), "position": 1605, "before": 0, "after": 3},
+            ctx=ctx,
         )
     )
     assert f'doc_id="{neighbor.document_id}" pos="1607" page="338"' in ok.text
     assert len(ok.sources) == 1
     assert knowledge.context_requests[0].after == 3
+    knowledge.result = AppRetrievalResult(chunks=(neighbor,), searched=True)
+    assert not plugin.invoke(invocation("search_knowledge", {"query": "pine"}, ctx=ctx)).sources
 
     denied = KnowledgeToolPlugin(FixedKnowledge(context_chunks=[])).invoke(
         invocation("read_document_context", {"document_id": str(uuid4()), "position": 1})
@@ -309,3 +314,26 @@ def test_the_smtp_host_cannot_be_an_internal_address() -> None:
 
     assert outcome.error_code == ToolErrorCode.BLOCKED_ADDRESS
     assert (check.ok, check.error_kind) == (False, ProviderErrorKind.BLOCKED_ADDRESS)
+
+
+def test_run_scoped_search_deduplication() -> None:
+    first, second = chunk("one"), replace(chunk("two"), segment_id=None, document_id=None)
+    knowledge = FixedKnowledge(AppRetrievalResult(chunks=(first,), searched=True))
+    plugin = KnowledgeToolPlugin(knowledge)
+    ctx = context()
+
+    def search(query: str) -> ToolOutcome:
+        return plugin.invoke(invocation("search_knowledge", {"query": query}, ctx=ctx))
+
+    assert search("  CAF\u00c9   menu").sources
+    assert not search("cafe\u0301 menu").sources
+    assert len(knowledge.asked) == 1
+    knowledge.result = AppRetrievalResult(chunks=(first, second), searched=True)
+    result = search("new")
+    assert [s.content for s in result.sources] == ["two"]
+    assert "1 matching" in result.text
+    assert "Stop searching" in search("more").text
+    assert (
+        len(plugin.invoke(invocation("search_knowledge", {"query": "new"}, ctx=replace(ctx, run_id=uuid4()))).sources)
+        == 2
+    )

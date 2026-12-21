@@ -6,8 +6,13 @@ returns become message sources, so citations work as for automatic retrieval. Th
 description for a run names the app's bases.
 """
 
+from collections import OrderedDict
 from collections.abc import Sequence
+from dataclasses import dataclass, field
+from hashlib import sha256
+from threading import Lock
 from typing import Protocol
+from unicodedata import normalize
 from uuid import UUID
 
 from pydantic import Field
@@ -30,9 +35,16 @@ from services.tools.contracts import ToolContext, ToolHints, ToolInvocation, Too
 NOTHING_FOUND = "Nothing in the knowledge base matches this search."
 NO_KNOWLEDGE = "This app has no knowledge base to search."
 DOCUMENT_UNAVAILABLE = "Document not found or not accessible."
+MAX_TRACKED_RUNS = 256
+DUPLICATE_QUERY_NOTICE = "Already searched for this query this turn. Use the previous results."
+ALL_PASSAGES_ALREADY_SHOWN = (
+    "All matching passages were already shown. Stop searching and answer from existing sources."
+)
 GENERAL_DESCRIPTION = (
     "Search this app's knowledge base. Use it when the knowledge given with the question "
-    "is missing or not enough, for example for a follow-up or a different wording. Returns numbered sources."
+    "is missing or not enough, for example for a follow-up or a different wording. Returns numbered sources. "
+    "Run 1-2 focused searches. Stop and answer once the question is covered. Avoid unrelated subtopics. "
+    "Use read_document_context for excerpts that cut off mid-passage."
 )
 READ_CONTEXT_DESCRIPTION = (
     "Read adjacent passages before and after a chunk returned by search_knowledge (using its doc_id and pos) "
@@ -109,6 +121,18 @@ MANIFEST = ToolPluginManifest(
 )
 
 
+@dataclass
+class _Seen:
+    queries: set[str] = field(default_factory=set)
+    passages: set[tuple[object, ...]] = field(default_factory=set)
+
+
+def _key(chunk: RetrievedChunk) -> tuple[object, ...]:
+    if chunk.segment_id is not None:
+        return chunk.knowledge_base_id, chunk.segment_id
+    return chunk.knowledge_base_id, chunk.document_name, sha256(chunk.content.encode()).digest()
+
+
 class KnowledgeToolPlugin(NativeToolPlugin):
     def __init__(self, knowledge: AppKnowledgeSearch) -> None:
         super().__init__(
@@ -119,6 +143,18 @@ class KnowledgeToolPlugin(NativeToolPlugin):
             },
         )
         self._knowledge = knowledge
+        self._lock = Lock()
+        self._runs: OrderedDict[UUID, _Seen] = OrderedDict()
+
+    def _seen(self, run_id: UUID) -> _Seen:
+        """Caller holds the lock. Eviction only allows passages to be repeated."""
+        if run_id in self._runs:
+            self._runs.move_to_end(run_id)
+        else:
+            self._runs[run_id] = _Seen()
+            if len(self._runs) > MAX_TRACKED_RUNS:
+                self._runs.popitem(last=False)
+        return self._runs[run_id]
 
     def model_description(self, tool: str, context: ToolContext) -> str:
         """List readable bases for `search_knowledge`; keep the fixed description for `read_document_context`."""
@@ -135,12 +171,36 @@ class KnowledgeToolPlugin(NativeToolPlugin):
         if isinstance(args, ToolOutcome):
             return args
         context = invocation.context
-        result = self._knowledge.retrieve_for_app(context.workspace_id, context.app_id, context.requester, args.query)
+        query = " ".join(normalize("NFC", args.query).lower().split())
+        with self._lock:
+            seen = self._seen(context.run_id)
+            if query in seen.queries:
+                return ToolOutcome.ok(DUPLICATE_QUERY_NOTICE)
+            seen.queries.add(query)
+        succeeded = False
+        try:
+            result = self._knowledge.retrieve_for_app(
+                context.workspace_id, context.app_id, context.requester, args.query
+            )
+            succeeded = True
+        finally:
+            if not succeeded:
+                with self._lock:
+                    seen.queries.discard(query)
         if not result.searched:
             return ToolOutcome.ok(NO_KNOWLEDGE)
         if not result.chunks:
             return ToolOutcome.ok(NOTHING_FOUND)
-        return _chunks_outcome(result.chunks)
+        fresh = []
+        with self._lock:
+            for chunk in result.chunks:
+                key = _key(chunk)
+                if key not in seen.passages:
+                    fresh.append(chunk)
+                    seen.passages.add(key)
+        if not fresh:
+            return ToolOutcome.ok(ALL_PASSAGES_ALREADY_SHOWN)
+        return _chunks_outcome(fresh, len(result.chunks) - len(fresh))
 
     def _read_context(self, invocation: ToolInvocation) -> ToolOutcome:
         args = parse_arguments(ReadDocumentContextArgs, invocation.call.arguments)
@@ -160,10 +220,12 @@ class KnowledgeToolPlugin(NativeToolPlugin):
         )
         if not chunks:
             return ToolOutcome.ok(DOCUMENT_UNAVAILABLE)
+        with self._lock:
+            self._seen(context.run_id).passages.update(map(_key, chunks))
         return _chunks_outcome(chunks)
 
 
-def _chunks_outcome(chunks: Sequence[RetrievedChunk]) -> ToolOutcome:
+def _chunks_outcome(chunks: Sequence[RetrievedChunk], omitted: int = 0) -> ToolOutcome:
     sources = tuple(
         MessageSource(
             position=0,
@@ -190,6 +252,8 @@ def _chunks_outcome(chunks: Sequence[RetrievedChunk]) -> ToolOutcome:
             for s in sources
         ]
     )
+    if omitted:
+        text += f"\n({omitted} matching passage(s) already returned earlier in this turn were omitted.)"
     return ToolOutcome.ok(text, sources=sources)
 
 

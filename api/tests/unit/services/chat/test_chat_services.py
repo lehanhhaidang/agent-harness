@@ -579,3 +579,29 @@ def test_a_draft_prompt_run_never_waits_for_approval(version: int | None, can_pa
 
     assert harness.runner.requests[-1].can_pause is can_pause
     assert harness.store.outcomes[started.run_id].prompt_version == version
+
+
+@pytest.mark.parametrize("limit", [True, False])
+def test_failed_synthesis_preserves_partial_answer_calls_and_sources(limit: bool) -> None:
+    source = _found(_chunk("Leave", 0.9))
+    script: list[RunnerEvent] = [
+        *TOOL_SCRIPT[:2],
+        ToolCallEnded(
+            call_id="c1", tool="lookup_order", status=ToolCallStatus.SUCCEEDED, error_code=None, sources=(source,)
+        ),
+    ]
+    harness = Harness(
+        ScriptedRunner(
+            script=script,
+            tool_calls=(LOOKUP,),
+            limit_reached=limit,
+            error=None if limit else ProviderErrorKind.RATE_LIMIT,
+        )
+    )
+    started = harness.chat.start(user(), None, "Leave?")
+    harness.worker.execute(started.run_id)
+    outcome = harness.store.outcomes[started.run_id]
+    assert outcome.error_code == ("tool_limit_reached" if limit else "rate_limited")
+    assert outcome.sources[0].content == "Leave"
+    assert outcome.tool_calls[0].result == "shipped"
+    assert harness.store.runs[started.run_id].answer == "Checking. "

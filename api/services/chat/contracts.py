@@ -337,6 +337,8 @@ class ModelRequest:
     """Optional output token cap for auxiliary calls; None uses the provider default."""
     timeout_seconds: float | None = None
     """Optional run timeout override in seconds; None uses `ToolLimits.run_timeout_seconds`."""
+    should_stop: Callable[[], bool] | None = None
+    """Optional stop check while waiting for model or tool events."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -452,8 +454,15 @@ class ChatNotConfiguredError(ChatError):
     message = "This chat is not set up yet."
 
 
+_EMPTY_USAGE = Usage()
+
+
 class ChatModelError(ChatError):
-    def __init__(self, kind: ProviderErrorKind) -> None:
+    def __init__(
+        self, kind: ProviderErrorKind, tool_calls: tuple[ToolCallRecord, ...] = (), usage: Usage = _EMPTY_USAGE
+    ) -> None:
+        self.tool_calls = tool_calls
+        self.usage = usage
         super().__init__(kind.value)
         self.kind = kind
 

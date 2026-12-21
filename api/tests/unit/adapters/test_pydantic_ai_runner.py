@@ -4,6 +4,7 @@ import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from threading import Event
 from typing import Any
 from uuid import uuid4
 
@@ -426,3 +427,60 @@ def test_a_call_needing_approval_asks_its_question_after_it_was_approved() -> No
 
     assert done.completed
     assert len(world.made) == 1
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_final_request_synthesizes_without_tools_and_preserves_calls_on_failure(fail: bool) -> None:
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+        if not any(isinstance(part, ToolReturnPart) for m in messages for part in m.parts):
+            assert info.function_tools
+            yield {0: DeltaToolCall(name="lookup_order", json_args='{"order_id":"A1"}', tool_call_id="one")}
+            return
+        assert not info.function_tools
+        assert "Answer immediately" in (info.instructions or "")
+        if fail:
+            raise ModelHTTPError(status_code=429, model_name="m")
+        yield "done"
+
+    runner = PydanticAIChatRunner(lambda *_: FunctionModel(stream_function=stream), OUTBOUND)
+    request = replace(_with_tools(lambda _: ToolOutcome.ok("found")), max_tool_calls=1)
+    if fail:
+        with pytest.raises(ChatModelError) as caught:
+            run(runner, request)
+        assert caught.value.tool_calls[0].result == "found"
+    else:
+        result, _ = run(runner, request)
+        assert result.completed
+        assert len(result.tool_calls) == 1
+
+
+def test_stop_while_tool_is_blocked() -> None:
+    started, release = Event(), Event()
+
+    def blocked(_call: ToolCall) -> ToolOutcome:
+        started.set()
+        return ToolOutcome.ok(str(release.wait(4)))
+
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND)
+    try:
+        before = time.monotonic()
+        result, events = run(runner, replace(_with_tools(blocked), should_stop=started.is_set))
+        assert time.monotonic() - before < 3
+        assert not result.completed
+        assert isinstance(events[-2], ToolCallBegan)
+        assert isinstance(events[-1], ToolCallEnded)
+        assert events[-1].status == ToolCallStatus.FAILED
+    finally:
+        release.set()
+
+
+def test_timeout_is_not_a_user_stop() -> None:
+    runner = PydanticAIChatRunner(lambda *_: tool_then_answer(), OUTBOUND)
+
+    def slow(_call: ToolCall) -> ToolOutcome:
+        time.sleep(0.5)
+        return ToolOutcome.ok("late")
+
+    with pytest.raises(ChatModelError) as caught:
+        run(runner, replace(_with_tools(slow), timeout_seconds=0.1))
+    assert caught.value.kind == ProviderErrorKind.UNAVAILABLE

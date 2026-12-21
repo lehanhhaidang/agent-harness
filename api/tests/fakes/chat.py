@@ -72,11 +72,13 @@ class ScriptedRunner:
 
     def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
         self.requests.append(request)
-        if self.error:
+        if self.error and self.script is None:
             raise ChatModelError(self.error)
         if self.script is not None:
             for event in self.script:
                 sink(event)
+            if self.error:
+                raise ChatModelError(self.error, self.tool_calls)
             if self.limit_reached:
                 raise ToolLimitReachedError(self.tool_calls, Usage())
             return ModelResult(usage=Usage(input_tokens=9, output_tokens=3), completed=True, tool_calls=self.tool_calls)
