@@ -22,6 +22,9 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from contextvars import copy_context
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,13 +32,22 @@ import httpx
 from pydantic_ai import (
     Agent,
     AgentRunResultEvent,
+    CancellationToken,
     DeferredToolRequests,
     DeferredToolResults,
     ModelSettings,
     RunContext,
     Tool,
 )
-from pydantic_ai.exceptions import AgentRunError, ApprovalRequired, ModelAPIError, UsageLimitExceeded
+from pydantic_ai.capabilities import PrepareTools
+from pydantic_ai.exceptions import (
+    AgentRunError,
+    ApprovalRequired,
+    ModelAPIError,
+    RunCancelled,
+    RunTimedOut,
+    UsageLimitExceeded,
+)
 from pydantic_ai.messages import (
     FunctionToolCallEvent,
     ModelMessage,
@@ -50,7 +62,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.messages import ModelRequest as AgentRequest
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult
-from pydantic_ai.tools import ToolApproved, ToolDenied
+from pydantic_ai.tools import ToolApproved, ToolDefinition, ToolDenied
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from domain.prompts.tool_results import cut, tool_result_block
@@ -89,6 +101,7 @@ ModelFactory = Callable[[str, str, dict[str, str], httpx.AsyncClient], Model]
 
 TOOL_ERROR = ToolErrorCode.TOOL_ERROR
 TOOL_TIMEOUT = ToolErrorCode.TOOL_TIMEOUT
+STOP_POLL_INTERVAL_SECONDS = 0.25
 MAX_RECORDED_NAME = 128
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "requests", "tool_calls")
 NO_PAUSE = ToolOutcome.error(
@@ -141,7 +154,7 @@ def _refused(event: FunctionToolCallEvent, offered: set[str]) -> ToolCallRecord:
     return ToolCallRecord(
         call_id=event.part.tool_call_id,
         tool=event.part.tool_name[:MAX_RECORDED_NAME],
-        arguments=event.part.args if isinstance(event.part.args, dict) else {"raw": str(event.part.args or "")},
+        arguments=event.part.args if isinstance(event.part.args, dict) else {"raw": event.part.args or ""},
         status=ToolCallStatus.FAILED,
         result="",
         error_code=code,
@@ -163,6 +176,9 @@ class _RunState:
     def __init__(self, sink: Callable[[RunnerEvent], bool], request: ModelRequest) -> None:
         self.sink = sink
         self.stop_requested = False
+        self.token = CancellationToken()
+        self.usage = RunUsage()
+        self.executor = ThreadPoolExecutor()
         self.calls: list[ToolCallRecord] = []
         self.can_pause = request.can_pause
         self.asked = 0
@@ -175,7 +191,17 @@ class _RunState:
 
     def emit(self, event: RunnerEvent) -> None:
         if not self.sink(event):
-            self.stop_requested = True
+            self.stop()
+
+    def stop(self) -> None:
+        self.stop_requested = True
+        self.token.cancel()
+
+    async def poll(self, check: Callable[[], bool]) -> None:
+        while not self.stop_requested:
+            await asyncio.sleep(STOP_POLL_INTERVAL_SECONDS)
+            if await asyncio.to_thread(check):
+                self.stop()
 
     def refusal(
         self, spec: RunTool, ctx: RunContext[None], arguments: dict[str, Any], limits: ToolLimits
@@ -223,7 +249,17 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
         refusal = state.refusal(spec, ctx, arguments, limits) or state.question(spec, made, limits)
         state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
         started = time.monotonic()
-        outcome = refusal or await _invoke(spec, made, spec.timeout_seconds or limits.tool_timeout_seconds)
+        try:
+            if state.stop_requested:
+                raise asyncio.CancelledError
+            outcome = refusal or await _invoke(
+                spec, made, spec.timeout_seconds or limits.tool_timeout_seconds, state.executor
+            )
+        except asyncio.CancelledError:
+            state.emit(
+                ToolCallEnded(call_id=call_id, tool=spec.name, status=ToolCallStatus.FAILED, error_code=TOOL_ERROR)
+            )
+            raise
         result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
         status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
         state.calls.append(
@@ -248,10 +284,14 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
     return Tool.from_schema(call, spec.name, spec.description, dict(spec.parameters), takes_ctx=True)
 
 
-async def _invoke(spec: RunTool, call: ToolCall, timeout: float) -> ToolOutcome:
-    """Run the tool off the event loop, within its timeout; never raises."""
+async def _invoke(spec: RunTool, call: ToolCall, timeout: float, executor: ThreadPoolExecutor) -> ToolOutcome:
+    """Run the tool off the event loop, within its timeout. Cancellation propagates to the runner."""
     try:
-        return await asyncio.wait_for(asyncio.to_thread(spec.invoke, call), timeout=timeout)
+        context = copy_context()
+        return await asyncio.wait_for(
+            asyncio.get_running_loop().run_in_executor(executor, lambda: context.run(spec.invoke, call)),
+            timeout=timeout,
+        )
     except TimeoutError:
         return ToolOutcome.error(TOOL_TIMEOUT)
     except Exception:
@@ -313,6 +353,30 @@ def _resumed(resume: AgentResume) -> _Start:
     )
 
 
+def _build_agent(model: Model, request: ModelRequest, tools: list[Tool[None]], max_calls: int) -> Agent[None, Any]:
+    async def prepare(ctx: RunContext[None], definitions: list[ToolDefinition]) -> list[ToolDefinition]:
+        return [] if ctx.usage.tool_calls >= max_calls else definitions
+
+    agent = Agent(
+        capabilities=[PrepareTools(prepare)] if max_calls else [],
+        model=model,
+        instructions=request.system_prompt,
+        tools=tools,
+        output_type=[str, DeferredToolRequests] if tools and request.can_pause else str,
+        deps_type=type(None),
+        retries={"tools": max_calls},  # a refused call is answered, not fatal; the call limits still end a loop
+    )
+    if max_calls:
+
+        @agent.instructions
+        def synthesize(ctx: RunContext[None]) -> str:
+            if ctx.usage.tool_calls >= max_calls:
+                return "Tool budget exhausted. Answer immediately from the gathered tool results."
+            return ""
+
+    return agent
+
+
 class PydanticAIChatRunner:
     def __init__(self, model_factory: ModelFactory, outbound: OutboundHttp, limits: ToolLimits | None = None) -> None:
         self._model_factory = model_factory
@@ -324,25 +388,39 @@ class PydanticAIChatRunner:
         try:
             return asyncio.run(self._run(request, state))
         except UsageLimitExceeded as error:
-            raise ToolLimitReachedError(tuple(state.calls), Usage()) from error
+            raise ToolLimitReachedError(tuple(state.calls), _usage(state.usage)) from error
+        except RunTimedOut as error:
+            raise ChatModelError(classify_model_error(error), tuple(state.calls), _usage(error.usage)) from error
+        except RunCancelled as error:
+            if state.stop_requested:
+                return ModelResult(usage=_usage(error.usage), completed=False, tool_calls=tuple(state.calls))
+            raise ChatModelError(classify_model_error(error), tuple(state.calls), _usage(error.usage)) from error
         except (ModelAPIError, AgentRunError, TimeoutError, OSError, OutboundRefusedError) as error:
-            raise ChatModelError(classify_model_error(error)) from error
+            raise ChatModelError(classify_model_error(error), tuple(state.calls), _usage(state.usage)) from error
+        finally:
+            # asyncio.run joins its default executor. A running sync tool may outlive Stop.
+            state.executor.shutdown(wait=False, cancel_futures=True)
 
     async def _run(self, request: ModelRequest, state: _RunState) -> ModelResult:
+        poll = asyncio.create_task(state.poll(request.should_stop)) if request.should_stop else None
+        try:
+            return await self._stream(request, state)
+        finally:
+            if poll:
+                poll.cancel()
+                with suppress(asyncio.CancelledError):
+                    await poll
+
+    async def _stream(self, request: ModelRequest, state: _RunState) -> ModelResult:
         limits = self._limits
         async with self._outbound.async_client() as http_client:
             model = self._model_factory(request.provider, request.model, dict(request.credentials), http_client)
             start = _start(request, limits)
+            state.usage = start.usage or state.usage
             max_calls = start.max_calls
             tools = [_agent_tool(spec, state, limits) for spec in request.tools] if max_calls else []
-            agent = Agent(
-                model,
-                instructions=request.system_prompt,
-                tools=tools,
-                output_type=[str, DeferredToolRequests] if tools and request.can_pause else str,
-                deps_type=type(None),
-                retries={"tools": max_calls},  # a refused call is answered, not fatal; the call limits still end a loop
-            )
+
+            agent = _build_agent(model, request, tools, max_calls)
             usage_limits = UsageLimits(request_limit=max_calls + 1, tool_calls_limit=max_calls)
             for decision in request.resume.decisions if request.resume else ():
                 if decision.refusal is not None:
@@ -355,7 +433,8 @@ class PydanticAIChatRunner:
                 message_history=start.history,
                 deferred_tool_results=start.results,
                 model_settings=model_settings,
-                usage=start.usage,
+                usage=state.usage,
+                cancellation_token=state.token,
                 usage_limits=usage_limits,
                 timeout=timeout,
             ) as events:
