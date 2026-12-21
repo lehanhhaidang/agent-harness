@@ -28,7 +28,9 @@ import {
   type GraphNode,
   newKey,
   type NodeKind,
-  PALETTE,
+  palette,
+  withCatalog,
+  type PaletteGroup,
   STARTER_SETTINGS,
   toFlow,
 } from "./graph";
@@ -55,6 +57,18 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
   const [revision, setRevision] = useState(0);
   if (workflow.isError) return <FormError>{errorText(workflow.error)}</FormError>;
   if (!workflow.data) return <PanelSkeleton label={t("common.loading")} />;
+  if (
+    workflow.data.draft.version !== 1 ||
+    (workflow.data.draft as Graph).nodes.some(
+      (n) => !workflow.data.catalog.some((d) => d.type === n.type && d.version === n.version),
+    )
+  )
+    return (
+      <div className="p-6">
+        <FormError>{t("workflows.unavailable")}</FormError>
+        <pre>{JSON.stringify(workflow.data.draft, null, 2)}</pre>
+      </div>
+    );
   return (
     <>
       <p className="m-6 rounded-panel border border-border bg-surface p-4 text-sm text-muted lg:hidden">
@@ -80,8 +94,9 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
-  const graph = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
-  const { status, server, report } = useAutosave(workflow.id, graph);
+  const draft = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
+  const graph = useMemo(() => withCatalog(draft, workflow.catalog), [draft, workflow.catalog]);
+  const { status, server, report } = useAutosave(workflow.id, draft);
   const problems = useWorkflowProblems(graph, server);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const states = useRunStates(runId);
@@ -111,6 +126,10 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const { screenToFlowPosition, deleteElements } = useReactFlow();
   const colorMode = useCanvasColorMode();
   const addNode = (kind: NodeKind, at: { x: number; y: number }) => {
+    const def = workflow.catalog
+      .filter((d) => d.type === kind)
+      .sort((a, b) => b.version - a.version)[0];
+    if (!def || kind === "start") return;
     const key = newKey(
       kind,
       nodes.map((item) => item.id),
@@ -118,6 +137,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
     const node: GraphNode = {
       key,
       type: kind,
+      version: def.version,
       title: "",
       position: { x: Math.round(at.x), y: Math.round(at.y) },
       settings: structuredClone(STARTER_SETTINGS[kind]),
@@ -132,13 +152,13 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
       ),
     );
   };
-  const current = nodes.find((item) => item.id === selected)?.data.node;
+  const current = graph.nodes.find((item) => item.key === selected);
 
   return (
     <>
       <TopBar
         workflow={workflow}
-        graph={graph}
+        graph={draft}
         status={status}
         problems={problems.all}
         checklistOpen={checklistOpen}
@@ -150,7 +170,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         onRestored={onRestored}
       />
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Palette />
+        <Palette catalog={workflow.catalog} />
         <div
           className="min-w-0 flex-1"
           // The canvas does not take focus on its own: without this, a text setting keeps it and Delete
@@ -224,7 +244,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
 }
 
 /** Steps are dragged onto the canvas, where they land (spec P4-06, item 2); a click adds nothing. */
-function Palette() {
+function Palette({ catalog }: { catalog: WorkflowResponse["catalog"] }) {
   const { t } = useTranslation();
   return (
     <nav
@@ -233,10 +253,10 @@ function Palette() {
     >
       <p className="text-xs text-muted">{t("workflows.paletteHint")}</p>
       <p className="text-xs text-muted">{t("workflows.deleteHint")}</p>
-      {PALETTE.map((group) => (
+      {palette(catalog).map((group) => (
         <div key={group.group} className="flex flex-col gap-1">
           <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
-            {t(`workflows.groups.${group.group}`)}
+            {t(`workflows.groups.${group.group as PaletteGroup}`)}
           </span>
           {group.kinds.map((kind) => {
             const Icon = ICONS[kind];

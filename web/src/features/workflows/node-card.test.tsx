@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createI18n } from "@/shared/i18n";
 
-import { type FlowNode, NODE_KINDS, type NodeKind, STARTER_SETTINGS } from "./graph";
+import { type FlowNode, type NodeKind, STARTER_SETTINGS } from "./graph";
 import { NodeCard, type NodeState, type StepData } from "./node-card";
 
 afterEach(cleanup);
@@ -47,7 +47,7 @@ function renderCard(kind: NodeKind, state?: NodeState) {
 }
 
 describe("NodeCard running effects", () => {
-  it.each(NODE_KINDS)(
+  it.each(Object.keys(STARTER_SETTINGS) as NodeKind[])(
     "renders a decorative perimeter effect for %s while running or waiting",
     (kind) => {
       for (const state of ["running", "waiting"] as const) {

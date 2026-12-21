@@ -7,10 +7,15 @@ checked by the service against the workspace when a workflow is published.
 
 import re
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from pydantic import ValidationError
+
 from domain.inputs.forms import InputProblemError, check_options, check_schema
+from domain.workflows.collections import OPERATORS as FILTER_OPERATORS
+from domain.workflows.collections import FilterSettings
 from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
 from domain.workflows.variables import (
     INDEX,
@@ -24,22 +29,6 @@ from domain.workflows.variables import (
     texts_in,
 )
 from enums.workflows import NodeType
-
-OUTPUTS: Mapping[NodeType, frozenset[str]] = {
-    NodeType.START: frozenset({"inputs", "time", "trigger", "body"}),
-    NodeType.AGENT: frozenset({"answer", "sources"}),
-    NodeType.LLM: frozenset({"text", "json"}),
-    NodeType.TOOL: frozenset({"text", "json"}),
-    NodeType.KNOWLEDGE: frozenset({"passages", "text"}),
-    NodeType.CONDITION: frozenset(),
-    NodeType.FOR_EACH: frozenset({"results"}),
-    NodeType.LOOP: frozenset({"result", "rounds"}),
-    NodeType.ASK: frozenset({"decision", "answer", "answered_by"}),
-    NodeType.TEMPLATE: frozenset({"text"}),
-    NodeType.SEND: frozenset({"message_ids", "chat"}),
-    NodeType.END: frozenset(),
-}
-"""The fields a node outputs, which later nodes read as `{{node_key.field}}`."""
 
 STEP_TYPES = frozenset({NodeType.AGENT, NodeType.LLM, NodeType.TOOL})
 """What a For-each runs for each item."""
@@ -79,15 +68,21 @@ def node_problems(graph: Graph) -> list[Problem]:
     """Every node's settings and variable problems."""
     problems: list[Problem] = []
     for node in graph.nodes:
-        for found in settings_problems(node.type, node.settings):
+        if (node.type, node.version) not in REGISTRY:
+            problems.append(Problem("node_version_unavailable", node.key))
+            continue
+        if node.type is NodeType.FILTER:
+            problems.extend(_source_problems(graph, node))
+        for found in settings_problems(node.type, node.settings, node.version):
             setting, code = found if isinstance(found, tuple) else (found, "setting_invalid")
             problems.append(Problem(code, node.key, setting))
-        problems.extend(_variable_problems(graph, node))
+        if node.type is not NodeType.FILTER:
+            problems.extend(_variable_problems(graph, node))
     return problems
 
 
-def settings_problems(kind: NodeType, settings: Settings) -> Iterable[str | tuple[str, str]]:
-    yield from CHECKS[kind](settings)
+def settings_problems(kind: NodeType, settings: Settings, version: int = 1) -> Iterable[str | tuple[str, str]]:
+    yield from REGISTRY[kind, version].check(settings)
     if kind in CAN_FAIL:
         yield from _check_failure(settings)
     for text in texts_in(settings):
@@ -323,24 +318,95 @@ def _check_end(settings: Settings) -> Iterable[str]:
         yield "outputs"
 
 
-CHECKS: Mapping[NodeType, Check] = {
-    NodeType.START: _check_start,
-    NodeType.AGENT: _check_agent,
-    NodeType.LLM: _check_llm,
-    NodeType.TOOL: _check_tool,
-    NodeType.KNOWLEDGE: _check_knowledge,
-    NodeType.CONDITION: _check_condition,
-    NodeType.FOR_EACH: _check_for_each,
-    NodeType.LOOP: _check_loop,
-    NodeType.ASK: _check_ask,
-    NodeType.TEMPLATE: _check_template,
-    NodeType.SEND: _check_send,
-    NodeType.END: _check_end,
-}
+def _check_filter(settings: Settings) -> Iterable[str]:
+    try:
+        FilterSettings.model_validate(settings)
+    except ValidationError as error:
+        for issue in error.errors():
+            yield str(issue["loc"][0]) if issue["loc"] else "settings"
+
+
+def _source_problems(graph: Graph, node: Node) -> Iterable[Problem]:
+    try:
+        binding = FilterSettings.model_validate(node.settings).source
+    except ValidationError:
+        return
+    source = graph.by_key.get(binding.node_key)
+    if not source or source.key not in upstream(graph, node.key) or binding.path[0] not in outputs_of(source):
+        yield Problem("unknown_variable", node.key, "source")
+
+
+@dataclass(frozen=True)
+class Definition:
+    kind: NodeType
+    group: str
+    outputs: frozenset[str]
+    check: Check
+    version: int = 1
+    mode: str = "once"
+    aliases: tuple[str, ...] = ()
+    form: str = "custom"
+    ports: tuple[str, ...] = ("out",)
+    effect: bool = False
+    collection_fields: tuple[str, ...] = ()
+
+    @property
+    def schema(self) -> dict[str, Any]:
+        return FilterSettings.model_json_schema() if self.form == "rules" else {"type": "object"}
+
+    @property
+    def operators(self) -> dict[str, list[str]]:
+        return FILTER_OPERATORS if self.form == "rules" else {}
+
+
+def register(definitions: Iterable[Definition]) -> dict[tuple[NodeType, int], Definition]:
+    registry = {}
+    for definition in definitions:
+        key = (definition.kind, definition.version)
+        if key in registry:
+            raise ValueError(f"Duplicate workflow node {key}")
+        registry[key] = definition
+    return registry
+
+
+REGISTRY = register(
+    [
+        Definition(NodeType.START, "flow", frozenset({"inputs", "time", "trigger", "body"}), _check_start),
+        Definition(NodeType.AGENT, "ai", frozenset({"answer", "sources"}), _check_agent, effect=True),
+        Definition(NodeType.LLM, "ai", frozenset({"text", "json"}), _check_llm),
+        Definition(NodeType.TOOL, "tools", frozenset({"text", "json"}), _check_tool, effect=True),
+        Definition(NodeType.KNOWLEDGE, "tools", frozenset({"passages", "text"}), _check_knowledge),
+        Definition(NodeType.CONDITION, "flow", frozenset(), _check_condition, ports=("true", "false")),
+        Definition(NodeType.FOR_EACH, "flow", frozenset({"results"}), _check_for_each, effect=True),
+        Definition(NodeType.LOOP, "flow", frozenset({"result", "rounds"}), _check_loop, effect=True),
+        Definition(
+            NodeType.ASK,
+            "people",
+            frozenset({"decision", "answer", "answered_by"}),
+            _check_ask,
+            effect=True,
+            ports=("out", "approved", "rejected"),
+        ),
+        Definition(NodeType.TEMPLATE, "data", frozenset({"text"}), _check_template),
+        Definition(NodeType.SEND, "channels", frozenset({"message_ids", "chat"}), _check_send, effect=True),
+        Definition(NodeType.END, "data", frozenset(), _check_end, ports=()),
+        Definition(
+            NodeType.FILTER,
+            "data",
+            frozenset({"items", "received", "kept", "removed"}),
+            _check_filter,
+            mode="collection",
+            aliases=("where",),
+            form="rules",
+            collection_fields=("items",),
+        ),
+    ]
+)
 
 
 def outputs_of(node: Node) -> frozenset[str]:
-    fields = OUTPUTS[node.type]
+    definition = REGISTRY.get((node.type, node.version))
+    fields = definition.outputs if definition else frozenset()
     if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
         fields |= {ERROR}
     return fields

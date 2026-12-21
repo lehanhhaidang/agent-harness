@@ -18,6 +18,7 @@ import { CheckboxField, Input } from "@/shared/ui";
 
 import { LIMITS, OPERATORS } from "./checks";
 import type { FieldIssue } from "./field-issues";
+import { RuleSettings } from "./rule-settings";
 import { canFail, type GraphNode, type NodeKind } from "./graph";
 import {
   ChoiceSetting,
@@ -36,6 +37,7 @@ export type SettingsProps = {
   node: GraphNode;
   settings: Settings;
   variables: string[];
+  upstream?: GraphNode[];
   /** Each setting's problem as its field shows it. */
   issueOf: (setting: string) => FieldIssue;
   onChange: (settings: Settings) => void;
@@ -45,7 +47,7 @@ export type SettingsProps = {
 
 /** The settings form of one node type (spec P4-06, item 3). */
 export function NodeSettings(props: SettingsProps) {
-  const Form = FORMS[props.node.type];
+  const Form = props.node.definition?.form === "rules" ? RuleSettings : FORMS[props.node.type];
   return (
     <div className="flex flex-col gap-4">
       <Form {...props} />
@@ -890,6 +892,7 @@ function FailureSettings(props: SettingsProps) {
 }
 
 const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
+  filter: RuleSettings,
   start: StartSettings,
   agent: AgentSettings,
   llm: LlmSettings,

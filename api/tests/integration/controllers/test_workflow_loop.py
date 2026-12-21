@@ -43,7 +43,9 @@ def loop_workflow(client: TestClient, csrf: dict[str, str], **loop: object) -> s
     ]
     edges = [edge("start", "poll"), edge("poll", "end")]
     created = client.post(BASE, json={"name": f"Loop {uuid4().hex[:6]}"}, headers=csrf).json()
-    saved = client.put(f"{BASE}/{created['id']}/draft", json={"graph": {"nodes": nodes, "edges": edges}}, headers=csrf)
+    saved = client.put(
+        f"{BASE}/{created['id']}/draft", json={"graph": {"version": 1, "nodes": nodes, "edges": edges}}, headers=csrf
+    )
     assert saved.json()["problems"] == [], saved.json()
     return created["id"]
 

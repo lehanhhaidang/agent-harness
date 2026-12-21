@@ -23,11 +23,19 @@ class Held:
 
 
 def node(key: str, node_type: str, **settings: Any) -> dict:
-    return {"key": key, "type": node_type, "title": key, "position": {"x": 0, "y": 0}, "settings": settings}
+    return {
+        "version": 1,
+        "key": key,
+        "type": node_type,
+        "title": key,
+        "position": {"x": 0, "y": 0},
+        "settings": settings,
+    }
 
 
 def graph(start: dict) -> dict:
     return {
+        "version": 1,
         "nodes": [node("start", "start", **start), node("say", "template", text="{{start.body}}"), node("end", "end")],
         "edges": [
             {"source": "start", "handle": "out", "target": "say"},

@@ -115,7 +115,7 @@ export function RunDialog({
           <FieldControl name={name} />
         </Field>
       ))}
-      {startNode?.settings.webhook ? (
+      {startNode?.settings.webhook || graph.nodes.some((node) => node.type === "filter") ? (
         <TextareaField
           label={t("workflows.sampleBody")}
           name="body"

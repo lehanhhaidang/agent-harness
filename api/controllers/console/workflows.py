@@ -8,7 +8,9 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
+from domain.workflows.collections import FilterSettings
+from domain.workflows.nodes import REGISTRY, Definition
+from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.dependencies import ServicesDep
 from services.workflows.contracts import (
     MAX_DESCRIPTION,
@@ -54,7 +56,51 @@ class WorkflowSummaryResponse(BaseModel):
     next_run_at: datetime | None = Field(description="When the schedule runs next; null when off or unscheduled.")
 
 
+class NodeDefinitionResponse(BaseModel):
+    type: NodeType
+    version: int
+    group: str
+    aliases: list[str]
+    icon: str
+    label: str
+    mode: str
+    form: str
+    outputs: list[str]
+    collection_fields: list[str]
+    input_ports: list[str]
+    output_ports: list[str]
+    effect: bool
+    testable: bool
+    pinnable: bool
+    settings_schema: dict[str, Any]
+    operators: dict[str, list[str]]
+
+
+def _definition(spec: Definition) -> NodeDefinitionResponse:
+    kind = spec.kind
+    return NodeDefinitionResponse(
+        type=kind,
+        version=spec.version,
+        group=spec.group,
+        aliases=list(spec.aliases),
+        icon=kind.value,
+        label=f"workflows.nodes.{kind.value}",
+        mode=spec.mode,
+        form=spec.form,
+        outputs=sorted(spec.outputs),
+        input_ports=[] if kind is NodeType.START else ["in"],
+        output_ports=[*spec.ports, *(["error"] if kind in (NodeType.LLM, NodeType.AGENT, NodeType.TOOL) else [])],
+        collection_fields=list(spec.collection_fields),
+        effect=spec.effect,
+        testable=True,
+        pinnable=not spec.effect,
+        settings_schema=spec.schema,
+        operators=spec.operators,
+    )
+
+
 class WorkflowResponse(WorkflowSummaryResponse):
+    catalog: list[NodeDefinitionResponse]
     draft: dict[str, Any]
     draft_updated_at: datetime
 
@@ -88,7 +134,10 @@ def _summary(summary: WorkflowSummary) -> WorkflowSummaryResponse:
 
 def _workflow(record: WorkflowRecord) -> WorkflowResponse:
     return WorkflowResponse(
-        **_summary(record.summary).model_dump(), draft=dict(record.draft), draft_updated_at=record.draft_updated_at
+        **_summary(record.summary).model_dump(),
+        catalog=[_definition(spec) for spec in REGISTRY.values()],
+        draft=dict(record.draft),
+        draft_updated_at=record.draft_updated_at,
     )
 
 
@@ -107,6 +156,18 @@ def _saved(saved: DraftSaved) -> DraftSavedResponse:
         updated_at=saved.updated_at,
         problems=[ProblemResponse(code=p.code, node=p.node, setting=p.setting) for p in saved.problems],
     )
+
+
+class FilterPreviewBody(BaseModel):
+    settings: FilterSettings
+    sample: dict[str, Any]
+    linked: bool = False
+
+
+@router.post("/preview/filter")
+def preview_workflow_filter(body: FilterPreviewBody, caller: AdminDep, services: ServicesDep) -> dict[str, Any]:
+    """Apply the worker's pure transform to a supplied upstream output without executing a workflow."""
+    return services.workflow_runs.preview_filter(caller, body.settings, body.sample, body.linked)
 
 
 @router.get("", response_model=list[WorkflowSummaryResponse])

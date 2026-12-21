@@ -41,6 +41,7 @@ const PERIMETER_SPECS: Record<
   Exclude<NodeKind, "agent" | "llm" | "knowledge" | "condition" | "send">,
   { ripple?: string; glow?: string; strokes: string[] }
 > = {
+  filter: { strokes: ["wf-fx-tool-dashes", "wf-fx-tool-accent"] },
   start: { ripple: "wf-fx-start-ripple", glow: "wf-fx-start-beam", strokes: ["wf-fx-start-beam"] },
   tool: { glow: "wf-fx-tool-accent", strokes: ["wf-fx-tool-dashes", "wf-fx-tool-accent"] },
   for_each: {

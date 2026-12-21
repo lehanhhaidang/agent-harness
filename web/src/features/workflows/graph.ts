@@ -1,65 +1,55 @@
+import type { NodeType, WorkflowResponse } from "@/shared/api";
 import type { Edge, Node } from "@xyflow/react";
 
 /** A node as the API stores it (spec P4-05, item 2). */
 export type GraphNode = {
   key: string;
+  version?: number;
+  definition?: WorkflowResponse["catalog"][number];
   type: NodeKind;
   title: string;
   position: { x: number; y: number };
   settings: Record<string, unknown>;
 };
 
-export type GraphEdge = { source: string; handle: string; target: string };
-export type Graph = { nodes: GraphNode[]; edges: GraphEdge[] };
+export type GraphEdge = { source: string; handle: string; target: string; target_port?: string };
+export type Graph = { version?: number; nodes: GraphNode[]; edges: GraphEdge[] };
 
-export const NODE_KINDS = [
-  "start",
-  "agent",
-  "llm",
-  "tool",
-  "knowledge",
-  "condition",
-  "for_each",
-  "loop",
-  "ask",
-  "template",
-  "send",
-  "end",
-] as const;
-export type NodeKind = (typeof NODE_KINDS)[number];
+export type NodeKind = NodeType;
 
 /** The palette's groups, in order (spec P4-06, item 2). */
 export type PaletteGroup = "ai" | "tools" | "flow" | "people" | "channels" | "data";
 export type Handle = "out" | "true" | "false" | "approved" | "rejected" | "error";
 
-export const PALETTE: { group: PaletteGroup; kinds: NodeKind[] }[] = [
-  { group: "ai", kinds: ["agent", "llm"] },
-  { group: "tools", kinds: ["tool", "knowledge"] },
-  { group: "flow", kinds: ["condition", "for_each", "loop"] },
-  { group: "people", kinds: ["ask"] },
-  { group: "channels", kinds: ["send"] },
-  { group: "data", kinds: ["template", "end"] },
-];
+export function withCatalog(graph: Graph, catalog: WorkflowResponse["catalog"]): Graph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => ({
+      ...node,
+      definition: catalog.find((def) => def.type === node.type && def.version === node.version),
+    })),
+  };
+}
 
-/** What each node type outputs, read later as `{{key.field}}`. Mirrors the API's checks. */
-export const OUTPUTS: Record<NodeKind, string[]> = {
-  start: ["inputs", "time", "trigger", "body"],
-  agent: ["answer", "sources"],
-  llm: ["text", "json"],
-  tool: ["text", "json"],
-  knowledge: ["passages", "text"],
-  condition: [],
-  for_each: ["results"],
-  loop: ["result", "rounds"],
-  ask: ["decision", "answer", "answered_by"],
-  template: ["text"],
-  send: ["message_ids", "chat"],
-  end: [],
-};
+export function palette(catalog: WorkflowResponse["catalog"]) {
+  const groups = new Map<string, NodeKind[]>();
+  for (const def of catalog) {
+    if (def.type === "start") continue;
+    const kinds = groups.get(def.group) ?? [];
+    if (!kinds.includes(def.type)) kinds.push(def.type);
+    groups.set(def.group, kinds);
+  }
+  return Array.from(groups, ([group, kinds]) => ({ group, kinds }));
+}
 
 export const CAN_FAIL: readonly NodeKind[] = ["agent", "llm", "tool"];
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
+  filter: {
+    source: { node_key: "", port: "out", path: [] },
+    match: "all",
+    rules: [{ kind: "number", path: [], operator: "ge", value: 0 }],
+  },
   start: {},
   agent: { mode: "use", message: "" },
   llm: { message: "", instructions: "", json: false },
@@ -120,12 +110,14 @@ export function toFlow(graph: Graph): { nodes: FlowNode[]; edges: Edge[] } {
       source: edge.source,
       sourceHandle: edge.handle,
       target: edge.target,
+      targetHandle: edge.target_port,
     })),
   };
 }
 
 export function fromFlow(nodes: FlowNode[], edges: Edge[]): Graph {
   return {
+    version: 1,
     nodes: nodes.map((item) => ({
       ...item.data.node,
       position: { x: Math.round(item.position.x), y: Math.round(item.position.y) },
@@ -134,6 +126,7 @@ export function fromFlow(nodes: FlowNode[], edges: Edge[]): Graph {
       source: edge.source,
       handle: edge.sourceHandle ?? "out",
       target: edge.target,
+      ...(edge.targetHandle ? { target_port: edge.targetHandle } : {}),
     })),
   };
 }
@@ -165,7 +158,7 @@ export function variablesFor(graph: Graph, key: string, inLoop = false): string[
   const names: string[] = inLoop ? ["item", "index"] : [];
   for (const node of graph.nodes) {
     if (!before.has(node.key)) continue;
-    for (const field of OUTPUTS[node.type]) names.push(`${node.key}.${field}`);
+    for (const field of node.definition?.outputs ?? []) names.push(`${node.key}.${field}`);
     if (node.type === "start") {
       const properties = (
         node.settings.inputs as { properties?: Record<string, unknown> } | undefined

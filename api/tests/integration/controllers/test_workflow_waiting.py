@@ -69,7 +69,14 @@ def setup(client: TestClient, answer: str = "Agent says hi") -> dict[str, str]:
 
 
 def node(key: str, node_type: str, **settings: Any) -> dict:
-    return {"key": key, "type": node_type, "title": key, "position": {"x": 0, "y": 0}, "settings": settings}
+    return {
+        "version": 1,
+        "key": key,
+        "type": node_type,
+        "title": key,
+        "position": {"x": 0, "y": 0},
+        "settings": settings,
+    }
 
 
 def edge(source: str, target: str, handle: str = "out") -> dict:
@@ -78,7 +85,9 @@ def edge(source: str, target: str, handle: str = "out") -> dict:
 
 def run_of(client: TestClient, csrf: dict[str, str], nodes: list[dict], edges: list[dict]) -> str:
     created = client.post(BASE, json={"name": f"wf-{uuid4().hex[:8]}"}, headers=csrf).json()
-    saved = client.put(f"{BASE}/{created['id']}/draft", json={"graph": {"nodes": nodes, "edges": edges}}, headers=csrf)
+    saved = client.put(
+        f"{BASE}/{created['id']}/draft", json={"graph": {"version": 1, "nodes": nodes, "edges": edges}}, headers=csrf
+    )
     assert saved.json()["problems"] == [], saved.json()
     started = client.post(f"{BASE}/{created['id']}/runs", json={"test": True}, headers=csrf)
     assert started.status_code == 202, started.text

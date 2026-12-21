@@ -9,7 +9,9 @@ from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
+from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
 from domain.workflows.graph import APPROVED, FALSE, OUT, REJECTED, TRUE
+from domain.workflows.nodes import REGISTRY
 from domain.workflows.values import (
     Scope,
     VariableMissingError,
@@ -62,6 +64,8 @@ class Step:
     earlier: Mapping[str, Any] = field(default_factory=dict)
     """What the node stored while it waited: the chat run or request it waits on."""
     workflow_id: UUID | None = None
+    version: int = 1
+    linked: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,9 +87,18 @@ class StepTools:
 def run_step(step: Step, deps: StepTools) -> NodeResult:
     """Raises `NodeFailedError`; a missing variable is `variable_missing`."""
     try:
-        return RUNNERS[step.kind](step, deps)
+        return RUNNERS[step.kind, step.version](step, deps)
     except VariableMissingError as error:
         raise NodeFailedError("variable_missing", f"No value for {{{{{error.reference}}}}}.") from error
+
+
+def _filter(step: Step, deps: StepTools) -> NodeResult:
+    context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
+    try:
+        output = filter_rows(FilterSettings.model_validate(step.settings), step.scope, context, step.linked)
+    except CollectionError as error:
+        raise NodeFailedError(error.code, str(error)) from error
+    return NodeResult(output, OUT)
 
 
 def _start(step: Step, deps: StepTools) -> NodeResult:  # noqa: ARG001 - same signature for every node
@@ -311,16 +324,27 @@ def item_output(result: NodeResult) -> Any:
     return as_text(outputs)
 
 
-RUNNERS: Mapping[NodeType, Callable[[Step, StepTools], NodeResult]] = {
-    NodeType.START: _start,
-    NodeType.TEMPLATE: _template,
-    NodeType.CONDITION: _condition,
-    NodeType.END: _end,
-    NodeType.LLM: _llm,
-    NodeType.TOOL: _tool,
-    NodeType.KNOWLEDGE: _knowledge,
-    NodeType.AGENT: _agent,
-    NodeType.ASK: _ask,
-    NodeType.SEND: _send,
+RUNNERS: Mapping[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]] = {
+    (NodeType.FILTER, 1): _filter,
+    (NodeType.START, 1): _start,
+    (NodeType.TEMPLATE, 1): _template,
+    (NodeType.CONDITION, 1): _condition,
+    (NodeType.END, 1): _end,
+    (NodeType.LLM, 1): _llm,
+    (NodeType.TOOL, 1): _tool,
+    (NodeType.KNOWLEDGE, 1): _knowledge,
+    (NodeType.AGENT, 1): _agent,
+    (NodeType.ASK, 1): _ask,
+    (NodeType.SEND, 1): _send,
 }
 """For-each runs in the run service, which stores each item as it ends."""
+
+
+def _check_runner_keys() -> None:
+    """Control nodes resume in the run service. All other versions must have exactly one runner."""
+    control = {(NodeType.FOR_EACH, 1), (NodeType.LOOP, 1)}
+    if set(RUNNERS) != set(REGISTRY) - control:
+        raise RuntimeError("Workflow node registry and execution handlers disagree")
+
+
+_check_runner_keys()

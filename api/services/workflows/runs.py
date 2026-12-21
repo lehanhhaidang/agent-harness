@@ -15,7 +15,9 @@ from uuid import UUID, uuid4
 
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
-from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, dump, parse
+from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
+from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, GraphShapeError, Node, dump, parse
+from domain.workflows.nodes import REGISTRY
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all
 from enums.audit import AuditAction, AuditActor
@@ -25,6 +27,7 @@ from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLi
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.contracts import (
     CronSchedules,
+    InvalidGraphError,
     InvalidWorkflowError,
     NotPublishedError,
     TriggerTarget,
@@ -85,6 +88,18 @@ class WorkflowRunService:
 
     # ---------- the Admin UI ----------
 
+    def preview_filter(
+        self, caller: AdminCaller, settings: FilterSettings, sample: dict[str, Any], linked: bool
+    ) -> dict[str, Any]:
+        """Check caller-supplied data only. Never create a run or invoke upstream steps."""
+        limits = self.steps.limits
+        context = CollectionContext(str(caller.workspace_id), limits.max_items, limits.max_body_bytes)
+        try:
+            context.check(sample)
+            return filter_rows(settings, {settings.source.node_key: sample}, context, linked)
+        except CollectionError as error:
+            return {"error": error.code, "message": str(error)}
+
     def start(self, caller: AdminCaller, workflow_id: WorkflowId, request: StartRequest) -> WorkflowRunId:
         """Queue a run of the published version, or of the draft for a test. Raises `NotPublishedError`,
         `InvalidWorkflowError` (a draft with problems), `InvalidInputsError`, or `TooManyRunsError`."""
@@ -96,7 +111,10 @@ class WorkflowRunService:
             raise NotPublishedError
         else:
             raw = self.workflows.version(caller.workspace_id, workflow_id, version).graph
-        graph = parse(raw, self.graph_limits.max_nodes(caller.workspace_id))
+        try:
+            graph = parse(raw, self.graph_limits.max_nodes(caller.workspace_id))
+        except GraphShapeError as error:
+            raise InvalidGraphError(error.reason) from error
         problems = publish_problems(graph)
         if problems:
             raise InvalidWorkflowError(problems)
@@ -177,7 +195,11 @@ class WorkflowRunService:
         """Called every minute by `beat`: start the workflows whose schedule is due, and set their next time."""
         now, started = self.clock(), 0
         for target in self.workflows.due(now, limit):
-            graph = self._published(target)
+            try:
+                graph = self._published(target)
+            except (InvalidGraphError, InvalidWorkflowError):
+                self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
+                continue
             schedule = _start_of(graph).settings.get("schedule") or {}
             if not schedule.get("cron") or target.next_run_at is None:
                 self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
@@ -203,7 +225,13 @@ class WorkflowRunService:
 
     def _published(self, target: TriggerTarget) -> Graph:
         raw = self.workflows.version(target.workspace_id, target.workflow_id, target.published_version or 0).graph
-        return parse(raw, len(raw.get("nodes", [])) or 1)
+        try:
+            graph = parse(raw, len(raw.get("nodes", [])) or 1)
+        except GraphShapeError as error:
+            raise InvalidGraphError(error.reason) from error
+        if problems := publish_problems(graph):
+            raise InvalidWorkflowError(problems)
+        return graph
 
     def _start_system(
         self, target: TriggerTarget, graph: Graph, trigger: RunTrigger, body: Mapping[str, Any] | None
@@ -253,7 +281,17 @@ class WorkflowRunService:
         self.runs.finish(run_id, WorkflowRunStatus.FAILED, {}, NodeFailedError("internal_error", "The run failed."))
 
     def _drive(self, run: RunRecord) -> None:
-        graph = parse(run.graph, len(run.graph.get("nodes", [])) or 1)
+        try:
+            graph = parse(run.graph, len(run.graph.get("nodes", [])) or 1)
+        except GraphShapeError as error:
+            self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(error.reason))
+            return
+        if problems := publish_problems(graph):
+            self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(problems[0].code))
+            return
+        self._advance(run, graph)
+
+    def _advance(self, run: RunRecord, graph: Graph) -> None:
         while True:
             current = self.runs.load(run.summary.id)
             if current is None or current.summary.status in TERMINAL:
@@ -297,7 +335,7 @@ class WorkflowRunService:
         """Run one node and store its result. False when the run ended because of it."""
         scope = _scope(run, nodes)
         try:
-            inputs = fill_all(dict(node.settings), scope) if node.type not in INNER_STEPS else {}
+            inputs = _inputs(node, scope)
         except VariableMissingError as error:
             self.runs.begin_node(run, node.key, {})
             return self._fail(run, node, NodeFailedError("variable_missing", f"No value for {error.reference}."))
@@ -346,6 +384,8 @@ class WorkflowRunService:
             attempt,
             earlier=dict(earlier.outputs) if earlier else {},
             workflow_id=run.summary.workflow_id,
+            version=node.version,
+            linked=_linked(run, node),
         )
         return run_step(step, self.steps)
 
@@ -512,3 +552,19 @@ def _end_outputs(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
         if node.type is NodeType.END and run is not None and run.status is NodeRunStatus.SUCCEEDED:
             outputs.update(run.outputs)
     return outputs
+
+
+def _inputs(node: Node, scope: Mapping[str, Any]) -> dict[str, Any]:
+    if node.type is NodeType.FILTER:
+        return dict(node.settings)
+    return fill_all(dict(node.settings), scope) if node.type not in INNER_STEPS else {}
+
+
+def _linked(run: RunRecord, node: Node) -> bool:
+    if node.type is not NodeType.FILTER:
+        return False
+    binding = node.settings["source"]
+    if len(binding["path"]) != 1:
+        return False
+    source = next(n for n in run.graph["nodes"] if n["key"] == binding["node_key"])
+    return binding["path"][0] in REGISTRY[NodeType(source["type"]), source["version"]].collection_fields

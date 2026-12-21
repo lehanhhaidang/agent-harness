@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fromFlow, type Graph, handlesOf, newKey, toFlow, variablesFor } from "./graph";
 
 const node = (key: string, type: Graph["nodes"][number]["type"], settings = {}) => ({
+  version: 1,
   key,
   type,
   title: "",
@@ -11,6 +12,7 @@ const node = (key: string, type: Graph["nodes"][number]["type"], settings = {}) 
 });
 
 const graph: Graph = {
+  version: 1,
   nodes: [
     node("start", "start", { inputs: { properties: { topic: { type: "string" } } } }),
     node("ask", "llm", { on_error: "branch" }),
