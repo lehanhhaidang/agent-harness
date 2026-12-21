@@ -8,6 +8,7 @@ import { useFormat } from "@/shared/i18n";
 import { Button, DialogClose, DialogContent, DialogRoot, FormError } from "@/shared/ui";
 
 import { useRestoreWorkflowVersion, useWorkflowVersions } from "./workflow-queries";
+import { ExportWorkflowButton } from "./package-actions";
 
 /** Published versions, newest first, each restorable to the draft (spec P4-06, item 5). */
 export function VersionsDialog({
@@ -64,6 +65,7 @@ function VersionList({ workflowId, onRestored }: { workflowId: string; onRestore
             {t("workflows.version", { version: version.version })}
             <span className="ml-2 text-xs text-muted">{format.dateTime(version.published_at)}</span>
           </span>
+          <ExportWorkflowButton workflowId={workflowId} version={version.version} />
           <Button
             variant="secondary"
             disabled={restore.isPending}

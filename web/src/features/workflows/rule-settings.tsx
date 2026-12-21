@@ -128,22 +128,61 @@ function OperatorFields({
     </>
   );
 }
-function PathInput({ path, update }: { path: Path; update: ChangeRule }) {
+
+export function droppedPath(raw: string) {
+  try {
+    const data = JSON.parse(raw);
+    if (
+      typeof data?.node_key === "string" &&
+      typeof data.port === "string" &&
+      Array.isArray(data.path) &&
+      data.path.every((k: unknown) => typeof k === "string" || Number.isSafeInteger(k))
+    )
+      return data as { node_key: string; port: string; path: Path; kind: string };
+  } catch {
+    return null;
+  }
+  return null;
+}
+function PathInput({ path, update, kind }: { path: Path; update: ChangeRule; kind: string }) {
+  const { t } = useTranslation();
+  const [invalid, setInvalid] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   return (
-    <input
-      className={control}
-      value={editing ?? display(path)}
-      onBlur={() => setEditing(null)}
-      onChange={(event) => {
-        setEditing(event.target.value);
-        update({ path: parsePath(event.target.value) });
-      }}
-    />
+    <>
+      <input
+        className={control}
+        value={editing ?? display(path)}
+        aria-invalid={invalid}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          const data = droppedPath(event.dataTransfer.getData("application/x-workflow-binding"));
+          if (!data) return;
+          const mismatch = kind !== "presence" && kind !== data.kind;
+          setInvalid(mismatch);
+          if (mismatch) return;
+          const row = data.path.findIndex((k) => typeof k === "number");
+          setEditing(null);
+          update({ path: data.path.slice(row + 1) });
+        }}
+        onBlur={() => setEditing(null)}
+        onChange={(event) => {
+          setInvalid(false);
+          setEditing(event.target.value);
+          update({ path: parsePath(event.target.value) });
+        }}
+      />
+      {invalid ? (
+        <span role="alert" className="text-xs text-danger">
+          {t("workflows.editor.mismatch")}
+        </span>
+      ) : null}
+    </>
   );
 }
 
-function RuleField({
+export function RuleField({
   rule,
   i,
   rules,
@@ -170,7 +209,7 @@ function RuleField({
       </legend>
       <label>
         {label("field")}
-        <PathInput path={rule.path} update={update} />
+        <PathInput kind={rule.kind} path={rule.path} update={update} />
       </label>
       <OperatorFields rule={rule} operators={operators} update={update} />
       <Operand rule={rule} update={update} />
@@ -196,6 +235,15 @@ function SourceField({ settings, variables, onChange }: SettingsProps) {
           className={control}
           list="workflow-array-path"
           defaultValue={display(sourcePath)}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const data = droppedPath(e.dataTransfer.getData("application/x-workflow-binding"));
+            if (!data) return;
+            const { node_key, port, path } = data;
+            e.currentTarget.value = display([node_key, ...path]);
+            onChange({ ...settings, source: { node_key, port, path } });
+          }}
           onBlur={() => leave("source")}
           onChange={(event) => {
             const [key, ...path] = parsePath(event.target.value);

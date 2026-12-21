@@ -27,7 +27,7 @@ export type Template = {
   icon: LucideIcon;
 };
 
-/** Built-in templates. Using one is not wired to the API yet: the preview only describes it. */
+/** Only templates with a portable workflow package can create a draft. */
 export const TEMPLATES: Template[] = [
   { id: "shopSupport", kind: "agent", icon: Headset },
   { id: "hrAssistant", kind: "agent", icon: BookUser },

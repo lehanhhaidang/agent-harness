@@ -24,6 +24,7 @@ class Finished:
     """A node that will not run again in this run."""
 
     handle: str | None
+    handles: frozenset[str] = frozenset()
     """The output handle it finished on; None when it was skipped or failed without an error branch."""
 
 
@@ -39,7 +40,8 @@ def edge_state(edge: Edge, finished: Mapping[str, Finished]) -> EdgeState:
     source = finished.get(edge.source)
     if source is None:
         return EdgeState.UNKNOWN
-    return EdgeState.TAKEN if source.handle == edge.handle else EdgeState.SKIPPED
+    active = edge.handle in source.handles if source.handles else source.handle == edge.handle
+    return EdgeState.TAKEN if active else EdgeState.SKIPPED
 
 
 def next_nodes(graph: Graph, finished: Mapping[str, Finished], started: frozenset[str]) -> Next:

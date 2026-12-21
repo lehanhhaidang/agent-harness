@@ -33,6 +33,7 @@ class WorkflowInfoBody(BaseModel):
 
 
 class DraftBody(BaseModel):
+    expected_draft_updated_at: datetime | None = None
     graph: dict[str, Any] = Field(description='The graph as the canvas holds it: `{"nodes": [...], "edges": [...]}`.')
 
 
@@ -88,7 +89,7 @@ def _definition(spec: Definition) -> NodeDefinitionResponse:
         mode=spec.mode,
         form=spec.form,
         outputs=sorted(spec.outputs),
-        input_ports=[] if kind is NodeType.START else ["in"],
+        input_ports=[] if kind is NodeType.START else list(spec.input_ports),
         output_ports=[*spec.ports, *(["error"] if kind in (NodeType.LLM, NodeType.AGENT, NodeType.TOOL) else [])],
         collection_fields=list(spec.collection_fields),
         effect=spec.effect,
@@ -204,14 +205,18 @@ def delete_workflow(workflow_id: UUID, caller: AdminDep, services: ServicesDep) 
 def save_workflow_draft(
     workflow_id: UUID, body: DraftBody, caller: AdminDep, services: ServicesDep
 ) -> DraftSavedResponse:
-    """Save the draft as the admin edits; the last save wins. `422 invalid_graph` when it is not a graph."""
-    return _saved(services.workflows.save_draft(caller, WorkflowId(workflow_id), body.graph))
+    """Save edits. Return 409 draft_conflict on a stale revision or 422 invalid_graph for malformed graphs."""
+    return _saved(
+        services.workflows.save_draft(caller, WorkflowId(workflow_id), body.graph, body.expected_draft_updated_at)
+    )
 
 
 @router.post("/{workflow_id}/publish", response_model=VersionSummaryResponse, status_code=status.HTTP_201_CREATED)
-def publish_workflow(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> VersionSummaryResponse:
+def publish_workflow(
+    workflow_id: UUID, caller: AdminDep, services: ServicesDep, expected_draft_updated_at: datetime | None = None
+) -> VersionSummaryResponse:
     """Publish the draft as the next version. `422 invalid_workflow` lists every problem in `problems`."""
-    return _version_summary(services.workflows.publish(caller, WorkflowId(workflow_id)))
+    return _version_summary(services.workflows.publish(caller, WorkflowId(workflow_id), expected_draft_updated_at))
 
 
 @router.get("/{workflow_id}/versions", response_model=list[VersionSummaryResponse])
@@ -267,6 +272,7 @@ class WorkflowRunSummaryResponse(BaseModel):
 class WorkflowNodeRunResponse(BaseModel):
     key: str
     status: NodeRunStatus
+    ports: dict[str, dict[str, Any]]
     handle: str | None
     inputs: dict[str, Any]
     outputs: dict[str, Any]
@@ -285,6 +291,7 @@ class WorkflowRunResponse(WorkflowRunSummaryResponse):
     outputs: dict[str, Any]
     error_message: str | None
     stop_requested: bool
+    origins: dict[str, dict[str, str]]
     nodes: list[WorkflowNodeRunResponse]
 
 
@@ -308,6 +315,7 @@ def _node_run(node: NodeRun) -> WorkflowNodeRunResponse:
         key=node.key,
         status=node.status,
         handle=node.handle,
+        ports={key: dict(value) for key, value in node.ports.items()},
         inputs=dict(node.inputs),
         outputs=dict(node.outputs),
         error_code=node.error_code,
@@ -354,6 +362,7 @@ def get_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> W
         outputs=dict(run.outputs),
         error_message=run.error_message,
         stop_requested=run.stop_requested,
+        origins=run.execution.get("origins", {}),
         nodes=[_node_run(node) for node in nodes],
     )
 

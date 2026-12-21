@@ -8,7 +8,7 @@ import { Button, cx, Input } from "@/shared/ui";
 
 import type { Problem } from "./checks";
 import { type FieldIssue, LeaveSettingContext } from "./field-issues";
-import { type Graph, type GraphNode, variablesFor } from "./graph";
+import { type Graph, type GraphNode, upstreamOf, variablesFor } from "./graph";
 import { NodeSettings } from "./node-settings";
 import { useProblemText } from "./problem-text";
 import { LastRun } from "./run-panel";
@@ -52,7 +52,7 @@ export function NodePanel(props: NodePanelProps) {
   return (
     <aside
       onBlur={onBlur}
-      className="nokey flex min-h-0 w-96 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-l border-border bg-surface p-4 pb-24 *:shrink-0"
+      className="nokey flex min-h-0 h-full w-full shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-l border-border bg-surface p-4 pb-24 *:shrink-0"
     >
       <div className="flex flex-col gap-1.5">
         <Input
@@ -101,7 +101,7 @@ export function NodePanel(props: NodePanelProps) {
           ))}
           <NodeSettings
             key={node.key}
-            upstream={props.graph.nodes}
+            upstream={props.graph.nodes.filter((n) => upstreamOf(props.graph, node.key).has(n.key))}
             node={node}
             settings={node.settings}
             variables={variablesFor(props.graph, node.key)}

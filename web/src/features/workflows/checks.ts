@@ -1,3 +1,6 @@
+import { transformProblems, structuredPaths } from "./transform-config";
+import { resourceProblems } from "./resource-config";
+import { controlProblems } from "./control-config";
 /**
  * What blocks publishing a workflow, found in the browser as the admin edits (spec P4-06, item 4).
  *
@@ -62,6 +65,13 @@ function structureProblems(graph: Graph): Problem[] {
   const starts = graph.nodes.filter((node) => node.type === "start");
   if (starts.length !== 1) problems.push(problem("one_start_needed"));
   if (!graph.nodes.some((node) => node.type === "end")) problems.push(problem("end_needed"));
+  for (const node of graph.nodes) {
+    if (node.type === "merge" || node.type === "compare_datasets")
+      for (const port of ["a", "b"]) {
+        if (graph.edges.filter((e) => e.target === node.key && e.target_port === port).length !== 1)
+          problems.push(problem("pair_input_required", node.key, port));
+      }
+  }
   const seen = new Set<string>();
   for (const edge of graph.edges) {
     const source = byKey.get(edge.source);
@@ -76,7 +86,13 @@ function structureProblems(graph: Graph): Problem[] {
     if (target.type === "start" || edge.source === edge.target) {
       problems.push(problem("invalid_edge", target.key));
     }
-    const id = `${edge.source}\u0000${edge.handle}\u0000${edge.target}`;
+    if (
+      target.definition?.input_ports &&
+      target.type !== "start" &&
+      !target.definition.input_ports.includes(edge.target_port ?? "in")
+    )
+      problems.push(problem("invalid_edge", target.key));
+    const id = `${edge.target_port ?? "in"}:${edge.source}\u0000${edge.handle}\u0000${edge.target}`;
     if (seen.has(id)) problems.push(problem("duplicate_edge", source.key));
     seen.add(id);
   }
@@ -159,12 +175,16 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
       !isObject(source) ||
       typeof source.node_key !== "string" ||
       !before.has(source.node_key) ||
-      source.port !== "out" ||
+      (source.port !== "out" &&
+        !graph.nodes.some(
+          (n) => n.key === source.node_key && handlesOf(n).includes(String(source.port)),
+        )) ||
       !Array.isArray(source.path) ||
       !source.path.length ||
-      !graph.nodes
-        .find((n) => n.key === source.node_key)
-        ?.definition?.outputs.includes(String(source.path[0]))
+      !graph.nodes.some(
+        (n) =>
+          n.key === source.node_key && outputsOf(n).includes(String((source.path as unknown[])[0])),
+      )
     )
       result.push(problem("unknown_variable", node.key, "source"));
     if (
@@ -467,10 +487,35 @@ function endProblems(settings: Settings): Found[] {
 }
 
 const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
+  edit_fields: (s) => transformProblems("edit_fields", s),
+  date_time: (s) => transformProblems("date_time", s),
+  split_out: (s) => transformProblems("split_out", s),
+  aggregate: (s) => transformProblems("aggregate", s),
+  sort: (s) => transformProblems("sort", s),
+  limit: (s) => transformProblems("limit", s),
+  remove_duplicates: (s) => transformProblems("remove_duplicates", s),
+  summarize: (s) => transformProblems("summarize", s),
+  merge: (s) => transformProblems("merge", s),
+  compare_datasets: (s) => transformProblems("compare_datasets", s),
+  code: (s) => transformProblems("code", s),
+  html: (s) => transformProblems("html", s),
+  markdown: (s) => transformProblems("markdown", s),
+  xml: (s) => transformProblems("xml", s),
+  http_request: (s) => resourceProblems("http_request", s),
+  extract_from_file: (s) => resourceProblems("extract_from_file", s),
+  convert_to_file: (s) => resourceProblems("convert_to_file", s),
+  data_table: (s) => resourceProblems("data_table", s),
+  compression: (s) => resourceProblems("compression", s),
+  rss_feed_read: (s) => resourceProblems("rss_feed_read", s),
+  wait: (s) => controlProblems("wait", s),
+  execute_workflow: (s) => controlProblems("execute_workflow", s),
+  stop_error: (s) => controlProblems("stop_error", s),
+  no_op: (s) => controlProblems("no_op", s),
+  switch: (s) => controlProblems("switch", s),
   filter: () => [],
   start: startProblems,
-  agent: agentProblems,
-  llm: llmProblems,
+  agent: (s) => [...agentProblems(s), ...transformProblems("agent", s)],
+  llm: (s) => [...llmProblems(s), ...transformProblems("llm", s)],
   tool: toolProblems,
   knowledge: knowledgeProblems,
   condition: conditionProblems,
@@ -502,6 +547,7 @@ function textsIn(value: unknown): string[] {
 function outputsOf(node: GraphNode): string[] {
   const fields = [...(node.definition?.outputs ?? [])];
   if (CAN_FAIL.includes(node.type) && node.settings.on_error === "branch") fields.push("error");
+  if (node.type === "agent" || node.type === "llm") fields.push(...structuredPaths(node.settings));
   return fields;
 }
 
@@ -510,7 +556,14 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
   const byKey = new Map(graph.nodes.map((item) => [item.key, item]));
   const problems: Problem[] = [];
   for (const [setting, value] of Object.entries(node.settings)) {
-    const inner = isObject(value) ? (INNER_NAMES[`${node.type}.${setting}`] ?? []) : [];
+    const inner =
+      ["http_request", "rss_feed_read"].includes(node.type) &&
+      node.settings.source &&
+      ["url", "headers", "body", "query"].includes(setting)
+        ? ["item"]
+        : isObject(value)
+          ? (INNER_NAMES[`${node.type}.${setting}`] ?? [])
+          : [];
     for (const text of textsIn(value)) {
       for (const match of text.matchAll(REFERENCE)) {
         const path = (match[2] ?? "").split(".").filter(Boolean);

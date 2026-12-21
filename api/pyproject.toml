@@ -38,6 +38,9 @@ dependencies = [
     "croniter>=8.0.0",
     "telegramify-markdown>=1.4.4,<2",
     "discord.py>=2.5,<3",
+    "markdown-it-py>=4.3.0",
+    "markdownify>=1.2.4",
+    "defusedxml>=0.7.1",
 ]
 
 [dependency-groups]
@@ -49,6 +52,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "testcontainers[postgres]>=4.15.0",
+    "types-defusedxml>=0.7.0.20260504",
     "types-jsonschema>=4.26.0.20261006",
     "types-openpyxl>=3.1.5.20261122",
     "types-pyyaml>=6.0.12.20261206",

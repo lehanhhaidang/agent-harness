@@ -40,6 +40,9 @@ def tick_workflows() -> int:
     expired = services.workflow_requests.expire_due()
     started = services.workflow_runs.fire_schedules()
     forgotten = services.workflow_runs.forget_old_runs()
+    purged = services.workflow_resources.purge_expired()
+    if purged:
+        logger.info("workflows: %d expired files deleted", purged)
     if expired or started or forgotten:
         logger.info(
             "workflows: %d requests expired, %d scheduled runs, %d old runs deleted", expired, started, forgotten

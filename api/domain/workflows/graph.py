@@ -46,12 +46,14 @@ class Edge:
     source: str
     handle: str
     target: str
+    target_port: str = "in"
 
 
 @dataclass(frozen=True, slots=True)
 class Graph:
     nodes: tuple[Node, ...]
     edges: tuple[Edge, ...]
+    notes: tuple[Mapping[str, Any], ...] = ()
     by_key: Mapping[str, Node] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -88,7 +90,19 @@ def parse(raw: Any, max_nodes: int) -> Graph:
     nodes = tuple(_node(item) for item in raw_nodes)
     if len({node.key for node in nodes}) != len(nodes):
         raise GraphShapeError("duplicate_key")
-    return Graph(nodes=nodes, edges=tuple(_edge(item) for item in raw_edges))
+    notes = raw.get("notes", [])
+    if not isinstance(notes, list) or not all(
+        isinstance(note, Mapping)
+        and isinstance(note.get("text"), str)
+        and all(_is_number(note.get(axis)) for axis in ("x", "y"))
+        for note in notes
+    ):
+        raise GraphShapeError("invalid_notes")
+    return Graph(
+        notes=tuple({key: note[key] for key in ("text", "x", "y")} for note in notes),
+        nodes=nodes,
+        edges=tuple(_edge(item) for item in raw_edges),
+    )
 
 
 def _node(raw: Any) -> Node:
@@ -116,12 +130,14 @@ def _node(raw: Any) -> Node:
 def _edge(raw: Any) -> Edge:
     if not isinstance(raw, Mapping):
         raise GraphShapeError("edge_not_an_object")
-    if raw.get("target_port", "in") != "in":
+    if raw.get("target_port", "in") not in ("in", "a", "b"):
         raise GraphShapeError("invalid_target_port")
     parts = (raw.get("source"), raw.get("handle", OUT), raw.get("target"))
     if not all(isinstance(part, str) and part for part in parts):
         raise GraphShapeError("invalid_edge")
-    return Edge(source=str(parts[0]), handle=str(parts[1]), target=str(parts[2]))
+    return Edge(
+        source=str(parts[0]), handle=str(parts[1]), target=str(parts[2]), target_port=raw.get("target_port", "in")
+    )
 
 
 def _is_number(value: Any) -> bool:
@@ -143,16 +159,34 @@ def dump(graph: Graph) -> dict[str, Any]:
             }
             for node in graph.nodes
         ],
-        "edges": [{"source": e.source, "handle": e.handle, "target": e.target} for e in graph.edges],
+        **({"notes": list(graph.notes)} if graph.notes else {}),
+        "edges": [
+            {
+                **({"target_port": e.target_port} if e.target_port != "in" else {}),
+                "source": e.source,
+                "handle": e.handle,
+                "target": e.target,
+            }
+            for e in graph.edges
+        ],
     }
 
 
 def handles(node: Node) -> frozenset[str]:
     """The output handles of `node`: one per branch, plus `error` when it follows its error branch."""
-    if node.type is NodeType.END:
+    if node.type in (NodeType.END, NodeType.STOP_ERROR):
         return frozenset()
     if node.type is NodeType.CONDITION:
         base = {TRUE, FALSE}
+    elif node.type is NodeType.COMPARE_DATASETS:
+        base = {"only_a", "same", "different", "only_b"}
+    elif node.type is NodeType.SWITCH:
+        rules = node.settings.get("rules")
+        base = {"fallback"}
+        if isinstance(rules, list):
+            base.update(
+                rule["handle"] for rule in rules if isinstance(rule, Mapping) and isinstance(rule.get("handle"), str)
+            )
     elif node.type is NodeType.ASK and node.settings.get("kind") == "approval":
         base = {APPROVED, REJECTED}
     else:
@@ -179,8 +213,17 @@ def structure_problems(graph: Graph) -> list[Problem]:
     return problems
 
 
+def _pair_problems(graph: Graph) -> Iterable[Problem]:
+    for node in graph.nodes:
+        if node.type in (NodeType.MERGE, NodeType.COMPARE_DATASETS):
+            for port in ("a", "b"):
+                if sum(edge.target_port == port for edge in graph.incoming(node.key)) != 1:
+                    yield Problem("pair_input_required", node.key, port)
+
+
 def _edge_problems(graph: Graph) -> Iterable[Problem]:
-    seen: set[tuple[str, str, str]] = set()
+    yield from _pair_problems(graph)
+    seen: set[Edge] = set()
     for edge in graph.edges:
         source, target = graph.by_key.get(edge.source), graph.by_key.get(edge.target)
         if source is None or target is None:
@@ -190,9 +233,12 @@ def _edge_problems(graph: Graph) -> Iterable[Problem]:
             yield Problem("unknown_handle", source.key, edge.handle)
         if target.type is NodeType.START or edge.source == edge.target:
             yield Problem("invalid_edge", target.key)
-        if (edge.source, edge.handle, edge.target) in seen:
+        ports = ("a", "b") if target.type in (NodeType.MERGE, NodeType.COMPARE_DATASETS) else ("in",)
+        if edge.target_port not in ports:
+            yield Problem("invalid_target_port", target.key, edge.target_port)
+        if edge in seen:
             yield Problem("duplicate_edge", source.key)
-        seen.add((edge.source, edge.handle, edge.target))
+        seen.add(edge)
 
 
 def _known_edges(graph: Graph) -> list[Edge]:

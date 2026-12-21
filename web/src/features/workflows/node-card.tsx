@@ -2,6 +2,31 @@
 
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import {
+  Pencil,
+  Calendar,
+  Split,
+  Combine,
+  ArrowDownUp,
+  ListEnd,
+  ListFilter,
+  Sigma,
+  Merge,
+  Columns2,
+  CodeXml,
+  FileCode,
+  FileText,
+  Braces,
+  Globe,
+  FileInput,
+  FileOutput,
+  Table2,
+  FileArchive,
+  Rss,
+  Timer,
+  Workflow,
+  OctagonX,
+  CircleDot,
+  ListTree,
   BookOpen,
   Bot,
   CircleStop,
@@ -19,12 +44,38 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import type { WorkflowRunResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
 
 import { type FlowNode, type Handle as BranchHandle, handlesOf, type NodeKind } from "./graph";
 import { isNodeEffectActive, NodeEffect } from "./node-effect";
 
 export const ICONS: Record<NodeKind, LucideIcon> = {
+  edit_fields: Pencil,
+  date_time: Calendar,
+  split_out: Split,
+  aggregate: Combine,
+  sort: ArrowDownUp,
+  limit: ListEnd,
+  remove_duplicates: ListFilter,
+  summarize: Sigma,
+  merge: Merge,
+  compare_datasets: Columns2,
+  code: CodeXml,
+  html: FileCode,
+  markdown: FileText,
+  xml: Braces,
+  http_request: Globe,
+  extract_from_file: FileInput,
+  convert_to_file: FileOutput,
+  data_table: Table2,
+  compression: FileArchive,
+  rss_feed_read: Rss,
+  wait: Timer,
+  execute_workflow: Workflow,
+  stop_error: OctagonX,
+  no_op: CircleDot,
+  switch: ListTree,
   filter: Funnel,
   start: Flag,
   agent: Bot,
@@ -51,12 +102,23 @@ const STATE_CLASS: Record<NodeState, string> = {
   skipped: "opacity-45",
 };
 
-export type StepData = { node: FlowNode["data"]["node"]; state?: NodeState; problem?: boolean };
+export type StepData = {
+  node: FlowNode["data"]["node"];
+  state?: NodeState;
+  problem?: boolean;
+  result?: WorkflowRunResponse["nodes"][number];
+  stale?: boolean;
+  append?: (port: string) => void;
+};
 
 /** One node on the canvas: its icon, title, key, and one output handle per branch. */
 export function NodeCard({ data, selected }: NodeProps<FlowNode & { data: StepData }>) {
   const { t } = useTranslation();
-  const { node, state, problem } = data;
+  const { node, state, problem, result, stale } = data;
+  const elapsed =
+    result?.started_at && result.finished_at
+      ? Date.parse(result.finished_at) - Date.parse(result.started_at)
+      : undefined;
   const Icon = ICONS[node.type];
   const handles = handlesOf(node);
   const effectActive = isNodeEffectActive(state);
@@ -73,9 +135,29 @@ export function NodeCard({ data, selected }: NodeProps<FlowNode & { data: StepDa
       )}
     >
       {effectActive ? <NodeEffect kind={node.type} /> : null}
-      {node.type !== "start" ? (
-        <Handle type="target" position={Position.Left} className="!z-10 !size-2.5 !bg-muted" />
-      ) : null}
+      {(
+        node.definition?.input_ports ??
+        (node.type === "start"
+          ? []
+          : ["merge", "compare_datasets"].includes(node.type)
+            ? ["a", "b"]
+            : ["in"])
+      ).map((port, index, ports) => (
+        <Handle
+          key={port}
+          id={port}
+          type="target"
+          position={Position.Left}
+          style={{ top: ((index + 1) / (ports.length + 1)) * 100 + "%" }}
+          className="!z-10 !size-2.5 !bg-muted"
+        >
+          {ports.length > 1 ? (
+            <span className="pointer-events-none absolute right-3 -translate-y-1/2 text-xs uppercase">
+              {port}
+            </span>
+          ) : null}
+        </Handle>
+      ))}
       <div className="relative z-[2] flex items-center gap-2">
         <span className="wf-node-icon relative flex size-6 items-center justify-center overflow-hidden rounded bg-foreground/6">
           <Icon size={14} aria-hidden="true" className="relative z-[1]" />
@@ -85,6 +167,15 @@ export function NodeCard({ data, selected }: NodeProps<FlowNode & { data: StepDa
             {node.title || t(`workflows.nodes.${node.type}`)}
           </span>
           <code className="truncate text-[11px] text-muted">{node.key}</code>
+          {state ? (
+            <span className="text-xs">
+              {stale ? t("workflows.editor.stale") : t(`workflows.states.${state}`)}{" "}
+              {elapsed !== undefined ? elapsed + " ms" : null}{" "}
+              {Array.isArray(result?.outputs.items)
+                ? result.outputs.items.length + " " + t("workflows.editor.rows")
+                : null}
+            </span>
+          ) : null}
         </div>
         {problem ? (
           <span
@@ -94,6 +185,24 @@ export function NodeCard({ data, selected }: NodeProps<FlowNode & { data: StepDa
         ) : null}
       </div>
       <SourceHandles handles={handles} />
+      {selected && data.append ? (
+        <div className="nodrag absolute top-full left-0 flex gap-1 pt-1">
+          {handles.map((h) => (
+            <button
+              key={h}
+              className="rounded-control border border-border bg-surface px-1 text-xs whitespace-nowrap"
+              type="button"
+              aria-label={t("workflows.editor.add") + " " + h}
+              onClick={(event) => {
+                event.stopPropagation();
+                data.append?.(h);
+              }}
+            >
+              + {h}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -111,7 +220,9 @@ function SourceHandles({ handles }: { handles: BranchHandle[] }) {
     >
       {handles.length > 1 ? (
         <span className="pointer-events-none absolute left-3 -translate-y-1/2 text-[10px] whitespace-nowrap text-muted">
-          {t(`workflows.handles.${handle}`)}
+          {["true", "false", "approved", "rejected", "error"].includes(handle)
+            ? t(`workflows.handles.${handle as "true"}`)
+            : handle}
         </span>
       ) : null}
     </Handle>

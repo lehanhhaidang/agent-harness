@@ -141,3 +141,24 @@ def test_versions_and_invalid_filters_block_publish(client: TestClient) -> None:
         draft = client.put(f"{url}/draft", headers=csrf, json={"graph": graph})
         assert draft.json()["problems"][0]["setting"] == "rules"
         assert client.post(f"{url}/publish", headers=csrf).json()["code"] == "invalid_workflow"
+
+
+def test_concurrent_editors_keep_the_acknowledged_draft(client: TestClient) -> None:
+    csrf = owner(client)
+    workflow = client.post(BASE, json={"name": "Concurrent"}, headers=csrf).json()
+    url = f"{BASE}/{workflow['id']}"
+    stamp = {"expected_draft_updated_at": workflow["draft_updated_at"]}
+    draft = template_graph("First")
+    draft["notes"] = [{"x": 11, "y": 42, "text": "Review"}]
+    saved = client.put(f"{url}/draft", json={**stamp, "graph": draft}, headers=csrf)
+    assert saved.status_code == 200
+    conflict = client.put(f"{url}/draft", json={**stamp, "graph": template_graph("Second")}, headers=csrf)
+    assert (conflict.status_code, conflict.json()["code"]) == (409, "draft_conflict")
+    assert client.get(url).json()["draft"] == draft
+    assert client.post(f"{url}/publish", params=stamp, headers=csrf).status_code == 409
+    assert (
+        client.post(
+            f"{url}/publish", params={"expected_draft_updated_at": saved.json()["updated_at"]}, headers=csrf
+        ).status_code
+        == 201
+    )

@@ -52,7 +52,7 @@ class StrictRecord(BaseModel):
 
 class Binding(StrictRecord):
     node_key: str
-    port: Literal["out"]
+    port: str = Field(min_length=1)
     path: Path = Field(min_length=1)
 
     def resolve(self, scope: Mapping[str, Any]) -> Any:

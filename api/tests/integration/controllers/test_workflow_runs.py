@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
@@ -69,7 +70,7 @@ def edge(source: str, target: str, handle: str = "out") -> dict:
 
 
 def workflow(client: TestClient, csrf: dict[str, str], nodes: list[dict], edges: list[dict]) -> str:
-    created = client.post(BASE, json={"name": f"wf-{len(nodes)}-{len(edges)}"}, headers=csrf).json()
+    created = client.post(BASE, json={"name": f"wf-{len(nodes)}-{len(edges)}-{uuid4()}"}, headers=csrf).json()
     saved = client.put(
         f"{BASE}/{created['id']}/draft", json={"graph": {"version": 1, "nodes": nodes, "edges": edges}}, headers=csrf
     )
@@ -77,8 +78,18 @@ def workflow(client: TestClient, csrf: dict[str, str], nodes: list[dict], edges:
     return created["id"]
 
 
+def confirmed(client: TestClient, csrf: dict[str, str], workflow_id: str, **values: Any) -> Any:
+    url = f"{BASE}/{workflow_id}"
+    body = {"expected_draft_updated_at": client.get(url).json()["draft_updated_at"], **values}
+    planned = client.post(f"{url}/test-plan", json=body, headers=csrf)
+    assert planned.status_code == 200, planned.text
+    return client.post(
+        f"{url}/test-run", json={**body, "plan_id": planned.json()["plan_id"], "confirm_actions": True}, headers=csrf
+    )
+
+
 def run(client: TestClient, csrf: dict[str, str], workflow_id: str, **body: Any) -> dict:
-    started = client.post(f"{BASE}/{workflow_id}/runs", json={"test": True, **body}, headers=csrf)
+    started = confirmed(client, csrf, workflow_id, **body)
     assert started.status_code == 202, started.text
     return client.get(f"{BASE}/runs/{started.json()['run_id']}").json()
 
@@ -204,7 +215,7 @@ def test_a_tool_step_left_running_by_a_dead_worker_is_not_called_again(client: T
     held = Held()
     worker = replace(services.workflow_runs, queue=held)
     client.app.state.services = replace(services, workflow_runs=worker)  # pyrefly: ignore[missing-attribute]
-    client.post(f"{BASE}/{workflow_id}/runs", json={"test": True}, headers=csrf)
+    confirmed(client, csrf, workflow_id)
 
     run_id = held.run_ids[0]
     store = worker.runs
@@ -218,6 +229,17 @@ def test_a_tool_step_left_running_by_a_dead_worker_is_not_called_again(client: T
     assert worker.advance(run_id)
     result = client.get(f"{BASE}/runs/{run_id}").json()
     assert (result["status"], result["error_code"]) == ("failed", "tool_outcome_unknown")
+    pending = f"{BASE}/{workflow_id}/unknown-actions"
+    unresolved = client.get(pending).json()
+    assert [(row["run_id"], row["key"]) for row in unresolved] == [(str(run_id), "now")]
+    blocked = confirmed(client, csrf, workflow_id)
+    assert (blocked.status_code, blocked.json()["code"]) == (409, "outcome_unknown")
+    endpoint = f"{BASE}/runs/{run_id}/reconcile/now"
+    resolution = {"decision": "confirmed", "reason": "Verified against provider event log"}
+    assert client.post(endpoint, headers=csrf, json=resolution).status_code == 204
+    assert client.post(endpoint, headers=csrf, json=resolution).status_code == 409
+    assert client.get(pending).json() == []
+    assert held.run_ids == [run_id]
     assert client.get("/console/api/audit-events", params={"tool": "current_time"}).json() == []
 
 

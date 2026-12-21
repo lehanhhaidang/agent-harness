@@ -9,13 +9,15 @@ import {
   Controls,
   type Edge,
   MiniMap,
+  ViewportPortal,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useRef, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText, type WorkflowResponse } from "@/shared/api";
@@ -28,23 +30,26 @@ import {
   type GraphNode,
   newKey,
   type NodeKind,
-  palette,
+  handlesOf,
   withCatalog,
-  type PaletteGroup,
   STARTER_SETTINGS,
   toFlow,
 } from "./graph";
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
-import { ICONS, NodeCard, type NodeState } from "./node-card";
+import { useCurrentAdmin } from "@/features/session";
+import { outdated } from "./canvas-run";
+import { NodePicker, STEP_MIME } from "./node-picker";
+import { Inspector, Timeline } from "./inspector";
+import { Button } from "@/shared/ui";
+import { NodeCard, type NodeState } from "./node-card";
 import { NodePanel } from "./node-panel";
-import { useRunStates } from "./run-panel";
+import { useRun } from "./run-panel";
 import { TopBar } from "./top-bar";
 import { useAutosave } from "./use-autosave";
 import { useWorkflowProblems } from "./use-workflow-problems";
 import { useWorkflow } from "./workflow-queries";
 
 const NODE_TYPES = { step: NodeCard };
-const STEP_MIME = "application/x-workflow-step";
 /** About half a step card, so a dropped step lands centred under the pointer. */
 const DROP_OFFSET = { x: 88, y: 24 };
 
@@ -71,13 +76,10 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
     );
   return (
     <>
-      <p className="m-6 rounded-panel border border-border bg-surface p-4 text-sm text-muted lg:hidden">
-        {t("workflows.wideScreen")}
-      </p>
-      <div className="hidden h-dvh max-h-dvh min-h-0 shrink-0 flex-col overflow-hidden lg:flex">
+      <div className="flex h-dvh max-h-dvh min-h-0 shrink-0 flex-col overflow-hidden">
         <ReactFlowProvider>
           <Editor
-            key={revision}
+            key={workflowId + revision}
             workflow={workflow.data}
             onRestored={() => setRevision((value) => value + 1)}
           />
@@ -94,19 +96,72 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
-  const draft = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
+
+  const { t } = useTranslation();
+  const [notes, setNotes] = useState((workflow.draft as Graph).notes ?? []);
+  const draft = useMemo(
+    () => ({ ...fromFlow(nodes, edges), ...(notes.length ? { notes } : {}) }),
+    [nodes, edges, notes],
+  );
+  const [inspect, setInspect] = useState(false);
+  const admin = useCurrentAdmin();
+  const account = admin.workspace_id + "." + admin.account_id;
+  const [recent, setRecent] = useNodePreferences(account + ".recent");
+  const [favorites, setFavorites] = useNodePreferences(account + ".favorites");
+  const [picker, setPicker] = useState<{
+    at: { x: number; y: number };
+    edge?: Edge;
+    source?: string;
+    port?: string;
+  } | null>(null);
+  const [undo, setUndo] = useState<{ before: Graph; after: string } | null>(null);
+  const [incompatible, setIncompatible] = useState(false);
+  const canvas = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  function center() {
+    const rect = canvas.current!.getBoundingClientRect();
+    return screenToFlowPosition({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
+  }
+  function close() {
+    setPicker(null);
+    setIncompatible(false);
+    trigger.current?.focus();
+  }
+  function undoInsertion() {
+    if (!undo || undo.after !== JSON.stringify(draft)) return;
+    const old = toFlow(undo.before);
+    setNodes(old.nodes);
+    setEdges(old.edges);
+    setSelected(null);
+    setUndo(null);
+  }
+
   const graph = useMemo(() => withCatalog(draft, workflow.catalog), [draft, workflow.catalog]);
-  const { status, server, report } = useAutosave(workflow.id, draft);
+  const { status, server, report, retry, revision } = useAutosave(
+    workflow.id,
+    draft,
+    workflow.draft_updated_at,
+  );
   const problems = useWorkflowProblems(graph, server);
   const [checklistOpen, setChecklistOpen] = useState(false);
-  const states = useRunStates(runId);
+  const run = useRun(runId);
+  const states = new Map(run.data?.nodes.map((item) => [item.key, item]));
 
+  const stale = useMemo(
+    () => outdated(draft, run.data?.graph as Graph | undefined),
+    [draft, run.data?.graph],
+  );
   const shown = nodes.map((item) => ({
     ...item,
     data: {
       ...item.data,
-      state: states[item.id] as NodeState | undefined,
+      node: graph.nodes.find((n) => n.key === item.id) ?? item.data.node,
+      state: states.get(item.id)?.status as NodeState | undefined,
       problem: problems.marked.has(item.id),
+      result: states.get(item.id),
+      stale: stale.has(item.id),
+      append: (port: string) =>
+        setPicker({ source: item.id, port, at: { x: item.position.x + 270, y: item.position.y } }),
     },
   }));
   const onConnect = useCallback(
@@ -121,6 +176,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
       (edge) =>
         edge.source === connection.source &&
         edge.target === connection.target &&
+        (edge.targetHandle ?? "in") === (connection.targetHandle ?? "in") &&
         (edge.sourceHandle ?? "out") === (connection.sourceHandle ?? "out"),
     );
   const { screenToFlowPosition, deleteElements } = useReactFlow();
@@ -140,9 +196,55 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
       version: def.version,
       title: "",
       position: { x: Math.round(at.x), y: Math.round(at.y) },
-      settings: structuredClone(STARTER_SETTINGS[kind]),
+      settings: structuredClone(STARTER_SETTINGS[kind] ?? {}),
     };
-    setNodes((current) => [...current, ...toFlow({ nodes: [node], edges: [] }).nodes]);
+
+    const source = picker?.edge?.source ?? picker?.source;
+    const port = picker?.edge?.sourceHandle ?? picker?.port ?? "out";
+    let nextEdges = edges;
+    if (source && picker) {
+      if (
+        !def.input_ports.length ||
+        (picker?.edge && (!handlesOf(node).includes("out") || def.input_ports.length !== 1))
+      ) {
+        setIncompatible(true);
+        return;
+      }
+      const upstream = graph.nodes.find((n) => n.key === source);
+      if (node.settings.source && upstream?.definition?.collection_fields.length)
+        node.settings.source = {
+          node_key: source,
+          port,
+          path: [upstream.definition.collection_fields[0]],
+        };
+      nextEdges = addEdge(
+        { source, target: key, sourceHandle: port, targetHandle: def.input_ports[0] ?? "in" },
+        edges.filter((e) => e.id !== picker.edge?.id),
+      );
+      if (picker.edge)
+        nextEdges = addEdge(
+          {
+            source: key,
+            sourceHandle: "out",
+            target: picker.edge.target,
+            targetHandle: picker.edge.targetHandle ?? "in",
+          },
+          nextEdges,
+        );
+    }
+    const nextNodes = [...nodes, ...toFlow({ nodes: [node], edges: [] }).nodes];
+    setUndo({
+      before: draft,
+      after: JSON.stringify({
+        ...fromFlow(nextNodes, nextEdges),
+        ...(notes.length ? { notes } : {}),
+      }),
+    });
+    setNodes(nextNodes);
+    setEdges(nextEdges);
+    setRecent([kind, ...recent.filter((k) => k !== kind)].slice(0, 5));
+    close();
+
     setSelected(key);
   };
   const updateNode = (key: string, change: Partial<GraphNode>) => {
@@ -160,6 +262,8 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         workflow={workflow}
         graph={draft}
         status={status}
+        retry={retry}
+        revision={revision}
         problems={problems.all}
         checklistOpen={checklistOpen}
         onChecklistOpen={setChecklistOpen}
@@ -169,9 +273,55 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         onRun={setRunId}
         onRestored={onRestored}
       />
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Palette catalog={workflow.catalog} />
+      <div
+        className="relative flex min-h-0 flex-1 overflow-hidden"
+        onKeyDown={(event) => {
+          if ((event.target as HTMLElement).closest("input,textarea,select,[contenteditable=true]"))
+            return;
+          if (event.key === "+" || event.key === "Insert") {
+            event.preventDefault();
+            setPicker({ at: center() });
+          }
+          if (event.key === "Escape") {
+            close();
+            setInspect(false);
+            setSelected(null);
+          }
+          if ((event.metaKey || event.ctrlKey) && event.key === "z") {
+            event.preventDefault();
+            undoInsertion();
+          }
+          if (
+            event.key === "Enter" &&
+            current &&
+            (event.target as HTMLElement).closest(".react-flow__node")
+          )
+            setInspect(true);
+        }}
+      >
+        {picker ? (
+          <NodePicker
+            catalog={workflow.catalog}
+            close={close}
+            onPick={(kind) => addNode(kind, picker.at)}
+            recent={recent}
+            favorites={favorites}
+            toggle={(kind) =>
+              setFavorites(
+                favorites.includes(kind)
+                  ? favorites.filter((k) => k !== kind)
+                  : [kind, ...favorites],
+              )
+            }
+          />
+        ) : null}
+        {incompatible ? (
+          <div role="alert" className="absolute top-14 left-64 z-30 bg-surface p-2 text-danger">
+            {t("workflows.editor.incompatible")}
+          </div>
+        ) : null}
         <div
+          ref={canvas}
           className="min-w-0 flex-1"
           // The canvas does not take focus on its own: without this, a text setting keeps it and Delete
           // edits that text instead of deleting the selected step.
@@ -185,7 +335,50 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
             style={EDGE_COLORS}
             defaultEdgeOptions={EDGE_OPTIONS}
             nodes={shown}
-            edges={edges}
+            edges={edges.map((edge) => {
+              const result = states.get(edge.source);
+              const port = edge.sourceHandle ?? "out";
+              const output =
+                result?.ports[port] ?? (result?.handle === port ? result.outputs : undefined);
+              const label = Array.isArray(output?.items) ? output.items.length : undefined;
+              const used = output !== undefined && !stale.has(edge.source);
+              return {
+                ...edge,
+                label,
+                style: used
+                  ? {
+                      stroke: port === "error" ? "var(--color-danger)" : "var(--color-success)",
+                      strokeWidth: 2,
+                    }
+                  : { opacity: result ? 0.45 : 1 },
+              };
+            })}
+            onEdgeDoubleClick={(event, edge) =>
+              setPicker({
+                edge,
+                at: screenToFlowPosition({ x: event.clientX - 88, y: event.clientY - 24 }),
+              })
+            }
+            onConnectEnd={(event, state) => {
+              if (
+                !state.isValid &&
+                !state.toNode &&
+                state.fromHandle?.type === "source" &&
+                state.fromNode
+              ) {
+                const point = "changedTouches" in event ? event.changedTouches[0] : event;
+                if (point)
+                  setPicker({
+                    at: screenToFlowPosition({ x: point.clientX, y: point.clientY }),
+                    source: state.fromNode.id,
+                    port: state.fromHandle.id ?? "out",
+                  });
+              }
+            }}
+            onNodeDoubleClick={(_, item) => {
+              setSelected(item.id);
+              setInspect(true);
+            }}
             nodeTypes={NODE_TYPES}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -208,12 +401,77 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
               addNode(kind, { x: at.x - DROP_OFFSET.x, y: at.y - DROP_OFFSET.y });
             }}
             onNodeClick={(_, item) => setSelected(item.id)}
-            onPaneClick={() => setSelected(null)}
+            onPaneClick={() => {
+              setSelected(null);
+              setInspect(false);
+              if (picker) close();
+            }}
             snapToGrid
             snapGrid={[20, 20]}
             fitView
             fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
           >
+            <Panel position="top-left" className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                ref={trigger}
+                className="rounded-control bg-primary px-3 py-1 text-sm text-white"
+                onClick={() => setPicker({ at: center() })}
+              >
+                + {t("workflows.editor.add")}
+              </button>
+              <Button
+                variant="secondary"
+                onClick={() => setNotes([...notes, { ...center(), text: "" }])}
+              >
+                + {t("workflows.editor.note")}
+              </Button>
+              {undo?.after === JSON.stringify(draft) ? (
+                <Button variant="secondary" onClick={undoInsertion}>
+                  {t("workflows.editor.undo")}
+                </Button>
+              ) : null}
+              {current ? (
+                <Button variant="secondary" onClick={() => setInspect(true)}>
+                  {t("workflows.editor.inspect")}
+                </Button>
+              ) : null}
+              {edges
+                .filter((edge) => edge.selected)
+                .map((edge) => (
+                  <Button
+                    variant="secondary"
+                    key={edge.id}
+                    onClick={() => setPicker({ edge, at: center() })}
+                  >
+                    {t("workflows.editor.insert")}
+                  </Button>
+                ))}
+            </Panel>
+            <ViewportPortal>
+              {notes.map((note, i) => (
+                <div
+                  key={i}
+                  style={{ left: note.x, top: note.y }}
+                  className="nodrag nopan absolute flex rounded-control bg-amber-100 p-2 text-sm text-amber-950 shadow"
+                >
+                  <textarea
+                    aria-label={t("workflows.editor.note")}
+                    value={note.text}
+                    onChange={(e) =>
+                      setNotes(notes.map((n, j) => (i === j ? { ...n, text: e.target.value } : n)))
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={t("common.delete")}
+                    onClick={() => setNotes(notes.filter((_, j) => j !== i))}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </ViewportPortal>
             <Background gap={20} />
             <MiniMap
               pannable
@@ -226,57 +484,66 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
           </ReactFlow>
         </div>
         {current ? (
-          <NodePanel
+          <Inspector
             key={current.key}
+            expanded={inspect}
+            close={() => {
+              setSelected(null);
+              setInspect(false);
+            }}
             node={current}
             graph={graph}
-            problems={problems.shownFor(current.key)}
-            runId={runId}
             workflowId={workflow.id}
-            onChange={(change) => updateNode(current.key, change)}
-            onLeave={(setting) => problems.leave(current.key, setting)}
-            onDelete={() => deleteElements({ nodes: [{ id: current.key }] })}
-          />
+            revision={revision}
+            disabled={status !== "idle" && status !== "saved"}
+            runId={runId}
+            onRun={setRunId}
+          >
+            <NodePanel
+              key={current.key}
+              node={current}
+              graph={graph}
+              problems={problems.shownFor(current.key)}
+              runId={runId}
+              workflowId={workflow.id}
+              onChange={(change) => updateNode(current.key, change)}
+              onLeave={(setting) => problems.leave(current.key, setting)}
+              onDelete={() => deleteElements({ nodes: [{ id: current.key }] })}
+            />
+          </Inspector>
         ) : null}
       </div>
+      <Timeline
+        workflowId={workflow.id}
+        runId={runId}
+        onRun={setRunId}
+        select={(key) => {
+          setSelected(key);
+          setInspect(true);
+        }}
+      />
     </>
   );
 }
 
-/** Steps are dragged onto the canvas, where they land (spec P4-06, item 2); a click adds nothing. */
-function Palette({ catalog }: { catalog: WorkflowResponse["catalog"] }) {
-  const { t } = useTranslation();
-  return (
-    <nav
-      aria-label={t("workflows.palette")}
-      className="flex w-44 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-surface p-3"
-    >
-      <p className="text-xs text-muted">{t("workflows.paletteHint")}</p>
-      <p className="text-xs text-muted">{t("workflows.deleteHint")}</p>
-      {palette(catalog).map((group) => (
-        <div key={group.group} className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
-            {t(`workflows.groups.${group.group as PaletteGroup}`)}
-          </span>
-          {group.kinds.map((kind) => {
-            const Icon = ICONS[kind];
-            return (
-              <div
-                key={kind}
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.setData(STEP_MIME, kind);
-                  event.dataTransfer.effectAllowed = "move";
-                }}
-                className="flex cursor-grab items-center gap-2 rounded-control border border-transparent px-2 py-1.5 text-sm select-none hover:border-border hover:bg-foreground/6 active:cursor-grabbing"
-              >
-                <Icon size={14} aria-hidden="true" />
-                {t(`workflows.nodes.${kind}`)}
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </nav>
-  );
+function useNodePreferences(key: string) {
+  const [kinds, update] = useState<NodeKind[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem("workflow." + key) ?? "[]");
+      return Array.isArray(saved)
+        ? saved.filter((kind) => Object.hasOwn(STARTER_SETTINGS, kind))
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  function save(next: NodeKind[]) {
+    update(next);
+    try {
+      localStorage.setItem("workflow." + key, JSON.stringify(next));
+    } catch {
+      /* Private browsing may disable storage. */
+    }
+  }
+  return [kinds, save] as const;
 }

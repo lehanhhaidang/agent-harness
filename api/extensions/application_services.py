@@ -48,6 +48,7 @@ from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.queue.celery_workflow_queue import CeleryWorkflowQueue
 from adapters.rate_limits.redis_sliding_window import RedisSlidingWindowLimiter
+from adapters.readers.builtin import BuiltinReader
 from adapters.readers.catalog import OptionalReaders, build_reader_registry
 from adapters.redis_keys import WORKFLOW_RUN_LOCK_PREFIX
 from adapters.setup_agent.bundle import bundle_source
@@ -56,7 +57,9 @@ from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from adapters.workflows.limits import CeilingWorkflowLimits
 from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
+from adapters.workflows.resource_http import GuardedResourceHttp
 from adapters.workflows.schedules import CroniterSchedules
+from adapters.workflows.spreadsheets import Spreadsheets
 from adapters.workflows.steps import (
     ChatWorkflowModels,
     ConnectionWorkflowChannels,
@@ -68,7 +71,7 @@ from extensions.database import build_engine, build_session_factory
 from extensions.outbound import build_outbound_policy, build_resolver
 from extensions.redis_setup import build_async_redis, build_redis
 from extensions.secret_key import resolve_secret_key
-from libs.caller import WorkspaceId
+from libs.caller import AdminCaller, WorkspaceId
 from libs.clock import utcnow
 from libs.ids import new_id
 from libs.keys import derive_key
@@ -123,6 +126,7 @@ from repositories.tools.import_repository import SqlToolImportStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from repositories.workflows.agent_repository import SqlWorkflowAgentStore
 from repositories.workflows.request_repository import SqlWorkflowRequests
+from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
 from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
@@ -172,7 +176,9 @@ from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
 from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
+from services.workflows.packages import Choice, WorkflowPackages
 from services.workflows.requests import WorkflowRequestService
+from services.workflows.resources import WorkflowResources
 from services.workflows.run_contracts import RunLimits
 from services.workflows.runs import WorkflowRunService
 from services.workflows.service import WorkflowService
@@ -256,6 +262,8 @@ class ApplicationServices:
     setup_agent: SetupAgentService
     workflows: WorkflowService
     workflow_runs: WorkflowRunService
+    workflow_resources: WorkflowResources
+    workflow_packages: WorkflowPackages
     workflow_requests: WorkflowRequestService
     audit: AuditService
     chat_transport: ChatTransportSettings
@@ -502,6 +510,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         session_factory,
         redis,
         WorkflowParts(
+            app_store=app_store,
+            files=files,
+            outbound=outbound,
             chat_runs=chat_runs,
             chat_store=chat_store,
             chat_queue=run_queue,
@@ -517,6 +528,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         setup_agent=setup_agent,
         workflows=workflow.workflows,
         workflow_runs=workflow.runs,
+        workflow_resources=workflow.resources,
+        workflow_packages=workflow.packages,
         workflow_requests=workflow.requests,
         resources=Resources(engine=engine, redis=redis, async_redis=async_redis),
         health=HealthService(name=settings.APP_NAME, version=settings.APP_VERSION),
@@ -789,6 +802,10 @@ def _run_limits(settings: HarnessSettings) -> RunLimits:
 class WorkflowParts:
     """What workflows reuse from the rest of the harness."""
 
+    files: FileService
+    app_store: SqlAppStore
+    outbound: GuardedOutboundHttp
+
     chat_runs: ChatRunService
     chat_store: SqlChatStore
     chat_queue: CeleryRunQueue
@@ -802,6 +819,8 @@ class WorkflowParts:
 @dataclass(frozen=True, slots=True)
 class WorkflowSlice:
     workflows: WorkflowService
+    resources: WorkflowResources
+    packages: WorkflowPackages
     runs: WorkflowRunService
     requests: WorkflowRequestService
     connections: ConnectionService
@@ -832,7 +851,17 @@ def _workflow_slice(
         tools=parts.tools,
         new_id=new_id,
     )
+    resources = WorkflowResources(
+        SqlResourceStore(session_factory),
+        parts.files.store,
+        GuardedResourceHttp(parts.outbound, settings.TOOL_DOWNLOAD_MAX_BYTES),
+        _run_limits(settings),
+        parts.files.ceiling_bytes,
+        Spreadsheets(),
+        BuiltinReader(),
+    )
     steps = StepTools(
+        resources=resources,
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
         tools=ServiceWorkflowTools(parts.tools, parts.audit),
         knowledge=RetrievalWorkflowKnowledge(parts.retrieval),
@@ -858,15 +887,46 @@ def _workflow_slice(
         limiter=RedisSlidingWindowLimiter(redis),
     )
     run_ended.target = runs.continue_after
+    workflows = WorkflowService(
+        store=store,
+        limits=limits,
+        audit=parts.audit,
+        schedules=schedules,
+        clock=utcnow,
+        public_url=settings.PUBLIC_URL,
+    )
+
+    def choices(caller: AdminCaller) -> list[Choice]:
+        return [
+            *(
+                Choice(id=str(a.id), name=a.settings.name, kind="agent_id")
+                for a in parts.app_store.list_apps(caller.workspace_id)
+            ),
+            *(
+                Choice(id=str(k.id), name=k.settings.name, kind="knowledge_base_ids")
+                for k in parts.knowledge_store.list_knowledge_bases(caller.workspace_id)
+            ),
+            *(
+                Choice(id=tool.name, name=tool.name, kind="tool")
+                for tool in parts.tools.definitions(caller.workspace_id)
+                if tool.admin is None
+            ),
+            *(
+                Choice(id=str(v.record.id), name=v.record.name, kind="connection_id", channel=v.record.channel)
+                for v in parts.connections.all(caller)
+            ),
+            *(Choice(id=str(t.id), name=t.name, kind="table_id") for t in resources.store.tables(caller.workspace_id)),
+            *(
+                Choice(id=str(w.id), name=w.name, kind="workflow_id")
+                for w in workflows.all(caller)
+                if w.published_version
+            ),
+        ]
+
     return WorkflowSlice(
-        workflows=WorkflowService(
-            store=store,
-            limits=limits,
-            audit=parts.audit,
-            schedules=schedules,
-            clock=utcnow,
-            public_url=settings.PUBLIC_URL,
-        ),
+        workflows=workflows,
+        resources=resources,
+        packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),
         runs=runs,
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
         connections=parts.connections,

@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 from domain.workflows.checks import publish_problems
 from domain.workflows.graph import Graph, GraphShapeError, Problem, dump, parse
@@ -15,6 +16,7 @@ from services.workflows.contracts import (
     MAX_DESCRIPTION,
     MAX_NAME,
     CronSchedules,
+    DraftConflictError,
     DraftSaved,
     InvalidGraphError,
     InvalidWorkflowError,
@@ -24,6 +26,7 @@ from services.workflows.contracts import (
     VersionSummary,
     WorkflowId,
     WorkflowLimits,
+    WorkflowNotFoundError,
     WorkflowRecord,
     WorkflowStore,
     WorkflowSummary,
@@ -84,26 +87,47 @@ class WorkflowService:
         self.store.rename(caller.workspace_id, workflow_id, name, description)
         return self.store.get(caller.workspace_id, workflow_id)
 
-    def save_draft(self, caller: AdminCaller, workflow_id: WorkflowId, raw: Any) -> DraftSaved:
+    def save_draft(
+        self, caller: AdminCaller, workflow_id: WorkflowId, raw: Any, expected: datetime | None = None
+    ) -> DraftSaved:
         """Save the draft as the admin edits. Raises `InvalidGraphError` when `raw` is not a graph; problems that
         only block publishing are returned, so a half-built draft still saves."""
         graph = self._parse(caller, raw)
         self.store.get(caller.workspace_id, workflow_id)
-        saved_at = self.store.save_draft(caller.workspace_id, workflow_id, dump(graph))
+        saved_at = self.store.save_draft(caller.workspace_id, workflow_id, dump(graph), expected)
         return DraftSaved(updated_at=saved_at, problems=tuple(self._problems(caller, graph)))
 
-    def publish(self, caller: AdminCaller, workflow_id: WorkflowId) -> VersionSummary:
+    def publish(self, caller: AdminCaller, workflow_id: WorkflowId, expected: datetime | None = None) -> VersionSummary:
         """Store the draft as the next version. Raises `InvalidWorkflowError` with every problem found."""
         record = self.store.get(caller.workspace_id, workflow_id)
+        if expected is not None and record.draft_updated_at != expected:
+            raise DraftConflictError
         graph = self._parse(caller, record.draft)
         problems = self._problems(caller, graph)
         if problems:
             raise InvalidWorkflowError(problems)
-        version = self.store.publish(caller.workspace_id, workflow_id, dump(graph), caller.account_id)
+        source = self._error_source(caller, workflow_id, graph)
+        version = self.store.publish(
+            caller.workspace_id, workflow_id, dump(graph), caller.account_id, error_source=source
+        )
         if record.summary.enabled:
             self.store.set_next_run(caller.workspace_id, workflow_id, self.next_run(graph))
         self._audit(caller, AuditAction.WORKFLOW_PUBLISHED, workflow_id, version=version.version)
         return version
+
+    def _error_source(self, caller: AdminCaller, workflow_id: WorkflowId, graph: Graph) -> WorkflowId | None:
+        start = graph.by_key[start_key_of(graph)]
+        raw = start.settings.get("error_workflow_id")
+        if raw is None:
+            return None
+        try:
+            source = WorkflowId(UUID(str(raw)))
+            if source == workflow_id or start.settings.get("schedule") or start.settings.get("webhook"):
+                raise ValueError
+            self.store.get(caller.workspace_id, source)
+        except (ValueError, WorkflowNotFoundError) as error:
+            raise InvalidWorkflowError([Problem("setting_invalid", start.key, "error_workflow_id")]) from error
+        return source
 
     def versions(self, caller: AdminCaller, workflow_id: WorkflowId) -> list[VersionSummary]:
         self.store.get(caller.workspace_id, workflow_id)

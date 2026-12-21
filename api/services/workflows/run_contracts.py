@@ -10,6 +10,7 @@ Invariants:
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, NewType, Protocol
 from uuid import UUID
 
@@ -34,6 +35,12 @@ class NewRun:
     start: Mapping[str, Any]
     """The Start node's outputs: `inputs`, `body`, `time`, `trigger`."""
     started_by: AccountId | None
+    execution: Mapping[str, Any] = field(default_factory=dict)
+    reserved_id: WorkflowRunId | None = None
+
+
+class AlreadyQueuedError(Exception):
+    """The same request was accepted in another transaction."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +68,7 @@ class RunRecord:
     """What the End nodes reached returned, merged."""
     error_message: str | None
     stop_requested: bool
+    execution: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +87,7 @@ class NodeRun:
     finished_at: datetime | None
     input_tokens: int = 0
     output_tokens: int = 0
+    ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +96,7 @@ class NodeResult:
     handle: str
     input_tokens: int = 0
     output_tokens: int = 0
+    ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,9 +137,69 @@ class StartRequest:
 # ---------- ports ----------
 
 
+@dataclass(frozen=True, slots=True)
+class PinOwner:
+    workspace_id: WorkspaceId
+    workflow_id: WorkflowId
+    account_id: AccountId
+
+
+@dataclass(frozen=True, slots=True)
+class Pin:
+    key: str
+    handle: str
+    signature: str
+    outputs: dict[str, Any]
+    updated_at: datetime
+    source_run_id: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Attempt:
+    key: str
+    attempt: int
+    source: str
+    status: NodeRunStatus
+    inputs: dict[str, Any]
+    outputs: dict[str, Any]
+    ports: dict[str, dict[str, Any]]
+    started_at: datetime
+    finished_at: datetime | None
+    error_code: str | None
+    error_message: str | None
+
+
+class Resolution(StrEnum):
+    CONFIRMED = "confirmed"
+    RETRY_ALLOWED = "retry_allowed"
+
+
+@dataclass(frozen=True, slots=True)
+class UnknownAction:
+    run_id: WorkflowRunId
+    key: str
+    at: datetime
+
+
 class WorkflowRunStore(Protocol):
     """Runs and their node runs. Calls from the Admin UI are scoped by `workspace_id`; the worker reaches a run by
     the id it got from the queue."""
+
+    def unresolved(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> list[UnknownAction]: ...
+
+    def reconcile(
+        self, workspace_id: WorkspaceId, run_id: WorkflowRunId, key: str, resolution: dict[str, Any]
+    ) -> bool: ...
+
+    def attempts(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> list[Attempt]: ...
+
+    def pins(self, owner: PinOwner) -> list[Pin]: ...
+
+    def put_pin(self, owner: PinOwner, pin: Pin) -> None: ...
+
+    def delete_pin(self, owner: PinOwner, key: str, handle: str) -> None: ...
+
+    def due(self, now: datetime, limit: int) -> list[WorkflowRunId]: ...
 
     def create(self, workspace_id: WorkspaceId, new: NewRun) -> WorkflowRunId: ...
 

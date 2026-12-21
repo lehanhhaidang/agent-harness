@@ -34,6 +34,7 @@ from models.providers import CustomProvider, ProviderCredential
 from models.sandbox import CodeSandboxSetting
 from models.tool_policy import AppToolAttachment
 from models.tools import AppTool, ToolCredential, ToolImport
+from models.workflow_resources import WorkflowClaim, WorkflowFile, WorkflowTable, WorkflowTableRow
 from models.workflows import Workflow, WorkflowNodeRun, WorkflowRequest, WorkflowRun, WorkflowVersion
 
 __all__ = [
@@ -74,6 +75,10 @@ __all__ = [
     "TypeBase",
     "UploadedFile",
     "Workflow",
+    "WorkflowClaim",
+    "WorkflowFile",
+    "WorkflowTable",
+    "WorkflowTableRow",
     "WorkflowNodeRun",
     "WorkflowRequest",
     "WorkflowRun",

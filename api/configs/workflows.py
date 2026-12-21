@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings
 
 
 class WorkflowSettings(BaseSettings):
+    WORKFLOW_PACKAGE_MAX_BYTES: int = Field(default=5 * 1024 * 1024, gt=0)
     WORKFLOW_MAX_NODES: int = Field(default=50, gt=1, le=500, description="Most nodes one workflow may have.")
     WORKFLOW_MAX_FOR_EACH_ITEMS: int = Field(default=50, gt=0, description="Most items one For-each may run.")
     WORKFLOW_RUN_MAX_SECONDS: int = Field(

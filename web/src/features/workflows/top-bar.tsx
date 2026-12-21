@@ -16,6 +16,7 @@ import { Button, ConfirmButton, Switch, useToast } from "@/shared/ui";
 import type { Problem } from "./checks";
 import { Checklist } from "./checklist";
 import type { Graph } from "./graph";
+import { ExportWorkflowButton } from "./package-actions";
 import { RunDialog } from "./run-panel";
 import type { SaveStatus } from "./use-autosave";
 import { VersionsDialog } from "./versions-dialog";
@@ -32,6 +33,8 @@ export type TopBarProps = {
   workflow: WorkflowResponse;
   graph: Graph;
   status: SaveStatus;
+  revision: string;
+  retry: () => void;
   problems: Problem[];
   checklistOpen: boolean;
   onChecklistOpen: (open: boolean) => void;
@@ -52,7 +55,7 @@ export function TopBar(props: TopBarProps) {
   const { workflow, status, problems } = props;
   const publish = usePublishWorkflow(workflow.id);
   const enable = useSetWorkflowEnabled();
-  const saving = status === "saving";
+  const saving = status !== "idle" && status !== "saved";
   const tryPublish = () => {
     props.onAttempt();
     // Publishing is blocked here while the canvas finds problems; the Checklist shows them.
@@ -61,7 +64,7 @@ export function TopBar(props: TopBarProps) {
       return;
     }
     publish.mutate(
-      { path: { workflow_id: workflow.id } },
+      { path: { workflow_id: workflow.id }, query: { expected_draft_updated_at: props.revision } },
       {
         onSuccess: (version) =>
           toast.add({ title: t("workflows.published", { version: version.version }) }),
@@ -93,10 +96,30 @@ export function TopBar(props: TopBarProps) {
             saved: t("common.saved"),
             error: t("workflows.saveFailed"),
             idle: null,
+            conflict: t("workflows.editor.conflict"),
           }[status]
         }
       </span>
-      <div className="ml-auto flex items-center gap-2">
+      {status === "error" ? (
+        <Button variant="secondary" onClick={props.retry}>
+          {t("workflows.editor.retry")}
+        </Button>
+      ) : null}
+      {status === "conflict" ? (
+        <>
+          <Button
+            variant="secondary"
+            onClick={() => navigator.clipboard.writeText(JSON.stringify(props.graph))}
+          >
+            {t("workflows.editor.copy")}
+          </Button>
+          <Button variant="secondary" onClick={() => window.location.reload()}>
+            {t("workflows.editor.reload")}
+          </Button>
+        </>
+      ) : null}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        <ExportWorkflowButton workflowId={workflow.id} />
         <Checklist
           problems={problems}
           graph={props.graph}
@@ -105,6 +128,7 @@ export function TopBar(props: TopBarProps) {
           onSelect={props.onSelect}
         />
         <RunDialog
+          revision={props.revision}
           workflowId={workflow.id}
           graph={props.graph}
           disabled={saving}

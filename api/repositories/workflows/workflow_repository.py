@@ -9,10 +9,11 @@ from sqlalchemy import CursorResult, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from libs.caller import AccountId, WorkspaceId
+from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.clock import utcnow
 from models import Workflow, WorkflowVersion
 from services.workflows.contracts import (
+    DraftConflictError,
     NewWorkflow,
     NotPublishedError,
     TriggerTarget,
@@ -25,6 +26,7 @@ from services.workflows.contracts import (
     WorkflowRecord,
     WorkflowSummary,
 )
+from services.workflows.packages import PackageError, Receipt
 
 TOKEN_BYTES = 24
 """32 URL-safe characters."""
@@ -35,6 +37,35 @@ PUBLISH_ATTEMPTS = 3
 class SqlWorkflowStore:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
+
+    def import_once(self, caller: AdminCaller, new: NewWorkflow, receipt: Receipt) -> WorkflowId:
+        """A unique request key serializes duplicate confirmations, including concurrent retries."""
+        row = Workflow(
+            workspace_id=caller.workspace_id,
+            name=new.name,
+            description=new.description,
+            draft=dict(new.draft),
+            created_by=new.created_by,
+            import_request=receipt.request_id,
+            import_digest=receipt.digest,
+        )
+        try:
+            with self._sessions.begin() as session:
+                session.add(row)
+                session.flush()
+                return WorkflowId(row.id)
+        except IntegrityError as error:
+            with self._sessions() as session:
+                old = session.scalar(
+                    select(Workflow).where(
+                        Workflow.workspace_id == caller.workspace_id, Workflow.import_request == receipt.request_id
+                    )
+                )
+                if old is None:
+                    raise WorkflowNameTakenError from error
+                if old.import_digest != receipt.digest:
+                    raise PackageError("import_preview_stale") from error
+                return WorkflowId(old.id)
 
     def all(self, workspace_id: WorkspaceId) -> list[WorkflowSummary]:
         with self._sessions() as session:
@@ -71,7 +102,13 @@ class SqlWorkflowStore:
         except IntegrityError as error:
             raise WorkflowNameTakenError from error
 
-    def save_draft(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, draft: Mapping[str, Any]) -> datetime:
+    def save_draft(
+        self,
+        workspace_id: WorkspaceId,
+        workflow_id: WorkflowId,
+        draft: Mapping[str, Any],
+        expected: datetime | None = None,
+    ) -> datetime:
         saved_at = utcnow()
         with self._sessions.begin() as session:
             statement = (
@@ -79,23 +116,39 @@ class SqlWorkflowStore:
                 .where(Workflow.workspace_id == workspace_id, Workflow.id == workflow_id)
                 .values(draft=dict(draft), draft_updated_at=saved_at, updated_at=saved_at)
             )
+            if expected is not None:
+                statement = statement.where(Workflow.draft_updated_at == expected)
             if _changed(session, statement) == 0:
+                if expected is not None:
+                    raise DraftConflictError
                 raise WorkflowNotFoundError
         return saved_at
 
     def publish(
-        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, graph: Mapping[str, Any], by: AccountId
+        self,
+        workspace_id: WorkspaceId,
+        workflow_id: WorkflowId,
+        graph: Mapping[str, Any],
+        by: AccountId,
+        *,
+        error_source: WorkflowId | None = None,
     ) -> VersionSummary:
         for attempt in range(PUBLISH_ATTEMPTS):
             try:
-                return self._publish(workspace_id, workflow_id, graph, by)
+                return self._publish(workspace_id, workflow_id, graph, by, error_source=error_source)
             except IntegrityError:
                 if attempt == PUBLISH_ATTEMPTS - 1:
                     raise
         raise AssertionError  # pragma: no cover - the loop returns or raises
 
     def _publish(
-        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, graph: Mapping[str, Any], by: AccountId
+        self,
+        workspace_id: WorkspaceId,
+        workflow_id: WorkflowId,
+        graph: Mapping[str, Any],
+        by: AccountId,
+        *,
+        error_source: WorkflowId | None = None,
     ) -> VersionSummary:
         with self._sessions.begin() as session:
             row = _row(session, workspace_id, workflow_id)
@@ -112,6 +165,7 @@ class SqlWorkflowStore:
             session.add(version)
             session.flush()
             row.published_version = version.version
+            row.error_workflow_id = error_source
             return _version_summary(version)
 
     def versions(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> list[VersionSummary]:
@@ -178,6 +232,17 @@ class SqlWorkflowStore:
         with self._sessions() as session:
             row = session.scalar(select(Workflow).where(Workflow.webhook_token == token))
             return None if row is None else _target(row)
+
+    def error_handlers(self, workspace_id: WorkspaceId, source: WorkflowId) -> list[TriggerTarget]:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(Workflow).where(
+                    Workflow.workspace_id == workspace_id,
+                    Workflow.enabled.is_(True),
+                    Workflow.error_workflow_id == source,
+                )
+            )
+            return [_target(row) for row in rows]
 
     def due(self, now: datetime, limit: int) -> list[TriggerTarget]:
         with self._sessions() as session:

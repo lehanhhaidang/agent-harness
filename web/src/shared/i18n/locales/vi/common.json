@@ -1734,7 +1734,8 @@
       "flow": "Luồng",
       "people": "Con người",
       "data": "Dữ liệu",
-      "channels": "Kênh"
+      "channels": "Kênh",
+      "resources": "Tài nguyên"
     },
     "unavailable": "Định dạng workflow hoặc phiên bản node này không được hỗ trợ. Cấu hình được hiển thị bên dưới.",
     "filter": {
@@ -1781,7 +1782,32 @@
       "template": "Mẫu văn bản",
       "end": "Kết thúc",
       "send": "Gửi tin nhắn",
-      "loop": "Lặp"
+      "loop": "Lặp",
+      "edit_fields": "Sửa trường",
+      "date_time": "Ngày giờ",
+      "split_out": "Tách danh sách",
+      "aggregate": "Gộp dữ liệu",
+      "sort": "Sắp xếp",
+      "limit": "Giới hạn",
+      "remove_duplicates": "Loại trùng",
+      "summarize": "Thống kê",
+      "merge": "Hợp nhất",
+      "compare_datasets": "So sánh dữ liệu",
+      "code": "Mã",
+      "html": "HTML",
+      "markdown": "Markdown",
+      "xml": "XML",
+      "http_request": "Yêu cầu HTTP",
+      "extract_from_file": "Đọc tệp",
+      "convert_to_file": "Tạo tệp",
+      "data_table": "Bảng dữ liệu",
+      "compression": "Nén tệp",
+      "rss_feed_read": "Đọc RSS",
+      "wait": "Chờ",
+      "execute_workflow": "Chạy quy trình",
+      "stop_error": "Dừng với lỗi",
+      "no_op": "Bỏ qua",
+      "switch": "Rẽ nhiều nhánh"
     },
     "handles": {
       "out": "Tiếp",
@@ -1808,7 +1834,8 @@
       "manual": "Chạy tay",
       "test": "Chạy thử",
       "schedule": "Theo lịch",
-      "webhook": "Webhook"
+      "webhook": "Webhook",
+      "error": "Lỗi quy trình"
     },
     "fields": {
       "model": "Model",
@@ -1936,7 +1963,8 @@
       "text_too_long": "Quá dài.",
       "invalid_cron": "Biểu thức cron không hợp lệ.",
       "invalid_timezone": "Múi giờ không tồn tại.",
-      "schedule_too_often": "Chạy quá dày."
+      "schedule_too_often": "Chạy quá dày.",
+      "pair_input_required": "Nối đúng một cạnh vào mỗi cổng A và B."
     },
     "paletteHint": "Kéo một bước thả vào canvas.",
     "deleteHint": "Muốn xoá một bước hoặc một đường nối: chọn nó rồi nhấn Delete.",
@@ -2023,6 +2051,50 @@
       "onLimit": "Nếu mãi không dừng",
       "fail": "Báo lỗi bước này",
       "continue": "Đi tiếp với kết quả cuối"
+    },
+    "editor": {
+      "conflict": "Bản nháp đã thay đổi ở tab khác. Sao chép thay đổi trước khi tải lại.",
+      "copy": "Sao chép bản nháp",
+      "reload": "Tải lại",
+      "retry": "Thử lưu lại",
+      "search": "Tìm node hoặc tên khác",
+      "add": "Thêm node",
+      "undo": "Hoàn tác chèn",
+      "note": "Ghi chú",
+      "incompatible": "Chọn node có một đầu vào và đầu ra mặc định.",
+      "recent": "Gần đây",
+      "favorites": "Yêu thích",
+      "inspect": "Xem chi tiết",
+      "input": "Đầu vào",
+      "output": "Đầu ra",
+      "parameters": "Cấu hình",
+      "schema": "Cấu trúc",
+      "table": "Bảng",
+      "json": "JSON",
+      "empty": "Bước này chưa có dữ liệu",
+      "history": "Lịch sử chạy",
+      "attempt": "Lần thử",
+      "close": "Đóng",
+      "insert": "Chèn vào cạnh",
+      "pin": "Ghim đầu ra",
+      "unpin": "Bỏ ghim",
+      "node": "Chạy riêng",
+      "until": "Chạy đến đây",
+      "samples": "Đầu ra mẫu theo khóa bước (JSON)",
+      "ignore": "Bỏ qua dữ liệu ghim lần này",
+      "plan": "Xem trước lần chạy",
+      "execute": "Bước sẽ chạy",
+      "actions": "Xác nhận thao tác thật",
+      "reuse": "Dữ liệu dùng lại",
+      "costly": "Có thể phát sinh phí",
+      "confirm": "Xác nhận chạy",
+      "mismatch": "Kiểu dữ liệu không phù hợp",
+      "previous": "Trước",
+      "next": "Sau",
+      "stale": "Kết quả từ cấu hình trước",
+      "rows": "dòng",
+      "searchLog": "Tìm bước đã chạy",
+      "all": "Mọi trạng thái"
     }
   },
   "connections": {
@@ -2152,7 +2224,7 @@
         ],
         "needs": [
           "Một model và tool đọc trang web.",
-          "Danh sách các trang sản phẩm.",
+          "Một bảng dữ liệu có cột url chứa đường dẫn trang sản phẩm.",
           "Một kết nối Telegram."
         ]
       }

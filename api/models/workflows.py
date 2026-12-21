@@ -20,7 +20,7 @@ class Workflow(IdMixin, TimestampMixin, TypeBase):
     of `workflow_versions` of this workflow."""
 
     __tablename__ = "workflows"
-    __table_args__ = (UniqueConstraint("workspace_id", "name"),)
+    __table_args__ = (UniqueConstraint("workspace_id", "name"), UniqueConstraint("workspace_id", "import_request"))
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(WORKFLOW_NAME_LENGTH))
@@ -35,8 +35,14 @@ class Workflow(IdMixin, TimestampMixin, TypeBase):
     )
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None, index=True)
     """When the published schedule fires next; None while off or without a schedule."""
+    error_workflow_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("workflows.id", ondelete="SET NULL"), index=True, default=None
+    )
+    """Source of final errors selected by this workflow's published Start node."""
     webhook_token: Mapped[str | None] = mapped_column(String(64), default=None, unique=True)
     """The secret part of `/hooks/workflows/{token}`; shown to admins so they can copy the address."""
+    import_digest: Mapped[str | None] = mapped_column(String(64), default=None)
+    import_request: Mapped[UUID | None] = mapped_column(StringUUID, default=None)
 
 
 class WorkflowVersion(IdMixin, TimestampMixin, TypeBase):
@@ -76,6 +82,7 @@ class WorkflowRun(IdMixin, TimestampMixin, TypeBase):
     )
     error_code: Mapped[str | None] = mapped_column(String(64), default=None)
     error_message: Mapped[str | None] = mapped_column(LongText, default=None)
+    execution: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
     stop_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     working_ms: Mapped[int] = mapped_column(Integer, default=0)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
@@ -101,6 +108,8 @@ class WorkflowNodeRun(IdMixin, TimestampMixin, TypeBase):
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    ports: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    wake_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None, index=True)
     waiting_on: Mapped[UUID | None] = mapped_column(StringUUID, default=None, index=True)
     """The agent run or the request a `waiting` node waits on."""
 
@@ -123,3 +132,45 @@ class WorkflowRequest(IdMixin, TimestampMixin, TypeBase):
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
     decided_by: Mapped[str | None] = mapped_column(String(64), default=None)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+class WorkflowPin(IdMixin, TimestampMixin, TypeBase):
+    """A test fixture belongs to one editor. Production versions never include pins."""
+
+    __tablename__ = "workflow_pins"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "workflow_id", "account_id", "node_key", "handle", name="uq_workflow_pin_owner_port"
+        ),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    workflow_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflows.id", ondelete="CASCADE"))
+    account_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("accounts.id", ondelete="CASCADE"))
+    node_key: Mapped[str] = mapped_column(String(40))
+    handle: Mapped[str] = mapped_column(String(32))
+    signature: Mapped[str] = mapped_column(String(64))
+    outputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
+    source_run_id: Mapped[UUID | None] = mapped_column(StringUUID, default=None)
+
+
+class WorkflowNodeAttempt(IdMixin, TimestampMixin, TypeBase):
+    """Immutable on completion. A resumed wait updates the same attempt."""
+
+    __tablename__ = "workflow_node_attempts"
+    __table_args__ = (UniqueConstraint("run_id", "node_key", "attempt", name="uq_workflow_node_attempt"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflow_runs.id", ondelete="CASCADE"))
+    node_key: Mapped[str] = mapped_column(String(40))
+    attempt: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(32))
+    status: Mapped[NodeRunStatus] = mapped_column(EnumText(NodeRunStatus))
+    inputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    resolution: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
+    outputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    ports: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
+    error_code: Mapped[str | None] = mapped_column(String(64), default=None)
+    error_message: Mapped[str | None] = mapped_column(LongText, default=None)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

@@ -1,0 +1,65 @@
+"""Shared runner inputs and workspace-scoped dependencies."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
+
+from domain.workflows.graph import Graph
+from domain.workflows.values import Scope
+from enums.workflows import NodeType
+from libs.caller import WorkspaceId
+from libs.clock import utcnow
+from services.workflows.run_contracts import (
+    RunLimits,
+    WorkflowAgents,
+    WorkflowChannels,
+    WorkflowKnowledge,
+    WorkflowModels,
+    WorkflowRequests,
+    WorkflowRunId,
+    WorkflowTools,
+)
+
+if TYPE_CHECKING:
+    from services.workflows.resources import WorkflowResources
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One node, or one item of a For-each, about to run."""
+
+    workspace_id: WorkspaceId
+    run_id: WorkflowRunId
+    key: str
+    """The node key; for a For-each item, `<key>:<index>`."""
+    kind: NodeType
+    settings: Mapping[str, Any]
+    scope: Scope
+    attempt: int = 1
+    earlier: Mapping[str, Any] = field(default_factory=dict)
+    """What the node stored while it waited: the chat run or request it waits on."""
+    workflow_id: UUID | None = None
+    version: int = 1
+    linked: bool = False
+    graph: Graph | None = None
+    ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class StepTools:
+    """What steps call outside the run."""
+
+    models: WorkflowModels
+    tools: WorkflowTools
+    knowledge: WorkflowKnowledge
+    limits: RunLimits
+    agents: WorkflowAgents | None = None
+    requests: WorkflowRequests | None = None
+    clock: Callable[[], datetime] = utcnow
+    channels: WorkflowChannels | None = None
+    later: Callable[[WorkflowRunId, float], None] | None = None
+    """Queue the run again after a number of seconds, for a send retried later."""
+
+    resources: "WorkflowResources | None" = None

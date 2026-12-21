@@ -1,0 +1,173 @@
+"""Settings shared by publish checks, the catalog and resource execution."""
+
+from collections.abc import Iterable, Mapping
+from enum import StrEnum
+from functools import partial
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from domain.workflows.collections import Binding
+from domain.workflows.definition import Definition
+from enums.workflows import NodeType
+
+
+class Method(StrEnum):
+    GET = "GET"
+    POST = "POST"
+    PUT = "PUT"
+    PATCH = "PATCH"
+    DELETE = "DELETE"
+
+
+class Format(StrEnum):
+    CSV = "csv"
+    XLSX = "xlsx"
+    JSON = "json"
+
+
+class ResponseKind(StrEnum):
+    JSON = "json"
+    TEXT = "text"
+    FILE = "file"
+
+
+class Operation(StrEnum):
+    INSERT = "insert"
+    UPDATE = "update"
+    DELETE = "delete"
+    UPSERT = "upsert"
+    SEARCH = "search"
+
+
+class ColumnKind(StrEnum):
+    STRING = "string"
+    NUMBER = "number"
+    BOOLEAN = "boolean"
+
+
+class TableSchema(BaseModel, frozen=True):
+    name: str = Field(min_length=1, max_length=100)
+    columns: dict[str, ColumnKind] = Field(min_length=1)
+    key: str
+
+    @model_validator(mode="after")
+    def check(self) -> "TableSchema":
+        if self.key not in self.columns or not all(k.strip() for k in self.columns):
+            raise ValueError("invalid_key")
+        if set(self.columns) & {"_revision", "_status", "_row_id"}:
+            raise ValueError("reserved_column")
+        return self
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    on_error: str = "stop"
+
+
+class Feed(Settings):
+    source: Binding | None = None
+    url: str = Field(min_length=1)
+    only_new: bool = False
+
+
+class Request(Settings):
+    source: Binding | None = None
+    url: str = Field(min_length=1)
+    method: Method = Method.GET
+    query: dict[str, str] = Field(default_factory=dict)
+    headers: dict[str, str] = Field(default_factory=dict)
+    body: dict[str, Any] | None = None
+    graphql: bool = False
+    partial_data: bool = False
+    response: ResponseKind = ResponseKind.JSON
+    filename: str = "download.json"
+    next_path: list[str | int] = Field(default_factory=list)
+    cursor_param: str = ""
+    pages: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def check(self) -> "Request":
+        if any(k.lower() not in {"accept", "content-type", "accept-language", "user-agent"} for k in self.headers):
+            raise ValueError("invalid_header")
+        if self.graphql and (self.method != Method.POST or not self.body or "query" not in self.body):
+            raise ValueError("invalid_graphql")
+        if (self.next_path or self.graphql) and self.response != ResponseKind.JSON:
+            raise ValueError("json_required")
+        if self.next_path and self.method != Method.GET:
+            raise ValueError("pagination_requires_get")
+        return self
+
+
+class Extract(Settings):
+    source: Binding | None = None
+    file_id: UUID | None = None
+    split: bool = False
+    empty_as_null: bool = False
+
+    @model_validator(mode="after")
+    def check(self) -> "Extract":
+        if bool(self.source) == bool(self.file_id):
+            raise ValueError("one_file_source_required")
+        return self
+
+
+class Convert(Settings):
+    source: Binding
+    columns: list[str] = Field(default_factory=list)
+    format: Format = Format.CSV
+    filename: str = Field(default="export.csv", min_length=1)
+
+
+class Compression(Settings):
+    source: Binding
+    decompress: bool = False
+    filename: str = "archive.zip"
+
+
+class Table(Settings):
+    source: Binding | None = None
+    table_id: UUID
+    schema_version: int = Field(default=1, ge=1)
+    operation: Operation
+    where: dict[str, Any] = Field(default_factory=dict)
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=10, ge=1)
+
+    @model_validator(mode="after")
+    def check(self) -> "Table":
+        if self.source is None and self.operation != Operation.SEARCH:
+            raise ValueError("source_required")
+        return self
+
+
+def _check(model: type[Settings], raw: Mapping[str, Any]) -> Iterable[str]:
+    try:
+        model.model_validate(raw)
+    except ValidationError as error:
+        for problem in error.errors():
+            yield str((problem["loc"] or ("settings",))[0])
+
+
+def _definition(kind: NodeType, model: type[Settings], *aliases: str) -> Definition:
+    return Definition(
+        kind,
+        "resources",
+        frozenset({"items", "count"}),
+        partial(_check, model),
+        aliases=aliases,
+        settings_model=model,
+        collection_fields=("items",),
+        effect=kind != NodeType.EXTRACT_FROM_FILE,
+    )
+
+
+RESOURCE_NODES = (
+    _definition(NodeType.HTTP_REQUEST, Request, "GraphQL", "REST"),
+    _definition(NodeType.RSS_FEED_READ, Feed, "Atom"),
+    _definition(NodeType.EXTRACT_FROM_FILE, Extract, "Spreadsheet File", "CSV", "XLSX", "JSON"),
+    _definition(NodeType.CONVERT_TO_FILE, Convert, "Spreadsheet File", "CSV", "XLSX", "JSON"),
+    _definition(NodeType.COMPRESSION, Compression, "ZIP"),
+    _definition(NodeType.DATA_TABLE, Table, "Upsert"),
+)

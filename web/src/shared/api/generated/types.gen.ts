@@ -691,6 +691,61 @@ export type AttachedToolResponse = {
 };
 
 /**
+ * Attempt
+ */
+export type Attempt = {
+    /**
+     * Attempt
+     */
+    attempt: number;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Error Message
+     */
+    error_message: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Inputs
+     */
+    inputs: {
+        [key: string]: unknown;
+    };
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Outputs
+     */
+    outputs: {
+        [key: string]: unknown;
+    };
+    /**
+     * Ports
+     */
+    ports: {
+        [key: string]: {
+            [key: string]: unknown;
+        };
+    };
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Started At
+     */
+    started_at: string;
+    status: NodeRunStatus;
+};
+
+/**
  * AuditAction
  */
 export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'input.requested' | 'input.answered' | 'input.declined' | 'input.cancelled' | 'input.expired' | 'workflow.published' | 'workflow.turned_on' | 'workflow.turned_off' | 'workflow.run_started' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
@@ -848,7 +903,7 @@ export type Binding = {
     /**
      * Port
      */
-    port: 'out';
+    port: string;
 };
 
 /**
@@ -865,6 +920,16 @@ export type BodyUploadDocument = {
  * Body_upload_knowledge_file
  */
 export type BodyUploadKnowledgeFile = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_upload_workflow_file
+ */
+export type BodyUploadWorkflowFile = {
     /**
      * File
      */
@@ -1130,6 +1195,28 @@ export type CheckSubjectResponse = {
 };
 
 /**
+ * Choice
+ */
+export type Choice = {
+    /**
+     * Channel
+     */
+    channel?: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ChunkPreviewBody
  */
 export type ChunkPreviewBody = {
@@ -1167,6 +1254,28 @@ export type ChunkPreviewResponse = {
 };
 
 /**
+ * ClaimInfo
+ */
+export type ClaimInfo = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Node
+     */
+    node: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * State
+     */
+    state: string;
+};
+
+/**
  * CodeSandboxResponse
  */
 export type CodeSandboxResponse = {
@@ -1188,6 +1297,11 @@ export type CodeSandboxResponse = {
      */
     providers: Array<SandboxProviderResponse>;
 };
+
+/**
+ * ColumnKind
+ */
+export type ColumnKind = 'string' | 'number' | 'boolean';
 
 /**
  * ConditionModel
@@ -1951,6 +2065,67 @@ export type DraftSavedResponse = {
 };
 
 /**
+ * DraftTest
+ */
+export type DraftTest = {
+    /**
+     * Body
+     */
+    body?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Confirm Actions
+     */
+    confirm_actions?: boolean;
+    /**
+     * Expected Draft Updated At
+     */
+    expected_draft_updated_at: string;
+    /**
+     * Ignore Pins
+     */
+    ignore_pins?: boolean;
+    /**
+     * Inputs
+     */
+    inputs?: {
+        [key: string]: unknown;
+    };
+    mode?: Mode;
+    /**
+     * Plan Id
+     */
+    plan_id?: string | null;
+    /**
+     * Request Id
+     */
+    request_id?: string | null;
+    /**
+     * Samples
+     */
+    samples?: {
+        [key: string]: {
+            [key: string]: unknown;
+        };
+    };
+    /**
+     * Target
+     */
+    target?: string | null;
+};
+
+/**
+ * DraftTestStarted
+ */
+export type DraftTestStarted = {
+    /**
+     * Run Id
+     */
+    run_id: string;
+};
+
+/**
  * EditMcpServerRequest
  *
  * Only the sent fields change. Changing the URL drops the approvals, stored headers, and sign-in.
@@ -2157,6 +2332,32 @@ export type ExternalSourceBody = {
 };
 
 /**
+ * FileRef
+ */
+export type FileRef = {
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * File Id
+     */
+    file_id: string;
+    /**
+     * Mime
+     */
+    mime: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Size
+     */
+    size: number;
+};
+
+/**
  * FilterPreviewBody
  */
 export type FilterPreviewBody = {
@@ -2186,6 +2387,22 @@ export type FilterSettings = {
      */
     rules: Array<Rule>;
     source: Binding;
+};
+
+/**
+ * FixtureBody
+ */
+export type FixtureBody = {
+    /**
+     * Outputs
+     */
+    outputs: {
+        [key: string]: unknown;
+    };
+    /**
+     * Source Run Id
+     */
+    source_run_id?: string | null;
 };
 
 /**
@@ -2395,6 +2612,32 @@ export type HttpToolRequest = {
  * What an external knowledge service is told about who is asking. Chosen per connection by the admin.
  */
 export type IdentityMode = 'none' | 'id' | 'full';
+
+/**
+ * ImportConfirmation
+ */
+export type ImportConfirmation = {
+    /**
+     * Mapping
+     */
+    mapping: {
+        [key: string]: string;
+    };
+    /**
+     * Package
+     */
+    package: {
+        [key: string]: unknown;
+    };
+    /**
+     * Preview Id
+     */
+    preview_id: string;
+    /**
+     * Request Id
+     */
+    request_id: string;
+};
 
 /**
  * ImportPreviewRequest
@@ -2884,6 +3127,11 @@ export type MessageEnd = {
 export type MessageStatus = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
 
 /**
+ * Mode
+ */
+export type Mode = 'node' | 'until' | 'workflow';
+
+/**
  * ModelBody
  */
 export type ModelBody = {
@@ -3053,7 +3301,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'send' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'send' | 'end';
 
 /**
  * OperationDiffResponse
@@ -3108,6 +3356,34 @@ export type OperationResponse = {
      * Tool Name
      */
     tool_name: string | null;
+};
+
+/**
+ * Package
+ */
+export type Package = {
+    /**
+     * Dependencies
+     */
+    dependencies: Array<Slot>;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Format Version
+     */
+    format_version: number;
+    /**
+     * Graph
+     */
+    graph: {
+        [key: string]: unknown;
+    };
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -3167,6 +3443,64 @@ export type PendingFileResponse = {
      * Size Bytes
      */
     size_bytes: number;
+};
+
+/**
+ * Pin
+ */
+export type Pin = {
+    /**
+     * Handle
+     */
+    handle: string;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Outputs
+     */
+    outputs: {
+        [key: string]: unknown;
+    };
+    /**
+     * Signature
+     */
+    signature: string;
+    /**
+     * Source Run Id
+     */
+    source_run_id?: string | null;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * Plan
+ */
+export type Plan = {
+    /**
+     * Actions
+     */
+    actions: Array<string>;
+    /**
+     * Costly
+     */
+    costly: Array<string>;
+    /**
+     * Execute
+     */
+    execute: Array<string>;
+    /**
+     * Plan Id
+     */
+    plan_id: string;
+    /**
+     * Reuse
+     */
+    reuse: Array<string>;
 };
 
 /**
@@ -3245,6 +3579,28 @@ export type PolicyModel = {
      */
     condition?: ConditionModel | null;
     mode: ToolMode;
+};
+
+/**
+ * Preview
+ */
+export type Preview = {
+    /**
+     * Choices
+     */
+    choices: Array<Choice>;
+    /**
+     * Dependencies
+     */
+    dependencies: Array<Slot>;
+    /**
+     * Preview Id
+     */
+    preview_id: string;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
 };
 
 /**
@@ -3561,6 +3917,22 @@ export type RerankProviderResponse = {
      * Name
      */
     name: string;
+};
+
+/**
+ * Resolution
+ */
+export type Resolution = 'confirmed' | 'retry_allowed';
+
+/**
+ * ResolutionBody
+ */
+export type ResolutionBody = {
+    decision: Resolution;
+    /**
+     * Reason
+     */
+    reason: string;
 };
 
 /**
@@ -3925,7 +4297,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'manual' | 'test' | 'schedule' | 'webhook';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook';
 
 /**
  * SandboxLimitsModel
@@ -4247,6 +4619,24 @@ export type SigningKeyResponse = {
 };
 
 /**
+ * Slot
+ */
+export type Slot = {
+    /**
+     * Alias
+     */
+    alias: string;
+    /**
+     * Channel
+     */
+    channel?: string;
+    /**
+     * Kind
+     */
+    kind: string;
+};
+
+/**
  * StandaloneAccessMode
  */
 export type StandaloneAccessMode = 'public' | 'private';
@@ -4392,6 +4782,54 @@ export type StreamedEvent = ({
 } & RunError) | ({
     type: 'stopped';
 } & Stopped);
+
+/**
+ * TableInfo
+ */
+export type TableInfo = {
+    /**
+     * Columns
+     */
+    columns: {
+        [key: string]: ColumnKind;
+    };
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Schema Version
+     */
+    schema_version: number;
+};
+
+/**
+ * TableSchema
+ */
+export type TableSchema = {
+    /**
+     * Columns
+     */
+    columns: {
+        [key: string]: ColumnKind;
+    };
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Name
+     */
+    name: string;
+};
 
 /**
  * TextDelta
@@ -4917,6 +5355,24 @@ export type TurnResponse = {
 export type Unavailable = 'missing_credentials' | 'not_approved' | 'removed';
 
 /**
+ * UnknownAction
+ */
+export type UnknownAction = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+};
+
+/**
  * UpdateConnectionBody
  */
 export type UpdateConnectionBody = {
@@ -5222,6 +5678,14 @@ export type WorkflowNodeRunResponse = {
         [key: string]: unknown;
     };
     /**
+     * Ports
+     */
+    ports: {
+        [key: string]: {
+            [key: string]: unknown;
+        };
+    };
+    /**
      * Started At
      */
     started_at: string | null;
@@ -5397,6 +5861,14 @@ export type WorkflowRunResponse = {
      */
     nodes: Array<WorkflowNodeRunResponse>;
     /**
+     * Origins
+     */
+    origins: {
+        [key: string]: {
+            [key: string]: string;
+        };
+    };
+    /**
      * Outputs
      */
     outputs: {
@@ -5553,6 +6025,10 @@ export type ControllersConsoleAuthSessionResponse = {
  * DraftBody
  */
 export type ControllersConsoleWorkflowsDraftBody = {
+    /**
+     * Expected Draft Updated At
+     */
+    expected_draft_updated_at?: string | null;
     /**
      * Graph
      *
@@ -9459,6 +9935,262 @@ export type AnswerWorkflowRequestResponses = {
 
 export type AnswerWorkflowRequestResponse = AnswerWorkflowRequestResponses[keyof AnswerWorkflowRequestResponses];
 
+export type ListWorkflowClaimsData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-resources/claims/{workflow_id}';
+};
+
+export type ListWorkflowClaimsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkflowClaimsError = ListWorkflowClaimsErrors[keyof ListWorkflowClaimsErrors];
+
+export type ListWorkflowClaimsResponses = {
+    /**
+     * Response List Workflow Claims
+     *
+     * Successful Response
+     */
+    200: Array<ClaimInfo>;
+};
+
+export type ListWorkflowClaimsResponse = ListWorkflowClaimsResponses[keyof ListWorkflowClaimsResponses];
+
+export type ReleaseWorkflowClaimData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Claim Id
+         */
+        claim_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-resources/claims/{workflow_id}/{claim_id}';
+};
+
+export type ReleaseWorkflowClaimErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReleaseWorkflowClaimError = ReleaseWorkflowClaimErrors[keyof ReleaseWorkflowClaimErrors];
+
+export type ReleaseWorkflowClaimResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ReleaseWorkflowClaimResponse = ReleaseWorkflowClaimResponses[keyof ReleaseWorkflowClaimResponses];
+
+export type UploadWorkflowFileData = {
+    body: BodyUploadWorkflowFile;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-resources/files';
+};
+
+export type UploadWorkflowFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadWorkflowFileError = UploadWorkflowFileErrors[keyof UploadWorkflowFileErrors];
+
+export type UploadWorkflowFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: FileRef;
+};
+
+export type UploadWorkflowFileResponse = UploadWorkflowFileResponses[keyof UploadWorkflowFileResponses];
+
+export type DownloadWorkflowFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-resources/files/{file_id}';
+};
+
+export type DownloadWorkflowFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadWorkflowFileError = DownloadWorkflowFileErrors[keyof DownloadWorkflowFileErrors];
+
+export type DownloadWorkflowFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type DownloadWorkflowFileResponse = DownloadWorkflowFileResponses[keyof DownloadWorkflowFileResponses];
+
+export type ImportWorkflowPackageData = {
+    body: ImportConfirmation;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-resources/import';
+};
+
+export type ImportWorkflowPackageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportWorkflowPackageError = ImportWorkflowPackageErrors[keyof ImportWorkflowPackageErrors];
+
+export type ImportWorkflowPackageResponses = {
+    /**
+     * Response Import Workflow Package
+     *
+     * Successful Response
+     */
+    200: string;
+};
+
+export type ImportWorkflowPackageResponse = ImportWorkflowPackageResponses[keyof ImportWorkflowPackageResponses];
+
+export type ExportWorkflowPackageData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: {
+        /**
+         * Version
+         */
+        version?: number | null;
+    };
+    url: '/console/api/workflow-resources/packages/{workflow_id}';
+};
+
+export type ExportWorkflowPackageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportWorkflowPackageError = ExportWorkflowPackageErrors[keyof ExportWorkflowPackageErrors];
+
+export type ExportWorkflowPackageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Package;
+};
+
+export type ExportWorkflowPackageResponse = ExportWorkflowPackageResponses[keyof ExportWorkflowPackageResponses];
+
+export type PreviewWorkflowPackageData = {
+    /**
+     * Body
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-resources/preview';
+};
+
+export type PreviewWorkflowPackageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewWorkflowPackageError = PreviewWorkflowPackageErrors[keyof PreviewWorkflowPackageErrors];
+
+export type PreviewWorkflowPackageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Preview;
+};
+
+export type PreviewWorkflowPackageResponse = PreviewWorkflowPackageResponses[keyof PreviewWorkflowPackageResponses];
+
+export type ListWorkflowTablesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-resources/tables';
+};
+
+export type ListWorkflowTablesResponses = {
+    /**
+     * Response List Workflow Tables
+     *
+     * Successful Response
+     */
+    200: Array<TableInfo>;
+};
+
+export type ListWorkflowTablesResponse = ListWorkflowTablesResponses[keyof ListWorkflowTablesResponses];
+
+export type CreateWorkflowTableData = {
+    body: TableSchema;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-resources/tables';
+};
+
+export type CreateWorkflowTableErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkflowTableError = CreateWorkflowTableErrors[keyof CreateWorkflowTableErrors];
+
+export type CreateWorkflowTableResponses = {
+    /**
+     * Successful Response
+     */
+    200: TableInfo;
+};
+
+export type CreateWorkflowTableResponse = CreateWorkflowTableResponses[keyof CreateWorkflowTableResponses];
+
 export type ListWorkflowsData = {
     body?: never;
     path?: never;
@@ -9560,6 +10292,72 @@ export type GetWorkflowRunResponses = {
 };
 
 export type GetWorkflowRunResponse = GetWorkflowRunResponses[keyof GetWorkflowRunResponses];
+
+export type ListWorkflowAttemptsData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/runs/{run_id}/attempts';
+};
+
+export type ListWorkflowAttemptsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkflowAttemptsError = ListWorkflowAttemptsErrors[keyof ListWorkflowAttemptsErrors];
+
+export type ListWorkflowAttemptsResponses = {
+    /**
+     * Response List Workflow Attempts
+     *
+     * Successful Response
+     */
+    200: Array<Attempt>;
+};
+
+export type ListWorkflowAttemptsResponse = ListWorkflowAttemptsResponses[keyof ListWorkflowAttemptsResponses];
+
+export type ReconcileWorkflowActionData = {
+    body: ResolutionBody;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/runs/{run_id}/reconcile/{key}';
+};
+
+export type ReconcileWorkflowActionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReconcileWorkflowActionError = ReconcileWorkflowActionErrors[keyof ReconcileWorkflowActionErrors];
+
+export type ReconcileWorkflowActionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ReconcileWorkflowActionResponse = ReconcileWorkflowActionResponses[keyof ReconcileWorkflowActionResponses];
 
 export type StopWorkflowRunData = {
     body?: never;
@@ -9741,7 +10539,7 @@ export type SetWorkflowEnabledResponses = {
 
 export type SetWorkflowEnabledResponse = SetWorkflowEnabledResponses[keyof SetWorkflowEnabledResponses];
 
-export type PublishWorkflowData = {
+export type ListWorkflowPinsData = {
     body?: never;
     path: {
         /**
@@ -9750,6 +10548,119 @@ export type PublishWorkflowData = {
         workflow_id: string;
     };
     query?: never;
+    url: '/console/api/workflows/{workflow_id}/pins';
+};
+
+export type ListWorkflowPinsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkflowPinsError = ListWorkflowPinsErrors[keyof ListWorkflowPinsErrors];
+
+export type ListWorkflowPinsResponses = {
+    /**
+     * Response List Workflow Pins
+     *
+     * Successful Response
+     */
+    200: Array<Pin>;
+};
+
+export type ListWorkflowPinsResponse = ListWorkflowPinsResponses[keyof ListWorkflowPinsResponses];
+
+export type DeleteWorkflowPinData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Key
+         */
+        key: string;
+        /**
+         * Handle
+         */
+        handle: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/pins/{key}/{handle}';
+};
+
+export type DeleteWorkflowPinErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteWorkflowPinError = DeleteWorkflowPinErrors[keyof DeleteWorkflowPinErrors];
+
+export type DeleteWorkflowPinResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteWorkflowPinResponse = DeleteWorkflowPinResponses[keyof DeleteWorkflowPinResponses];
+
+export type PutWorkflowPinData = {
+    body: FixtureBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Key
+         */
+        key: string;
+        /**
+         * Handle
+         */
+        handle: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/pins/{key}/{handle}';
+};
+
+export type PutWorkflowPinErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutWorkflowPinError = PutWorkflowPinErrors[keyof PutWorkflowPinErrors];
+
+export type PutWorkflowPinResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PutWorkflowPinResponse = PutWorkflowPinResponses[keyof PutWorkflowPinResponses];
+
+export type PublishWorkflowData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: {
+        /**
+         * Expected Draft Updated At
+         */
+        expected_draft_updated_at?: string | null;
+    };
     url: '/console/api/workflows/{workflow_id}/publish';
 };
 
@@ -9841,6 +10752,98 @@ export type StartWorkflowRunResponses = {
 };
 
 export type StartWorkflowRunResponse = StartWorkflowRunResponses[keyof StartWorkflowRunResponses];
+
+export type PlanWorkflowTestData = {
+    body: DraftTest;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/test-plan';
+};
+
+export type PlanWorkflowTestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PlanWorkflowTestError = PlanWorkflowTestErrors[keyof PlanWorkflowTestErrors];
+
+export type PlanWorkflowTestResponses = {
+    /**
+     * Successful Response
+     */
+    200: Plan;
+};
+
+export type PlanWorkflowTestResponse = PlanWorkflowTestResponses[keyof PlanWorkflowTestResponses];
+
+export type RunWorkflowTestData = {
+    body: DraftTest;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/test-run';
+};
+
+export type RunWorkflowTestErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RunWorkflowTestError = RunWorkflowTestErrors[keyof RunWorkflowTestErrors];
+
+export type RunWorkflowTestResponses = {
+    /**
+     * Successful Response
+     */
+    202: DraftTestStarted;
+};
+
+export type RunWorkflowTestResponse = RunWorkflowTestResponses[keyof RunWorkflowTestResponses];
+
+export type ListUnknownActionsData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/unknown-actions';
+};
+
+export type ListUnknownActionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListUnknownActionsError = ListUnknownActionsErrors[keyof ListUnknownActionsErrors];
+
+export type ListUnknownActionsResponses = {
+    /**
+     * Response List Unknown Actions
+     *
+     * Successful Response
+     */
+    200: Array<UnknownAction>;
+};
+
+export type ListUnknownActionsResponse = ListUnknownActionsResponses[keyof ListUnknownActionsResponses];
 
 export type ListWorkflowVersionsData = {
     body?: never;

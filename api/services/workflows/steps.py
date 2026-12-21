@@ -3,8 +3,8 @@
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import timedelta
 from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
@@ -23,8 +23,8 @@ from domain.workflows.values import (
     resolve,
 )
 from enums.workflows import NodeType
-from libs.caller import WorkspaceId
-from libs.clock import utcnow
+from services.workflows.control import CONTROL_RUNNERS
+from services.workflows.resource_steps import RESOURCE_RUNNERS
 from services.workflows.run_contracts import (
     DefinedAgent,
     KnowledgeSearch,
@@ -33,61 +33,26 @@ from services.workflows.run_contracts import (
     NodeResult,
     NodeWaitingError,
     RequestState,
-    RunLimits,
     SendLaterError,
     WorkflowAgents,
-    WorkflowChannels,
-    WorkflowKnowledge,
-    WorkflowModels,
-    WorkflowRequests,
-    WorkflowRunId,
-    WorkflowTools,
 )
+from services.workflows.step_contracts import Step as Step
+from services.workflows.step_contracts import StepTools as StepTools
+from services.workflows.structured_steps import structured
+from services.workflows.transform_steps import TRANSFORM_RUNNERS
 
 FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 SEND_RETRY_SECONDS = (10, 60, 300)
 """Waits before each retry of a temporary send failure (spec P4-08, item 11; suggested defaults)."""
 
 
-@dataclass(frozen=True, slots=True)
-class Step:
-    """One node, or one item of a For-each, about to run."""
-
-    workspace_id: WorkspaceId
-    run_id: WorkflowRunId
-    key: str
-    """The node key; for a For-each item, `<key>:<index>`."""
-    kind: NodeType
-    settings: Mapping[str, Any]
-    scope: Scope
-    attempt: int = 1
-    earlier: Mapping[str, Any] = field(default_factory=dict)
-    """What the node stored while it waited: the chat run or request it waits on."""
-    workflow_id: UUID | None = None
-    version: int = 1
-    linked: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class StepTools:
-    """What steps call outside the run."""
-
-    models: WorkflowModels
-    tools: WorkflowTools
-    knowledge: WorkflowKnowledge
-    limits: RunLimits
-    agents: WorkflowAgents | None = None
-    requests: WorkflowRequests | None = None
-    clock: Callable[[], datetime] = utcnow
-    channels: WorkflowChannels | None = None
-    later: Callable[[WorkflowRunId, float], None] | None = None
-    """Queue the run again after a number of seconds, for a send retried later."""
-
-
 def run_step(step: Step, deps: StepTools) -> NodeResult:
     """Raises `NodeFailedError`; a missing variable is `variable_missing`."""
     try:
-        return RUNNERS[step.kind, step.version](step, deps)
+        runner = RUNNERS[step.kind, step.version]
+        if step.kind in (NodeType.AGENT, NodeType.LLM) and "structured" in step.settings:
+            return structured(step, deps, runner)
+        return runner(step, deps)
     except VariableMissingError as error:
         raise NodeFailedError("variable_missing", f"No value for {{{{{error.reference}}}}}.") from error
 
@@ -123,12 +88,19 @@ def _end(step: Step, deps: StepTools) -> NodeResult:  # noqa: ARG001
     return NodeResult(outputs=outputs, handle=OUT)
 
 
+def _message(step: Step) -> str:
+    # Structured prompts have already been rendered before attaching untrusted item data.
+    if "structured" in step.settings:
+        return str(step.settings["message"])
+    return fill(str(step.settings["message"]), step.scope)
+
+
 def _llm(step: Step, deps: StepTools) -> NodeResult:
     answer = deps.models.complete(
         step.workspace_id,
         step.settings["model"],
         fill(str(step.settings.get("instructions", "")), step.scope),
-        fill(str(step.settings["message"]), step.scope),
+        _message(step),
     )
     outputs: dict[str, Any] = {"text": answer.text}
     if step.settings.get("json"):
@@ -183,7 +155,7 @@ def _agent(step: Step, deps: StepTools) -> NodeResult:
     chat_run = step.earlier.get("chat_run_id")
     if chat_run is None:
         agent_id = _agent_of(step, deps.agents)
-        message = fill(str(step.settings["message"]), step.scope)
+        message = _message(step)
         agents = deps.agents
         started = agents.create(step.workspace_id, agent_id, message)
         raise NodeWaitingError(started, {"chat_run_id": str(started)}, then=lambda: agents.launch(started))
@@ -325,6 +297,9 @@ def item_output(result: NodeResult) -> Any:
 
 
 RUNNERS: Mapping[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]] = {
+    **TRANSFORM_RUNNERS,
+    **CONTROL_RUNNERS,
+    **RESOURCE_RUNNERS,
     (NodeType.FILTER, 1): _filter,
     (NodeType.START, 1): _start,
     (NodeType.TEMPLATE, 1): _template,
@@ -342,7 +317,7 @@ RUNNERS: Mapping[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]] 
 
 def _check_runner_keys() -> None:
     """Control nodes resume in the run service. All other versions must have exactly one runner."""
-    control = {(NodeType.FOR_EACH, 1), (NodeType.LOOP, 1)}
+    control = {(NodeType.EXECUTE_WORKFLOW, 1), (NodeType.FOR_EACH, 1), (NodeType.LOOP, 1)}
     if set(RUNNERS) != set(REGISTRY) - control:
         raise RuntimeError("Workflow node registry and execution handlers disagree")
 

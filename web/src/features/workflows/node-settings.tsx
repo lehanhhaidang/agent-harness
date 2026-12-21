@@ -16,6 +16,9 @@ import {
 } from "@/shared/api";
 import { CheckboxField, Input } from "@/shared/ui";
 
+import { TransformSettings, StructuredSettings } from "./transform-settings";
+import { ControlSettings, EngineSettings, ErrorTriggerSetting } from "./control-settings";
+import { ResourceSettings } from "./resource-settings";
 import { LIMITS, OPERATORS } from "./checks";
 import type { FieldIssue } from "./field-issues";
 import { RuleSettings } from "./rule-settings";
@@ -51,6 +54,9 @@ export function NodeSettings(props: SettingsProps) {
   return (
     <div className="flex flex-col gap-4">
       <Form {...props} />
+      {props.node.type === "start" ? <ErrorTriggerSetting {...props} /> : null}
+      {["llm", "agent"].includes(props.node.type) ? <StructuredSettings {...props} /> : null}
+      {!props.path ? <EngineSettings {...props} /> : null}
       {/* A For-each step has no retry or error branch of its own: the For-each decides per item. */}
       {canFail(props.node.type) && !props.path ? <FailureSettings {...props} /> : null}
     </div>
@@ -327,11 +333,13 @@ function LlmSettings(props: SettingsProps) {
       <ModelSetting {...props} />
       {text(props, "instructions", t("workflows.fields.instructions"), true)}
       {text(props, "message", t("workflows.fields.message"), true)}
-      <FlagSetting
-        label={t("workflows.llm.json")}
-        value={props.settings.json}
-        onChange={(on) => set("json", on)}
-      />
+      {props.settings.structured ? null : (
+        <FlagSetting
+          label={t("workflows.llm.json")}
+          value={props.settings.json}
+          onChange={(on) => set("json", on)}
+        />
+      )}
     </>
   );
 }
@@ -892,6 +900,31 @@ function FailureSettings(props: SettingsProps) {
 }
 
 const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
+  edit_fields: TransformSettings,
+  date_time: TransformSettings,
+  split_out: TransformSettings,
+  aggregate: TransformSettings,
+  sort: TransformSettings,
+  limit: TransformSettings,
+  remove_duplicates: TransformSettings,
+  summarize: TransformSettings,
+  merge: TransformSettings,
+  compare_datasets: TransformSettings,
+  code: TransformSettings,
+  html: TransformSettings,
+  markdown: TransformSettings,
+  xml: TransformSettings,
+  http_request: ResourceSettings,
+  extract_from_file: ResourceSettings,
+  convert_to_file: ResourceSettings,
+  data_table: ResourceSettings,
+  compression: ResourceSettings,
+  rss_feed_read: ResourceSettings,
+  wait: ControlSettings,
+  execute_workflow: ControlSettings,
+  stop_error: ControlSettings,
+  no_op: ControlSettings,
+  switch: ControlSettings,
   filter: RuleSettings,
   start: StartSettings,
   agent: AgentSettings,

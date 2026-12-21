@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from extensions.application_services import ApplicationServices
 from services.workflows.run_contracts import WorkflowRunId
-from tests.integration.controllers.test_workflow_runs import BASE, MODEL, by_key, edge, node, setup
+from tests.integration.controllers.test_workflow_runs import BASE, MODEL, by_key, confirmed, edge, node, setup
 
 DUE: list[WorkflowRunId] = []
 WAITS: list[float] = []
@@ -51,7 +51,7 @@ def loop_workflow(client: TestClient, csrf: dict[str, str], **loop: object) -> s
 
 
 def run(client: TestClient, csrf: dict[str, str], workflow_id: str) -> dict:
-    started = client.post(f"{BASE}/{workflow_id}/runs", json={"test": True}, headers=csrf)
+    started = confirmed(client, csrf, workflow_id)
     assert started.status_code == 202, started.text
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     while DUE:

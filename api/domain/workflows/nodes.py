@@ -6,17 +6,21 @@ checked by the service against the workspace when a workflow is published.
 """
 
 import re
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
 from domain.inputs.forms import InputProblemError, check_options, check_schema
-from domain.workflows.collections import OPERATORS as FILTER_OPERATORS
-from domain.workflows.collections import FilterSettings
-from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
+from domain.workflows.collections import Binding, FilterSettings
+from domain.workflows.control import CONTROL_NODES
+from domain.workflows.definition import Check as Check
+from domain.workflows.definition import Definition, Settings
+from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, handles, upstream
+from domain.workflows.resource_nodes import RESOURCE_NODES
+from domain.workflows.structured import structured_problems
+from domain.workflows.transform_nodes import TRANSFORM_NODES
 from domain.workflows.variables import (
     INDEX,
     ITEM,
@@ -59,10 +63,6 @@ INNER_NAMES: Mapping[tuple[NodeType, str], frozenset[str]] = {
 }
 """Which loop names a setting may use; elsewhere they are unknown variables."""
 
-type Settings = Mapping[str, Any]
-type Check = Callable[[Settings], Iterable[str | tuple[str, str]]]
-"""A node type's settings check. It yields the setting that is wrong, or `(setting, code)`."""
-
 
 def node_problems(graph: Graph) -> list[Problem]:
     """Every node's settings and variable problems."""
@@ -71,8 +71,11 @@ def node_problems(graph: Graph) -> list[Problem]:
         if (node.type, node.version) not in REGISTRY:
             problems.append(Problem("node_version_unavailable", node.key))
             continue
-        if node.type is NodeType.FILTER:
-            problems.extend(_source_problems(graph, node))
+        if "source" in node.settings:
+            problems.extend(_source_problems(graph, node, node.settings["source"]))
+        config = node.settings.get("structured")
+        if isinstance(config, Mapping) and config.get("source"):
+            problems.extend(_source_problems(graph, node, config["source"]))
         for found in settings_problems(node.type, node.settings, node.version):
             setting, code = found if isinstance(found, tuple) else (found, "setting_invalid")
             problems.append(Problem(code, node.key, setting))
@@ -148,6 +151,7 @@ def _is_zone(name: Any) -> bool:
 
 
 def _check_agent(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from structured_problems(settings)
     yield from _missing(settings, "message")
     mode = settings.get("mode")
     if mode == "use":
@@ -175,6 +179,7 @@ def _check_tools(tools: Any) -> Iterable[str]:
 def _check_llm(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _check_model(settings)
     yield from _missing(settings, "message")
+    yield from structured_problems(settings)
     if not isinstance(settings.get("json", False), bool):
         yield "json"
 
@@ -236,6 +241,11 @@ def _rule_ok(rule: Any) -> bool:
 
 
 def _check_for_each(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    size = settings.get("batch_size", 1)
+    if type(size) is not int or size < 1:
+        yield ("batch_size", "invalid_batch_size")
+    if type(settings.get("flatten", False)) is not bool:
+        yield "flatten"
     listed = settings.get("list")
     if not isinstance(listed, str) or not REFERENCE.fullmatch(listed.strip()):
         yield ("list", "variable_required")
@@ -326,37 +336,20 @@ def _check_filter(settings: Settings) -> Iterable[str]:
             yield str(issue["loc"][0]) if issue["loc"] else "settings"
 
 
-def _source_problems(graph: Graph, node: Node) -> Iterable[Problem]:
+def _source_problems(graph: Graph, node: Node, raw: Any) -> Iterable[Problem]:
     try:
-        binding = FilterSettings.model_validate(node.settings).source
+        binding = Binding.model_validate(raw)
     except ValidationError:
         return
     source = graph.by_key.get(binding.node_key)
-    if not source or source.key not in upstream(graph, node.key) or binding.path[0] not in outputs_of(source):
+    if (
+        not source
+        or source.key not in upstream(graph, node.key)
+        or binding.path[0] not in outputs_of(source)
+        or binding.port != "out"
+        and binding.port not in handles(source)
+    ):
         yield Problem("unknown_variable", node.key, "source")
-
-
-@dataclass(frozen=True)
-class Definition:
-    kind: NodeType
-    group: str
-    outputs: frozenset[str]
-    check: Check
-    version: int = 1
-    mode: str = "once"
-    aliases: tuple[str, ...] = ()
-    form: str = "custom"
-    ports: tuple[str, ...] = ("out",)
-    effect: bool = False
-    collection_fields: tuple[str, ...] = ()
-
-    @property
-    def schema(self) -> dict[str, Any]:
-        return FilterSettings.model_json_schema() if self.form == "rules" else {"type": "object"}
-
-    @property
-    def operators(self) -> dict[str, list[str]]:
-        return FILTER_OPERATORS if self.form == "rules" else {}
 
 
 def register(definitions: Iterable[Definition]) -> dict[tuple[NodeType, int], Definition]:
@@ -371,9 +364,21 @@ def register(definitions: Iterable[Definition]) -> dict[tuple[NodeType, int], De
 
 REGISTRY = register(
     [
-        Definition(NodeType.START, "flow", frozenset({"inputs", "time", "trigger", "body"}), _check_start),
-        Definition(NodeType.AGENT, "ai", frozenset({"answer", "sources"}), _check_agent, effect=True),
-        Definition(NodeType.LLM, "ai", frozenset({"text", "json"}), _check_llm),
+        *TRANSFORM_NODES,
+        *CONTROL_NODES,
+        *RESOURCE_NODES,
+        Definition(
+            NodeType.START, "flow", frozenset({"inputs", "time", "trigger", "body"}), _check_start, input_ports=()
+        ),
+        Definition(
+            NodeType.AGENT,
+            "ai",
+            frozenset({"answer", "sources"}),
+            _check_agent,
+            effect=True,
+            collection_fields=("items",),
+        ),
+        Definition(NodeType.LLM, "ai", frozenset({"text", "json"}), _check_llm, collection_fields=("items",)),
         Definition(NodeType.TOOL, "tools", frozenset({"text", "json"}), _check_tool, effect=True),
         Definition(NodeType.KNOWLEDGE, "tools", frozenset({"passages", "text"}), _check_knowledge),
         Definition(NodeType.CONDITION, "flow", frozenset(), _check_condition, ports=("true", "false")),
@@ -407,6 +412,8 @@ REGISTRY = register(
 def outputs_of(node: Node) -> frozenset[str]:
     definition = REGISTRY.get((node.type, node.version))
     fields = definition.outputs if definition else frozenset()
+    if node.type in {NodeType.AGENT, NodeType.LLM} and node.settings.get("structured"):
+        fields |= {"items", "structured"}
     if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
         fields |= {ERROR}
     return fields
@@ -416,6 +423,12 @@ def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
     before = upstream(graph, node.key)
     for setting, value in node.settings.items():
         inner = INNER_NAMES.get((node.type, setting), frozenset()) if isinstance(value, Mapping) else frozenset()
+        if (
+            node.type in {NodeType.HTTP_REQUEST, NodeType.RSS_FEED_READ}
+            and node.settings.get("source")
+            and setting in {"url", "headers", "body", "query"}
+        ):
+            inner = frozenset({ITEM, INDEX})
         for text in texts_in(value):
             for ref in references(text):
                 code = _reference_problem(graph, before, ref, inner)
