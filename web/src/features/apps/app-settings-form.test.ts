@@ -9,6 +9,7 @@ const APP: AppResponse = {
   name: "Support",
   model: { provider: "openai", model: "gpt-test" },
   show_tool_activity: false,
+  memory_tokens: 32000,
   created_at: "2026-12-08T00:00:00Z",
 };
 
@@ -21,6 +22,7 @@ describe("readSettings", () => {
       name: "Help desk",
       model: { provider: "openai", model: "gpt-test" },
       show_tool_activity: false,
+      memory_tokens: 32000,
     });
   });
 
@@ -31,5 +33,12 @@ describe("readSettings", () => {
 
     expect(readSettings(form, APP).model).toEqual({ provider: null, model: null });
     expect(readSettings(form, APP).name).toBe("Support");
+  });
+
+  it("reads the conversation memory from the model page", () => {
+    const form = new FormData();
+    form.set("memory_tokens", "8000");
+
+    expect(readSettings(form, APP).memory_tokens).toBe(8000);
   });
 });

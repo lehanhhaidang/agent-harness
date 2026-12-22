@@ -57,6 +57,8 @@ from pydantic_ai.messages import (
     PartStartEvent,
     TextPart,
     TextPartDelta,
+    ToolCallPart,
+    ToolReturnPart,
     UserPromptPart,
 )
 from pydantic_ai.messages import ModelRequest as AgentRequest
@@ -127,12 +129,22 @@ class ToolLimits:
     max_pending_approvals: int = 10
 
 
-def _history(turns: list[Turn]) -> list[ModelMessage]:
-    pairs = (
-        (AgentRequest(parts=[UserPromptPart(content=t.query)]), ModelResponse(parts=[TextPart(content=t.answer)]))
-        for t in turns
-    )
-    return [message for pair in pairs for message in pair]
+def _history(turns: list[Turn], *, with_tools: bool) -> list[ModelMessage]:
+    """Earlier turns in no provider's own form. Call ids are new ones: each provider has its own format, and the
+    app's model may have changed since."""
+    messages: list[ModelMessage] = []
+    for number, turn in enumerate(turns):
+        messages.append(AgentRequest(parts=[UserPromptPart(content=turn.query)]))
+        calls = [(f"h{number}_{index}", call) for index, call in enumerate(turn.tool_calls)] if with_tools else []
+        if calls:
+            asked = [ToolCallPart(call.tool, dict(call.arguments), tool_call_id=call_id) for call_id, call in calls]
+            results = [
+                ToolReturnPart(call.tool, tool_result_block(call.tool, call.result), tool_call_id=call_id)
+                for call_id, call in calls
+            ]
+            messages.extend([ModelResponse(parts=asked), AgentRequest(parts=results)])
+        messages.append(ModelResponse(parts=[TextPart(content=turn.answer)]))
+    return messages
 
 
 def _usage(usage: RunUsage) -> Usage:
@@ -337,7 +349,9 @@ class _Start:
 def _start(request: ModelRequest, limits: ToolLimits) -> _Start:
     if request.resume is None:
         wanted = limits.max_tool_calls if request.max_tool_calls is None else request.max_tool_calls
-        return _Start(request.question, _history(request.history), min(wanted, limits.max_tool_calls))
+        max_calls = min(wanted, limits.max_tool_calls)
+        history = _history(request.history, with_tools=bool(max_calls))
+        return _Start(request.question, history, max_calls)
     return _resumed(request.resume)
 
 

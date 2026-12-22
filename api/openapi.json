@@ -435,6 +435,10 @@
             "title": "Id",
             "type": "string"
           },
+          "memory_tokens": {
+            "title": "Memory Tokens",
+            "type": "integer"
+          },
           "model": {
             "$ref": "#/components/schemas/ModelChoiceBody"
           },
@@ -452,6 +456,7 @@
           "name",
           "model",
           "show_tool_activity",
+          "memory_tokens",
           "created_at"
         ],
         "title": "AppResponse",
@@ -539,6 +544,14 @@
       },
       "AppSettingsBody": {
         "properties": {
+          "memory_tokens": {
+            "default": 32000,
+            "description": "The most tokens of earlier conversation one prompt carries.",
+            "maximum": 500000.0,
+            "minimum": 1000.0,
+            "title": "Memory Tokens",
+            "type": "integer"
+          },
           "model": {
             "$ref": "#/components/schemas/ModelChoiceBody"
           },
@@ -2481,6 +2494,74 @@
         "title": "ConsoleSessionResponse",
         "type": "object"
       },
+      "ContextWindowRequest": {
+        "properties": {
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "maximum": 20000000.0,
+                "minimum": 1000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None goes back to the detected window.",
+            "title": "Tokens"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ContextWindowRequest",
+        "type": "object"
+      },
+      "ContextWindowResponse": {
+        "properties": {
+          "detected": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the provider or the model registry says.",
+            "title": "Detected"
+          },
+          "entered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an admin entered for this workspace.",
+            "title": "Entered"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entered",
+          "detected",
+          "used"
+        ],
+        "title": "ContextWindowResponse",
+        "type": "object"
+      },
       "ConversationMessagesResponse": {
         "properties": {
           "conversation": {
@@ -2541,6 +2622,14 @@
       },
       "CreateAppBody": {
         "properties": {
+          "memory_tokens": {
+            "default": 32000,
+            "description": "The most tokens of earlier conversation one prompt carries.",
+            "maximum": 500000.0,
+            "minimum": 1000.0,
+            "title": "Memory Tokens",
+            "type": "integer"
+          },
           "model": {
             "$ref": "#/components/schemas/ModelChoiceBody"
           },
@@ -15674,6 +15763,111 @@
           }
         },
         "summary": "Check Connection",
+        "tags": [
+          "providers"
+        ]
+      }
+    },
+    "/console/api/providers/{provider}/context-window": {
+      "get": {
+        "description": "How many tokens the model accepts at once.",
+        "operationId": "get_context_window",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Model",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextWindowResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Context Window",
+        "tags": [
+          "providers"
+        ]
+      },
+      "put": {
+        "description": "Enter the window of a model for this workspace, for one that is not detected or detected wrongly.",
+        "operationId": "save_context_window",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextWindowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextWindowResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Context Window",
         "tags": [
           "providers"
         ]

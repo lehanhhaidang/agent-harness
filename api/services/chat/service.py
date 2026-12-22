@@ -42,6 +42,7 @@ from services.chat.contracts import (
     ModelCredentials,
     ModelRequest,
     ModelResult,
+    ModelWindows,
     NestedAnswer,
     NestedRun,
     NestedRunStore,
@@ -93,7 +94,9 @@ from services.chat.events import (
     ToolCallStarted,
     Usage,
 )
+from services.chat.memory import MAX_TURNS, TokenCounter, memory_budget, remembered
 from services.chat.query_rewriter import rewrite_query
+from services.providers.windows import ASSUMED_CONTEXT_WINDOW
 from services.retrieval.contracts import Requester
 
 logger = logging.getLogger(__name__)
@@ -104,7 +107,6 @@ TOOL_LIMIT_MESSAGE = "The assistant needed too many steps for this question. Try
 UNEXPECTED_MESSAGE = "Something went wrong. Try again."
 LATEST_CONVERSATION = "latest"
 MAX_TITLE_LENGTH = 120
-HISTORY_TURNS = 10
 MAX_RESUME_ATTEMPTS = 3
 """Workers that may die while continuing one pause before the run fails."""
 NO_LONGER_ALLOWED = ToolOutcome.error(
@@ -231,6 +233,10 @@ class ChatService:
         return owner
 
 
+def _rough_tokens(text: str) -> int:
+    return len(text) // 2 + 1
+
+
 @dataclass(frozen=True, slots=True)
 class ChatRunService:
     """Executes one run.
@@ -260,7 +266,9 @@ class ChatRunService:
     lock: RunLock | None = None
     """Set together with `pauses`."""
     refusals: RefusalLog | None = None
-    history_turns: int = HISTORY_TURNS
+    windows: ModelWindows | None = None
+    """How much each model accepts; None assumes a small window."""
+    count_tokens: TokenCounter = _rough_tokens
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -355,7 +363,7 @@ class ChatRunService:
     def _answer(self, run: RunRecord, started: float) -> None:
         config = self.configs.resolve(run.owner)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
-        history = self.runs.history(run, self.history_turns)
+        history = self.runs.history(run, MAX_TURNS)
         sources, show_sources = self._retrieve(run, config, credentials, history)
         block = knowledge_block(
             [
@@ -377,8 +385,14 @@ class ChatRunService:
             system_prompt=render_prompt(template, {**run.variables, **extra}),
             history=history,
             question=run.query,
+            history_budget=memory_budget(config.memory_tokens, self._window(run, config)),
         )
         self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)
+
+    def _window(self, run: RunRecord, config: ChatConfig) -> int:
+        if self.windows is None:
+            return ASSUMED_CONTEXT_WINDOW
+        return self.windows.window(run.owner.workspace_id, config.provider, config.model)
 
     def _continue(self, paused: PausedRun, started: float) -> None:
         run = paused.run
@@ -424,8 +438,10 @@ class ChatRunService:
         try:
             with self._toolset(run) as toolset:
                 labels |= {tool.name: tool.label for tool in toolset.tools}
+                names = {tool.name for tool in toolset.tools}
                 offered = replace(
                     request,
+                    history=remembered(request.history, names, request.history_budget, self.count_tokens),
                     tools=toolset.tools,
                     should_stop=lambda: self.stop_flags.is_stop_requested(run.run_id),
                     max_tool_calls=toolset.max_tool_calls,

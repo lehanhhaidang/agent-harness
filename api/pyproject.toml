@@ -41,6 +41,8 @@ dependencies = [
     "markdown-it-py>=4.3.0",
     "markdownify>=1.2.4",
     "defusedxml>=0.7.1",
+    "pydantic-ai-harness==0.78.0",
+    "genai-prices>=0.2.5",
 ]
 
 [dependency-groups]

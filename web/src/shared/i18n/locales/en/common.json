@@ -220,6 +220,15 @@
     "checkModel": "Model for the connection test",
     "checkModelHint": "The test sends one tiny request to this model with the values above.",
     "testConnection": "Test connection",
+    "contextWindow": {
+      "title": "Context window",
+      "description": "How many tokens a model accepts at once. It decides how much of a conversation an agent can remember.",
+      "tokens": "Tokens",
+      "tokensHint": "Leave empty to use the detected number.",
+      "detected": "Detected: {{tokens}} tokens.",
+      "assumed": "Not detected. {{tokens}} tokens are assumed: enter the real number if you know it.",
+      "saved": "Context window saved."
+    },
     "check": {
       "ok": "The connection works.",
       "failed": "The connection failed.",
@@ -284,6 +293,9 @@
     "deploymentsOn": "Deployments on",
     "showToolActivity": "Show tool activity in chat",
     "showToolActivityHint": "Users see a short line such as \"Searched the web\" for each tool an answer used. Approval requests are always shown.",
+    "memory": "Memory",
+    "memoryTokens": "Conversation memory (tokens)",
+    "memoryTokensHint": "The most of the earlier conversation the agent reads with each message: messages, answers, and tool results. The oldest are left out first. More memory costs more tokens, and never takes more than half of what the model accepts.",
     "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing."
   },
   "prompt": {

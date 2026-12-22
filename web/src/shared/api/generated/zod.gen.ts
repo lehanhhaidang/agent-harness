@@ -443,6 +443,23 @@ export const zConsoleSessionResponse = z.object({
 });
 
 /**
+ * ContextWindowRequest
+ */
+export const zContextWindowRequest = z.object({
+    model: z.string().min(1).max(200),
+    tokens: z.int().gte(1000).lte(20000000).nullish()
+});
+
+/**
+ * ContextWindowResponse
+ */
+export const zContextWindowResponse = z.object({
+    detected: z.int().nullable(),
+    entered: z.int().nullable(),
+    used: z.int()
+});
+
+/**
  * ConversationSummaryResponse
  */
 export const zConversationSummaryResponse = z.object({
@@ -1176,6 +1193,7 @@ export const zModelChoiceBody = z.object({
 export const zAppResponse = z.object({
     created_at: z.iso.datetime(),
     id: z.uuid(),
+    memory_tokens: z.int(),
     model: zModelChoiceBody,
     name: z.string(),
     show_tool_activity: z.boolean()
@@ -1185,6 +1203,7 @@ export const zAppResponse = z.object({
  * AppSettingsBody
  */
 export const zAppSettingsBody = z.object({
+    memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
     show_tool_activity: z.boolean().optional().default(true)
@@ -1194,6 +1213,7 @@ export const zAppSettingsBody = z.object({
  * CreateAppBody
  */
 export const zCreateAppBody = z.object({
+    memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
     show_tool_activity: z.boolean().optional().default(true),
@@ -4251,6 +4271,30 @@ export const zCheckConnectionPath = z.object({
  * Successful Response
  */
 export const zCheckConnectionResponse = zConnectionCheckResponse;
+
+export const zGetContextWindowPath = z.object({
+    provider: z.string()
+});
+
+export const zGetContextWindowQuery = z.object({
+    model: z.string().min(1).max(200)
+});
+
+/**
+ * Successful Response
+ */
+export const zGetContextWindowResponse = zContextWindowResponse;
+
+export const zSaveContextWindowBody = zContextWindowRequest;
+
+export const zSaveContextWindowPath = z.object({
+    provider: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveContextWindowResponse = zContextWindowResponse;
 
 export const zDeleteCredentialsPath = z.object({
     provider: z.string()

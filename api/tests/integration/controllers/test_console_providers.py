@@ -68,3 +68,20 @@ def test_connection_check_refuses_a_base_url_on_an_internal_address(client: Test
 
 def test_provider_endpoints_need_a_session(client: TestClient) -> None:
     assert client.get("/console/api/providers").status_code == 401
+
+
+def test_an_admin_enters_the_context_window_of_a_model(client: TestClient) -> None:
+    """Spec P4-15: an entered window wins, and removing it goes back to the detected one."""
+    csrf = signed_in(client)
+    path = "/console/api/providers/openai/context-window"
+    model = "gpt-4o-mini"
+
+    assert client.get(path, params={"model": model}).json() == {"entered": None, "detected": 128_000, "used": 128_000}
+    for tokens in (16_000, 8_000):
+        saved = client.put(path, json={"model": model, "tokens": tokens}, headers=csrf)
+        assert saved.json() == {"entered": tokens, "detected": 128_000, "used": tokens}
+    assert client.get(path, params={"model": "my-own"}).json() == {"entered": None, "detected": None, "used": 32_768}
+    assert client.put(path, json={"model": model, "tokens": None}, headers=csrf).json()["used"] == 128_000
+    assert client.put(path, json={"model": model, "tokens": 10}, headers=csrf).status_code == 422
+    unknown = client.get("/console/api/providers/nope/context-window", params={"model": "m"})
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "unknown_provider")

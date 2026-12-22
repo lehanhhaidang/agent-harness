@@ -11,7 +11,7 @@ The agent's menu:
 
 - **Overview:** the readiness checklist (below).
 - **Prompt:** the agent's prompt, its history, and a chat to try the draft.
-- **Model:** the agent's provider and model.
+- **Model:** the agent's provider and model, and how much of a conversation it remembers.
 - **Knowledge:** the knowledge bases the agent searches. See [08-knowledge-bases.md](08-knowledge-bases.md).
 - **Tools:** the tools the agent may use. See [11-tools.md](11-tools.md).
 - **Deployments:** how people reach the agent. See [04-deployments.md](04-deployments.md).
@@ -35,6 +35,15 @@ When something does not work, start with this checklist.
 ## Choosing the model
 
 On the agent's **Model** page, choose a **Provider** and enter the **Model** name (for example `gpt-4o-mini`).
+
+## Conversation memory
+
+With each message, the agent reads the earlier part of the same conversation again: the messages, its answers, and the results of tools it used. **Conversation memory (tokens)**, on the agent's **Model** page, is the most it reads. The suggested value is 32,000 tokens; allowed is 1,000 to 500,000.
+
+- When the conversation is longer than that, the oldest messages are left out first.
+- Memory never takes more than half of the model's context window, so an agent on a small model remembers less than the number you enter. See [02-model-providers.md](02-model-providers.md).
+- Knowledge base results are not remembered. The agent searches again, so answers follow the current documents and the user's current access.
+- A higher number costs more tokens per message in long conversations.
 
 ## Writing and publishing the prompt
 

@@ -6,6 +6,9 @@ from typing import Protocol
 from domain.prompts.template import PromptTooLongError, check_prompt
 from libs.caller import AdminCaller, WorkspaceId
 from services.apps.contracts import (
+    MAX_MEMORY_TOKENS,
+    MIN_MEMORY_TOKENS,
+    SUGGESTED_MEMORY_TOKENS,
     AppId,
     AppRecord,
     AppSettings,
@@ -28,6 +31,7 @@ class AppSettingsInput:
     name: str
     model: ModelChoice = field(default_factory=ModelChoice)
     show_tool_activity: bool = True
+    memory_tokens: int = SUGGESTED_MEMORY_TOKENS
 
 
 class WorkspaceProviders(Protocol):
@@ -71,10 +75,15 @@ class AppService:
         name = data.name.strip()
         if not name:
             raise InvalidAppSettingsError("The app needs a name.")
+        if not MIN_MEMORY_TOKENS <= data.memory_tokens <= MAX_MEMORY_TOKENS:
+            raise InvalidAppSettingsError(
+                f"Conversation memory must be between {MIN_MEMORY_TOKENS} and {MAX_MEMORY_TOKENS} tokens."
+            )
         return AppSettings(
             name=name,
             model=check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id)),
             show_tool_activity=data.show_tool_activity,
+            memory_tokens=data.memory_tokens,
         )
 
 

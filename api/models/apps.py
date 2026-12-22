@@ -35,6 +35,8 @@ class App(IdMixin, TimestampMixin, TypeBase):
     model_name: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
     max_tool_calls: Mapped[int | None] = mapped_column(Integer, default=None)
     """Tool calls one run may make; None uses the operator's ceiling."""
+    memory_tokens: Mapped[int] = mapped_column(Integer, default=32_000, server_default="32000")
+    """The most tokens of earlier conversation one prompt carries."""
     show_tool_activity: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     """Whether the chat shows end users which tools an answer used."""
     draft_prompt: Mapped[str] = mapped_column(LongText, default="")

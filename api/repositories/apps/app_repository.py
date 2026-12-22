@@ -26,6 +26,7 @@ def _app_record(app: App) -> AppRecord:
             name=app.name,
             model=ModelChoice(provider=app.model_provider, model=app.model_name),
             show_tool_activity=app.show_tool_activity,
+            memory_tokens=app.memory_tokens,
         ),
     )
 
@@ -48,6 +49,7 @@ class SqlAppStore:
                     model_provider=settings.model.provider,
                     model_name=settings.model.model,
                     show_tool_activity=settings.show_tool_activity,
+                    memory_tokens=settings.memory_tokens,
                 )
                 session.add(app)
                 session.flush()
@@ -74,6 +76,7 @@ class SqlAppStore:
                 app = self._load_app(session, workspace_id, app_id)
                 app.name = settings.name
                 app.show_tool_activity = settings.show_tool_activity
+                app.memory_tokens = settings.memory_tokens
                 app.model_provider = settings.model.provider
                 app.model_name = settings.model.model
                 app.updated_at = utcnow()

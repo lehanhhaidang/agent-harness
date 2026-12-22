@@ -22,7 +22,7 @@ def test_create_list_and_update(client: TestClient) -> None:
     csrf = signed_in(client)
     app = create_app(client, csrf)
 
-    assert set(app) == {"id", "name", "model", "show_tool_activity", "created_at"}
+    assert set(app) == {"id", "name", "model", "show_tool_activity", "memory_tokens", "created_at"}
     assert [a["id"] for a in client.get("/console/api/apps").json()] == [app["id"]]
 
     duplicate = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf)
@@ -31,6 +31,20 @@ def test_create_list_and_update(client: TestClient) -> None:
     renamed = client.put(f"/console/api/apps/{app['id']}", json={"name": "Help desk"}, headers=csrf)
     assert (renamed.status_code, renamed.json()["name"]) == (200, "Help desk")
     assert client.post(f"/console/api/apps/{app['id']}/site-key", headers=csrf).status_code in (404, 405)
+
+
+def test_conversation_memory_is_a_setting_with_limits(client: TestClient) -> None:
+    """Spec P4-15."""
+    csrf = signed_in(client)
+    app = create_app(client, csrf)
+    path = f"/console/api/apps/{app['id']}"
+
+    assert app["memory_tokens"] == 32_000
+    saved = client.put(path, json={"name": "Support", "memory_tokens": 8_000}, headers=csrf)
+    assert (saved.status_code, saved.json()["memory_tokens"]) == (200, 8_000)
+    for refused in (999, 500_001):
+        body = {"name": "Support", "memory_tokens": refused}
+        assert client.put(path, json=body, headers=csrf).status_code == 422
 
 
 def test_a_new_agent_has_no_deployment_and_its_widgets_can_all_be_deleted(client: TestClient) -> None:

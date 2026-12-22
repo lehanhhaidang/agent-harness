@@ -19,13 +19,21 @@ import {
 
 import { useUpdateApp } from "./app-queries";
 
-type Section = "general";
+type Section = "general" | "memory";
+
+const MIN_MEMORY_TOKENS = 1_000;
+const MAX_MEMORY_TOKENS = 500_000;
 
 /** Which parts of the app's settings a page shows. Saving keeps the parts it does not show. */
 export type AppSettingsPart = "name" | "model";
 
 function currentSettings(app: AppResponse): AppSettingsBody {
-  return { name: app.name, model: app.model, show_tool_activity: app.show_tool_activity };
+  return {
+    name: app.name,
+    model: app.model,
+    show_tool_activity: app.show_tool_activity,
+    memory_tokens: app.memory_tokens,
+  };
 }
 
 /**
@@ -38,6 +46,9 @@ export function readSettings(form: FormData, app: AppResponse): AppSettingsBody 
     ...base,
     name: form.has("name") ? formText(form, "name").trim() : base.name,
     model: form.has("provider") ? readModelChoice(form) : base.model,
+    memory_tokens: form.has("memory_tokens")
+      ? Number(formText(form, "memory_tokens"))
+      : base.memory_tokens,
   };
 }
 
@@ -47,7 +58,8 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     body.name === app.name &&
     (model.provider ?? null) === (app.model.provider ?? null) &&
     (model.model ?? null) === (app.model.model ?? null) &&
-    (body.show_tool_activity ?? true) === app.show_tool_activity
+    (body.show_tool_activity ?? true) === app.show_tool_activity &&
+    body.memory_tokens === app.memory_tokens
   );
 }
 
@@ -145,6 +157,31 @@ export function AppSettingsForm({
           </div>
         ) : null}
       </Panel>
+      {shows("model") ? (
+        <Panel
+          title={t("apps.memory")}
+          saveState={stateFor("memory")}
+          savingLabel={savingLabel}
+          savedLabel={savedLabel}
+        >
+          <Field
+            label={t("apps.memoryTokens")}
+            description={t("apps.memoryTokensHint")}
+            className="max-w-sm"
+          >
+            <FieldControl
+              name="memory_tokens"
+              type="number"
+              inputMode="numeric"
+              required
+              min={MIN_MEMORY_TOKENS}
+              max={MAX_MEMORY_TOKENS}
+              defaultValue={app.memory_tokens}
+              onBlur={() => saveSection("memory")}
+            />
+          </Field>
+        </Panel>
+      ) : null}
       <FormError>{update.isError ? errorText(update.error) : null}</FormError>
     </form>
   );

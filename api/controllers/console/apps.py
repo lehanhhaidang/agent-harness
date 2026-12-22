@@ -11,6 +11,9 @@ from controllers.console.admission import AdminDep
 from domain.prompts.template import MAX_PROMPT_LENGTH
 from extensions.dependencies import ServicesDep
 from services.apps.contracts import (
+    MAX_MEMORY_TOKENS,
+    MIN_MEMORY_TOKENS,
+    SUGGESTED_MEMORY_TOKENS,
     AppId,
     AppRecord,
     ModelChoice,
@@ -32,6 +35,12 @@ class AppSettingsBody(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     model: ModelChoiceBody = Field(default_factory=ModelChoiceBody)
     show_tool_activity: bool = Field(default=True, description="Show end users which tools an answer used.")
+    memory_tokens: int = Field(
+        default=SUGGESTED_MEMORY_TOKENS,
+        ge=MIN_MEMORY_TOKENS,
+        le=MAX_MEMORY_TOKENS,
+        description="The most tokens of earlier conversation one prompt carries.",
+    )
 
 
 class CreateAppBody(AppSettingsBody):
@@ -48,6 +57,7 @@ class AppResponse(BaseModel):
     name: str
     model: ModelChoiceBody
     show_tool_activity: bool
+    memory_tokens: int
     created_at: datetime
 
 
@@ -86,6 +96,7 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         name=body.name,
         model=_choice(body.model),
         show_tool_activity=body.show_tool_activity,
+        memory_tokens=body.memory_tokens,
     )
 
 
@@ -96,6 +107,7 @@ def _app(record: AppRecord) -> AppResponse:
         name=settings.name,
         model=_choice_body(settings.model),
         show_tool_activity=settings.show_tool_activity,
+        memory_tokens=settings.memory_tokens,
         created_at=record.created_at,
     )
 

@@ -275,6 +275,10 @@ export type AppResponse = {
      * Id
      */
     id: string;
+    /**
+     * Memory Tokens
+     */
+    memory_tokens: number;
     model: ModelChoiceBody;
     /**
      * Name
@@ -331,6 +335,12 @@ export type AppRetrievalBody = {
  * AppSettingsBody
  */
 export type AppSettingsBody = {
+    /**
+     * Memory Tokens
+     *
+     * The most tokens of earlier conversation one prompt carries.
+     */
+    memory_tokens?: number;
     model?: ModelChoiceBody;
     /**
      * Name
@@ -1469,6 +1479,44 @@ export type ConsoleSessionResponse = {
 };
 
 /**
+ * ContextWindowRequest
+ */
+export type ContextWindowRequest = {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Tokens
+     *
+     * None goes back to the detected window.
+     */
+    tokens?: number | null;
+};
+
+/**
+ * ContextWindowResponse
+ */
+export type ContextWindowResponse = {
+    /**
+     * Detected
+     *
+     * What the provider or the model registry says.
+     */
+    detected: number | null;
+    /**
+     * Entered
+     *
+     * What an admin entered for this workspace.
+     */
+    entered: number | null;
+    /**
+     * Used
+     */
+    used: number;
+};
+
+/**
  * ConversationMessagesResponse
  */
 export type ConversationMessagesResponse = {
@@ -1505,6 +1553,12 @@ export type ConversationSummaryResponse = {
  * CreateAppBody
  */
 export type CreateAppBody = {
+    /**
+     * Memory Tokens
+     *
+     * The most tokens of earlier conversation one prompt carries.
+     */
+    memory_tokens?: number;
     model?: ModelChoiceBody;
     /**
      * Name
@@ -9459,6 +9513,71 @@ export type CheckConnectionResponses = {
 };
 
 export type CheckConnectionResponse = CheckConnectionResponses[keyof CheckConnectionResponses];
+
+export type GetContextWindowData = {
+    body?: never;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query: {
+        /**
+         * Model
+         */
+        model: string;
+    };
+    url: '/console/api/providers/{provider}/context-window';
+};
+
+export type GetContextWindowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetContextWindowError = GetContextWindowErrors[keyof GetContextWindowErrors];
+
+export type GetContextWindowResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContextWindowResponse;
+};
+
+export type GetContextWindowResponse = GetContextWindowResponses[keyof GetContextWindowResponses];
+
+export type SaveContextWindowData = {
+    body: ContextWindowRequest;
+    path: {
+        /**
+         * Provider
+         */
+        provider: string;
+    };
+    query?: never;
+    url: '/console/api/providers/{provider}/context-window';
+};
+
+export type SaveContextWindowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveContextWindowError = SaveContextWindowErrors[keyof SaveContextWindowErrors];
+
+export type SaveContextWindowResponses = {
+    /**
+     * Successful Response
+     */
+    200: ContextWindowResponse;
+};
+
+export type SaveContextWindowResponse = SaveContextWindowResponses[keyof SaveContextWindowResponses];
 
 export type DeleteCredentialsData = {
     body?: never;

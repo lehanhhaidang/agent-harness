@@ -16,6 +16,7 @@ import {
   TypeToConfirmButton,
 } from "@/shared/ui";
 
+import { ContextWindowForm } from "./context-window-form";
 import {
   useCheckCustomProvider,
   useCreateCustomProvider,
@@ -158,7 +159,7 @@ function EditCustomProviderForm({
   const [testModel, setTestModel] = useState(provider.models[0] ?? "");
 
   return (
-    <div className="border-t border-border bg-background/50 px-4 py-4">
+    <div className="flex flex-col gap-4 border-t border-border bg-background/50 px-4 py-4">
       <form
         className="flex max-w-xl flex-col gap-4"
         onSubmit={(event) => {
@@ -220,6 +221,7 @@ function EditCustomProviderForm({
           </Button>
         </div>
       </form>
+      <ContextWindowForm provider={provider.provider} models={provider.models} />
     </div>
   );
 }
