@@ -24,6 +24,8 @@ from services.providers.contracts import ConnectionCheck, CredentialValues, Mode
 
 CHECK_PROMPT = "Reply with OK."
 CHECK_TIMEOUT_SECONDS = 20.0
+CHECK_MAX_TOKENS = 16
+"""The least the OpenAI Responses API accepts."""
 QUOTA_MARKERS = ("quota", "credit", "billing", "insufficient")
 
 _STATUS_KINDS: dict[int, ProviderErrorKind] = {
@@ -101,7 +103,7 @@ class PydanticAIModelPlugin(ABC):
             agent = Agent(self.build_model(credentials, model, http_client))
             await agent.run(
                 CHECK_PROMPT,
-                model_settings={"max_tokens": 5},
+                model_settings={"max_tokens": CHECK_MAX_TOKENS},
                 usage_limits=UsageLimits(request_limit=1),
                 timeout=CHECK_TIMEOUT_SECONDS,
             )

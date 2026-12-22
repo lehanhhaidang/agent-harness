@@ -4,6 +4,7 @@
 `ChatRunService` runs in a worker: it executes one run and publishes its events.
 """
 
+import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
@@ -94,6 +95,8 @@ from services.chat.events import (
 )
 from services.chat.query_rewriter import rewrite_query
 from services.retrieval.contracts import Requester
+
+logger = logging.getLogger(__name__)
 
 MAX_QUESTION_LENGTH = 8000
 MAX_CONVERSATION_LIST_LIMIT = 100
@@ -296,8 +299,7 @@ class ChatRunService:
         except ChatNotConfiguredError:
             self._fail(run, started, ChatErrorCode.NOT_CONFIGURED, 503, ChatNotConfiguredError.message)
         except ChatModelError as error:
-            code, status, message = ERROR_MAP[error.kind]
-            self._fail(run, started, code, status, message)
+            self._fail(run, started, *_failure(run.run_id, error))
 
     def run_nested(self, request: NestedRun) -> NestedAnswer:
         """Run another app as a tool: a fresh conversation on its hidden `app_tool` deployment, executed here,
@@ -430,15 +432,10 @@ class ChatRunService:
                 )
                 result = self.model.run(offered, on_event)
         except (ToolLimitReachedError, ChatModelError) as error:
-            failure = (
-                ERROR_MAP[error.kind]
-                if isinstance(error, ChatModelError)
-                else (ChatErrorCode.TOOL_LIMIT_REACHED, 422, TOOL_LIMIT_MESSAGE)
-            )
             self._fail(
                 replace(run, usage=error.usage if error.usage != Usage() else run.usage),
                 started,
-                *failure,
+                *_failure(run.run_id, error),
                 sources=sources,
                 answer="".join(chunks),
                 tool_calls=_placed(error.tool_calls, labels, positions),
@@ -653,3 +650,11 @@ def shown_source(source: MessageSource) -> RetrievedSource:
 
 def _elapsed_ms(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
+
+
+def _failure(run_id: RunId, error: ToolLimitReachedError | ChatModelError) -> tuple[ChatErrorCode, int, str]:
+    """The code, status, and message the user sees. Why the model failed is only logged, for the admin."""
+    if isinstance(error, ToolLimitReachedError):
+        return ChatErrorCode.TOOL_LIMIT_REACHED, 422, TOOL_LIMIT_MESSAGE
+    logger.warning("chat run %s failed at the model (%s): %.500s", run_id, error.kind, error.__cause__)
+    return ERROR_MAP[error.kind]

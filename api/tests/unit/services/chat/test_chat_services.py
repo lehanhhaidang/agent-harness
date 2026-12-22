@@ -1,6 +1,6 @@
 """Chat run rules with fakes: start, ownership, exactly one terminal event, stop, failures."""
 
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -15,11 +15,14 @@ from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, End
 from services.chat.contracts import (
     AnsweredQuestion,
     ChatConfig,
+    ChatModelError,
     ConversationId,
     ConversationNotFoundError,
     HistoryDisabledError,
     InvalidQuestionError,
     MessageSource,
+    ModelRequest,
+    ModelResult,
     NestedRun,
     NewPause,
     Owner,
@@ -150,6 +153,20 @@ def test_stop_ends_the_run_with_stopped() -> None:
 
     assert harness.events.types(started.run_id)[-1] == "stopped"
     assert harness.store.runs[started.run_id].status is MessageStatus.STOPPED
+
+
+def test_the_log_keeps_why_the_model_failed(caplog: pytest.LogCaptureFixture) -> None:
+    class Failing(ScriptedRunner):
+        def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
+            raise ChatModelError(ProviderErrorKind.UNAVAILABLE) from RuntimeError("tools are refused")
+
+    harness = Harness(Failing())
+    started = harness.chat.start(user(), None, "Hi")
+
+    harness.worker.execute(started.run_id)
+
+    assert harness.events.types(started.run_id)[-1] == "error"
+    assert f"chat run {started.run_id} failed at the model (unavailable): tools are refused" in caplog.text
 
 
 @pytest.mark.parametrize(

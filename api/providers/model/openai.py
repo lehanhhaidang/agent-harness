@@ -4,12 +4,14 @@ from typing import override
 
 import httpx
 from pydantic_ai.models import Model
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel, OpenAIResponsesModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
 from enums.providers import FieldType
 from providers.model.base import PydanticAIModelPlugin
 from services.providers.contracts import CredentialValues, FormField, ModelPluginManifest
+
+OPENAI_HOST = "api.openai.com"
 
 MANIFEST = ModelPluginManifest(
     name="openai",
@@ -46,4 +48,10 @@ class OpenAIModelPlugin(PydanticAIModelPlugin):
         provider = OpenAIProvider(
             api_key=credentials["api_key"], base_url=credentials.get("base_url") or None, http_client=http_client
         )
-        return OpenAIChatModel(model, provider=provider)
+        host = httpx.URL(provider.base_url).host
+        if host != OPENAI_HOST and not host.endswith(f".{OPENAI_HOST}"):
+            # Compatible servers often have no Responses API.
+            return OpenAIChatModel(model, provider=provider)
+        # OpenAI refuses tools for its reasoning models over Chat Completions. The Responses API would keep every
+        # answer on OpenAI's side by default, which Chat Completions does not.
+        return OpenAIResponsesModel(model, provider=provider, settings=OpenAIResponsesModelSettings(openai_store=False))

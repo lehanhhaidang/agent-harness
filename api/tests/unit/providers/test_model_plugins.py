@@ -1,6 +1,11 @@
 """Model plugins: catalog rules, error classification, and offline connection checks."""
 
+import asyncio
+import json
+
+import httpx
 import pytest
+from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 
 from enums.providers import ProviderErrorKind
@@ -82,3 +87,44 @@ def test_empty_model_id_is_an_invalid_request() -> None:
     result = OpenAIModelPlugin(OUTBOUND).check_connection({"api_key": "sk-test"}, "")
 
     assert result.error_kind is ProviderErrorKind.INVALID_REQUEST
+
+
+@pytest.mark.parametrize(
+    ("base_url", "sent_to"),
+    [
+        ("", "https://api.openai.com/v1/responses"),
+        ("https://api.openai.com/v1", "https://api.openai.com/v1/responses"),
+        ("https://eu.api.openai.com/v1", "https://eu.api.openai.com/v1/responses"),
+        ("https://llm.example.com/v1", "https://llm.example.com/v1/chat/completions"),
+        ("https://api.openai.com.example.com/v1", "https://api.openai.com.example.com/v1/chat/completions"),
+    ],
+)
+def test_only_openai_itself_is_called_through_the_responses_api(base_url: str, sent_to: str) -> None:
+    assert [str(r.url) for r in asyncio.run(_ask("gpt-4o-mini", base_url))] == [sent_to]
+
+
+def test_a_reasoning_model_can_use_tools_and_openai_keeps_nothing() -> None:
+    (request,) = asyncio.run(_ask("gpt-6-luna", ""))
+    body = json.loads(request.content)
+
+    assert [tool["name"] for tool in body["tools"]] == ["search"]
+    assert body["store"] is False
+
+
+async def _ask(model: str, base_url: str) -> list[httpx.Request]:
+    """The requests a question with one tool sends, answered with a refusal so nothing follows."""
+    sent: list[httpx.Request] = []
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(400, json={"error": {"message": "refused"}})
+
+    def search(query: str) -> str:
+        return query
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as client:
+        credentials = {"api_key": "sk-test", "base_url": base_url}
+        agent = Agent(OpenAIModelPlugin(OUTBOUND).build_model(credentials, model, client), tools=[search])
+        with pytest.raises(ModelHTTPError):
+            await agent.run("Hi")
+    return sent
