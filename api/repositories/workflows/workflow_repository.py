@@ -2,18 +2,22 @@
 
 import secrets
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, delete, func, select, update
+from sqlalchemy import CursorResult, and_, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from domain.workflows.graph import triggers_of
+from enums.workflows import RunTrigger
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.clock import utcnow
-from models import Workflow, WorkflowVersion
+from models import Workflow, WorkflowRun, WorkflowVersion
 from services.workflows.contracts import (
     DraftConflictError,
+    LastRun,
     NewWorkflow,
     NotPublishedError,
     TriggerTarget,
@@ -69,10 +73,39 @@ class SqlWorkflowStore:
 
     def all(self, workspace_id: WorkspaceId) -> list[WorkflowSummary]:
         with self._sessions() as session:
-            rows = session.scalars(
-                select(Workflow).where(Workflow.workspace_id == workspace_id).order_by(Workflow.name)
+            newest = (
+                select(WorkflowRun.id)
+                .where(
+                    WorkflowRun.workspace_id == workspace_id,
+                    WorkflowRun.workflow_id == Workflow.id,
+                    WorkflowRun.trigger != RunTrigger.TEST,
+                )
+                .order_by(WorkflowRun.created_at.desc())
+                .limit(1)
+                .correlate(Workflow)
+                .scalar_subquery()
+            )
+            rows = session.execute(
+                select(Workflow, WorkflowVersion.graph, WorkflowRun.id, WorkflowRun.status, WorkflowRun.created_at)
+                .outerjoin(
+                    WorkflowVersion,
+                    and_(
+                        WorkflowVersion.workflow_id == Workflow.id,
+                        WorkflowVersion.version == Workflow.published_version,
+                    ),
+                )
+                .outerjoin(WorkflowRun, WorkflowRun.id == newest)
+                .where(Workflow.workspace_id == workspace_id)
+                .order_by(Workflow.name)
             ).all()
-            return [_summary(row) for row in rows]
+            return [
+                replace(
+                    _summary(row),
+                    triggers=triggers_of(graph or row.draft),
+                    last_run=LastRun(run_id, status, created_at) if run_id else None,
+                )
+                for row, graph, run_id, status, created_at in rows
+            ]
 
     def create(self, workspace_id: WorkspaceId, new: NewWorkflow) -> WorkflowRecord:
         row = Workflow(

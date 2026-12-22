@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { TemplateDialog } from "@/features/templates";
-import { useApiErrorText, type WorkflowSummaryResponse } from "@/shared/api";
+import { type RunTrigger, useApiErrorText, type WorkflowSummaryResponse } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import {
+  Badge,
   Field,
   FieldControl,
   FormDialog,
@@ -22,6 +23,8 @@ import {
 
 import { EnabledSwitch } from "./enabled-switch";
 import { ImportWorkflowButton } from "./package-actions";
+import { RUN_TONES } from "./run-tones";
+import { TRIGGER_ICONS } from "./triggers";
 import { useCreateWorkflow, useWorkflows } from "./workflow-queries";
 
 /** The workspace's workflows (spec P4-06, item 1). */
@@ -87,13 +90,59 @@ function WorkflowRow({ workflow }: { workflow: WorkflowSummaryResponse }) {
             : t("workflows.unpublished")}
         </span>
       </div>
-      <span className="hidden shrink-0 text-xs text-muted tabular-nums md:block">
+      <Triggers kinds={workflow.triggers} />
+      <LastRun workflow={workflow} />
+      <span className="hidden w-48 shrink-0 text-right text-xs text-muted tabular-nums lg:block">
         {workflow.next_run_at
           ? t("workflows.canvas.nextRun", { at: format.dateTime(workflow.next_run_at) })
           : t("workflows.canvas.edited", { at: format.dateTime(workflow.updated_at) })}
       </span>
       <EnabledSwitch describe workflow={workflow} className="relative z-10 shrink-0" />
     </div>
+  );
+}
+
+/** How the workflow starts, as icons that say their name on hover and to screen readers. */
+function Triggers({ kinds }: { kinds: RunTrigger[] }) {
+  const { t } = useTranslation();
+  return (
+    <span className="hidden w-16 shrink-0 items-center gap-2 text-muted sm:flex">
+      {kinds.map((kind) => {
+        const Icon = TRIGGER_ICONS[kind];
+        const name = t(`workflows.triggers.${kind}`);
+        return (
+          <span key={kind} role="img" aria-label={name} title={name} className="relative z-10">
+            <Icon size={14} aria-hidden="true" />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** The newest run that was not a test, opening it in the workflow's runs. */
+function LastRun({ workflow }: { workflow: WorkflowSummaryResponse }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const run = workflow.last_run;
+  return (
+    <span className="hidden w-56 shrink-0 text-xs text-muted tabular-nums md:block">
+      {run ? (
+        <Link
+          href={ROUTES.workflowRuns(workflow.id, run.id)}
+          aria-label={t("workflows.canvas.lastRun", {
+            status: t(`workflows.states.${run.status}`),
+            at: format.dateTime(run.created_at),
+          })}
+          className="relative z-10 inline-flex items-center gap-2 hover:text-foreground"
+        >
+          <Badge tone={RUN_TONES[run.status]}>{t(`workflows.states.${run.status}`)}</Badge>
+          {format.dateTime(run.created_at)}
+        </Link>
+      ) : (
+        t("workflows.canvas.neverRan")
+      )}
+    </span>
   );
 }
 

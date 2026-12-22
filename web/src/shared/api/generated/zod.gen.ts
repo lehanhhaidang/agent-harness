@@ -3028,22 +3028,6 @@ export const zWorkflowRequestResponse = z.object({
 });
 
 /**
- * WorkflowResponse
- */
-export const zWorkflowResponse = z.object({
-    catalog: z.array(zNodeDefinitionResponse),
-    description: z.string(),
-    draft: z.record(z.string(), z.unknown()),
-    draft_updated_at: z.iso.datetime(),
-    enabled: z.boolean(),
-    id: z.uuid(),
-    name: z.string(),
-    next_run_at: z.iso.datetime().nullable(),
-    published_version: z.int().nullable(),
-    updated_at: z.iso.datetime()
-});
-
-/**
  * WorkflowRunBody
  */
 export const zWorkflowRunBody = z.object({
@@ -3070,6 +3054,33 @@ export const zWorkflowRunStatus = z.enum([
     'failed',
     'stopped'
 ]);
+
+/**
+ * LastRunResponse
+ */
+export const zLastRunResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    status: zWorkflowRunStatus
+});
+
+/**
+ * WorkflowResponse
+ */
+export const zWorkflowResponse = z.object({
+    catalog: z.array(zNodeDefinitionResponse),
+    description: z.string(),
+    draft: z.record(z.string(), z.unknown()),
+    draft_updated_at: z.iso.datetime(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    last_run: zLastRunResponse.nullable(),
+    name: z.string(),
+    next_run_at: z.iso.datetime().nullable(),
+    published_version: z.int().nullable(),
+    triggers: z.array(zRunTrigger),
+    updated_at: z.iso.datetime()
+});
 
 /**
  * WorkflowRunResponse
@@ -3127,9 +3138,11 @@ export const zWorkflowSummaryResponse = z.object({
     description: z.string(),
     enabled: z.boolean(),
     id: z.uuid(),
+    last_run: zLastRunResponse.nullable(),
     name: z.string(),
     next_run_at: z.iso.datetime().nullable(),
     published_version: z.int().nullable(),
+    triggers: z.array(zRunTrigger),
     updated_at: z.iso.datetime()
 });
 

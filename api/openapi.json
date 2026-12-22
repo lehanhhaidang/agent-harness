@@ -5043,6 +5043,30 @@
         "title": "KnowledgeBaseResponse",
         "type": "object"
       },
+      "LastRunResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkflowRunStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at"
+        ],
+        "title": "LastRunResponse",
+        "type": "object"
+      },
       "MatchedChildResponse": {
         "properties": {
           "content": {
@@ -9859,6 +9883,17 @@
             "title": "Id",
             "type": "string"
           },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRunResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest run that was not a test; only in the list."
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -9888,6 +9923,14 @@
             "description": "The version triggers run; null until the first publish.",
             "title": "Published Version"
           },
+          "triggers": {
+            "description": "How runs start, in the published version or else the draft.",
+            "items": {
+              "$ref": "#/components/schemas/RunTrigger"
+            },
+            "title": "Triggers",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -9902,6 +9945,8 @@
           "published_version",
           "updated_at",
           "next_run_at",
+          "triggers",
+          "last_run",
           "catalog",
           "draft",
           "draft_updated_at"
@@ -10261,6 +10306,17 @@
             "title": "Id",
             "type": "string"
           },
+          "last_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRunResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest run that was not a test; only in the list."
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -10290,6 +10346,14 @@
             "description": "The version triggers run; null until the first publish.",
             "title": "Published Version"
           },
+          "triggers": {
+            "description": "How runs start, in the published version or else the draft.",
+            "items": {
+              "$ref": "#/components/schemas/RunTrigger"
+            },
+            "title": "Triggers",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -10303,7 +10367,9 @@
           "enabled",
           "published_version",
           "updated_at",
-          "next_run_at"
+          "next_run_at",
+          "triggers",
+          "last_run"
         ],
         "title": "WorkflowSummaryResponse",
         "type": "object"

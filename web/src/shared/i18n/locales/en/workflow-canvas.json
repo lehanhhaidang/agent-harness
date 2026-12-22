@@ -136,7 +136,9 @@
         "execute_workflow": "Runs another workflow and uses its outputs.",
         "stop_error": "Ends the run as failed, with your message.",
         "no_op": "Passes data through unchanged."
-      }
+      },
+      "lastRun": "Last run {{at}}: {{status}}",
+      "neverRan": "Never ran"
     },
     "starts": {
       "title": "Triggers",
