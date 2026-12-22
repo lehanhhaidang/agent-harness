@@ -615,6 +615,7 @@ export const zChannelDeploymentSettingsResponse = z.object({
     connection_error: z.string().nullable(),
     connection_state: zChannelConnectionState,
     discord_scope: zDiscordReplyScope,
+    mention_everyone: z.boolean(),
     receive_mode: zChannelReceiveMode,
     welcome_message: z.string().nullable()
 });
@@ -2283,6 +2284,7 @@ export const zDeploymentPatchBody = z.object({
     jwks_url: z.string().max(2048).nullish(),
     jwt_audience: z.string().max(2048).nullish(),
     jwt_issuer: z.string().max(2048).nullish(),
+    mention_everyone: z.boolean().nullish(),
     name: z.string().min(1).max(128).nullish(),
     receive_mode: zChannelReceiveMode.nullish(),
     welcome_message: z.string().max(1000).nullish()

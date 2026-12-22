@@ -953,6 +953,8 @@
         "dm_and_mentions": "Direct messages and @mentions in servers",
         "dm_only": "Direct messages only"
       },
+      "mentionEveryone": "Allow @everyone, @here, and role mentions",
+      "mentionEveryoneHint": "When off, these appear as plain text in answers and notify nobody.",
       "discordGatewayHint": "Connects outbound through the Discord Gateway (no public HTTPS URL needed). Enable Message Content Intent in the Discord Developer Portal so the bot can read messages.",
       "whoCanChat": "Who can chat",
       "whoCanChatHint": "Anyone who finds the bot, or only the people you allow.",
@@ -2077,6 +2079,8 @@
         "markdown": "Markdown (bold, links, lists)",
         "plain": "Plain text"
       },
+      "mentionEveryone": "Allow @everyone, @here, and role mentions",
+      "mentionEveryoneHint": "When off, these appear as plain text and notify nobody.",
       "file": "Attached file (optional)",
       "fileHint": "A file from an earlier step, such as {{example}}. It is sent after the message.",
       "testRunWarning": "Send message steps post for real."

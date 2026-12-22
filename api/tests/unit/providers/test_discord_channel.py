@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx
@@ -160,7 +161,22 @@ def test_send_to_channel_returns_message_id() -> None:
 
     assert sent_id == "777888999"
     assert str(outbound.requests[0].url) == f"https://discord.com/api/v10/channels/{CHANNEL_ID}/messages"
-    assert json.loads(outbound.requests[0].content) == {"content": "Hello"}
+    assert json.loads(outbound.requests[0].content) == {
+        "content": "Hello",
+        "allowed_mentions": {"parse": ["users"]},
+    }
+
+
+def test_everyone_and_roles_are_notified_only_when_allowed() -> None:
+    outbound = MockOutbound(answer(200, {"id": "1"}))
+    plugin = DiscordChannelPlugin(outbound)
+    message = plugin.prepare("@everyone Hello", markdown=True)[0]
+
+    plugin.send(CREDENTIALS, CHANNEL_ID, message)
+    plugin.send(CREDENTIALS, CHANNEL_ID, replace(message, mention_everyone=True))
+
+    allowed = [json.loads(request.content)["allowed_mentions"]["parse"] for request in outbound.requests]
+    assert allowed == [["users"], ["users", "roles", "everyone"]]
 
 
 def test_send_to_user_opens_dm_then_posts_message() -> None:

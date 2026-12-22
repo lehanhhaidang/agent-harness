@@ -68,6 +68,7 @@ class ChannelDeploymentSettingsResponse(BaseModel):
     allowed_users: list[AllowedChannelUserSchema]
     welcome_message: str | None
     discord_scope: DiscordReplyScope
+    mention_everyone: bool
     connection_state: ChannelConnectionState
     connection_error: str | None
 
@@ -178,6 +179,7 @@ def _channel_settings(settings: ChannelDeploymentSettings | None) -> ChannelDepl
         ],
         welcome_message=settings.welcome_message,
         discord_scope=settings.discord_scope,
+        mention_everyone=settings.mention_everyone,
         connection_state=settings.connection_state,
         connection_error=settings.connection_error,
     )
@@ -472,6 +474,7 @@ class DeploymentPatchBody(BaseModel):
     allowed_users: list[AllowedChannelUserSchema] | None = None
     welcome_message: str | None = Field(default=None, max_length=MAX_WELCOME_MESSAGE_LENGTH)
     discord_scope: DiscordReplyScope | None = None
+    mention_everyone: bool | None = None
     connection_id: UUID | None = None
 
 
@@ -517,6 +520,7 @@ def update_deployment(
         ),
         welcome_message=body.welcome_message,
         discord_scope=body.discord_scope,
+        mention_everyone=body.mention_everyone,
         connection_id=ConnectionId(body.connection_id) if body.connection_id is not None else None,
     )
     return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))

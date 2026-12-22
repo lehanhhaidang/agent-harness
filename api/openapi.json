@@ -1671,6 +1671,10 @@
           "discord_scope": {
             "$ref": "#/components/schemas/DiscordReplyScope"
           },
+          "mention_everyone": {
+            "title": "Mention Everyone",
+            "type": "boolean"
+          },
           "receive_mode": {
             "$ref": "#/components/schemas/ChannelReceiveMode"
           },
@@ -1692,6 +1696,7 @@
           "allowed_users",
           "welcome_message",
           "discord_scope",
+          "mention_everyone",
           "connection_state",
           "connection_error"
         ],
@@ -3248,6 +3253,17 @@
               }
             ],
             "title": "Jwt Issuer"
+          },
+          "mention_everyone": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mention Everyone"
           },
           "name": {
             "anyOf": [

@@ -208,6 +208,9 @@ class ChannelDeploymentLifecycle:
         scope = (
             patch.discord_scope if "discord_scope" in patch.fields and patch.discord_scope else current.discord_scope
         )
+        everyone = current.mention_everyone
+        if "mention_everyone" in patch.fields and patch.mention_everyone is not None:
+            everyone = patch.mention_everyone
         secret = current.webhook_secret or (self.new_secret(32) if channel == ChannelName.TELEGRAM else None)
         return replace(
             current,
@@ -216,6 +219,7 @@ class ChannelDeploymentLifecycle:
             allowed_users=tuple(allowed),
             welcome_message=welcome,
             discord_scope=scope,
+            mention_everyone=everyone,
             webhook_secret=secret,
         )
 
@@ -703,7 +707,8 @@ class ChannelChatService:
         try:
             parts = self.connections.prepare(target.workspace_id, target.connection_id, text, markdown=markdown)
             for part in parts:
-                self.connections.deliver(target.workspace_id, target.connection_id, chat_id, part)
+                message = replace(part, mention_everyone=target.settings.mention_everyone)
+                self.connections.deliver(target.workspace_id, target.connection_id, chat_id, message)
         except ChannelSendError:
             logger.warning("Channel send refused on %s deployment %s", target.channel, target.deployment_id)
 

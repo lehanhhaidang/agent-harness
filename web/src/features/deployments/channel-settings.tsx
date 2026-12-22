@@ -19,6 +19,7 @@ import {
 import {
   Badge,
   type BadgeTone,
+  CheckboxField,
   FormDialog,
   FormError,
   Panel,
@@ -293,7 +294,7 @@ function DiscordChannelFields({
   onPatch,
 }: {
   settings: ChannelDeploymentSettingsResponse;
-  onPatch: (body: { discord_scope: DiscordReplyScope }) => void;
+  onPatch: (body: { discord_scope?: DiscordReplyScope; mention_everyone?: boolean }) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -315,6 +316,15 @@ function DiscordChannelFields({
           { value: "dm_only", label: t("deployments.channel.discordScopes.dm_only") },
         ]}
       />
+      <div className="flex flex-col gap-1">
+        <CheckboxField
+          name="mention_everyone"
+          label={t("deployments.channel.mentionEveryone")}
+          checked={settings.mention_everyone}
+          onCheckedChange={(mention_everyone) => onPatch({ mention_everyone })}
+        />
+        <p className="pl-6 text-xs text-muted">{t("deployments.channel.mentionEveryoneHint")}</p>
+      </div>
       <p className="text-xs text-muted">{t("deployments.channel.discordGatewayHint")}</p>
     </>
   );

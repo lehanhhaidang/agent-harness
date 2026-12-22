@@ -36,6 +36,7 @@ Add a **Send message** step (in the **Channels** group of the canvas) and fill i
 - **Format:**
   - **Markdown** (the default) shows bold, italic, code, and links the way Telegram does. Use it for text written by an AI step.
   - **Plain text** sends the message exactly as written.
+- **Allow @everyone, @here, and role mentions** (Discord only, off by default): when off, these appear as plain text and notify nobody. A Discord deployment has the same setting for the agent's answers.
 
 Telegram has rules about who a bot may write to:
 

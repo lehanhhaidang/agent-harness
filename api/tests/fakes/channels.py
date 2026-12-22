@@ -65,6 +65,8 @@ class FakeChannelPlugin:
         return ChannelCheck(ok=True, account=ChannelAccount(id=bot, name=bot.title(), username=f"{bot}_bot"))
 
     sent: list[tuple[str, str]] = field(default_factory=list)
+    everyone: list[bool] = field(default_factory=list)
+    """Whether each sent message may notify everyone."""
     files: list[tuple[str, bytes]] = field(default_factory=list)
     failures: list[ChannelSendError] = field(default_factory=list)
     """Raised by the next sends, in order, before they succeed."""
@@ -81,6 +83,7 @@ class FakeChannelPlugin:
         if message.file is not None:
             self.files.append((message.file.name, message.file.data))
         self.sent.append((chat, message.text))
+        self.everyone.append(message.mention_everyone)
         return str(len(self.sent))
 
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:

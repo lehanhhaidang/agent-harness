@@ -953,6 +953,8 @@
         "dm_and_mentions": "Tin nhắn riêng và khi được @mention trong server",
         "dm_only": "Chỉ tin nhắn riêng"
       },
+      "mentionEveryone": "Cho phép nhắc @everyone, @here và role",
+      "mentionEveryoneHint": "Khi tắt, các chữ này trong câu trả lời chỉ hiện như chữ thường, không báo cho ai.",
       "discordGatewayHint": "Kết nối chủ động qua Discord Gateway (không cần địa chỉ HTTPS công khai). Nhớ bật Message Content Intent trong Discord Developer Portal để bot đọc được tin nhắn.",
       "whoCanChat": "Ai được nhắn với bot",
       "whoCanChatHint": "Bất kỳ ai tìm thấy bot, hoặc chỉ những người bạn cho phép.",
@@ -2077,6 +2079,8 @@
         "markdown": "Markdown (đậm, link, danh sách)",
         "plain": "Chữ thường"
       },
+      "mentionEveryone": "Cho phép nhắc @everyone, @here và role",
+      "mentionEveryoneHint": "Khi tắt, các chữ này chỉ hiện như chữ thường, không báo cho ai.",
       "file": "File đính kèm (không bắt buộc)",
       "fileHint": "File từ bước trước, ví dụ {{example}}. File được gửi sau tin nhắn.",
       "testRunWarning": "Các bước Gửi tin nhắn sẽ gửi thật."
