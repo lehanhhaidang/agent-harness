@@ -8,16 +8,18 @@ import {
   listWorkflowTablesOptions,
   listWorkflowTablesQueryKey,
   downloadWorkflowFileOptions,
+  getWorkflowFileOptions,
   uploadWorkflowFileMutation,
   type TableSchema,
 } from "@/shared/api";
-import { Button, Disclosure, Field, FormError, Input } from "@/shared/ui";
+import { useFormat } from "@/shared/i18n";
+import { Button, Disclosure, Field, FileButton, FormError, Input } from "@/shared/ui";
 import {
   ChoiceSetting,
   FlagSetting,
+  Group,
   JsonSetting,
   NumberSetting,
-  Row,
   TextSetting,
 } from "./node-fields";
 import { SourceSetting } from "./path-fields";
@@ -134,28 +136,48 @@ function Advanced({ props, names }: { props: SettingsProps; names: string[] }) {
 function Upload({ settings, onChange }: SettingsProps) {
   const { t } = useTranslation();
   const upload = useMutation(uploadWorkflowFileMutation());
+  const fileId = typeof settings.file_id === "string" ? settings.file_id : null;
   return (
     <>
-      <Row label={t("workflows.resources.upload")}>
-        <Input
-          className="py-1.5"
-          type="file"
+      <Group label={t("workflows.resources.upload")}>
+        <FileButton
           disabled={upload.isPending}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file)
-              upload.mutate(
-                { body: { file } },
-                {
-                  onSuccess: (result) =>
-                    onChange({ ...settings, file_id: result.file_id, source: undefined }),
-                },
-              );
-          }}
-        />
-      </Row>
+          onFile={(file) =>
+            upload.mutate(
+              { body: { file } },
+              {
+                onSuccess: (result) =>
+                  onChange({ ...settings, file_id: result.file_id, source: undefined }),
+              },
+            )
+          }
+        >
+          {t(fileId ? "workflows.resources.replaceFile" : "workflows.resources.chooseFile")}
+        </FileButton>
+        {fileId ? <UploadedFile fileId={fileId} /> : null}
+      </Group>
       {upload.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
-      {settings.file_id ? <WorkflowFileLinks value={settings} /> : null}
+    </>
+  );
+}
+
+/** The file a step reads: its name, until when it is kept, and its download. */
+function UploadedFile({ fileId }: { fileId: string }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const file = useQuery(getWorkflowFileOptions({ path: { file_id: fileId } }));
+  if (file.isError) {
+    // Only the server saying so means the file is gone; anything else may pass.
+    const gone = JSON.stringify(file.error).includes('"file_missing"');
+    return <FormError>{t(gone ? "workflows.resources.fileGone" : "errors.unknown")}</FormError>;
+  }
+  if (!file.data) return null;
+  return (
+    <>
+      <WorkflowFileLinks value={file.data} />
+      <p className="text-xs text-muted">
+        {t("workflows.resources.keptUntil", { at: format.dateTime(file.data.expires_at) })}
+      </p>
     </>
   );
 }

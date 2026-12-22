@@ -2153,7 +2153,8 @@
       "dragHint": "Kéo trường vào cấu hình hoặc sao chép đường dẫn.",
       "go": "Đến",
       "interpolate": "Sao chép biểu thức",
-      "emptyList": "Danh sách rỗng"
+      "emptyList": "Danh sách rỗng",
+      "copyFailed": "Không chép được"
     }
   },
   "connections": {

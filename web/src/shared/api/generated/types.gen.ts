@@ -10283,6 +10283,36 @@ export type DownloadWorkflowFileResponses = {
 
 export type DownloadWorkflowFileResponse = DownloadWorkflowFileResponses[keyof DownloadWorkflowFileResponses];
 
+export type GetWorkflowFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-resources/files/{file_id}/info';
+};
+
+export type GetWorkflowFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowFileError = GetWorkflowFileErrors[keyof GetWorkflowFileErrors];
+
+export type GetWorkflowFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: FileRef;
+};
+
+export type GetWorkflowFileResponse = GetWorkflowFileResponses[keyof GetWorkflowFileResponses];
+
 export type ImportWorkflowPackageData = {
     body: ImportConfirmation;
     path?: never;

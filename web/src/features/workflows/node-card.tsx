@@ -6,7 +6,7 @@ import {
   CircleMinus,
   CircleX,
   Clock,
-  Copy,
+  CopyPlus,
   Ellipsis,
   History,
   LoaderCircle,
@@ -178,6 +178,9 @@ export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
             <span className="font-normal text-muted"> ({t("workflows.canvas.off")})</span>
           ) : null}
         </span>
+        {node.title ? (
+          <span className="truncate text-xs text-muted">{t(`workflows.nodes.${node.type}`)}</span>
+        ) : null}
         {summary ? <span className="truncate text-xs text-muted">{summary}</span> : null}
       </div>
       <OutputHandles node={node} append={actions?.append} />
@@ -255,7 +258,7 @@ export function CardToolbar({
             shortcut="Ctrl+D"
             onClick={() => actions.duplicate(step.key)}
           >
-            <Copy size={14} aria-hidden="true" />
+            <CopyPlus size={14} aria-hidden="true" />
           </IconButton>
         )}
         <IconButton

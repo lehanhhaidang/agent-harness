@@ -9,6 +9,7 @@ import {
   getWorkflowFormAddressQueryKey,
   getWorkflowOptions,
   getWorkflowQueryKey,
+  getWorkflowVersionOptions,
   getWorkflowWebhookOptions,
   getWorkflowWebhookQueryKey,
   listWorkflowsOptions,
@@ -35,6 +36,15 @@ export function useWorkflow(workflowId: string) {
 
 export function useWorkflowVersions(workflowId: string) {
   return useQuery(listWorkflowVersionsOptions({ path: { workflow_id: workflowId } }));
+}
+
+/** One published version. It never changes, so it is read once. */
+export function useWorkflowVersion(workflowId: string, version: number | null | undefined) {
+  return useQuery({
+    ...getWorkflowVersionOptions({ path: { workflow_id: workflowId, version: version ?? 0 } }),
+    enabled: version != null,
+    staleTime: Infinity,
+  });
 }
 
 export function useWorkflowWebhook(workflowId: string, enabled: boolean) {

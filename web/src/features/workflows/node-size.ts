@@ -4,9 +4,9 @@ import { CONTAINER_SIZE, type GraphNode, handlesOf, inputsOf, isContainer } from
 export const CARD_SIZE = 100;
 /** Distance between the left edges of two connected steps. */
 export const STEP_X = 220;
-/** Distance between two branches, title and summary included. */
+/** Distance between two branches, title, type and summary included. */
 export const STEP_Y = 180;
-export const CARD_LABEL_HEIGHT = 64;
+export const CARD_LABEL_HEIGHT = 80;
 const PORT_GAP = 40;
 /** Room a container keeps around its steps; its title takes the top. */
 export const INSIDE = { left: 60, top: 80, right: 90, bottom: 20 };

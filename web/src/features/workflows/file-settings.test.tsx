@@ -5,6 +5,7 @@ import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it } from "vitest";
 
+import { getWorkflowFileQueryKey } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 
 import type { GraphNode } from "./graph";
@@ -12,7 +13,11 @@ import { NodeSettings } from "./node-settings";
 
 afterEach(cleanup);
 
-function show(type: GraphNode["type"], initial: Record<string, unknown>) {
+function show(
+  type: GraphNode["type"],
+  initial: Record<string, unknown>,
+  prepare?: (client: QueryClient) => void,
+) {
   const saved: Record<string, unknown>[] = [];
   function Harness() {
     const [settings, setSettings] = useState(initial);
@@ -33,6 +38,7 @@ function show(type: GraphNode["type"], initial: Record<string, unknown>) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, enabled: false } },
   });
+  prepare?.(client);
   render(
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={createI18n("en")}>
@@ -82,4 +88,22 @@ it("offers an attached file on the Send step", () => {
 
   expect(screen.getByText("Attached file (optional)")).toBeTruthy();
   expect(screen.getByText(/{{make_file\.items}}/)).toBeTruthy();
+});
+
+it("names an uploaded file instead of showing its id", () => {
+  const id = "01a29e76-b13f-7090-a02d-a40c4038fa5e";
+  show("extract_from_file", { file_id: id }, (client) =>
+    client.setQueryData(getWorkflowFileQueryKey({ path: { file_id: id } }), {
+      file_id: id,
+      name: "profile.md",
+      mime: "text/markdown",
+      size: 4,
+      expires_at: "2027-01-21T00:00:00Z",
+    }),
+  );
+
+  expect(screen.getByRole("button", { name: "Download · profile.md" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Replace file" })).toBeTruthy();
+  expect(screen.getByText(/Kept until/)).toBeTruthy();
+  expect(screen.queryByText(new RegExp(id))).toBeNull();
 });

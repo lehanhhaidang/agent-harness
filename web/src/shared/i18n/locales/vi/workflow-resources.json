@@ -46,7 +46,11 @@
       "port": "Cổng đầu ra",
       "heading": "Tài nguyên workflow",
       "unavailable": "Chọn tài nguyên phù hợp sau trong trình chỉnh sửa.",
-      "newest": "Xuất bản nháp đã lưu"
+      "newest": "Xuất bản nháp đã lưu",
+      "chooseFile": "Chọn tệp",
+      "replaceFile": "Thay tệp",
+      "keptUntil": "Được lưu đến {{at}}. Hãy tải lên lại trước lúc đó.",
+      "fileGone": "Tệp này không còn được lưu. Hãy tải lên lại."
     }
   }
 }

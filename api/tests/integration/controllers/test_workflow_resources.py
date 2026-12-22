@@ -53,6 +53,21 @@ def test_import_requires_fresh_preview_and_creates_one_disabled_copy(client: Tes
     assert "sample" not in denied.text
 
 
+def test_an_uploaded_file_can_be_named_without_downloading_it(client: TestClient) -> None:
+    csrf, _ = setup(client, [])
+    upload = {"file": ("hồ sơ.md", b"# Hi", "text/markdown")}
+    saved = client.post(f"{RES}/files", files=upload, headers=csrf).json()
+
+    info = client.get(f"{RES}/files/{saved['file_id']}/info")
+
+    assert info.status_code == 200, info.text
+    assert info.json() == saved
+    assert info.json()["name"] == "hồ sơ.md"
+    missing = client.get(f"{RES}/files/{uuid4()}/info")
+    assert missing.status_code == 422
+    assert missing.json()["detail"]["code"] == "file_missing"
+
+
 def test_table_upsert_revision_and_csv_export(client: TestClient) -> None:
     csrf, _ = setup(client, [])
     schema = {"name": "Customers", "key": "id", "columns": {"id": "string", "score": "number"}}

@@ -14,7 +14,7 @@ afterEach(cleanup);
 
 type CardProps = NodeProps<FlowNode>;
 
-function renderCard(kind: NodeKind, state?: NodeState) {
+function renderCard(kind: NodeKind, state?: NodeState, title = "") {
   const props: CardProps = {
     id: kind,
     type: "step",
@@ -31,7 +31,7 @@ function renderCard(kind: NodeKind, state?: NodeState) {
       node: {
         key: kind,
         type: kind,
-        title: "",
+        title,
         position: { x: 0, y: 0 },
         settings: STARTER_SETTINGS[kind],
       },
@@ -93,4 +93,15 @@ it("names its status and says what the step does", () => {
   const { getByRole, getByText } = renderCard("limit", "succeeded");
   expect(getByRole("img", { name: "Succeeded" })).toBeTruthy();
   expect(getByText("10 items")).toBeTruthy();
+});
+
+describe("NodeCard type", () => {
+  it("names the type under a title of its own, and only once without one", () => {
+    const named = renderCard("extract_from_file", undefined, "Candidate profile");
+    expect(named.container.textContent).toContain("Candidate profile");
+    expect(named.container.textContent).toContain("Extract from file");
+    cleanup();
+    const plain = renderCard("extract_from_file");
+    expect(plain.container.textContent?.match(/Extract from file/g)).toHaveLength(1);
+  });
 });

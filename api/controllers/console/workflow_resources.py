@@ -89,6 +89,12 @@ def upload_workflow_file(file: UploadFile, caller: AdminDep, services: ServicesD
         return services.workflow_resources.save(caller.workspace_id, None, file.filename or "", data)
 
 
+@router.get("/files/{file_id}/info")
+def get_workflow_file(file_id: UUID, caller: AdminDep, services: ServicesDep) -> FileRef:
+    with _errors():
+        return services.workflow_resources.store.file(caller.workspace_id, file_id)
+
+
 @router.get(
     "/files/{file_id}",
     response_class=Response,

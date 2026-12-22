@@ -11,7 +11,15 @@ import {
   type Package,
   type Preview,
 } from "@/shared/api";
-import { Button, DialogRoot, DialogContent, DialogClose, Input, FormError } from "@/shared/ui";
+import {
+  Button,
+  DialogRoot,
+  DialogContent,
+  DialogClose,
+  FileButton,
+  Input,
+  FormError,
+} from "@/shared/ui";
 
 type Raw = Record<string, unknown>;
 
@@ -91,6 +99,7 @@ export function ImportWorkflowButton({ template }: { template?: Package } = {}) 
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [bad, setBad] = useState(false);
+  const [fileName, setFileName] = useState<string>();
   const preview = useMutation(previewWorkflowPackageMutation());
   const error = preview.error as { detail?: { code?: string; path?: string } } | null;
   return (
@@ -101,6 +110,7 @@ export function ImportWorkflowButton({ template }: { template?: Package } = {}) 
         onClick={() => {
           setOpen(true);
           setBad(false);
+          setFileName(undefined);
           preview.reset();
           if (template) preview.mutate({ body: template });
         }}
@@ -114,28 +124,26 @@ export function ImportWorkflowButton({ template }: { template?: Package } = {}) 
         >
           <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto">
             {!template ? (
-              <label>
+              <FileButton
+                accept=".json,application/json"
+                disabled={preview.isPending}
+                fileName={fileName}
+                onFile={async (file) => {
+                  preview.reset();
+                  setBad(false);
+                  setFileName(file.name);
+                  try {
+                    const value = JSON.parse(await file.text());
+                    if (!value || typeof value !== "object" || Array.isArray(value))
+                      throw new Error();
+                    preview.mutate({ body: value });
+                  } catch {
+                    setBad(true);
+                  }
+                }}
+              >
                 {t("workflows.resources.file")}
-                <Input
-                  type="file"
-                  accept=".json,application/json"
-                  disabled={preview.isPending}
-                  onChange={async (event) => {
-                    preview.reset();
-                    setBad(false);
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    try {
-                      const value = JSON.parse(await file.text());
-                      if (!value || typeof value !== "object" || Array.isArray(value))
-                        throw new Error();
-                      preview.mutate({ body: value });
-                    } catch {
-                      setBad(true);
-                    }
-                  }}
-                />
-              </label>
+              </FileButton>
             ) : null}
             {bad || preview.isError ? (
               <FormError>
