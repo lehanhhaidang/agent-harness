@@ -102,3 +102,19 @@ class MessageAttachment(IdMixin, TimestampMixin, TypeBase):
     message_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("messages.id", ondelete="CASCADE"))
     file_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("files.id", ondelete="RESTRICT"), index=True)
     position: Mapped[int] = mapped_column(Integer)
+
+
+class ConversationSummary(IdMixin, TimestampMixin, TypeBase):
+    """What the messages of a conversation up to `covered_until` said, for prompts only; the messages stay."""
+
+    __tablename__ = "conversation_summaries"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    conversation_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("conversations.id", ondelete="CASCADE"), unique=True
+    )
+    summary: Mapped[str] = mapped_column(LongText)
+    covered_until: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("messages.id", ondelete="CASCADE"), index=True)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    """Tokens of every summary written for this conversation, added up."""

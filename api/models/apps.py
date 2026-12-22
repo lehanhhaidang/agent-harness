@@ -37,6 +37,8 @@ class App(IdMixin, TimestampMixin, TypeBase):
     """Tool calls one run may make; None uses the operator's ceiling."""
     memory_tokens: Mapped[int] = mapped_column(Integer, default=32_000, server_default="32000")
     """The most tokens of earlier conversation one prompt carries."""
+    summarize_history: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    """Whether the older part of a long conversation is summarized instead of only left out."""
     show_tool_activity: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     """Whether the chat shows end users which tools an answer used."""
     draft_prompt: Mapped[str] = mapped_column(LongText, default="")

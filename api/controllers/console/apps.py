@@ -41,6 +41,9 @@ class AppSettingsBody(BaseModel):
         le=MAX_MEMORY_TOKENS,
         description="The most tokens of earlier conversation one prompt carries.",
     )
+    summarize_history: bool = Field(
+        default=True, description="Summarize the older part of a long conversation instead of only leaving it out."
+    )
 
 
 class CreateAppBody(AppSettingsBody):
@@ -58,6 +61,7 @@ class AppResponse(BaseModel):
     model: ModelChoiceBody
     show_tool_activity: bool
     memory_tokens: int
+    summarize_history: bool
     created_at: datetime
 
 
@@ -97,6 +101,7 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         model=_choice(body.model),
         show_tool_activity=body.show_tool_activity,
         memory_tokens=body.memory_tokens,
+        summarize_history=body.summarize_history,
     )
 
 
@@ -108,6 +113,7 @@ def _app(record: AppRecord) -> AppResponse:
         model=_choice_body(settings.model),
         show_tool_activity=settings.show_tool_activity,
         memory_tokens=settings.memory_tokens,
+        summarize_history=settings.summarize_history,
         created_at=record.created_at,
     )
 

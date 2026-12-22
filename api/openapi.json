@@ -449,6 +449,10 @@
           "show_tool_activity": {
             "title": "Show Tool Activity",
             "type": "boolean"
+          },
+          "summarize_history": {
+            "title": "Summarize History",
+            "type": "boolean"
           }
         },
         "required": [
@@ -457,6 +461,7 @@
           "model",
           "show_tool_activity",
           "memory_tokens",
+          "summarize_history",
           "created_at"
         ],
         "title": "AppResponse",
@@ -565,6 +570,12 @@
             "default": true,
             "description": "Show end users which tools an answer used.",
             "title": "Show Tool Activity",
+            "type": "boolean"
+          },
+          "summarize_history": {
+            "default": true,
+            "description": "Summarize the older part of a long conversation instead of only leaving it out.",
+            "title": "Summarize History",
             "type": "boolean"
           }
         },
@@ -2656,6 +2667,12 @@
             ],
             "description": "Non-blank: the app starts with this prompt published. The Admin UI sends one in the admin's language.",
             "title": "Starter Prompt"
+          },
+          "summarize_history": {
+            "default": true,
+            "description": "Summarize the older part of a long conversation instead of only leaving it out.",
+            "title": "Summarize History",
+            "type": "boolean"
           }
         },
         "required": [

@@ -5,6 +5,7 @@ from adapters.queue.names import (
     TASK_CHANNEL_DELIVER_RUN,
     TASK_CHANNEL_HANDLE_BUTTON,
     TASK_CHANNEL_HANDLE_MESSAGE,
+    TASK_CHAT_COMPACT,
     TASK_CHAT_RESUME,
     TASK_CHAT_RUN,
     TASK_INDEX_DOCUMENT,
@@ -37,6 +38,7 @@ def test_beat_sends_only_tasks_the_workers_know(settings: HarnessSettings) -> No
     expected_tasks = {
         TASK_CHAT_RUN,
         TASK_CHAT_RESUME,
+        TASK_CHAT_COMPACT,
         TASK_INDEX_DOCUMENT,
         TASK_APPROVALS_EXPIRE,
         TASK_WORKFLOW_ADVANCE,

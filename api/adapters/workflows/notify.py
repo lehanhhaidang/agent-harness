@@ -22,8 +22,8 @@ class WorkflowNotifyingRunStore:
     def claim(self, run_id: RunId) -> bool:
         return self._inner.claim(run_id)
 
-    def history(self, run: RunRecord, limit: int) -> list[Turn]:
-        return self._inner.history(run, limit)
+    def history(self, run: RunRecord, limit: int, *, after: RunId | None = None, settled: bool = False) -> list[Turn]:
+        return self._inner.history(run, limit, after=after, settled=settled)
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
         self._inner.finish(run_id, status, answer, result)

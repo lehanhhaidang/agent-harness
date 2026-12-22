@@ -17,6 +17,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
+from adapters.agent_runtime.summarizer import PydanticAISummarizer
 from adapters.agent_runtime.tokens import estimate_tokens
 from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.passwords import Argon2PasswordHasher
@@ -104,6 +105,7 @@ from repositories.channels.connection_repository import (
     SqlConnectionUsages,
 )
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
+from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
@@ -142,6 +144,7 @@ from services.audit.service import AuditService
 from services.channels.chat import ChannelChatService, ChannelDeploymentLifecycle
 from services.channels.contracts import ConnectionId
 from services.channels.service import ConnectionService
+from services.chat.compaction import ConversationMemory
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
@@ -262,6 +265,7 @@ class ApplicationServices:
     widget: WidgetAdmissionService
     chat: ChatService
     chat_runs: ChatRunService
+    chat_memory: ConversationMemory
     approvals: ApprovalService
     setup_agent: SetupAgentService
     workflows: WorkflowService
@@ -464,10 +468,25 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         secrets={PROVIDER_KEY_HANDLER: ProviderKeyHandler(admin_db, providers)},
     )
     setup_agent = _setup_agent_service(session_factory, settings, providers, tools, files, knowledge_store)
+    public_apps, end_users, api_key_store, chat_memory = (
+        SqlPublicAppDirectory(session_factory),
+        SqlEndUserStore(session_factory),
+        SqlApiKeyStore(session_factory),
+        ConversationMemory(
+            runs=chat_store,
+            summaries=SqlSummaryStore(session_factory),
+            configs=SetupAgentChatConfigs(SqlChatConfigSource(session_factory), setup_agent),
+            credentials=ProviderServiceCredentials(providers),
+            windows=context_windows,
+            summarizer=PydanticAISummarizer(catalog.build_model, outbound),
+            queue=run_queue,
+            count_tokens=estimate_tokens,
+        ),
+    )
     chat_runs = ChatRunService(
         runs=WorkflowNotifyingRunStore(chat_store, run_ended := LateRunEnd()),
-        configs=SetupAgentChatConfigs(SqlChatConfigSource(session_factory), setup_agent),
-        credentials=ProviderServiceCredentials(providers),
+        configs=chat_memory.configs,
+        credentials=chat_memory.credentials,
         model=PydanticAIChatRunner(
             catalog.build_model,
             outbound,
@@ -495,13 +514,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         refusals=audit,
         windows=context_windows,
         count_tokens=estimate_tokens,
+        memory=chat_memory,
     )
     nested_chat.use(chat_runs)
-    public_apps, end_users, api_key_store = (
-        SqlPublicAppDirectory(session_factory),
-        SqlEndUserStore(session_factory),
-        SqlApiKeyStore(session_factory),
-    )
     chat_service = ChatService(
         conversations=chat_store,
         events=run_events,
@@ -612,6 +627,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         chat=chat_service,
         chat_runs=chat_runs,
+        chat_memory=chat_memory,
         approvals=approvals,
         audit=audit,
         chat_transport=ChatTransportSettings(

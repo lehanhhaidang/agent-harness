@@ -93,6 +93,7 @@ class Turn:
     query: str
     answer: str
     tool_calls: "tuple[ToolCallRecord, ...]" = ()
+    run_id: "RunId | None" = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +148,8 @@ class ChatConfig:
     model: str
     memory_tokens: int = 32_000
     """The most tokens of earlier conversation the prompt carries."""
+    summarize_history: bool = True
+    """Whether older turns are summarized instead of only left out."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -329,6 +332,8 @@ class ModelRequest:
     system_prompt: str
     history: list[Turn]
     question: str
+    history_summary: str = ""
+    """What came before `history`, in short."""
     history_budget: int = 0
     """The most tokens `history` may take; the run service leaves out what does not fit."""
     tools: tuple[RunTool, ...] = ()
@@ -576,8 +581,11 @@ class RunStore(Protocol):
         """Move PENDING → RUNNING with a conditional write. False if another worker claimed it or it ended."""
         ...
 
-    def history(self, run: RunRecord, limit: int) -> list[Turn]:
-        """Earlier succeeded turns of the run's conversation, oldest first."""
+    def history(self, run: RunRecord, limit: int, *, after: RunId | None = None, settled: bool = False) -> list[Turn]:
+        """The newest succeeded turns of the run's conversation, oldest first; only those later than `after`.
+
+        `settled` leaves out turns later than a run that has not ended yet, which may still succeed.
+        """
         ...
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: "RunOutcome") -> None:
@@ -704,6 +712,53 @@ class KnowledgeRetriever(Protocol):
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
         """Chunks from the app's knowledge bases."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class StoredSummary:
+    text: str
+    covered_until: RunId
+    """The newest turn the summary replaces."""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    """What all summaries of this conversation used so far."""
+
+
+class SummaryStore(Protocol):
+    """One summary per conversation."""
+
+    def get(self, run: RunRecord) -> StoredSummary | None: ...
+
+    def save(self, run: RunRecord, summary: StoredSummary, replaces: RunId | None) -> bool:
+        """False when the stored summary no longer covers exactly up to `replaces` (None: when there is one)."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class WrittenSummary:
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ConversationSummarizer(Protocol):
+    def summarize(
+        self,
+        config: ChatConfig,
+        credentials: Mapping[str, str],
+        turns: Sequence[Turn],
+        *,
+        previous: str,
+        max_tokens: int,
+    ) -> WrittenSummary:
+        """One text that replaces `previous` and `turns`, about `max_tokens` long. Raises `ChatModelError`."""
+        ...
+
+
+class CompactionQueue(Protocol):
+    def enqueue_compaction(self, run_id: RunId) -> None:
+        """Queue summarizing the conversation of a finished run."""
         ...
 
 

@@ -22,7 +22,7 @@ def test_create_list_and_update(client: TestClient) -> None:
     csrf = signed_in(client)
     app = create_app(client, csrf)
 
-    assert set(app) == {"id", "name", "model", "show_tool_activity", "memory_tokens", "created_at"}
+    assert set(app) == {"id", "name", "model", "show_tool_activity", "memory_tokens", "summarize_history", "created_at"}
     assert [a["id"] for a in client.get("/console/api/apps").json()] == [app["id"]]
 
     duplicate = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf)
@@ -39,7 +39,9 @@ def test_conversation_memory_is_a_setting_with_limits(client: TestClient) -> Non
     app = create_app(client, csrf)
     path = f"/console/api/apps/{app['id']}"
 
-    assert app["memory_tokens"] == 32_000
+    assert (app["memory_tokens"], app["summarize_history"]) == (32_000, True)
+    off = client.put(path, json={"name": "Support", "summarize_history": False}, headers=csrf)
+    assert off.json()["summarize_history"] is False
     saved = client.put(path, json={"name": "Support", "memory_tokens": 8_000}, headers=csrf)
     assert (saved.status_code, saved.json()["memory_tokens"]) == (200, 8_000)
     for refused in (999, 500_001):

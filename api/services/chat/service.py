@@ -20,6 +20,7 @@ from enums.chat import ChatErrorCode, MessageStatus
 from enums.knowledge import RetrievalMode
 from enums.tools import ToolErrorCode
 from libs.caller import AppId, ChatCaller, EndUserCaller
+from services.chat.compaction import ConversationMemory
 from services.chat.contracts import (
     ERROR_MAP,
     AgentResume,
@@ -94,7 +95,7 @@ from services.chat.events import (
     ToolCallStarted,
     Usage,
 )
-from services.chat.memory import MAX_TURNS, TokenCounter, memory_budget, remembered
+from services.chat.memory import MAX_TURNS, TokenCounter, memory_budget, remembered, shortened_summary
 from services.chat.query_rewriter import rewrite_query
 from services.providers.windows import ASSUMED_CONTEXT_WINDOW
 from services.retrieval.contracts import Requester
@@ -269,6 +270,8 @@ class ChatRunService:
     windows: ModelWindows | None = None
     """How much each model accepts; None assumes a small window."""
     count_tokens: TokenCounter = _rough_tokens
+    memory: ConversationMemory | None = None
+    """Summaries of long conversations; None only leaves old turns out."""
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -363,7 +366,7 @@ class ChatRunService:
     def _answer(self, run: RunRecord, started: float) -> None:
         config = self.configs.resolve(run.owner)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
-        history = self.runs.history(run, MAX_TURNS)
+        summary, history = self.memory.recall(run, config) if self.memory else ("", self.runs.history(run, MAX_TURNS))
         sources, show_sources = self._retrieve(run, config, credentials, history)
         block = knowledge_block(
             [
@@ -378,6 +381,8 @@ class ChatRunService:
             ]
         )
         template, extra = with_knowledge(config.prompt_template, block)
+        budget = memory_budget(config.memory_tokens, self._window(run, config))
+        summary = shortened_summary(summary, budget, self.count_tokens)
         request = ModelRequest(
             provider=config.provider,
             model=config.model,
@@ -385,7 +390,8 @@ class ChatRunService:
             system_prompt=render_prompt(template, {**run.variables, **extra}),
             history=history,
             question=run.query,
-            history_budget=memory_budget(config.memory_tokens, self._window(run, config)),
+            history_summary=summary,
+            history_budget=budget - (self.count_tokens(summary) if summary else 0),
         )
         self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)
 
@@ -492,6 +498,16 @@ class ChatRunService:
             else Stopped(**self._meta(run))
         )
         self.events.publish(run.run_id, end)
+        self._compact_later(run, status)
+
+    def _compact_later(self, run: RunRecord, status: MessageStatus) -> None:
+        """The answer is out: whatever goes wrong here must not turn it into a failure."""
+        if self.memory is None or status is not MessageStatus.SUCCEEDED:
+            return
+        try:
+            self.memory.consider(run)
+        except Exception:
+            logger.exception("chat run %s ended but its conversation could not be checked for a summary", run.run_id)
 
     def _wait(self, pause: NewPause) -> None:
         """Store the run as waiting, then say so. The worker's task ends here."""

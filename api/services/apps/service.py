@@ -32,6 +32,7 @@ class AppSettingsInput:
     model: ModelChoice = field(default_factory=ModelChoice)
     show_tool_activity: bool = True
     memory_tokens: int = SUGGESTED_MEMORY_TOKENS
+    summarize_history: bool = True
 
 
 class WorkspaceProviders(Protocol):
@@ -84,6 +85,7 @@ class AppService:
             model=check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id)),
             show_tool_activity=data.show_tool_activity,
             memory_tokens=data.memory_tokens,
+            summarize_history=data.summarize_history,
         )
 
 
