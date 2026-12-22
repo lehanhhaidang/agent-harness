@@ -1,5 +1,44 @@
 {
   "workflows": {
-    "canvas": {}
+    "canvas": {
+      "isOn": "On",
+      "isOff": "Off",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "insertHere": "Insert a step here",
+      "disconnect": "Remove connection",
+      "addAfter": "Add the next step",
+      "addAfterPort": "Add a step after {{port}}",
+      "runStep": "Run this step",
+      "status": {
+        "invalid": "Has problems",
+        "failed": "Failed",
+        "running": "Running",
+        "waiting": "Waiting",
+        "stale": "Result from an earlier setup",
+        "pinned": "Output pinned",
+        "succeeded": "Succeeded",
+        "skipped": "Skipped"
+      },
+      "summary": {
+        "daily": "Every day at {{time}}",
+        "weekdays": "Weekdays at {{time}}",
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds",
+        "rounds_one": "Up to {{count}} round",
+        "rounds_other": "Up to {{count}} rounds",
+        "options": {
+          "insert": "Insert",
+          "update": "Update",
+          "delete": "Delete",
+          "upsert": "Insert or update",
+          "search": "Search",
+          "append": "Append B after A",
+          "inner": "Matches only",
+          "left": "Keep all of A",
+          "full": "Keep both sides"
+        }
+      }
+    }
   }
 }

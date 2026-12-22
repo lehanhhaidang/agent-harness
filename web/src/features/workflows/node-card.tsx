@@ -1,7 +1,17 @@
 "use client";
 
-import { Handle, type NodeProps, Position } from "@xyflow/react";
+import { Handle, type NodeProps, Position, useEdges } from "@xyflow/react";
 import {
+  CircleCheck,
+  CircleMinus,
+  CircleX,
+  Clock,
+  History,
+  LoaderCircle,
+  Pin,
+  Plus,
+  Trash2,
+  TriangleAlert,
   Pencil,
   Calendar,
   Split,
@@ -44,17 +54,13 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { WorkflowRunResponse } from "@/shared/api";
-import { cx } from "@/shared/ui";
+import { cx, IconButton } from "@/shared/ui";
 
-import {
-  type FlowNode,
-  type Handle as BranchHandle,
-  handlesOf,
-  inputsOf,
-  type NodeKind,
-} from "./graph";
+import { type CanvasActions, type StepStatus, useCanvasView } from "./canvas-context";
+import { type FlowNode, type GraphNode, handlesOf, inputsOf, type NodeKind } from "./graph";
 import { isNodeEffectActive, NodeEffect } from "./node-effect";
+import { cardSize } from "./node-size";
+import { summaryOf, type SummaryWords } from "./node-summary";
 
 export const ICONS: Record<NodeKind, LucideIcon> = {
   edit_fields: Pencil,
@@ -97,133 +103,238 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   end: CircleStop,
 };
 
-/** How a node looks after a run (spec P4-06, item 6). */
-export type NodeState = "running" | "waiting" | "succeeded" | "failed" | "skipped";
+type CardStatus =
+  | "invalid"
+  | "failed"
+  | "running"
+  | "waiting"
+  | "stale"
+  | "pinned"
+  | "succeeded"
+  | "skipped"
+  | "idle";
 
-const STATE_CLASS: Record<NodeState, string> = {
-  running: "",
-  waiting: "",
-  succeeded: "border-success",
-  failed: "border-danger ring-2 ring-danger/20",
-  skipped: "opacity-45",
+/** The one status a card shows, the most urgent first. */
+export function cardStatus({ state, stale, pinned, problem }: StepStatus): CardStatus {
+  if (problem) return "invalid";
+  if (state === "failed" || state === "running" || state === "waiting") return state;
+  if (state && stale) return "stale";
+  if (pinned) return "pinned";
+  return state ?? "idle";
+}
+
+const STATUS_ICONS: Record<Exclude<CardStatus, "idle">, { icon: LucideIcon; className: string }> = {
+  invalid: { icon: TriangleAlert, className: "text-danger" },
+  failed: { icon: CircleX, className: "text-danger" },
+  running: {
+    icon: LoaderCircle,
+    className: "text-primary animate-spin motion-reduce:animate-none",
+  },
+  waiting: { icon: Clock, className: "text-warning" },
+  stale: { icon: History, className: "text-warning" },
+  pinned: { icon: Pin, className: "text-primary" },
+  succeeded: { icon: CircleCheck, className: "text-success" },
+  skipped: { icon: CircleMinus, className: "text-muted" },
 };
 
-export type StepData = {
-  node: FlowNode["data"]["node"];
-  state?: NodeState;
-  problem?: boolean;
-  result?: WorkflowRunResponse["nodes"][number];
-  stale?: boolean;
-  append?: (port: string) => void;
-};
-
-/** One node on the canvas: its icon, title, key, and one output handle per branch. */
-export function NodeCard({ data, selected }: NodeProps<FlowNode & { data: StepData }>) {
+/** One step on the canvas: a square with its icon and status, its title and summary below. */
+export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
   const { t } = useTranslation();
-  const { node, state, problem, result, stale } = data;
-  const elapsed =
-    result?.started_at && result.finished_at
-      ? Date.parse(result.finished_at) - Date.parse(result.started_at)
-      : undefined;
+  const words = useSummaryWords();
+  const { steps, actions } = useCanvasView();
+  const step = steps.get(id) ?? {};
+  const node = data.node;
+  const status = cardStatus(step);
+  const active = isNodeEffectActive(step.state);
+  const summary = summaryOf(node, words);
   const Icon = ICONS[node.type];
-  const handles = handlesOf(node);
-  const effectActive = isNodeEffectActive(state);
   return (
     <div
       data-kind={node.type}
-      data-state={state}
-      data-active={effectActive ? "true" : undefined}
-      className={cx(
-        "wf-node relative min-w-44 rounded-panel border bg-surface px-3 py-2 shadow-sm",
-        selected ? "border-primary" : "border-border",
-        state && !effectActive ? STATE_CLASS[state] : null,
-        problem && !state && "border-danger",
-      )}
+      data-group={node.definition?.group}
+      data-status={status}
+      data-selected={selected || undefined}
+      data-active={active ? "true" : undefined}
+      style={cardSize(node)}
+      className="wf-node group/node relative"
     >
-      {effectActive ? <NodeEffect kind={node.type} /> : null}
-      {inputsOf(node).map((port, index, ports) => (
-        <Handle
-          key={port}
-          id={port}
-          type="target"
-          position={Position.Left}
-          style={{ top: ((index + 1) / (ports.length + 1)) * 100 + "%" }}
-          className="!z-10 !size-2.5 !bg-muted"
-        >
-          {ports.length > 1 ? (
-            <span className="pointer-events-none absolute right-3 -translate-y-1/2 text-xs uppercase">
-              {port}
-            </span>
-          ) : null}
-        </Handle>
-      ))}
-      <div className="relative z-[2] flex items-center gap-2">
-        <span className="wf-node-icon relative flex size-6 items-center justify-center overflow-hidden rounded bg-foreground/6">
-          <Icon size={14} aria-hidden="true" className="relative z-[1]" />
+      <div className="wf-card absolute inset-0" />
+      {active ? <NodeEffect kind={node.type} /> : null}
+      <InputHandles ports={inputsOf(node)} />
+      <span className="wf-node-icon pointer-events-none absolute inset-0 z-[2] flex items-center justify-center">
+        <Icon size={40} strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <StatusIcon status={status} elapsedMs={step.elapsedMs} />
+      <div className="pointer-events-none absolute top-full left-1/2 flex w-48 -translate-x-1/2 flex-col gap-0.5 pt-2 text-center">
+        <span className="line-clamp-2 text-sm leading-tight font-semibold break-words">
+          {node.title || t(`workflows.nodes.${node.type}`)}
         </span>
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">
-            {node.title || t(`workflows.nodes.${node.type}`)}
-          </span>
-          <code className="truncate text-[11px] text-muted">{node.key}</code>
-          {state ? (
-            <span className="text-xs">
-              {stale ? t("workflows.editor.stale") : t(`workflows.states.${state}`)}{" "}
-              {elapsed !== undefined ? elapsed + " ms" : null}{" "}
-              {Array.isArray(result?.outputs.items)
-                ? result.outputs.items.length + " " + t("workflows.editor.rows")
-                : null}
-            </span>
-          ) : null}
-        </div>
-        {problem ? (
-          <span
-            className="ml-auto size-2 rounded-full bg-danger"
-            aria-label={t("workflows.hasProblems")}
-          />
-        ) : null}
+        {summary ? <span className="truncate text-xs text-muted">{summary}</span> : null}
       </div>
-      <SourceHandles handles={handles} />
-      {selected && data.append ? (
-        <div className="nodrag absolute top-full left-0 flex gap-1 pt-1">
-          {handles.map((h) => (
-            <button
-              key={h}
-              className="rounded-control border border-border bg-surface px-1 text-xs whitespace-nowrap"
-              type="button"
-              aria-label={t("workflows.editor.add") + " " + h}
-              onClick={(event) => {
-                event.stopPropagation();
-                data.append?.(h);
-              }}
-            >
-              + {h}
-            </button>
-          ))}
-        </div>
+      <OutputHandles node={node} append={actions?.append} />
+      {actions && node.type !== "start" ? (
+        <CardToolbar stepKey={node.key} selected={selected} actions={actions} />
       ) : null}
     </div>
   );
 }
 
-function SourceHandles({ handles }: { handles: BranchHandle[] }) {
+function StatusIcon({ status, elapsedMs }: { status: CardStatus; elapsedMs?: number }) {
   const { t } = useTranslation();
-  return handles.map((handle, index) => (
-    <Handle
-      key={handle}
-      id={handle}
-      type="source"
-      position={Position.Right}
-      style={{ top: `${((index + 1) / (handles.length + 1)) * 100}%` }}
-      className={cx("!z-10 !size-2.5", handle === "error" ? "!bg-danger" : "!bg-primary")}
+  if (status === "idle") return null;
+  const { icon: Icon, className } = STATUS_ICONS[status];
+  const name = t(`workflows.canvas.status.${status}`);
+  const label =
+    elapsedMs === undefined ? name : `${name} · ${t("workflows.took", { ms: elapsedMs })}`;
+  return (
+    <span role="img" aria-label={label} title={label} className="absolute top-1.5 right-1.5 z-[3]">
+      <Icon size={18} aria-hidden="true" className={className} />
+    </span>
+  );
+}
+
+/** Quick actions above the card, on hover, when selected, or when one of them has keyboard focus. */
+function CardToolbar({
+  stepKey,
+  selected,
+  actions,
+}: {
+  stepKey: string;
+  selected: boolean;
+  actions: CanvasActions;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={cx(
+        "nodrag nopan absolute bottom-full left-1/2 z-20 -translate-x-1/2 pb-2 transition-opacity duration-100 motion-reduce:transition-none",
+        "group-hover/node:pointer-events-auto group-hover/node:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100",
+        selected ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
+      // The run dialog is a child here, so its clicks would otherwise reach the card.
+      onDoubleClick={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
     >
-      {handles.length > 1 ? (
-        <span className="pointer-events-none absolute left-3 -translate-y-1/2 text-[10px] whitespace-nowrap text-muted">
-          {["true", "false", "approved", "rejected", "error"].includes(handle)
-            ? t(`workflows.handles.${handle as "true"}`)
-            : handle}
+      <div className="flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5 shadow-md">
+        {actions.runButton(stepKey)}
+        <IconButton
+          size="sm"
+          side="top"
+          variant="danger"
+          label={t("workflows.deleteStep")}
+          onClick={() => actions.remove(stepKey)}
+        >
+          <Trash2 size={14} aria-hidden="true" />
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
+function InputHandles({ ports }: { ports: string[] }) {
+  return ports.map((port, index) => (
+    <Handle
+      key={port}
+      id={port}
+      type="target"
+      position={Position.Left}
+      style={{ top: `${((index + 1) / (ports.length + 1)) * 100}%` }}
+      className="!z-10 !h-5 !w-2 !rounded-sm !border-0 !bg-muted"
+    >
+      {ports.length > 1 ? (
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-muted uppercase">
+          {port}
         </span>
       ) : null}
     </Handle>
   ));
+}
+
+const NAMED_PORTS = ["true", "false", "approved", "rejected", "error"] as const;
+
+/** One output per branch: its name beside it when there are several, and "+" while nothing follows it. */
+function OutputHandles({
+  node,
+  append,
+}: {
+  node: GraphNode;
+  append?: (key: string, port: string) => void;
+}) {
+  const { t } = useTranslation();
+  const ports = handlesOf(node);
+  const connected = new Set(
+    useEdges()
+      .filter((edge) => edge.source === node.key)
+      .map((edge) => edge.sourceHandle ?? "out"),
+  );
+  return ports.map((port, index) => {
+    const named = NAMED_PORTS.find((name) => name === port);
+    const name = named ? t(`workflows.handles.${named}`) : port;
+    const top = `${((index + 1) / (ports.length + 1)) * 100}%`;
+    return (
+      <div key={port} className="contents">
+        <Handle
+          id={port}
+          type="source"
+          position={Position.Right}
+          style={{ top }}
+          className={cx(
+            "!z-10 !size-3 !border-2 !border-background",
+            port === "error" ? "!bg-danger" : "!bg-muted",
+          )}
+        />
+        <div
+          style={{ top }}
+          className="pointer-events-none absolute left-full z-[5] flex -translate-y-1/2 items-center pl-2"
+        >
+          {ports.length > 1 ? (
+            <span
+              className={cx(
+                "rounded bg-background px-1 text-xs whitespace-nowrap",
+                port === "error" ? "text-danger" : "text-muted",
+              )}
+            >
+              {name}
+            </span>
+          ) : null}
+          {append && !connected.has(port) ? (
+            <>
+              <span aria-hidden="true" className="h-0.5 w-4 bg-muted/60" />
+              <IconButton
+                size="sm"
+                variant="secondary"
+                side="right"
+                label={
+                  ports.length > 1
+                    ? t("workflows.canvas.addAfterPort", { port: name })
+                    : t("workflows.canvas.addAfter")
+                }
+                className="nodrag nopan pointer-events-auto"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  append(node.key, port);
+                }}
+              >
+                <Plus size={14} aria-hidden="true" />
+              </IconButton>
+            </>
+          ) : null}
+        </div>
+      </div>
+    );
+  });
+}
+
+function useSummaryWords(): SummaryWords {
+  const { t } = useTranslation();
+  return {
+    daily: (time) => t("workflows.canvas.summary.daily", { time }),
+    weekdays: (time) => t("workflows.canvas.summary.weekdays", { time }),
+    webhook: t("workflows.triggers.webhook"),
+    manual: t("workflows.triggers.manual"),
+    seconds: (count) => t("workflows.canvas.summary.seconds", { count }),
+    items: (count) => t("workflows.canvas.items", { count }),
+    rounds: (count) => t("workflows.canvas.summary.rounds", { count }),
+    option: (value) => t(`workflows.canvas.summary.options.${value}`, { defaultValue: value }),
+  };
 }

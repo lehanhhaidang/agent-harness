@@ -85,6 +85,7 @@ const TOGGLE_SIDEBAR_KEY = "[";
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const inApp = APP_DETAIL_PATH.test(pathname);
+  const inWorkflow = ROUTE_PATTERNS.workflowDetail.test(pathname);
   const [expanded, toggle] = useSidebarExpanded();
 
   return (
@@ -100,8 +101,8 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         >
           {children}
         </main>
+        <SetupAgentLauncher docked={inWorkflow} />
       </div>
-      <SetupAgentLauncher />
     </SessionGuard>
   );
 }

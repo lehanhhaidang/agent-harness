@@ -1,5 +1,44 @@
 {
   "workflows": {
-    "canvas": {}
+    "canvas": {
+      "isOn": "Đang bật",
+      "isOff": "Đang tắt",
+      "items_one": "{{count}} dòng",
+      "items_other": "{{count}} dòng",
+      "insertHere": "Chèn một bước vào đây",
+      "disconnect": "Xoá đường nối",
+      "addAfter": "Thêm bước tiếp theo",
+      "addAfterPort": "Thêm bước sau nhánh {{port}}",
+      "runStep": "Chạy bước này",
+      "status": {
+        "invalid": "Có lỗi cần sửa",
+        "failed": "Lỗi",
+        "running": "Đang chạy",
+        "waiting": "Đang chờ",
+        "stale": "Kết quả từ cấu hình trước",
+        "pinned": "Đã ghim đầu ra",
+        "succeeded": "Thành công",
+        "skipped": "Bỏ qua"
+      },
+      "summary": {
+        "daily": "{{time}} hằng ngày",
+        "weekdays": "{{time}} các ngày làm việc",
+        "seconds_one": "{{count}} giây",
+        "seconds_other": "{{count}} giây",
+        "rounds_one": "Tối đa {{count}} vòng",
+        "rounds_other": "Tối đa {{count}} vòng",
+        "options": {
+          "insert": "Thêm",
+          "update": "Cập nhật",
+          "delete": "Xoá",
+          "upsert": "Thêm hoặc cập nhật",
+          "search": "Tìm kiếm",
+          "append": "Nối B sau A",
+          "inner": "Chỉ phần khớp",
+          "left": "Giữ toàn bộ A",
+          "full": "Giữ cả hai bên"
+        }
+      }
+    }
   }
 }
