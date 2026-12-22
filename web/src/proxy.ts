@@ -4,7 +4,7 @@ import { widgetContentSecurityPolicy } from "@/features/chat-widget/embed-policy
 import { getEmbedSettings } from "@/shared/api";
 import { apiOrigin } from "@/shared/api/api-origin";
 
-const API_PATHS = ["/console/api/", "/widget/api/", "/v1/", "/workflow-forms/"];
+const API_PATHS = ["/console/api/", "/widget/api/", "/v1/", "/workflow-forms/", "/hooks/"];
 
 function isApiPath(pathname: string): boolean {
   return pathname === "/health" || API_PATHS.some((prefix) => pathname.startsWith(prefix));
@@ -15,7 +15,8 @@ function isApiPath(pathname: string): boolean {
  * starts rather than baked in at build time (one image works everywhere):
  *
  * - API paths go to the API on the same origin as the pages, so the admin
- *   session cookies stay first-party and the widget needs no CORS.
+ *   session cookies stay first-party and the widget needs no CORS. Public
+ *   webhooks are among them: `PUBLIC_URL` points at this server.
  * - Widget pages (`/chat/<app code>`) may be framed only by the app's allowed
  *   origins. The browser enforces this through `frame-ancestors`, so another
  *   site cannot embed the widget even with the public site key.
@@ -53,6 +54,7 @@ export const config = {
     "/widget/api/:path*",
     "/v1/:path*",
     "/workflow-forms/:path*",
+    "/hooks/:path*",
     "/health",
     "/chat/:appCode",
     "/s/:code",
