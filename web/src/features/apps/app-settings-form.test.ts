@@ -10,6 +10,7 @@ const APP: AppResponse = {
   model: { provider: "openai", model: "gpt-test" },
   show_tool_activity: false,
   memory_tokens: 32000,
+  summarize_history: true,
   created_at: "2026-12-08T00:00:00Z",
 };
 
@@ -23,6 +24,7 @@ describe("readSettings", () => {
       model: { provider: "openai", model: "gpt-test" },
       show_tool_activity: false,
       memory_tokens: 32000,
+      summarize_history: true,
     });
   });
 

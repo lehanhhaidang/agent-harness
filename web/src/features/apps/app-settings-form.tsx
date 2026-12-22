@@ -33,6 +33,7 @@ function currentSettings(app: AppResponse): AppSettingsBody {
     model: app.model,
     show_tool_activity: app.show_tool_activity,
     memory_tokens: app.memory_tokens,
+    summarize_history: app.summarize_history,
   };
 }
 
@@ -59,7 +60,8 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     (model.provider ?? null) === (app.model.provider ?? null) &&
     (model.model ?? null) === (app.model.model ?? null) &&
     (body.show_tool_activity ?? true) === app.show_tool_activity &&
-    body.memory_tokens === app.memory_tokens
+    body.memory_tokens === app.memory_tokens &&
+    body.summarize_history === app.summarize_history
   );
 }
 
@@ -180,6 +182,16 @@ export function AppSettingsForm({
               onBlur={() => saveSection("memory")}
             />
           </Field>
+          <div className="flex flex-col gap-1">
+            <CheckboxField
+              label={t("apps.summarizeHistory")}
+              checked={app.summarize_history}
+              onCheckedChange={(checked) =>
+                saveSection("memory", { summarize_history: checked === true })
+              }
+            />
+            <p className="text-xs text-muted">{t("apps.summarizeHistoryHint")}</p>
+          </div>
         </Panel>
       ) : null}
       <FormError>{update.isError ? errorText(update.error) : null}</FormError>

@@ -2,7 +2,7 @@
 
 from enums.chat import ToolCallStatus
 from services.chat.contracts import ToolCallRecord, Turn
-from services.chat.memory import TOOL_RESULT_CHARS, memory_budget, remembered
+from services.chat.memory import TOOL_RESULT_CHARS, memory_budget, remembered, shortened_summary, to_summarize
 
 
 def call(tool: str = "list_jobs", result: str = "r" * 10, status: ToolCallStatus = ToolCallStatus.SUCCEEDED):
@@ -54,3 +54,30 @@ def test_the_newest_turn_is_cut_when_it_is_too_long_alone() -> None:
     assert turn.query.startswith("qqq")
     assert turn.answer.startswith("aaa")
     assert len(turn.query) + len(turn.answer) <= 1000
+
+
+def test_nothing_is_summarized_while_there_is_room() -> None:
+    turns = [Turn("q" * 5, "a" * 5) for _ in range(8)]
+
+    assert to_summarize(turns, 0, 100, len) == []
+    assert to_summarize(turns, 1, 100, len) == turns[:4]
+
+
+def test_many_short_turns_are_summarized_before_they_pass_the_limit_that_is_read() -> None:
+    turns = [Turn("q", "a") for _ in range(161)]
+
+    assert to_summarize(turns[1:], 0, 100_000, len) == []
+    assert len(to_summarize(turns, 0, 100_000, len)) == 81
+
+
+def test_the_newest_turn_is_never_summarized() -> None:
+    assert to_summarize([Turn("q" * 500, "a")], 0, 100, len) == []
+    assert to_summarize([Turn("old", "a"), Turn("q" * 500, "a")], 0, 100, len) == [Turn("old", "a")]
+
+
+def test_a_summary_and_the_kept_turns_do_not_ask_for_another_summary() -> None:
+    kept = [Turn("q" * 5, "a" * 5) for _ in range(4)]
+    summary = shortened_summary("s" * 500, 100, len)
+
+    assert 20 <= len(summary) <= 25
+    assert to_summarize(kept, len(summary), 100, len) == []

@@ -40,7 +40,8 @@ On the agent's **Model** page, choose a **Provider** and enter the **Model** nam
 
 With each message, the agent reads the earlier part of the same conversation again: the messages, its answers, and the results of tools it used. **Conversation memory (tokens)**, on the agent's **Model** page, is the most it reads. The suggested value is 32,000 tokens; allowed is 1,000 to 500,000.
 
-- When the conversation is longer than that, the oldest messages are left out first.
+- When a conversation fills most of that, the agent's model writes a short summary of the older part, right after an answer, so nobody waits for it. From then on the agent reads the summary and the newest messages. Each summary costs one extra model request. Turn off **Summarize older messages** to skip it: the oldest messages are then simply forgotten.
+- A summary keeps the main facts, not every detail. The messages themselves stay in the conversation.
 - Memory never takes more than half of the model's context window, so an agent on a small model remembers less than the number you enter. See [02-model-providers.md](02-model-providers.md).
 - Knowledge base results are not remembered. The agent searches again, so answers follow the current documents and the user's current access.
 - A higher number costs more tokens per message in long conversations.

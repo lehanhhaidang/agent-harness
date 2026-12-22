@@ -5,7 +5,7 @@ from uuid import UUID
 
 from celery import Task, shared_task
 
-from adapters.queue.names import TASK_CHAT_RESUME, TASK_CHAT_RUN
+from adapters.queue.names import TASK_CHAT_COMPACT, TASK_CHAT_RESUME, TASK_CHAT_RUN
 from extensions.application_services import ApplicationServices
 from extensions.celery_setup import task_services
 from services.chat.contracts import RunId
@@ -46,6 +46,13 @@ def resume_chat(self: Task, run_id: str) -> None:
         _reply_in_channel(services, run)
     if not resumed:
         raise self.retry(countdown=RESUME_RETRY_SECONDS)
+
+
+@shared_task(base=HarnessTask, name=TASK_CHAT_COMPACT)
+def compact_conversation(run_id: str) -> None:
+    """Summarize the older turns of a finished run's conversation (spec P4-15). Not retried: the next answer asks
+    again."""
+    task_services().chat_memory.compact(RunId(UUID(run_id)))
 
 
 def _reply_in_channel(services: ApplicationServices, run: RunId) -> None:

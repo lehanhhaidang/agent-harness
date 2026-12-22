@@ -1196,7 +1196,8 @@ export const zAppResponse = z.object({
     memory_tokens: z.int(),
     model: zModelChoiceBody,
     name: z.string(),
-    show_tool_activity: z.boolean()
+    show_tool_activity: z.boolean(),
+    summarize_history: z.boolean()
 });
 
 /**
@@ -1206,7 +1207,8 @@ export const zAppSettingsBody = z.object({
     memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
-    show_tool_activity: z.boolean().optional().default(true)
+    show_tool_activity: z.boolean().optional().default(true),
+    summarize_history: z.boolean().optional().default(true)
 });
 
 /**
@@ -1217,7 +1219,8 @@ export const zCreateAppBody = z.object({
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
     show_tool_activity: z.boolean().optional().default(true),
-    starter_prompt: z.string().nullish()
+    starter_prompt: z.string().nullish(),
+    summarize_history: z.boolean().optional().default(true)
 });
 
 /**

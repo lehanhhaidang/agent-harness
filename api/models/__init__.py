@@ -16,7 +16,7 @@ from models.apps import (
 from models.audit import AuditEvent
 from models.base import TypeBase
 from models.channels import ChannelConnection, ChannelSeenChat
-from models.chat import Conversation, Message, MessageAttachment
+from models.chat import Conversation, ConversationSummary, Message, MessageAttachment
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
 from models.knowledge import (
@@ -50,6 +50,7 @@ __all__ = [
     "AuditEvent",
     "CodeSandboxSetting",
     "Conversation",
+    "ConversationSummary",
     "CustomProvider",
     "Deployment",
     "DeploymentApiKey",

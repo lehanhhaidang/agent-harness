@@ -32,6 +32,8 @@ class AppSettings:
     """Whether the chat shows end users which tools an answer used."""
     memory_tokens: int = SUGGESTED_MEMORY_TOKENS
     """The most tokens of earlier conversation one prompt carries."""
+    summarize_history: bool = True
+    """Whether the older part of a long conversation is summarized instead of only left out."""
 
 
 @dataclass(frozen=True, slots=True)

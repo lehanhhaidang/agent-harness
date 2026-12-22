@@ -49,6 +49,7 @@ def history_request(provider: str, credentials: dict[str, str], tools: tuple[Run
         model="vendor/some-model",
         credentials={"api_key": "test", **credentials},
         system_prompt="Be brief.",
+        history_summary="The user is called An.",
         history=[Turn("List jobs", "Here are 3 jobs.", (CALL,))],
         question="What does the third one pay?",
         tools=tools,
@@ -108,10 +109,22 @@ def test_anthropic_gets_the_call_and_its_result() -> None:
         for block in message["content"]
     ]
 
+    assert bodies[0]["messages"][0]["role"] == "user"
+    assert "The user is called An." in str(bodies[0]["messages"][0]["content"])
     asked = next(block for block in blocks if block["type"] == "tool_use")
     result = next(block for block in blocks if block["type"] == "tool_result")
     assert asked["id"] == result["tool_use_id"] == "h0_0"
     assert "Job 3 pays 20" in str(result["content"])
+
+
+@pytest.mark.parametrize("provider", ["openai", "openrouter"])
+def test_the_summary_is_sent_as_the_first_user_message_not_as_instructions(provider: str) -> None:
+    body = sent(provider, {})
+    messages = [m for m in body.get("input", body.get("messages")) if m.get("role") not in {"system", "developer"}]
+
+    assert messages[0]["role"] == "user"
+    assert "The user is called An." in str(messages[0]["content"])
+    assert "The user is called An." not in str(body.get("instructions"))
 
 
 def test_a_run_without_tools_sends_no_tool_messages() -> None:

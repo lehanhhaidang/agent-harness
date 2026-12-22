@@ -296,6 +296,8 @@
     "memory": "Trí nhớ",
     "memoryTokens": "Trí nhớ hội thoại (token)",
     "memoryTokensHint": "Phần hội thoại trước đó mà agent đọc lại ở mỗi tin nhắn, gồm tin nhắn, câu trả lời và kết quả công cụ. Phần cũ nhất bị bỏ trước. Nhớ nhiều hơn thì tốn token hơn, và không bao giờ chiếm quá nửa sức chứa của model.",
+    "summarizeHistory": "Tóm tắt tin nhắn cũ",
+    "summarizeHistoryHint": "Khi hội thoại dài, model của agent viết một bản tóm tắt ngắn cho phần cũ, sau khi đã trả lời xong. Mỗi lần tốn thêm một lượt gọi model. Tắt thì các tin nhắn cũ nhất bị quên hẳn.",
     "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán."
   },
   "prompt": {

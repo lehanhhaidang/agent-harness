@@ -288,6 +288,10 @@ export type AppResponse = {
      * Show Tool Activity
      */
     show_tool_activity: boolean;
+    /**
+     * Summarize History
+     */
+    summarize_history: boolean;
 };
 
 /**
@@ -352,6 +356,12 @@ export type AppSettingsBody = {
      * Show end users which tools an answer used.
      */
     show_tool_activity?: boolean;
+    /**
+     * Summarize History
+     *
+     * Summarize the older part of a long conversation instead of only leaving it out.
+     */
+    summarize_history?: boolean;
 };
 
 /**
@@ -1576,6 +1586,12 @@ export type CreateAppBody = {
      * Non-blank: the app starts with this prompt published. The Admin UI sends one in the admin's language.
      */
     starter_prompt?: string | null;
+    /**
+     * Summarize History
+     *
+     * Summarize the older part of a long conversation instead of only leaving it out.
+     */
+    summarize_history?: boolean;
 };
 
 /**

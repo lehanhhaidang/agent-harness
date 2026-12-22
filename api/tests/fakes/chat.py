@@ -196,15 +196,16 @@ class InMemoryChatStore:
         self.runs[run_id] = replace(run, status=MessageStatus.RUNNING)
         return True
 
-    def history(self, run: RunRecord, limit: int) -> list[Turn]:
+    def history(self, run: RunRecord, limit: int, *, after: RunId | None = None, settled: bool = False) -> list[Turn]:
+        del settled
         done = [
             r
             for r in self.runs.values()
-            if r.conversation_id == run.conversation_id
-            and r.status is MessageStatus.SUCCEEDED
-            and r.run_id != run.run_id
+            if r.conversation_id == run.conversation_id and r.status is MessageStatus.SUCCEEDED
         ]
-        return [Turn(query=r.query, answer=r.answer) for r in done][-limit:]
+        turns = [Turn(query=r.query, answer=r.answer, run_id=r.run_id) for r in done]
+        start = next((i + 1 for i, turn in enumerate(turns) if turn.run_id == after), 0)
+        return turns[start:][-limit:]
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
         run = self.runs[run_id]

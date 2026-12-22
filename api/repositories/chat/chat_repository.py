@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, case, delete, exists, func, select, update
+from sqlalchemy import CursorResult, case, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus, ToolCallStatus
@@ -407,23 +407,34 @@ class SqlChatStore:
         with self._sessions.begin() as session:
             return cast(CursorResult[Any], session.execute(statement)).rowcount == 1
 
-    def history(self, run: RunRecord, limit: int) -> list[Turn]:
+    def history(self, run: RunRecord, limit: int, *, after: RunId | None = None, settled: bool = False) -> list[Turn]:
+        mine = (Message.conversation_id == run.conversation_id, *_owned(run.owner))
         statement = (
-            select(Message.query, Message.answer, Message.tool_calls)
-            .where(
-                Message.conversation_id == run.conversation_id,
-                *_owned(run.owner),
-                Message.status == MessageStatus.SUCCEEDED,
-                Message.id != run.run_id,
-            )
-            .order_by(Message.created_at.desc())
+            select(Message.id, Message.query, Message.answer, Message.tool_calls)
+            .where(*mine, Message.status == MessageStatus.SUCCEEDED)
+            .order_by(Message.created_at.desc(), Message.id.desc())
             .limit(limit)
         )
+        if after is not None:
+            place = select(Message.created_at, Message.id).where(*mine, Message.id == after).scalar_subquery()
+            statement = statement.where(tuple_(Message.created_at, Message.id) > place)
+        if settled:
+            unfinished = (
+                select(func.min(Message.created_at))
+                .where(*mine, Message.status.not_in(TERMINAL_STATUSES))
+                .scalar_subquery()
+            )
+            statement = statement.where(or_(unfinished.is_(None), Message.created_at < unfinished))
         with self._sessions() as session:
             rows = session.execute(statement).all()
         return [
-            Turn(query=query, answer=answer, tool_calls=tuple(_tool_call(item) for item in calls or ()))
-            for query, answer, calls in reversed(rows)
+            Turn(
+                query=query,
+                answer=answer,
+                tool_calls=tuple(_tool_call(item) for item in calls or ()),
+                run_id=RunId(message_id),
+            )
+            for message_id, query, answer, calls in reversed(rows)
         ]
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
@@ -476,6 +487,7 @@ class SqlChatConfigSource:
             provider=provider,
             model=model,
             memory_tokens=app.memory_tokens,
+            summarize_history=app.summarize_history,
         )
 
 
