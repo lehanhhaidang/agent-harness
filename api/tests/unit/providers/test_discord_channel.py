@@ -125,6 +125,18 @@ def test_markdown_split_closes_and_reopens_fenced_code_blocks(lang: str) -> None
     assert parts[-1].text.endswith("```")
 
 
+@pytest.mark.parametrize("intro", ["", "Here is the file:\n"])
+@pytest.mark.parametrize("body", ["x" * 5000, '{"a": 1, ' * 600])
+def test_markdown_split_ends_for_one_long_line_inside_a_code_block(intro: str, body: str) -> None:
+    plugin = DiscordChannelPlugin(MockOutbound(answer(200, {})))
+
+    parts = plugin.prepare(f"{intro}```json\n{body}\n```", markdown=True)
+
+    assert all(len(part.text) <= 2000 for part in parts)
+    code = "".join(part.text.removeprefix(intro).replace("```json", "").replace("```", "") for part in parts)
+    assert code.replace("\n", "").replace(" ", "") == body.replace(" ", "")
+
+
 def test_plain_text_escapes_discord_markdown_and_splits_cleanly() -> None:
     plugin = DiscordChannelPlugin(MockOutbound(answer(200, {})))
 

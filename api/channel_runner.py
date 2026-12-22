@@ -10,6 +10,9 @@ import hashlib
 import logging
 import re
 import signal
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
 import discord
@@ -40,6 +43,11 @@ logger = logging.getLogger(__name__)
 RECONCILE_SECONDS = 15.0
 POLL_TIMEOUT_SECONDS = 25
 RETRY_BACKOFF_SECONDS = 5.0
+RESTART_BASE_SECONDS = 15.0
+RESTART_MAX_SECONDS = 900.0
+"""A bot that keeps failing signs in at most this rarely: Discord resets a token after 1,000 sign-ins a day."""
+STABLE_SECONDS = 300.0
+"""A bot that ran this long before it ended starts over with the shortest restart delay."""
 INTENTS_HINT = "Enable Message Content Intent in the Discord Developer Portal (Bot tab)."
 DISCORD_REVOKED = "Discord rejected this bot token. Paste a new one on Connections."
 
@@ -222,34 +230,79 @@ async def _run_discord_gateway(
         await _set_state(services, target, ChannelConnectionState.ERROR, "Discord Gateway disconnected unexpectedly.")
 
 
-async def _reconcile_targets(
+@dataclass
+class _Running:
+    """One bot's task, kept after it ends so that its restart can wait."""
+
+    signature: str
+    task: asyncio.Task[None]
+    started: float
+    failures: int = 0
+    """Short-lived attempts in a row before this one."""
+    ended: float | None = None
+
+    def restart_due(self, now: float) -> bool:
+        if not self.task.done():
+            return False
+        if self.ended is None:
+            self.ended = now
+        if self._stable:
+            return True
+        delay = min(RESTART_BASE_SECONDS * 2 ** min(self.failures, 10), RESTART_MAX_SECONDS)
+        return now - self.ended >= delay
+
+    @property
+    def next_failures(self) -> int:
+        return 0 if self._stable else self.failures + 1
+
+    @property
+    def _stable(self) -> bool:
+        return self.ended is not None and self.ended - self.started >= STABLE_SECONDS
+
+
+async def _desired_targets(
     services: ApplicationServices,
-    running: dict[DeploymentId, tuple[str, asyncio.Task[None]]],
-    proxy: str | None,
-) -> None:
+) -> dict[DeploymentId, tuple[ChannelDeploymentTarget, str, str]]:
+    """Bots that should run. One with unreadable credentials is skipped, so it cannot stop the others."""
     targets = await asyncio.to_thread(services.channel_chat.deployments.list_active_runner_targets)
     desired: dict[DeploymentId, tuple[ChannelDeploymentTarget, str, str]] = {}
     for target in targets:
-        creds = await asyncio.to_thread(services.connections.credentials, target.workspace_id, target.connection_id)
+        try:
+            creds = await asyncio.to_thread(services.connections.credentials, target.workspace_id, target.connection_id)
+        except Exception:
+            logger.exception("Cannot read the credentials of deployment %s; skipping it", target.deployment_id)
+            continue
         token = creds.get("bot_token", "").strip()
         if token:
             desired[target.deployment_id] = (target, token, _target_signature(target, token))
+    return desired
 
+
+async def _reconcile_targets(
+    services: ApplicationServices,
+    running: dict[DeploymentId, _Running],
+    proxy: str | None,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    desired = await _desired_targets(services)
     for dep_id in list(running):
-        sig, task = running[dep_id]
+        entry = running[dep_id]
         want = desired.get(dep_id)
-        if want is None or want[2] != sig or task.done():
-            task.cancel()
+        if want is None or want[2] != entry.signature:
+            entry.task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await task
+                await entry.task
             del running[dep_id]
 
+    now = clock()
     for dep_id, (target, token, sig) in desired.items():
-        if dep_id in running:
+        previous = running.get(dep_id)
+        if previous is not None and not previous.restart_due(now):
             continue
         coro = _runner_coro(services, target, token, proxy)
         if coro is not None:
-            running[dep_id] = (sig, asyncio.create_task(coro, name=f"channel-{target.channel}-{dep_id}"))
+            task = asyncio.create_task(coro, name=f"channel-{target.channel}-{dep_id}")
+            running[dep_id] = _Running(sig, task, now, previous.next_failures if previous else 0)
 
 
 def _runner_coro(services: ApplicationServices, target: ChannelDeploymentTarget, token: str, proxy: str | None) -> Any:
@@ -262,7 +315,7 @@ def _runner_coro(services: ApplicationServices, target: ChannelDeploymentTarget,
 
 async def run_supervisor(settings: HarnessSettings) -> None:
     services = build_application_services(settings)
-    running: dict[DeploymentId, tuple[str, asyncio.Task[None]]] = {}
+    running: dict[DeploymentId, _Running] = {}
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -284,11 +337,11 @@ async def run_supervisor(settings: HarnessSettings) -> None:
     finally:
         await pubsub.unsubscribe(CHANNELS_RELOAD_CHANNEL)
         await pubsub.aclose()
-        for _, task in running.values():
-            task.cancel()
-        for _, task in running.values():
+        for entry in running.values():
+            entry.task.cancel()
+        for entry in running.values():
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await task
+                await entry.task
         await services.resources.aclose()
 
 
