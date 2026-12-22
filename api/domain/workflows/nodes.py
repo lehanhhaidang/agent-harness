@@ -150,13 +150,21 @@ def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
             yield "inputs"
     if not isinstance(settings.get("webhook", False), bool):
         yield "webhook"
-    form = settings.get("form")
-    if form is not None:
-        if not _is_form(form):
-            yield "form"
-        if not inputs:
-            yield ("inputs", "form_needs_fields")
-    schedule = settings.get("schedule")
+    yield from _check_form(settings.get("form"), inputs)
+    yield from _check_schedule(settings.get("schedule"))
+
+
+def _check_form(form: Any, inputs: Any) -> Iterable[str | tuple[str, str]]:
+    """The public form shows `inputs`, so it needs at least one."""
+    if form is None:
+        return
+    if not _is_form(form):
+        yield "form"
+    if not inputs:
+        yield ("inputs", "form_needs_fields")
+
+
+def _check_schedule(schedule: Any) -> Iterable[str | tuple[str, str]]:
     if schedule is None:
         return
     if not isinstance(schedule, Mapping) or not isinstance(schedule.get("cron"), str) or not schedule["cron"].strip():

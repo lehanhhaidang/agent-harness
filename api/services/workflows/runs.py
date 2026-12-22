@@ -500,16 +500,15 @@ class WorkflowRunService:
         target: TriggerTarget,
         graph: Graph,
         trigger: RunTrigger,
-        *,
-        body: Mapping[str, Any] | None = None,
-        inputs: Mapping[str, Any] | None = None,
         reserved_id: WorkflowRunId | None = None,
+        **given: Mapping[str, Any],
     ) -> WorkflowRunId:
+        """`given` is what the run starts with: a call's `body` or a form's `inputs`."""
         if self.runs.count_queued(target.workspace_id, target.workflow_id) >= self.steps.limits.max_queued:
             raise TooManyRunsError
         start = {
-            "inputs": dict(inputs or {}),
-            "body": dict(body or {}),
+            "inputs": dict(given.get("inputs", {})),
+            "body": dict(given.get("body", {})),
             "time": self.clock().isoformat(),
             "trigger": trigger.value,
         }
