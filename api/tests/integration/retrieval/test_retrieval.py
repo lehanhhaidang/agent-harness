@@ -24,7 +24,7 @@ from services.knowledge.contracts import (
     RetrievalSettings,
     SegmentId,
 )
-from services.retrieval.contracts import Requester, RetrievalResult, RetrievalWarning
+from services.retrieval.contracts import ContextWindow, Requester, RetrievalResult, RetrievalWarning
 from services.retrieval.service import RetrievalService
 from tests.integration.knowledge_world import World, build_world
 
@@ -160,6 +160,20 @@ def test_parent_child_returns_parents_with_their_matched_children(world: World, 
     assert best.score == max(child.score for child in best.children)
     assert [c.score for c in best.children] == sorted((c.score for c in best.children), reverse=True)
     assert len({c.segment_id for c in result.chunks}) == len(result.chunks)
+
+
+def test_context_reads_the_neighboring_parents_past_their_children(world: World) -> None:
+    kb = world.knowledge_base(chunking=ParentChildChunking(parent_max_chars=400, child_max_chars=60))
+    text = "\n\n".join(f"Section {n}. " + "Some words here. " * 20 for n in range(5))
+    doc = indexed(world, kb, "handbook.txt", text)
+    parents = sorted((s for s in world.segments(doc) if s.parent_id is None), key=lambda s: s.position)
+    middle = parents[2]
+    assert middle.position - parents[1].position > 2
+
+    window = ContextWindow(world.workspace_id, (kb,), doc, middle.position, before=1, after=2)
+    chunks = SqlSearchIndex(world.sessions).read_context(window)
+
+    assert [c.position for c in chunks] == [p.position for p in parents[1:5]]
 
 
 def test_a_disabled_parent_hides_its_children(world: World, retrieval: RetrievalService) -> None:
