@@ -18,6 +18,7 @@ from services.workflows.runs import WorkflowRunService
 from tests.fakes.chat import scripted_model
 from tests.integration.controllers.test_console_auth import run_setup, sign_in
 from tests.integration.controllers.test_widget_chat import InlineQueue
+from tests.integration.controllers.test_workflow_runs import confirmed
 
 BASE = "/console/api/workflows"
 REQUESTS = "/console/api/workflow-requests"
@@ -89,7 +90,7 @@ def run_of(client: TestClient, csrf: dict[str, str], nodes: list[dict], edges: l
         f"{BASE}/{created['id']}/draft", json={"graph": {"version": 1, "nodes": nodes, "edges": edges}}, headers=csrf
     )
     assert saved.json()["problems"] == [], saved.json()
-    started = client.post(f"{BASE}/{created['id']}/runs", json={"test": True}, headers=csrf)
+    started = confirmed(client, csrf, created["id"])
     assert started.status_code == 202, started.text
     return started.json()["run_id"]
 

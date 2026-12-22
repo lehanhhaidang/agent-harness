@@ -7,11 +7,11 @@ node's result as it ends, so a worker that dies leaves a run another worker can 
 import json
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
@@ -27,34 +27,53 @@ from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLi
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.contracts import (
     CronSchedules,
+    DraftConflictError,
     InvalidGraphError,
     InvalidWorkflowError,
     NotPublishedError,
     TriggerTarget,
     WorkflowId,
     WorkflowLimits,
+    WorkflowsError,
     WorkflowStore,
 )
 from services.workflows.run_contracts import (
     TERMINAL,
+    AlreadyQueuedError,
+    Attempt,
     InvalidInputsError,
     NewRun,
     NodeFailedError,
     NodeResult,
     NodeRun,
     NodeWaitingError,
+    Pin,
+    PinOwner,
+    Resolution,
     RunLock,
     RunQueue,
     RunRecord,
     RunSummary,
     StartRequest,
     TooManyRunsError,
+    UnknownAction,
     WebhookBodyError,
     WebhookNotFoundError,
     WorkflowRunId,
     WorkflowRunStore,
 )
 from services.workflows.steps import Step, StepTools, item_output, item_scope, items_of, run_step
+from services.workflows.testing import (
+    DraftTest,
+    Plan,
+    Planner,
+    TestProblemError,
+    digest,
+    fixture,
+    has_effect,
+    selected,
+    signature,
+)
 
 UNKNOWN_OUTCOME = NodeFailedError(
     "tool_outcome_unknown",
@@ -100,6 +119,129 @@ class WorkflowRunService:
         except CollectionError as error:
             return {"error": error.code, "message": str(error)}
 
+    def _owner(self, caller: AdminCaller, workflow_id: WorkflowId) -> PinOwner:
+        return PinOwner(caller.workspace_id, workflow_id, caller.account_id)
+
+    def pins(self, caller: AdminCaller, workflow_id: WorkflowId) -> list[Pin]:
+        self.workflows.get(caller.workspace_id, workflow_id)
+        cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days)
+        return [p for p in self.runs.pins(self._owner(caller, workflow_id)) if p.updated_at >= cutoff]
+
+    def pin(self, caller: AdminCaller, workflow_id: WorkflowId, pin: Pin) -> None:
+        record = self.workflows.get(caller.workspace_id, workflow_id)
+        graph = parse(record.draft, self.graph_limits.max_nodes(caller.workspace_id))
+        node = graph.by_key.get(pin.key)
+        if node is None:
+            raise TestProblemError("pin_schema_mismatch")
+        stamp = signature(graph, node)
+        if pin.source_run_id:
+            self._verify_snapshot(caller, workflow_id, pin, stamp)
+        clean = fixture(node, pin.handle, pin.outputs, self.steps.limits)
+        self.runs.put_pin(
+            self._owner(caller, workflow_id), replace(pin, signature=stamp, outputs=clean, updated_at=self.clock())
+        )
+
+    def _verify_snapshot(self, caller: AdminCaller, workflow_id: WorkflowId, pin: Pin, stamp: str) -> None:
+        if pin.source_run_id is None:
+            raise TestProblemError("test_input_required")
+        run, results = self.get(caller, WorkflowRunId(pin.source_run_id))
+        previous = parse(run.graph, len(run.graph["nodes"]))
+        original = previous.by_key.get(pin.key)
+        if run.summary.workflow_id != workflow_id or not original or signature(previous, original) != stamp:
+            raise TestProblemError("pin_schema_mismatch")
+        result = next((r for r in results if r.key == pin.key and r.status == NodeRunStatus.SUCCEEDED), None)
+        if not result:
+            raise TestProblemError("test_input_required")
+        output = (
+            result.ports.get(pin.handle) if result.ports else result.outputs if result.handle == pin.handle else None
+        )
+        if output is None or digest(output) != digest(pin.outputs):
+            raise TestProblemError("pin_schema_mismatch")
+
+    def unpin(self, caller: AdminCaller, workflow_id: WorkflowId, key: str, handle: str) -> None:
+        self.workflows.get(caller.workspace_id, workflow_id)
+        self.runs.delete_pin(self._owner(caller, workflow_id), key, handle)
+
+    def unresolved(self, caller: AdminCaller, workflow_id: WorkflowId) -> list[UnknownAction]:
+        self.workflows.get(caller.workspace_id, workflow_id)
+        return self.runs.unresolved(caller.workspace_id, workflow_id)
+
+    def reconcile(self, caller: AdminCaller, run_id: WorkflowRunId, key: str, decision: tuple[Resolution, str]) -> None:
+        self.runs.get(caller.workspace_id, run_id)
+        record = {
+            "actor": str(caller.account_id),
+            "decision": decision[0].value,
+            "reason": decision[1],
+            "at": self.clock().isoformat(),
+        }
+        if not self.runs.reconcile(caller.workspace_id, run_id, key, record):
+            raise TestProblemError("request_conflict")
+
+    def attempts(self, caller: AdminCaller, run_id: WorkflowRunId) -> list[Attempt]:
+        self.runs.get(caller.workspace_id, run_id)
+        return self.runs.attempts(caller.workspace_id, run_id)
+
+    def prepare(self, caller: AdminCaller, workflow_id: WorkflowId, request: DraftTest) -> tuple[Plan, NewRun]:
+        record = self.workflows.get(caller.workspace_id, workflow_id)
+        if record.draft_updated_at != request.expected_draft_updated_at:
+            if request.plan_id:
+                raise TestProblemError("test_plan_stale")
+            raise DraftConflictError
+        try:
+            graph = parse(record.draft, self.graph_limits.max_nodes(caller.workspace_id))
+        except GraphShapeError as error:
+            raise InvalidGraphError(error.reason) from error
+        planner = Planner(graph, self.steps.limits, self.clock(), workflow_id, caller.account_id)
+        plan, execution = planner.plan(request, self.runs.pins(self._owner(caller, workflow_id)))
+        start = (
+            self._start_outputs(graph, StartRequest(request.inputs, request.body, True), RunTrigger.TEST)
+            if _start_of(graph).key in plan.execute
+            else {}
+        )
+        return plan, NewRun(workflow_id, None, RunTrigger.TEST, record.draft, start, caller.account_id, execution)
+
+    def test_run(self, caller: AdminCaller, workflow_id: WorkflowId, request: DraftTest) -> WorkflowRunId:
+        reserved = (
+            WorkflowRunId(uuid5(workflow_id, f"{caller.workspace_id}/{caller.account_id}/{request.request_id}"))
+            if request.request_id
+            else None
+        )
+        fingerprint = digest(request.model_dump(mode="json"))
+        if reserved and (previous := self.runs.load(reserved)):
+            if previous.execution.get("fingerprint") != fingerprint:
+                raise TestProblemError("request_conflict")
+            return reserved
+        try:
+            plan, new = self.prepare(caller, workflow_id, request)
+        except TestProblemError as exc:
+            if request.plan_id and exc.message in {
+                "test_input_required",
+                "pin_schema_mismatch",
+                "test_data_expired",
+                "target_pinned",
+                "mock_action_forbidden",
+            }:
+                raise TestProblemError("test_plan_stale") from exc
+            raise
+        if plan.plan_id != request.plan_id:
+            raise TestProblemError("test_plan_stale")
+        if plan.actions and any(item.key in plan.actions for item in self.unresolved(caller, workflow_id)):
+            raise TestProblemError("outcome_unknown")
+        if plan.actions and not request.confirm_actions:
+            raise TestProblemError("confirmation_required")
+        try:
+            return self._queue(
+                caller, replace(new, reserved_id=reserved, execution={**new.execution, "fingerprint": fingerprint})
+            )
+        except AlreadyQueuedError:
+            if (
+                reserved
+                and (previous := self.runs.load(reserved))
+                and previous.execution.get("fingerprint") == fingerprint
+            ):
+                return reserved
+            raise TestProblemError("request_conflict") from None
+
     def start(self, caller: AdminCaller, workflow_id: WorkflowId, request: StartRequest) -> WorkflowRunId:
         """Queue a run of the published version, or of the draft for a test. Raises `NotPublishedError`,
         `InvalidWorkflowError` (a draft with problems), `InvalidInputsError`, or `TooManyRunsError`."""
@@ -118,11 +260,16 @@ class WorkflowRunService:
         problems = publish_problems(graph)
         if problems:
             raise InvalidWorkflowError(problems)
+        if request.test and any(has_effect(node) for node in graph.nodes):
+            raise TestProblemError("confirmation_required")
         trigger = RunTrigger.TEST if request.test else RunTrigger.MANUAL
         start = self._start_outputs(graph, request, trigger)
+        return self._queue(caller, NewRun(workflow_id, version, trigger, raw, start, caller.account_id))
+
+    def _queue(self, caller: AdminCaller, new: NewRun) -> WorkflowRunId:
+        workflow_id, version, trigger = new.workflow_id, new.version, new.trigger
         if self.runs.count_queued(caller.workspace_id, workflow_id) >= self.steps.limits.max_queued:
             raise TooManyRunsError
-        new = NewRun(workflow_id, version, trigger, raw, start, caller.account_id)
         run_id = self.runs.create(caller.workspace_id, new)
         self.audit.record(
             NewAuditEvent(
@@ -194,6 +341,8 @@ class WorkflowRunService:
     def fire_schedules(self, limit: int = 100) -> int:
         """Called every minute by `beat`: start the workflows whose schedule is due, and set their next time."""
         now, started = self.clock(), 0
+        for waiting in self.runs.due(now, limit):
+            self.queue.enqueue(waiting)
         for target in self.workflows.due(now, limit):
             try:
                 graph = self._published(target)
@@ -234,12 +383,20 @@ class WorkflowRunService:
         return graph
 
     def _start_system(
-        self, target: TriggerTarget, graph: Graph, trigger: RunTrigger, body: Mapping[str, Any] | None
+        self,
+        target: TriggerTarget,
+        graph: Graph,
+        trigger: RunTrigger,
+        body: Mapping[str, Any] | None,
+        *,
+        reserved_id: WorkflowRunId | None = None,
     ) -> WorkflowRunId:
         if self.runs.count_queued(target.workspace_id, target.workflow_id) >= self.steps.limits.max_queued:
             raise TooManyRunsError
         start = {"inputs": {}, "body": dict(body or {}), "time": self.clock().isoformat(), "trigger": trigger.value}
-        new = NewRun(target.workflow_id, target.published_version, trigger, dump(graph), start, None)
+        new = NewRun(
+            target.workflow_id, target.published_version, trigger, dump(graph), start, None, reserved_id=reserved_id
+        )
         run_id = self.runs.create(target.workspace_id, new)
         self.audit.record(
             NewAuditEvent(
@@ -252,6 +409,32 @@ class WorkflowRunService:
         )
         self.queue.enqueue(run_id)
         return run_id
+
+    def _notify_failure(self, run: RunRecord) -> None:
+        """Only a final production failure triggers handlers, never a recovery branch or an error handler's child."""
+        summary = run.summary
+        if summary.status is not WorkflowRunStatus.FAILED or summary.trigger in {RunTrigger.ERROR, RunTrigger.TEST}:
+            return
+        failed = next(
+            (n.key for n in self.runs.node_runs(summary.id) if n.status is NodeRunStatus.FAILED and n.handle is None),
+            None,
+        )
+        body = {
+            "workflow_id": str(summary.workflow_id),
+            "run_id": str(summary.id),
+            "node": failed,
+            "code": summary.error_code,
+            "link": f"/workflows/{summary.workflow_id}/runs?run={summary.id}",
+        }
+        for target in self.workflows.error_handlers(run.workspace_id, summary.workflow_id):
+            if target.workflow_id == summary.workflow_id:
+                continue
+            reserved = WorkflowRunId(uuid5(summary.id, f"error:{target.workflow_id}"))
+            try:
+                graph = self._published(target)
+                self._start_system(target, graph, RunTrigger.ERROR, body, reserved_id=reserved)
+            except (AlreadyQueuedError, WorkflowsError):
+                continue
 
     # ---------- the worker ----------
 
@@ -268,6 +451,11 @@ class WorkflowRunService:
                 return True
             if self.runs.mark_running(run_id):
                 self._drive(run)
+                after = self.runs.load(run_id)
+                if after and after.summary.status in TERMINAL:
+                    self._notify_failure(after)
+                    if run.execution.get("parent_id"):
+                        self.continue_after(run_id)
             return True
 
     def continue_after(self, waiting_on: UUID) -> None:
@@ -279,6 +467,8 @@ class WorkflowRunService:
     def fail_unexpectedly(self, run_id: WorkflowRunId) -> None:
         """Called by the task when `advance` raised: end the run as failed. No-op once it ended."""
         self.runs.finish(run_id, WorkflowRunStatus.FAILED, {}, NodeFailedError("internal_error", "The run failed."))
+        if after := self.runs.load(run_id):
+            self._notify_failure(after)
 
     def _drive(self, run: RunRecord) -> None:
         try:
@@ -286,10 +476,10 @@ class WorkflowRunService:
         except GraphShapeError as error:
             self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(error.reason))
             return
-        if problems := publish_problems(graph):
+        if "execute" not in run.execution and (problems := publish_problems(graph)):
             self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(problems[0].code))
             return
-        self._advance(run, graph)
+        self._advance(run, selected(graph, run.execution))
 
     def _advance(self, run: RunRecord, graph: Graph) -> None:
         while True:
@@ -312,7 +502,7 @@ class WorkflowRunService:
             if not following.ready:
                 self.runs.finish(run.summary.id, WorkflowRunStatus.SUCCEEDED, _end_outputs(graph, nodes))
                 return
-            if not self._run_node(current, graph.by_key[following.ready[0]], nodes):
+            if not self._run_node(current, graph.by_key[following.ready[0]], nodes, graph):
                 return
 
     def _nodes(self, run: RunRecord) -> dict[str, NodeRun]:
@@ -331,9 +521,14 @@ class WorkflowRunService:
                 return self._fail(run, graph.by_key[key], UNKNOWN_OUTCOME)
         return True
 
-    def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun]) -> bool:
+    def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun], graph: Graph) -> bool:
         """Run one node and store its result. False when the run ended because of it."""
-        scope = _scope(run, nodes)
+        if mock := run.execution.get("mocks", {}).get(node.key):
+            self.runs.begin_node(run, node.key, {})
+            handle = next(iter(mock))
+            self.runs.finish_node(run.summary.id, node.key, NodeResult(mock[handle], handle, ports=mock))
+            return True
+        scope, ports = _bindings(run, node, nodes, graph)
         try:
             inputs = _inputs(node, scope)
         except VariableMissingError as error:
@@ -349,7 +544,22 @@ class WorkflowRunService:
             else:
                 self.runs.begin_node(run, node.key, inputs)
             try:
-                result = self._execute(run, node, scope, earlier if waited and attempt == 1 else None, attempt)
+                step = Step(
+                    run.workspace_id,
+                    run.summary.id,
+                    node.key,
+                    node.type,
+                    node.settings,
+                    scope,
+                    attempt,
+                    earlier=dict(earlier.outputs) if earlier else {},
+                    workflow_id=run.summary.workflow_id,
+                    version=node.version,
+                    linked=_linked(run, node),
+                    graph=graph,
+                    ports=ports,
+                )
+                result = self._execute(run, node, step, earlier)
             except NodeWaitingError as waiting:
                 self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
                 self.runs.wait_node(run.summary.id, node.key, waiting.waiting_on, waiting.outputs)
@@ -357,43 +567,93 @@ class WorkflowRunService:
                     waiting.then()
                 return False
             except NodeFailedError as error:
-                if attempt < attempts:
+                if attempt < attempts and error.code not in {
+                    "tool_outcome_unknown",
+                    "delivery_outcome_unknown",
+                    "forbidden",
+                    "approval_required",
+                    "invalid_inputs",
+                    "variable_missing",
+                }:
+                    self.runs.fail_node(run.summary.id, node.key, error, None)
+                    self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
                     self.sleep(self.steps.limits.retry_seconds)
+                    if (latest := self.runs.load(run.summary.id)) and latest.stop_requested:
+                        self.runs.finish(run.summary.id, WorkflowRunStatus.STOPPED, {})
+                        return False
+                    started = time.monotonic()
                     continue
                 self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
                 return self._fail(run, node, error)
             self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
             self.runs.finish_node(run.summary.id, node.key, result)
             return True
-        return True  # pragma: no cover - the loop always returns
+        raise AssertionError("Expected a positive attempt count")
 
-    def _execute(
-        self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None, attempt: int
-    ) -> NodeResult:
+    def _execute(self, run: RunRecord, node: Node, step: Step, earlier: NodeRun | None) -> NodeResult:
         if node.type is NodeType.FOR_EACH:
-            return self._for_each(run, node, scope, earlier)
+            return self._for_each(run, node, step.scope, earlier)
         if node.type is NodeType.LOOP:
-            return self._loop(run, node, scope, earlier)
-        step = Step(
-            run.workspace_id,
-            run.summary.id,
-            node.key,
-            node.type,
-            node.settings,
-            scope,
-            attempt,
-            earlier=dict(earlier.outputs) if earlier else {},
-            workflow_id=run.summary.workflow_id,
-            version=node.version,
-            linked=_linked(run, node),
-        )
+            return self._loop(run, node, step.scope, earlier)
+        if node.type is NodeType.EXECUTE_WORKFLOW:
+            return self._child(run, step)
         return run_step(step, self.steps)
+
+    def _child(self, run: RunRecord, step: Step) -> NodeResult:
+        child_id = WorkflowRunId(uuid5(run.summary.id, step.key))
+        child = self.runs.load(child_id)
+        if child is None:
+            child_id = self._spawn(run, step, child_id)
+        elif child.workspace_id != run.workspace_id or child.execution.get("parent_id") != str(run.summary.id):
+            raise NodeFailedError("child_conflict")
+        elif child.summary.status in TERMINAL:
+            if child.summary.status is WorkflowRunStatus.SUCCEEDED:
+                return NodeResult({"run_id": str(child_id), "outputs": dict(child.outputs)}, "out")
+            raise NodeFailedError("child_failed", child.error_message or "Child workflow did not succeed.")
+        callback = (
+            partial(self.queue.enqueue, child_id)
+            if child is None or child.summary.status is WorkflowRunStatus.QUEUED
+            else None
+        )
+        raise NodeWaitingError(child_id, {"run_id": str(child_id)}, then=callback)
+
+    def _spawn(self, run: RunRecord, step: Step, child_id: WorkflowRunId) -> WorkflowRunId:
+        workflow_id = WorkflowId(UUID(step.settings["workflow_id"]))
+        version = step.settings["version"]
+        chain = [*run.execution.get("ancestors", []), str(run.summary.workflow_id)]
+        if str(workflow_id) in chain:
+            raise NodeFailedError("recursive_workflow")
+        if self.runs.count_queued(run.workspace_id, workflow_id) >= self.steps.limits.max_queued:
+            raise NodeFailedError("queue_full")
+        try:
+            raw = self.workflows.version(run.workspace_id, workflow_id, version).graph
+            graph = parse(raw, self.graph_limits.max_nodes(run.workspace_id))
+            request = StartRequest(inputs=fill_all(step.settings.get("inputs", {}), step.scope))
+            start = self._start_outputs(graph, request, run.summary.trigger)
+        except (GraphShapeError, WorkflowsError, VariableMissingError) as exc:
+            raise NodeFailedError("invalid_child_workflow") from exc
+        execution = {"parent_id": str(run.summary.id), "ancestors": chain}
+        new = NewRun(
+            workflow_id,
+            version,
+            run.summary.trigger,
+            raw,
+            start,
+            run.summary.started_by,
+            execution,
+            reserved_id=child_id,
+        )
+        return self.runs.create(run.workspace_id, new)
 
     def _for_each(self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None) -> NodeResult:
         """Items one after another, each stored as it ends; a worker taking over continues after the last one, and
         an item that waits for an agent or a person makes the whole node wait."""
         try:
             items = items_of(node.settings, scope, self.steps.limits.max_items)
+            if size := node.settings.get("batch_size"):
+                if size > self.steps.limits.max_items:
+                    raise NodeFailedError("invalid_batch_size")
+                items = [items[i : i + size] for i in range(0, len(items), size)]
         except VariableMissingError as error:
             raise NodeFailedError("variable_missing", f"No value for {error.reference}.") from error
         inner = node.settings["step"]
@@ -427,6 +687,8 @@ class WorkflowRunService:
                     raise
             self.runs.progress_node(run.summary.id, node.key, {"items": done})
         results = [item["output"] for item in done if item["status"] == "succeeded"]
+        if node.settings.get("flatten"):
+            results = [value for row in results for value in (row if isinstance(row, list) else [row])]
         return NodeResult({"results": results, "items": done}, "out")
 
     def _loop(self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None) -> NodeResult:
@@ -524,8 +786,34 @@ def _finished(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Finished]
     for key, node in nodes.items():
         if key not in graph.by_key or node.status in {NodeRunStatus.RUNNING, NodeRunStatus.WAITING}:
             continue
-        finished[key] = Finished(handle=node.handle)
+        finished[key] = Finished(handle=node.handle, handles=frozenset(node.ports))
     return finished
+
+
+def _bindings(
+    run: RunRecord, node: Node, nodes: Mapping[str, NodeRun], graph: Graph
+) -> tuple[dict[str, Any], dict[str, Mapping[str, Any]]]:
+    scope = _scope(run, nodes)
+    ports: dict[str, Mapping[str, Any]] = {}
+    for edge in graph.incoming(node.key):
+        source = nodes.get(edge.source)
+        if source is None or source.key not in scope:
+            continue
+        if source.ports:
+            if edge.handle not in source.ports:
+                continue
+            scope[source.key] = source.ports[edge.handle]
+        elif source.handle != edge.handle:
+            continue
+        ports[edge.target_port] = scope[source.key]
+    binding = node.settings.get("source") or (node.settings.get("structured") or {}).get("source")
+    if isinstance(binding, Mapping) and isinstance(binding.get("node_key"), str):
+        origin = nodes.get(binding["node_key"])
+        if origin and origin.ports:
+            port = str(binding.get("port", "out"))
+            if port != "out" or "out" in origin.ports:
+                scope[origin.key] = origin.ports.get(port, {})
+    return scope, ports
 
 
 def _scope(run: RunRecord, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
@@ -555,13 +843,13 @@ def _end_outputs(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
 
 
 def _inputs(node: Node, scope: Mapping[str, Any]) -> dict[str, Any]:
-    if node.type is NodeType.FILTER:
+    if node.type in {NodeType.FILTER, NodeType.SWITCH, NodeType.HTTP_REQUEST, NodeType.RSS_FEED_READ}:
         return dict(node.settings)
     return fill_all(dict(node.settings), scope) if node.type not in INNER_STEPS else {}
 
 
 def _linked(run: RunRecord, node: Node) -> bool:
-    if node.type is not NodeType.FILTER:
+    if node.type not in {NodeType.FILTER, NodeType.SWITCH}:
         return False
     binding = node.settings["source"]
     if len(binding["path"]) != 1:

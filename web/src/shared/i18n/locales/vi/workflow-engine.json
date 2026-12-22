@@ -1,0 +1,34 @@
+{
+  "workflows": {
+    "engine": {
+      "child": "Workflow đã xuất bản",
+      "version": "Phiên bản cố định",
+      "inputs": "Ánh xạ đầu vào",
+      "key": "Tên",
+      "value": "Giá trị",
+      "port": "Cổng nguồn",
+      "all": "Đưa mỗi mục đến tất cả nhánh phù hợp",
+      "branches": "Các nhánh theo thứ tự ưu tiên",
+      "fallback": "Các mục không khớp quy tắc nào đi đến cổng fallback.",
+      "add": "Thêm nhánh",
+      "code": "Mã lỗi",
+      "reason": "Bằng chứng và lý do",
+      "absolute": "Chờ đến thời điểm cụ thể",
+      "until": "Ngày giờ kèm độ lệch UTC",
+      "seconds": "Số giây chờ",
+      "pass": "Chuyển tiếp nguyên dữ liệu đầu vào.",
+      "batch": "Xử lý theo lô",
+      "size": "Số mục mỗi lô",
+      "flatten": "Làm phẳng một cấp kết quả",
+      "review": "Đối soát kết quả chưa rõ",
+      "reviewHint": "Kiểm tra nhật ký phía nhà cung cấp trước khi ghi nhận. Việc lưu quyết định không tự chạy lại thao tác.",
+      "resolve": "Ghi nhận quyết định",
+      "decision": "Quyết định",
+      "confirmed": "Thao tác đã hoàn thành",
+      "retryAllowed": "Có thể thử lại an toàn",
+      "errorSource": "Chạy khi quy trình này thất bại",
+      "disabled": "Tắt",
+      "errorHint": "Thay thế lịch chạy và webhook. Bật quy trình sau khi xuất bản. Start.body chứa workflow_id, run_id, node, code và link khi bản chính thức thất bại sau lần thử cuối."
+    }
+  }
+}

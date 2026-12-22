@@ -139,6 +139,7 @@ from services.tools.custom_contracts import (
 )
 from services.tools.trial import ToolNeedsChatError
 from services.workflows.contracts import (
+    DraftConflictError,
     InvalidGraphError,
     InvalidWorkflowError,
     InvalidWorkflowNameError,
@@ -156,6 +157,7 @@ from services.workflows.run_contracts import (
     WebhookBodyError,
     WebhookNotFoundError,
 )
+from services.workflows.testing import TestProblemError
 
 ConsoleError = (
     SetupAgentError
@@ -256,6 +258,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     VersionNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_version_not_found"),
     WorkflowNameTakenError: (status.HTTP_409_CONFLICT, "workflow_name_taken"),
     InvalidWorkflowNameError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow_name"),
+    TestProblemError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "test_problem"),
+    DraftConflictError: (status.HTTP_409_CONFLICT, "draft_conflict"),
     InvalidGraphError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_graph"),
     InvalidWorkflowError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_workflow"),
     NotPublishedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_not_published"),
@@ -316,6 +320,10 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
     content: dict[str, object] = {"code": code, "message": error.message}
     if isinstance(error, InvalidWorkflowError):
         content["problems"] = [{"code": p.code, "node": p.node, "setting": p.setting} for p in error.problems]
+    if isinstance(error, TestProblemError):
+        content["code"] = error.message
+        if error.message in {"test_plan_stale", "request_conflict", "outcome_unknown"}:
+            status_code = status.HTTP_409_CONFLICT
     if isinstance(error, InvalidGraphError):
         content["reason"] = error.reason
     if isinstance(error, ConnectionInUseError):

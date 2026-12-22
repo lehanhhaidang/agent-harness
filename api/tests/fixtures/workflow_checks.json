@@ -1,6 +1,122 @@
 {
   "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order.",
   "outputs": {
+    "edit_fields": [
+      "count",
+      "items",
+      "received"
+    ],
+    "date_time": [
+      "count",
+      "items",
+      "received"
+    ],
+    "split_out": [
+      "count",
+      "items",
+      "received"
+    ],
+    "aggregate": [
+      "count",
+      "items",
+      "received"
+    ],
+    "sort": [
+      "count",
+      "items",
+      "received"
+    ],
+    "limit": [
+      "count",
+      "items",
+      "received"
+    ],
+    "remove_duplicates": [
+      "count",
+      "discarded",
+      "items",
+      "received"
+    ],
+    "summarize": [
+      "count",
+      "items",
+      "received"
+    ],
+    "merge": [
+      "count",
+      "items",
+      "received",
+      "unmatched_a",
+      "unmatched_b"
+    ],
+    "compare_datasets": [
+      "count",
+      "different",
+      "items",
+      "only_a",
+      "only_b",
+      "received",
+      "same"
+    ],
+    "code": [
+      "count",
+      "items",
+      "received"
+    ],
+    "html": [
+      "count",
+      "items",
+      "received"
+    ],
+    "markdown": [
+      "count",
+      "items",
+      "received"
+    ],
+    "xml": [
+      "count",
+      "items",
+      "received"
+    ],
+    "switch": [
+      "items"
+    ],
+    "wait": [
+      "resumed_at"
+    ],
+    "execute_workflow": [
+      "outputs",
+      "run_id"
+    ],
+    "stop_error": [],
+    "no_op": [
+      "data",
+      "items"
+    ],
+    "http_request": [
+      "count",
+      "items"
+    ],
+    "rss_feed_read": [
+      "count",
+      "items"
+    ],
+    "extract_from_file": [
+      "count",
+      "items"
+    ],
+    "convert_to_file": [
+      "count",
+      "items"
+    ],
+    "compression": [
+      "count",
+      "items"
+    ],
+    "data_table": [
+      "count",
+      "items"
+    ],
     "start": [
       "body",
       "inputs",

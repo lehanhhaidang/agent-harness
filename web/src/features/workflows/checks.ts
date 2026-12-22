@@ -1,3 +1,6 @@
+import { TRANSFORM_DEFAULTS, transformProblems, structuredPaths } from "./transform-config";
+import { resourceDefaults, resourceProblems } from "./resource-config";
+import { controlDefaults, controlProblems } from "./control-config";
 /**
  * What blocks publishing a workflow, found in the browser as the admin edits (spec P4-06, item 4).
  *
@@ -6,7 +9,15 @@
  * whether agents, tools, and knowledge bases exist. Both sides run the cases in
  * `api/tests/fixtures/workflow_checks.json`, so they cannot drift apart unnoticed.
  */
-import { CAN_FAIL, type Graph, type GraphNode, handlesOf, type NodeKind } from "./graph";
+import {
+  familyMap,
+  inputsOf,
+  CAN_FAIL,
+  type Graph,
+  type GraphNode,
+  handlesOf,
+  type NodeKind,
+} from "./graph";
 
 export type Problem = { code: string; node: string | null; setting: string | null };
 
@@ -62,6 +73,14 @@ function structureProblems(graph: Graph): Problem[] {
   const starts = graph.nodes.filter((node) => node.type === "start");
   if (starts.length !== 1) problems.push(problem("one_start_needed"));
   if (!graph.nodes.some((node) => node.type === "end")) problems.push(problem("end_needed"));
+  for (const node of graph.nodes) {
+    const ports = inputsOf(node);
+    if (ports.length > 1)
+      for (const port of ports) {
+        if (graph.edges.filter((e) => e.target === node.key && e.target_port === port).length !== 1)
+          problems.push(problem("pair_input_required", node.key, port));
+      }
+  }
   const seen = new Set<string>();
   for (const edge of graph.edges) {
     const source = byKey.get(edge.source);
@@ -76,7 +95,9 @@ function structureProblems(graph: Graph): Problem[] {
     if (target.type === "start" || edge.source === edge.target) {
       problems.push(problem("invalid_edge", target.key));
     }
-    const id = `${edge.source}\u0000${edge.handle}\u0000${edge.target}`;
+    if (target.type !== "start" && !inputsOf(target).includes(edge.target_port ?? "in"))
+      problems.push(problem("invalid_target_port", target.key, edge.target_port ?? "in"));
+    const id = `${edge.target_port ?? "in"}:${edge.source}\u0000${edge.handle}\u0000${edge.target}`;
     if (seen.has(id)) problems.push(problem("duplicate_edge", source.key));
     seen.add(id);
   }
@@ -159,12 +180,16 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
       !isObject(source) ||
       typeof source.node_key !== "string" ||
       !before.has(source.node_key) ||
-      source.port !== "out" ||
+      (source.port !== "out" &&
+        !graph.nodes.some(
+          (n) => n.key === source.node_key && handlesOf(n).includes(String(source.port)),
+        )) ||
       !Array.isArray(source.path) ||
       !source.path.length ||
-      !graph.nodes
-        .find((n) => n.key === source.node_key)
-        ?.definition?.outputs.includes(String(source.path[0]))
+      !graph.nodes.some(
+        (n) =>
+          n.key === source.node_key && outputsOf(n).includes(String((source.path as unknown[])[0])),
+      )
     )
       result.push(problem("unknown_variable", node.key, "source"));
     if (
@@ -467,10 +492,13 @@ function endProblems(settings: Settings): Found[] {
 }
 
 const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
+  ...familyMap(TRANSFORM_DEFAULTS, (kind) => (s: Settings) => transformProblems(kind, s)),
+  ...familyMap(resourceDefaults, (kind) => (s: Settings) => resourceProblems(kind, s)),
+  ...familyMap(controlDefaults, (kind) => (s: Settings) => controlProblems(kind, s)),
   filter: () => [],
   start: startProblems,
-  agent: agentProblems,
-  llm: llmProblems,
+  agent: (s) => [...agentProblems(s), ...transformProblems("agent", s)],
+  llm: (s) => [...llmProblems(s), ...transformProblems("llm", s)],
   tool: toolProblems,
   knowledge: knowledgeProblems,
   condition: conditionProblems,
@@ -502,6 +530,7 @@ function textsIn(value: unknown): string[] {
 function outputsOf(node: GraphNode): string[] {
   const fields = [...(node.definition?.outputs ?? [])];
   if (CAN_FAIL.includes(node.type) && node.settings.on_error === "branch") fields.push("error");
+  if (node.type === "agent" || node.type === "llm") fields.push(...structuredPaths(node.settings));
   return fields;
 }
 
@@ -510,7 +539,14 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
   const byKey = new Map(graph.nodes.map((item) => [item.key, item]));
   const problems: Problem[] = [];
   for (const [setting, value] of Object.entries(node.settings)) {
-    const inner = isObject(value) ? (INNER_NAMES[`${node.type}.${setting}`] ?? []) : [];
+    const inner =
+      ["http_request", "rss_feed_read"].includes(node.type) &&
+      node.settings.source &&
+      ["url", "headers", "body", "query"].includes(setting)
+        ? ["item"]
+        : isObject(value)
+          ? (INNER_NAMES[`${node.type}.${setting}`] ?? [])
+          : [];
     for (const text of textsIn(value)) {
       for (const match of text.matchAll(REFERENCE)) {
         const path = (match[2] ?? "").split(".").filter(Boolean);

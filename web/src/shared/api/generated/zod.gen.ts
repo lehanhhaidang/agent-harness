@@ -234,6 +234,13 @@ export const zBodyUploadKnowledgeFile = z.object({
 });
 
 /**
+ * Body_upload_workflow_file
+ */
+export const zBodyUploadWorkflowFile = z.object({
+    file: z.string()
+});
+
+/**
  * CallerResponse
  */
 export const zCallerResponse = z.object({
@@ -347,6 +354,35 @@ export const zCheckSubjectResponse = z.object({
     ]),
     name: z.string()
 });
+
+/**
+ * Choice
+ */
+export const zChoice = z.object({
+    channel: z.string().optional().default(''),
+    id: z.string(),
+    kind: z.string(),
+    name: z.string()
+});
+
+/**
+ * ClaimInfo
+ */
+export const zClaimInfo = z.object({
+    id: z.uuid(),
+    node: z.string(),
+    run_id: z.uuid(),
+    state: z.string()
+});
+
+/**
+ * ColumnKind
+ */
+export const zColumnKind = z.enum([
+    'string',
+    'number',
+    'boolean'
+]);
 
 /**
  * ConfirmationRequest
@@ -635,6 +671,13 @@ export const zDocumentResponse = z.object({
 });
 
 /**
+ * DraftTestStarted
+ */
+export const zDraftTestStarted = z.object({
+    run_id: z.uuid()
+});
+
+/**
  * EmbedSettingsResponse
  */
 export const zEmbedSettingsResponse = z.object({
@@ -684,6 +727,25 @@ export const zEnabledBody = z.object({
 export const zExternalSourceBody = z.object({
     api_id: z.uuid(),
     knowledge_id: z.string().min(1).max(512)
+});
+
+/**
+ * FileRef
+ */
+export const zFileRef = z.object({
+    expires_at: z.iso.datetime(),
+    file_id: z.uuid(),
+    mime: z.string(),
+    name: z.string(),
+    size: z.int()
+});
+
+/**
+ * FixtureBody
+ */
+export const zFixtureBody = z.object({
+    outputs: z.record(z.string(), z.unknown()),
+    source_run_id: z.uuid().nullish()
 });
 
 /**
@@ -833,6 +895,16 @@ export const zExternalApiResponse = z.object({
     knowledge_base_count: z.int(),
     name: z.string(),
     timeout_seconds: z.int()
+});
+
+/**
+ * ImportConfirmation
+ */
+export const zImportConfirmation = z.object({
+    mapping: z.record(z.string(), z.string()),
+    package: z.record(z.string(), z.unknown()),
+    preview_id: z.string(),
+    request_id: z.uuid()
 });
 
 /**
@@ -1045,6 +1117,31 @@ export const zMessageStatus = z.enum([
 ]);
 
 /**
+ * Mode
+ */
+export const zMode = z.enum([
+    'node',
+    'until',
+    'workflow'
+]);
+
+/**
+ * DraftTest
+ */
+export const zDraftTest = z.object({
+    body: z.record(z.string(), z.unknown()).nullish(),
+    confirm_actions: z.boolean().optional().default(false),
+    expected_draft_updated_at: z.iso.datetime(),
+    ignore_pins: z.boolean().optional().default(false),
+    inputs: z.record(z.string(), z.unknown()).optional(),
+    mode: zMode.optional().default('workflow'),
+    plan_id: z.string().nullish(),
+    request_id: z.uuid().nullish(),
+    samples: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    target: z.string().nullish()
+});
+
+/**
  * ModelBody
  */
 export const zModelBody = z.object({
@@ -1135,9 +1232,51 @@ export const zNodeRunStatus = z.enum([
 ]);
 
 /**
+ * Attempt
+ */
+export const zAttempt = z.object({
+    attempt: z.int(),
+    error_code: z.string().nullable(),
+    error_message: z.string().nullable(),
+    finished_at: z.iso.datetime().nullable(),
+    inputs: z.record(z.string(), z.unknown()),
+    key: z.string(),
+    outputs: z.record(z.string(), z.unknown()),
+    ports: z.record(z.string(), z.record(z.string(), z.unknown())),
+    source: z.string(),
+    started_at: z.iso.datetime(),
+    status: zNodeRunStatus
+});
+
+/**
  * NodeType
  */
 export const zNodeType = z.enum([
+    'edit_fields',
+    'date_time',
+    'split_out',
+    'aggregate',
+    'sort',
+    'limit',
+    'remove_duplicates',
+    'summarize',
+    'merge',
+    'compare_datasets',
+    'code',
+    'html',
+    'markdown',
+    'xml',
+    'http_request',
+    'extract_from_file',
+    'convert_to_file',
+    'data_table',
+    'compression',
+    'rss_feed_read',
+    'wait',
+    'execute_workflow',
+    'stop_error',
+    'no_op',
+    'switch',
     'filter',
     'start',
     'agent',
@@ -1285,7 +1424,7 @@ export const zPath = z.array(z.union([z.string(), z.int()])).min(1);
 export const zBinding = z.object({
     node_key: z.string(),
     path: zPath,
-    port: z.literal('out')
+    port: z.string().min(1)
 });
 
 /**
@@ -1297,6 +1436,29 @@ export const zPendingFileResponse = z.object({
     id: z.uuid(),
     name: z.string(),
     size_bytes: z.int()
+});
+
+/**
+ * Pin
+ */
+export const zPin = z.object({
+    handle: z.string(),
+    key: z.string(),
+    outputs: z.record(z.string(), z.unknown()),
+    signature: z.string(),
+    source_run_id: z.uuid().nullish(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * Plan
+ */
+export const zPlan = z.object({
+    actions: z.array(z.string()),
+    costly: z.array(z.string()),
+    execute: z.array(z.string()),
+    plan_id: z.string(),
+    reuse: z.array(z.string())
 });
 
 /**
@@ -1567,6 +1729,19 @@ export const zRerankProviderResponse = z.object({
 });
 
 /**
+ * Resolution
+ */
+export const zResolution = z.enum(['confirmed', 'retry_allowed']);
+
+/**
+ * ResolutionBody
+ */
+export const zResolutionBody = z.object({
+    decision: zResolution,
+    reason: z.string().min(1)
+});
+
+/**
  * RetrievalMethod
  */
 export const zRetrievalMethod = z.enum([
@@ -1808,6 +1983,7 @@ export const zRunStarted = z.object({
  * RunTrigger
  */
 export const zRunTrigger = z.enum([
+    'error',
     'manual',
     'test',
     'schedule',
@@ -2014,6 +2190,36 @@ export const zDeploymentResponse = z.object({
 });
 
 /**
+ * Slot
+ */
+export const zSlot = z.object({
+    alias: z.string().regex(/^slot_[0-9]+$/),
+    channel: z.string().optional().default(''),
+    kind: z.string()
+});
+
+/**
+ * Package
+ */
+export const zPackage = z.object({
+    dependencies: z.array(zSlot),
+    description: z.string().max(1000).optional().default(''),
+    format_version: z.int(),
+    graph: z.record(z.string(), z.unknown()),
+    name: z.string().min(1).max(100)
+});
+
+/**
+ * Preview
+ */
+export const zPreview = z.object({
+    choices: z.array(zChoice),
+    dependencies: z.array(zSlot),
+    preview_id: z.string(),
+    warnings: z.array(z.string())
+});
+
+/**
  * StandaloneAccessMode
  */
 export const zStandaloneAccessMode = z.enum(['public', 'private']);
@@ -2085,6 +2291,26 @@ export const zStopped = z.object({
     created_at: z.iso.datetime(),
     run_id: z.uuid(),
     type: z.literal('stopped').optional().default('stopped')
+});
+
+/**
+ * TableInfo
+ */
+export const zTableInfo = z.object({
+    columns: z.record(z.string(), zColumnKind),
+    id: z.uuid(),
+    key: z.string(),
+    name: z.string().min(1).max(100),
+    schema_version: z.int()
+});
+
+/**
+ * TableSchema
+ */
+export const zTableSchema = z.object({
+    columns: z.record(z.string(), zColumnKind),
+    key: z.string(),
+    name: z.string().min(1).max(100)
 });
 
 /**
@@ -2518,6 +2744,15 @@ export const zAvailableToolResponse = z.object({
 });
 
 /**
+ * UnknownAction
+ */
+export const zUnknownAction = z.object({
+    at: z.iso.datetime(),
+    key: z.string(),
+    run_id: z.uuid()
+});
+
+/**
  * UpdateConnectionBody
  */
 export const zUpdateConnectionBody = z.object({
@@ -2718,6 +2953,7 @@ export const zWorkflowNodeRunResponse = z.object({
     key: z.string(),
     output_tokens: z.int(),
     outputs: z.record(z.string(), z.unknown()),
+    ports: z.record(z.string(), z.record(z.string(), z.unknown())),
     started_at: z.iso.datetime().nullable(),
     status: zNodeRunStatus
 });
@@ -2793,6 +3029,7 @@ export const zWorkflowRunResponse = z.object({
     graph: z.record(z.string(), z.unknown()),
     id: z.uuid(),
     nodes: z.array(zWorkflowNodeRunResponse),
+    origins: z.record(z.string(), z.record(z.string(), z.string())),
     outputs: z.record(z.string(), z.unknown()),
     start: z.record(z.string(), z.unknown()),
     started_by: z.uuid().nullable(),
@@ -2851,6 +3088,7 @@ export const zControllersConsoleAuthSessionResponse = z.object({
  * DraftBody
  */
 export const zControllersConsoleWorkflowsDraftBody = z.object({
+    expected_draft_updated_at: z.iso.datetime().nullish(),
     graph: z.record(z.string(), z.unknown())
 });
 
@@ -4143,6 +4381,89 @@ export const zAnswerWorkflowRequestPath = z.object({
  */
 export const zAnswerWorkflowRequestResponse = z.void();
 
+export const zListWorkflowClaimsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Claims
+ *
+ * Successful Response
+ */
+export const zListWorkflowClaimsResponse = z.array(zClaimInfo);
+
+export const zReleaseWorkflowClaimPath = z.object({
+    workflow_id: z.uuid(),
+    claim_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zReleaseWorkflowClaimResponse = z.void();
+
+export const zUploadWorkflowFileBody = zBodyUploadWorkflowFile;
+
+/**
+ * Successful Response
+ */
+export const zUploadWorkflowFileResponse = zFileRef;
+
+export const zDownloadWorkflowFilePath = z.object({
+    file_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDownloadWorkflowFileResponse = z.string();
+
+export const zImportWorkflowPackageBody = zImportConfirmation;
+
+/**
+ * Response Import Workflow Package
+ *
+ * Successful Response
+ */
+export const zImportWorkflowPackageResponse = z.uuid();
+
+export const zExportWorkflowPackagePath = z.object({
+    workflow_id: z.uuid()
+});
+
+export const zExportWorkflowPackageQuery = z.object({
+    version: z.int().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zExportWorkflowPackageResponse = zPackage;
+
+/**
+ * Body
+ */
+export const zPreviewWorkflowPackageBody = z.record(z.string(), z.unknown());
+
+/**
+ * Successful Response
+ */
+export const zPreviewWorkflowPackageResponse = zPreview;
+
+/**
+ * Response List Workflow Tables
+ *
+ * Successful Response
+ */
+export const zListWorkflowTablesResponse = z.array(zTableInfo);
+
+export const zCreateWorkflowTableBody = zTableSchema;
+
+/**
+ * Successful Response
+ */
+export const zCreateWorkflowTableResponse = zTableInfo;
+
 /**
  * Response List Workflows
  *
@@ -4174,6 +4495,29 @@ export const zGetWorkflowRunPath = z.object({
  * Successful Response
  */
 export const zGetWorkflowRunResponse = zWorkflowRunResponse;
+
+export const zListWorkflowAttemptsPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Attempts
+ *
+ * Successful Response
+ */
+export const zListWorkflowAttemptsResponse = z.array(zAttempt);
+
+export const zReconcileWorkflowActionBody = zResolutionBody;
+
+export const zReconcileWorkflowActionPath = z.object({
+    run_id: z.uuid(),
+    key: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zReconcileWorkflowActionResponse = z.void();
 
 export const zStopWorkflowRunPath = z.object({
     run_id: z.uuid()
@@ -4235,8 +4579,47 @@ export const zSetWorkflowEnabledPath = z.object({
  */
 export const zSetWorkflowEnabledResponse = zWorkflowResponse;
 
+export const zListWorkflowPinsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Pins
+ *
+ * Successful Response
+ */
+export const zListWorkflowPinsResponse = z.array(zPin);
+
+export const zDeleteWorkflowPinPath = z.object({
+    workflow_id: z.uuid(),
+    key: z.string(),
+    handle: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteWorkflowPinResponse = z.void();
+
+export const zPutWorkflowPinBody = zFixtureBody;
+
+export const zPutWorkflowPinPath = z.object({
+    workflow_id: z.uuid(),
+    key: z.string(),
+    handle: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zPutWorkflowPinResponse = z.void();
+
 export const zPublishWorkflowPath = z.object({
     workflow_id: z.uuid()
+});
+
+export const zPublishWorkflowQuery = z.object({
+    expected_draft_updated_at: z.iso.datetime().nullish()
 });
 
 /**
@@ -4270,6 +4653,39 @@ export const zStartWorkflowRunPath = z.object({
  * Successful Response
  */
 export const zStartWorkflowRunResponse = zWorkflowRunStartedResponse;
+
+export const zPlanWorkflowTestBody = zDraftTest;
+
+export const zPlanWorkflowTestPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPlanWorkflowTestResponse = zPlan;
+
+export const zRunWorkflowTestBody = zDraftTest;
+
+export const zRunWorkflowTestPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRunWorkflowTestResponse = zDraftTestStarted;
+
+export const zListUnknownActionsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Unknown Actions
+ *
+ * Successful Response
+ */
+export const zListUnknownActionsResponse = z.array(zUnknownAction);
 
 export const zListWorkflowVersionsPath = z.object({
     workflow_id: z.uuid()

@@ -9,6 +9,8 @@ import type { ServerCheck } from "./use-autosave";
 /** Problems about how steps connect rather than about one setting. */
 export const STRUCTURE_CODES = new Set([
   "unknown_handle",
+  "invalid_target_port",
+  "pair_input_required",
   "invalid_edge",
   "duplicate_edge",
   "unknown_node",

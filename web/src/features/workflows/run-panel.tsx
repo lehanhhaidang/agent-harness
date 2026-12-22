@@ -2,12 +2,15 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   getWorkflowRunOptions,
-  startWorkflowRunMutation,
+  planWorkflowTestMutation,
+  runWorkflowTestMutation,
+  type DraftTest,
+  apiErrorCode,
   useApiErrorText,
   type WorkflowRunResponse,
 } from "@/shared/api";
@@ -37,6 +40,9 @@ export function useRunStates(runId: string | null): Record<string, string> {
 
 /** Test run of the draft, asking for the Start node's inputs or a sample webhook body. */
 export function RunDialog({
+  revision,
+  target,
+  mode = "workflow",
   workflowId,
   graph,
   disabled,
@@ -44,6 +50,9 @@ export function RunDialog({
   children,
 }: {
   workflowId: string;
+  revision: string;
+  target?: string;
+  mode?: "node" | "until" | "workflow";
   /** The graph on the canvas, so the inputs asked are the ones just drawn. */
   graph: Graph;
   /** While the draft is saving: the run would start from the draft before the last change. */
@@ -53,7 +62,11 @@ export function RunDialog({
 }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const start = useMutation(startWorkflowRunMutation());
+  const start = useMutation(runWorkflowTestMutation());
+  const preview = useMutation(planWorkflowTestMutation());
+  const plan = preview.data;
+  const confirming = useRef(false);
+  const failure = start.error ?? preview.error;
   const startNode = graph.nodes.find((node) => node.type === "start");
   const inputs = Object.entries(
     ((startNode?.settings.inputs as { properties?: Record<string, { title?: string }> }) ?? {})
@@ -78,14 +91,44 @@ export function RunDialog({
           : t("workflows.testRunHint")
       }
       cancelLabel={t("common.cancel")}
-      submitLabel={t("workflows.run")}
-      error={bodyError ?? (start.isError ? errorText(start.error) : null)}
-      pending={start.isPending}
+      submitLabel={plan ? t("workflows.editor.confirm") : t("workflows.editor.plan")}
+      error={bodyError ?? (failure ? (apiErrorCode(failure) ?? errorText(failure)) : null)}
+      pending={start.isPending || preview.isPending}
       onOpen={() => {
+        confirming.current = false;
         start.reset();
+        preview.reset();
         setBodyError(null);
       }}
       onSubmit={(form, close) => {
+        if (plan && preview.variables) {
+          if (confirming.current) return;
+          confirming.current = true;
+          start.mutate(
+            {
+              path: { workflow_id: workflowId },
+              body: { ...preview.variables.body, confirm_actions: true, plan_id: plan.plan_id },
+            },
+            {
+              onError: () => {
+                confirming.current = false;
+              },
+              onSuccess: (result) => {
+                onStarted(result.run_id);
+                close();
+              },
+            },
+          );
+          return;
+        }
+        setBodyError(null);
+        let samples: DraftTest["samples"];
+        try {
+          samples = JSON.parse(String(form.get("samples") || "{}"));
+        } catch {
+          setBodyError(t("workflows.invalidBody"));
+          return;
+        }
         let body: Record<string, unknown> | null = null;
         const raw = String(form.get("body") ?? "").trim();
         if (raw) {
@@ -99,43 +142,75 @@ export function RunDialog({
         const values = Object.fromEntries(
           inputs.map(([name]) => [name, String(form.get(name) ?? "")]),
         );
-        start.mutate(
-          { path: { workflow_id: workflowId }, body: { test: true, inputs: values, body } },
-          {
-            onSuccess: (started) => {
-              onStarted(started.run_id);
-              close();
-            },
+        preview.mutate({
+          path: { workflow_id: workflowId },
+          body: {
+            request_id: crypto.randomUUID(),
+            expected_draft_updated_at: revision,
+            mode,
+            target,
+            inputs: values,
+            body,
+            samples,
+            ignore_pins: form.has("ignore_pins"),
           },
-        );
+        });
       }}
     >
-      {inputs.map(([name, field]) => (
-        <Field key={name} label={field.title ?? name}>
-          <FieldControl name={name} />
-        </Field>
-      ))}
-      {startNode?.settings.webhook || graph.nodes.some((node) => node.type === "filter") ? (
-        <TextareaField
-          label={t("workflows.sampleBody")}
-          name="body"
-          rows={4}
-          placeholder='{"title": "Hello"}'
-        />
+      {plan ? (
+        <div className="space-y-3 text-sm">
+          {(["execute", "reuse", "costly", "actions"] as const).map((k) =>
+            plan[k].length ? (
+              <div key={k}>
+                <strong className={k === "actions" ? "text-danger" : ""}>
+                  {t(`workflows.editor.${k}`)}
+                </strong>
+                <p>{plan[k].join(" → ")}</p>
+              </div>
+            ) : null,
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={start.isPending}
+            onClick={() => {
+              preview.reset();
+              start.reset();
+            }}
+          >
+            {t("workflows.editor.previous")}
+          </Button>
+        </div>
       ) : null}
+      <fieldset hidden={!!plan} className="space-y-3">
+        {inputs.map(([name, field]) => (
+          <Field key={name} label={field.title ?? name}>
+            <FieldControl name={name} />
+          </Field>
+        ))}
+        {startNode?.settings.webhook || graph.nodes.some((node) => node.type === "filter") ? (
+          <TextareaField
+            label={t("workflows.sampleBody")}
+            name="body"
+            rows={4}
+            placeholder='{"title": "Hello"}'
+          />
+        ) : null}
+        <TextareaField
+          name="samples"
+          label={t("workflows.editor.samples")}
+          rows={3}
+          placeholder={'{"fetch":{"items":[]}}'}
+        />
+        <label className="text-sm">
+          <input type="checkbox" name="ignore_pins" /> {t("workflows.editor.ignore")}
+        </label>
+      </fieldset>
     </FormDialog>
   );
 }
 
 /** A node's inputs, outputs, and error in a run (spec P4-06, item 6). */
-export function LastRun({ runId, nodeKey }: { runId: string | null; nodeKey: string }) {
-  const { t } = useTranslation();
-  const run = useRun(runId);
-  if (!runId) return <p className="text-sm text-muted">{t("workflows.noRun")}</p>;
-  if (!run.data) return null;
-  return <NodeRunDetails run={run.data} nodeKey={nodeKey} />;
-}
-
 export function NodeRunDetails({ run, nodeKey }: { run: WorkflowRunResponse; nodeKey: string }) {
   const { t } = useTranslation();
   const node = run.nodes.find((item) => item.key === nodeKey);

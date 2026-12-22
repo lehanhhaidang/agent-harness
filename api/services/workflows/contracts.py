@@ -102,12 +102,24 @@ class WorkflowStore(Protocol):
         """Raises `WorkflowNameTakenError` and `WorkflowNotFoundError`."""
         ...
 
-    def save_draft(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, draft: Mapping[str, Any]) -> datetime:
-        """Replace the draft; the last save wins. Returns when it was saved."""
+    def save_draft(
+        self,
+        workspace_id: WorkspaceId,
+        workflow_id: WorkflowId,
+        draft: Mapping[str, Any],
+        expected: datetime | None = None,
+    ) -> datetime:
+        """Replace the draft; check the revision atomically if supplied. Returns when it was saved."""
         ...
 
     def publish(
-        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, graph: Mapping[str, Any], by: AccountId
+        self,
+        workspace_id: WorkspaceId,
+        workflow_id: WorkflowId,
+        graph: Mapping[str, Any],
+        by: AccountId,
+        *,
+        error_source: WorkflowId | None = None,
     ) -> VersionSummary:
         """Store `graph` as the next version and make it the published one, in one transaction. Two publishes at
         once cannot share a number: the unique constraint on (workflow, version) makes the later one retry."""
@@ -136,6 +148,8 @@ class WorkflowStore(Protocol):
         ...
 
     def by_token(self, token: str) -> "TriggerTarget | None": ...
+
+    def error_handlers(self, workspace_id: WorkspaceId, source: WorkflowId) -> list[TriggerTarget]: ...
 
     def due(self, now: datetime, limit: int) -> list["TriggerTarget"]:
         """Workflows that are on and whose next scheduled run is at or before `now`."""
@@ -190,6 +204,10 @@ class WorkflowNameTakenError(WorkflowsError):
 
 class InvalidWorkflowNameError(WorkflowsError):
     message = "A workflow needs a name of at most 100 characters, and a description of at most 1,000."
+
+
+class DraftConflictError(WorkflowsError):
+    message = "The draft changed. Reload before saving."
 
 
 class InvalidGraphError(WorkflowsError):

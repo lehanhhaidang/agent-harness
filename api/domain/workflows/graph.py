@@ -7,7 +7,7 @@ edge is `{"source", "handle", "target"}`, from one of the source's output handle
 
 import re
 from collections import deque
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,12 +46,14 @@ class Edge:
     source: str
     handle: str
     target: str
+    target_port: str = "in"
 
 
 @dataclass(frozen=True, slots=True)
 class Graph:
     nodes: tuple[Node, ...]
     edges: tuple[Edge, ...]
+    notes: tuple[Mapping[str, Any], ...] = ()
     by_key: Mapping[str, Node] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -88,7 +90,19 @@ def parse(raw: Any, max_nodes: int) -> Graph:
     nodes = tuple(_node(item) for item in raw_nodes)
     if len({node.key for node in nodes}) != len(nodes):
         raise GraphShapeError("duplicate_key")
-    return Graph(nodes=nodes, edges=tuple(_edge(item) for item in raw_edges))
+    notes = raw.get("notes", [])
+    if not isinstance(notes, list) or not all(
+        isinstance(note, Mapping)
+        and isinstance(note.get("text"), str)
+        and all(_is_number(note.get(axis)) for axis in ("x", "y"))
+        for note in notes
+    ):
+        raise GraphShapeError("invalid_notes")
+    return Graph(
+        notes=tuple({key: note[key] for key in ("text", "x", "y")} for note in notes),
+        nodes=nodes,
+        edges=tuple(_edge(item) for item in raw_edges),
+    )
 
 
 def _node(raw: Any) -> Node:
@@ -116,12 +130,14 @@ def _node(raw: Any) -> Node:
 def _edge(raw: Any) -> Edge:
     if not isinstance(raw, Mapping):
         raise GraphShapeError("edge_not_an_object")
-    if raw.get("target_port", "in") != "in":
+    if not isinstance(raw.get("target_port", "in"), str) or not raw.get("target_port", "in"):
         raise GraphShapeError("invalid_target_port")
     parts = (raw.get("source"), raw.get("handle", OUT), raw.get("target"))
     if not all(isinstance(part, str) and part for part in parts):
         raise GraphShapeError("invalid_edge")
-    return Edge(source=str(parts[0]), handle=str(parts[1]), target=str(parts[2]))
+    return Edge(
+        source=str(parts[0]), handle=str(parts[1]), target=str(parts[2]), target_port=raw.get("target_port", "in")
+    )
 
 
 def _is_number(value: Any) -> bool:
@@ -143,56 +159,17 @@ def dump(graph: Graph) -> dict[str, Any]:
             }
             for node in graph.nodes
         ],
-        "edges": [{"source": e.source, "handle": e.handle, "target": e.target} for e in graph.edges],
+        **({"notes": list(graph.notes)} if graph.notes else {}),
+        "edges": [
+            {
+                **({"target_port": e.target_port} if e.target_port != "in" else {}),
+                "source": e.source,
+                "handle": e.handle,
+                "target": e.target,
+            }
+            for e in graph.edges
+        ],
     }
-
-
-def handles(node: Node) -> frozenset[str]:
-    """The output handles of `node`: one per branch, plus `error` when it follows its error branch."""
-    if node.type is NodeType.END:
-        return frozenset()
-    if node.type is NodeType.CONDITION:
-        base = {TRUE, FALSE}
-    elif node.type is NodeType.ASK and node.settings.get("kind") == "approval":
-        base = {APPROVED, REJECTED}
-    else:
-        base = {OUT}
-    if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
-        base.add(ERROR)
-    return frozenset(base)
-
-
-def structure_problems(graph: Graph) -> list[Problem]:
-    """Everything wrong with how the nodes connect (spec P4-05, item 10)."""
-    problems: list[Problem] = []
-    starts = [node for node in graph.nodes if node.type is NodeType.START]
-    if len(starts) != 1:
-        problems.append(Problem("one_start_needed"))
-    if not any(node.type is NodeType.END for node in graph.nodes):
-        problems.append(Problem("end_needed"))
-    problems.extend(_edge_problems(graph))
-    if _has_cycle(graph):
-        problems.append(Problem("cycle"))
-    if len(starts) == 1:
-        reached = reachable(graph, starts[0].key)
-        problems.extend(Problem("unreachable", node.key) for node in graph.nodes if node.key not in reached)
-    return problems
-
-
-def _edge_problems(graph: Graph) -> Iterable[Problem]:
-    seen: set[tuple[str, str, str]] = set()
-    for edge in graph.edges:
-        source, target = graph.by_key.get(edge.source), graph.by_key.get(edge.target)
-        if source is None or target is None:
-            yield Problem("unknown_node", edge.source if source is None else edge.target)
-            continue
-        if edge.handle not in handles(source):
-            yield Problem("unknown_handle", source.key, edge.handle)
-        if target.type is NodeType.START or edge.source == edge.target:
-            yield Problem("invalid_edge", target.key)
-        if (edge.source, edge.handle, edge.target) in seen:
-            yield Problem("duplicate_edge", source.key)
-        seen.add((edge.source, edge.handle, edge.target))
 
 
 def _known_edges(graph: Graph) -> list[Edge]:
@@ -209,25 +186,6 @@ def reachable(graph: Graph, start: str) -> set[str]:
     return seen
 
 
-def _has_cycle(graph: Graph) -> bool:
-    """Kahn's algorithm: a cycle leaves nodes that never reach zero incoming edges."""
-    edges = _known_edges(graph)
-    waiting = {node.key: 0 for node in graph.nodes}
-    for edge in edges:
-        waiting[edge.target] += 1
-    queue = deque(key for key, count in waiting.items() if count == 0)
-    done = 0
-    while queue:
-        key = queue.popleft()
-        done += 1
-        for edge in edges:
-            if edge.source == key:
-                waiting[edge.target] -= 1
-                if waiting[edge.target] == 0:
-                    queue.append(edge.target)
-    return done != len(graph.nodes)
-
-
 def upstream(graph: Graph, key: str) -> set[str]:
     """Every node with a path to `key`, not including `key`."""
     seen: set[str] = set()
@@ -242,7 +200,7 @@ def upstream(graph: Graph, key: str) -> set[str]:
 
 
 def sorted_keys(graph: Graph) -> Sequence[str]:
-    """Node keys in an order where every node comes after the nodes before it. Assumes no cycle."""
+    """Node keys in an order where every node comes after the nodes before it. Nodes blocked by a cycle are omitted."""
     edges = _known_edges(graph)
     waiting = {node.key: 0 for node in graph.nodes}
     for edge in edges:

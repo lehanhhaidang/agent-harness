@@ -21,6 +21,7 @@ import {
   formText,
 } from "@/shared/ui";
 
+import { ImportWorkflowButton } from "./package-actions";
 import { useCreateWorkflow, useWorkflows } from "./workflow-queries";
 
 /** The workspace's workflows (spec P4-06, item 1). */
@@ -33,7 +34,12 @@ export function WorkflowsPage() {
       <PageHeader
         title={t("workflows.title")}
         description={t("workflows.description")}
-        actions={<CreateWorkflowDialog />}
+        actions={
+          <>
+            <ImportWorkflowButton />
+            <CreateWorkflowDialog />
+          </>
+        }
       />
       <FormError>{workflows.isError ? errorText(workflows.error) : null}</FormError>
       {!workflows.data && !workflows.isError ? (

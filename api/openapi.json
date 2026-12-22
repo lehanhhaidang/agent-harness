@@ -1136,6 +1136,97 @@
         "title": "AttachedToolResponse",
         "type": "object"
       },
+      "Attempt": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "ports": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ports",
+            "type": "object"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NodeRunStatus"
+          }
+        },
+        "required": [
+          "key",
+          "attempt",
+          "source",
+          "status",
+          "inputs",
+          "outputs",
+          "ports",
+          "started_at",
+          "finished_at",
+          "error_code",
+          "error_message"
+        ],
+        "title": "Attempt",
+        "type": "object"
+      },
       "AuditAction": {
         "enum": [
           "tool_call.allowed",
@@ -1446,7 +1537,7 @@
             "$ref": "#/components/schemas/Path"
           },
           "port": {
-            "const": "out",
+            "minLength": 1,
             "title": "Port",
             "type": "string"
           }
@@ -1485,6 +1576,20 @@
           "file"
         ],
         "title": "Body_upload_knowledge_file",
+        "type": "object"
+      },
+      "Body_upload_workflow_file": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_workflow_file",
         "type": "object"
       },
       "CallerResponse": {
@@ -1939,6 +2044,34 @@
         "title": "CheckSubjectResponse",
         "type": "object"
       },
+      "Choice": {
+        "properties": {
+          "channel": {
+            "default": "",
+            "title": "Channel",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "Choice",
+        "type": "object"
+      },
       "ChunkPreviewBody": {
         "properties": {
           "chunking": {
@@ -2004,6 +2137,36 @@
         "title": "ChunkPreviewResponse",
         "type": "object"
       },
+      "ClaimInfo": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "node",
+          "state",
+          "run_id"
+        ],
+        "title": "ClaimInfo",
+        "type": "object"
+      },
       "CodeSandboxResponse": {
         "properties": {
           "ceilings": {
@@ -2038,6 +2201,15 @@
         ],
         "title": "CodeSandboxResponse",
         "type": "object"
+      },
+      "ColumnKind": {
+        "enum": [
+          "string",
+          "number",
+          "boolean"
+        ],
+        "title": "ColumnKind",
+        "type": "string"
       },
       "ConditionModel": {
         "properties": {
@@ -3458,6 +3630,108 @@
         "title": "DraftSavedResponse",
         "type": "object"
       },
+      "DraftTest": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "confirm_actions": {
+            "default": false,
+            "title": "Confirm Actions",
+            "type": "boolean"
+          },
+          "expected_draft_updated_at": {
+            "format": "date-time",
+            "title": "Expected Draft Updated At",
+            "type": "string"
+          },
+          "ignore_pins": {
+            "default": false,
+            "title": "Ignore Pins",
+            "type": "boolean"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode",
+            "default": "workflow"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "samples": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Samples",
+            "type": "object"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "expected_draft_updated_at"
+        ],
+        "title": "DraftTest",
+        "type": "object"
+      },
+      "DraftTestStarted": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "DraftTestStarted",
+        "type": "object"
+      },
       "EditMcpServerRequest": {
         "description": "Only the sent fields change. Changing the URL drops the approvals, stored headers, and sign-in.",
         "properties": {
@@ -3819,6 +4093,41 @@
         "title": "ExternalSourceBody",
         "type": "object"
       },
+      "FileRef": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_id",
+          "name",
+          "mime",
+          "size",
+          "expires_at"
+        ],
+        "title": "FileRef",
+        "type": "object"
+      },
       "FilterPreviewBody": {
         "properties": {
           "linked": {
@@ -3871,6 +4180,32 @@
           "rules"
         ],
         "title": "FilterSettings",
+        "type": "object"
+      },
+      "FixtureBody": {
+        "properties": {
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          }
+        },
+        "required": [
+          "outputs"
+        ],
+        "title": "FixtureBody",
         "type": "object"
       },
       "FormFieldResponse": {
@@ -4201,6 +4536,39 @@
         ],
         "title": "IdentityMode",
         "type": "string"
+      },
+      "ImportConfirmation": {
+        "properties": {
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "package": {
+            "additionalProperties": true,
+            "title": "Package",
+            "type": "object"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package",
+          "preview_id",
+          "request_id",
+          "mapping"
+        ],
+        "title": "ImportConfirmation",
+        "type": "object"
       },
       "ImportPreviewRequest": {
         "properties": {
@@ -5000,6 +5368,15 @@
         "title": "MessageStatus",
         "type": "string"
       },
+      "Mode": {
+        "enum": [
+          "node",
+          "until",
+          "workflow"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
       "ModelBody": {
         "properties": {
           "model": {
@@ -5284,6 +5661,31 @@
       },
       "NodeType": {
         "enum": [
+          "edit_fields",
+          "date_time",
+          "split_out",
+          "aggregate",
+          "sort",
+          "limit",
+          "remove_duplicates",
+          "summarize",
+          "merge",
+          "compare_datasets",
+          "code",
+          "html",
+          "markdown",
+          "xml",
+          "http_request",
+          "extract_from_file",
+          "convert_to_file",
+          "data_table",
+          "compression",
+          "rss_feed_read",
+          "wait",
+          "execute_workflow",
+          "stop_error",
+          "no_op",
+          "switch",
           "filter",
           "start",
           "agent",
@@ -5391,6 +5793,47 @@
         "title": "OperationResponse",
         "type": "object"
       },
+      "Package": {
+        "additionalProperties": false,
+        "properties": {
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "format_version": {
+            "title": "Format Version",
+            "type": "integer"
+          },
+          "graph": {
+            "additionalProperties": true,
+            "title": "Graph",
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format_version",
+          "name",
+          "graph",
+          "dependencies"
+        ],
+        "title": "Package",
+        "type": "object"
+      },
       "ParameterLocation": {
         "description": "Where an OpenAPI parameter goes in the request (cookie parameters are not supported).",
         "enum": [
@@ -5482,6 +5925,98 @@
           "created_at"
         ],
         "title": "PendingFileResponse",
+        "type": "object"
+      },
+      "Pin": {
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "title": "Outputs",
+            "type": "object"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          },
+          "source_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Run Id"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "handle",
+          "signature",
+          "outputs",
+          "updated_at"
+        ],
+        "title": "Pin",
+        "type": "object"
+      },
+      "Plan": {
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "costly": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Costly",
+            "type": "array"
+          },
+          "execute": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Execute",
+            "type": "array"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "reuse": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reuse",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan_id",
+          "execute",
+          "reuse",
+          "actions",
+          "costly"
+        ],
+        "title": "Plan",
         "type": "object"
       },
       "PlaygroundSessionResponse": {
@@ -5588,6 +6123,43 @@
           "mode"
         ],
         "title": "PolicyModel",
+        "type": "object"
+      },
+      "Preview": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "preview_id": {
+            "title": "Preview Id",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "preview_id",
+          "dependencies",
+          "choices",
+          "warnings"
+        ],
+        "title": "Preview",
         "type": "object"
       },
       "PreviewChunkResponse": {
@@ -6116,6 +6688,32 @@
           "model_placeholder"
         ],
         "title": "RerankProviderResponse",
+        "type": "object"
+      },
+      "Resolution": {
+        "enum": [
+          "confirmed",
+          "retry_allowed"
+        ],
+        "title": "Resolution",
+        "type": "string"
+      },
+      "ResolutionBody": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Resolution"
+          },
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "title": "ResolutionBody",
         "type": "object"
       },
       "Retrieval": {
@@ -6759,6 +7357,7 @@
       },
       "RunTrigger": {
         "enum": [
+          "error",
           "manual",
           "test",
           "schedule",
@@ -7253,6 +7852,31 @@
         "title": "SigningKeyResponse",
         "type": "object"
       },
+      "Slot": {
+        "additionalProperties": false,
+        "properties": {
+          "alias": {
+            "pattern": "^slot_[0-9]+$",
+            "title": "Alias",
+            "type": "string"
+          },
+          "channel": {
+            "default": "",
+            "title": "Channel",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "kind"
+        ],
+        "title": "Slot",
+        "type": "object"
+      },
       "StandaloneAccessMode": {
         "enum": [
           "public",
@@ -7496,6 +8120,75 @@
           }
         ],
         "title": "StreamedEvent"
+      },
+      "TableInfo": {
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ColumnKind"
+            },
+            "minProperties": 1,
+            "title": "Columns",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "columns",
+          "key",
+          "id",
+          "schema_version"
+        ],
+        "title": "TableInfo",
+        "type": "object"
+      },
+      "TableSchema": {
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ColumnKind"
+            },
+            "minProperties": 1,
+            "title": "Columns",
+            "type": "object"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "columns",
+          "key"
+        ],
+        "title": "TableSchema",
+        "type": "object"
       },
       "TextDelta": {
         "properties": {
@@ -8307,6 +9000,31 @@
         ],
         "type": "string"
       },
+      "UnknownAction": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "key",
+          "at"
+        ],
+        "title": "UnknownAction",
+        "type": "object"
+      },
       "UpdateConnectionBody": {
         "properties": {
           "credentials": {
@@ -8830,6 +9548,14 @@
             "title": "Outputs",
             "type": "object"
           },
+          "ports": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ports",
+            "type": "object"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -8849,6 +9575,7 @@
         "required": [
           "key",
           "status",
+          "ports",
           "handle",
           "inputs",
           "outputs",
@@ -9101,6 +9828,16 @@
             "title": "Nodes",
             "type": "array"
           },
+          "origins": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Origins",
+            "type": "object"
+          },
           "outputs": {
             "additionalProperties": true,
             "title": "Outputs",
@@ -9171,6 +9908,7 @@
           "outputs",
           "error_message",
           "stop_requested",
+          "origins",
           "nodes"
         ],
         "title": "WorkflowRunResponse",
@@ -9384,6 +10122,18 @@
       },
       "controllers__console__workflows__DraftBody": {
         "properties": {
+          "expected_draft_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Draft Updated At"
+          },
           "graph": {
             "additionalProperties": true,
             "description": "The graph as the canvas holds it: `{\"nodes\": [...], \"edges\": [...]}`.",
@@ -15617,6 +16367,393 @@
         ]
       }
     },
+    "/console/api/workflow-resources/claims/{workflow_id}": {
+      "get": {
+        "operationId": "list_workflow_claims",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimInfo"
+                  },
+                  "title": "Response List Workflow Claims",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Claims",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/claims/{workflow_id}/{claim_id}": {
+      "delete": {
+        "operationId": "release_workflow_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "claim_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Claim Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Workflow Claim",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/files": {
+      "post": {
+        "operationId": "upload_workflow_file",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_workflow_file"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileRef"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Workflow File",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/files/{file_id}": {
+      "get": {
+        "operationId": "download_workflow_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Workflow File",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/import": {
+      "post": {
+        "operationId": "import_workflow_package",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "format": "uuid",
+                  "title": "Response Import Workflow Package",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Workflow Package",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/packages/{workflow_id}": {
+      "get": {
+        "operationId": "export_workflow_package",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Package"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Workflow Package",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/preview": {
+      "post": {
+        "operationId": "preview_workflow_package",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Workflow Package",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/tables": {
+      "get": {
+        "operationId": "list_workflow_tables",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TableInfo"
+                  },
+                  "title": "Response List Workflow Tables",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Workflow Tables",
+        "tags": [
+          "workflows"
+        ]
+      },
+      "post": {
+        "operationId": "create_workflow_table",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TableSchema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TableInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Workflow Table",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflows": {
       "get": {
         "description": "The workspace's workflows, by name.",
@@ -15766,6 +16903,109 @@
           }
         },
         "summary": "Get Workflow Run",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/runs/{run_id}/attempts": {
+      "get": {
+        "operationId": "list_workflow_attempts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Attempt"
+                  },
+                  "title": "Response List Workflow Attempts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Attempts",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/runs/{run_id}/reconcile/{key}": {
+      "post": {
+        "description": "Record a checked outcome. This operation never resends a request.",
+        "operationId": "reconcile_workflow_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolutionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reconcile Workflow Action",
         "tags": [
           "workflows"
         ]
@@ -15939,7 +17179,7 @@
     },
     "/console/api/workflows/{workflow_id}/draft": {
       "put": {
-        "description": "Save the draft as the admin edits; the last save wins. `422 invalid_graph` when it is not a graph.",
+        "description": "Save edits. Return 409 draft_conflict on a stale revision or 422 invalid_graph for malformed graphs.",
         "operationId": "save_workflow_draft",
         "parameters": [
           {
@@ -16045,6 +17285,169 @@
         ]
       }
     },
+    "/console/api/workflows/{workflow_id}/pins": {
+      "get": {
+        "operationId": "list_workflow_pins",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Pin"
+                  },
+                  "title": "Response List Workflow Pins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Pins",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/pins/{key}/{handle}": {
+      "delete": {
+        "operationId": "delete_workflow_pin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Workflow Pin",
+        "tags": [
+          "workflows"
+        ]
+      },
+      "put": {
+        "operationId": "put_workflow_pin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "title": "Handle",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixtureBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Workflow Pin",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflows/{workflow_id}/publish": {
       "post": {
         "description": "Publish the draft as the next version. `422 invalid_workflow` lists every problem in `problems`.",
@@ -16058,6 +17461,23 @@
               "format": "uuid",
               "title": "Workflow Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_draft_updated_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Draft Updated At"
             }
           }
         ],
@@ -16210,6 +17630,159 @@
           }
         },
         "summary": "Start Workflow Run",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/test-plan": {
+      "post": {
+        "operationId": "plan_workflow_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Workflow Test",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/test-run": {
+      "post": {
+        "operationId": "run_workflow_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftTestStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Workflow Test",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/unknown-actions": {
+      "get": {
+        "operationId": "list_unknown_actions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnknownAction"
+                  },
+                  "title": "Response List Unknown Actions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Unknown Actions",
         "tags": [
           "workflows"
         ]

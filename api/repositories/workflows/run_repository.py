@@ -15,16 +15,24 @@ from sqlalchemy.orm import Session, sessionmaker
 from enums.workflows import NodeRunStatus, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 from libs.clock import utcnow
-from models import WorkflowNodeRun, WorkflowRun
+from models import WorkflowClaim, WorkflowNodeRun, WorkflowRun
+from models.workflows import Workflow
+from models.workflows import WorkflowNodeAttempt as History
+from models.workflows import WorkflowPin as Fixture
 from services.workflows.contracts import WorkflowId
 from services.workflows.run_contracts import (
+    AlreadyQueuedError,
+    Attempt,
     NewRun,
     NodeFailedError,
     NodeResult,
     NodeRun,
+    Pin,
+    PinOwner,
     RunNotFoundError,
     RunRecord,
     RunSummary,
+    UnknownAction,
     WorkflowRunId,
 )
 
@@ -43,17 +51,129 @@ class SqlWorkflowRunStore:
             trigger=new.trigger,
             status=WorkflowRunStatus.QUEUED,
             graph=dict(new.graph),
+            execution=dict(new.execution),
             start=dict(new.start),
             started_by=new.started_by,
         )
         with self._sessions.begin() as session:
+            if new.reserved_id is not None:
+                session.execute(
+                    select(Workflow.id)
+                    .where(Workflow.id == new.workflow_id, Workflow.workspace_id == workspace_id)
+                    .with_for_update()
+                ).scalar_one()
+                if session.get(WorkflowRun, new.reserved_id) is not None:
+                    raise AlreadyQueuedError
+                row.id = new.reserved_id
             session.add(row)
             session.flush()
             return WorkflowRunId(row.id)
 
+    def unresolved(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> list[UnknownAction]:
+        with self._sessions() as session:
+            rows = session.execute(
+                select(History.run_id, History.node_key, History.updated_at)
+                .join(WorkflowRun, WorkflowRun.id == History.run_id)
+                .where(
+                    WorkflowRun.workflow_id == workflow_id,
+                    WorkflowRun.workspace_id == workspace_id,
+                    History.workspace_id == workspace_id,
+                    History.error_code.in_(("tool_outcome_unknown", "delivery_outcome_unknown")),
+                    History.resolved_at.is_(None),
+                )
+                .order_by(History.created_at)
+            )
+            return [UnknownAction(WorkflowRunId(run), key, at) for run, key, at in rows]
+
+    def reconcile(self, workspace_id: WorkspaceId, run_id: WorkflowRunId, key: str, resolution: dict[str, Any]) -> bool:
+        with self._sessions.begin() as session:
+            statement = (
+                update(History)
+                .where(
+                    History.workspace_id == workspace_id,
+                    History.run_id == run_id,
+                    History.node_key == key,
+                    History.error_code.in_(("tool_outcome_unknown", "delivery_outcome_unknown")),
+                    History.resolved_at.is_(None),
+                )
+                .values(resolution=resolution, resolved_at=utcnow())
+            )
+            return _changed(session, statement) == 1
+
+    def attempts(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> list[Attempt]:
+        with self._sessions() as session:
+            rows = session.scalars(
+                select(History)
+                .where(History.workspace_id == workspace_id, History.run_id == run_id)
+                .order_by(History.created_at, History.id)
+            )
+            return [
+                Attempt(
+                    r.node_key,
+                    r.attempt,
+                    r.source,
+                    r.status,
+                    r.inputs,
+                    r.outputs,
+                    r.ports,
+                    r.created_at,
+                    r.finished_at,
+                    r.error_code,
+                    r.error_message,
+                )
+                for r in rows
+            ]
+
+    def pins(self, owner: PinOwner) -> list[Pin]:
+        with self._sessions() as session:
+            rows = session.scalars(select(Fixture).where(*_owner(owner)).order_by(Fixture.node_key, Fixture.handle))
+            return [Pin(r.node_key, r.handle, r.signature, r.outputs, r.updated_at, r.source_run_id) for r in rows]
+
+    def put_pin(self, owner: PinOwner, pin: Pin) -> None:
+        with self._sessions.begin() as session:
+            session.execute(
+                select(Workflow.id)
+                .where(Workflow.workspace_id == owner.workspace_id, Workflow.id == owner.workflow_id)
+                .with_for_update()
+            ).scalar_one()
+            session.execute(
+                delete(Fixture).where(*_owner(owner), Fixture.node_key == pin.key, Fixture.handle == pin.handle)
+            )
+            session.add(
+                Fixture(
+                    workspace_id=owner.workspace_id,
+                    workflow_id=owner.workflow_id,
+                    account_id=owner.account_id,
+                    node_key=pin.key,
+                    handle=pin.handle,
+                    signature=pin.signature,
+                    source_run_id=pin.source_run_id,
+                    outputs=pin.outputs,
+                )
+            )
+
+    def delete_pin(self, owner: PinOwner, key: str, handle: str) -> None:
+        with self._sessions.begin() as session:
+            session.execute(delete(Fixture).where(*_owner(owner), Fixture.node_key == key, Fixture.handle == handle))
+
+    def due(self, now: datetime, limit: int) -> list[WorkflowRunId]:
+        with self._sessions() as session:
+            ids = session.scalars(
+                select(WorkflowNodeRun.run_id)
+                .join(WorkflowRun, WorkflowRun.id == WorkflowNodeRun.run_id)
+                .where(
+                    WorkflowNodeRun.wake_at <= now,
+                    WorkflowNodeRun.status == NodeRunStatus.WAITING,
+                    WorkflowRun.status == WorkflowRunStatus.WAITING,
+                )
+                .order_by(WorkflowNodeRun.wake_at)
+                .limit(limit)
+            )
+            return [WorkflowRunId(i) for i in ids]
+
     def count_queued(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> int:
         with self._sessions() as session:
-            return int(
+            return (
                 session.scalar(
                     select(func.count())
                     .select_from(WorkflowRun)
@@ -118,6 +238,21 @@ class SqlWorkflowRunStore:
                 .where(WorkflowNodeRun.run_id == run.summary.id, WorkflowNodeRun.node_key == key)
                 .with_for_update()
             )
+            if row is not None:
+                _attempt(
+                    session, run.summary.id, key, status=NodeRunStatus.FAILED, error_code="interrupted", finished_at=now
+                )
+            session.add(
+                History(
+                    workspace_id=run.workspace_id,
+                    run_id=run.summary.id,
+                    node_key=key,
+                    attempt=1 if row is None else row.attempts + 1,
+                    source=run.execution.get("sources", {}).get(key, "live"),
+                    status=NodeRunStatus.RUNNING,
+                    inputs=dict(inputs),
+                )
+            )
             if row is None:
                 session.add(
                     WorkflowNodeRun(
@@ -135,15 +270,23 @@ class SqlWorkflowRunStore:
             row.error_code = row.error_message = row.handle = None
 
     def rerun_node(self, run_id: WorkflowRunId, key: str) -> None:
-        self._update_node(run_id, key, status=NodeRunStatus.RUNNING, waiting_on=None)
+        self._update_node(run_id, key, status=NodeRunStatus.RUNNING, waiting_on=None, wake_at=None)
 
     def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID, outputs: Mapping[str, Any]) -> None:
         now = utcnow()
+        due = datetime.fromisoformat(outputs["resume_at"]) if outputs.get("resume_at") else None
         with self._sessions.begin() as session:
+            _attempt(session, run_id, key, status=NodeRunStatus.WAITING, outputs=dict(outputs))
             session.execute(
                 update(WorkflowNodeRun)
                 .where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
-                .values(status=NodeRunStatus.WAITING, waiting_on=waiting_on, outputs=dict(outputs), updated_at=now)
+                .values(
+                    status=NodeRunStatus.WAITING,
+                    waiting_on=waiting_on,
+                    wake_at=due,
+                    outputs=dict(outputs),
+                    updated_at=now,
+                )
             )
             session.execute(
                 update(WorkflowRun)
@@ -169,6 +312,7 @@ class SqlWorkflowRunStore:
             key,
             status=NodeRunStatus.SUCCEEDED,
             handle=result.handle,
+            ports=dict(result.ports),
             outputs=dict(result.outputs),
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
@@ -188,6 +332,7 @@ class SqlWorkflowRunStore:
 
     def _update_node(self, run_id: WorkflowRunId, key: str, **values: Any) -> None:
         with self._sessions.begin() as session:
+            _attempt(session, run_id, key, **values)
             session.execute(
                 update(WorkflowNodeRun)
                 .where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
@@ -235,7 +380,20 @@ class SqlWorkflowRunStore:
             )
         )
         with self._sessions.begin() as session:
-            return _changed(session, statement) == 1
+            if _changed(session, statement) != 1:
+                return False
+            # A failed or interrupted run may have delivered externally. Hold claims for reconciliation.
+            session.execute(
+                update(WorkflowClaim)
+                .where(
+                    WorkflowClaim.run_id == run_id,
+                    WorkflowClaim.state == "pending",
+                    WorkflowClaim.workspace_id
+                    == select(WorkflowRun.workspace_id).where(WorkflowRun.id == run_id).scalar_subquery(),
+                )
+                .values(state="confirmed" if status == WorkflowRunStatus.SUCCEEDED else "uncertain")
+            )
+            return True
 
     def has_open(self, workflow_id: WorkflowId) -> bool:
         with self._sessions() as session:
@@ -249,6 +407,7 @@ class SqlWorkflowRunStore:
     def forget_before(self, cutoff: datetime) -> int:
         statement = delete(WorkflowRun).where(WorkflowRun.finished_at.is_not(None), WorkflowRun.finished_at < cutoff)
         with self._sessions.begin() as session:
+            session.execute(delete(Fixture).where(Fixture.updated_at < cutoff))
             return _changed(session, statement)
 
     def request_stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
@@ -262,8 +421,25 @@ class SqlWorkflowRunStore:
                 raise RunNotFoundError
             if row.status in OPEN:
                 row.stop_requested = True
-            if row.status is WorkflowRunStatus.QUEUED:
+            if row.status in {WorkflowRunStatus.QUEUED, WorkflowRunStatus.WAITING}:
                 row.status, row.finished_at = WorkflowRunStatus.STOPPED, utcnow()
+
+
+def _owner(owner: PinOwner) -> tuple[Any, ...]:
+    return (
+        Fixture.workspace_id == owner.workspace_id,
+        Fixture.workflow_id == owner.workflow_id,
+        Fixture.account_id == owner.account_id,
+    )
+
+
+def _attempt(session: Session, run_id: WorkflowRunId, key: str, **values: Any) -> None:
+    fields = {"status", "outputs", "ports", "error_code", "error_message", "finished_at"}
+    session.execute(
+        update(History)
+        .where(History.run_id == run_id, History.node_key == key, History.finished_at.is_(None))
+        .values(**{k: v for k, v in values.items() if k in fields})
+    )
 
 
 def _changed(session: Session, statement: Any) -> int:
@@ -290,6 +466,7 @@ def _record(row: WorkflowRun) -> RunRecord:
         summary=_summary(row),
         workspace_id=WorkspaceId(row.workspace_id),
         graph=dict(row.graph),
+        execution=dict(row.execution),
         start=dict(row.start),
         outputs=dict(row.outputs),
         error_message=row.error_message,
@@ -302,6 +479,7 @@ def _node(row: WorkflowNodeRun) -> NodeRun:
         key=row.node_key,
         status=row.status,
         handle=row.handle,
+        ports=dict(row.ports),
         inputs=dict(row.inputs),
         outputs=dict(row.outputs),
         error_code=row.error_code,

@@ -37,9 +37,11 @@ const SPLIT_CLASSES: Record<"knowledge" | "condition" | "send", { top: string; b
   send: { top: "wf-fx-send-stream", bottom: "wf-fx-send-stream" },
 };
 
-const PERIMETER_SPECS: Record<
-  Exclude<NodeKind, "agent" | "llm" | "knowledge" | "condition" | "send">,
-  { ripple?: string; glow?: string; strokes: string[] }
+const PERIMETER_SPECS: Partial<
+  Record<
+    Exclude<NodeKind, "agent" | "llm" | "knowledge" | "condition" | "send">,
+    { ripple?: string; glow?: string; strokes: string[] }
+  >
 > = {
   filter: { strokes: ["wf-fx-tool-dashes", "wf-fx-tool-accent"] },
   start: { ripple: "wf-fx-start-ripple", glow: "wf-fx-start-beam", strokes: ["wf-fx-start-beam"] },
@@ -126,7 +128,7 @@ function PerimeterEffect({
 }: {
   kind: Exclude<NodeKind, "agent" | "llm" | "knowledge" | "condition" | "send">;
 }) {
-  const spec = PERIMETER_SPECS[kind];
+  const spec = PERIMETER_SPECS[kind] ?? { strokes: ["wf-fx-tool-dashes"] };
   return (
     <div className="wf-fx" data-effect-kind={kind} aria-hidden="true">
       {spec.ripple ? <div className={`wf-fx-ripple ${spec.ripple}`} /> : null}

@@ -1,0 +1,34 @@
+{
+  "workflows": {
+    "engine": {
+      "child": "Published workflow",
+      "version": "Pinned version",
+      "inputs": "Input mapping",
+      "key": "Name",
+      "value": "Value",
+      "port": "Source port",
+      "all": "Send each item to every matching branch",
+      "branches": "Branches in priority order",
+      "fallback": "Items that match no rule go to fallback.",
+      "add": "Add branch",
+      "code": "Error code",
+      "reason": "Evidence and reason",
+      "absolute": "Wait until a specific time",
+      "until": "Date and time including UTC offset",
+      "seconds": "Wait duration in seconds",
+      "pass": "Forward the input unchanged.",
+      "batch": "Process items in batches",
+      "size": "Items per batch",
+      "flatten": "Flatten one level of results",
+      "review": "Review uncertain outcome",
+      "reviewHint": "Check the provider log before recording your decision. Saving this review will not repeat the action.",
+      "resolve": "Record decision",
+      "decision": "Decision",
+      "confirmed": "The action was completed",
+      "retryAllowed": "The action can safely be retried",
+      "errorSource": "Run when this workflow fails",
+      "disabled": "Off",
+      "errorHint": "Replaces the schedule and webhook. Enable this workflow after publishing. Start.body contains workflow_id, run_id, node, code and link for final production failures."
+    }
+  }
+}

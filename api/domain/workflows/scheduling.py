@@ -3,6 +3,7 @@
 Every edge is unknown, taken, or skipped. An edge is taken once its source finished on the edge's handle, and
 skipped once its source finished on another handle or was skipped. A node runs once none of its incoming edges is
 unknown and at least one is taken; a node whose incoming edges are all skipped is skipped too, and so on downstream.
+Nodes that require every input skip when even one incoming branch is skipped.
 So after a Condition, a node both branches lead to runs once, after the branch taken.
 """
 
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from domain.workflows.graph import Edge, Graph
+from domain.workflows.nodes import REGISTRY
 
 
 class EdgeState(StrEnum):
@@ -24,6 +26,7 @@ class Finished:
     """A node that will not run again in this run."""
 
     handle: str | None
+    handles: frozenset[str] = frozenset()
     """The output handle it finished on; None when it was skipped or failed without an error branch."""
 
 
@@ -39,7 +42,8 @@ def edge_state(edge: Edge, finished: Mapping[str, Finished]) -> EdgeState:
     source = finished.get(edge.source)
     if source is None:
         return EdgeState.UNKNOWN
-    return EdgeState.TAKEN if source.handle == edge.handle else EdgeState.SKIPPED
+    active = edge.handle in source.handles if source.handles else source.handle == edge.handle
+    return EdgeState.TAKEN if active else EdgeState.SKIPPED
 
 
 def next_nodes(graph: Graph, finished: Mapping[str, Finished], started: frozenset[str]) -> Next:
@@ -53,7 +57,9 @@ def next_nodes(graph: Graph, finished: Mapping[str, Finished], started: frozense
             if node.key in done or node.key in started:
                 continue
             states = {edge_state(edge, done) for edge in graph.incoming(node.key)}
-            if states and states == {EdgeState.SKIPPED}:
+            spec = REGISTRY.get((node.type, node.version))
+            missing_required = spec and spec.require_all_inputs and EdgeState.SKIPPED in states
+            if states == {EdgeState.SKIPPED} or missing_required:
                 done[node.key] = Finished(handle=None)
                 skipped.append(node.key)
                 changed = True

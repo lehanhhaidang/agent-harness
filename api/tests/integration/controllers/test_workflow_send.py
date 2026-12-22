@@ -10,7 +10,7 @@ from extensions.application_services import ApplicationServices
 from services.channels.contracts import ChannelSendError
 from services.workflows.run_contracts import WorkflowRunId
 from tests.fakes.channels import FakeChannelCatalog, FakeChannelPlugin
-from tests.integration.controllers.test_workflow_runs import BASE, by_key, edge, node, setup
+from tests.integration.controllers.test_workflow_runs import BASE, by_key, confirmed, edge, node, setup
 
 CONNECTIONS = "/console/api/connections"
 DUE: list[WorkflowRunId] = []
@@ -41,7 +41,7 @@ def with_platform(client: TestClient, csrf: dict[str, str]) -> tuple[FakeChannel
 
 
 def run(client: TestClient, csrf: dict[str, str], workflow_id: str) -> dict:
-    started = client.post(f"{BASE}/{workflow_id}/runs", json={"test": True}, headers=csrf)
+    started = confirmed(client, csrf, workflow_id)
     assert started.status_code == 202, started.text
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     while DUE:

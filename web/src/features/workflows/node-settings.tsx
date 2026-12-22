@@ -16,10 +16,16 @@ import {
 } from "@/shared/api";
 import { CheckboxField, Input } from "@/shared/ui";
 
+import { TransformSettings, StructuredSettings } from "./transform-settings";
+import { ControlSettings, EngineSettings, ErrorTriggerSetting } from "./control-settings";
+import { ResourceSettings } from "./resource-settings";
 import { LIMITS, OPERATORS } from "./checks";
 import type { FieldIssue } from "./field-issues";
 import { RuleSettings } from "./rule-settings";
-import { canFail, type GraphNode, type NodeKind } from "./graph";
+import { TRANSFORM_DEFAULTS } from "./transform-config";
+import { resourceDefaults } from "./resource-config";
+import { controlDefaults } from "./control-config";
+import { familyMap, canFail, type GraphNode, type NodeKind } from "./graph";
 import {
   ChoiceSetting,
   FlagSetting,
@@ -51,6 +57,9 @@ export function NodeSettings(props: SettingsProps) {
   return (
     <div className="flex flex-col gap-4">
       <Form {...props} />
+      {props.node.type === "start" ? <ErrorTriggerSetting {...props} /> : null}
+      {["llm", "agent"].includes(props.node.type) ? <StructuredSettings {...props} /> : null}
+      {!props.path ? <EngineSettings {...props} /> : null}
       {/* A For-each step has no retry or error branch of its own: the For-each decides per item. */}
       {canFail(props.node.type) && !props.path ? <FailureSettings {...props} /> : null}
     </div>
@@ -327,11 +336,13 @@ function LlmSettings(props: SettingsProps) {
       <ModelSetting {...props} />
       {text(props, "instructions", t("workflows.fields.instructions"), true)}
       {text(props, "message", t("workflows.fields.message"), true)}
-      <FlagSetting
-        label={t("workflows.llm.json")}
-        value={props.settings.json}
-        onChange={(on) => set("json", on)}
-      />
+      {props.settings.structured ? null : (
+        <FlagSetting
+          label={t("workflows.llm.json")}
+          value={props.settings.json}
+          onChange={(on) => set("json", on)}
+        />
+      )}
     </>
   );
 }
@@ -892,6 +903,9 @@ function FailureSettings(props: SettingsProps) {
 }
 
 const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
+  ...familyMap(TRANSFORM_DEFAULTS, () => TransformSettings),
+  ...familyMap(resourceDefaults, () => ResourceSettings),
+  ...familyMap(controlDefaults, () => ControlSettings),
   filter: RuleSettings,
   start: StartSettings,
   agent: AgentSettings,

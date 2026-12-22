@@ -15,6 +15,8 @@ import {
 } from "@/shared/ui";
 
 import { type Template, type TemplateKind, templatesOf } from "./templates";
+import { workflowTemplate } from "./workflow-packages";
+import { ImportWorkflowButton } from "@/features/workflow-packages";
 
 /** "Start from a template", below the workspace's own agents or workflows. */
 export function TemplateSection({ kind }: { kind: TemplateKind }) {
@@ -70,6 +72,7 @@ function TemplateCard({ template }: { template: Template }) {
 function TemplatePreview({ template }: { template: Template }) {
   const { t } = useTranslation();
   const base = `templates.items.${template.id}` as const;
+  const bundle = workflowTemplate(template.id, t(`${base}.title`));
   const list = (part: "steps" | "needs"): string[] => t(`${base}.${part}`, { returnObjects: true });
   return (
     <DialogContent
@@ -100,9 +103,13 @@ function TemplatePreview({ template }: { template: Template }) {
           </ul>
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-          <span className="text-xs text-muted">{t("templates.soon")}</span>
+          {!bundle ? <span className="text-xs text-muted">{t("templates.soon")}</span> : null}
           <DialogClose render={<Button variant="secondary" />}>{t("templates.close")}</DialogClose>
-          <Button disabled>{t("templates.use")}</Button>
+          {bundle ? (
+            <ImportWorkflowButton template={bundle} />
+          ) : (
+            <Button disabled>{t("templates.use")}</Button>
+          )}
         </div>
       </div>
     </DialogContent>

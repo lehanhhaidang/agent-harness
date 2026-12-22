@@ -4,6 +4,31 @@ from enum import StrEnum
 
 
 class NodeType(StrEnum):
+    EDIT_FIELDS = "edit_fields"
+    DATE_TIME = "date_time"
+    SPLIT_OUT = "split_out"
+    AGGREGATE = "aggregate"
+    SORT = "sort"
+    LIMIT = "limit"
+    REMOVE_DUPLICATES = "remove_duplicates"
+    SUMMARIZE = "summarize"
+    MERGE = "merge"
+    COMPARE_DATASETS = "compare_datasets"
+    CODE = "code"
+    HTML = "html"
+    MARKDOWN = "markdown"
+    XML = "xml"
+    HTTP_REQUEST = "http_request"
+    EXTRACT_FROM_FILE = "extract_from_file"
+    CONVERT_TO_FILE = "convert_to_file"
+    DATA_TABLE = "data_table"
+    COMPRESSION = "compression"
+    RSS_FEED_READ = "rss_feed_read"
+    WAIT = "wait"
+    EXECUTE_WORKFLOW = "execute_workflow"
+    STOP_ERROR = "stop_error"
+    NO_OP = "no_op"
+    SWITCH = "switch"
     FILTER = "filter"
     START = "start"
     AGENT = "agent"
@@ -40,6 +65,7 @@ class NodeRunStatus(StrEnum):
 
 
 class RunTrigger(StrEnum):
+    ERROR = "error"
     MANUAL = "manual"
     TEST = "test"
     """A run of the draft from the canvas."""
