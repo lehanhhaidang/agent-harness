@@ -3,7 +3,6 @@
 import hmac
 import logging
 import secrets
-import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -58,9 +57,8 @@ logger = logging.getLogger(__name__)
 MAX_BUTTON_OPTIONS = 8
 MAX_BUTTON_LABEL_LENGTH = 60
 MAX_WELCOME_MESSAGE_LENGTH = 1000
-EVENT_BLOCK_MS = 2000
-TYPING_INTERVAL_SECONDS = 4.0
-DEFAULT_RUN_WAIT_TIMEOUT_SECONDS = 330.0
+READ_NOW_MS = 1
+"""Events already stored are read without waiting; 0 would mean waiting forever."""
 UPDATE_DEDUP_SECONDS = 24 * 60 * 60
 GROUP_NOTICE_SECONDS = 30 * 24 * 60 * 60
 """How long a group is remembered as already told that the bot only reads private chats."""
@@ -92,12 +90,13 @@ class ButtonActionData:
 
 
 @dataclass(frozen=True, slots=True)
-class _ReplyContext:
-    run_id: RunId
-    chat_id: str
-    sender_id: str
-    sender_name: str
-    sender_username: str | None
+class _Outcome:
+    """How a run ended or paused, with the answer text and sources published before that."""
+
+    event: MessageEnd | RunError | Stopped | InputRequired
+    text: str
+    sources: list[str]
+    cursor: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +123,12 @@ class ChannelStateStore(Protocol):
     def get_button_action(self, token: str) -> ButtonActionData | None: ...
 
     def store_pending_delivery(self, run_id: RunId, data: PendingChannelDelivery, *, ttl_seconds: int) -> None: ...
+
+    def get_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None: ...
+
+    def claim_delivery(self, run_id: RunId, read_from: str, *, ttl_seconds: int) -> bool:
+        """True for the one caller that may send what the run published after `read_from`."""
+        ...
 
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None: ...
 
@@ -366,7 +371,6 @@ class ChannelChatService:
     clock: Callable[[], datetime]
     inbound_queue: ChannelInboundQueue | None = None
     new_token: Callable[[int], str] = secrets.token_urlsafe
-    run_wait_timeout_seconds: float = DEFAULT_RUN_WAIT_TIMEOUT_SECONDS
 
     def accept_webhook(
         self,
@@ -437,7 +441,6 @@ class ChannelChatService:
                 plugin.answer_callback(creds, press.callback_id, WRONG_USER_BUTTON_REPLY)
             return
         caller = self._caller(target, press.sender_id, press.sender_name, press.sender_username)
-        read_from = self.chat.position(action_data.run_id)
         if not self._apply_button_answer(caller, action_data, plugin, creds, press):
             return
         plugin.edit_message(
@@ -452,22 +455,47 @@ class ChannelChatService:
         )
         if press.callback_id:
             plugin.answer_callback(creds, press.callback_id)
-        ctx = _ReplyContext(
-            action_data.run_id, press.chat_id, press.sender_id, press.sender_name, press.sender_username
-        )
-        self._watch_and_deliver(target, caller, read_from, ctx)
+        # The resumed run's task sends the answer: its delivery was stored before the buttons went out.
+        plugin.send_typing(creds, press.chat_id)
 
-    def deliver_resumed_run(self, run_id: RunId) -> None:
-        """When an admin approves a channel run's tool call, watch the resumed run and post its answer."""
-        pending = self.state.pop_pending_delivery(run_id)
+    def deliver(self, run_id: RunId) -> None:
+        """Send what a channel run ended or paused with. Does nothing for other runs, and until the run stops.
+
+        Called when the run's task ends and right after its delivery is stored, because either may come first; the
+        claim lets only one of them send. Never waits, so no worker is held while the model answers."""
+        pending = self.state.get_pending_delivery(run_id)
         if pending is None:
             return
+        outcome = self._outcome(run_id, pending.read_from)
+        if outcome is None:
+            return
+        if not self.state.claim_delivery(run_id, pending.read_from, ttl_seconds=PENDING_DELIVERY_TTL_SECONDS):
+            return
+        self.state.pop_pending_delivery(run_id)
         target = self.deployments.get_target(pending.deployment_id)
         if target is None or not target.enabled:
             return
-        caller = self._caller(target, pending.sender_id, pending.sender_name, pending.sender_username)
-        ctx = _ReplyContext(run_id, pending.chat_id, pending.sender_id, pending.sender_name, pending.sender_username)
-        self._watch_and_deliver(target, caller, pending.read_from, ctx)
+        event = outcome.event
+        if isinstance(event, MessageEnd):
+            self._deliver_answer(target, pending.chat_id, outcome.text, outcome.sources)
+        elif isinstance(event, RunError):
+            self._send_text(target, pending.chat_id, event.message or UNEXPECTED_ERROR_REPLY, markdown=False)
+        elif isinstance(event, InputRequired):
+            self._handle_input_required(target, run_id, event.requests, replace(pending, read_from=outcome.cursor))
+
+    def _outcome(self, run_id: RunId, read_from: str) -> _Outcome | None:
+        """What the run published after `read_from`, up to its end or pause; None while it still works."""
+        cursor, chunks, sources = read_from, [], []
+        while batch := self.events.read(run_id, cursor, READ_NOW_MS):
+            for stored in batch:
+                cursor, event = stored.event_id, stored.event
+                if isinstance(event, TextDelta):
+                    chunks.append(event.text)
+                elif isinstance(event, Retrieval):
+                    sources = _source_names(event)
+                elif isinstance(event, MessageEnd | RunError | Stopped | InputRequired):
+                    return _Outcome(event, "".join(chunks), sources, cursor)
+        return None
 
     def _record_seen(self, target: ChannelDeploymentTarget, message: InboundMessage) -> None:
         self.seen_chats.record(
@@ -526,85 +554,46 @@ class ChannelChatService:
         except InvalidQuestionError:
             self._send_text(target, message.chat_id, TEXT_ONLY_REPLY, markdown=False)
             return
-        ctx = _ReplyContext(
-            started.run_id, message.chat_id, message.sender_id, message.sender_name, message.sender_username
+        pending = PendingChannelDelivery(
+            workspace_id=target.workspace_id,
+            deployment_id=target.deployment_id,
+            connection_id=target.connection_id,
+            chat_id=message.chat_id,
+            sender_id=message.sender_id,
+            sender_name=message.sender_name,
+            sender_username=message.sender_username,
+            read_from=started.read_from,
         )
-        self._watch_and_deliver(target, caller, started.read_from, ctx)
-
-    def _watch_and_deliver(
-        self,
-        target: ChannelDeploymentTarget,
-        caller: EndUserCaller,
-        read_from: str,
-        ctx: _ReplyContext,
-    ) -> None:
-        plugin = self.connections.plugin(target.channel)
+        self.state.store_pending_delivery(started.run_id, pending, ttl_seconds=PENDING_DELIVERY_TTL_SECONDS)
         creds = self.connections.credentials(target.workspace_id, target.connection_id)
-        plugin.send_typing(creds, ctx.chat_id)
-        last_typing = time.monotonic()
-        deadline = last_typing + self.run_wait_timeout_seconds
-        cursor = read_from
-        chunks: list[str] = []
-        sources: list[str] = []
-        while time.monotonic() < deadline:
-            batch = self.events.read(ctx.run_id, cursor, EVENT_BLOCK_MS)
-            for stored in batch:
-                cursor = stored.event_id
-                event = stored.event
-                if isinstance(event, TextDelta):
-                    chunks.append(event.text)
-                elif isinstance(event, Retrieval):
-                    sources = _source_names(event)
-                elif isinstance(event, MessageEnd):
-                    self._deliver_answer(target, ctx.chat_id, "".join(chunks), sources)
-                    return
-                elif isinstance(event, RunError):
-                    self._send_text(target, ctx.chat_id, event.message or UNEXPECTED_ERROR_REPLY, markdown=False)
-                    return
-                elif isinstance(event, Stopped):
-                    return
-                elif isinstance(event, InputRequired):
-                    self._handle_input_required(target, caller, cursor, event.requests, ctx)
-                    return
-            now = time.monotonic()
-            if now - last_typing >= TYPING_INTERVAL_SECONDS:
-                plugin.send_typing(creds, ctx.chat_id)
-                last_typing = now
+        self.connections.plugin(target.channel).send_typing(creds, message.chat_id)
+        self.deliver(started.run_id)
 
     def _handle_input_required(
         self,
         target: ChannelDeploymentTarget,
-        caller: EndUserCaller,
-        cursor: str,
+        run_id: RunId,
         requests: Sequence[InputRequest],
-        ctx: _ReplyContext,
+        pending: PendingChannelDelivery,
     ) -> None:
+        # Stored before anyone can answer, so the resumed run always finds where to reply.
+        self.state.store_pending_delivery(run_id, pending, ttl_seconds=PENDING_DELIVERY_TTL_SECONDS)
         admin_waiting = any(req.approver is ToolApprover.ADMIN for req in requests)
         if admin_waiting:
-            self.state.store_pending_delivery(
-                ctx.run_id,
-                PendingChannelDelivery(
-                    workspace_id=target.workspace_id,
-                    deployment_id=target.deployment_id,
-                    connection_id=target.connection_id,
-                    chat_id=ctx.chat_id,
-                    sender_id=ctx.sender_id,
-                    sender_name=ctx.sender_name,
-                    sender_username=ctx.sender_username,
-                    read_from=cursor,
-                ),
-                ttl_seconds=PENDING_DELIVERY_TTL_SECONDS,
-            )
-            self._send_text(target, ctx.chat_id, WAITING_ADMIN_REPLY, markdown=False)
-        cancelled_any = False
-        for req in requests:
-            if req.approver is ToolApprover.ADMIN:
-                continue
-            if not self._send_question_buttons(target, ctx.run_id, req, ctx.chat_id, ctx.sender_id):
-                cancelled_any = self._cancel_unsupported(caller, ctx.run_id, req) or cancelled_any
-        if cancelled_any and not admin_waiting:
-            self._send_text(target, ctx.chat_id, UNSUPPORTED_QUESTION_REPLY, markdown=False)
-            self._watch_and_deliver(target, caller, cursor, ctx)
+            self._send_text(target, pending.chat_id, WAITING_ADMIN_REPLY, markdown=False)
+        unsupported = [
+            req
+            for req in requests
+            if req.approver is not ToolApprover.ADMIN
+            and not self._send_question_buttons(target, run_id, req, pending.chat_id, pending.sender_id)
+        ]
+        if not unsupported:
+            return
+        if not admin_waiting:
+            self._send_text(target, pending.chat_id, UNSUPPORTED_QUESTION_REPLY, markdown=False)
+        caller = self._caller(target, pending.sender_id, pending.sender_name, pending.sender_username)
+        for req in unsupported:
+            self._cancel_unsupported(caller, run_id, req)
 
     def _send_question_buttons(
         self,
@@ -649,13 +638,12 @@ class ChannelChatService:
             logger.warning("Failed to send buttons on %s deployment %s", target.channel, target.deployment_id)
         return True
 
-    def _cancel_unsupported(self, caller: EndUserCaller, run_id: RunId, req: InputRequest) -> bool:
+    def _cancel_unsupported(self, caller: EndUserCaller, run_id: RunId, req: InputRequest) -> None:
         try:
             run = self.chat.run(caller, run_id)
             self.approvals.answer(caller, run, ApprovalId(req.request_id), InputAction.CANCEL)
-            return True
         except (AlreadyDecidedError, ApprovalNotFoundError, NotApproverError):
-            return False
+            logger.info("A question of run %s was already settled", run_id)
 
     def _apply_button_answer(
         self,

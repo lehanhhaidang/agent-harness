@@ -50,4 +50,4 @@ def handle_channel_button(deployment_id: str, payload: dict[str, Any]) -> None:
 
 @shared_task(base=HarnessTask, name=TASK_CHANNEL_DELIVER_RUN)
 def deliver_channel_run(run_id: str) -> None:
-    task_services().channel_chat.deliver_resumed_run(RunId(UUID(run_id)))
+    task_services().channel_chat.deliver(RunId(UUID(run_id)))

@@ -15,7 +15,7 @@ from enums.channels import (
     ChannelConnectionState,
     ChannelReceiveMode,
 )
-from enums.chat import MessageStatus
+from enums.chat import ChatErrorCode, MessageStatus
 from enums.deployments import DeploymentKind
 from enums.tool_policy import ToolApprover
 from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, WorkspaceId
@@ -55,6 +55,7 @@ from services.chat.events import (
     MessageEnd,
     Retrieval,
     RetrievedSource,
+    RunError,
     RunEvent,
     TextDelta,
     Usage,
@@ -133,6 +134,7 @@ class FakeChannelState:
     seen: set[tuple[DeploymentId, str]] = field(default_factory=set)
     buttons: dict[str, ButtonActionData] = field(default_factory=dict)
     pending: dict[RunId, PendingChannelDelivery] = field(default_factory=dict)
+    claims: set[tuple[RunId, str]] = field(default_factory=set)
     new_conv: set[tuple[DeploymentId, str]] = field(default_factory=set)
     reloads: int = 0
 
@@ -154,6 +156,16 @@ class FakeChannelState:
     def store_pending_delivery(self, run_id: RunId, data: PendingChannelDelivery, *, ttl_seconds: int) -> None:
         del ttl_seconds
         self.pending[run_id] = data
+
+    def get_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
+        return self.pending.get(run_id)
+
+    def claim_delivery(self, run_id: RunId, read_from: str, *, ttl_seconds: int) -> bool:
+        del ttl_seconds
+        if (run_id, read_from) in self.claims:
+            return False
+        self.claims.add((run_id, read_from))
+        return True
 
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
         return self.pending.pop(run_id, None)
@@ -363,6 +375,63 @@ def test_telegram_normal_reply_sends_typing_answer_and_sources() -> None:
     assert len(seen.recorded) == 1
 
 
+def _answer(text: str) -> list[StoredEvent]:
+    meta = {"run_id": RUN_ID, "conversation_id": CONV_ID, "created_at": FIXED_NOW}
+    return [
+        _stored(TextDelta(**meta, text=text), "1-0"),
+        _stored(MessageEnd(**meta, usage=Usage(), latency_ms=5), "2-0"),
+    ]
+
+
+def test_a_message_returns_before_the_answer_and_the_run_sends_it_once() -> None:
+    service, _, plugin, _, state, _, chat, _ = _make_harness(events=[[], _answer("Later")])
+
+    service.handle_message(DEP, InboundMessage("w1", "42", "private", "Dang", "42", "Dang", None, "slow one"))
+    assert (len(chat.started), plugin.sent, RUN_ID in state.pending) == (1, [], True)
+
+    service.deliver(RUN_ID)
+    service.deliver(RUN_ID)
+    assert plugin.sent == [("42", "md:Later")]
+    assert state.pending == {}
+
+
+def test_two_deliveries_that_both_see_the_end_send_one_reply() -> None:
+    service, _, plugin, _, state, _, _, _ = _make_harness(events=[[], _answer("Once"), _answer("Once")])
+    service.handle_message(DEP, InboundMessage("w2", "42", "private", "Dang", "42", "Dang", None, "hi"))
+    pending = state.pending[RUN_ID]
+
+    service.deliver(RUN_ID)
+    state.pending[RUN_ID] = pending  # the other caller had read it before it was removed
+    service.deliver(RUN_ID)
+
+    assert plugin.sent == [("42", "md:Once")]
+
+
+def test_a_run_without_a_channel_delivery_is_left_alone() -> None:
+    service, _, plugin, _, _, _, _, _ = _make_harness(events=[_answer("Widget")])
+
+    service.deliver(RUN_ID)
+
+    assert plugin.sent == []
+
+
+def test_a_failed_run_sends_its_error() -> None:
+    error = RunError(
+        run_id=RUN_ID,
+        conversation_id=CONV_ID,
+        created_at=FIXED_NOW,
+        code=ChatErrorCode.INTERNAL_ERROR,
+        status=500,
+        message="The model is down.",
+    )
+    service, _, plugin, _, _, _, _, _ = _make_harness(events=[[], [_stored(error)]])
+
+    service.handle_message(DEP, InboundMessage("w3", "42", "private", "Dang", "42", "Dang", None, "hi"))
+    service.deliver(RUN_ID)
+
+    assert plugin.sent == [("42", "The model is down.")]
+
+
 def test_allowlist_blocks_unlisted_user_but_records_them_for_add_people() -> None:
     settings = ChannelDeploymentSettings(
         receive_mode=ChannelReceiveMode.POLLING,
@@ -489,6 +558,11 @@ def test_ask_buttons_and_admin_approval_resume_flow() -> None:
     service.handle_button(DEP, InboundButtonPress("u10", "42", "btn-1", "42", "Dang", cb_data, callback_id="cb2"))
     assert approvals.answered == [(REQ_ID, InputAction.ACCEPT, {"choice": ["a"]})]
     assert plugin.edits[0][3] == cb_data
+    assert plugin.sent == []
+
+    # The resumed run's task delivers the answer, once.
+    service.deliver(RUN_ID)
+    service.deliver(RUN_ID)
     assert plugin.sent[-1] == ("42", "md:Done!")
 
     # Expired/unknown button token
@@ -524,7 +598,7 @@ def test_admin_approval_stores_pending_delivery_and_resumes() -> None:
     assert plugin.sent == [("42", WAITING_ADMIN_REPLY)]
     assert RUN_ID in state.pending
 
-    service.deliver_resumed_run(RUN_ID)
+    service.deliver(RUN_ID)
     assert plugin.sent[-1] == ("42", "md:Approved!")
 
 
@@ -556,6 +630,7 @@ def test_unsupported_form_question_is_cancelled_gracefully() -> None:
 
     service.handle_message(DEP, InboundMessage("u13", "42", "private", "Dang", "42", "Dang", None, "ask form"))
     assert approvals.answered == [(REQ_ID, InputAction.CANCEL, None)]
+    service.deliver(RUN_ID)
     assert plugin.sent == [("42", UNSUPPORTED_QUESTION_REPLY), ("42", "md:Continued")]
 
 

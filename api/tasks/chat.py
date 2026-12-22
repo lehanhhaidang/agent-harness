@@ -6,6 +6,7 @@ from uuid import UUID
 from celery import Task, shared_task
 
 from adapters.queue.names import TASK_CHAT_RESUME, TASK_CHAT_RUN
+from extensions.application_services import ApplicationServices
 from extensions.celery_setup import task_services
 from services.chat.contracts import RunId
 from tasks.base import HarnessTask
@@ -27,6 +28,8 @@ def run_chat(run_id: str) -> None:
         logger.exception("chat run %s failed unexpectedly", run_id)
         services.chat_runs.fail_unexpectedly(run)
         raise
+    finally:
+        _reply_in_channel(services, run)
 
 
 @shared_task(base=HarnessTask, bind=True, name=TASK_CHAT_RESUME, max_retries=RESUME_MAX_RETRIES)
@@ -37,6 +40,18 @@ def resume_chat(self: Task, run_id: str) -> None:
     """
     services = task_services()
     run = RunId(UUID(run_id))
-    if not services.chat_runs.resume(run):
+    try:
+        resumed = services.chat_runs.resume(run)
+    finally:
+        _reply_in_channel(services, run)
+    if not resumed:
         raise self.retry(countdown=RESUME_RETRY_SECONDS)
-    services.channel_chat.deliver_resumed_run(run)
+
+
+def _reply_in_channel(services: ApplicationServices, run: RunId) -> None:
+    """Send the answer of a run that came from Telegram or Discord. The run already ended, so a failure here is only
+    logged."""
+    try:
+        services.channel_chat.deliver(run)
+    except Exception:
+        logger.exception("chat run %s ended but its channel reply failed", run)

@@ -1,6 +1,7 @@
 """Redis-backed state and reload pub/sub for channel deployments (specs P4-08 C, P4-12)."""
 
 import json
+from typing import Any
 from uuid import UUID
 
 from redis import Redis
@@ -73,25 +74,15 @@ class RedisChannelState:
         }
         self._redis.set(redis_key(CHANNEL_DELIVERY_PREFIX, run_id), json.dumps(payload), ex=ttl_seconds)
 
+    def get_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
+        return _pending(self._redis.get(redis_key(CHANNEL_DELIVERY_PREFIX, run_id)))
+
+    def claim_delivery(self, run_id: RunId, read_from: str, *, ttl_seconds: int) -> bool:
+        key = redis_key(CHANNEL_DELIVERY_PREFIX, run_id, read_from)
+        return bool(self._redis.set(key, "1", nx=True, ex=ttl_seconds))
+
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
-        key = redis_key(CHANNEL_DELIVERY_PREFIX, run_id)
-        pipe = self._redis.pipeline()
-        pipe.get(key)
-        pipe.delete(key)
-        raw, _ = pipe.execute()
-        if not raw:
-            return None
-        data = json.loads(str(raw))
-        return PendingChannelDelivery(
-            workspace_id=WorkspaceId(UUID(data["workspace_id"])),
-            deployment_id=DeploymentId(UUID(data["deployment_id"])),
-            connection_id=ConnectionId(UUID(data["connection_id"])),
-            chat_id=str(data["chat_id"]),
-            sender_id=str(data["sender_id"]),
-            sender_name=str(data["sender_name"]),
-            sender_username=data.get("sender_username"),
-            read_from=str(data["read_from"]),
-        )
+        return _pending(self._redis.getdel(redis_key(CHANNEL_DELIVERY_PREFIX, run_id)))
 
     def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> None:
         self._redis.set(redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id), "1", ex=NEW_CONV_TTL_SECONDS)
@@ -101,3 +92,19 @@ class RedisChannelState:
 
     def notify_reload(self) -> None:
         self._redis.publish(CHANNELS_RELOAD_CHANNEL, "1")
+
+
+def _pending(raw: Any) -> PendingChannelDelivery | None:
+    if not raw:
+        return None
+    data = json.loads(str(raw))
+    return PendingChannelDelivery(
+        workspace_id=WorkspaceId(UUID(data["workspace_id"])),
+        deployment_id=DeploymentId(UUID(data["deployment_id"])),
+        connection_id=ConnectionId(UUID(data["connection_id"])),
+        chat_id=str(data["chat_id"]),
+        sender_id=str(data["sender_id"]),
+        sender_name=str(data["sender_name"]),
+        sender_username=data.get("sender_username"),
+        read_from=str(data["read_from"]),
+    )
