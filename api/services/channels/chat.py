@@ -62,6 +62,8 @@ EVENT_BLOCK_MS = 2000
 TYPING_INTERVAL_SECONDS = 4.0
 DEFAULT_RUN_WAIT_TIMEOUT_SECONDS = 330.0
 UPDATE_DEDUP_SECONDS = 24 * 60 * 60
+GROUP_NOTICE_SECONDS = 30 * 24 * 60 * 60
+"""How long a group is remembered as already told that the bot only reads private chats."""
 BUTTON_TOKEN_TTL_SECONDS = 60 * 60
 PENDING_DELIVERY_TTL_SECONDS = 24 * 60 * 60
 
@@ -479,7 +481,9 @@ class ChannelChatService:
     def _scope_allows(self, target: ChannelDeploymentTarget, message: InboundMessage) -> bool:
         if target.channel == ChannelName.TELEGRAM:
             if message.chat_kind != "private":
-                self._send_text(target, message.chat_id, PRIVATE_TEXT_ONLY_REPLY, markdown=False)
+                notice = f"group-notice:{message.chat_id}"
+                if self.state.mark_seen_update(target.deployment_id, notice, ttl_seconds=GROUP_NOTICE_SECONDS):
+                    self._send_text(target, message.chat_id, PRIVATE_TEXT_ONLY_REPLY, markdown=False)
                 return False
             return True
         if target.channel == ChannelName.DISCORD:

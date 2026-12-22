@@ -396,6 +396,16 @@ def test_telegram_rejects_groups_and_media_and_handles_commands() -> None:
     ]
 
 
+def test_telegram_tells_each_group_only_once_that_it_reads_private_chats() -> None:
+    service, _, plugin, _, _, _, chat, _ = _make_harness()
+
+    for update, group in (("g1", "-100"), ("g2", "-100"), ("g3", "-200"), ("g4", "-100")):
+        service.handle_message(DEP, InboundMessage(update, group, "group", "Team", "42", "Dang", None, "Hi"))
+
+    assert chat.started == []
+    assert plugin.sent == [("-100", PRIVATE_TEXT_ONLY_REPLY), ("-200", PRIVATE_TEXT_ONLY_REPLY)]
+
+
 def test_discord_scope_answers_dm_and_mentions_only() -> None:
     events = [
         [
