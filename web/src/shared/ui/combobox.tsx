@@ -162,10 +162,11 @@ export function ComboboxInput({
         aria-hidden={!isVisible}
         className={cx(
           "absolute top-full left-0 z-50 mt-1 w-full origin-top rounded-control border border-border bg-surface p-1 shadow-md outline-hidden",
-          "transition-[transform,scale,opacity] duration-150 ease-out motion-reduce:transition-none",
+          "transition-[display,translate,scale,opacity] transition-discrete duration-150 ease-out motion-reduce:transition-none",
+          // Closed, it takes no room: a see-through list still gives the dialog around it a scrollbar.
           isVisible
-            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-1.5 scale-[0.98] opacity-0",
+            ? "block translate-y-0 scale-100 opacity-100 starting:-translate-y-1.5 starting:scale-[0.98] starting:opacity-0"
+            : "pointer-events-none hidden -translate-y-1.5 scale-[0.98] opacity-0",
         )}
       >
         <ul role="listbox" className="max-h-60 overflow-y-auto outline-hidden">

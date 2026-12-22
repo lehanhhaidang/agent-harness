@@ -199,7 +199,7 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
           expanded ? "md:w-[220px]" : "md:w-[52px]",
         )}
       >
-        <div className="flex min-w-0 items-center gap-1 max-md:overflow-x-auto md:flex-col md:items-stretch md:gap-3">
+        <div className="flex min-w-0 items-center gap-1 max-md:overflow-x-scroll md:flex-col md:items-stretch md:gap-3">
           <div
             className={cx(
               "hidden h-8 items-center md:flex",

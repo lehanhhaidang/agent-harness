@@ -59,7 +59,7 @@ export function ExportWorkflowDialog({
         title={version ? t("workflows.version", { version }) : t("workflows.resources.newest")}
         description={t("workflows.resources.review")}
       >
-        <pre className="my-4 max-h-[50vh] overflow-auto rounded border border-border p-3 text-xs">
+        <pre className="my-4 max-h-[50vh] overflow-x-scroll overflow-y-auto rounded border border-border p-3 text-xs">
           {raw}
         </pre>
         {data.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}

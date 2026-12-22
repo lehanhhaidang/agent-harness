@@ -54,7 +54,7 @@ function DocumentsTable({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-scroll">
       <table className="w-full text-left text-sm">
         <thead className="text-muted">
           <tr>

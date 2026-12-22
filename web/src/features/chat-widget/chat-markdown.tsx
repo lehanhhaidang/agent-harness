@@ -21,7 +21,7 @@ const MARKDOWN_COMPONENTS: Components = {
     <blockquote className="border-l-2 border-border pl-3 text-muted italic">{children}</blockquote>
   ),
   pre: ({ children }) => (
-    <pre className="max-w-full overflow-x-auto rounded-control border border-border bg-surface p-2.5 font-mono text-xs leading-normal">
+    <pre className="max-w-full overflow-x-scroll rounded-control border border-border bg-surface p-2.5 font-mono text-xs leading-normal">
       {children}
     </pre>
   ),
@@ -59,7 +59,7 @@ const MARKDOWN_COMPONENTS: Components = {
       </a>
     ) : null,
   table: ({ children }) => (
-    <div className="max-w-full overflow-x-auto">
+    <div className="max-w-full overflow-x-scroll">
       <table className="w-full border-collapse text-left text-xs">{children}</table>
     </div>
   ),

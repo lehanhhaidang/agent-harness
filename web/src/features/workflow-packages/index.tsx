@@ -46,7 +46,7 @@ function ImportForm({ value, preview }: { value: Raw; preview: Preview }) {
       }}
     >
       <h3 className="font-medium">{String(value.name)}</h3>
-      <pre className="max-h-60 overflow-auto rounded-lg border border-border p-3 text-xs">
+      <pre className="max-h-60 overflow-x-scroll overflow-y-auto rounded-lg border border-border p-3 text-xs">
         {JSON.stringify(value.graph, null, 2)}
       </pre>
       {preview.dependencies.map((slot) => {
@@ -76,7 +76,7 @@ function ImportForm({ value, preview }: { value: Raw; preview: Preview }) {
       {preview.warnings.length ? (
         <details>
           <summary>{t("workflows.resources.warning")}</summary>
-          <pre className="overflow-auto text-xs">{preview.warnings.join("\n")}</pre>
+          <pre className="overflow-x-scroll text-xs">{preview.warnings.join("\n")}</pre>
         </details>
       ) : null}
       {confirm.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
@@ -112,7 +112,7 @@ export function ImportWorkflowButton({ template }: { template?: Package } = {}) 
           title={t("workflows.resources.preview")}
           description={t("workflows.resources.select")}
         >
-          <div className="flex max-h-[70vh] flex-col gap-3 overflow-auto">
+          <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto">
             {!template ? (
               <label>
                 {t("workflows.resources.file")}

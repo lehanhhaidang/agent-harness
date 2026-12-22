@@ -48,7 +48,7 @@ export function FilterPreview({ settings, linked }: { settings: FilterSettings; 
       </Button>
       {fresh && preview.error ? <FormError>{errorText(preview.error)}</FormError> : null}
       {fresh && preview.data ? (
-        <pre className="max-h-64 overflow-auto rounded-control bg-foreground/5 p-3 text-xs">
+        <pre className="max-h-64 overflow-x-scroll overflow-y-auto rounded-control bg-foreground/5 p-3 text-xs">
           {JSON.stringify(preview.data, null, 2)}
         </pre>
       ) : null}

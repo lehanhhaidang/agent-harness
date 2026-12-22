@@ -226,7 +226,7 @@ function EmbedScenario() {
       <div className="space-y-3">
         <div className="text-sm font-semibold">{t("landing.demo.embed.title")}</div>
         <p className="text-xs leading-relaxed text-muted">{t("landing.demo.embed.desc")}</p>
-        <pre className="overflow-x-auto rounded-control border border-border bg-background p-3 font-mono text-[11px] leading-5 text-muted">
+        <pre className="overflow-x-scroll rounded-control border border-border bg-background p-3 font-mono text-[11px] leading-5 text-muted">
           {`<script src="https://chat.app/embed.js"\n  data-app-code="app_9f8e2c" defer></script>`}
         </pre>
       </div>

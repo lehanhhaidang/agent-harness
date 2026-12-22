@@ -72,7 +72,7 @@ function VersionItem({
           <span className="text-muted">{format.dateTime(version.published_at)}</span>
           {live ? <span className="text-primary">{t("prompt.live")}</span> : null}
         </summary>
-        <pre className="mt-3 max-h-80 overflow-auto rounded-control bg-background p-3 text-xs whitespace-pre-wrap">
+        <pre className="mt-3 max-h-80 overflow-y-auto rounded-control bg-background p-3 text-xs whitespace-pre-wrap">
           {version.content}
         </pre>
         <div className="mt-3 flex justify-end">

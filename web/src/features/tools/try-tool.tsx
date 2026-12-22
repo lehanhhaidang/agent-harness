@@ -114,7 +114,7 @@ function TryToolForm({ tool, onClose }: { tool: TriableTool; onClose: () => void
             </Badge>
             {t("tools.try.took", { ms: attempt.data.latency_ms })}
           </div>
-          <pre className="max-h-72 overflow-auto rounded-control border border-border bg-background p-3 text-xs whitespace-pre-wrap">
+          <pre className="max-h-72 overflow-y-auto rounded-control border border-border bg-background p-3 text-xs whitespace-pre-wrap">
             {attempt.data.text || t("toolArguments.empty")}
           </pre>
           {attempt.data.truncated ? (

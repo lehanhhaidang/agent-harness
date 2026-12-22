@@ -65,7 +65,7 @@ export function RunLog({ open, onOpenChange, ...props }: RunLogProps) {
           className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize touch-none hover:bg-primary/30 focus-visible:bg-primary/30"
         />
       ) : null}
-      <div className="flex items-center gap-2 overflow-x-auto px-3 py-1.5 text-xs whitespace-nowrap">
+      <div className="flex items-center gap-2 overflow-x-scroll px-3 py-1.5 text-xs whitespace-nowrap">
         <IconButton
           size="sm"
           side="top"

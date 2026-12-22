@@ -63,7 +63,7 @@ function RequestRow({ request }: { request: WorkflowRequestResponse }) {
       </div>
       <p className="whitespace-pre-wrap">{request.message}</p>
       {request.kind === "tool" ? (
-        <pre className="overflow-auto rounded-control bg-foreground/6 p-2 text-xs">
+        <pre className="overflow-x-scroll rounded-control bg-foreground/6 p-2 text-xs">
           {JSON.stringify(request.details, null, 2)}
         </pre>
       ) : null}

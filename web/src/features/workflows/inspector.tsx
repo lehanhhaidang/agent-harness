@@ -234,7 +234,7 @@ export function Inspector(props: Props) {
           <div
             key={part}
             className={cx(
-              "min-w-0 overflow-auto border-r border-border last:border-r-0",
+              "min-w-0 overflow-y-auto border-r border-border last:border-r-0",
               tab !== part && "hidden",
               expanded && "lg:block",
             )}

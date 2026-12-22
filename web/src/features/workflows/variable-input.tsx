@@ -152,7 +152,7 @@ function VariableMenu({ variables }: { variables: string[] }) {
         return createPortal(
           <ul
             role="listbox"
-            className="z-50 mt-6 max-h-60 w-64 overflow-auto rounded-control border border-border bg-surface p-1 text-xs shadow-lg"
+            className="z-50 mt-6 max-h-60 w-64 overflow-y-auto rounded-control border border-border bg-surface p-1 text-xs shadow-lg"
           >
             {options.map((option, index) => (
               <li
