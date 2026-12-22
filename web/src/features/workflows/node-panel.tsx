@@ -20,6 +20,7 @@ import { PlainSetting } from "./node-fields";
 import { NodeSettings } from "./node-settings";
 import { useProblemText } from "./problem-text";
 import { STRUCTURE_CODES } from "./use-workflow-problems";
+import { FormAddress } from "./form-address";
 import { WebhookAddress } from "./webhook-address";
 
 export type NodePanelProps = {
@@ -96,6 +97,9 @@ export function NodePanel(props: NodePanelProps) {
         />
         {node.type === "start" && node.settings.webhook ? (
           <WebhookAddress workflowId={props.workflowId} />
+        ) : null}
+        {node.type === "start" && node.settings.form ? (
+          <FormAddress workflowId={props.workflowId} />
         ) : null}
       </LeaveSettingContext.Provider>
     </aside>

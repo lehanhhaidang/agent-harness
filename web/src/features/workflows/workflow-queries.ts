@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createWorkflowMutation,
   deleteWorkflowMutation,
+  getWorkflowFormAddressOptions,
+  getWorkflowFormAddressQueryKey,
   getWorkflowOptions,
   getWorkflowQueryKey,
   getWorkflowWebhookOptions,
@@ -16,6 +18,7 @@ import {
   publishWorkflowMutation,
   renameWorkflowMutation,
   restoreWorkflowVersionMutation,
+  rotateWorkflowFormAddressMutation,
   rotateWorkflowWebhookMutation,
   saveWorkflowDraftMutation,
   setWorkflowEnabledMutation,
@@ -36,6 +39,10 @@ export function useWorkflowVersions(workflowId: string) {
 
 export function useWorkflowWebhook(workflowId: string, enabled: boolean) {
   return useQuery({ ...getWorkflowWebhookOptions({ path: { workflow_id: workflowId } }), enabled });
+}
+
+export function useWorkflowForm(workflowId: string) {
+  return useQuery(getWorkflowFormAddressOptions({ path: { workflow_id: workflowId } }));
 }
 
 /** Writes that return the whole workflow store it, and refresh the list (names, on/off, next run). */
@@ -113,6 +120,18 @@ export function useRotateWorkflowWebhook(workflowId: string) {
     onSuccess: (address) =>
       queryClient.setQueryData(
         getWorkflowWebhookQueryKey({ path: { workflow_id: workflowId } }),
+        address,
+      ),
+  });
+}
+
+export function useRotateWorkflowForm(workflowId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...rotateWorkflowFormAddressMutation(),
+    onSuccess: (address) =>
+      queryClient.setQueryData(
+        getWorkflowFormAddressQueryKey({ path: { workflow_id: workflowId } }),
         address,
       ),
   });

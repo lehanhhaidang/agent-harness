@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  ClipboardList,
   FlaskConical,
   type LucideIcon,
   MousePointerClick,
@@ -11,13 +12,14 @@ import type { RunTrigger } from "@/shared/api";
 
 import type { Graph } from "./graph";
 
-export type TriggerKind = "manual" | "schedule" | "webhook";
+export type TriggerKind = "manual" | "schedule" | "webhook" | "form";
 
 export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   manual: MousePointerClick,
   test: FlaskConical,
   schedule: CalendarClock,
   webhook: Webhook,
+  form: ClipboardList,
   error: TriangleAlert,
 };
 
@@ -44,6 +46,15 @@ export const TRIGGERS: {
     settings: () => ({ schedule: defaultSchedule() }),
   },
   { kind: "webhook", icon: TRIGGER_ICONS.webhook, settings: () => ({ webhook: true }) },
+  {
+    kind: "form",
+    icon: TRIGGER_ICONS.form,
+    // A form with nothing to fill in cannot be published, so it starts with one field.
+    settings: () => ({
+      form: {},
+      inputs: { type: "object", properties: { field_1: { type: "string" } } },
+    }),
+  },
 ];
 
 export function hasTrigger(graph: Pick<Graph, "nodes">) {

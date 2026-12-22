@@ -59,6 +59,7 @@ const words: SummaryWords = {
   daily: (time) => `${time} daily`,
   weekdays: (time) => `${time} weekdays`,
   webhook: "webhook",
+  form: "form",
   manual: "manual",
   seconds: String,
   items: String,

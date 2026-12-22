@@ -28,7 +28,7 @@
       "retryAllowed": "Có thể thử lại an toàn",
       "errorSource": "Chạy khi quy trình này thất bại",
       "disabled": "Tắt",
-      "errorHint": "Thay thế lịch chạy và webhook. Bật quy trình sau khi xuất bản. Start.body chứa workflow_id, run_id, node, code và link khi bản chính thức thất bại sau lần thử cuối."
+      "errorHint": "Thay thế lịch chạy, webhook và form. Bật quy trình sau khi xuất bản. Start.body chứa workflow_id, run_id, node, code và link khi bản chính thức thất bại sau lần thử cuối."
     }
   }
 }

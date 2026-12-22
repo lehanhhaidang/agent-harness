@@ -6,6 +6,7 @@ export type SummaryWords = {
   daily: (time: string) => string;
   weekdays: (time: string) => string;
   webhook: string;
+  form: string;
   manual: string;
   seconds: (count: number) => string;
   items: (count: number) => string;
@@ -71,7 +72,9 @@ function trigger(settings: Settings, words: SummaryWords): string {
     const time = `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;
     return days === "*" ? words.daily(time) : words.weekdays(time);
   }
-  return cron || (settings.webhook ? words.webhook : words.manual);
+  if (cron) return cron;
+  if (settings.webhook) return words.webhook;
+  return settings.form ? words.form : words.manual;
 }
 
 type Summarize = (settings: Settings, words: SummaryWords) => string;

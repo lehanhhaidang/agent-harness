@@ -151,10 +151,12 @@
       "manual": "Run by hand",
       "schedule": "On a schedule",
       "webhook": "On a webhook call",
+      "form": "From a form",
       "about": {
         "manual": "Runs when you press the run button.",
         "schedule": "Runs every day, week, or at any time you set.",
-        "webhook": "Runs when another app sends data to its address."
+        "webhook": "Runs when another app sends data to its address.",
+        "form": "Runs when someone sends the form on its public page."
       }
     },
     "history": {
