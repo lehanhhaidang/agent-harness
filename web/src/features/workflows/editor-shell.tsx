@@ -20,6 +20,7 @@ import { type CanvasView, CanvasViewProvider } from "./canvas-context";
 import { CanvasMenu, type MenuTarget } from "./canvas-menu";
 import { edgeStatuses, outdated, stepStatuses } from "./canvas-run";
 import { CanvasTools } from "./canvas-tools";
+import { FirstStep } from "./first-step";
 import { type Graph, withCatalog } from "./graph";
 import { createGraphStore, graphOf, withStep } from "./graph-store";
 import { Inspector } from "./inspector";
@@ -29,6 +30,7 @@ import { useRunSnapshot, useRunState } from "./run-data";
 import { RunLog } from "./run-log";
 import { useQuickRun } from "./run-panel";
 import { TopBar } from "./top-bar";
+import { hasTrigger } from "./triggers";
 import { useAutosave } from "./use-autosave";
 import { switchable, useCanvasActions } from "./use-canvas-actions";
 import { useNodePreferences } from "./use-node-preferences";
@@ -111,7 +113,7 @@ export function Editor({
     duplicate: actions.duplicate,
     toggleDisabled: () => actions.toggleDisabled(chosenKeys),
     add: actions.openPickerAtCenter,
-    run: () => canRun && quick.run(),
+    run: () => canRun && graph.nodes.length > 0 && quick.run(),
     open: () => {
       if (current) setExpanded(true);
       return current !== undefined;
@@ -152,6 +154,11 @@ export function Editor({
             recent={picks.recent}
             favorites={picks.favorites}
             toggle={picks.toggleFavorite}
+            onTrigger={
+              hasTrigger(graph)
+                ? undefined
+                : (kind) => actions.picker && actions.addTrigger(kind, actions.picker.at)
+            }
           />
         ) : null}
         {actions.incompatible ? (
@@ -198,12 +205,16 @@ export function Editor({
               onNote={actions.addNote}
               onTidy={actions.tidy}
             />
-            <Panel position="bottom-center" className="max-sm:!mb-16">
-              <Button disabled={!canRun} onClick={() => quick.run()}>
-                <Play size={14} aria-hidden="true" />
-                {t("workflows.testRun")}
-              </Button>
-            </Panel>
+            {graph.nodes.length ? (
+              <Panel position="bottom-center" className="max-sm:!mb-16">
+                <Button disabled={!canRun} onClick={() => quick.run()}>
+                  <Play size={14} aria-hidden="true" />
+                  {t("workflows.testRun")}
+                </Button>
+              </Panel>
+            ) : (
+              <FirstStep onAdd={actions.openPickerAtCenter} />
+            )}
           </Canvas>
         </CanvasViewProvider>
         {quick.dialog}

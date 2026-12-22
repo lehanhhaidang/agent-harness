@@ -16,7 +16,6 @@ export const STRUCTURE_CODES = new Set([
   "unknown_node",
   "unreachable",
   "one_start_needed",
-  "end_needed",
   "cycle",
   "cannot_disable",
   "unknown_container",

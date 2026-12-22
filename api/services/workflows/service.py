@@ -42,22 +42,8 @@ class WebhookAddress:
     """The full address; None while `PUBLIC_URL` is not set."""
 
 
-STARTER_DRAFT: Mapping[str, Any] = {
-    "version": 1,
-    "nodes": [
-        {"version": 1, "key": "start", "type": "start", "title": "Start", "position": {"x": 0, "y": 0}, "settings": {}},
-        {
-            "version": 1,
-            "key": "end",
-            "type": "end",
-            "title": "End",
-            "position": {"x": 400, "y": 0},
-            "settings": {"outputs": []},
-        },
-    ],
-    "edges": [{"source": "start", "handle": "out", "target": "end"}],
-}
-"""A new workflow opens with a Start node joined to an End node (spec P4-06, item 1)."""
+STARTER_DRAFT: Mapping[str, Any] = {"version": 1, "nodes": [], "edges": []}
+"""A new workflow opens on an empty canvas; the first step the admin adds brings its trigger."""
 
 
 @dataclass(frozen=True, slots=True)

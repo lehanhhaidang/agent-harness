@@ -1947,8 +1947,7 @@
       "no": "Không"
     },
     "problemCodes": {
-      "one_start_needed": "Workflow cần đúng một node Bắt đầu.",
-      "end_needed": "Thêm node Kết thúc.",
+      "one_start_needed": "Workflow cần đúng một kích hoạt. Thêm từ danh sách bước.",
       "cycle": "Các bước không được vòng lại.",
       "unreachable": "Không có bước nào dẫn tới đây.",
       "unknown_handle": "Cổng ra này không tồn tại.",

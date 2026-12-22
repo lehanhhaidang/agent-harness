@@ -137,6 +137,18 @@
         "stop_error": "Dừng lần chạy và báo lỗi với nội dung bạn đặt.",
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
       }
+    },
+    "starts": {
+      "title": "Kích hoạt",
+      "first": "Thêm bước đầu tiên",
+      "manual": "Chạy thủ công",
+      "schedule": "Theo lịch",
+      "webhook": "Khi có webhook gọi tới",
+      "about": {
+        "manual": "Chạy khi bạn bấm nút chạy.",
+        "schedule": "Chạy mỗi ngày, mỗi tuần hoặc theo giờ bạn đặt.",
+        "webhook": "Chạy khi ứng dụng khác gửi dữ liệu tới địa chỉ của workflow."
+      }
     }
   }
 }

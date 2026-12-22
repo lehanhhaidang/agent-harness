@@ -1947,8 +1947,7 @@
       "no": "No"
     },
     "problemCodes": {
-      "one_start_needed": "A workflow needs exactly one Start.",
-      "end_needed": "Add an End.",
+      "one_start_needed": "A workflow needs exactly one trigger. Add one from the step list.",
       "cycle": "Steps cannot loop back.",
       "unreachable": "Nothing leads to this step.",
       "unknown_handle": "This output does not exist.",

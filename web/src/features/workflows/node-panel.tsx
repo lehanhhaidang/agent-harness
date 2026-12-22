@@ -61,12 +61,10 @@ export function NodePanel(props: NodePanelProps) {
         />
         <div className="flex items-center justify-between gap-2">
           <code className="text-xs text-muted">{node.key}</code>
-          {node.type === "start" ? null : (
-            <Button variant="ghost" className="h-7 px-2 text-danger" onClick={props.onDelete}>
-              <Trash2 size={14} aria-hidden="true" />
-              {t("workflows.deleteStep")}
-            </Button>
-          )}
+          <Button variant="ghost" className="h-7 px-2 text-danger" onClick={props.onDelete}>
+            <Trash2 size={14} aria-hidden="true" />
+            {t("workflows.deleteStep")}
+          </Button>
         </div>
       </div>
       <LeaveSettingContext.Provider value={props.onLeave}>

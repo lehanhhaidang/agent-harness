@@ -47,7 +47,7 @@ def test_a_workflow_is_drafted_published_restored_and_turned_on(client: TestClie
     created = client.post(BASE, json={"name": "Morning news"}, headers=csrf)
     assert created.status_code == 201
     workflow = created.json()
-    assert [n["type"] for n in workflow["draft"]["nodes"]] == ["start", "end"]
+    assert workflow["draft"]["nodes"] == []
     assert (workflow["enabled"], workflow["published_version"]) == (False, None)
     url = f"{BASE}/{workflow['id']}"
 

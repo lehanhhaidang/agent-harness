@@ -222,6 +222,42 @@
       "problems": []
     },
     {
+      "name": "a trigger alone, no end needed",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": []
+      },
+      "problems": []
+    },
+    {
+      "name": "empty canvas",
+      "graph": {
+        "version": 1,
+        "nodes": [],
+        "edges": []
+      },
+      "problems": [
+        {
+          "code": "one_start_needed",
+          "node": null,
+          "setting": null
+        }
+      ]
+    },
+    {
       "name": "news workflow",
       "graph": {
         "version": 1,
@@ -384,7 +420,7 @@
       "problems": []
     },
     {
-      "name": "no start, no end, cycle",
+      "name": "no start and a cycle",
       "graph": {
         "version": 1,
         "nodes": [
@@ -431,11 +467,6 @@
       "problems": [
         {
           "code": "one_start_needed",
-          "node": null,
-          "setting": null
-        },
-        {
-          "code": "end_needed",
           "node": null,
           "setting": null
         },

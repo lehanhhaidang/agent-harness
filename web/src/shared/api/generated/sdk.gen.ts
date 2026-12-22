@@ -2481,7 +2481,7 @@ export const listWorkflows = <ThrowOnError extends boolean = false>(options?: Op
 /**
  * Create Workflow
  *
- * A new workflow, off, whose draft is a Start node joined to an End node.
+ * A new workflow, off, whose draft is empty.
  */
 export const createWorkflow = <ThrowOnError extends boolean = false>(options: Options<CreateWorkflowData, ThrowOnError>): RequestResult<CreateWorkflowResponses, CreateWorkflowErrors, ThrowOnError> => (options.client ?? client).post<CreateWorkflowResponses, CreateWorkflowErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

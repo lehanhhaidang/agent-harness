@@ -189,7 +189,7 @@ def list_workflows(caller: AdminDep, services: ServicesDep) -> list[WorkflowSumm
 
 @router.post("", response_model=WorkflowResponse, status_code=status.HTTP_201_CREATED)
 def create_workflow(body: WorkflowInfoBody, caller: AdminDep, services: ServicesDep) -> WorkflowResponse:
-    """A new workflow, off, whose draft is a Start node joined to an End node."""
+    """A new workflow, off, whose draft is empty."""
     return _workflow(services.workflows.create(caller, body.name, body.description))
 
 

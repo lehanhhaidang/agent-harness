@@ -206,7 +206,6 @@ export function toFlow(graph: Graph): { nodes: FlowNode[]; edges: Edge[] } {
       type: "step",
       position: node.position,
       data: { node },
-      deletable: node.type !== "start",
     })),
     edges: graph.edges.map(toFlowEdge),
   };

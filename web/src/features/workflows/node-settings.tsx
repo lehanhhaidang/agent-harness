@@ -40,6 +40,7 @@ import {
 } from "./node-fields";
 import { SendSettings } from "./send-settings";
 import { workflowToolChoices } from "./tool-names";
+import { defaultSchedule } from "./triggers";
 
 type Settings = Record<string, unknown>;
 
@@ -145,19 +146,7 @@ function StartSettings(props: SettingsProps) {
       <CheckboxField
         label={t("workflows.start.schedule")}
         checked={Boolean(schedule)}
-        onCheckedChange={(on) =>
-          set(
-            "schedule",
-            on
-              ? {
-                  cron: "0 8 * * *",
-                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  missed: "once",
-                  skip_if_running: true,
-                }
-              : undefined,
-          )
-        }
+        onCheckedChange={(on) => set("schedule", on ? defaultSchedule() : undefined)}
       />
       {schedule ? <ScheduleSettings schedule={schedule} {...props} /> : null}
       <FlagSetting

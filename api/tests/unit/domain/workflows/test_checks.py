@@ -64,7 +64,7 @@ def test_the_news_workflow_may_be_published() -> None:
 def test_a_graph_needs_one_start_an_end_and_reachable_nodes_without_cycles() -> None:
     nodes = [node("a", "template", text="x"), node("b", "template", text="y")]
     found = problems(nodes, [edge("a", "b"), edge("b", "a")])
-    assert {p.code for p in found} >= {"one_start_needed", "end_needed", "cycle"}
+    assert {p.code for p in found} >= {"one_start_needed", "cycle"}
 
     nodes = [node("start", "start"), node("end", "end"), node("lost", "template", text="x")]
     assert problems(nodes, [edge("start", "end")]) == [Problem("unreachable", "lost")]

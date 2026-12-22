@@ -52,7 +52,7 @@ it("undoes and redoes add, move, edit and delete to the exact same graph", () =>
   seen.push(json());
   store.getState().commit((state) => withoutSteps(state, new Set(["a", "start"])));
   seen.push(json());
-  expect(graphOf(store.getState()).nodes.map((node) => node.key)).toEqual(["start", "b"]);
+  expect(graphOf(store.getState()).nodes.map((node) => node.key)).toEqual(["b"]);
   expect(graphOf(store.getState()).edges).toEqual([]);
 
   for (const expected of seen.slice(0, -1).toReversed()) {

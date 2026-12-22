@@ -18,8 +18,6 @@ def structure_problems(graph: Graph) -> list[Problem]:
     starts = [node for node in graph.nodes if node.type is NodeType.START]
     if len(starts) != 1:
         problems.append(Problem("one_start_needed"))
-    if not any(node.type is NodeType.END for node in graph.nodes):
-        problems.append(Problem("end_needed"))
     problems.extend(_edge_problems(graph))
     for node in graph.nodes:
         if node.disabled and not can_disable(node):

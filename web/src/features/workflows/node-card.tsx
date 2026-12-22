@@ -181,9 +181,7 @@ export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
         {summary ? <span className="truncate text-xs text-muted">{summary}</span> : null}
       </div>
       <OutputHandles node={node} append={actions?.append} />
-      {actions && node.type !== "start" ? (
-        <CardToolbar step={node} selected={selected} actions={actions} />
-      ) : null}
+      {actions ? <CardToolbar step={node} selected={selected} actions={actions} /> : null}
     </div>
   );
 }
@@ -213,6 +211,8 @@ function CardToolbar({
   actions: CanvasActions;
 }) {
   const { t } = useTranslation();
+  /** There is one trigger, and "Test run" runs it. */
+  const trigger = step.type === "start";
   return (
     <div
       className={cx(
@@ -224,7 +224,7 @@ function CardToolbar({
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5 shadow-md">
-        {step.disabled ? null : (
+        {step.disabled || trigger ? null : (
           <IconButton
             size="sm"
             side="top"
@@ -247,15 +247,17 @@ function CardToolbar({
             <Power size={14} aria-hidden="true" />
           </IconButton>
         ) : null}
-        <IconButton
-          size="sm"
-          side="top"
-          label={t("workflows.canvas.duplicate")}
-          shortcut="Ctrl+D"
-          onClick={() => actions.duplicate(step.key)}
-        >
-          <Copy size={14} aria-hidden="true" />
-        </IconButton>
+        {trigger ? null : (
+          <IconButton
+            size="sm"
+            side="top"
+            label={t("workflows.canvas.duplicate")}
+            shortcut="Ctrl+D"
+            onClick={() => actions.duplicate(step.key)}
+          >
+            <Copy size={14} aria-hidden="true" />
+          </IconButton>
+        )}
         <IconButton
           size="sm"
           side="top"

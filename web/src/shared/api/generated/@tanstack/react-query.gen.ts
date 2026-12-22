@@ -2835,7 +2835,7 @@ export const listWorkflowsOptions = (options?: Options<ListWorkflowsData>) => qu
 /**
  * Create Workflow
  *
- * A new workflow, off, whose draft is a Start node joined to an End node.
+ * A new workflow, off, whose draft is empty.
  */
 export const createWorkflowMutation = (options?: Partial<Options<CreateWorkflowData>>): UseMutationOptions<CreateWorkflowResponse, CreateWorkflowError, Options<CreateWorkflowData>> => {
     const mutationOptions: UseMutationOptions<CreateWorkflowResponse, CreateWorkflowError, Options<CreateWorkflowData>> = {
