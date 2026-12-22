@@ -115,7 +115,7 @@ class DiscordChannelPlugin:
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         token = credentials.get("bot_token", "").strip()
         channel_id = self._resolve_channel(token, chat)
-        payload = {"content": message.text} if message.file is None else {}
+        payload = _content(message.text, everyone=message.mention_everyone) if message.file is None else {}
         status, body, retry_after = self._send_post(f"/channels/{channel_id}/messages", token, payload, message.file)
         if status in (200, 201) and isinstance(body, dict):
             return str(body.get("id", ""))
@@ -134,7 +134,7 @@ class DiscordChannelPlugin:
     ) -> str:
         token = credentials.get("bot_token", "").strip()
         channel_id = self._resolve_channel(token, chat)
-        payload = {"content": message.text, "components": _button_rows(buttons)}
+        payload = {**_content(message.text), "components": _button_rows(buttons)}
         status, body, retry_after = self._send_post(f"/channels/{channel_id}/messages", token, payload)
         if status in (200, 201) and isinstance(body, dict):
             return str(body.get("id", ""))
@@ -147,7 +147,7 @@ class DiscordChannelPlugin:
             channel_id = self._resolve_channel(token, edit.chat)
         except ChannelSendError:
             return
-        payload: dict[str, Any] = {"content": edit.text[:MAX_LENGTH]}
+        payload = _content(edit.text[:MAX_LENGTH])
         if edit.buttons:
             payload["components"] = _button_rows(edit.buttons, disabled=True, chosen_id=edit.chosen_id)
         try:
@@ -269,6 +269,12 @@ class DiscordChannelPlugin:
         answer = response.json()
         retry_after = _parse_retry_after(answer, response.headers.get("Retry-After"))
         return response.status_code, answer, retry_after
+
+
+def _content(text: str, *, everyone: bool = False) -> dict[str, Any]:
+    """Text that notifies the people it names. Discord also notifies `@everyone` and roles unless told not to."""
+    parse = ["users", "roles", "everyone"] if everyone else ["users"]
+    return {"content": text, "allowed_mentions": {"parse": parse}}
 
 
 def _parse_retry_after(body: Any, header: str | None) -> int | None:

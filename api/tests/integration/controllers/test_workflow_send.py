@@ -52,7 +52,7 @@ def run(client: TestClient, csrf: dict[str, str], workflow_id: str) -> dict:
     return client.get(f"{BASE}/runs/{started.json()['run_id']}").json()
 
 
-def send_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, **send: str) -> str:
+def send_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, **send: str | bool) -> str:
     settings = {"connection_id": connection_id, "chat": "@news", "message": "{{summary.text}}"} | send
     nodes = [
         node("start", "start"),
@@ -80,6 +80,8 @@ def test_a_run_sends_the_message_and_outputs_its_ids(client: TestClient) -> None
     assert by_key(result)["post"]["outputs"]["message_ids"] == ["1"]
     plain = run(client, csrf, send_workflow(client, csrf, connection_id, format="plain"))
     assert (plain["status"], plugin.sent[-1]) == ("succeeded", ("@news", "Gold is up"))
+    run(client, csrf, send_workflow(client, csrf, connection_id, mention_everyone=True))
+    assert plugin.everyone == [False, False, True]
 
 
 def test_temporary_failures_wait_and_retry_without_sending_twice(client: TestClient) -> None:

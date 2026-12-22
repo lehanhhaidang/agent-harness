@@ -1901,7 +1901,8 @@
               "y": 0
             },
             "settings": {
-              "format": "html"
+              "format": "html",
+              "mention_everyone": "yes"
             }
           },
           {
@@ -1966,6 +1967,11 @@
           "code": "setting_invalid",
           "node": "empty",
           "setting": "format"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "empty",
+          "setting": "mention_everyone"
         }
       ]
     },

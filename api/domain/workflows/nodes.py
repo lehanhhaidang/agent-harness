@@ -362,6 +362,8 @@ def _check_send(settings: Settings) -> Iterable[str | tuple[str, str]]:
         yield "format"
     if not isinstance(settings.get("file", ""), str):
         yield "file"
+    if not isinstance(settings.get("mention_everyone", False), bool):
+        yield "mention_everyone"
 
 
 def _check_end(settings: Settings) -> Iterable[str]:

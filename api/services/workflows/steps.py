@@ -267,7 +267,11 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
         raise NodeFailedError("chat_missing", "The chat is empty.")
     markdown = settings.get("format", "markdown") == "markdown"
     messages = deps.channels.prepare(
-        step.workspace_id, connection, fill(str(settings["message"]), step.scope), markdown=markdown
+        step.workspace_id,
+        connection,
+        fill(str(settings["message"]), step.scope),
+        markdown=markdown,
+        mention_everyone=settings.get("mention_everyone") is True,
     )
     if not messages:
         raise NodeFailedError("message_empty", "The message is empty.")

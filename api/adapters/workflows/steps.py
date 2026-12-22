@@ -5,6 +5,7 @@ They reuse the chat's model runner, the tool registry, and retrieval, so a step 
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -170,11 +171,14 @@ class ConnectionWorkflowChannels:
     def __init__(self, connections: ConnectionService) -> None:
         self._connections = connections
 
-    def prepare(self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool) -> list[Any]:
+    def prepare(
+        self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool, mention_everyone: bool
+    ) -> list[Any]:
         try:
-            return self._connections.prepare(workspace_id, _connection(connection_id), text, markdown=markdown)
+            parts = self._connections.prepare(workspace_id, _connection(connection_id), text, markdown=markdown)
         except ConnectionNotFoundError as error:
             raise NO_CONNECTION from error
+        return [replace(part, mention_everyone=mention_everyone) for part in parts]
 
     def attach(self, name: str, data: bytes) -> OutgoingMessage:
         return OutgoingMessage(text="", file=OutgoingFile(name, data))

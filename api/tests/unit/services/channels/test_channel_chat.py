@@ -406,6 +406,19 @@ def test_telegram_tells_each_group_only_once_that_it_reads_private_chats() -> No
     assert plugin.sent == [("-100", PRIVATE_TEXT_ONLY_REPLY), ("-200", PRIVATE_TEXT_ONLY_REPLY)]
 
 
+@pytest.mark.parametrize("allowed", [False, True])
+def test_the_bot_may_notify_everyone_only_when_the_deployment_allows_it(allowed: bool) -> None:
+    settings = ChannelDeploymentSettings(receive_mode=ChannelReceiveMode.GATEWAY)
+    _, lifecycle, *_ = _make_harness(channel="discord", settings=settings)
+    patch = DeploymentPatch(fields=frozenset({"mention_everyone"}), mention_everyone=allowed)
+    settings = lifecycle.validate_update("discord", settings, patch)
+    service, _, plugin, *_ = _make_harness(channel="discord", settings=settings)
+
+    service.handle_message(DEP, InboundMessage("e1", "42", "private", "Dang", "42", "Dang", None, "/new"))
+
+    assert plugin.everyone == [allowed]
+
+
 def test_discord_scope_answers_dm_and_mentions_only() -> None:
     events = [
         [

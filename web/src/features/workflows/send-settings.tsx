@@ -10,7 +10,7 @@ import { ROUTES } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 
 import { chatAddress } from "./chat-address";
-import { ChoiceSetting, TextSetting } from "./node-fields";
+import { ChoiceSetting, FlagSetting, TextSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 
 /** The Send message node: which connection, which chat, what to say, and how (spec P4-08, items 7-10). */
@@ -76,6 +76,14 @@ export function SendSettings(props: SettingsProps) {
         onChange={(value) => set("format", value)}
         issue={props.issueOf("format")}
       />
+      {channel === "discord" ? (
+        <FlagSetting
+          label={t("workflows.send.mentionEveryone")}
+          value={props.settings.mention_everyone}
+          onChange={(value) => set("mention_everyone", value)}
+          hint={t("workflows.send.mentionEveryoneHint")}
+        />
+      ) : null}
       {textSetting(
         "file",
         t("workflows.send.file"),

@@ -504,7 +504,9 @@ class SendLaterError(Exception):
 
 
 class WorkflowChannels(Protocol):
-    def prepare(self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool) -> list[Any]:
+    def prepare(
+        self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool, mention_everyone: bool
+    ) -> list[Any]:
         """The messages `text` becomes on the connection's platform. Raises `NodeFailedError`
         (`connection_not_found`)."""
         ...

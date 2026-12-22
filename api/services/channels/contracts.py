@@ -104,6 +104,8 @@ class ChannelDeploymentSettings:
     allowed_users: tuple[AllowedChannelUser, ...] = ()
     welcome_message: str | None = None
     discord_scope: DiscordReplyScope = DiscordReplyScope.DM_AND_MENTIONS
+    mention_everyone: bool = False
+    """Discord: whether an answer may notify `@everyone`, `@here`, and roles."""
     connection_state: ChannelConnectionState = ChannelConnectionState.DISCONNECTED
     connection_error: str | None = None
     webhook_secret: str | None = None
@@ -145,6 +147,8 @@ class OutgoingMessage:
     """For Telegram, `MessageEntity` objects as JSON."""
     file: OutgoingFile | None = None
     """A file sent as a message of its own; `text` is then empty."""
+    mention_everyone: bool = False
+    """Whether `@everyone`, `@here`, and role mentions in `text` notify people, where the platform has them."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -985,6 +985,10 @@ export type ChannelDeploymentSettingsResponse = {
     connection_error: string | null;
     connection_state: ChannelConnectionState;
     discord_scope: DiscordReplyScope;
+    /**
+     * Mention Everyone
+     */
+    mention_everyone: boolean;
     receive_mode: ChannelReceiveMode;
     /**
      * Welcome Message
@@ -1868,6 +1872,10 @@ export type DeploymentPatchBody = {
      * Jwt Issuer
      */
     jwt_issuer?: string | null;
+    /**
+     * Mention Everyone
+     */
+    mention_everyone?: boolean | null;
     /**
      * Name
      */

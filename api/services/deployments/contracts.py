@@ -183,12 +183,21 @@ class DeploymentPatch:
     allowed_users: tuple[AllowedChannelUser, ...] | None = None
     welcome_message: str | None = None
     discord_scope: DiscordReplyScope | None = None
+    mention_everyone: bool | None = None
     connection_id: ConnectionId | None = None
 
 
 COMMON_FIELDS = frozenset({"name", "enabled", "history_enabled"})
 CHANNEL_FIELDS = frozenset(
-    {"connection_id", "receive_mode", "channel_access_mode", "allowed_users", "welcome_message", "discord_scope"}
+    {
+        "connection_id",
+        "receive_mode",
+        "channel_access_mode",
+        "allowed_users",
+        "welcome_message",
+        "discord_scope",
+        "mention_everyone",
+    }
 )
 FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {
     DeploymentKind.WIDGET: COMMON_FIELDS
