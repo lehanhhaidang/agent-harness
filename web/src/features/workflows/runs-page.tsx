@@ -22,12 +22,17 @@ import { Badge, type BadgeTone, Button, cx, FormError, ListCard, PageHeader } fr
 
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 
-import { type Graph, toFlow } from "./graph";
-import { NodeCard, type NodeState } from "./node-card";
+import { type Graph, toFlow, withCatalog } from "./graph";
+import { FIT_PADDING } from "./viewport";
+import { CanvasViewProvider } from "./canvas-context";
+import { edgeStatuses, stepStatuses } from "./canvas-run";
+import { FlowEdge } from "./flow-edge";
+import { NodeCard } from "./node-card";
 import { NodeRunDetails, useRun } from "./run-panel";
 import { useWorkflow } from "./workflow-queries";
 
 const NODE_TYPES = { step: NodeCard };
+const EDGE_TYPES = { flow: FlowEdge };
 const RUNS_POLL_MS = 5000;
 const TONES: Record<WorkflowRunStatus, BadgeTone> = {
   succeeded: "success",
@@ -110,12 +115,12 @@ function RunCanvas({ run }: { run: WorkflowRunResponse }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const colorMode = useCanvasColorMode();
-  const flow = toFlow(run.graph as Graph);
-  const states = Object.fromEntries(run.nodes.map((node) => [node.key, node.status as NodeState]));
+  const graph = useWorkflowCatalog(run);
+  const flow = toFlow(graph);
+  const view = { steps: stepStatuses(graph, run, {}), edges: edgeStatuses(graph, run) };
   const nodes = flow.nodes.map((node) => ({
     ...node,
     draggable: false,
-    data: { ...node.data, state: states[node.id] },
   }));
   const open = ["queued", "running", "waiting"].includes(run.status);
   return (
@@ -131,20 +136,24 @@ function RunCanvas({ run }: { run: WorkflowRunResponse }) {
       </div>
       <div className="flex h-[28rem] gap-3">
         <div className="min-w-0 flex-1 rounded-control border border-border">
-          <ReactFlow
-            forceColorMode={colorMode}
-            style={EDGE_COLORS}
-            defaultEdgeOptions={EDGE_OPTIONS}
-            nodes={nodes}
-            edges={flow.edges}
-            nodeTypes={NODE_TYPES}
-            nodesConnectable={false}
-            onNodeClick={(_, node) => setSelected(node.id)}
-            fitView
-          >
-            <Background gap={20} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
+          <CanvasViewProvider value={view}>
+            <ReactFlow
+              forceColorMode={colorMode}
+              style={EDGE_COLORS}
+              defaultEdgeOptions={EDGE_OPTIONS}
+              nodes={nodes}
+              edges={flow.edges}
+              nodeTypes={NODE_TYPES}
+              edgeTypes={EDGE_TYPES}
+              nodesConnectable={false}
+              onNodeClick={(_, node) => setSelected(node.id)}
+              fitView
+              fitViewOptions={{ maxZoom: 1, padding: FIT_PADDING }}
+            >
+              <Background gap={20} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </CanvasViewProvider>
         </div>
         <aside className="w-80 shrink-0 overflow-y-auto">
           {selected ? (
@@ -156,6 +165,13 @@ function RunCanvas({ run }: { run: WorkflowRunResponse }) {
       </div>
     </div>
   );
+}
+
+/** The run's own graph, with the catalog's ports and groups once the workflow is loaded. */
+function useWorkflowCatalog(run: WorkflowRunResponse): Graph {
+  const workflow = useWorkflow(run.workflow_id);
+  const graph = run.graph as Graph;
+  return workflow.data ? withCatalog(graph, workflow.data.catalog) : graph;
 }
 
 function StopButton({ runId }: { runId: string }) {

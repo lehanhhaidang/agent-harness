@@ -3,12 +3,10 @@
 import "@xyflow/react/dist/style.css";
 
 import {
-  addEdge,
   Background,
   type Connection,
   Controls,
   type Edge,
-  MiniMap,
   ViewportPortal,
   Panel,
   ReactFlow,
@@ -17,13 +15,21 @@ import {
   useNodesState,
   useReactFlow,
 } from "@xyflow/react";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useMemo, useState } from "react";
+import { Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { useApiErrorText, type WorkflowResponse } from "@/shared/api";
+import {
+  listWorkflowPinsOptions,
+  listWorkflowRunsOptions,
+  useApiErrorText,
+  type WorkflowResponse,
+} from "@/shared/api";
 import { FormError, PanelSkeleton } from "@/shared/ui";
 
 import {
+  connectionEdge,
   type FlowNode,
   fromFlow,
   type Graph,
@@ -36,22 +42,29 @@ import {
 } from "./graph";
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { useCurrentAdmin } from "@/features/session";
-import { outdated } from "./canvas-run";
+import { edgeStatuses, outdated, stepStatuses } from "./canvas-run";
 import { insertStep, type Insertion } from "./insertion";
 import { NodePicker, STEP_MIME } from "./node-picker";
 import { Inspector, Timeline } from "./inspector";
 import { Button } from "@/shared/ui";
-import { NodeCard, type NodeState } from "./node-card";
+import { CanvasMiniMap } from "./canvas-minimap";
+import { FIT_PADDING, openingViewport } from "./viewport";
+import { NodeCard } from "./node-card";
+import { CanvasViewProvider } from "./canvas-context";
+import { FlowEdge } from "./flow-edge";
+import { CARD_SIZE } from "./node-size";
+import { roomInside, spotAfter } from "./placement";
 import { NodePanel } from "./node-panel";
-import { useRun } from "./run-panel";
+import { RunDialog, useRun } from "./run-panel";
 import { TopBar } from "./top-bar";
 import { useAutosave } from "./use-autosave";
 import { useWorkflowProblems } from "./use-workflow-problems";
 import { useWorkflow } from "./workflow-queries";
 
 const NODE_TYPES = { step: NodeCard };
-/** About half a step card, so a dropped step lands centred under the pointer. */
-const DROP_OFFSET = { x: 88, y: 24 };
+const EDGE_TYPES = { flow: FlowEdge };
+/** Half a step card, so a dropped step lands centred under the pointer. */
+const DROP_OFFSET = { x: CARD_SIZE / 2, y: CARD_SIZE / 2 };
 
 /** The workflow canvas (spec P4-06, items 2-6). */
 export function WorkflowEditor({ workflowId }: { workflowId: string }) {
@@ -95,7 +108,10 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial.edges);
   const [selected, setSelected] = useState<string | null>(null);
-  const [runId, setRunId] = useState<string | null>(null);
+  const [pickedRun, setRunId] = useState<string | null>(null);
+  // Until the admin picks a run, the canvas shows the newest one.
+  const runs = useQuery(listWorkflowRunsOptions({ path: { workflow_id: workflow.id } }));
+  const runId = pickedRun ?? runs.data?.[0]?.id ?? null;
 
   const { t } = useTranslation();
   const [notes, setNotes] = useState((workflow.draft as Graph).notes ?? []);
@@ -104,6 +120,8 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
     [nodes, edges, notes],
   );
   const [inspect, setInspect] = useState(false);
+  const { screenToFlowPosition, deleteElements } = useReactFlow();
+  const colorMode = useCanvasColorMode();
   const admin = useCurrentAdmin();
   const account = admin.workspace_id + "." + admin.account_id;
   const [recent, setRecent] = useNodePreferences(account + ".recent");
@@ -157,27 +175,52 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const problems = useWorkflowProblems(graph, server);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const run = useRun(runId);
-  const states = new Map(run.data?.nodes.map((item) => [item.key, item]));
-
   const stale = useMemo(
     () => outdated(draft, run.data?.graph as Graph | undefined),
     [draft, run.data?.graph],
   );
-  const shown = nodes.map((item) => ({
-    ...item,
-    data: {
-      ...item.data,
-      node: graph.nodes.find((n) => n.key === item.id) ?? item.data.node,
-      state: states.get(item.id)?.status as NodeState | undefined,
-      problem: problems.marked.has(item.id),
-      result: states.get(item.id),
-      stale: stale.has(item.id),
-      append: (port: string) =>
-        setPicker({ source: item.id, port, at: { x: item.position.x + 270, y: item.position.y } }),
+  const pins = useQuery(listWorkflowPinsOptions({ path: { workflow_id: workflow.id } }));
+  const shown = useMemo(
+    () => nodes.map((item, i) => ({ ...item, data: { node: graph.nodes[i] ?? item.data.node } })),
+    [nodes, graph],
+  );
+  const canvasView = {
+    steps: stepStatuses(draft, run.data, {
+      stale,
+      pinned: new Set(pins.data?.map((pin) => pin.key)),
+      problem: problems.marked,
+    }),
+    edges: edgeStatuses(draft, run.data, stale),
+    insertingInto: picker?.edge?.id,
+    actions: {
+      append: (source: string, port: string) => {
+        const node = graph.nodes.find((item) => item.key === source);
+        if (node) setPicker({ source, port, at: spotAfter(graph, node, port) });
+      },
+      insert: (id: string, at: { x: number; y: number }) =>
+        setPicker({ edge: edges.find((edge) => edge.id === id), at }),
+      disconnect: (id: string) => void deleteElements({ edges: [{ id }] }),
+      remove: (key: string) => void deleteElements({ nodes: [{ id: key }] }),
+      runButton: (key: string) => (
+        <span className="contents [&>button]:size-7! [&>button]:border-0! [&>button]:p-0! [&>button]:shadow-none!">
+          <RunDialog
+            mode="node"
+            target={key}
+            workflowId={workflow.id}
+            graph={draft}
+            revision={revision}
+            disabled={status !== "idle" && status !== "saved"}
+            onStarted={setRunId}
+          >
+            <Play size={14} aria-hidden="true" />
+            <span className="sr-only">{t("workflows.canvas.runStep")}</span>
+          </RunDialog>
+        </span>
+      ),
     },
-  }));
+  };
   const onConnect = useCallback(
-    (connection: Connection) => setEdges((current) => addEdge(connection, current)),
+    (connection: Connection) => setEdges((current) => [...current, connectionEdge(connection)]),
     [setEdges],
   );
   /** No edge into Start, from a node to itself, or twice between the same handle and node. */
@@ -191,8 +234,6 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         (edge.targetHandle ?? "in") === (connection.targetHandle ?? "in") &&
         (edge.sourceHandle ?? "out") === (connection.sourceHandle ?? "out"),
     );
-  const { screenToFlowPosition, deleteElements } = useReactFlow();
-  const colorMode = useCanvasColorMode();
   const addNode = (kind: NodeKind, at: { x: number; y: number }) => {
     const def = workflow.catalog
       .filter((d) => d.type === kind)
@@ -214,6 +255,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
     const source = picker?.edge?.source ?? picker?.source;
     const port = picker?.edge?.sourceHandle ?? picker?.port ?? "out";
     let nextEdges = edges;
+    let shift = new Map<string, number>();
     if (source && picker) {
       if (!def.input_ports.length) {
         setIncompatible(true);
@@ -228,6 +270,11 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         };
       if (picker.edge) {
         const edge = draft.edges[edges.findIndex((e) => e.id === picker.edge?.id)];
+        if (edge) {
+          const room = roomInside(graph, edge);
+          node.position = room.at;
+          shift = room.shift;
+        }
         const inserted = edge && insertStep(draft, edge, { ...node, definition: def });
         if (!inserted) {
           setIncompatible(true);
@@ -237,13 +284,22 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         setOffer(inserted.target ? inserted : null);
       } else {
         setOffer(null);
-        nextEdges = addEdge(
-          { source, target: key, sourceHandle: port, targetHandle: def.input_ports[0] ?? "in" },
-          edges,
-        );
+        nextEdges = [
+          ...edges,
+          connectionEdge({
+            source,
+            target: key,
+            sourceHandle: port,
+            targetHandle: def.input_ports[0] ?? "in",
+          }),
+        ];
       }
     } else setOffer(null);
-    const nextNodes = [...nodes, ...toFlow({ nodes: [node], edges: [] }).nodes];
+    const moved = nodes.map((item) => {
+      const by = shift.get(item.id);
+      return by ? { ...item, position: { ...item.position, x: item.position.x + by } } : item;
+    });
+    const nextNodes = [...moved, ...toFlow({ nodes: [node], edges: [] }).nodes];
     setUndo({
       before: draft,
       after: JSON.stringify({
@@ -344,193 +400,163 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
             if (active instanceof HTMLElement && active.closest("aside")) active.blur();
           }}
         >
-          <ReactFlow
-            forceColorMode={colorMode}
-            style={EDGE_COLORS}
-            defaultEdgeOptions={EDGE_OPTIONS}
-            nodes={shown}
-            edges={edges.map((edge) => {
-              const result = states.get(edge.source);
-              const port = edge.sourceHandle ?? "out";
-              const output =
-                result?.ports[port] ?? (result?.handle === port ? result.outputs : undefined);
-              const label = Array.isArray(output?.items) ? output.items.length : undefined;
-              const used = output !== undefined && !stale.has(edge.source);
-              return {
-                ...edge,
-                label,
-                style: used
-                  ? {
-                      stroke: port === "error" ? "var(--color-danger)" : "var(--color-success)",
-                      strokeWidth: 2,
-                    }
-                  : { opacity: result ? 0.45 : 1 },
-              };
-            })}
-            onEdgeDoubleClick={(event, edge) =>
-              setPicker({
-                edge,
-                at: screenToFlowPosition({ x: event.clientX - 88, y: event.clientY - 24 }),
-              })
-            }
-            onConnectEnd={(event, state) => {
-              if (
-                !state.isValid &&
-                !state.toNode &&
-                state.fromHandle?.type === "source" &&
-                state.fromNode
-              ) {
-                const point = "changedTouches" in event ? event.changedTouches[0] : event;
-                if (point)
-                  setPicker({
-                    at: screenToFlowPosition({ x: point.clientX, y: point.clientY }),
-                    source: state.fromNode.id,
-                    port: state.fromHandle.id ?? "out",
-                  });
-              }
-            }}
-            onNodeDoubleClick={(_, item) => {
-              setSelected(item.id);
-              setInspect(true);
-            }}
-            nodeTypes={NODE_TYPES}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            isValidConnection={isValidConnection}
-            deleteKeyCode={["Backspace", "Delete"]}
-            onNodesDelete={(deleted) => {
-              if (deleted.some((item) => item.id === selected)) setSelected(null);
-            }}
-            onDragOver={(event) => {
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              const kind = event.dataTransfer.getData(STEP_MIME) as NodeKind;
-              if (!kind) return;
-              const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-              // Land the step centred under the pointer, not by its top-left corner.
-              addNode(kind, { x: at.x - DROP_OFFSET.x, y: at.y - DROP_OFFSET.y });
-            }}
-            onNodeClick={(_, item) => {
-              setSelected(item.id);
-              setInspect(false);
-            }}
-            onPaneClick={() => {
-              setSelected(null);
-              setInspect(false);
-              if (picker) close();
-            }}
-            snapToGrid
-            snapGrid={[20, 20]}
-            fitView
-            fitViewOptions={{ maxZoom: 1, padding: 0.3 }}
-          >
-            <Panel position="top-left" className="flex flex-wrap gap-1">
-              <button
-                type="button"
-                ref={trigger}
-                className="rounded-control bg-primary px-3 py-1 text-sm text-white"
-                onClick={() => setPicker({ at: center() })}
-              >
-                + {t("workflows.editor.add")}
-              </button>
-              <Button
-                variant="secondary"
-                onClick={() => setNotes([...notes, { ...center(), text: "" }])}
-              >
-                + {t("workflows.editor.note")}
-              </Button>
-              {undo?.after === JSON.stringify(draft) ? (
-                <Button variant="secondary" onClick={undoInsertion}>
-                  {t("workflows.editor.undo")}
+          <CanvasViewProvider value={canvasView}>
+            <ReactFlow
+              forceColorMode={colorMode}
+              style={EDGE_COLORS}
+              defaultEdgeOptions={EDGE_OPTIONS}
+              nodes={shown}
+              edges={edges}
+              edgeTypes={EDGE_TYPES}
+              onConnectEnd={(event, state) => {
+                if (
+                  !state.isValid &&
+                  !state.toNode &&
+                  state.fromHandle?.type === "source" &&
+                  state.fromNode
+                ) {
+                  const point = "changedTouches" in event ? event.changedTouches[0] : event;
+                  if (point)
+                    setPicker({
+                      at: screenToFlowPosition({ x: point.clientX, y: point.clientY }),
+                      source: state.fromNode.id,
+                      port: state.fromHandle.id ?? "out",
+                    });
+                }
+              }}
+              onNodeDoubleClick={(_, item) => {
+                setSelected(item.id);
+                setInspect(true);
+              }}
+              nodeTypes={NODE_TYPES}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              isValidConnection={isValidConnection}
+              deleteKeyCode={["Backspace", "Delete"]}
+              onNodesDelete={(deleted) => {
+                if (deleted.some((item) => item.id === selected)) setSelected(null);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const kind = event.dataTransfer.getData(STEP_MIME) as NodeKind;
+                if (!kind) return;
+                const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+                // Land the step centred under the pointer, not by its top-left corner.
+                addNode(kind, { x: at.x - DROP_OFFSET.x, y: at.y - DROP_OFFSET.y });
+              }}
+              onNodeClick={(_, item) => {
+                setSelected(item.id);
+                setInspect(false);
+              }}
+              onPaneClick={() => {
+                setSelected(null);
+                setInspect(false);
+                if (picker) close();
+              }}
+              snapToGrid
+              snapGrid={[20, 20]}
+              onInit={(flow) => {
+                const box = canvas.current?.getBoundingClientRect();
+                if (box) void flow.setViewport(openingViewport(draft, box));
+              }}
+            >
+              <Panel position="top-left" className="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  ref={trigger}
+                  className="rounded-control bg-primary px-3 py-1 text-sm text-white"
+                  onClick={() => setPicker({ at: center() })}
+                >
+                  + {t("workflows.editor.add")}
+                </button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setNotes([...notes, { ...center(), text: "" }])}
+                >
+                  + {t("workflows.editor.note")}
                 </Button>
-              ) : null}
-              {current ? (
-                <Button variant="secondary" onClick={() => setInspect(true)}>
-                  {t("workflows.editor.inspect")}
-                </Button>
-              ) : null}
-              {edges
-                .filter((edge) => edge.selected)
-                .map((edge) => (
-                  <Button
-                    variant="secondary"
-                    key={edge.id}
-                    onClick={() => setPicker({ edge, at: center() })}
-                  >
-                    {t("workflows.editor.insert")}
+                {undo?.after === JSON.stringify(draft) ? (
+                  <Button variant="secondary" onClick={undoInsertion}>
+                    {t("workflows.editor.undo")}
                   </Button>
-                ))}
-            </Panel>
-            {offer && undo?.after === JSON.stringify(draft) ? (
-              <Panel
-                position="bottom-center"
-                className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-surface p-3 text-sm shadow-lg"
-              >
-                <span>
-                  <b>{offer.target}</b> {t("workflows.editor.binding")} <code>{offer.source}</code>
-                </span>
-                <Button variant="secondary" onClick={() => setOffer(null)}>
-                  {t("workflows.editor.keepSource")}
-                </Button>
-                {offer.redirect ? (
-                  <Button
-                    onClick={() => {
-                      const redirected = offer.redirect?.nodes.find((n) => n.key === offer.target);
-                      if (!redirected) return;
-                      const next = nodes.map((n) =>
-                        n.id === offer.target ? { ...n, data: { node: redirected } } : n,
-                      );
-                      setNodes(next);
-                      setUndo({
-                        ...undo,
-                        after: JSON.stringify({ ...draft, nodes: fromFlow(next, edges).nodes }),
-                      });
-                      setOffer(null);
-                    }}
-                  >
-                    {t("workflows.editor.useNew")}
+                ) : null}
+                {current ? (
+                  <Button variant="secondary" onClick={() => setInspect(true)}>
+                    {t("workflows.editor.inspect")}
                   </Button>
                 ) : null}
               </Panel>
-            ) : null}
-            <ViewportPortal>
-              {notes.map((note, i) => (
-                <div
-                  key={i}
-                  style={{ left: note.x, top: note.y }}
-                  className="nodrag nopan absolute flex rounded-control bg-amber-100 p-2 text-sm text-amber-950 shadow"
+              {offer && undo?.after === JSON.stringify(draft) ? (
+                <Panel
+                  position="bottom-center"
+                  className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-surface p-3 text-sm shadow-lg"
                 >
-                  <textarea
-                    aria-label={t("workflows.editor.note")}
-                    value={note.text}
-                    onChange={(e) =>
-                      setNotes(notes.map((n, j) => (i === j ? { ...n, text: e.target.value } : n)))
-                    }
-                  />
-                  <button
-                    type="button"
-                    aria-label={t("common.delete")}
-                    onClick={() => setNotes(notes.filter((_, j) => j !== i))}
+                  <span>
+                    <b>{offer.target}</b> {t("workflows.editor.binding")}{" "}
+                    <code>{offer.source}</code>
+                  </span>
+                  <Button variant="secondary" onClick={() => setOffer(null)}>
+                    {t("workflows.editor.keepSource")}
+                  </Button>
+                  {offer.redirect ? (
+                    <Button
+                      onClick={() => {
+                        const redirected = offer.redirect?.nodes.find(
+                          (n) => n.key === offer.target,
+                        );
+                        if (!redirected) return;
+                        const next = nodes.map((n) =>
+                          n.id === offer.target ? { ...n, data: { node: redirected } } : n,
+                        );
+                        setNodes(next);
+                        setUndo({
+                          ...undo,
+                          after: JSON.stringify({ ...draft, nodes: fromFlow(next, edges).nodes }),
+                        });
+                        setOffer(null);
+                      }}
+                    >
+                      {t("workflows.editor.useNew")}
+                    </Button>
+                  ) : null}
+                </Panel>
+              ) : null}
+              <ViewportPortal>
+                {notes.map((note, i) => (
+                  <div
+                    key={i}
+                    style={{ left: note.x, top: note.y }}
+                    className="nodrag nopan absolute flex rounded-control bg-amber-100 p-2 text-sm text-amber-950 shadow"
                   >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </ViewportPortal>
-            <Background gap={20} />
-            <MiniMap
-              pannable
-              zoomable
-              position="top-right"
-              style={{ width: 140, height: 90 }}
-              className="max-xl:hidden"
-            />
-            <Controls />
-          </ReactFlow>
+                    <textarea
+                      aria-label={t("workflows.editor.note")}
+                      value={note.text}
+                      onChange={(e) =>
+                        setNotes(
+                          notes.map((n, j) => (i === j ? { ...n, text: e.target.value } : n)),
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      aria-label={t("common.delete")}
+                      onClick={() => setNotes(notes.filter((_, j) => j !== i))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </ViewportPortal>
+              <Background gap={20} />
+              <CanvasMiniMap />
+              <Controls fitViewOptions={{ maxZoom: 1, padding: FIT_PADDING }} />
+            </ReactFlow>
+          </CanvasViewProvider>
         </div>
         {current ? (
           <Inspector

@@ -12,7 +12,7 @@ export const EDGE_COLORS = {
   "--xy-connectionline-stroke-default": "var(--color-primary)",
 } as CSSProperties;
 
-export const EDGE_OPTIONS = { style: { strokeWidth: 1.5 } };
+export const EDGE_OPTIONS = { type: "flow", style: { strokeWidth: 1.5 } };
 
 /** The canvas follows the Admin UI's theme, not the operating system's. */
 export function useCanvasColorMode(): ColorMode {

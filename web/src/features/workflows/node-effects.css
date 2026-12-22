@@ -22,6 +22,11 @@
   --wf-accent-template: oklch(0.48 0.09 260);
   --wf-accent-send: oklch(0.56 0.19 18);
   --wf-accent-end: oklch(0.52 0.15 150);
+  --wf-accent-data: oklch(0.52 0.15 285);
+  --wf-accent-resources: oklch(0.52 0.13 235);
+  --wf-accent-flow: oklch(0.54 0.14 55);
+  --wf-card-base: var(--color-surface);
+  --wf-card-border: oklch(0.62 0.015 260);
 }
 
 :root[data-theme="dark"],
@@ -42,13 +47,77 @@
   --wf-accent-template: oklch(0.74 0.08 260);
   --wf-accent-send: oklch(0.72 0.18 18);
   --wf-accent-end: oklch(0.72 0.15 150);
+  --wf-accent-data: oklch(0.74 0.14 285);
+  --wf-accent-resources: oklch(0.74 0.12 235);
+  --wf-accent-flow: oklch(0.77 0.13 55);
+  --wf-card-base: oklch(0.29 0.008 260);
+  --wf-card-border: oklch(0.55 0.015 260);
 }
 
 .wf-node {
+  --wf-node-accent: var(--wf-accent-flow);
   --wf-fx-stroke: 2.25px;
   --wf-fx-border-w: 2px;
   --wf-fx-glow-opacity: 0.28;
   --wf-fx-glow-blur: 11px;
+}
+
+/*
+ * The card itself. Its border keeps at least 3:1 contrast with the canvas in both themes; the fill carries a hint
+ * of the step's color so kinds are told apart when the canvas is zoomed out.
+ */
+.wf-card {
+  border-radius: var(--radius-panel);
+  border: 1.5px solid var(--wf-card-border);
+  background: color-mix(in oklch, var(--wf-node-accent) 9%, var(--wf-card-base));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.wf-node[data-kind="start"] .wf-card,
+.wf-node[data-kind="start"] .wf-fx {
+  border-top-left-radius: 36px;
+  border-bottom-left-radius: 36px;
+}
+.wf-node[data-status="succeeded"] .wf-card {
+  border-color: var(--color-success);
+}
+.wf-node[data-status="failed"] .wf-card,
+.wf-node[data-status="invalid"] .wf-card {
+  border-color: var(--color-danger);
+}
+.wf-node[data-status="stale"] .wf-card {
+  border-color: var(--color-warning);
+  border-style: dashed;
+}
+.wf-node[data-status="skipped"] .wf-card {
+  border-style: dashed;
+  opacity: 0.6;
+}
+.wf-node[data-selected="true"] .wf-card {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-primary) 25%, transparent);
+}
+.wf-node-icon {
+  color: var(--wf-node-accent);
+}
+
+/* Colors by group first; a kind with its own accent overrides its group below. */
+.wf-node[data-group="ai"] {
+  --wf-node-accent: var(--wf-accent-llm-1);
+}
+.wf-node[data-group="tools"] {
+  --wf-node-accent: var(--wf-accent-tool);
+}
+.wf-node[data-group="people"] {
+  --wf-node-accent: var(--wf-accent-ask);
+}
+.wf-node[data-group="data"] {
+  --wf-node-accent: var(--wf-accent-data);
+}
+.wf-node[data-group="channels"] {
+  --wf-node-accent: var(--wf-accent-send);
+}
+.wf-node[data-group="resources"] {
+  --wf-node-accent: var(--wf-accent-resources);
 }
 
 .wf-node[data-kind="start"] {
@@ -88,17 +157,8 @@
   --wf-node-accent: var(--wf-accent-end);
 }
 
-.wf-node[data-active="true"] {
-  border-color: color-mix(
-    in oklch,
-    var(--wf-node-accent, var(--color-primary)) 32%,
-    var(--color-border)
-  );
-}
-
-.wf-node[data-active="true"] .wf-node-icon {
-  color: var(--wf-node-accent, var(--color-primary));
-  background: color-mix(in oklch, var(--wf-node-accent, var(--color-primary)) 14%, transparent);
+.wf-node[data-active="true"] .wf-card {
+  border-color: color-mix(in oklch, var(--wf-node-accent) 45%, var(--wf-card-border));
 }
 
 /* Perimeter overlay sits inside the card border so ReactFlow handles at z-10 are never clipped. */
@@ -356,11 +416,11 @@
     opacity: 0.55;
   }
   70% {
-    transform: scale(1.07, 1.18);
+    transform: scale(1.12);
     opacity: 0;
   }
   100% {
-    transform: scale(1.07, 1.18);
+    transform: scale(1.12);
     opacity: 0;
   }
 }
@@ -482,7 +542,7 @@
     opacity: 0.55;
   }
   28% {
-    transform: scale(1.06, 1.16);
+    transform: scale(1.12);
     opacity: 0;
   }
   42% {
@@ -490,11 +550,11 @@
     opacity: 0.4;
   }
   72% {
-    transform: scale(1.08, 1.22);
+    transform: scale(1.12);
     opacity: 0;
   }
   100% {
-    transform: scale(1.08, 1.22);
+    transform: scale(1.12);
     opacity: 0;
   }
 }
@@ -569,9 +629,8 @@
     display: none;
   }
 
-  .wf-node[data-active="true"] {
-    border-color: var(--wf-node-accent, var(--color-primary));
-    box-shadow: 0 0 0 2px
-      color-mix(in oklch, var(--wf-node-accent, var(--color-primary)) 32%, transparent);
+  .wf-node[data-active="true"] .wf-card {
+    border-color: var(--wf-node-accent);
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--wf-node-accent) 32%, transparent);
   }
 }

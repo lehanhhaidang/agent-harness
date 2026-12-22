@@ -7,11 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createI18n } from "@/shared/i18n";
 
 import { type FlowNode, type NodeKind, STARTER_SETTINGS } from "./graph";
-import { NodeCard, type NodeState, type StepData } from "./node-card";
+import { CanvasViewProvider, type NodeState, type StepStatus } from "./canvas-context";
+import { cardStatus, NodeCard } from "./node-card";
 
 afterEach(cleanup);
 
-type CardProps = NodeProps<FlowNode & { data: StepData }>;
+type CardProps = NodeProps<FlowNode>;
 
 function renderCard(kind: NodeKind, state?: NodeState) {
   const props: CardProps = {
@@ -34,13 +35,14 @@ function renderCard(kind: NodeKind, state?: NodeState) {
         position: { x: 0, y: 0 },
         settings: STARTER_SETTINGS[kind],
       },
-      state,
     },
   };
   return render(
     <ReactFlowProvider>
       <I18nextProvider i18n={createI18n("en")}>
-        <NodeCard {...props} />
+        <CanvasViewProvider value={{ steps: new Map([[kind, { state }]]), edges: new Map() }}>
+          <NodeCard {...props} />
+        </CanvasViewProvider>
       </I18nextProvider>
     </ReactFlowProvider>,
   );
@@ -57,7 +59,7 @@ describe("NodeCard running effects", () => {
         const effect = container.querySelector<HTMLElement>("[data-effect-kind]");
 
         expect(card?.dataset.kind).toBe(kind);
-        expect(card?.dataset.state).toBe(state);
+        expect(card?.dataset.status).toBe(state);
         expect(card?.dataset.active).toBe("true");
         expect(card?.className).not.toContain("animate-pulse");
         expect(effect?.dataset.effectKind).toBe(kind);
@@ -75,4 +77,20 @@ describe("NodeCard running effects", () => {
       expect(container.querySelector("[data-effect-kind]")).toBeNull();
     }
   });
+});
+
+it.each<[StepStatus, string]>([
+  [{ state: "failed", problem: true }, "invalid"],
+  [{ state: "failed", stale: true }, "failed"],
+  [{ state: "succeeded", stale: true, pinned: true }, "stale"],
+  [{ state: "succeeded", pinned: true }, "pinned"],
+  [{ stale: true }, "idle"],
+])("shows the most urgent status of %o", (step, expected) => {
+  expect(cardStatus(step)).toBe(expected);
+});
+
+it("names its status and says what the step does", () => {
+  const { getByRole, getByText } = renderCard("limit", "succeeded");
+  expect(getByRole("img", { name: "Succeeded" })).toBeTruthy();
+  expect(getByText("10 items")).toBeTruthy();
 });

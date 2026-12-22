@@ -6,29 +6,15 @@ import type { NodeKind } from "./graph";
 
 type ActiveState = "running" | "waiting" | "succeeded" | "failed" | "skipped" | undefined;
 
-const RECT_PROPS = {
-  x: 1,
-  y: 1,
-  width: 198,
-  height: 56,
-  rx: 7,
-  pathLength: 100,
-  vectorEffect: "non-scaling-stroke" as const,
-};
-
-const SPLIT_PATHS: Record<"knowledge" | "condition" | "send", { top: string; bottom: string }> = {
-  knowledge: {
-    top: "M 1 29 L 1 9 Q 1 1 9 1 L 191 1 Q 199 1 199 9 L 199 29",
-    bottom: "M 1 29 L 1 49 Q 1 57 9 57 L 191 57 Q 199 57 199 49 L 199 29",
-  },
-  condition: {
-    top: "M 1 29 L 1 9 Q 1 1 9 1 L 191 1 Q 199 1 199 9 L 199 20",
-    bottom: "M 1 29 L 1 49 Q 1 57 9 57 L 191 57 Q 199 57 199 49 L 199 38",
-  },
-  send: {
-    top: "M 1 29 L 1 9 Q 1 1 9 1 L 191 1 Q 199 1 199 9 L 199 29",
-    bottom: "M 1 29 L 1 49 Q 1 57 9 57 L 191 57 Q 199 57 199 49 L 199 29",
-  },
+/** The card's outline inside a 100x100 box: Start is rounded on its left side, every other card evenly. */
+const BOX = "M 9 1 L 91 1 Q 99 1 99 9 L 99 91 Q 99 99 91 99 L 9 99 Q 1 99 1 91 L 1 9 Q 1 1 9 1 Z";
+const TRIGGER_BOX =
+  "M 37 1 L 91 1 Q 99 1 99 9 L 99 91 Q 99 99 91 99 L 37 99 Q 1 99 1 63 L 1 37 Q 1 1 37 1 Z";
+const VIEW_BOX = "0 0 100 100";
+/** From the input on the left to the outputs on the right, over the top and under the bottom. */
+const SPLIT_PATHS = {
+  top: "M 1 50 L 1 9 Q 1 1 9 1 L 91 1 Q 99 1 99 9 L 99 50",
+  bottom: "M 1 50 L 1 91 Q 1 99 9 99 L 91 99 Q 99 99 99 91 L 99 50",
 };
 
 const SPLIT_CLASSES: Record<"knowledge" | "condition" | "send", { top: string; bottom: string }> = {
@@ -80,20 +66,12 @@ function ConicEffect({ kind }: { kind: "agent" | "llm" }) {
 }
 
 function SplitPathEffect({ kind }: { kind: "knowledge" | "condition" | "send" }) {
-  const paths = SPLIT_PATHS[kind];
+  const paths = SPLIT_PATHS;
   const classes = SPLIT_CLASSES[kind];
   return (
     <div className="wf-fx" data-effect-kind={kind} aria-hidden="true">
-      <svg className="wf-fx-svg" viewBox="0 0 200 58" preserveAspectRatio="none">
-        <rect
-          className="wf-fx-track"
-          x={1}
-          y={1}
-          width={198}
-          height={56}
-          rx={7}
-          vectorEffect="non-scaling-stroke"
-        />
+      <svg className="wf-fx-svg" viewBox={VIEW_BOX} preserveAspectRatio="none">
+        <path className="wf-fx-track" d={BOX} vectorEffect="non-scaling-stroke" />
         <path
           className={`wf-fx-beam-glow ${classes.top}`}
           d={paths.top}
@@ -129,22 +107,19 @@ function PerimeterEffect({
   kind: Exclude<NodeKind, "agent" | "llm" | "knowledge" | "condition" | "send">;
 }) {
   const spec = PERIMETER_SPECS[kind] ?? { strokes: ["wf-fx-tool-dashes"] };
+  const outline = {
+    d: kind === "start" ? TRIGGER_BOX : BOX,
+    pathLength: 100,
+    vectorEffect: "non-scaling-stroke" as const,
+  };
   return (
     <div className="wf-fx" data-effect-kind={kind} aria-hidden="true">
       {spec.ripple ? <div className={`wf-fx-ripple ${spec.ripple}`} /> : null}
-      <svg className="wf-fx-svg" viewBox="0 0 200 58" preserveAspectRatio="none">
-        <rect
-          className="wf-fx-track"
-          x={1}
-          y={1}
-          width={198}
-          height={56}
-          rx={7}
-          vectorEffect="non-scaling-stroke"
-        />
-        {spec.glow ? <rect className={`wf-fx-beam-glow ${spec.glow}`} {...RECT_PROPS} /> : null}
+      <svg className="wf-fx-svg" viewBox={VIEW_BOX} preserveAspectRatio="none">
+        <path className="wf-fx-track" d={outline.d} vectorEffect="non-scaling-stroke" />
+        {spec.glow ? <path className={`wf-fx-beam-glow ${spec.glow}`} {...outline} /> : null}
         {spec.strokes.map((strokeClass) => (
-          <rect key={strokeClass} className={`wf-fx-beam ${strokeClass}`} {...RECT_PROPS} />
+          <path key={strokeClass} className={`wf-fx-beam ${strokeClass}`} {...outline} />
         ))}
       </svg>
     </div>

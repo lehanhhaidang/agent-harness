@@ -161,7 +161,7 @@ export function TopBar(props: TopBarProps) {
               )
             }
           />
-          {t("workflows.on")}
+          {t(workflow.enabled ? "workflows.canvas.isOn" : "workflows.canvas.isOff")}
         </label>
       </div>
     </div>

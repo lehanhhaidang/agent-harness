@@ -1,0 +1,48 @@
+"use client";
+
+import { createContext, type ReactNode, useContext } from "react";
+
+/** How a step looks after a run (spec P4-06, item 6). */
+export type NodeState = "running" | "waiting" | "succeeded" | "failed" | "skipped";
+
+export type StepStatus = {
+  state?: NodeState;
+  /** The step, or one before it, changed after this result. */
+  stale?: boolean;
+  pinned?: boolean;
+  problem?: boolean;
+  elapsedMs?: number;
+};
+
+/** What an edge carried in the run on screen. */
+export type EdgeStatus = {
+  state?: "taken" | "skipped" | "running" | "failed";
+  items?: number;
+};
+
+/** What cards and edges can do; absent on a read-only canvas (a past run). */
+export type CanvasActions = {
+  /** Picks the step to add after this output. */
+  append: (key: string, port: string) => void;
+  insert: (edgeId: string, at: { x: number; y: number }) => void;
+  disconnect: (edgeId: string) => void;
+  remove: (key: string) => void;
+  /** The button that runs one step, with the dialog it may need. */
+  runButton: (key: string) => ReactNode;
+};
+
+export type CanvasView = {
+  steps: ReadonlyMap<string, StepStatus>;
+  edges: ReadonlyMap<string, EdgeStatus>;
+  /** The edge whose "+" opened the picker: its buttons stay while the picker is open. */
+  insertingInto?: string;
+  actions?: CanvasActions;
+};
+
+const CanvasContext = createContext<CanvasView>({ steps: new Map(), edges: new Map() });
+
+export const CanvasViewProvider = CanvasContext.Provider;
+
+export function useCanvasView() {
+  return useContext(CanvasContext);
+}

@@ -44,7 +44,10 @@ export const ROUTES = {
 } as const;
 
 export const ROUTE_PATTERNS = {
-  appOrWorkflowDetail: /^\/agents\/[^/]+|^\/workflows\/[^/]+$/,
+  /** Pages that lay out the whole main area themselves. */
+  appOrWorkflowDetail: /^\/agents\/[^/]+|^\/workflows\/[^/]+(\/runs)?$/,
+  /** The workflow editor and its Runs tab. */
+  workflowDetail: /^\/workflows\/[^/]+(\/runs)?$/,
   agentDeploymentId: /^\/agents\/[^/]+\/deployments\/([^/]+)/,
   knowledgeDocumentId: /^\/knowledge\/[^/]+\/documents\/([^/]+)/,
 } as const;

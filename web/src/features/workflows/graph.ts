@@ -2,7 +2,7 @@ import { TRANSFORM_DEFAULTS, structuredPaths } from "./transform-config";
 import { resourceDefaults } from "./resource-config";
 import { controlDefaults, switchHandles } from "./control-config";
 import type { NodeType, WorkflowResponse } from "@/shared/api";
-import type { Edge, Node } from "@xyflow/react";
+import type { Connection, Edge, Node } from "@xyflow/react";
 
 /** A node as the API stores it (spec P4-05, item 2). */
 export type GraphNode = {
@@ -135,13 +135,7 @@ export function toFlow(graph: Graph): { nodes: FlowNode[]; edges: Edge[] } {
       data: { node },
       deletable: node.type !== "start",
     })),
-    edges: graph.edges.map((edge) => ({
-      id: edgeId(edge),
-      source: edge.source,
-      sourceHandle: edge.handle,
-      target: edge.target,
-      targetHandle: edge.target_port ?? "in",
-    })),
+    edges: graph.edges.map(toFlowEdge),
   };
 }
 
@@ -161,6 +155,27 @@ export function fromFlow(nodes: FlowNode[], edges: Edge[]): Graph {
         : {}),
     })),
   };
+}
+
+export function toFlowEdge(edge: GraphEdge): Edge {
+  return {
+    id: edgeId(edge),
+    type: "flow",
+    source: edge.source,
+    sourceHandle: edge.handle,
+    target: edge.target,
+    targetHandle: edge.target_port ?? "in",
+  };
+}
+
+/** The edge drawn between two handles; its id matches the one the saved graph gives it. */
+export function connectionEdge(connection: Connection): Edge {
+  return toFlowEdge({
+    source: connection.source,
+    handle: connection.sourceHandle ?? "out",
+    target: connection.target,
+    target_port: connection.targetHandle ?? "in",
+  });
 }
 
 export function edgeId(edge: GraphEdge) {
