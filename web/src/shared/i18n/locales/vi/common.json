@@ -237,6 +237,7 @@
       "quota": "Tài khoản đã hết hạn mức hoặc hết tiền.",
       "invalid_request": "Nhà cung cấp từ chối yêu cầu. Kiểm tra tên model.",
       "unavailable": "Không kết nối được tới nhà cung cấp.",
+      "context_too_long": "Nội dung dài hơn mức model nhận được.",
       "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng nội bộ hoặc mạng riêng."
     }
   },
@@ -379,6 +380,7 @@
       "model_quota_exceeded": "Trợ lý tạm thời không khả dụng. Hãy thử lại sau.",
       "not_configured": "Khung chat này chưa được cài đặt.",
       "tool_limit_reached": "Trợ lý cần quá nhiều bước cho câu hỏi này. Hãy thử hỏi đơn giản hơn.",
+      "context_too_long": "Cuộc trò chuyện đã quá dài so với sức chứa của trợ lý. Hãy mở cuộc trò chuyện mới, hoặc gửi tin nhắn ngắn hơn.",
       "internal_error": "Đã có lỗi. Hãy thử lại."
     },
     "unavailable": {

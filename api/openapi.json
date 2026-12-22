@@ -1800,6 +1800,7 @@
           "model_quota_exceeded",
           "not_configured",
           "tool_limit_reached",
+          "context_too_long",
           "internal_error"
         ],
         "title": "ChatErrorCode",
@@ -6548,6 +6549,7 @@
           "quota",
           "invalid_request",
           "unavailable",
+          "context_too_long",
           "blocked_address"
         ],
         "title": "ProviderErrorKind",

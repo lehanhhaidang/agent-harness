@@ -1064,7 +1064,7 @@ export type ChannelResponse = {
  *
  * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
  */
-export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'internal_error';
+export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'context_too_long' | 'internal_error';
 
 /**
  * ChatMessageRequest
@@ -3846,7 +3846,7 @@ export type PromptVersionResponse = {
  *
  * Categories every plugin maps provider failures to. Fallback and load balancing rely on them.
  */
-export type ProviderErrorKind = 'auth' | 'rate_limit' | 'quota' | 'invalid_request' | 'unavailable' | 'blocked_address';
+export type ProviderErrorKind = 'auth' | 'rate_limit' | 'quota' | 'invalid_request' | 'unavailable' | 'context_too_long' | 'blocked_address';
 
 /**
  * ProviderModelRequest

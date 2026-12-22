@@ -1,6 +1,6 @@
 """Summaries of long conversations (spec P4-15)."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from enums.providers import ProviderErrorKind
@@ -10,13 +10,17 @@ from services.chat.contracts import (
     ChatConfig,
     ChatModelError,
     ConversationId,
+    ModelRequest,
+    ModelResult,
     RunId,
+    RunnerEvent,
     RunRecord,
     StoredSummary,
+    TextChunk,
     Turn,
     WrittenSummary,
 )
-from tests.fakes.chat import FixedConfig, FixedCredentials
+from tests.fakes.chat import FixedConfig, FixedCredentials, ScriptedRunner
 from tests.unit.services.chat.test_chat_services import CONFIG, Harness, user
 
 BUDGETED = replace(CONFIG, memory_tokens=100)
@@ -177,3 +181,56 @@ def test_a_broken_check_does_not_fail_the_answer() -> None:
     world.chat(5)
 
     assert all(run.status == "succeeded" for run in world.harness.store.runs.values())
+
+
+class RefusingRunner(ScriptedRunner):
+    """Refuses a prompt whose history has more than `most` turns, after `events`."""
+
+    def __init__(self, most: int, events: Sequence[RunnerEvent] = ()) -> None:
+        super().__init__()
+        self.most, self.events = most, events
+
+    def run(self, request: ModelRequest, sink: Callable[[RunnerEvent], bool]) -> ModelResult:
+        if len(request.history) > self.most:
+            self.requests.append(request)
+            for event in self.events:
+                sink(event)
+            raise ChatModelError(ProviderErrorKind.CONTEXT_TOO_LONG)
+        return super().run(request, sink)
+
+
+def last_run(world: World) -> RunRecord:
+    return list(world.harness.store.runs.values())[-1]
+
+
+def refused(runner: RefusingRunner) -> World:
+    """A conversation of three turns, then a question the runner may refuse."""
+    world = World()
+    world.chat(3)
+    world.worker = replace(world.worker, model=runner)
+    world.chat(1, start=3)
+    return world
+
+
+def test_a_prompt_refused_as_too_long_is_sent_once_more_with_less_history() -> None:
+    runner = RefusingRunner(most=1)
+    world = refused(runner)
+
+    assert [len(request.history) for request in runner.requests] == [3, 1]
+    assert last_run(world).status == "succeeded"
+
+
+def test_a_second_refusal_tells_the_user_to_start_again() -> None:
+    runner = RefusingRunner(most=0)
+    world = refused(runner)
+
+    assert len(runner.requests) == 2
+    assert (last_run(world).status, last_run(world).error_code) == ("failed", "context_too_long")
+
+
+def test_a_refusal_after_the_answer_began_is_not_tried_again() -> None:
+    runner = RefusingRunner(most=1, events=[TextChunk("Let me see")])
+    world = refused(runner)
+
+    assert len(runner.requests) == 1
+    assert (last_run(world).answer, last_run(world).error_code) == ("Let me see", "context_too_long")

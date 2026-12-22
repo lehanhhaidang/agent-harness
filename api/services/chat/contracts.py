@@ -336,6 +336,8 @@ class ModelRequest:
     """What came before `history`, in short."""
     history_budget: int = 0
     """The most tokens `history` may take; the run service leaves out what does not fit."""
+    context_window: int | None = None
+    """How many tokens the model accepts. Set: the runner clears older tool results of a run that comes near it."""
     tools: tuple[RunTool, ...] = ()
     max_tool_calls: int | None = None
     """The app's own limit; the runner never goes past the operator's."""
@@ -496,6 +498,11 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
         ChatErrorCode.MODEL_UNAVAILABLE,
         503,
         "The assistant is unavailable right now.",
+    ),
+    ProviderErrorKind.CONTEXT_TOO_LONG: (
+        ChatErrorCode.CONTEXT_TOO_LONG,
+        422,
+        "This conversation is too long for the assistant. Start a new one, or send a shorter message.",
     ),
     ProviderErrorKind.UNAVAILABLE: (ChatErrorCode.MODEL_UNAVAILABLE, 503, "The assistant is unavailable right now."),
     ProviderErrorKind.BLOCKED_ADDRESS: (

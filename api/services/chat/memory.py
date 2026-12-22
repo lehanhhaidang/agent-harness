@@ -23,6 +23,8 @@ SUMMARY_SHARE = 0.25
 """Share of the budget a summary may take. With `KEEP_AFTER_SUMMARY` it stays below `SUMMARIZE_ABOVE`, or every
 answer would start another summary."""
 
+OVERFLOW_DIVISOR = 4
+
 TokenCounter = Callable[[str], int]
 
 
@@ -84,6 +86,14 @@ def shortened_summary(summary: str, budget: int, count: TokenCounter) -> str:
         summary = summary[: int(len(summary) * allowed / tokens * 0.95)]
         tokens = count(summary)
     return summary
+
+
+def reduced(summary: str, turns: Sequence[Turn], count: TokenCounter) -> tuple[str, list[Turn]]:
+    """What is left of an earlier conversation the model refused as too long: a quarter of its tokens."""
+    tokens = (count(summary) if summary else 0) + sum(_cost(turn, count) for turn in turns)
+    budget = tokens // OVERFLOW_DIVISOR
+    summary = shortened_summary(summary, budget, count)
+    return summary, remembered(turns, None, budget - (count(summary) if summary else 0), count)
 
 
 def _usable(calls: Sequence[ToolCallRecord], tools: Collection[str] | None) -> tuple[ToolCallRecord, ...]:

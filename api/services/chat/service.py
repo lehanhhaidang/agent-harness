@@ -18,6 +18,7 @@ from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
 from enums.knowledge import RetrievalMode
+from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.caller import AppId, ChatCaller, EndUserCaller
 from services.chat.compaction import ConversationMemory
@@ -95,7 +96,7 @@ from services.chat.events import (
     ToolCallStarted,
     Usage,
 )
-from services.chat.memory import MAX_TURNS, TokenCounter, memory_budget, remembered, shortened_summary
+from services.chat.memory import MAX_TURNS, TokenCounter, memory_budget, reduced, remembered, shortened_summary
 from services.chat.query_rewriter import rewrite_query
 from services.providers.windows import ASSUMED_CONTEXT_WINDOW
 from services.retrieval.contracts import Requester
@@ -381,7 +382,8 @@ class ChatRunService:
             ]
         )
         template, extra = with_knowledge(config.prompt_template, block)
-        budget = memory_budget(config.memory_tokens, self._window(run, config))
+        window = self._window(run, config.provider, config.model)
+        budget = memory_budget(config.memory_tokens, window)
         summary = shortened_summary(summary, budget, self.count_tokens)
         request = ModelRequest(
             provider=config.provider,
@@ -392,13 +394,14 @@ class ChatRunService:
             question=run.query,
             history_summary=summary,
             history_budget=budget - (self.count_tokens(summary) if summary else 0),
+            context_window=window,
         )
         self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)
 
-    def _window(self, run: RunRecord, config: ChatConfig) -> int:
+    def _window(self, run: RunRecord, provider: str, model: str) -> int:
         if self.windows is None:
             return ASSUMED_CONTEXT_WINDOW
-        return self.windows.window(run.owner.workspace_id, config.provider, config.model)
+        return self.windows.window(run.owner.workspace_id, provider, model)
 
     def _continue(self, paused: PausedRun, started: float) -> None:
         run = paused.run
@@ -410,6 +413,7 @@ class ChatRunService:
             history=[],
             question="",
             resume=AgentResume(paused.agent_state, paused.decisions),
+            context_window=self._window(run, paused.provider, paused.model),
         )
         self._converse(run, request, paused.prompt_version, paused.show_sources, started)
 
@@ -454,7 +458,7 @@ class ChatRunService:
                     can_pause=self.pauses is not None and run.parent_run_id is None and prompt_version is not None,
                     resume=_still_allowed(request.resume, toolset),
                 )
-                result = self.model.run(offered, on_event)
+                result = self._ask_model(run, offered, on_event)
         except (ToolLimitReachedError, ChatModelError) as error:
             self._fail(
                 replace(run, usage=error.usage if error.usage != Usage() else run.usage),
@@ -499,6 +503,26 @@ class ChatRunService:
         )
         self.events.publish(run.run_id, end)
         self._compact_later(run, status)
+
+    def _ask_model(self, run: RunRecord, request: ModelRequest, on_event: Callable[[RunnerEvent], bool]) -> ModelResult:
+        """Once more with a shorter history when the model refuses the prompt as too long, unless something already
+        happened that a second try would repeat."""
+        started = False
+
+        def listen(event: RunnerEvent) -> bool:
+            nonlocal started
+            started = True
+            return on_event(event)
+
+        try:
+            return self.model.run(request, listen)
+        except ChatModelError as error:
+            earlier = request.history or request.history_summary
+            if error.kind is not ProviderErrorKind.CONTEXT_TOO_LONG or started or not earlier:
+                raise
+            logger.warning("chat run %s: the prompt was too long, trying a shorter history", run.run_id)
+        summary, history = reduced(request.history_summary, request.history, self.count_tokens)
+        return self.model.run(replace(request, history_summary=summary, history=history), on_event)
 
     def _compact_later(self, run: RunRecord, status: MessageStatus) -> None:
         """The answer is out: whatever goes wrong here must not turn it into a failure."""
