@@ -84,6 +84,10 @@ class NativeToolPlugin:
         """The manifest's text; a plugin whose description depends on the run overrides this."""
         return next(spec.model_description for spec in self._manifest.tools if spec.name == tool)
 
+    def model_parameters(self, tool: str, context: ToolContext) -> Mapping[str, Any]:  # noqa: ARG002 - as above
+        """The manifest's schema; a plugin whose arguments depend on the run overrides this."""
+        return next(spec.parameters for spec in self._manifest.tools if spec.name == tool)
+
 
 # ---------- outbound HTTP ----------
 

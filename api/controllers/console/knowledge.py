@@ -6,10 +6,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Path, Query, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictStr
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, ReaderKind, SearchMode
+from domain.knowledge.properties import MAX_FIELDS, PropertyField
+from enums.knowledge import ChunkMode, DocumentStatus, ParentMode, PropertyType, ReaderKind, SearchMode
 from extensions.dependencies import ServicesDep
 from services.external_knowledge.contracts import ExternalApiId
 from services.files.contracts import SUPPORTED_EXTENSIONS, FileTooLargeError, Upload, UploadLimits
@@ -31,6 +32,7 @@ from services.knowledge.contracts import (
 router = APIRouter(prefix="/console/api", tags=["knowledge"])
 
 BYTES_PER_MB = 1024 * 1024
+MAX_DOCUMENTS_PER_CHANGE = 1000
 
 # ---------- bodies ----------
 
@@ -73,6 +75,22 @@ class KnowledgeBaseBody(BaseModel):
     """Set to create an external knowledge base, searched by that connection. Fixed at creation."""
 
 
+class PropertyFieldBody(BaseModel):
+    name: str = Field(max_length=40)
+    """Lower-case letters, digits, and underscores, starting with a letter."""
+    type: PropertyType
+
+
+class PropertyFieldsBody(BaseModel):
+    fields: list[PropertyFieldBody] = Field(max_length=MAX_FIELDS)
+
+
+class DocumentPropertiesBody(BaseModel):
+    document_ids: list[UUID] = Field(min_length=1, max_length=MAX_DOCUMENTS_PER_CHANGE)
+    values: dict[str, StrictStr | StrictFloat | None]
+    """New values by field name; null removes the value, and fields left out keep theirs. Dates are `YYYY-MM-DD`."""
+
+
 class EnabledBody(BaseModel):
     enabled: bool
 
@@ -105,6 +123,8 @@ class KnowledgeBaseResponse(KnowledgeBaseBody):
     """`external` for an external base; else `full_text` until an embedding model is chosen."""
     embedding_dimension: int | None
     document_count: int
+    property_fields: list[PropertyFieldBody]
+    """Properties its documents may have; changed through `property-fields`. Empty for an external base."""
     created_at: datetime
 
 
@@ -128,6 +148,8 @@ class DocumentResponse(BaseModel):
     """From the last indexing, for example `legacy_vietnamese_font` or `no_embedding_model`."""
     progress: DocumentProgressResponse | None = None
     """Present while `status` is `embedding` and live progress is available; null otherwise."""
+    properties: dict[str, str | float]
+    """Values of the knowledge base's property fields; a field without a value is absent."""
     created_at: datetime
 
 
@@ -220,6 +242,7 @@ def _knowledge_base(record: KnowledgeBaseRecord) -> KnowledgeBaseResponse:
         search_mode=record.search_mode,
         embedding_dimension=record.embedding_dimension,
         document_count=record.document_count,
+        property_fields=[PropertyFieldBody(name=f.name, type=f.type) for f in record.property_fields],
         created_at=record.created_at,
     )
 
@@ -242,6 +265,7 @@ def document_response(record: DocumentRecord) -> DocumentResponse:
             if record.progress is not None
             else None
         ),
+        properties=dict(record.properties),
         created_at=record.created_at,
     )
 
@@ -303,6 +327,19 @@ def update_knowledge_base(
     return _knowledge_base(services.knowledge.update(caller, KnowledgeBaseId(kb_id), _settings(body)))
 
 
+@router.put("/knowledge-bases/{kb_id}/property-fields", response_model=KnowledgeBaseResponse)
+def set_property_fields(
+    kb_id: UUID, body: PropertyFieldsBody, caller: AdminDep, services: ServicesDep
+) -> KnowledgeBaseResponse:
+    """Replace the fields. Documents lose their values of removed fields; nothing is indexed again.
+
+    Refused with `property_field_in_use` (and the agents' names in `used_by`) while an agent filters on a removed
+    field.
+    """
+    fields = [PropertyField(f.name, f.type) for f in body.fields]
+    return _knowledge_base(services.knowledge.set_property_fields(caller, KnowledgeBaseId(kb_id), fields))
+
+
 @router.delete("/knowledge-bases/{kb_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_knowledge_base(kb_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     services.knowledge.delete(caller, KnowledgeBaseId(kb_id))
@@ -311,6 +348,16 @@ def delete_knowledge_base(kb_id: UUID, caller: AdminDep, services: ServicesDep) 
 @router.get("/knowledge-bases/{kb_id}/documents", response_model=list[DocumentResponse])
 def list_documents(kb_id: UUID, caller: AdminDep, services: ServicesDep) -> list[DocumentResponse]:
     return [document_response(d) for d in services.knowledge.list_documents(caller, KnowledgeBaseId(kb_id))]
+
+
+@router.put("/knowledge-bases/{kb_id}/document-properties", response_model=list[DocumentResponse])
+def set_document_properties(
+    kb_id: UUID, body: DocumentPropertiesBody, caller: AdminDep, services: ServicesDep
+) -> list[DocumentResponse]:
+    """Change property values on one or more documents, all or none. Nothing is indexed again."""
+    ids = [DocumentId(i) for i in body.document_ids]
+    records = services.knowledge.change_document_properties(caller, KnowledgeBaseId(kb_id), ids, body.values)
+    return [document_response(d) for d in records]
 
 
 @router.post("/knowledge-bases/{kb_id}/documents", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)

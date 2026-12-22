@@ -19,7 +19,7 @@ vi.mock("./knowledge-queries", () => {
   };
   const child = { segment_id: "child", content: "eight percent", score: 0.9 };
   return {
-    useKnowledgeBase: () => ({ data: { external: null } }),
+    useKnowledgeBase: () => ({ data: { external: null, property_fields: [] } }),
     useRerankProviders: () => ({ data: [] }),
     useRetrievalTest: () => ({
       mutate: () => {},

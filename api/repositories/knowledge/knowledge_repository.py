@@ -1,6 +1,6 @@
 """SQL implementation of `KnowledgeStore`. Every statement filters by `workspace_id`."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from itertools import starmap
 from typing import Any
 
@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.vector_store import pgvector_index
+from domain.knowledge.properties import PropertyField
 from enums.knowledge import (
     ACTIVE_DOCUMENT_STATUSES,
     ChunkMode,
@@ -18,12 +19,15 @@ from enums.knowledge import (
 )
 from libs.caller import AccountId, WorkspaceId
 from models import (
+    App,
+    AppKnowledgeBase,
     Document,
     ExternalKnowledgeApi,
     KnowledgeBase,
     Segment,
     UploadedFile,
 )
+from repositories.knowledge.property_json import fields_json, fields_of
 from services.external_knowledge.contracts import ExternalApiId, ExternalApiNotFoundError
 from services.files.contracts import FileKey, StoredFile
 from services.knowledge.contracts import (
@@ -44,6 +48,10 @@ from services.knowledge.contracts import (
     ParentChildChunking,
     PendingFile,
     PendingFileNotFoundError,
+    PropertyChange,
+    PropertyFieldHasValuesError,
+    PropertyFieldInUseError,
+    PropertyFieldsChangedError,
     RemovedFiles,
     SegmentId,
     SegmentNotFoundError,
@@ -127,6 +135,7 @@ def _kb_record(session: Session, kb: KnowledgeBase) -> KnowledgeBaseRecord:
         embedding_dimension=kb.embedding_dimension,
         document_count=count or 0,
         created_at=kb.created_at,
+        property_fields=fields_of(kb.property_fields),
     )
 
 
@@ -144,6 +153,7 @@ def _document_record(doc: Document, file: UploadedFile) -> DocumentRecord:
         segment_count=doc.segment_count,
         created_at=doc.created_at,
         warnings=tuple(doc.warnings or ()),
+        properties=dict(doc.properties),
     )
 
 
@@ -223,6 +233,19 @@ class SqlKnowledgeStore:
                 return _kb_record(session, kb)
         except IntegrityError as error:
             raise KnowledgeBaseNameTakenError from error
+
+    def set_property_fields(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, fields: Sequence[PropertyField]
+    ) -> KnowledgeBaseRecord:
+        with self._sessions.begin() as session:
+            kb = _load_kb(session, workspace_id, kb_id, lock=True)
+            kept = {f.name: f.type for f in fields}
+            changed = [f.name for f in fields_of(kb.property_fields) if kept.get(f.name) is not f.type]
+            _check_unused(session, workspace_id, kb_id, changed)
+            _drop_values(session, workspace_id, kb_id, changed, retyped=kept.keys())
+            kb.property_fields = fields_json(fields)
+            session.flush()
+            return _kb_record(session, kb)
 
     def delete_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> RemovedFiles:
         with self._sessions.begin() as session:
@@ -363,6 +386,31 @@ class SqlKnowledgeStore:
                 session.flush()
             return _document_record(doc, file)
 
+    def change_document_properties(self, change: PropertyChange) -> list[DocumentRecord]:
+        workspace_id, kb_id = change.workspace_id, change.knowledge_base_id
+        with self._sessions.begin() as session:
+            # The lock keeps the fields, against which the values were checked, as they are until the commit.
+            kb = _load_kb(session, workspace_id, kb_id, lock=True)
+            if fields_of(kb.property_fields) != change.fields:
+                raise PropertyFieldsChangedError
+            rows = session.execute(
+                select(Document, UploadedFile)
+                .join(UploadedFile, UploadedFile.id == Document.file_id)
+                .where(
+                    Document.workspace_id == workspace_id,
+                    Document.knowledge_base_id == kb_id,
+                    Document.id.in_(change.document_ids),
+                )
+            ).all()
+            found = {doc.id: (doc, file) for doc, file in rows}
+            if len(found) != len(change.document_ids):
+                raise DocumentNotFoundError
+            for doc, _ in found.values():
+                merged = {**doc.properties, **change.values}
+                doc.properties = {name: value for name, value in merged.items() if value is not None}
+            session.flush()
+            return [_document_record(*found[doc_id]) for doc_id in change.document_ids]
+
     def delete_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> RemovedFiles:
         with self._sessions.begin() as session:
             doc, file = _load_document(session, workspace_id, kb_id, doc_id)
@@ -426,6 +474,44 @@ def _check_external(session: Session, workspace_id: WorkspaceId, settings: Knowl
     )
     if found is None:
         raise ExternalApiNotFoundError
+
+
+def _check_unused(session: Session, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, names: Sequence[str]) -> None:
+    """Raises `PropertyFieldInUseError` for the first of `names` that an app's conditions use."""
+    if not names:
+        return
+    links = session.execute(
+        select(App.name, AppKnowledgeBase.filters)
+        .join(App, App.id == AppKnowledgeBase.app_id)
+        .where(AppKnowledgeBase.workspace_id == workspace_id, AppKnowledgeBase.knowledge_base_id == kb_id)
+        .order_by(App.name)
+    ).all()
+    for name in names:
+        used_by = tuple(app for app, filters in links if any(c["field"] == name for c in filters))
+        if used_by:
+            raise PropertyFieldInUseError(name, used_by)
+
+
+def _drop_values(
+    session: Session,
+    workspace_id: WorkspaceId,
+    kb_id: KnowledgeBaseId,
+    names: Sequence[str],
+    *,
+    retyped: Collection[str],
+) -> None:
+    """Remove the values of `names` from every document; those also in `retyped` must have none."""
+    if not names:
+        return
+    documents = session.scalars(
+        select(Document).where(Document.workspace_id == workspace_id, Document.knowledge_base_id == kb_id)
+    )
+    for doc in documents:
+        held = doc.properties.keys() & set(names)
+        if held & set(retyped):
+            raise PropertyFieldHasValuesError
+        if held:
+            doc.properties = {name: value for name, value in doc.properties.items() if name not in held}
 
 
 def _file_row(workspace_id: WorkspaceId, file: StoredFile, created_by: AccountId | None) -> UploadedFile:

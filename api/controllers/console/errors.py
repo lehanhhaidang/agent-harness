@@ -79,6 +79,9 @@ from services.knowledge.contracts import (
     KnowledgeBaseNotFoundError,
     KnowledgeError,
     PendingFileNotFoundError,
+    PropertyFieldHasValuesError,
+    PropertyFieldInUseError,
+    PropertyFieldsChangedError,
     SegmentNotFoundError,
     UnreadableFileError,
 )
@@ -299,6 +302,9 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SegmentNotFoundError: (status.HTTP_404_NOT_FOUND, "segment_not_found"),
     KnowledgeBaseNameTakenError: (status.HTTP_409_CONFLICT, "knowledge_base_name_taken"),
     InvalidKnowledgeSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_knowledge_settings"),
+    PropertyFieldInUseError: (status.HTTP_409_CONFLICT, "property_field_in_use"),
+    PropertyFieldHasValuesError: (status.HTTP_409_CONFLICT, "property_field_has_values"),
+    PropertyFieldsChangedError: (status.HTTP_409_CONFLICT, "property_fields_changed"),
     EmptyFileError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "empty_file"),
     FileTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "file_too_large"),
     FileTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_type_not_allowed"),
@@ -328,6 +334,9 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
         content["reason"] = error.reason
     if isinstance(error, ConnectionInUseError):
         content["used_by"] = [{"kind": u.kind, "id": str(u.id), "name": u.name} for u in error.used_by]
+    if isinstance(error, PropertyFieldInUseError):
+        content["field"] = error.field_name
+        content["used_by"] = list(error.used_by)
     return JSONResponse(status_code=status_code, content=content)
 
 

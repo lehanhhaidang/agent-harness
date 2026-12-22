@@ -21,19 +21,31 @@ failing) the search falls back to keywords and says so in the result.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
 
 from domain.ingestion.headings import with_heading
 from domain.ingestion.text import normalize_text
 from domain.ingestion.tokens import query_tokens, tokenize
+from domain.knowledge.properties import (
+    InvalidPropertyError,
+    PropertyCondition,
+    PropertyField,
+    check_conditions,
+    describe_fields,
+    resolve_today,
+)
 from domain.retrieval.scoring import keyword_scores, rrf_score, weighted_score
-from enums.knowledge import ChunkMode, FusionMode, RetrievalMethod, SearchMode
+from enums.knowledge import ChunkMode, FusionMode, PropertyType, RetrievalMethod, SearchMode
 from libs.caller import AdminCaller, AppId, WorkspaceId
+from libs.clock import utcnow
 from services.embeddings.contracts import EmbeddingError, EmbeddingUnavailableError
 from services.external_knowledge.contracts import ExternalApiNotFoundError, ExternalCallError, ExternalQuery
 from services.knowledge.contracts import (
+    AppKnowledge,
     ExternalSource,
+    InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
     KnowledgeBaseNotFoundError,
     KnowledgeBaseRecord,
@@ -50,6 +62,7 @@ from services.retrieval.contracts import (
     ContextWindow,
     DocumentContextRequest,
     ExternalSearch,
+    FilterableField,
     KnowledgeBases,
     KnowledgeBaseSummary,
     MatchedChild,
@@ -76,6 +89,8 @@ MIN_RERANK_POOL = 30
 MAX_RERANK_CANDIDATES = 50
 MAX_CONTEXT_NEIGHBORS = 5
 MAX_CONTEXT_READ_CHARS = 12_000
+LISTED_VALUES_MAX = 20
+"""Values in use the model is told per text property."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,11 +103,14 @@ class _Request:
     """False when `retrieve_many` will rerank the merged pool once across bases."""
     expand_parents: bool = True
     """False when `retrieve_many` will expand parents after cross-base reranking and slicing."""
+    conditions: tuple[PropertyCondition, ...] = ()
+    """Checked against the fields of the base being searched."""
 
 
 @dataclass(frozen=True, slots=True)
 class RetrievalService:
-    """Invariant: every search is scoped to the workspace and the knowledge base (see `SearchIndex`)."""
+    """Invariant: every search is scoped to the workspace and the knowledge base (see `SearchIndex`), and every
+    search or read for an app applies the conditions its admin set on document properties."""
 
     knowledge_bases: KnowledgeBases
     apps: AppKnowledgeSource
@@ -100,6 +118,8 @@ class RetrievalService:
     embedder: QueryEmbedder
     external: ExternalSearch
     reranker: Reranker | None = None
+    clock: Callable[[], datetime] = utcnow
+    """Decides what `today` means in conditions: the date in UTC."""
 
     def test(
         self,
@@ -107,6 +127,7 @@ class RetrievalService:
         kb_id: KnowledgeBaseId,
         query: str,
         settings: RetrievalSettings | None = None,
+        filters: Sequence[PropertyCondition] = (),
     ) -> RetrievalResult:
         """Retrieval as an end user would get it, for an admin trying out a base.
 
@@ -114,7 +135,12 @@ class RetrievalService:
         base. Raises `KnowledgeBaseNotFoundError` or `InvalidKnowledgeSettingsError`.
         """
         checked = check_retrieval(settings or RetrievalSettings())
-        return self.retrieve(caller.workspace_id, kb_id, Requester(), query, checked)
+        kb = self.knowledge_bases.get_knowledge_base(caller.workspace_id, kb_id)
+        try:
+            conditions = check_conditions(kb.property_fields, filters)
+        except InvalidPropertyError as error:
+            raise InvalidKnowledgeSettingsError(error.message) from error
+        return self._search(kb, _Request(caller.workspace_id, Requester(), query, checked, conditions=conditions))
 
     def retrieve(
         self,
@@ -168,7 +194,7 @@ class RetrievalService:
                 raise
             if kb.settings.external is None and kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
                 parent_child_kbs.add(kb.id)
-            result = self._search(kb, sub_req)
+            result = self._search(kb, replace(sub_req, conditions=tuple(request.filters.get(kb_id, ()))))
             chunks.extend(result.chunks)
             warnings.extend(result.warnings)
         chunks.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
@@ -208,20 +234,27 @@ class RetrievalService:
         )
 
     def retrieve_for_app(
-        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        requester: Requester,
+        query: str,
+        filters: Sequence[PropertyCondition] = (),
     ) -> AppRetrievalResult:
         """Chunks from every knowledge base of the app, searched and merged with the app's settings.
 
-        Raises `AppNotFoundError`.
+        `filters` come from the model and only narrow the search: they are added to the admin's conditions.
+        Raises `AppNotFoundError`, or `InvalidPropertyError` when `filters` fit none of the app's bases.
         """
         knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
         settings = knowledge.retrieval
         if not knowledge.knowledge_base_ids:
             return AppRetrievalResult(show_sources=settings.show_sources)
+        by_base = knowledge.filters if not filters else self._narrowed(workspace_id, knowledge, filters)
         result = self.retrieve_many(
             MultiRetrievalRequest(
                 workspace_id=workspace_id,
-                knowledge_base_ids=knowledge.knowledge_base_ids,
+                knowledge_base_ids=knowledge.knowledge_base_ids if not filters else tuple(by_base),
                 requester=requester,
                 query=query,
                 settings=RetrievalSettings(
@@ -235,6 +268,7 @@ class RetrievalService:
                     rerank_model=settings.rerank_model,
                 ),
                 skip_missing=True,
+                filters=by_base,
             )
         )
         return AppRetrievalResult(
@@ -243,6 +277,46 @@ class RetrievalService:
             show_sources=settings.show_sources,
             searched=True,
         )
+
+    def _narrowed(
+        self, workspace_id: WorkspaceId, knowledge: AppKnowledge, filters: Sequence[PropertyCondition]
+    ) -> dict[KnowledgeBaseId, tuple[PropertyCondition, ...]]:
+        """The bases still worth searching, in the app's order, with the admin's conditions plus `filters`.
+
+        A base without a field has no document with a value for it, so it stays only when every condition on a
+        field it lacks accepts that; an external base has no properties at all. Raises `InvalidPropertyError`
+        when a field exists in no base or a condition fits none that has it.
+        """
+        bases = self._bases(workspace_id, knowledge)
+        fields = _all_fields(bases)
+        for condition in filters:
+            _check_somewhere(bases, fields, condition)
+        narrowed: dict[KnowledgeBaseId, tuple[PropertyCondition, ...]] = {}
+        for kb in bases:
+            names = {f.name for f in kb.property_fields}
+            known = [c for c in filters if c.field in names]
+            if not all(c.accepts_no_value for c in filters if c.field not in names):
+                continue
+            try:
+                added = check_conditions(kb.property_fields, known)
+            except InvalidPropertyError:
+                continue  # The same name with another type here; the condition fits another base.
+            narrowed[kb.id] = (*knowledge.filters.get(kb.id, ()), *added)
+        return narrowed
+
+    def _bases(self, workspace_id: WorkspaceId, knowledge: AppKnowledge) -> list[KnowledgeBaseRecord]:
+        """The app's bases in its order, without those deleted after the app settings were read."""
+        found = []
+        for kb_id in dict.fromkeys(knowledge.knowledge_base_ids):
+            try:
+                found.append(self.knowledge_bases.get_knowledge_base(workspace_id, kb_id))
+            except KnowledgeBaseNotFoundError:
+                continue
+        return found
+
+    def filterable_fields(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[PropertyField, ...]:
+        """Every property field of the app's bases, each name once. Raises `AppNotFoundError`."""
+        return _all_fields(self._bases(workspace_id, self.apps.get_app_knowledge(workspace_id, app_id)))
 
     def readable_knowledge_bases(
         self,
@@ -256,20 +330,48 @@ class RetrievalService:
         left out. Raises `AppNotFoundError`.
         """
         knowledge = self.apps.get_app_knowledge(workspace_id, app_id)
-        readable: list[KnowledgeBaseSummary] = []
-        for kb_id in dict.fromkeys(knowledge.knowledge_base_ids):
-            try:
-                kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
-            except KnowledgeBaseNotFoundError:
-                continue
-            readable.append(KnowledgeBaseSummary(kb.id, kb.settings.name, kb.settings.description))
-        return readable
+        return [
+            KnowledgeBaseSummary(
+                kb.id,
+                kb.settings.name,
+                kb.settings.description,
+                self._fields_in_use(workspace_id, kb, knowledge.filters.get(kb.id, ())),
+            )
+            for kb in self._bases(workspace_id, knowledge)
+        ]
+
+    def _fields_in_use(
+        self, workspace_id: WorkspaceId, kb: KnowledgeBaseRecord, conditions: tuple[PropertyCondition, ...]
+    ) -> tuple[FilterableField, ...]:
+        """The base's fields with values of documents that pass the admin's conditions, so no other value is told."""
+        texts = [f.name for f in kb.property_fields if f.type is PropertyType.TEXT]
+        used: dict[str, list[str]] = {}
+        if texts:
+            scope = SearchScope(workspace_id, kb.id, self._resolved(kb, conditions))
+            used = self.index.values_in_use(scope, texts, LISTED_VALUES_MAX + 1)
+        return tuple(
+            FilterableField(
+                f, tuple(used.get(f.name, ())[:LISTED_VALUES_MAX]), len(used.get(f.name, ())) > LISTED_VALUES_MAX
+            )
+            for f in kb.property_fields
+        )
+
+    def _resolved(
+        self, kb: KnowledgeBaseRecord, conditions: tuple[PropertyCondition, ...]
+    ) -> tuple[PropertyCondition, ...]:
+        return resolve_today(kb.property_fields, conditions, self.clock().date()) if conditions else ()
 
     def read_document_context(self, request: DocumentContextRequest) -> list[RetrievedChunk]:
         """Read neighboring top-level segments around `request.position` within the app's readable bases."""
         knowledge = self.apps.get_app_knowledge(request.workspace_id, request.app_id)
         if not knowledge.knowledge_base_ids:
             return []
+        # A condition on a base deleted meanwhile needs no date: its documents are gone too.
+        filters = {
+            kb.id: self._resolved(kb, knowledge.filters[kb.id])
+            for kb in (self._bases(request.workspace_id, knowledge) if knowledge.filters else ())
+            if kb.id in knowledge.filters
+        }
         before = min(max(0, request.before), MAX_CONTEXT_NEIGHBORS)
         after = min(max(0, request.after), MAX_CONTEXT_NEIGHBORS)
         window = ContextWindow(
@@ -279,6 +381,7 @@ class RetrievalService:
             position=max(1, request.position),
             before=before,
             after=after,
+            filters=filters,
         )
         chunks = self.index.read_context(window)
         return _cap_context_chars(chunks, MAX_CONTEXT_READ_CHARS)
@@ -289,7 +392,7 @@ class RetrievalService:
         text = normalize_text(request.query)[:MAX_QUERY_CHARS]
         if not text:
             return RetrievalResult(chunks=(), method=method)
-        scope = SearchScope(workspace_id=request.workspace_id, knowledge_base_id=kb.id)
+        scope = SearchScope(request.workspace_id, kb.id, self._resolved(kb, request.conditions))
         if kb.settings.external is not None:
             return self._search_external(kb, kb.settings.external, request, text)
 
@@ -463,6 +566,32 @@ class RetrievalService:
             expanded.extend(self._parents(SearchScope(workspace_id=workspace_id, knowledge_base_id=kb_id), members))
         expanded.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
         return expanded
+
+
+def _all_fields(bases: Sequence[KnowledgeBaseRecord]) -> tuple[PropertyField, ...]:
+    """The bases' fields, each name once; where types differ, the first base's."""
+    fields: dict[str, PropertyField] = {}
+    for kb in bases:
+        for field in kb.property_fields:
+            fields.setdefault(field.name, field)
+    return tuple(fields.values())
+
+
+def _check_somewhere(
+    bases: Sequence[KnowledgeBaseRecord], fields: Sequence[PropertyField], condition: PropertyCondition
+) -> None:
+    """Raises `InvalidPropertyError`, listing the fields, unless `condition` fits at least one base."""
+    problem = InvalidPropertyError(f'There is no field "{condition.field}". {describe_fields(fields)}')
+    for kb in bases:
+        if all(f.name != condition.field for f in kb.property_fields):
+            continue
+        try:
+            check_conditions(kb.property_fields, [condition])
+        except InvalidPropertyError as error:
+            problem = InvalidPropertyError(f"{error.message} {describe_fields(fields)}")
+        else:
+            return
+    raise problem
 
 
 @dataclass(frozen=True, slots=True)

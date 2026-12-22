@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
+from domain.knowledge.properties import PropertyCondition, PropertyField
 from enums.knowledge import RetrievalMethod, RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts
@@ -51,6 +52,8 @@ class MultiRetrievalRequest:
     query: str
     settings: RetrievalSettings = field(default_factory=RetrievalSettings)
     skip_missing: bool = False
+    filters: Mapping[KnowledgeBaseId, tuple[PropertyCondition, ...]] = field(default_factory=dict)
+    """Checked conditions on document properties, per base."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +62,8 @@ class SearchScope:
 
     workspace_id: WorkspaceId
     knowledge_base_id: KnowledgeBaseId
+    conditions: tuple[PropertyCondition, ...] = ()
+    """On document properties, with `today` already resolved."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +76,8 @@ class ContextWindow:
     position: int
     before: int
     after: int
+    filters: Mapping[KnowledgeBaseId, tuple[PropertyCondition, ...]] = field(default_factory=dict)
+    """Per base, with `today` already resolved. A document outside them cannot be read."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +195,16 @@ class AppRetrievalPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class FilterableField:
+    """A property the model may filter by, with values in use so it can pick a real one."""
+
+    field: PropertyField
+    values: tuple[str, ...] = ()
+    """Text fields only, among the documents the app may find."""
+    more_values: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class KnowledgeBaseSummary:
     """A knowledge base as the model may be told about it: its name and the admin's description."""
 
@@ -195,6 +212,7 @@ class KnowledgeBaseSummary:
     name: str
     description: str
     """Empty when the admin wrote none."""
+    fields: tuple[FilterableField, ...] = ()
 
 
 # ---------- ports ----------
@@ -236,6 +254,10 @@ class SearchIndex(Protocol):
         ...
 
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]: ...
+
+    def values_in_use(self, scope: SearchScope, names: Sequence[str], limit: int) -> dict[str, list[str]]:
+        """Up to `limit` different values of each text property, sorted, among the documents in `scope`."""
+        ...
 
     def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
         """Top-level enabled segments in `window`, ordered by position ASC."""

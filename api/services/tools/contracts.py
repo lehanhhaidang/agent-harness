@@ -181,6 +181,13 @@ class ToolPlugin(Protocol):
         """
         ...
 
+    def model_parameters(self, tool: str, context: ToolContext) -> Mapping[str, Any]:
+        """The JSON schema of `tool`'s arguments in the run of `context`, asked once like `model_description`.
+
+        The manifest's `parameters` unless the plugin offers arguments only some runs can use.
+        """
+        ...
+
 
 class ToolPluginCatalog(Protocol):
     def all(self) -> list[ToolPlugin]: ...

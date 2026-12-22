@@ -45,6 +45,7 @@ import {
   NameFields,
   readKnowledgeSettings,
 } from "./knowledge-settings-fields";
+import { PropertyFieldsPanel } from "./properties/property-fields-panel";
 import { EmbeddingFields, ReaderFields } from "./source-fields";
 
 type Section = "general" | "indexing" | "external";
@@ -71,12 +72,20 @@ export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <SettingsForm kb={kb.data} deletePanel={<DeletePanel kb={kb.data} />} />
+      <SettingsForm
+        kb={kb.data}
+        otherPanels={
+          <>
+            {kb.data.external ? null : <PropertyFieldsPanel kb={kb.data} />}
+            <DeletePanel kb={kb.data} />
+          </>
+        }
+      />
     </div>
   );
 }
 
-function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePanel: ReactNode }) {
+function SettingsForm({ kb, otherPanels }: { kb: KnowledgeBaseResponse; otherPanels: ReactNode }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const update = useUpdateKnowledgeBase();
@@ -307,7 +316,7 @@ function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePa
           <FormError>{update.isError ? errorText(update.error) : null}</FormError>
         ) : null}
       </form>
-      {deletePanel}
+      {otherPanels}
       {indexingDirty ? (
         <StickyIndexingSaveBar
           incompleteEmbedding={incompleteEmbedding}

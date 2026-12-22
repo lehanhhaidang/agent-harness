@@ -1,16 +1,17 @@
 """SQL implementation of `SearchIndex` on PostgreSQL with pgvector.
 
-Preserves the central invariant: every search applies the scope's workspace, knowledge base, and the
-enabled flags inside the same SQL query (`pgvector_index._ACCESS`). Parents are loaded only for children
-that passed that filter.
+Preserves the central invariant: every search applies the scope's workspace, knowledge base, the enabled
+flags, and the property conditions inside the same SQL query (`pgvector_index._ACCESS`). Parents are loaded
+only for children that passed that filter.
 """
 
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.sql.elements import ColumnElement
 
-from adapters.vector_store import pgvector_index
+from adapters.vector_store import pgvector_index, property_filter
 from models import Document, Segment
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
 from services.retrieval.contracts import Candidate, ContextWindow, ParentSegment, RetrievedChunk, SearchScope
@@ -55,6 +56,12 @@ class SqlSearchIndex:
             for row in rows
         ]
 
+    def values_in_use(self, scope: SearchScope, names: Sequence[str], limit: int) -> dict[str, list[str]]:
+        with self._sessions() as session:
+            return property_filter.values_in_use(
+                session, (scope.workspace_id, scope.knowledge_base_id), names, scope.conditions, limit
+            )
+
     def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
         """Neighbors are counted, not computed from positions: in parent-child bases the children of a parent
         take the positions up to the next parent."""
@@ -66,7 +73,7 @@ class SqlSearchIndex:
             .where(
                 Segment.workspace_id == window.workspace_id,
                 Document.workspace_id == window.workspace_id,
-                Document.knowledge_base_id.in_(window.knowledge_base_ids),
+                _readable_bases(window),
                 Segment.document_id == window.document_id,
                 Document.enabled.is_(True),
                 Segment.enabled.is_(True),
@@ -97,8 +104,21 @@ class SqlSearchIndex:
         ]
 
 
+def _readable_bases(window: ContextWindow) -> ColumnElement[bool]:
+    """The document is in one of the bases and passes that base's conditions."""
+    choices = []
+    for index, kb_id in enumerate(window.knowledge_base_ids):
+        properties, params = property_filter.property_sql(
+            window.filters.get(kb_id, ()), column="documents.properties", prefix=f"base_{index}"
+        )
+        choices.append(and_(Document.knowledge_base_id == kb_id, text(f"({properties})").bindparams(**params)))
+    return or_(*choices)
+
+
 def _filter(scope: SearchScope) -> pgvector_index.SearchFilter:
-    return pgvector_index.SearchFilter(workspace_id=scope.workspace_id, knowledge_base_id=scope.knowledge_base_id)
+    return pgvector_index.SearchFilter(
+        workspace_id=scope.workspace_id, knowledge_base_id=scope.knowledge_base_id, conditions=scope.conditions
+    )
 
 
 def _candidate(hit: pgvector_index.SearchHit) -> Candidate:

@@ -26,6 +26,8 @@ import {
 
 import { ChunkHeading } from "./chunk-heading";
 import { useKnowledgeBase, useRetrievalTest } from "./knowledge-queries";
+import { ConditionsEditor } from "./properties/conditions-editor";
+import { type ConditionDraft, toConditions } from "./properties/property-values";
 import { RerankFields } from "./source-fields";
 
 const DEFAULT_TEST_TOP_K = 4;
@@ -46,7 +48,10 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
     rerank_model: string | null;
   }>({ rerank_enabled: false, rerank_provider: null, rerank_model: null });
 
+  const [conditions, setConditions] = useState<ConditionDraft[]>([]);
+
   const isExternal = Boolean(kb.data?.external);
+  const propertyFields = kb.data?.property_fields ?? [];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,6 +75,7 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
         rerank_model: rerankEnabled
           ? (formOptionalText(form, "rerank_model") ?? rerank.rerank_model)
           : null,
+        filters: toConditions(conditions, propertyFields),
       },
     });
   }
@@ -147,6 +153,19 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
                 }}
               />
             </div>
+          ) : null}
+          {propertyFields.length > 0 ? (
+            <fieldset className="flex flex-col gap-3 border-t border-border pt-4">
+              <legend className="sr-only">{t("knowledge.properties.conditions")}</legend>
+              <p className="text-sm font-medium" aria-hidden="true">
+                {t("knowledge.properties.conditions")}
+              </p>
+              <ConditionsEditor
+                fields={propertyFields}
+                drafts={conditions}
+                onChange={setConditions}
+              />
+            </fieldset>
           ) : null}
           <FormError>{test.isError ? errorText(test.error) : null}</FormError>
           <div className="flex justify-end">

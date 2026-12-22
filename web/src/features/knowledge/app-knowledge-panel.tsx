@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next";
 
 import {
   type AppKnowledgeBody,
+  type AppKnowledgeFilterBody,
   type FusionMode,
+  type PropertyConditionBody,
   type RetrievalMethod,
   type RetrievalMode,
   useApiErrorText,
@@ -32,6 +34,8 @@ import {
 import { CreateKnowledgeBaseDialog } from "./create-knowledge-base-dialog";
 import { CHECKBOX_DEBOUNCE_MS } from "./knowledge-constants";
 import { useAppKnowledge, useKnowledgeBases, useSetAppKnowledge } from "./knowledge-queries";
+import { ConditionsDialog } from "./properties/conditions-dialog";
+import { sameFilters } from "./properties/property-values";
 import { RerankFields } from "./source-fields";
 
 const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
@@ -50,10 +54,11 @@ type AppRetrievalOverride = {
 
 function readAppKnowledge(
   form: FormData,
-  fallback: AppKnowledgeBody["retrieval"],
+  current: AppKnowledgeBody,
   extraBaseId?: string,
   override?: AppRetrievalOverride,
 ): AppKnowledgeBody {
+  const fallback = current.retrieval;
   const threshold = formText(form, "score_threshold").trim();
   const ids = form.getAll("knowledge_base_ids").map(String);
   if (extraBaseId && !ids.includes(extraBaseId)) ids.push(extraBaseId);
@@ -65,6 +70,8 @@ function readAppKnowledge(
   const rawWeight = formText(form, "vector_weight").trim();
   return {
     knowledge_base_ids: ids,
+    // A base that is no longer linked takes its conditions with it.
+    filters: (current.filters ?? []).filter((filter) => ids.includes(filter.knowledge_base_id)),
     retrieval: {
       method,
       fusion_mode: (override?.fusion_mode ??
@@ -96,6 +103,7 @@ function sameAppKnowledge(a: AppKnowledgeBody, b: AppKnowledgeBody): boolean {
   const idsA = [...(a.knowledge_base_ids ?? [])].toSorted();
   const idsB = [...(b.knowledge_base_ids ?? [])].toSorted();
   if (idsA.length !== idsB.length || idsA.some((id, idx) => id !== idsB[idx])) return false;
+  if (!sameFilters(a.filters, b.filters)) return false;
   return (
     (a.retrieval?.method ?? "hybrid") === (b.retrieval?.method ?? "hybrid") &&
     (a.retrieval?.fusion_mode ?? "rrf") === (b.retrieval?.fusion_mode ?? "rrf") &&
@@ -191,13 +199,27 @@ function AppKnowledgeForm({
       formEl.reportValidity();
       return;
     }
-    const body = readAppKnowledge(new FormData(formEl), current.retrieval, extraBaseId, override);
+    const body = readAppKnowledge(new FormData(formEl), current, extraBaseId, override);
     if (sameAppKnowledge(body, current)) return;
     indicator.markSaving();
     save.mutate(
       { path: { app_id: appId }, body },
       { onSuccess: indicator.markSaved, onError: indicator.markIdle },
     );
+  }
+
+  /** Conditions save from their own dialog, on top of what is already saved. */
+  function saveConditions(kbId: string, conditions: PropertyConditionBody[], close: () => void) {
+    const others = (current.filters ?? []).filter((filter) => filter.knowledge_base_id !== kbId);
+    const body: AppKnowledgeBody = {
+      ...current,
+      filters: conditions.length ? [...others, { knowledge_base_id: kbId, conditions }] : others,
+    };
+    if (sameFilters(body.filters, current.filters)) {
+      close();
+      return;
+    }
+    save.mutate({ path: { app_id: appId }, body }, { onSuccess: close });
   }
 
   function scheduleCommit() {
@@ -219,6 +241,13 @@ function AppKnowledgeForm({
         linked={linked}
         onToggle={scheduleCommit}
         onQuickCreated={(kbId) => commit(kbId)}
+        conditions={{
+          filters: current.filters ?? [],
+          error: save.isError ? errorText(save.error) : null,
+          pending: save.isPending,
+          reset: save.reset,
+          save: saveConditions,
+        }}
       />
       <div className="flex flex-col gap-4 border-t border-border pt-5">
         <div className="max-w-md">
@@ -350,15 +379,25 @@ function AppKnowledgeForm({
   );
 }
 
+type ConditionsState = {
+  filters: readonly AppKnowledgeFilterBody[];
+  error: string | null;
+  pending: boolean;
+  reset: () => void;
+  save: (kbId: string, conditions: PropertyConditionBody[], close: () => void) => void;
+};
+
 /** A checkbox per knowledge base of the workspace; quick-created bases link immediately. */
 function BaseChoices({
   linked,
   onToggle,
   onQuickCreated,
+  conditions,
 }: {
   linked: ReadonlySet<string>;
   onToggle: () => void;
   onQuickCreated: (kbId: string) => void;
+  conditions: ConditionsState;
 }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
@@ -419,17 +458,31 @@ function BaseChoices({
               defaultChecked={linked.has(kb.id) || createdIds.has(kb.id)}
               onCheckedChange={onToggle}
             />
-            <Link
-              href={ROUTES.knowledgeBase(kb.id)}
-              className="group/open inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
-            >
-              {t("knowledge.app.openBase")}
-              <ArrowRight
-                size={12}
-                aria-hidden="true"
-                className="transition-transform duration-150 group-hover/open:translate-x-0.5 motion-reduce:transition-none"
-              />
-            </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              {linked.has(kb.id) && kb.property_fields.length > 0 ? (
+                <ConditionsDialog
+                  kb={kb}
+                  conditions={
+                    conditions.filters.find((f) => f.knowledge_base_id === kb.id)?.conditions ?? []
+                  }
+                  error={conditions.error}
+                  pending={conditions.pending}
+                  onOpen={conditions.reset}
+                  onSave={(next, close) => conditions.save(kb.id, next, close)}
+                />
+              ) : null}
+              <Link
+                href={ROUTES.knowledgeBase(kb.id)}
+                className="group/open inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+              >
+                {t("knowledge.app.openBase")}
+                <ArrowRight
+                  size={12}
+                  aria-hidden="true"
+                  className="transition-transform duration-150 group-hover/open:translate-x-0.5 motion-reduce:transition-none"
+                />
+              </Link>
+            </div>
           </div>
         ))}
       </fieldset>

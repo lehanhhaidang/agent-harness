@@ -81,6 +81,8 @@ class KnowledgeBase(IdMixin, TimestampMixin, TypeBase):
     )
     """Set for an external knowledge base: searched by that service, with no documents of its own."""
     external_knowledge_id: Mapped[str | None] = mapped_column(String(EXTERNAL_ID_LENGTH), default=None)
+    property_fields: Mapped[list[dict]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """The properties its documents may have: `[{"name": "status", "type": "text"}]`."""
 
 
 class Document(IdMixin, TimestampMixin, TypeBase):
@@ -104,6 +106,8 @@ class Document(IdMixin, TimestampMixin, TypeBase):
     """`ReadWarning` values from the last indexing, such as a legacy font or no embedding model."""
     indexed_version: Mapped[str | None] = mapped_column(String(HASH_LENGTH), default=None)
     """Fingerprint of what the last successful indexing used (file, chunking, reader, embedding); None until then."""
+    properties: Mapped[dict] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """Values of the knowledge base's `property_fields`: `{"status": "active"}`. Searches filter by them."""
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
@@ -146,6 +150,8 @@ class AppKnowledgeBase(IdMixin, TimestampMixin, TypeBase):
     knowledge_base_id: Mapped[UUID] = mapped_column(
         StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
+    filters: Mapped[list[dict]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """Conditions on document properties that every search of this base by the app applies."""
 
 
 class AppRetrievalSettings(IdMixin, TimestampMixin, TypeBase):

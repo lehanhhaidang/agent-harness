@@ -128,8 +128,9 @@ class ToolService:
     def run_tool(self, tool: str, settings: Mapping[str, str], context: ToolContext) -> RunTool:
         """A tool for one run of the agent, with the admin's `settings` for it.
 
-        Its description is the plugin's for this run (`ToolPlugin.model_description`), so it may
-        depend on the caller. Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
+        Its description and parameters are the plugin's for this run (`ToolPlugin.model_description`,
+        `model_parameters`), so they may depend on the caller.
+        Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
         credentials that are not saved is still built; each call returns `credentials_missing`.
         Custom tools take no settings. Raises `UnknownToolError` or `InvalidToolSettingsError`.
         """
@@ -161,7 +162,7 @@ class ToolService:
         return RunTool(
             name=spec.name,
             description=description,
-            parameters=spec.parameters,
+            parameters=plugin.model_parameters(tool, context),
             invoke=invoke,
             asks=asks,
             admin=spec.admin,

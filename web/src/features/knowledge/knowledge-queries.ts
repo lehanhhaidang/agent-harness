@@ -17,6 +17,8 @@ import {
   listSegmentsQueryKey,
   reindexDocumentMutation,
   setDocumentEnabledMutation,
+  setDocumentPropertiesMutation,
+  setPropertyFieldsMutation,
   setSegmentEnabledMutation,
   uploadDocumentMutation,
   createExternalApiMutation,
@@ -113,6 +115,11 @@ export function useUpdateKnowledgeBase() {
   return useMutation({ ...updateKnowledgeBaseMutation(), onSuccess: store });
 }
 
+export function useSetPropertyFields() {
+  const store = useStoreKnowledgeBase();
+  return useMutation({ ...setPropertyFieldsMutation(), onSuccess: store });
+}
+
 export function useDeleteKnowledgeBase() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -203,6 +210,11 @@ export function useUploadDocument(kbId: string) {
 export function useSetDocumentEnabled(kbId: string) {
   const refresh = useRefreshDocuments(kbId);
   return useMutation({ ...setDocumentEnabledMutation(), onSuccess: refresh });
+}
+
+export function useSetDocumentProperties(kbId: string) {
+  const refresh = useRefreshDocuments(kbId);
+  return useMutation({ ...setDocumentPropertiesMutation(), onSuccess: refresh });
 }
 
 export function useReindexDocument(kbId: string) {

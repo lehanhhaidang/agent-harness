@@ -15,17 +15,39 @@ import {
   useReindexDocument,
   useSetDocumentEnabled,
 } from "../knowledge-queries";
+import { DocumentPropertiesDialog } from "../properties/document-properties-dialog";
 
 /** One document: status (with its error and warnings), size, and its actions. */
-export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: DocumentResponse }) {
+export function DocumentRow({
+  kb,
+  doc,
+  selection,
+}: {
+  kb: KnowledgeBaseResponse;
+  doc: DocumentResponse;
+  /** Set when documents can be selected to change them together. */
+  selection?: { checked: boolean; onChange: (checked: boolean) => void };
+}) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const format = useFormat();
   const enable = useSetDocumentEnabled(kb.id);
   const ids = { path: { kb_id: kb.id, doc_id: doc.id } };
+  const properties = kb.property_fields
+    .filter((field) => doc.properties[field.name] !== undefined)
+    .map((field) => `${field.name}: ${doc.properties[field.name]}`);
 
   return (
     <tr className="border-t border-border align-top transition-colors hover:bg-foreground/4">
+      {selection ? (
+        <td className="py-2.5 pr-3">
+          <Checkbox
+            aria-label={t("knowledge.properties.select", { name: doc.name })}
+            checked={selection.checked}
+            onCheckedChange={selection.onChange}
+          />
+        </td>
+      ) : null}
       <td className="py-2.5 pr-3">
         <Link
           href={`/knowledge/${kb.id}/documents/${doc.id}`}
@@ -33,6 +55,9 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
         >
           {doc.name}
         </Link>
+        {properties.length > 0 ? (
+          <p className="text-xs break-words text-muted">{properties.join(" · ")}</p>
+        ) : null}
         {doc.warnings.map((warning) => (
           <p key={warning} className="text-xs text-muted">
             {t(`knowledge.warnings.${warning}`, { defaultValue: warning })}
@@ -58,7 +83,7 @@ export function DocumentRow({ kb, doc }: { kb: KnowledgeBaseResponse; doc: Docum
         />
       </td>
       <td className="py-2">
-        <DocumentActions kbId={kb.id} doc={doc} />
+        <DocumentActions kb={kb} doc={doc} />
       </td>
     </tr>
   );
@@ -73,7 +98,8 @@ function startActionKey(
 }
 
 /** Stop an active indexing job, start/resume/re-index, or delete; each owns its request. */
-function DocumentActions({ kbId, doc }: { kbId: string; doc: DocumentResponse }) {
+function DocumentActions({ kb, doc }: { kb: KnowledgeBaseResponse; doc: DocumentResponse }) {
+  const kbId = kb.id;
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const reindex = useReindexDocument(kbId);
@@ -87,6 +113,9 @@ function DocumentActions({ kbId, doc }: { kbId: string; doc: DocumentResponse })
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2 whitespace-nowrap">
+        {kb.property_fields.length > 0 ? (
+          <DocumentPropertiesDialog kb={kb} documents={[doc]} />
+        ) : null}
         {isActive ? (
           <Button variant="danger" disabled={cancel.isPending} onClick={() => cancel.mutate(ids)}>
             {t("knowledge.documents.stop")}

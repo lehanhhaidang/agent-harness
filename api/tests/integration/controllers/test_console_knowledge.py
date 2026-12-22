@@ -223,3 +223,45 @@ def test_a_discarded_file_is_gone_and_an_unreadable_file_is_explained(client: Te
         f"/console/api/knowledge-files/{pdf['id']}/chunk-preview", json={"chunking": {"mode": "general"}}, headers=csrf
     )
     assert (unreadable.status_code, unreadable.json()["code"]) == (422, "unreadable_file")
+
+
+def test_property_fields_values_and_conditions_through_the_api(client: TestClient) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+    assert kb["property_fields"] == []
+    url = f"/console/api/knowledge-bases/{kb['id']}"
+    fields = [{"name": "status", "type": "text"}, {"name": "price", "type": "number"}]
+
+    saved = client.put(f"{url}/property-fields", json={"fields": fields}, headers=csrf)
+    assert saved.json()["property_fields"] == fields
+    bad = client.put(f"{url}/property-fields", json={"fields": [{"name": "Bad name", "type": "text"}]}, headers=csrf)
+    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_knowledge_settings")
+    renamed = client.put(url, json={"name": "HR 2"}, headers=csrf).json()
+    assert renamed["property_fields"] == fields  # the settings form does not send them
+
+    docs = [upload(client, csrf, kb["id"], f"{n}.pdf").json() for n in "ab"]
+    assert docs[0]["properties"] == {}
+    change = {"document_ids": [d["id"] for d in docs], "values": {"status": "active", "price": 5}}
+    changed = client.put(f"{url}/document-properties", json=change, headers=csrf)
+    assert [d["properties"] for d in changed.json()] == [{"status": "active", "price": 5}] * 2
+    wrong = {**change, "values": {"price": "five"}}
+    assert client.put(f"{url}/document-properties", json=wrong, headers=csrf).status_code == 422
+
+    app = client.post(
+        "/console/api/apps", json={"name": "Helper", "model": {"provider": "openai", "model": "m"}}, headers=csrf
+    ).json()
+    condition = {"field": "status", "operator": "in", "value": ["active"], "or_empty": True}
+    filters = [{"knowledge_base_id": kb["id"], "conditions": [condition]}]
+    knowledge = f"/console/api/apps/{app['id']}/knowledge"
+    linked = client.put(knowledge, json={"knowledge_base_ids": [kb["id"]], "filters": filters}, headers=csrf)
+    assert linked.status_code == 200, linked.text
+    assert client.get(knowledge).json()["filters"] == filters
+
+    in_use = client.put(f"{url}/property-fields", json={"fields": fields[1:]}, headers=csrf)
+    assert (in_use.status_code, in_use.json()["code"]) == (409, "property_field_in_use")
+    assert (in_use.json()["field"], in_use.json()["used_by"]) == ("status", ["Helper"])
+
+    test = {"query": "leave", "filters": [condition]}
+    assert client.post(f"{url}/retrieval-test", json=test, headers=csrf).status_code == 200
+    unknown = {"query": "leave", "filters": [{**condition, "field": "team"}]}
+    assert client.post(f"{url}/retrieval-test", json=unknown, headers=csrf).status_code == 422

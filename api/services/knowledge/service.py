@@ -7,9 +7,16 @@ and the bytes after the commit, so a crash in between leaves at worst an unrefer
 never a row pointing at nothing.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from domain.knowledge.properties import (
+    InvalidPropertyError,
+    PropertyField,
+    PropertyValue,
+    check_changes,
+    check_fields,
+)
 from enums.knowledge import DocumentStatus
 from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller
@@ -32,6 +39,7 @@ from services.knowledge.contracts import (
     KnowledgeStore,
     NewDocument,
     PendingFile,
+    PropertyChange,
     ReaderAvailability,
     SegmentId,
     SegmentPage,
@@ -95,6 +103,22 @@ class KnowledgeService:
                     self.cancels.clear_cancel(document.id)
                 self.index_queue.enqueue(caller.workspace_id, kb_id, document.id)
         return updated
+
+    def set_property_fields(
+        self, caller: AdminCaller, kb_id: KnowledgeBaseId, fields: Sequence[PropertyField]
+    ) -> KnowledgeBaseRecord:
+        """Replace the fields; documents lose their values of removed ones. Never re-indexes.
+
+        Raises `InvalidKnowledgeSettingsError`, `ExternalKnowledgeBaseError`, `PropertyFieldInUseError`, or
+        `PropertyFieldHasValuesError`.
+        """
+        if self.store.get_knowledge_base(caller.workspace_id, kb_id).settings.external is not None:
+            raise ExternalKnowledgeBaseError
+        try:
+            checked = check_fields(fields)
+        except InvalidPropertyError as error:
+            raise InvalidKnowledgeSettingsError(error.message) from error
+        return self.store.set_property_fields(caller.workspace_id, kb_id, checked)
 
     def delete(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> None:
         removed = self.store.delete_knowledge_base(caller.workspace_id, kb_id)
@@ -222,6 +246,25 @@ class KnowledgeService:
         self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
     ) -> DocumentRecord:
         return self.store.set_document_enabled(caller.workspace_id, kb_id, doc_id, enabled)
+
+    def change_document_properties(
+        self,
+        caller: AdminCaller,
+        kb_id: KnowledgeBaseId,
+        doc_ids: Sequence[DocumentId],
+        values: Mapping[str, PropertyValue | None],
+    ) -> list[DocumentRecord]:
+        """Set (or with None, remove) property values on all of `doc_ids`, or on none. Never re-indexes.
+
+        Raises `InvalidKnowledgeSettingsError`, `DocumentNotFoundError`, or `PropertyFieldsChangedError`.
+        """
+        fields = self.store.get_knowledge_base(caller.workspace_id, kb_id).property_fields
+        try:
+            checked = check_changes(fields, values)
+        except InvalidPropertyError as error:
+            raise InvalidKnowledgeSettingsError(error.message) from error
+        change = PropertyChange(caller.workspace_id, kb_id, tuple(_unique(doc_ids)), fields, checked)
+        return self._with_progress(self.store.change_document_properties(change))
 
     def delete_document(self, caller: AdminCaller, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         if self.cancels is not None:
