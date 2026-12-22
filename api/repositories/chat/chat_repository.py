@@ -22,6 +22,7 @@ from models import (
     PromptVersion,
     RunState,
 )
+from services.chat.citations import without_citations
 from services.chat.contracts import (
     ChatConfig,
     ChatNotConfiguredError,
@@ -106,6 +107,8 @@ def source_record(item: dict[str, Any]) -> MessageSource:
         page=item.get("page"),
         score=float(item.get("score", 0.0)),
         content=str(item.get("content", "")),
+        cited=item.get("cited"),
+        cited_at=tuple(item.get("cited_at") or ()),
     )
 
 
@@ -119,6 +122,8 @@ def source_json(source: MessageSource) -> dict[str, Any]:
         "page": source.page,
         "score": source.score,
         "content": source.content,
+        "cited": source.cited,
+        "cited_at": list(source.cited_at),
     }
 
 
@@ -410,7 +415,7 @@ class SqlChatStore:
     def history(self, run: RunRecord, limit: int, *, after: RunId | None = None, settled: bool = False) -> list[Turn]:
         mine = (Message.conversation_id == run.conversation_id, *_owned(run.owner))
         statement = (
-            select(Message.id, Message.query, Message.answer, Message.tool_calls)
+            select(Message.id, Message.query, Message.answer, Message.tool_calls, Message.sources)
             .where(*mine, Message.status == MessageStatus.SUCCEEDED)
             .order_by(Message.created_at.desc(), Message.id.desc())
             .limit(limit)
@@ -430,11 +435,11 @@ class SqlChatStore:
         return [
             Turn(
                 query=query,
-                answer=answer,
+                answer=without_citations(answer, [source_record(item) for item in sources or ()]),
                 tool_calls=tuple(_tool_call(item) for item in calls or ()),
                 run_id=RunId(message_id),
             )
-            for message_id, query, answer, calls in reversed(rows)
+            for message_id, query, answer, calls, sources in reversed(rows)
         ]
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:

@@ -8,7 +8,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -21,6 +21,7 @@ from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.caller import AppId, ChatCaller, EndUserCaller
+from services.chat.citations import CitedAnswer, ref_of
 from services.chat.compaction import ConversationMemory
 from services.chat.contracts import (
     ERROR_MAP,
@@ -82,11 +83,9 @@ from services.chat.contracts import (
     Turn,
 )
 from services.chat.events import (
-    EXCERPT_CHARS,
     InputRequired,
     MessageEnd,
     Retrieval,
-    RetrievedSource,
     RunError,
     RunEvent,
     RunStarted,
@@ -279,7 +278,7 @@ class ChatRunService:
         if run is None or not self.runs.claim(run_id):
             return
         started = time.monotonic()
-        self.events.publish(run.run_id, RunStarted(**self._meta(run)))
+        self.events.publish(run.run_id, RunStarted(**self.event_meta(run)))
         self._guarded(run, started, lambda: self._answer(run, started))
 
     def resume(self, run_id: RunId) -> bool:
@@ -377,6 +376,7 @@ class ChatRunService:
                     s.content,
                     document_id=str(s.document_id) if s.document_id is not None else None,
                     position=s.segment_position,
+                    ref=ref_of(s),
                 )
                 for s in sources
             ]
@@ -422,32 +422,15 @@ class ChatRunService:
     ) -> None:
         """Run the agent loop until it answers, stops, or waits. What `run` already holds (text, sources, and tool
         calls from before a pause) is kept, and the rest is added to it."""
-        sources = run.sources
-        chunks = [run.answer]
+        written = CitedAnswer(run.answer, run.sources, visible=show_sources)
         labels = {d.tool: d.label for d in request.resume.decisions} if request.resume else {}
-        positions: dict[str, int] = {}
+        listener = _RunListener(self, run, written, labels)
         toolset = RunToolset()
-
-        def on_event(event: RunnerEvent) -> bool:
-            nonlocal sources
-            if isinstance(event, ToolCallRefused):
-                if self.refusals is not None:
-                    self.refusals.call_refused(run, event.record)
-            elif isinstance(event, TextChunk) or toolset.show_activity:
-                self.events.publish(run.run_id, self._stream_event(run, event, labels))
-            if isinstance(event, TextChunk):
-                chunks.append(event.text)
-            if isinstance(event, ToolCallBegan):
-                positions[event.call_id] = sum(len(chunk) for chunk in chunks)
-            if isinstance(event, ToolCallEnded) and event.sources:
-                sources = merged_sources(sources, event.sources)
-                shown = [shown_source(source) for source in sources] if show_sources else []
-                self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
-            return not self.stop_flags.is_stop_requested(run.run_id)
 
         try:
             with self._toolset(run) as toolset:
                 labels |= {tool.name: tool.label for tool in toolset.tools}
+                listener.show_activity = toolset.show_activity
                 names = {tool.name for tool in toolset.tools}
                 offered = replace(
                     request,
@@ -458,29 +441,31 @@ class ChatRunService:
                     can_pause=self.pauses is not None and run.parent_run_id is None and prompt_version is not None,
                     resume=_still_allowed(request.resume, toolset),
                 )
-                result = self._ask_model(run, offered, on_event)
+                result = self._ask_model(run, offered, listener.heard)
         except (ToolLimitReachedError, ChatModelError) as error:
+            listener.end_text()
             self._fail(
                 replace(run, usage=error.usage if error.usage != Usage() else run.usage),
                 started,
                 *_failure(run.run_id, error),
-                sources=sources,
-                answer="".join(chunks),
-                tool_calls=_placed(error.tool_calls, labels, positions),
+                sources=written.sources,
+                answer=written.text,
+                tool_calls=_placed(error.tool_calls, labels, listener.positions),
                 tool_notices=toolset.notices,
             )
             return
+        listener.end_text()
         outcome = RunOutcome(
             usage=result.usage,
             latency_ms=run.latency_ms + _elapsed_ms(started),
             provider=request.provider,
             model=request.model,
             prompt_version=prompt_version,
-            sources=sources,
-            tool_calls=(*run.tool_calls, *_placed(result.tool_calls, labels, positions)),
+            sources=written.sources,
+            tool_calls=(*run.tool_calls, *_placed(result.tool_calls, labels, listener.positions)),
             tool_notices=toolset.notices,
         )
-        answer = "".join(chunks)
+        answer = written.text
         if result.pending and not self.stop_flags.is_stop_requested(run.run_id):
             self._wait(
                 NewPause(
@@ -497,9 +482,9 @@ class ChatRunService:
         status = MessageStatus.SUCCEEDED if result.completed else MessageStatus.STOPPED
         self.runs.finish(run.run_id, status, answer, outcome)
         end: RunEvent = (
-            MessageEnd(**self._meta(run), usage=result.usage, latency_ms=outcome.latency_ms)
+            MessageEnd(**self.event_meta(run), usage=result.usage, latency_ms=outcome.latency_ms)
             if result.completed
-            else Stopped(**self._meta(run))
+            else Stopped(**self.event_meta(run))
         )
         self.events.publish(run.run_id, end)
         self._compact_later(run, status)
@@ -541,7 +526,7 @@ class ChatRunService:
         requests = self.pauses.pause(pause)
         if not requests:
             return
-        self.events.publish(run.run_id, InputRequired(**self._meta(run), requests=list(requests)))
+        self.events.publish(run.run_id, InputRequired(**self.event_meta(run), requests=list(requests)))
         if self.stop_flags.is_stop_requested(run.run_id):  # asked between the last check and the pause
             self.pauses.cancel(run.run_id)
 
@@ -576,9 +561,6 @@ class ChatRunService:
             )
             for position, chunk in enumerate(result.chunks, start=1)
         )
-        if result.searched:
-            shown = [shown_source(source) for source in sources] if result.show_sources else []
-            self.events.publish(run.run_id, Retrieval(**self._meta(run), sources=shown))
         return sources, result.show_sources
 
     def _fail(  # noqa: PLR0913 - the failure's code, status, and message, plus what the run produced before it
@@ -604,25 +586,57 @@ class ChatRunService:
             tool_notices=tool_notices,
         )
         self.runs.finish(run.run_id, MessageStatus.FAILED, run.answer if answer is None else answer, outcome)
-        self.events.publish(run.run_id, RunError(**self._meta(run), code=code, status=status, message=message))
+        self.events.publish(run.run_id, RunError(**self.event_meta(run), code=code, status=status, message=message))
 
-    def _stream_event(
-        self, run: RunRecord, event: TextChunk | ToolCallBegan | ToolCallEnded, labels: Mapping[str, str | None]
-    ) -> RunEvent:
-        meta = self._meta(run)
+    def event_meta(self, run: RunRecord) -> dict[str, Any]:
+        return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
+
+
+@dataclass(slots=True)
+class _RunListener:
+    """Publishes what the model does during one run, and remembers where its tool calls stand in the answer."""
+
+    chat: ChatRunService
+    run: RunRecord
+    written: CitedAnswer
+    labels: Mapping[str, str | None]
+    show_activity: bool = True
+    positions: dict[str, int] = field(default_factory=dict)
+
+    def heard(self, event: RunnerEvent) -> bool:
+        """Whether the model should go on."""
         match event:
             case TextChunk(text=text):
-                return TextDelta(**meta, text=text)
+                self._publish_text(self.written.write(text))
+            case ToolCallRefused(record=record):
+                if self.chat.refusals is not None:
+                    self.chat.refusals.call_refused(self.run, record)
             case ToolCallBegan(call_id=call_id, tool=tool):
-                return ToolCallStarted(**meta, call_id=call_id, tool=tool, label=labels.get(tool))
+                self.end_text()
+                self.positions[call_id] = len(self.written.text)
+                self._publish_activity(ToolCallStarted, call_id=call_id, tool=tool)
             case ToolCallEnded(call_id=call_id, tool=tool, status=status, error_code=error_code):
-                label = labels.get(tool)
-                return ToolCallFinished(
-                    **meta, call_id=call_id, tool=tool, label=label, status=status, error_code=error_code
+                self.written.add_sources(event.sources)
+                self._publish_activity(
+                    ToolCallFinished, call_id=call_id, tool=tool, status=status, error_code=error_code
                 )
+        return not self.chat.stop_flags.is_stop_requested(self.run.run_id)
 
-    def _meta(self, run: RunRecord) -> dict[str, Any]:
-        return {"run_id": run.run_id, "conversation_id": run.conversation_id, "created_at": self.clock()}
+    def end_text(self) -> None:
+        self._publish_text(self.written.flush())
+
+    def _publish_text(self, text: str) -> None:
+        meta = self.chat.event_meta(self.run)
+        if cited := self.written.newly_cited():
+            self.chat.events.publish(self.run.run_id, Retrieval(**meta, sources=cited))
+        if text:
+            self.chat.events.publish(self.run.run_id, TextDelta(**meta, text=text))
+
+    def _publish_activity(self, event: type[ToolCallStarted | ToolCallFinished], **values: Any) -> None:
+        if self.show_activity:
+            meta = self.chat.event_meta(self.run)
+            label = self.labels.get(values["tool"])
+            self.chat.events.publish(self.run.run_id, event(**meta, **values, label=label))
 
 
 def _placed(
@@ -667,43 +681,6 @@ def _requester(run: RunRecord) -> Requester:
     claims = {k.removeprefix("user."): v for k, v in run.variables.items() if k.startswith("user.")}
     subject = claims.pop("id", None)
     return Requester(subject=subject, attributes=claims)
-
-
-def merged_sources(current: tuple[MessageSource, ...], found: tuple[MessageSource, ...]) -> tuple[MessageSource, ...]:
-    """`current` followed by the chunks of `found` it does not hold yet, numbered on from the last position.
-
-    A chunk is the same when it has the same knowledge base and segment, or, for external records
-    without a segment, the same knowledge base, document name, and content.
-    """
-    seen = {_source_key(source) for source in current}
-    merged = list(current)
-    for source in found:
-        key = _source_key(source)
-        if key in seen:
-            continue
-        seen.add(key)
-        merged.append(replace(source, position=len(merged) + 1))
-    return tuple(merged)
-
-
-def _source_key(source: MessageSource) -> tuple[object, ...]:
-    if source.segment_id is not None:
-        return (source.knowledge_base_id, source.segment_id)
-    return (source.knowledge_base_id, source.document_name, source.content)
-
-
-def shown_source(source: MessageSource) -> RetrievedSource:
-    """A stored source as end users see it: an excerpt instead of the whole chunk."""
-    return RetrievedSource(
-        position=source.position,
-        knowledge_base_id=source.knowledge_base_id,
-        document_id=source.document_id,
-        document_name=source.document_name,
-        segment_id=source.segment_id,
-        page=source.page,
-        score=source.score,
-        excerpt=source.content[:EXCERPT_CHARS],
-    )
 
 
 def _elapsed_ms(started: float) -> int:

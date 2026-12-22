@@ -69,6 +69,7 @@ class ChannelDeploymentSettingsResponse(BaseModel):
     welcome_message: str | None
     discord_scope: DiscordReplyScope
     mention_everyone: bool
+    show_sources: bool
     connection_state: ChannelConnectionState
     connection_error: str | None
 
@@ -180,6 +181,7 @@ def _channel_settings(settings: ChannelDeploymentSettings | None) -> ChannelDepl
         welcome_message=settings.welcome_message,
         discord_scope=settings.discord_scope,
         mention_everyone=settings.mention_everyone,
+        show_sources=settings.show_sources,
         connection_state=settings.connection_state,
         connection_error=settings.connection_error,
     )
@@ -475,6 +477,9 @@ class DeploymentPatchBody(BaseModel):
     welcome_message: str | None = Field(default=None, max_length=MAX_WELCOME_MESSAGE_LENGTH)
     discord_scope: DiscordReplyScope | None = None
     mention_everyone: bool | None = None
+    show_sources: bool | None = Field(
+        default=None, description="Channels: end an answer with the documents it cites, if the agent shows sources."
+    )
     connection_id: UUID | None = None
 
 
@@ -521,6 +526,7 @@ def update_deployment(
         welcome_message=body.welcome_message,
         discord_scope=body.discord_scope,
         mention_everyone=body.mention_everyone,
+        show_sources=body.show_sources,
         connection_id=ConnectionId(body.connection_id) if body.connection_id is not None else None,
     )
     return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))

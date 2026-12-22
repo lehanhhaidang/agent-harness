@@ -23,7 +23,7 @@ from extensions.application_services import ApplicationServices
 from libs.caller import WorkspaceId
 from models import Message
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
-from tests.fakes.chat import ScriptedRunner
+from tests.fakes.chat import CITE_ALL, ScriptedRunner
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 from tests.integration.controllers.test_widget_chat import InlineQueue, sse
 
@@ -48,7 +48,7 @@ def client(integration_settings: HarnessSettings, tmp_path: Path) -> Iterator[Te
 @pytest.fixture
 def model(client: TestClient) -> ScriptedRunner:
     """Answers with fixed text and records every request, run inline instead of in a worker."""
-    runner = ScriptedRunner(chunks=["Đây là câu trả lời."])
+    runner = ScriptedRunner(chunks=[f"Đây là câu trả lời {CITE_ALL}."])
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     worker = replace(services.chat_runs, model=runner)
     client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
@@ -121,7 +121,7 @@ def ask(client: TestClient, host: HostIdentity, app: dict, user: str, query: str
     frames = sse(client.post("/widget/api/chat", json={"query": query}, headers=auth).text)
     events = {event: data for _, event, data in frames}
     assert "message_end" in events, frames
-    return {"sources": events["retrieval"]["sources"], "run_id": events["run_started"]["run_id"]}
+    return {"sources": events.get("retrieval", {"sources": []})["sources"], "run_id": events["run_started"]["run_id"]}
 
 
 def test_users_never_retrieve_another_agents_documents_and_answers_cite_their_own(

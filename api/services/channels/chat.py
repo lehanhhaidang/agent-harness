@@ -2,6 +2,7 @@
 
 import hmac
 import logging
+import re
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -41,7 +42,16 @@ from services.channels.settings import (
     default_receive_mode,
 )
 from services.chat.contracts import InvalidQuestionError, RunEventStream, RunId
-from services.chat.events import InputRequest, InputRequired, MessageEnd, Retrieval, RunError, Stopped, TextDelta
+from services.chat.events import (
+    InputRequest,
+    InputRequired,
+    MessageEnd,
+    Retrieval,
+    RetrievedSource,
+    RunError,
+    Stopped,
+    TextDelta,
+)
 from services.chat.service import LATEST_CONVERSATION, ChatService
 from services.deployments.contracts import (
     ChannelConnectError,
@@ -95,7 +105,7 @@ class _Outcome:
 
     event: MessageEnd | RunError | Stopped | InputRequired
     text: str
-    sources: list[str]
+    sources: list[RetrievedSource]
     cursor: str
 
 
@@ -216,6 +226,9 @@ class ChannelDeploymentLifecycle:
         everyone = current.mention_everyone
         if "mention_everyone" in patch.fields and patch.mention_everyone is not None:
             everyone = patch.mention_everyone
+        sources = current.show_sources
+        if "show_sources" in patch.fields and patch.show_sources is not None:
+            sources = patch.show_sources
         secret = current.webhook_secret or (self.new_secret(32) if channel == ChannelName.TELEGRAM else None)
         return replace(
             current,
@@ -225,6 +238,7 @@ class ChannelDeploymentLifecycle:
             welcome_message=welcome,
             discord_scope=scope,
             mention_everyone=everyone,
+            show_sources=sources,
             webhook_secret=secret,
         )
 
@@ -492,7 +506,7 @@ class ChannelChatService:
                 if isinstance(event, TextDelta):
                     chunks.append(event.text)
                 elif isinstance(event, Retrieval):
-                    sources = _source_names(event)
+                    sources = event.sources
                 elif isinstance(event, MessageEnd | RunError | Stopped | InputRequired):
                     return _Outcome(event, "".join(chunks), sources, cursor)
         return None
@@ -683,12 +697,12 @@ class ChannelChatService:
             attributes=attrs,
         )
 
-    def _deliver_answer(self, target: ChannelDeploymentTarget, chat_id: str, answer: str, sources: list[str]) -> None:
-        text = answer.strip()
+    def _deliver_answer(
+        self, target: ChannelDeploymentTarget, chat_id: str, answer: str, sources: list[RetrievedSource]
+    ) -> None:
+        text = answer_text(answer, sources, listed=target.settings.show_sources)
         if not text:
             return
-        if sources:
-            text = f"{text}\n\nSources: {', '.join(sources)}"
         self._send_text(target, chat_id, text, markdown=True)
 
     def _send_text(self, target: ChannelDeploymentTarget, chat_id: str, text: str, *, markdown: bool) -> None:
@@ -706,12 +720,18 @@ def _scope(message: InboundMessage) -> str:
     return f"{message.chat_kind}:{message.chat_id}"
 
 
-def _source_names(event: Retrieval) -> list[str]:
-    seen: list[str] = []
-    for src in event.sources:
-        if src.document_name and src.document_name not in seen:
-            seen.append(src.document_name)
-    return seen
+def answer_text(answer: str, sources: Sequence[RetrievedSource], *, listed: bool) -> str:
+    """An answer as a chat app shows it: with one line per cited document at the end, or without its markers."""
+    if not sources:
+        return answer.strip()
+    if not listed:
+        numbers = "|".join(str(source.position) for source in sources)
+        return re.sub(rf"[ \t]*\[(?:{numbers})\](?!\()", "", answer).strip()
+    documents: dict[str, list[str]] = {}
+    for source in sources:
+        documents.setdefault(source.document_name, []).append(f"[{source.position}]")
+    lines = [f"{''.join(numbers)} {name}".rstrip() for name, numbers in documents.items()]
+    return "\n".join((answer.strip(), "", *lines))
 
 
 def _button_choices(req: InputRequest) -> list[tuple[str, InputAction, str | None]] | None:

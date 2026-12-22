@@ -29,12 +29,12 @@ class RunStarted(_Event):
 
 
 class RetrievedSource(BaseModel):
-    """A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message)."""
+    """A knowledge chunk the answer cites, as shown to the end user (the chunk itself is stored on the message)."""
 
     model_config = ConfigDict(frozen=True)
 
     position: int
-    """1-based, the number the chunk has in the prompt."""
+    """1-based, the number that cites it in the answer: `[1]`."""
     knowledge_base_id: UUID
     document_id: UUID | None
     """None for a record from an external knowledge base; `document_name` is then its title."""
@@ -47,8 +47,8 @@ class RetrievedSource(BaseModel):
 
 
 class Retrieval(_Event):
-    """Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
-    caller may read matched, or when the app hides sources."""
+    """Sent before the text that cites a source for the first time. `sources` are all sources cited so far, so a client
+    replaces the list it shows. Never sent when the answer cites nothing or the app hides sources."""
 
     type: Literal["retrieval"] = "retrieval"
     sources: list[RetrievedSource]

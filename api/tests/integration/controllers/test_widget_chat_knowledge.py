@@ -15,6 +15,7 @@ from extensions.application_services import ApplicationServices
 from libs.caller import WorkspaceId
 from models import Message
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
+from tests.fakes.chat import CITE_ALL
 from tests.integration.controllers.test_widget_chat import OWNER, ready_app, sse, use_scripted_model, widget_token
 
 GUEST_TEXT = "Nhân viên được nghỉ phép mười hai ngày mỗi năm."
@@ -54,13 +55,13 @@ def test_sources_come_only_from_the_apps_own_bases(client: TestClient, session_f
     assert saved.status_code == 200
     assert saved.json()["knowledge_base_ids"] == [public]
     client.cookies.clear()
-    use_scripted_model(client, ["Mười hai ngày."])
+    use_scripted_model(client, [f"Mười hai ngày {CITE_ALL}."])
     auth = widget_token(client, app)
 
     frames = sse(client.post("/widget/api/chat", json={"query": "nghỉ phép bao nhiêu ngày"}, headers=auth).text)
 
     events = [event for _, event, _ in frames]
-    assert events[:3] == ["ping", "run_started", "retrieval"]
+    assert events[:4] == ["ping", "run_started", "retrieval", "text_delta"]
     assert events[-1] == "message_end"
     sources = frames[2][2]["sources"]
     assert [(s["position"], s["document_name"], s["knowledge_base_id"]) for s in sources] == [(1, "public.txt", public)]
@@ -115,7 +116,7 @@ def test_the_run_state_returns_sources_unless_the_app_hides_them(client: TestCli
     public = indexed_base(client, csrf, "public", GUEST_TEXT)
     url = f"/console/api/apps/{app['id']}/knowledge"
     client.put(url, json={"knowledge_base_ids": [public]}, headers=csrf)
-    use_scripted_model(client, ["Mười hai ngày."])
+    use_scripted_model(client, [f"Mười hai ngày {CITE_ALL}."])
     auth = widget_token(client, app)
 
     frames = sse(client.post("/widget/api/chat", json={"query": "nghỉ phép bao nhiêu ngày"}, headers=auth).text)

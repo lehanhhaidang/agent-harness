@@ -1,5 +1,6 @@
 """Fakes for the chat slice: a scripted streaming model and in-memory stores."""
 
+import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -47,13 +48,19 @@ from services.retrieval.contracts import (
     RetrievedChunk,
 )
 
+CITE_ALL = "{cite all}"
+
+
+def cite_all(prompt: str) -> str:
+    return "".join(f"[src:{ref}]" for ref in dict.fromkeys(re.findall(r'<source id="([0-9a-f]{6})"', prompt)))
+
 
 def scripted_model(chunks: list[str]) -> Callable[..., Model]:
-    """A model factory whose model streams `chunks` and records what it was asked."""
+    """A model factory whose model streams `chunks`; `CITE_ALL` in one cites every source of the prompt."""
 
     async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
         for chunk in chunks:
-            yield chunk
+            yield chunk.replace(CITE_ALL, cite_all(f"{messages} {info.instructions}"))
 
     return lambda provider, model, credentials, http_client: FunctionModel(stream_function=stream)
 
@@ -83,7 +90,7 @@ class ScriptedRunner:
                 raise ToolLimitReachedError(self.tool_calls, Usage())
             return ModelResult(usage=Usage(input_tokens=9, output_tokens=3), completed=True, tool_calls=self.tool_calls)
         for chunk in self.chunks:
-            if not sink(TextChunk(text=chunk)):
+            if not sink(TextChunk(text=chunk.replace(CITE_ALL, cite_all(request.system_prompt)))):
                 return ModelResult(usage=Usage(input_tokens=5, output_tokens=1), completed=False)
         return ModelResult(usage=Usage(input_tokens=5, output_tokens=len(self.chunks)), completed=True)
 

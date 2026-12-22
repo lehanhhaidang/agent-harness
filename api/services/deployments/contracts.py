@@ -184,6 +184,7 @@ class DeploymentPatch:
     welcome_message: str | None = None
     discord_scope: DiscordReplyScope | None = None
     mention_everyone: bool | None = None
+    show_sources: bool | None = None
     connection_id: ConnectionId | None = None
 
 
@@ -197,6 +198,7 @@ CHANNEL_FIELDS = frozenset(
         "welcome_message",
         "discord_scope",
         "mention_everyone",
+        "show_sources",
     }
 )
 FIELDS_BY_KIND: dict[DeploymentKind, frozenset[str]] = {

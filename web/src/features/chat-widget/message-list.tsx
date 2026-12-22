@@ -238,7 +238,7 @@ function MessageBubble({
           <ToolActivity key={part.key} lines={part.lines} />
         ) : (
           <div key={part.key} className={cx(BUBBLE, "min-w-0 bg-background")}>
-            <ChatMarkdown content={part.text} />
+            <ChatMarkdown content={part.text} sources={message.sources} />
             {streaming && !thinking && lastPart?.key === part.key ? (
               <span
                 aria-hidden="true"

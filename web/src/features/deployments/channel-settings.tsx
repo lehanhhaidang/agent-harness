@@ -133,6 +133,15 @@ function ChannelConnectionPanel({
       {deployment.channel === "discord" ? (
         <DiscordChannelFields settings={settings} onPatch={onPatch} />
       ) : null}
+      <div className="flex flex-col gap-1">
+        <CheckboxField
+          name="show_sources"
+          label={t("deployments.channel.showSources")}
+          checked={settings.show_sources}
+          onCheckedChange={(show_sources) => onPatch({ show_sources })}
+        />
+        <p className="pl-6 text-xs text-muted">{t("deployments.channel.showSourcesHint")}</p>
+      </div>
       <FormError>{update.isError ? errorText(update.error) : null}</FormError>
       <FormError>{remove.isError ? errorText(remove.error) : null}</FormError>
     </Panel>

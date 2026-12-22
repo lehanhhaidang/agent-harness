@@ -31,6 +31,7 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 - `external_user_id`: your id for the end user, such as a Telegram chat id. Each one gets its own conversations, so users never see each other's history.
 - `conversation_id`: `"latest"` continues the user's latest conversation, an id continues that conversation, and leaving it out starts a new one.
 - `response_mode`: `"blocking"` (default) waits and returns JSON with `answer`, `sources`, `usage`, and `conversation_id`. `"streaming"` returns the answer as it is written, as server-sent events.
+- `sources`: the documents the answer cites. A source with `position` 1 belongs to the `[1]` in the answer. To get answers without these marks, turn off **Show the sources under answers in the widget** in the agent's **Knowledge** page.
 - With **Verified user token**, also send the user's token in the `X-Harness-User-Token` header.
 
 `GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.

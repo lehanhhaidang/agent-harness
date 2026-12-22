@@ -29,6 +29,7 @@ from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller
 from services.approvals.contracts import ApprovalId
+from services.chat.citations import shown_sources
 from services.chat.contracts import (
     AnsweredQuestion,
     ConversationHistory,
@@ -38,7 +39,7 @@ from services.chat.contracts import (
     ToolCallRecord,
 )
 from services.chat.events import InputOptionView, InputRequest, RetrievedSource
-from services.chat.service import MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH, shown_source
+from services.chat.service import MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
@@ -131,7 +132,7 @@ def run_state(services: ApplicationServices, caller: ChatCaller, run_id: RunId) 
         status=run.status,
         answer=run.answer,
         error_code=run.error_code,
-        sources=[shown_source(source) for source in run.sources],
+        sources=shown_sources(run.sources),
         tool_calls=tool_call_summaries(run.tool_calls),
         input_required=list(services.approvals.open_requests(run)) if waiting else [],
     )
@@ -283,7 +284,7 @@ def get_widget_conversation_messages(
                 answer=msg.answer,
                 status=msg.status,
                 error_code=msg.error_code,
-                sources=[shown_source(source) for source in msg.sources],
+                sources=shown_sources(msg.sources),
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
                 created_at=msg.created_at,

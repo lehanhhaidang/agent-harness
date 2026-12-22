@@ -167,7 +167,7 @@ class RunToolsetService:
             timeout_seconds=timeout,
             needs_approval=needs_approval,
             approval=terms,
-            label=attached.display_label,
+            label=attached.display_label or tool.label,
             ask_timeout_seconds=min(asked, limits.max_approval_timeout_seconds),
         )
 

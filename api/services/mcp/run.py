@@ -25,6 +25,7 @@ from services.tools.contracts import ToolContext, ToolDefinition
 logger = logging.getLogger(__name__)
 
 TOOL_ERROR = ToolErrorCode.TOOL_ERROR
+MAX_TITLE_CHARS = 100
 NOT_AVAILABLE = "This tool is not available right now. Tell the user."
 
 
@@ -116,6 +117,7 @@ class McpToolService:
                 parameters=_parameters(tool),
                 invoke=_invoker(session, tool.name),
                 timeout_seconds=server.timeout_seconds,
+                label=_title(tool),
             )
             for name, tool in _approved(checked, names).items()
         }
@@ -145,6 +147,7 @@ class McpToolService:
             parameters=_parameters(tool),
             invoke=invoke,
             timeout_seconds=server.timeout_seconds,
+            label=_title(tool),
         )
 
     def _record(self, server: McpServerRecord, *, ok: bool) -> None:
@@ -167,6 +170,13 @@ def _invoker(session: McpSession, tool: str) -> Callable[[ToolCall], ToolOutcome
         return session.call(tool, call.arguments)
 
     return invoke
+
+
+def _title(tool: McpToolRecord) -> str | None:
+    """The server's name for people. An admin approved it together with the rest of the definition."""
+    annotations = tool.definition.get("annotations")
+    title = tool.definition.get("title") or (annotations.get("title") if isinstance(annotations, Mapping) else None)
+    return " ".join(str(title).split())[:MAX_TITLE_CHARS] or None if title else None
 
 
 def _description(tool: McpToolRecord) -> str:

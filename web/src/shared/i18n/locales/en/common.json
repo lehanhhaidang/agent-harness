@@ -392,10 +392,10 @@
       "invalid_host_token": "Your sign-in has expired. Reload the page.",
       "host_auth_not_configured": "This chat is not set up for signed-in users."
     },
-    "sources": "Sources",
+    "sourceCount_one": "{{count}} source",
+    "sourceCount_other": "{{count}} sources",
+    "openSource": "Source {{number}}: {{name}}",
     "untitledSource": "Untitled source",
-    "excerpts_one": "{{count}} excerpt",
-    "excerpts_other": "{{count}} excerpts",
     "page": "page {{page}}",
     "openReadiness": "Open the agent's readiness →",
     "tools": {
@@ -406,9 +406,9 @@
         "failed": "A tool did not work"
       },
       "labelled": {
-        "running": "{{label}}…",
-        "done": "{{label}}",
-        "failed": "Did not work: {{label}}"
+        "running": "Using {{label}}…",
+        "done": "Used {{label}}",
+        "failed": "{{label}} did not work"
       },
       "rejected": "Not approved",
       "expired": "Approval expired",
@@ -466,8 +466,16 @@
           "running": "Checking the date and time…",
           "done": "Checked the date and time",
           "failed": "Could not check the date and time"
+        },
+        "read_document": {
+          "name": "Read a document",
+          "running": "Reading a document…",
+          "done": "Read a document",
+          "failed": "Could not read the document"
         }
-      }
+      },
+      "steps_one": "{{count}} step",
+      "steps_other": "{{count}} steps"
     },
     "approval": {
       "waitingForAdmin": "Waiting for approval: {{tool}}",
@@ -988,7 +996,9 @@
       "userIdPlaceholder": "e.g. 123456789",
       "userLabel": "Name (optional)",
       "userLabelPlaceholder": "e.g. Alex",
-      "addOne": "Add"
+      "addOne": "Add",
+      "showSources": "Show the cited sources",
+      "showSourcesHint": "Ends an answer with the documents it cites, and keeps the [1] marks in the text. When off, neither appears."
     },
     "kindHints": {
       "widget": "embed the chat on a website",

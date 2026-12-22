@@ -106,6 +106,8 @@ class ChannelDeploymentSettings:
     discord_scope: DiscordReplyScope = DiscordReplyScope.DM_AND_MENTIONS
     mention_everyone: bool = False
     """Discord: whether an answer may notify `@everyone`, `@here`, and roles."""
+    show_sources: bool = False
+    """Whether an answer keeps its `[1]` markers and ends with the documents they stand for."""
     connection_state: ChannelConnectionState = ChannelConnectionState.DISCONNECTED
     connection_error: str | None = None
     webhook_secret: str | None = None

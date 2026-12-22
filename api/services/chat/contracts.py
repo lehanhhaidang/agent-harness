@@ -86,6 +86,10 @@ class MessageSource:
     content: str
     segment_position: int | None = None
     """1-based segment position within `document_id`, for `read_document_context`."""
+    cited: int | None = None
+    """The number the answer cites it with; None when the answer does not use it."""
+    cited_at: tuple[int, ...] = ()
+    """Where its `[number]` stands in the answer, in characters."""
 
 
 @dataclass(frozen=True, slots=True)

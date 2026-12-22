@@ -1,6 +1,6 @@
 """Apps as tools (spec P3-04, items 9-12): the call, loops, depth, and the answer the model gets."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
 import pytest
@@ -137,9 +137,14 @@ def test_the_answer_lists_source_titles_without_their_content() -> None:
     answer = NestedAnswer(
         run_id=RunId(uuid4()),
         status=MessageStatus.SUCCEEDED,
-        answer="12 days.",
+        answer="12 days [1].",
         error_code=None,
-        sources=(source("Handbook", 3), source("Handbook", 3), source("Leave FAQ", None)),
+        sources=(
+            replace(source("Handbook", 3), cited=1, cited_at=(8,)),
+            replace(source("Handbook", 3), cited=2),
+            replace(source("Leave FAQ", None), cited=3),
+            source("Never used", None),
+        ),
     )
 
     outcome = call(service(FakeChat(answer=answer)), {"question": "Leave days?"})
