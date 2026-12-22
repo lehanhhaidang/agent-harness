@@ -143,7 +143,32 @@
       "item": "Mục",
       "round": "Vòng",
       "itemNumber": "Mục {{number}}",
-      "roundNumber": "Vòng {{number}}"
+      "roundNumber": "Vòng {{number}}",
+      "changes": {
+        "count_one": "{{count}} thay đổi chưa xuất bản",
+        "count_other": "{{count}} thay đổi chưa xuất bản",
+        "title": "Thay đổi so với phiên bản {{version}}",
+        "hint": "Lịch và webhook vẫn chạy bản đã xuất bản cho tới khi bạn xuất bản lại. Việc dời bước và sửa ghi chú không liệt kê ở đây.",
+        "none": "Bản nháp giống bản đã xuất bản.",
+        "changed": "Đã sửa",
+        "added": "Đã thêm",
+        "removed": "Đã xóa",
+        "connected": "Đã nối",
+        "disconnected": "Đã ngắt nối",
+        "before": "Đã xuất bản",
+        "after": "Bản nháp",
+        "empty": "Trống",
+        "discard": "Bỏ thay đổi",
+        "discardTitle": "Bỏ hết thay đổi?",
+        "discardHint": "Bản nháp quay về phiên bản {{version}}. Không hoàn tác được.",
+        "fields": {
+          "title": "Tiêu đề",
+          "disabled": "Đang tắt",
+          "parent": "Nằm trong bước",
+          "version": "Phiên bản của bước",
+          "type": "Loại bước"
+        }
+      }
     },
     "starts": {
       "title": "Kích hoạt",

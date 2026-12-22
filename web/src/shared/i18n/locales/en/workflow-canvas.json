@@ -143,7 +143,32 @@
       "item": "Item",
       "round": "Round",
       "itemNumber": "Item {{number}}",
-      "roundNumber": "Round {{number}}"
+      "roundNumber": "Round {{number}}",
+      "changes": {
+        "count_one": "{{count}} unpublished change",
+        "count_other": "{{count}} unpublished changes",
+        "title": "Changes since version {{version}}",
+        "hint": "Triggers keep running the published version until you publish. Moving steps and editing notes are not listed.",
+        "none": "The draft matches the published version.",
+        "changed": "Changed",
+        "added": "Added",
+        "removed": "Removed",
+        "connected": "Connected",
+        "disconnected": "Disconnected",
+        "before": "Published",
+        "after": "Draft",
+        "empty": "Empty",
+        "discard": "Discard changes",
+        "discardTitle": "Discard all changes?",
+        "discardHint": "The draft goes back to version {{version}}. This cannot be undone.",
+        "fields": {
+          "title": "Title",
+          "disabled": "Turned off",
+          "parent": "Inside step",
+          "version": "Step version",
+          "type": "Step type"
+        }
+      }
     },
     "starts": {
       "title": "Triggers",

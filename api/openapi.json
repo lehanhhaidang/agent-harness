@@ -16910,6 +16910,49 @@
         ]
       }
     },
+    "/console/api/workflow-resources/files/{file_id}/info": {
+      "get": {
+        "operationId": "get_workflow_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileRef"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow File",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflow-resources/import": {
       "post": {
         "operationId": "import_workflow_package",

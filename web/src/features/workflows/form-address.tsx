@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useApiErrorText } from "@/shared/api";
 import { Button, FormError } from "@/shared/ui";
 
+import { CopyButton } from "./copy-button";
 import { Group } from "./node-fields";
 import { useRotateWorkflowForm, useWorkflowForm } from "./workflow-queries";
 
@@ -28,9 +29,7 @@ export function FormAddress({ workflowId }: { workflowId: string }) {
         {shown}
       </a>
       <div className="flex gap-2">
-        <Button variant="secondary" onClick={() => navigator.clipboard.writeText(shown)}>
-          {t("workflows.copy")}
-        </Button>
+        <CopyButton text={shown}>{t("workflows.copy")}</CopyButton>
         <Button
           variant="ghost"
           disabled={rotate.isPending}

@@ -16,6 +16,7 @@ export { Disclosure, type DisclosureProps } from "./disclosure";
 export { CompactSelect, type CompactSelectProps } from "./compact-select";
 export { DialogClose, DialogContent, DialogRoot, DialogTrigger } from "./dialog";
 export { Field, FieldControl, type FieldProps } from "./field";
+export { FileButton, type FileButtonProps } from "./file-button";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export { formChecked, formLines, formOptionalText, formText } from "./form-values";
 export { IconButton, type IconButtonProps } from "./icon-button";

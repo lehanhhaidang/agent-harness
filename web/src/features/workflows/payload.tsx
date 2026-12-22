@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Copy, Braces, Table2, ListTree } from "lucide-react";
 import { cx } from "@/shared/ui";
 
+import { CopyButton, CopyIcon } from "./copy-button";
+import { displayPath } from "./paths";
+
 type Path = (string | number)[];
 type Data = Record<string, unknown>;
 type Props = {
@@ -59,7 +62,6 @@ export function Payload(props: Props) {
   const [view, setView] = useState<keyof typeof views>("schema");
   const [collection, setCollection] = useState("");
   const [selected, select] = useState<string>();
-  const [copied, setCopied] = useState("");
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focus) panel.current?.scrollIntoView?.({ block: "nearest" });
@@ -90,6 +92,7 @@ export function Payload(props: Props) {
     if (!object(row)) return { value: row };
     return linked && object(row.json) ? row.json : row;
   };
+  const shown = JSON.stringify(linked ? cells(current) : current, null, 2) ?? "";
   const page = rows.slice(start, start + SIZE);
   const columns = Array.from(new Set(page.flatMap((row) => Object.keys(cells(row)))));
   function choose(i: number) {
@@ -98,8 +101,11 @@ export function Payload(props: Props) {
   function field(keys: Path, val: unknown, name: string) {
     const full = label([source, ...keys]);
     const kind = val === null ? "null" : Array.isArray(val) ? "array" : typeof val;
-    const expression = keys.every((k) => typeof k === "string" && /^\w+$/.test(k))
-      ? "{{" + full + "}}"
+    /** What a path setting reads back, list positions included. */
+    const typed = displayPath([source, ...keys]);
+    /** Variables only take plain names and list positions. */
+    const expression = keys.every((k) => /^\w+$/.test(String(k)))
+      ? "{{" + [source, ...keys].join(".") + "}}"
       : "";
     const binding = { node_key: source, port, path: keys, kind, linked, rowIndex: path?.length };
     const target =
@@ -126,31 +132,14 @@ export function Payload(props: Props) {
           {name}
         </span>
         {source ? (
-          <button
-            type="button"
-            className="rounded p-1 text-muted hover:bg-foreground/10"
-            aria-label={t("workflows.editor.copyPath") + " " + full}
-            title={full}
-            onClick={async () => {
-              await navigator.clipboard.writeText(JSON.stringify(keys));
-              setCopied(full);
-            }}
-          >
-            {copied === full ? t("workflows.editor.copied") : <Copy size={11} />}
-          </button>
+          <CopyIcon text={typed} label={t("workflows.editor.copyPath") + " " + full}>
+            <Copy size={11} />
+          </CopyIcon>
         ) : null}
         {source && expression ? (
-          <button
-            type="button"
-            title={expression}
-            aria-label={t("workflows.editor.interpolate") + " " + full}
-            onClick={async () => {
-              await navigator.clipboard.writeText(expression);
-              setCopied(full);
-            }}
-          >
+          <CopyIcon text={expression} label={t("workflows.editor.interpolate") + " " + full}>
             <Braces size={12} />
-          </button>
+          </CopyIcon>
         ) : null}
       </span>
     );
@@ -285,9 +274,12 @@ export function Payload(props: Props) {
       ) : (
         <>
           {view === "json" ? (
-            <pre className="overflow-x-scroll rounded-control bg-foreground/5 p-3 text-xs">
-              {JSON.stringify(linked ? cells(current) : current, null, 2)}
-            </pre>
+            <div className="flex flex-col items-start gap-2">
+              <CopyButton text={shown}>{t("workflows.copy")}</CopyButton>
+              <pre className="w-full overflow-x-scroll rounded-control bg-foreground/5 p-3 text-xs">
+                {shown}
+              </pre>
+            </div>
           ) : null}
           {view === "schema" ? (
             <>

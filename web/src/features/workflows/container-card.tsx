@@ -76,7 +76,11 @@ function ContainerCard({ id, data, selected, width, height }: NodeProps<FlowNode
             <span className="font-normal text-muted"> ({t("workflows.canvas.off")})</span>
           ) : null}
         </span>
-        {summary ? <span className="min-w-0 truncate text-xs text-muted">{summary}</span> : null}
+        <span className="min-w-0 truncate text-xs text-muted">
+          {[node.title ? t(`workflows.nodes.${node.type}`) : null, summary]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
       </div>
       <StatusIcon status={status} elapsedMs={step.elapsedMs} />
       {empty ? (

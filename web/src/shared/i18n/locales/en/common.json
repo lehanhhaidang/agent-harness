@@ -2153,7 +2153,8 @@
       "dragHint": "Drag a field into a setting or copy its path.",
       "go": "Go",
       "interpolate": "Copy expression",
-      "emptyList": "Empty collection"
+      "emptyList": "Empty collection",
+      "copyFailed": "Could not copy"
     }
   },
   "connections": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type ImportPreviewResponse, type ToolImportResponse, useApiErrorText } from "@/shared/api";
@@ -12,6 +12,7 @@ import {
   DialogRoot,
   Field,
   FieldControl,
+  FileButton,
   FormError,
   formText,
   SkeletonLines,
@@ -93,12 +94,8 @@ function ReadDocument({
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const [text, setText] = useState("");
+  const [fileName, setFileName] = useState<string>();
   const [missing, setMissing] = useState(false);
-
-  async function readFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) setText(await file.text());
-  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,15 +125,16 @@ function ReadDocument({
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <FileButton
+        accept=".json,.yaml,.yml"
+        fileName={fileName}
+        onFile={async (file) => {
+          setFileName(file.name);
+          setText(await file.text());
+        }}
+      >
         {t("tools.openapi.file")}
-        <input
-          type="file"
-          accept=".json,.yaml,.yml"
-          onChange={(event) => void readFile(event)}
-          className="text-sm font-normal"
-        />
-      </label>
+      </FileButton>
       <FormError>{missing ? t("tools.openapi.oneSource") : null}</FormError>
       <FormError>{preview.isError ? errorText(preview.error) : null}</FormError>
       <div className="flex justify-end gap-2">

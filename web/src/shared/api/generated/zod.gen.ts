@@ -4524,6 +4524,15 @@ export const zDownloadWorkflowFilePath = z.object({
  */
 export const zDownloadWorkflowFileResponse = z.string();
 
+export const zGetWorkflowFilePath = z.object({
+    file_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowFileResponse = zFileRef;
+
 export const zImportWorkflowPackageBody = zImportConfirmation;
 
 /**

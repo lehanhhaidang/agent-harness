@@ -25,10 +25,13 @@ import {
   useToast,
 } from "@/shared/ui";
 
+import { copySteps } from "./clipboard";
 import { Checklist } from "./checklist";
 import type { Problem } from "./checks";
 import type { Graph } from "./graph";
+import { CopyButton } from "./copy-button";
 import { ExportWorkflowDialog } from "./package-actions";
+import { UnpublishedChanges } from "./unpublished-changes";
 import type { SaveStatus } from "./use-autosave";
 import { VersionsDialog } from "./versions-dialog";
 import { WorkflowHeader } from "./workflow-header";
@@ -75,6 +78,12 @@ export function TopBar(props: TopBarProps) {
           open={props.checklistOpen}
           onOpenChange={props.onChecklistOpen}
           onSelect={props.onSelect}
+        />
+        <UnpublishedChanges
+          workflow={workflow}
+          graph={props.graph}
+          saving={status !== "idle" && status !== "saved"}
+          onRestored={props.onRestored}
         />
         <PublishButton {...props} />
         <MoreMenu workflow={workflow} onRestored={props.onRestored} />
@@ -135,6 +144,8 @@ function SaveProblem({
   const { t } = useTranslation();
   if (status !== "error" && status !== "conflict") return null;
   const conflict = status === "conflict";
+  // The canvas pastes these back after the reload. The trigger is not among them.
+  const steps = copySteps(graph, new Set(graph.nodes.map((node) => node.key)));
   return (
     <div
       role="alert"
@@ -144,12 +155,7 @@ function SaveProblem({
       <span className="flex gap-2">
         {conflict ? (
           <>
-            <Button
-              variant="secondary"
-              onClick={() => navigator.clipboard.writeText(JSON.stringify(graph))}
-            >
-              {t("workflows.editor.copy")}
-            </Button>
+            {steps ? <CopyButton text={steps}>{t("workflows.editor.copy")}</CopyButton> : null}
             <Button variant="secondary" onClick={() => window.location.reload()}>
               {t("workflows.editor.reload")}
             </Button>

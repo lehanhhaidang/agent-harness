@@ -68,7 +68,9 @@ export function NodePanel(props: NodePanelProps) {
           onChange={(title) => props.onChange({ title })}
         />
         <div className="flex items-center justify-between gap-2">
-          <code className="text-xs text-muted">{node.key}</code>
+          <span className="min-w-0 text-xs break-words text-muted">
+            {t(`workflows.nodes.${node.type}`)} · <code>{node.key}</code>
+          </span>
           <Button variant="ghost" className="h-7 px-2 text-danger" onClick={props.onDelete}>
             <Trash2 size={14} aria-hidden="true" />
             {t("workflows.deleteStep")}

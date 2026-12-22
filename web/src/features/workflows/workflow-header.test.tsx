@@ -8,6 +8,7 @@ import type { WorkflowResponse } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 import { ToastProvider } from "@/shared/ui";
 
+import { readClip } from "./clipboard";
 import { TopBar, type TopBarProps } from "./top-bar";
 
 vi.mock("next/navigation", () => ({
@@ -63,4 +64,23 @@ it("cannot publish an unsaved draft and offers to retry", () => {
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Publish" }).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
   expect(retry).toHaveBeenCalledOnce();
+});
+
+it("copies a conflicting draft as steps the canvas can paste", () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  const node = { version: 1, title: "", position: { x: 0, y: 0 }, settings: {} };
+  const graph = {
+    nodes: [
+      { ...node, key: "start", type: "start" as const },
+      { ...node, key: "end", type: "end" as const },
+    ],
+    edges: [],
+  };
+  renderBar({ status: "conflict", graph });
+  fireEvent.click(screen.getByRole("button", { name: "Copy draft" }));
+  const catalog = [{ type: "end", version: 1 }] as WorkflowResponse["catalog"];
+  expect(readClip(writeText.mock.lastCall![0], catalog)?.nodes.map((step) => step.key)).toEqual([
+    "end",
+  ]);
 });

@@ -46,7 +46,11 @@
       "port": "Output port",
       "heading": "Workflow resources",
       "unavailable": "Select a matching resource later in the editor.",
-      "newest": "Export saved draft"
+      "newest": "Export saved draft",
+      "chooseFile": "Choose file",
+      "replaceFile": "Replace file",
+      "keptUntil": "Kept until {{at}}. Upload it again before then.",
+      "fileGone": "This file is no longer stored. Upload it again."
     }
   }
 }

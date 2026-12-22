@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useApiErrorText } from "@/shared/api";
 import { Button, FormError } from "@/shared/ui";
 
+import { CopyButton } from "./copy-button";
 import { Group } from "./node-fields";
 import { useRotateWorkflowWebhook, useWorkflowWebhook } from "./workflow-queries";
 
@@ -27,9 +28,7 @@ export function WebhookAddress({ workflowId }: { workflowId: string }) {
         {`curl -X POST ${shown} -H 'Content-Type: application/json' -d '{"title": "Hello"}'`}
       </pre>
       <div className="flex gap-2">
-        <Button variant="secondary" onClick={() => navigator.clipboard.writeText(shown)}>
-          {t("workflows.copy")}
-        </Button>
+        <CopyButton text={shown}>{t("workflows.copy")}</CopyButton>
         <Button
           variant="ghost"
           disabled={rotate.isPending}
