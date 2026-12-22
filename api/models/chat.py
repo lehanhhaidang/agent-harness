@@ -13,6 +13,7 @@ from models.column_lengths import CODE_LENGTH, MODEL_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
 TITLE_LENGTH = 255
+SCOPE_LENGTH = 255
 
 
 class Conversation(IdMixin, TimestampMixin, TypeBase):
@@ -34,6 +35,8 @@ class Conversation(IdMixin, TimestampMixin, TypeBase):
     deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
     end_user_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("end_users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str | None] = mapped_column(String(TITLE_LENGTH), default=None)
+    scope: Mapped[str | None] = mapped_column(String(SCOPE_LENGTH), default=None)
+    """Where a channel user wrote from, such as `private:42`; None outside channels."""
 
 
 class Message(IdMixin, TimestampMixin, TypeBase):

@@ -157,9 +157,11 @@ class ChatService:
         question: str,
         *,
         api_key_id: UUID | None = None,
+        scope: str | None = None,
     ) -> StartedRun:
         """Create the run and queue it. `"latest"` continues the caller's most recently updated conversation,
-        or starts one when there is none.
+        or starts one when there is none. `scope` keeps the conversations of one user apart by the place they
+        write from.
 
         Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, or `TooManyActiveRunsError`.
         """
@@ -168,12 +170,12 @@ class ChatService:
             raise InvalidQuestionError
         owner = owner_of(caller)
         if conversation_id == LATEST_CONVERSATION:
-            conversation_id = self.conversations.latest_conversation(owner)
+            conversation_id = self.conversations.latest_conversation(owner, scope)
         elif conversation_id is not None and not self.conversations.conversation_exists(owner, conversation_id):
             raise ConversationNotFoundError
         self.gate.check_message(owner, api_key_id=api_key_id)
         if conversation_id is None:
-            conversation_id = self.conversations.start_conversation(owner, title=conversation_title(text))
+            conversation_id = self.conversations.start_conversation(owner, title=conversation_title(text), scope=scope)
         run = NewRun(query=text, variables=prompt_variables(caller))
         run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)

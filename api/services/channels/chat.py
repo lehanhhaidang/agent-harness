@@ -132,9 +132,9 @@ class ChannelStateStore(Protocol):
 
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None: ...
 
-    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> None: ...
+    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str, scope: str) -> None: ...
 
-    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> bool: ...
+    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str, scope: str) -> bool: ...
 
     def notify_reload(self) -> None: ...
 
@@ -533,7 +533,7 @@ class ChannelChatService:
     def _handle_command(self, target: ChannelDeploymentTarget, message: InboundMessage, text: str) -> bool:
         lower = text.split()[0].lower()
         if lower == "/new":
-            self.state.mark_new_conversation(target.deployment_id, message.sender_id)
+            self.state.mark_new_conversation(target.deployment_id, message.sender_id, _scope(message))
             self._send_text(target, message.chat_id, NEW_CONVERSATION_REPLY, markdown=False)
             return True
         if lower == "/start" and target.channel == ChannelName.TELEGRAM:
@@ -544,10 +544,10 @@ class ChannelChatService:
 
     def _start_and_deliver(self, target: ChannelDeploymentTarget, message: InboundMessage, text: str) -> None:
         caller = self._caller(target, message.sender_id, message.sender_name, message.sender_username)
-        force_new = self.state.consume_new_conversation(target.deployment_id, message.sender_id)
+        force_new = self.state.consume_new_conversation(target.deployment_id, message.sender_id, _scope(message))
         conversation: Any = None if (not target.history_enabled or force_new) else LATEST_CONVERSATION
         try:
-            started = self.chat.start(caller, conversation, text)
+            started = self.chat.start(caller, conversation, text, scope=_scope(message))
         except (RateLimitedError, TooManyActiveRunsError):
             self._send_text(target, message.chat_id, RATE_LIMIT_REPLY, markdown=False)
             return
@@ -699,6 +699,11 @@ class ChannelChatService:
                 self.connections.deliver(target.workspace_id, target.connection_id, chat_id, message)
         except ChannelSendError:
             logger.warning("Channel send refused on %s deployment %s", target.channel, target.deployment_id)
+
+
+def _scope(message: InboundMessage) -> str:
+    """A user's private chat and each channel they write in are separate conversations (spec P4-15)."""
+    return f"{message.chat_kind}:{message.chat_id}"
 
 
 def _source_names(event: Retrieval) -> list[str]:

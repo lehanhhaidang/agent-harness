@@ -502,12 +502,14 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
 class ConversationStore(Protocol):
     """Every call is scoped by the full owner chain; another owner's or deployment's ids behave as missing."""
 
-    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId: ...
+    def start_conversation(
+        self, owner: Owner, title: str | None = None, scope: str | None = None
+    ) -> ConversationId: ...
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool: ...
 
-    def latest_conversation(self, owner: Owner) -> ConversationId | None:
-        """The owner's most recently updated conversation, if any."""
+    def latest_conversation(self, owner: Owner, scope: str | None = None) -> ConversationId | None:
+        """The owner's most recently updated conversation in `scope`, if any."""
         ...
 
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...

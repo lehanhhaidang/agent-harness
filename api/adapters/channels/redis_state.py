@@ -84,11 +84,13 @@ class RedisChannelState:
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
         return _pending(self._redis.getdel(redis_key(CHANNEL_DELIVERY_PREFIX, run_id)))
 
-    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> None:
-        self._redis.set(redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id), "1", ex=NEW_CONV_TTL_SECONDS)
+    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str, scope: str) -> None:
+        self._redis.set(
+            redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id, scope), "1", ex=NEW_CONV_TTL_SECONDS
+        )
 
-    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> bool:
-        return bool(self._redis.delete(redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id)))
+    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str, scope: str) -> bool:
+        return bool(self._redis.delete(redis_key(CHANNEL_NEW_CONV_PREFIX, deployment_id, sender_id, scope)))
 
     def notify_reload(self) -> None:
         self._redis.publish(CHANNELS_RELOAD_CHANNEL, "1")
