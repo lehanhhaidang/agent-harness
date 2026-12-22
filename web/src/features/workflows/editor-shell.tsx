@@ -1,0 +1,313 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { Panel } from "@xyflow/react";
+import { Play } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useStore } from "zustand";
+
+import { useCurrentAdmin } from "@/features/session";
+import {
+  listWorkflowPinsOptions,
+  listWorkflowRunsOptions,
+  type WorkflowResponse,
+} from "@/shared/api";
+
+import { Canvas } from "./canvas";
+import { type CanvasView, CanvasViewProvider } from "./canvas-context";
+import { CanvasMenu, type MenuTarget } from "./canvas-menu";
+import { edgeStatuses, outdated, stepStatuses } from "./canvas-run";
+import { CanvasTools } from "./canvas-tools";
+import { type Graph, withCatalog } from "./graph";
+import { createGraphStore, graphOf, withStep } from "./graph-store";
+import { Inspector, Timeline } from "./inspector";
+import { NodePanel } from "./node-panel";
+import { NodePicker } from "./node-picker";
+import { RunDialog, useRun } from "./run-panel";
+import { TopBar } from "./top-bar";
+import { useAutosave } from "./use-autosave";
+import { useCanvasActions } from "./use-canvas-actions";
+import { useNodePreferences } from "./use-node-preferences";
+import { useShortcuts } from "./use-shortcuts";
+import { useWorkflowProblems } from "./use-workflow-problems";
+
+/** The editor around the canvas: its bar, the step picker, the inspector and the run bar. */
+export function Editor({
+  workflow,
+  onRestored,
+}: {
+  workflow: WorkflowResponse;
+  onRestored: () => void;
+}) {
+  const { t } = useTranslation();
+  // The canvas owns the draft once loaded; a restore remounts it.
+  const [store] = useState(() => createGraphStore(workflow.draft as Graph));
+  const { nodes, edges, notes } = useStore(store);
+  const draft = useMemo(() => graphOf({ nodes, edges, notes }), [nodes, edges, notes]);
+  const graph = useMemo(() => withCatalog(draft, workflow.catalog), [draft, workflow.catalog]);
+  const { status, server, report, retry, revision } = useAutosave(
+    workflow.id,
+    draft,
+    workflow.draft_updated_at,
+  );
+  const saving = status !== "idle" && status !== "saved";
+  const problems = useWorkflowProblems(graph, server);
+  const [checklistOpen, setChecklistOpen] = useState(false);
+
+  const [pickedRun, setRunId] = useState<string | null>(null);
+  // Until the admin picks a run, the canvas shows the newest one.
+  const runs = useQuery(listWorkflowRunsOptions({ path: { workflow_id: workflow.id } }));
+  const runId = pickedRun ?? runs.data?.[0]?.id ?? null;
+
+  // The inspector shows the one selected step; with several selected there is nothing single to show.
+  const chosen = nodes.filter((node) => node.selected);
+  const current =
+    chosen.length === 1 ? graph.nodes.find((node) => node.key === chosen[0]?.id) : undefined;
+  const [expanded, setExpanded] = useState(false);
+  const [menu, setMenu] = useState<MenuTarget | null>(null);
+  const open = (key: string) => store.getState().select([key]);
+  const close = () => {
+    store.getState().select([]);
+    setExpanded(false);
+  };
+
+  const canvas = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const runButton = useRef<HTMLDivElement>(null);
+  const picks = usePicks();
+  const actions = useCanvasActions({
+    store,
+    graph,
+    catalog: workflow.catalog,
+    canvas,
+    addButton,
+    onAdded: picks.remember,
+  });
+  const selectAll = () => store.getState().select([...nodes, ...notes].map((node) => node.id));
+
+  useShortcuts({
+    undo: store.getState().undo,
+    redo: store.getState().redo,
+    selectAll,
+    duplicate: actions.duplicate,
+    add: actions.openPickerAtCenter,
+    // The run dialog keeps its own state and offers no other way in.
+    run: () => runButton.current?.querySelector("button")?.click(),
+    open: () => {
+      if (current) setExpanded(true);
+      return current !== undefined;
+    },
+    escape: () => {
+      if (actions.picker) actions.closePicker();
+      else close();
+    },
+    copy: actions.copy,
+    cut: actions.cut,
+    paste: actions.paste,
+  });
+
+  const run = { workflowId: workflow.id, graph: draft, revision, disabled: saving };
+  const view = useRunView({ workflow, draft, runId, problem: problems.marked });
+
+  return (
+    <>
+      <TopBar
+        workflow={workflow}
+        graph={draft}
+        status={status}
+        retry={retry}
+        revision={revision}
+        problems={problems.all}
+        checklistOpen={checklistOpen}
+        onChecklistOpen={setChecklistOpen}
+        onAttempt={problems.attempt}
+        onReported={report}
+        onSelect={open}
+        onRestored={onRestored}
+      />
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {actions.picker ? (
+          <NodePicker
+            catalog={workflow.catalog}
+            close={actions.closePicker}
+            onPick={(kind) => actions.picker && actions.add(kind, actions.picker.at)}
+            recent={picks.recent}
+            favorites={picks.favorites}
+            toggle={picks.toggleFavorite}
+          />
+        ) : null}
+        {actions.incompatible ? (
+          <p
+            role="alert"
+            className="absolute top-3 left-3 z-30 max-w-xs rounded-control border border-danger/40 bg-surface px-3 py-2 text-sm text-danger shadow-md md:left-[21rem]"
+          >
+            {t("workflows.editor.incompatible")}
+          </p>
+        ) : null}
+        <CanvasViewProvider
+          value={{
+            ...view,
+            insertingInto: actions.picker?.edge?.id,
+            actions: {
+              append: actions.append,
+              insert: actions.insertInto,
+              disconnect: actions.disconnect,
+              duplicate: (key) => actions.duplicate(new Set([key])),
+              remove: (key) => actions.remove([key]),
+              editNote: actions.editNote,
+              openMenu: (key, at) => {
+                if (!chosen.some((node) => node.id === key)) open(key);
+                setMenu({ ...at, on: "steps" });
+              },
+              runButton: (key) => (
+                <span className="contents [&>button]:size-7! [&>button]:border-0! [&>button]:p-0! [&>button]:shadow-none!">
+                  <RunDialog mode="node" target={key} onStarted={setRunId} {...run}>
+                    <Play size={14} aria-hidden="true" />
+                    <span className="sr-only">{t("workflows.canvas.runStep")}</span>
+                  </RunDialog>
+                </span>
+              ),
+            },
+          }}
+        >
+          <Canvas
+            store={store}
+            graph={graph}
+            actions={actions}
+            canvas={canvas}
+            onOpen={() => setExpanded(true)}
+            onMenu={setMenu}
+          >
+            <CanvasTools
+              addRef={addButton}
+              onAdd={actions.openPickerAtCenter}
+              onNote={actions.addNote}
+              onTidy={actions.tidy}
+            />
+            <Panel position="bottom-center" ref={runButton}>
+              <RunDialog variant="primary" onStarted={setRunId} {...run}>
+                <Play size={14} aria-hidden="true" />
+                {t("workflows.testRun")}
+              </RunDialog>
+            </Panel>
+          </Canvas>
+        </CanvasViewProvider>
+        <CanvasMenu
+          target={menu}
+          onClose={() => setMenu(null)}
+          onOpen={current ? () => setExpanded(true) : null}
+          onCopy={actions.copyFromMenu}
+          onCut={actions.cutFromMenu}
+          onDuplicate={() => actions.duplicate()}
+          onDelete={() =>
+            actions.remove(
+              [...chosen, ...notes.filter((note) => note.selected)].map(({ id }) => id),
+            )
+          }
+          onlyNotes={chosen.length === 0}
+          onTidy={actions.tidy}
+          onAdd={actions.openPickerAtCenter}
+          onPaste={actions.pasteFromMenu}
+          onSelectAll={selectAll}
+        />
+        {current ? (
+          <Inspector
+            key={current.key}
+            expanded={expanded}
+            onExpand={setExpanded}
+            close={close}
+            node={current}
+            runId={runId}
+            onRun={setRunId}
+            {...run}
+            graph={graph}
+          >
+            <NodePanel
+              key={current.key}
+              node={current}
+              graph={graph}
+              problems={problems.shownFor(current.key)}
+              workflowId={workflow.id}
+              onChange={(change) =>
+                store
+                  .getState()
+                  .edit(fieldOf(current, change), (state) => withStep(state, current.key, change))
+              }
+              onLeave={(setting) => {
+                store.getState().settle();
+                problems.leave(current.key, setting);
+              }}
+              onDelete={() => actions.remove([current.key])}
+            />
+          </Inspector>
+        ) : null}
+      </div>
+      <Timeline
+        workflowId={workflow.id}
+        runId={runId}
+        onRun={setRunId}
+        select={(key) => {
+          open(key);
+          setExpanded(true);
+        }}
+      />
+    </>
+  );
+}
+
+/** Names what a change touches, so typing in one setting is one step to undo and the next setting another. */
+function fieldOf(node: Graph["nodes"][number], change: Partial<Graph["nodes"][number]>): string {
+  const settings = change.settings ?? {};
+  const changed = Object.keys({ ...node.settings, ...settings }).filter(
+    (name) => change.settings && node.settings[name] !== settings[name],
+  );
+  return [node.key, ...Object.keys(change), ...changed].join("\u0000");
+}
+
+/** What the run on screen says about each step and connection. */
+function useRunView({
+  workflow,
+  draft,
+  runId,
+  problem,
+}: {
+  workflow: WorkflowResponse;
+  draft: Graph;
+  runId: string | null;
+  problem: ReadonlySet<string>;
+}): Pick<CanvasView, "steps" | "edges"> {
+  const run = useRun(runId);
+  const pins = useQuery(listWorkflowPinsOptions({ path: { workflow_id: workflow.id } }));
+  const stale = useMemo(
+    () => outdated(draft, run.data?.graph as Graph | undefined),
+    [draft, run.data?.graph],
+  );
+  const pinned = new Set(pins.data?.map((pin) => pin.key));
+  return {
+    steps: stepStatuses(draft, run.data, { stale, pinned, problem }),
+    edges: edgeStatuses(draft, run.data, stale),
+  };
+}
+
+const RECENT_KINDS = 5;
+
+/** The step kinds this admin picked last or marked as favorites. */
+function usePicks() {
+  const admin = useCurrentAdmin();
+  const account = `${admin.workspace_id}.${admin.account_id}`;
+  const [recent, setRecent] = useNodePreferences(`${account}.recent`);
+  const [favorites, setFavorites] = useNodePreferences(`${account}.favorites`);
+  return {
+    recent,
+    favorites,
+    remember: (kind: (typeof recent)[number]) =>
+      setRecent([kind, ...recent.filter((other) => other !== kind)].slice(0, RECENT_KINDS)),
+    toggleFavorite: (kind: (typeof recent)[number]) =>
+      setFavorites(
+        favorites.includes(kind)
+          ? favorites.filter((other) => other !== kind)
+          : [kind, ...favorites],
+      ),
+  };
+}

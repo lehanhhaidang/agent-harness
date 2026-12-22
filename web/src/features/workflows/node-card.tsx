@@ -6,6 +6,8 @@ import {
   CircleMinus,
   CircleX,
   Clock,
+  Copy,
+  Ellipsis,
   History,
   LoaderCircle,
   Pin,
@@ -220,11 +222,33 @@ function CardToolbar({
         <IconButton
           size="sm"
           side="top"
+          label={t("workflows.canvas.duplicate")}
+          shortcut="Ctrl+D"
+          onClick={() => actions.duplicate(stepKey)}
+        >
+          <Copy size={14} aria-hidden="true" />
+        </IconButton>
+        <IconButton
+          size="sm"
+          side="top"
           variant="danger"
           label={t("workflows.deleteStep")}
+          shortcut="Del"
           onClick={() => actions.remove(stepKey)}
         >
           <Trash2 size={14} aria-hidden="true" />
+        </IconButton>
+        <IconButton
+          size="sm"
+          side="top"
+          label={t("workflows.canvas.more")}
+          aria-haspopup="menu"
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            actions.openMenu(stepKey, { x: box.left, y: box.bottom + 4 });
+          }}
+        >
+          <Ellipsis size={14} aria-hidden="true" />
         </IconButton>
       </div>
     </div>

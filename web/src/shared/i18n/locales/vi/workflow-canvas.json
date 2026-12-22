@@ -55,7 +55,23 @@
       "filterByState": "Lọc theo trạng thái",
       "pinnedAt": "Đã ghim lúc {{at}}",
       "nextRun": "Chạy tiếp lúc {{at}}",
-      "edited": "Sửa lúc {{at}}"
+      "edited": "Sửa lúc {{at}}",
+      "duplicate": "Nhân bản",
+      "open": "Mở",
+      "copy": "Sao chép",
+      "cut": "Cắt",
+      "paste": "Dán",
+      "delete": "Xoá",
+      "selectAll": "Chọn tất cả",
+      "undo": "Hoàn tác",
+      "redo": "Làm lại",
+      "menu": "Menu của canvas",
+      "notSteps": "Clipboard không có bước nào dùng được ở workspace này.",
+      "cannotPaste": "Trình duyệt không cho đọc clipboard. Hãy nhấn Ctrl+V.",
+      "cannotCopy": "Trình duyệt không cho ghi clipboard. Hãy dùng Ctrl+C hoặc Ctrl+X.",
+      "tidy": "Sắp xếp gọn",
+      "deleteNote": "Xoá ghi chú",
+      "notePlaceholder": "Viết ghi chú"
     }
   }
 }

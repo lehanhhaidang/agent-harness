@@ -1,0 +1,285 @@
+"use client";
+
+import { type Edge, useReactFlow } from "@xyflow/react";
+import { type RefObject, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import type { WorkflowResponse } from "@/shared/api";
+import { useToast } from "@/shared/ui";
+
+import { arrange } from "./auto-layout";
+import { copySteps, pasteSteps, readClip } from "./clipboard";
+import {
+  connectionEdge,
+  type Graph,
+  type GraphNode,
+  newKey,
+  type NodeKind,
+  STARTER_SETTINGS,
+  toFlow,
+  withoutDefinition,
+} from "./graph";
+import { graphOf, type GraphStore, withNote, withoutSteps, withStep } from "./graph-store";
+import { type Insertion, insertStep } from "./insertion";
+import { roomInside, spotAfter } from "./placement";
+import { FIT_PADDING } from "./viewport";
+
+type XY = { x: number; y: number };
+/** Where the step picked next goes: on its own, after an output, or into a connection. */
+export type PickerTarget = { at: XY; edge?: Edge; source?: string; port?: string };
+/** After an insertion, the next step may still read from the step before the new one. */
+export type Offer = Insertion & { resultJson: string };
+
+type Options = {
+  store: GraphStore;
+  /** The canvas's graph with each step's catalog definition. */
+  graph: Graph;
+  catalog: WorkflowResponse["catalog"];
+  canvas: RefObject<HTMLElement | null>;
+  /** Gets focus back when the picker closes, unless something else opened it. */
+  addButton: RefObject<HTMLElement | null>;
+  /** A step was added from the picker. */
+  onAdded: (kind: NodeKind) => void;
+};
+
+/** What the admin does to the graph: add, insert, connect, copy, paste, delete. */
+export function useCanvasActions({ store, graph, catalog, canvas, addButton, onAdded }: Options) {
+  const { screenToFlowPosition, fitView } = useReactFlow();
+  const [picker, setPicker] = useState<(PickerTarget & { opener: HTMLElement | null }) | null>(
+    null,
+  );
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [incompatible, setIncompatible] = useState(false);
+
+  const center = () => {
+    const box = canvas.current?.getBoundingClientRect();
+    if (!box) return { x: 0, y: 0 };
+    return screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  };
+  const openPicker = (target: PickerTarget) => {
+    const active = document.activeElement;
+    const opener =
+      picker?.opener ??
+      (active instanceof HTMLElement && active !== document.body ? active : addButton.current);
+    setIncompatible(false);
+    setPicker({ ...target, opener });
+  };
+  const closePicker = () => {
+    if (!picker) return;
+    setPicker(null);
+    setIncompatible(false);
+    (picker.opener?.isConnected ? picker.opener : addButton.current)?.focus();
+  };
+
+  const stepOf = (kind: NodeKind, at: XY): GraphNode | null => {
+    const definition = catalog
+      .filter((def) => def.type === kind)
+      .toSorted((a, b) => b.version - a.version)[0];
+    if (!definition || kind === "start") return null;
+    return {
+      key: newKey(
+        kind,
+        graph.nodes.map((node) => node.key),
+      ),
+      type: kind,
+      version: definition.version,
+      title: "",
+      position: { x: Math.round(at.x), y: Math.round(at.y) },
+      settings: structuredClone(STARTER_SETTINGS[kind] ?? {}),
+      definition,
+    };
+  };
+
+  const insert = (node: GraphNode, into: Edge): boolean => {
+    const current = graphOf(store.getState());
+    const edge = current.edges[store.getState().edges.findIndex((item) => item.id === into.id)];
+    if (!edge) return false;
+    const { at, shift } = roomInside(graph, edge);
+    const inserted = insertStep(current, edge, { ...node, position: at });
+    if (!inserted) return false;
+    store.getState().commit(({ nodes }) => ({
+      nodes: [
+        ...nodes.map((item) => {
+          const by = shift.get(item.id);
+          return by ? { ...item, position: { ...item.position, x: item.position.x + by } } : item;
+        }),
+        ...stepNodes([{ ...node, position: at }]),
+      ],
+      edges: toFlow(inserted.after).edges,
+    }));
+    if (inserted.target)
+      setOffer({ ...inserted, resultJson: JSON.stringify(graphOf(store.getState())) });
+    return true;
+  };
+
+  const add = (kind: NodeKind, at: XY) => {
+    const node = stepOf(kind, at);
+    if (!node) return;
+    const source = picker?.edge?.source ?? picker?.source;
+    const port = picker?.edge?.sourceHandle ?? picker?.port ?? "out";
+    const input = node.definition?.input_ports[0];
+    if (source) {
+      if (!input) {
+        setIncompatible(true);
+        return;
+      }
+      const [field] =
+        graph.nodes.find((item) => item.key === source)?.definition?.collection_fields ?? [];
+      if (node.settings.source && field)
+        node.settings.source = { node_key: source, port, path: [field] };
+    }
+    setOffer(null);
+    if (picker?.edge) {
+      if (!insert(node, picker.edge)) {
+        setIncompatible(true);
+        return;
+      }
+    } else {
+      const link = source
+        ? [
+            connectionEdge({
+              source,
+              sourceHandle: port,
+              target: node.key,
+              targetHandle: input ?? "in",
+            }),
+          ]
+        : [];
+      store.getState().commit(({ nodes, edges }) => ({
+        nodes: [...nodes, ...stepNodes([node])],
+        edges: [...edges, ...link],
+      }));
+    }
+    onAdded(kind);
+    closePicker();
+    store.getState().select([node.key]);
+  };
+
+  const remove = (keys: Iterable<string>) => {
+    const gone = new Set(keys);
+    store.getState().commit((state) => withoutSteps(state, gone));
+  };
+
+  return {
+    picker,
+    openPicker,
+    closePicker,
+    openPickerAtCenter: () => openPicker({ at: center() }),
+    incompatible,
+    center,
+    add,
+    append: (source: string, port: string) => {
+      const node = graph.nodes.find((item) => item.key === source);
+      if (node) openPicker({ source, port, at: spotAfter(graph, node, port) });
+    },
+    insertInto: (id: string, at: XY) =>
+      openPicker({ edge: store.getState().edges.find((edge) => edge.id === id), at }),
+    disconnect: (id: string) =>
+      store.getState().commit(({ edges }) => ({ edges: edges.filter((edge) => edge.id !== id) })),
+    remove,
+    addNote: () => store.getState().commit((state) => withNote(state, center())),
+    editNote: (id: string, text: string) =>
+      store.getState().edit(id, ({ notes }) => ({
+        notes: notes.map((note) => (note.id === id ? { ...note, data: { text } } : note)),
+      })),
+    tidy: async () => {
+      const places = await arrange(graph);
+      store.getState().commit(({ nodes }) => ({
+        nodes: nodes.map((node) => ({ ...node, position: places.get(node.id) ?? node.position })),
+      }));
+      // The canvas takes the new positions first.
+      requestAnimationFrame(() => void fitView({ maxZoom: 1, padding: FIT_PADDING }));
+    },
+    offer,
+    dismissOffer: () => setOffer(null),
+    /** Makes the step after the inserted one read the inserted step's output. */
+    acceptOffer: () => {
+      const target = offer?.redirect?.nodes.find((node) => node.key === offer.target);
+      if (target)
+        store
+          .getState()
+          .commit((state) => withStep(state, target.key, { settings: target.settings }));
+      setOffer(null);
+    },
+    ...useClipboard({ store, graph, catalog, center, remove }),
+  };
+}
+
+type ClipboardOptions = Pick<Options, "store" | "graph" | "catalog"> & {
+  center: () => XY;
+  remove: (keys: Iterable<string>) => void;
+};
+
+function useClipboard({ store, graph, catalog, center, remove }: ClipboardOptions) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const selected = () =>
+    new Set(
+      store
+        .getState()
+        .nodes.filter((node) => node.selected)
+        .map((node) => node.id),
+    );
+  const place = (text: string, at: XY): boolean => {
+    const clip = readClip(text, catalog);
+    if (!clip) return false;
+    const pasted = pasteSteps(graph, clip, at);
+    const flow = toFlow(pasted);
+    store.getState().commit(({ nodes, edges }) => ({
+      nodes: [...nodes, ...flow.nodes],
+      edges: [...edges, ...flow.edges],
+    }));
+    store.getState().select(pasted.nodes.map((node) => node.key));
+    return true;
+  };
+  const copy = () => copySteps(graph, selected());
+  const cut = () => {
+    const text = copy();
+    if (text !== null) remove(selected());
+    return text;
+  };
+  const write = async (text: string | null): Promise<boolean> => {
+    if (text === null) return false;
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      toast.add({ title: t("workflows.canvas.cannotCopy") });
+      return false;
+    }
+  };
+  return {
+    copy,
+    cut,
+    paste: (text: string) => place(text, center()),
+    duplicate: (keys: ReadonlySet<string> = selected()) => {
+      const text = copySteps(graph, keys);
+      if (text === null) return;
+      const copied = graph.nodes.filter((node) => keys.has(node.key) && node.type !== "start");
+      place(text, {
+        x: Math.min(...copied.map((node) => node.position.x)),
+        y: Math.min(...copied.map((node) => node.position.y)),
+      });
+    },
+    /** The menu has no clipboard event to use, so it asks the browser. */
+    copyFromMenu: () => write(copy()),
+    cutFromMenu: async () => {
+      const keys = selected();
+      if (await write(copy())) remove(keys);
+    },
+    pasteFromMenu: async () => {
+      let text: string;
+      try {
+        text = await navigator.clipboard.readText();
+      } catch {
+        toast.add({ title: t("workflows.canvas.cannotPaste") });
+        return;
+      }
+      if (!place(text, center())) toast.add({ title: t("workflows.canvas.notSteps") });
+    },
+  };
+}
+
+function stepNodes(nodes: GraphNode[]) {
+  return toFlow({ nodes: nodes.map(withoutDefinition), edges: [] }).nodes;
+}

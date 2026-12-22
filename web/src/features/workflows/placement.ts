@@ -11,18 +11,25 @@ export function downstreamOf(graph: Graph, key: string): Set<string> {
   return seen;
 }
 
+/** How far down a group of steps has to move so none of them covers a step already there. */
+export function groupSpot(nodes: GraphNode[], group: Pick<GraphNode, "position">[]): number {
+  let down = 0;
+  const covered = () =>
+    group.some(({ position: { x, y } }) =>
+      nodes.some(
+        (node) =>
+          Math.abs(node.position.x - x) < CARD_SIZE &&
+          y + down < node.position.y + cardSize(node).height + CARD_LABEL_HEIGHT &&
+          node.position.y < y + down + CARD_SIZE + CARD_LABEL_HEIGHT,
+      ),
+    );
+  while (covered()) down += STEP_Y;
+  return down;
+}
+
 /** `at`, or the first place below it where a card does not cover another one. */
 export function freeSpot(nodes: GraphNode[], at: XY): XY {
-  const spot = { ...at };
-  const covered = () =>
-    nodes.some(
-      (node) =>
-        Math.abs(node.position.x - spot.x) < CARD_SIZE &&
-        spot.y < node.position.y + cardSize(node).height + CARD_LABEL_HEIGHT &&
-        node.position.y < spot.y + CARD_SIZE + CARD_LABEL_HEIGHT,
-    );
-  while (covered()) spot.y += STEP_Y;
-  return spot;
+  return { x: at.x, y: at.y + groupSpot(nodes, [{ position: at }]) };
 }
 
 /** Where the step after an output goes: one step to the right, branches spread around their source. */

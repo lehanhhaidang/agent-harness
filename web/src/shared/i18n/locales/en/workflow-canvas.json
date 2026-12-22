@@ -55,7 +55,23 @@
       "filterByState": "Filter by state",
       "pinnedAt": "Pinned {{at}}",
       "nextRun": "Next run {{at}}",
-      "edited": "Edited {{at}}"
+      "edited": "Edited {{at}}",
+      "duplicate": "Duplicate",
+      "open": "Open",
+      "copy": "Copy",
+      "cut": "Cut",
+      "paste": "Paste",
+      "delete": "Delete",
+      "selectAll": "Select all",
+      "undo": "Undo",
+      "redo": "Redo",
+      "menu": "Canvas menu",
+      "notSteps": "The clipboard holds no steps this workspace can use.",
+      "cannotPaste": "The browser did not allow reading the clipboard. Press Ctrl+V instead.",
+      "cannotCopy": "The browser did not allow writing the clipboard. Use Ctrl+C or Ctrl+X instead.",
+      "tidy": "Tidy up",
+      "deleteNote": "Delete note",
+      "notePlaceholder": "Write a note"
     }
   }
 }
