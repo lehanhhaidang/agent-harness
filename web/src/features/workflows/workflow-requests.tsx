@@ -11,6 +11,7 @@ import {
   useApiErrorText,
   type WorkflowRequestResponse,
 } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import { Button, FormError, ListCard } from "@/shared/ui";
 
 const REQUESTS_POLL_MS = 10_000;
@@ -54,7 +55,7 @@ function RequestRow({ request }: { request: WorkflowRequestResponse }) {
         <span className="font-medium text-foreground">{request.workflow_name}</span>
         <code>{request.node_key}</code>
         <Link
-          href={`/workflows/${request.workflow_id}/runs?run=${request.run_id}`}
+          href={ROUTES.workflowRuns(request.workflow_id, request.run_id)}
           className="text-primary hover:underline"
         >
           {t("workflows.requests.openRun")}
@@ -62,7 +63,7 @@ function RequestRow({ request }: { request: WorkflowRequestResponse }) {
       </div>
       <p className="whitespace-pre-wrap">{request.message}</p>
       {request.kind === "tool" ? (
-        <pre className="overflow-auto rounded bg-foreground/6 p-2 text-xs">
+        <pre className="overflow-auto rounded-control bg-foreground/6 p-2 text-xs">
           {JSON.stringify(request.details, null, 2)}
         </pre>
       ) : null}

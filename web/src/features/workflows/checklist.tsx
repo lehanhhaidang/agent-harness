@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { ListChecks } from "lucide-react";
+import { ListChecks, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cx } from "@/shared/ui";
@@ -38,22 +38,28 @@ export function Checklist({
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
+        aria-label={
+          problems.length
+            ? t("workflows.problems", { count: problems.length })
+            : t("workflows.checklist.empty")
+        }
         className={cx(
-          "inline-flex h-9 cursor-pointer items-center gap-2 rounded-control px-3 text-sm hover:bg-foreground/6",
-          problems.length ? "text-foreground" : "text-muted",
+          "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium tabular-nums hover:bg-foreground/6",
+          problems.length ? "text-warning" : "text-muted",
         )}
       >
-        <ListChecks size={14} aria-hidden="true" />
-        {t("workflows.checklist.title")}
         {problems.length ? (
-          <span className="rounded-full bg-warning/20 px-1.5 text-xs font-medium tabular-nums text-warning">
+          <>
+            <TriangleAlert size={16} aria-hidden="true" />
             {problems.length}
-          </span>
-        ) : null}
+          </>
+        ) : (
+          <ListChecks size={16} aria-hidden="true" />
+        )}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" sideOffset={6} className="z-50">
-          <Popover.Popup className="flex max-h-[70vh] w-96 flex-col gap-2 overflow-y-auto rounded-panel border border-border bg-surface p-3 shadow-lg outline-hidden">
+          <Popover.Popup className="flex max-h-[70vh] w-96 max-w-[calc(100vw-1.5rem)] flex-col gap-2 overflow-y-auto rounded-panel border border-border bg-surface p-3 shadow-lg outline-hidden">
             <Popover.Title className="text-sm font-semibold">
               {t("workflows.checklist.title")}
               {problems.length ? ` (${problems.length})` : null}

@@ -38,7 +38,24 @@
           "left": "Keep all of A",
           "full": "Keep both sides"
         }
-      }
+      },
+      "backToList": "Back to workflows",
+      "tabs": "Workflow pages",
+      "editor": "Editor",
+      "more": "More actions",
+      "controls": "Canvas view",
+      "fit": "Fit to screen",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "tools": "Canvas tools",
+      "addNote": "Add note",
+      "runDetails": "Step details",
+      "noInput": "Run the workflow to see the data this step receives.",
+      "resolvedSettings": "Settings used in this run",
+      "filterByState": "Filter by state",
+      "pinnedAt": "Pinned {{at}}",
+      "nextRun": "Next run {{at}}",
+      "edited": "Edited {{at}}"
     }
   }
 }

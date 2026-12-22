@@ -15,7 +15,14 @@ import {
   type WorkflowRunResponse,
 } from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
-import { Button, Field, FieldControl, FormDialog, TextareaField } from "@/shared/ui";
+import {
+  Button,
+  type ButtonVariant,
+  Field,
+  FieldControl,
+  FormDialog,
+  TextareaField,
+} from "@/shared/ui";
 
 import type { Graph } from "./graph";
 
@@ -47,6 +54,7 @@ export function RunDialog({
   graph,
   disabled,
   onStarted,
+  variant = "secondary",
   children,
 }: {
   workflowId: string;
@@ -58,6 +66,8 @@ export function RunDialog({
   /** While the draft is saving: the run would start from the draft before the last change. */
   disabled: boolean;
   onStarted: (runId: string) => void;
+  /** Style of the opening button. */
+  variant?: ButtonVariant;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -75,7 +85,7 @@ export function RunDialog({
   const [bodyError, setBodyError] = useState<string | null>(null);
   if (disabled) {
     return (
-      <Button variant="secondary" disabled>
+      <Button variant={variant} disabled>
         {children}
       </Button>
     );
@@ -83,7 +93,7 @@ export function RunDialog({
   return (
     <FormDialog
       label={children}
-      variant="secondary"
+      variant={variant}
       title={t("workflows.testRun")}
       description={
         graph.nodes.some((node) => node.type === "send")

@@ -17,6 +17,34 @@ export function ExportWorkflowButton({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
+        {t("workflows.resources.export")}
+      </Button>
+      <ExportWorkflowDialog
+        workflowId={workflowId}
+        version={version}
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </>
+  );
+}
+
+/** The export of the saved draft or of a version, to review before downloading it. */
+export function ExportWorkflowDialog({
+  workflowId,
+  version,
+  open,
+  onOpenChange,
+}: {
+  workflowId: string;
+  version?: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
   const data = useQuery({
     ...exportWorkflowPackageOptions({ path: { workflow_id: workflowId }, query: { version } }),
     enabled: open,
@@ -26,35 +54,26 @@ export function ExportWorkflowButton({
   });
   const raw = data.isSuccess && !data.isFetching ? JSON.stringify(data.data, null, 2) : "";
   return (
-    <>
-      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
-        {t("workflows.resources.export")}
-      </Button>
-      <DialogRoot open={open} onOpenChange={setOpen}>
-        <DialogContent
-          title={version ? t("workflows.version", { version }) : t("workflows.resources.newest")}
-          description={t("workflows.resources.review")}
-        >
-          <pre className="my-4 max-h-[50vh] overflow-auto rounded border border-border p-3 text-xs">
-            {raw}
-          </pre>
-          {data.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
-          <div className="flex justify-end gap-2">
-            <DialogClose render={<Button variant="secondary" />}>
-              {t("workflows.close")}
-            </DialogClose>
-            <Button
-              type="button"
-              disabled={!raw}
-              onClick={() =>
-                saveBlob(new Blob([raw], { type: "application/json" }), "workflow.json")
-              }
-            >
-              {t("workflows.resources.download")}
-            </Button>
-          </div>
-        </DialogContent>
-      </DialogRoot>
-    </>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={version ? t("workflows.version", { version }) : t("workflows.resources.newest")}
+        description={t("workflows.resources.review")}
+      >
+        <pre className="my-4 max-h-[50vh] overflow-auto rounded border border-border p-3 text-xs">
+          {raw}
+        </pre>
+        {data.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
+        <div className="flex justify-end gap-2">
+          <DialogClose render={<Button variant="secondary" />}>{t("workflows.close")}</DialogClose>
+          <Button
+            type="button"
+            disabled={!raw}
+            onClick={() => saveBlob(new Blob([raw], { type: "application/json" }), "workflow.json")}
+          >
+            {t("workflows.resources.download")}
+          </Button>
+        </div>
+      </DialogContent>
+    </DialogRoot>
   );
 }

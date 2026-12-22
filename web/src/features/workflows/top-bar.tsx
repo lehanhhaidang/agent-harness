@@ -1,8 +1,8 @@
 "use client";
 
-import { History, Play, Trash2, Upload } from "lucide-react";
-import Link from "next/link";
+import { Download, Ellipsis, History, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,16 +11,28 @@ import {
   useApiErrorText,
   type WorkflowResponse,
 } from "@/shared/api";
-import { Button, ConfirmButton, Switch, useToast } from "@/shared/ui";
+import { ROUTES } from "@/shared/routes";
+import {
+  Button,
+  DialogContent,
+  DialogRoot,
+  IconButton,
+  MenuContent,
+  MenuItem,
+  MenuRoot,
+  MenuSeparator,
+  MenuTrigger,
+  useToast,
+} from "@/shared/ui";
 
-import type { Problem } from "./checks";
 import { Checklist } from "./checklist";
+import type { Problem } from "./checks";
 import type { Graph } from "./graph";
-import { ExportWorkflowButton } from "./package-actions";
-import { RunDialog } from "./run-panel";
+import { ExportWorkflowDialog } from "./package-actions";
 import type { SaveStatus } from "./use-autosave";
 import { VersionsDialog } from "./versions-dialog";
-import { useDeleteWorkflow, usePublishWorkflow, useSetWorkflowEnabled } from "./workflow-queries";
+import { WorkflowHeader } from "./workflow-header";
+import { useDeleteWorkflow, usePublishWorkflow } from "./workflow-queries";
 
 /** The problems a `422 invalid_workflow` lists, or null for any other error. */
 function invalidWorkflowProblems(error: unknown): ProblemResponse[] | null {
@@ -43,18 +55,41 @@ export type TopBarProps = {
   /** Problems the API found on publish that the canvas did not. */
   onReported: (problems: ProblemResponse[]) => void;
   onSelect: (key: string) => void;
-  onRun: (runId: string) => void;
   onRestored: () => void;
 };
 
-/** Name, save state, Checklist, Test run, Publish, Versions, Delete, Runs, and the on/off switch. */
+/** The editor's bar: save state, Checklist, Publish, and everything less frequent behind "more". */
 export function TopBar(props: TopBarProps) {
+  const { t } = useTranslation();
+  const { status, workflow } = props;
+  const texts: Partial<Record<SaveStatus, string>> = {
+    saving: t("common.saving"),
+    saved: t("common.saved"),
+  };
+  return (
+    <>
+      <WorkflowHeader workflow={workflow} tab="editor" status={texts[status]}>
+        <Checklist
+          problems={props.problems}
+          graph={props.graph}
+          open={props.checklistOpen}
+          onOpenChange={props.onChecklistOpen}
+          onSelect={props.onSelect}
+        />
+        <PublishButton {...props} />
+        <MoreMenu workflow={workflow} onRestored={props.onRestored} />
+      </WorkflowHeader>
+      <SaveProblem status={status} graph={props.graph} retry={props.retry} />
+    </>
+  );
+}
+
+function PublishButton(props: TopBarProps) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const toast = useToast();
   const { workflow, status, problems } = props;
   const publish = usePublishWorkflow(workflow.id);
-  const enable = useSetWorkflowEnabled();
   const saving = status !== "idle" && status !== "saved";
   const tryPublish = () => {
     props.onAttempt();
@@ -81,120 +116,142 @@ export function TopBar(props: TopBarProps) {
     );
   };
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2">
-      <Link href="/workflows" className="text-sm text-muted hover:text-foreground">
-        {t("workflows.title")}
-      </Link>
-      <span aria-hidden="true" className="text-muted">
-        /
-      </span>
-      <span className="text-sm font-semibold">{workflow.name}</span>
-      <span role="status" className="text-xs text-muted">
-        {
-          {
-            saving: t("common.saving"),
-            saved: t("common.saved"),
-            error: t("workflows.saveFailed"),
-            idle: null,
-            conflict: t("workflows.editor.conflict"),
-          }[status]
-        }
-      </span>
-      {status === "error" ? (
-        <Button variant="secondary" onClick={props.retry}>
-          {t("workflows.editor.retry")}
-        </Button>
-      ) : null}
-      {status === "conflict" ? (
-        <>
-          <Button
-            variant="secondary"
-            onClick={() => navigator.clipboard.writeText(JSON.stringify(props.graph))}
-          >
-            {t("workflows.editor.copy")}
+    <Button disabled={publish.isPending || saving} onClick={tryPublish}>
+      {t("workflows.publish")}
+    </Button>
+  );
+}
+
+/** A draft that could not be saved gets its own row: it needs a decision before anything else. */
+function SaveProblem({
+  status,
+  graph,
+  retry,
+}: {
+  status: SaveStatus;
+  graph: Graph;
+  retry: () => void;
+}) {
+  const { t } = useTranslation();
+  if (status !== "error" && status !== "conflict") return null;
+  const conflict = status === "conflict";
+  return (
+    <div
+      role="alert"
+      className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b border-danger/40 bg-danger/8 px-4 py-2 text-sm"
+    >
+      <span>{t(conflict ? "workflows.editor.conflict" : "workflows.saveFailed")}</span>
+      <span className="flex gap-2">
+        {conflict ? (
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => navigator.clipboard.writeText(JSON.stringify(graph))}
+            >
+              {t("workflows.editor.copy")}
+            </Button>
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              {t("workflows.editor.reload")}
+            </Button>
+          </>
+        ) : (
+          <Button variant="secondary" onClick={retry}>
+            {t("workflows.editor.retry")}
           </Button>
-          <Button variant="secondary" onClick={() => window.location.reload()}>
-            {t("workflows.editor.reload")}
-          </Button>
-        </>
-      ) : null}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <ExportWorkflowButton workflowId={workflow.id} />
-        <Checklist
-          problems={problems}
-          graph={props.graph}
-          open={props.checklistOpen}
-          onOpenChange={props.onChecklistOpen}
-          onSelect={props.onSelect}
-        />
-        <RunDialog
-          revision={props.revision}
-          workflowId={workflow.id}
-          graph={props.graph}
-          disabled={saving}
-          onStarted={props.onRun}
-        >
-          <Play size={14} aria-hidden="true" />
-          {t("workflows.testRun")}
-        </RunDialog>
-        <Button variant="secondary" disabled={publish.isPending || saving} onClick={tryPublish}>
-          <Upload size={14} aria-hidden="true" />
-          {t("workflows.publish")}
-        </Button>
-        <VersionsDialog workflowId={workflow.id} onRestored={props.onRestored} />
-        <DeleteWorkflowButton workflow={workflow} />
-        <Link
-          href={`/workflows/${workflow.id}/runs`}
-          className="inline-flex items-center gap-1 text-sm text-muted hover:text-foreground"
-        >
-          <History size={14} aria-hidden="true" />
-          {t("workflows.runs")}
-        </Link>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <Switch
-            checked={workflow.enabled}
-            disabled={enable.isPending}
-            onCheckedChange={(enabled) =>
-              enable.mutate(
-                { path: { workflow_id: workflow.id }, body: { enabled } },
-                { onError: (error) => toast.add({ title: errorText(error) }) },
-              )
-            }
-          />
-          {t(workflow.enabled ? "workflows.canvas.isOn" : "workflows.canvas.isOff")}
-        </label>
-      </div>
+        )}
+      </span>
     </div>
   );
 }
 
+type MoreDialog = "versions" | "export" | "delete";
+
+function MoreMenu({
+  workflow,
+  onRestored,
+}: {
+  workflow: WorkflowResponse;
+  onRestored: () => void;
+}) {
+  const { t } = useTranslation();
+  const [dialog, setDialog] = useState<MoreDialog | null>(null);
+  // The dialogs live outside the menu, which unmounts its items as soon as one is chosen.
+  const control = (name: MoreDialog) => ({
+    open: dialog === name,
+    onOpenChange: (open: boolean) => setDialog(open ? name : null),
+  });
+  return (
+    <>
+      <MenuRoot>
+        <MenuTrigger
+          render={
+            <IconButton label={t("workflows.canvas.more")}>
+              <Ellipsis size={16} aria-hidden="true" />
+            </IconButton>
+          }
+        />
+        <MenuContent>
+          <MenuItem icon={<History size={14} />} onClick={() => setDialog("versions")}>
+            {t("workflows.versions")}
+          </MenuItem>
+          <MenuItem icon={<Download size={14} />} onClick={() => setDialog("export")}>
+            {t("workflows.resources.export")}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem danger icon={<Trash2 size={14} />} onClick={() => setDialog("delete")}>
+            {t("workflows.deleteWorkflow")}
+          </MenuItem>
+        </MenuContent>
+      </MenuRoot>
+      <VersionsDialog workflowId={workflow.id} onRestored={onRestored} {...control("versions")} />
+      <ExportWorkflowDialog workflowId={workflow.id} {...control("export")} />
+      <DeleteWorkflowDialog workflow={workflow} {...control("delete")} />
+    </>
+  );
+}
+
 /** Deletes the workflow with its versions and runs, after a confirmation, and goes back to the list. */
-function DeleteWorkflowButton({ workflow }: { workflow: WorkflowResponse }) {
+function DeleteWorkflowDialog({
+  workflow,
+  open,
+  onOpenChange,
+}: {
+  workflow: WorkflowResponse;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const toast = useToast();
   const router = useRouter();
   const remove = useDeleteWorkflow();
   return (
-    <ConfirmButton
-      variant="ghost"
-      title={t("workflows.deleteTitle", { name: workflow.name })}
-      description={t("workflows.deleteDescription")}
-      confirmLabel={t("common.delete")}
-      cancelLabel={t("common.cancel")}
-      disabled={remove.isPending}
-      onConfirm={() =>
-        remove.mutate(
-          { path: { workflow_id: workflow.id } },
-          {
-            onSuccess: () => router.push("/workflows"),
-            onError: (error) => toast.add({ title: errorText(error) }),
-          },
-        )
-      }
-    >
-      <Trash2 size={14} aria-hidden="true" />
-      <span className="sr-only">{t("workflows.deleteWorkflow")}</span>
-    </ConfirmButton>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t("workflows.deleteTitle", { name: workflow.name })}
+        description={t("workflows.deleteDescription")}
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={remove.isPending}
+            onClick={() =>
+              remove.mutate(
+                { path: { workflow_id: workflow.id } },
+                {
+                  onSuccess: () => router.push(ROUTES.workflows),
+                  onError: (error) => toast.add({ title: errorText(error) }),
+                },
+              )
+            }
+          >
+            {t("common.delete")}
+          </Button>
+        </div>
+      </DialogContent>
+    </DialogRoot>
   );
 }

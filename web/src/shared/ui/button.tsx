@@ -27,18 +27,27 @@ export type ButtonVariant = keyof typeof variants;
 
 export type ButtonProps = Omit<ComponentProps<typeof BaseButton>, "className"> & {
   variant?: ButtonVariant;
+  /** `sm` is for toolbars and panel headers. */
+  size?: "md" | "sm";
   className?: string;
 };
 
-export function Button({ variant = "primary", className, type = "button", ...props }: ButtonProps) {
+export function Button({
+  variant = "primary",
+  size = "md",
+  className,
+  type = "button",
+  ...props
+}: ButtonProps) {
   return (
     <BaseButton
       type={type}
       className={cx(
-        "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control px-4 text-sm font-medium whitespace-nowrap select-none",
+        "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control font-medium whitespace-nowrap select-none",
         "transition-[transform,filter,background-color,border-color,box-shadow,color] duration-150 motion-reduce:transition-none",
         "not-data-disabled:active:scale-[0.975] motion-reduce:active:scale-100",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        size === "sm" ? "h-7 gap-1.5 px-2.5 text-xs" : "h-9 gap-2 px-4 text-sm",
         variants[variant],
         className,
       )}

@@ -5,7 +5,6 @@ import "@xyflow/react/dist/style.css";
 import {
   Background,
   type Connection,
-  Controls,
   type Edge,
   ViewportPortal,
   Panel,
@@ -17,7 +16,7 @@ import {
 } from "@xyflow/react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useMemo, useState } from "react";
-import { Play } from "lucide-react";
+import { Play, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -26,7 +25,7 @@ import {
   useApiErrorText,
   type WorkflowResponse,
 } from "@/shared/api";
-import { FormError, PanelSkeleton } from "@/shared/ui";
+import { Button, FormError, IconButton, PanelSkeleton } from "@/shared/ui";
 
 import {
   connectionEdge,
@@ -42,13 +41,14 @@ import {
 } from "./graph";
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { useCurrentAdmin } from "@/features/session";
+import { CanvasControls } from "./canvas-controls";
+import { CanvasTools } from "./canvas-tools";
 import { edgeStatuses, outdated, stepStatuses } from "./canvas-run";
 import { insertStep, type Insertion } from "./insertion";
 import { NodePicker, STEP_MIME } from "./node-picker";
 import { Inspector, Timeline } from "./inspector";
-import { Button } from "@/shared/ui";
 import { CanvasMiniMap } from "./canvas-minimap";
-import { FIT_PADDING, openingViewport } from "./viewport";
+import { openingViewport } from "./viewport";
 import { NodeCard } from "./node-card";
 import { CanvasViewProvider } from "./canvas-context";
 import { FlowEdge } from "./flow-edge";
@@ -73,8 +73,18 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
   const workflow = useWorkflow(workflowId);
   // Restoring a version replaces the draft the canvas holds: start the canvas again from it.
   const [revision, setRevision] = useState(0);
-  if (workflow.isError) return <FormError>{errorText(workflow.error)}</FormError>;
-  if (!workflow.data) return <PanelSkeleton label={t("common.loading")} />;
+  if (workflow.isError)
+    return (
+      <div className="p-6">
+        <FormError>{errorText(workflow.error)}</FormError>
+      </div>
+    );
+  if (!workflow.data)
+    return (
+      <div className="p-6">
+        <PanelSkeleton label={t("common.loading")} />
+      </div>
+    );
   if (
     workflow.data.draft.version !== 1 ||
     (workflow.data.draft as Graph).nodes.some(
@@ -88,17 +98,15 @@ export function WorkflowEditor({ workflowId }: { workflowId: string }) {
       </div>
     );
   return (
-    <>
-      <div className="flex h-dvh max-h-dvh min-h-0 shrink-0 flex-col overflow-hidden">
-        <ReactFlowProvider>
-          <Editor
-            key={workflowId + revision}
-            workflow={workflow.data}
-            onRestored={() => setRevision((value) => value + 1)}
-          />
-        </ReactFlowProvider>
-      </div>
-    </>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <ReactFlowProvider>
+        <Editor
+          key={workflowId + revision}
+          workflow={workflow.data}
+          onRestored={() => setRevision((value) => value + 1)}
+        />
+      </ReactFlowProvider>
+    </div>
   );
 }
 
@@ -175,6 +183,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const problems = useWorkflowProblems(graph, server);
   const [checklistOpen, setChecklistOpen] = useState(false);
   const run = useRun(runId);
+  const saving = status !== "idle" && status !== "saved";
   const stale = useMemo(
     () => outdated(draft, run.data?.graph as Graph | undefined),
     [draft, run.data?.graph],
@@ -209,7 +218,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
             workflowId={workflow.id}
             graph={draft}
             revision={revision}
-            disabled={status !== "idle" && status !== "saved"}
+            disabled={saving}
             onStarted={setRunId}
           >
             <Play size={14} aria-hidden="true" />
@@ -337,7 +346,6 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         onAttempt={problems.attempt}
         onReported={report}
         onSelect={setSelected}
-        onRun={setRunId}
         onRestored={onRestored}
       />
       <div
@@ -385,7 +393,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
         {incompatible ? (
           <div
             role="alert"
-            className="absolute top-14 left-2 z-30 md:left-80 bg-surface p-2 text-danger"
+            className="absolute top-3 left-3 z-30 max-w-xs rounded-control border border-danger/40 bg-surface px-3 py-2 text-sm text-danger shadow-md md:left-[21rem]"
           >
             {t("workflows.editor.incompatible")}
           </div>
@@ -465,35 +473,27 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
                 if (box) void flow.setViewport(openingViewport(draft, box));
               }}
             >
-              <Panel position="top-left" className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  ref={trigger}
-                  className="rounded-control bg-primary px-3 py-1 text-sm text-white"
-                  onClick={() => setPicker({ at: center() })}
+              <CanvasTools
+                addRef={trigger}
+                onAdd={() => setPicker({ at: center() })}
+                onNote={() => setNotes([...notes, { ...center(), text: "" }])}
+              />
+              <Panel position="bottom-center">
+                <RunDialog
+                  variant="primary"
+                  workflowId={workflow.id}
+                  graph={draft}
+                  revision={revision}
+                  disabled={saving}
+                  onStarted={setRunId}
                 >
-                  + {t("workflows.editor.add")}
-                </button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setNotes([...notes, { ...center(), text: "" }])}
-                >
-                  + {t("workflows.editor.note")}
-                </Button>
-                {undo?.after === JSON.stringify(draft) ? (
-                  <Button variant="secondary" onClick={undoInsertion}>
-                    {t("workflows.editor.undo")}
-                  </Button>
-                ) : null}
-                {current ? (
-                  <Button variant="secondary" onClick={() => setInspect(true)}>
-                    {t("workflows.editor.inspect")}
-                  </Button>
-                ) : null}
+                  <Play size={14} aria-hidden="true" />
+                  {t("workflows.testRun")}
+                </RunDialog>
               </Panel>
               {offer && undo?.after === JSON.stringify(draft) ? (
                 <Panel
-                  position="bottom-center"
+                  position="top-center"
                   className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-surface p-3 text-sm shadow-lg"
                 >
                   <span>
@@ -531,7 +531,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
                   <div
                     key={i}
                     style={{ left: note.x, top: note.y }}
-                    className="nodrag nopan absolute flex rounded-control bg-amber-100 p-2 text-sm text-amber-950 shadow"
+                    className="nodrag nopan absolute flex items-start gap-1 rounded-control border border-warning/40 bg-surface p-2 text-sm shadow-sm"
                   >
                     <textarea
                       aria-label={t("workflows.editor.note")}
@@ -542,19 +542,32 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
                         )
                       }
                     />
-                    <button
-                      type="button"
-                      aria-label={t("common.delete")}
+                    <IconButton
+                      size="sm"
+                      variant="danger"
+                      label={t("common.delete")}
                       onClick={() => setNotes(notes.filter((_, j) => j !== i))}
                     >
-                      ×
-                    </button>
+                      <X size={14} aria-hidden="true" />
+                    </IconButton>
                   </div>
                 ))}
               </ViewportPortal>
               <Background gap={20} />
               <CanvasMiniMap />
-              <Controls fitViewOptions={{ maxZoom: 1, padding: FIT_PADDING }} />
+              <CanvasControls>
+                {undo?.after === JSON.stringify(draft) ? (
+                  <IconButton
+                    size="sm"
+                    side="top"
+                    label={t("workflows.editor.undo")}
+                    shortcut="Ctrl+Z"
+                    onClick={undoInsertion}
+                  >
+                    <Undo2 size={14} aria-hidden="true" />
+                  </IconButton>
+                ) : null}
+              </CanvasControls>
             </ReactFlow>
           </CanvasViewProvider>
         </div>
@@ -571,7 +584,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
             graph={graph}
             workflowId={workflow.id}
             revision={revision}
-            disabled={status !== "idle" && status !== "saved"}
+            disabled={saving}
             runId={runId}
             onRun={setRunId}
           >

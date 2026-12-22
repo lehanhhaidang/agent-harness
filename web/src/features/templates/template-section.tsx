@@ -29,12 +29,35 @@ export function TemplateSection({ kind }: { kind: TemplateKind }) {
         </h2>
         <p className="text-sm text-muted">{t(`templates.description.${kind}`)}</p>
       </div>
-      <CardGrid>
-        {templatesOf(kind).map((template) => (
-          <TemplateCard key={template.id} template={template} />
-        ))}
-      </CardGrid>
+      <TemplateGrid kind={kind} />
     </section>
+  );
+}
+
+/** The same templates behind a button, for a page whose list comes first. */
+export function TemplateDialog({ kind }: { kind: TemplateKind }) {
+  const { t } = useTranslation();
+  return (
+    <DialogRoot>
+      <DialogTrigger render={<Button variant="secondary" />}>{t("templates.title")}</DialogTrigger>
+      <DialogContent
+        title={t("templates.title")}
+        description={t(`templates.description.${kind}`)}
+        className="sm:max-w-4xl!"
+      >
+        <TemplateGrid kind={kind} />
+      </DialogContent>
+    </DialogRoot>
+  );
+}
+
+function TemplateGrid({ kind }: { kind: TemplateKind }) {
+  return (
+    <CardGrid>
+      {templatesOf(kind).map((template) => (
+        <TemplateCard key={template.id} template={template} />
+      ))}
+    </CardGrid>
   );
 }
 
