@@ -2,22 +2,33 @@
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from domain.workflows.collections import matches_type
 from domain.workflows.resource_nodes import Operation, Table, TableSchema
 from domain.workflows.rows import token
-from enums.workflows import RunTrigger
+from enums.workflows import NodeType, RunTrigger
 from libs.caller import WorkspaceId
-from models import WorkflowClaim, WorkflowFile, WorkflowRun, WorkflowTable, WorkflowTableRow
+from models import (
+    Workflow,
+    WorkflowClaim,
+    WorkflowFile,
+    WorkflowRun,
+    WorkflowTable,
+    WorkflowTableRow,
+    WorkflowVersion,
+)
 from services.workflows.resources import ClaimInfo, FileRef, TableInfo
 from services.workflows.run_contracts import NodeFailedError, WorkflowRunId
+
+RENEW_MARGIN = timedelta(days=1)
+"""A file in use is renewed once it lost this much of its time, so not on every tick."""
 
 
 def _digest(value: Any) -> str:
@@ -114,6 +125,25 @@ class SqlResourceStore:
             )
             row.id = ref.file_id
             session.add(row)
+
+    def renew_used_files(self, until: datetime) -> None:
+        uploads = select(WorkflowFile.workspace_id, WorkflowFile.id).where(
+            WorkflowFile.run_id.is_(None), WorkflowFile.expires_at < until - RENEW_MARGIN
+        )
+        graphs = select(Workflow.workspace_id, Workflow.draft, WorkflowVersion.graph).outerjoin(
+            WorkflowVersion,
+            and_(WorkflowVersion.workflow_id == Workflow.id, WorkflowVersion.version == Workflow.published_version),
+        )
+        with self.sessions.begin() as session:
+            due = {(ws, key) for ws, key in session.execute(uploads)}
+            if not due:
+                return
+            used: set[tuple[UUID, UUID]] = set()
+            for ws, draft, published in session.execute(graphs.where(Workflow.workspace_id.in_({ws for ws, _ in due}))):
+                used |= {(ws, key) for key in _extracted_files(draft) | _extracted_files(published)}
+            renewed = {key for _, key in due & used}
+            if renewed:
+                session.execute(update(WorkflowFile).where(WorkflowFile.id.in_(renewed)).values(expires_at=until))
 
     def expired_files(self, now: datetime) -> list[tuple[WorkspaceId, UUID]]:
         with self.sessions() as session:
@@ -218,3 +248,16 @@ class SqlResourceStore:
                     WorkflowClaim.state != "pending",
                 )
             )
+
+
+def _extracted_files(graph: Any) -> set[UUID]:
+    """Uploaded files the graph's Extract from file steps read, inside containers too."""
+    found: set[UUID] = set()
+    for node in graph.get("nodes", []) if isinstance(graph, dict) else []:
+        if not isinstance(node, dict) or node.get("type") != NodeType.EXTRACT_FROM_FILE:
+            continue
+        try:
+            found.add(UUID(str((node.get("settings") or {}).get("file_id"))))
+        except ValueError:
+            continue
+    return found

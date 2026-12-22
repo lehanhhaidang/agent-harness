@@ -49,7 +49,7 @@
       "newest": "Export saved draft",
       "chooseFile": "Choose file",
       "replaceFile": "Replace file",
-      "keptUntil": "Kept until {{at}}. Upload it again before then.",
+      "keptWhileUsed": "Kept while a workflow uses it.",
       "fileGone": "This file is no longer stored. Upload it again."
     }
   }

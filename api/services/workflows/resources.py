@@ -50,6 +50,10 @@ class ResourceStore(Protocol):
     Missing files, schema changes, and row conflicts raise NodeFailedError. Claims are unique
     per workflow, node and business key. Test runs cannot reserve production keys."""
 
+    def renew_used_files(self, until: datetime) -> None:
+        """Keep uploaded files that a draft or published workflow of their workspace reads until `until`."""
+        ...
+
     def expired_files(self, now: datetime) -> list[tuple[WorkspaceId, UUID]]: ...
     def forget_file(self, ws: WorkspaceId, key: UUID) -> None: ...
     def add_file(self, ws: WorkspaceId, run: WorkflowRunId | None, ref: FileRef) -> None: ...
@@ -98,8 +102,12 @@ class WorkflowResources:
         return self.store.claim(ws, run, node, key)
 
     def purge_expired(self) -> int:
-        """Delete bytes first so a storage failure leaves the record available for retry."""
-        expired = self.store.expired_files(utcnow())
+        """Files a workflow still uses are renewed, never deleted.
+
+        Delete bytes first so a storage failure leaves the record available for retry."""
+        now = utcnow()
+        self.store.renew_used_files(now + timedelta(days=self.limits.retention_days))
+        expired = self.store.expired_files(now)
         for ws, key in expired:
             self.files.delete(_key(ws, key))
             self.store.forget_file(ws, key)
