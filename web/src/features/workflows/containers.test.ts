@@ -98,7 +98,7 @@ it("grows to hold a new step and pushes what follows", () => {
       },
     ],
   }));
-  expect(nodesOf(store).get("each")?.size).toEqual({ width: 660, height: 280 });
+  expect(nodesOf(store).get("each")?.size).toEqual({ width: 690, height: 280 });
   expect(nodesOf(store).get("after")?.position.x).toBe(1000);
 });
 
