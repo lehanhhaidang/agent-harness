@@ -29,6 +29,7 @@ from services.knowledge.contracts import (
     EmbeddingProviders,
     ExternalKnowledgeBaseError,
     FileId,
+    GraphCleanup,
     IndexingCancelStore,
     IndexingProgressStore,
     IndexQueue,
@@ -59,6 +60,7 @@ class KnowledgeService:
     readers: ReaderAvailability
     progress: IndexingProgressStore | None = None
     cancels: IndexingCancelStore | None = None
+    graphs: GraphCleanup | None = None
 
     # ---------- knowledge bases ----------
 
@@ -123,6 +125,8 @@ class KnowledgeService:
     def delete(self, caller: AdminCaller, kb_id: KnowledgeBaseId) -> None:
         removed = self.store.delete_knowledge_base(caller.workspace_id, kb_id)
         self.files.delete(removed.keys)
+        if self.graphs is not None:
+            self.graphs.enqueue(caller.workspace_id, kb_id)
 
     def reader_statuses(self, caller: AdminCaller) -> list[ReaderStatus]:
         """Which readers this install offers and whether they answer, for choosing a knowledge base's reader."""
@@ -273,6 +277,8 @@ class KnowledgeService:
             self.progress.clear(doc_id)
         removed = self.store.delete_document(caller.workspace_id, kb_id, doc_id)
         self.files.delete(removed.keys)
+        if self.graphs is not None:
+            self.graphs.enqueue(caller.workspace_id, kb_id)
 
     # ---------- segments ----------
 

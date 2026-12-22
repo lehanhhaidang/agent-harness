@@ -324,6 +324,12 @@ class ExternalKnowledgeBaseError(KnowledgeError):
 # ---------- ports ----------
 
 
+class GraphCleanup(Protocol):
+    def enqueue(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> None:
+        """Take what was deleted out of the knowledge base's graph, in the background."""
+        ...
+
+
 class KnowledgeStore(Protocol):
     """Knowledge bases, documents, and segments, scoped by workspace.
 

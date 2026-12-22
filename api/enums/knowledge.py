@@ -112,3 +112,11 @@ class PropertyOperator(StrEnum):
     GTE = "gte"
     EMPTY = "empty"
     NOT_EMPTY = "not_empty"
+
+
+class GraphStatus(StrEnum):
+    """Where a document stands in its knowledge base's graph. No row: not built yet."""
+
+    BUILDING = "building"
+    READY = "ready"
+    ERROR = "error"

@@ -11,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.knowledge import ChunkMode, DocumentStatus, IdentityMode, ReaderKind
+from enums.knowledge import ChunkMode, DocumentStatus, GraphStatus, IdentityMode, ReaderKind
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.column_lengths import HASH_LENGTH, MODEL_LENGTH, NAME_LENGTH, PROVIDER_LENGTH, URL_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
@@ -137,6 +137,43 @@ class Segment(IdMixin, TimestampMixin, TypeBase):
     heading: Mapped[str] = mapped_column(String(HEADING_LENGTH), default="", server_default="")
     """Path of the section ("Chapter 1 > Leave"), searched and embedded with the content; empty outside any
     section and for documents indexed before headings were kept."""
+
+
+class KnowledgeGraph(IdMixin, TimestampMixin, TypeBase):
+    """A knowledge base's graph settings: one row per base, absent until first saved."""
+
+    __tablename__ = "knowledge_graphs"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), unique=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    provider: Mapped[str | None] = mapped_column(String(PROVIDER_LENGTH), default=None)
+    model: Mapped[str | None] = mapped_column(String(MODEL_LENGTH), default=None)
+    guidance: Mapped[str] = mapped_column(LongText, default="")
+
+
+class DocumentGraph(IdMixin, TimestampMixin, TypeBase):
+    """A document's place in the graph. `document_id` has no foreign key: the row outlives a deleted document
+    until the document is taken out of the graph too."""
+
+    __tablename__ = "document_graphs"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    knowledge_base_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[UUID] = mapped_column(StringUUID, unique=True)
+    status: Mapped[GraphStatus] = mapped_column(EnumText(GraphStatus))
+    indexed_version: Mapped[str] = mapped_column(String(HASH_LENGTH))
+    """The document's `indexed_version` that was built."""
+    settings_version: Mapped[str] = mapped_column(String(HASH_LENGTH))
+    segment_ids: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
+    """The built passages in order; the engine names a passage by its place here."""
+    error: Mapped[str | None] = mapped_column(LongText, default=None)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class AppKnowledgeBase(IdMixin, TimestampMixin, TypeBase):

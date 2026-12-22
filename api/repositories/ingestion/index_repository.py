@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from adapters.vector_store import pgvector_index
 from enums.knowledge import DocumentStatus
 from libs.caller import WorkspaceId
-from models import Document, KnowledgeBase, Segment, UploadedFile
+from models import Document, DocumentGraph, KnowledgeBase, Segment, UploadedFile
 from repositories.knowledge.knowledge_repository import knowledge_base_settings
 from services.files.contracts import FileKey
 from services.ingestion.indexing import IndexedDocument, IndexJob
@@ -58,6 +58,16 @@ class SqlIndexStore:
                     warnings=list(result.warnings),
                     indexed_version=result.version,
                 )
+            )
+            # The segments have new ids even when the version is the same, so the graph must be built from them.
+            session.execute(
+                update(DocumentGraph)
+                .where(
+                    DocumentGraph.workspace_id == job.workspace_id,
+                    DocumentGraph.knowledge_base_id == job.knowledge_base_id,
+                    DocumentGraph.document_id == job.document_id,
+                )
+                .values(indexed_version="")
             )
             return True
 

@@ -25,13 +25,13 @@ from domain.knowledge.properties import (
     PropertyField,
 )
 from domain.prompts.citations import CITATION_GUIDANCE
-from domain.prompts.knowledge import Passage, source_blocks
+from domain.prompts.knowledge import Passage, relations_block, source_blocks
 from enums.knowledge import PropertyOperator
 from enums.tools import ToolErrorCode
 from libs.caller import AppId, WorkspaceId
 from providers.tool.base import NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.apps.contracts import AppNotFoundError
-from services.chat.citations import ref_of
+from services.chat.citations import ref_of, relation_facts
 from services.chat.contracts import MessageSource, ToolOutcome
 from services.knowledge.contracts import DocumentId
 from services.retrieval.contracts import (
@@ -39,6 +39,7 @@ from services.retrieval.contracts import (
     DocumentContextRequest,
     FilterableField,
     KnowledgeBaseSummary,
+    KnowledgeRelation,
     Requester,
     RetrievedChunk,
 )
@@ -274,7 +275,7 @@ class KnowledgeToolPlugin(NativeToolPlugin):
                     seen.passages.add(key)
         if not fresh:
             return ToolOutcome.ok(ALL_PASSAGES_ALREADY_SHOWN)
-        return _chunks_outcome(fresh, len(result.chunks) - len(fresh))
+        return _chunks_outcome(fresh, len(result.chunks) - len(fresh), result.relations)
 
     def _read_context(self, invocation: ToolInvocation) -> ToolOutcome:
         args = parse_arguments(ReadDocumentContextArgs, invocation.call.arguments)
@@ -299,7 +300,9 @@ class KnowledgeToolPlugin(NativeToolPlugin):
         return _chunks_outcome(chunks)
 
 
-def _chunks_outcome(chunks: Sequence[RetrievedChunk], omitted: int = 0) -> ToolOutcome:
+def _chunks_outcome(
+    chunks: Sequence[RetrievedChunk], omitted: int = 0, relations: Sequence[KnowledgeRelation] = ()
+) -> ToolOutcome:
     sources = tuple(
         MessageSource(
             position=0,
@@ -330,6 +333,9 @@ def _chunks_outcome(chunks: Sequence[RetrievedChunk], omitted: int = 0) -> ToolO
         ]
     )
     text = f"{CITATION_GUIDANCE}\n\n{text}"
+    facts = relation_facts(relations, sources)
+    if facts:
+        text += f"\n{relations_block(facts)}"
     if omitted:
         text += f"\n({omitted} matching passage(s) already returned earlier in this turn were omitted.)"
     return ToolOutcome.ok(text, sources=sources)

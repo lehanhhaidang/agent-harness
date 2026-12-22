@@ -80,6 +80,14 @@ class RetrievedChunkResponse(BaseModel):
     children: list[MatchedChildResponse]
     heading: str
     """Path of the chunk's section, such as "Chapter 1 > Leave"; empty when it has none."""
+    from_graph: bool
+    """Added by the knowledge graph; such a chunk has no search score."""
+
+
+class KnowledgeRelationResponse(BaseModel):
+    source: str
+    target: str
+    description: str
 
 
 class RetrievalTestResponse(BaseModel):
@@ -87,6 +95,7 @@ class RetrievalTestResponse(BaseModel):
     """The method used; None for an external knowledge base, whose service decides."""
     warnings: list[RetrievalWarning]
     chunks: list[RetrievedChunkResponse]
+    relations: list[KnowledgeRelationResponse]
 
 
 class RerankProviderResponse(BaseModel):
@@ -134,7 +143,13 @@ def test_retrieval(
 
 def _result(result: RetrievalResult) -> RetrievalTestResponse:
     return RetrievalTestResponse(
-        method=result.method, warnings=list(result.warnings), chunks=[_chunk(c) for c in result.chunks]
+        method=result.method,
+        warnings=list(result.warnings),
+        chunks=[_chunk(c) for c in result.chunks],
+        relations=[
+            KnowledgeRelationResponse(source=r.source, target=r.target, description=r.description)
+            for r in result.relations
+        ],
     )
 
 
@@ -154,6 +169,7 @@ def _chunk(chunk: RetrievedChunk) -> RetrievedChunkResponse:
             for c in chunk.children
         ],
         heading=chunk.heading,
+        from_graph=chunk.from_graph,
     )
 
 

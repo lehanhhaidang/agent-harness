@@ -13,6 +13,7 @@ vi.mock("./knowledge-queries", () => {
     document_name: "contract.pdf",
     position: 1,
     page: 7,
+    from_graph: false,
     score: 0.9,
     vector_score: null,
     keyword_score: 0.9,
@@ -28,6 +29,7 @@ vi.mock("./knowledge-queries", () => {
       data: {
         method: "full_text",
         warnings: [],
+        relations: [],
         chunks: [
           {
             ...chunk,

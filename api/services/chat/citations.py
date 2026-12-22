@@ -1,12 +1,14 @@
 """An answer while it is written: which sources it cites, and the text readers see (spec P4-16)."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from operator import itemgetter
 
 from domain.prompts.citations import replace_markers, source_ref, split_unfinished
+from domain.prompts.knowledge import RelationFact
 from services.chat.contracts import MessageSource
 from services.chat.events import EXCERPT_CHARS, RetrievedSource
+from services.retrieval.contracts import KnowledgeRelation
 
 
 class CitedAnswer:
@@ -126,3 +128,16 @@ def shown_sources(sources: Sequence[MessageSource]) -> list[RetrievedSource]:
         )
         for number, source in cited
     ]
+
+
+def relation_facts(
+    relations: Iterable[KnowledgeRelation], sources: Sequence[MessageSource]
+) -> tuple[RelationFact, ...]:
+    """The relations stated in `sources`, each with the ids to cite."""
+    refs = {source.segment_id: ref_of(source) for source in sources if source.segment_id is not None}
+    facts = []
+    for relation in relations:
+        stated_in = tuple(refs[segment_id] for segment_id in relation.segment_ids if segment_id in refs)
+        if stated_in:
+            facts.append(RelationFact(relation.source, relation.target, relation.description, stated_in))
+    return tuple(facts)

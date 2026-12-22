@@ -3047,6 +3047,100 @@ export type KnowledgeBaseResponse = {
 };
 
 /**
+ * KnowledgeGraphBody
+ */
+export type KnowledgeGraphBody = {
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Guidance
+     */
+    guidance?: string;
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+};
+
+/**
+ * KnowledgeGraphResponse
+ */
+export type KnowledgeGraphResponse = {
+    /**
+     * Building
+     */
+    building: number;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Guidance
+     */
+    guidance: string;
+    /**
+     * Model
+     */
+    model: string | null;
+    /**
+     * Outdated
+     */
+    outdated: number;
+    /**
+     * Passages
+     */
+    passages: number;
+    /**
+     * Passages To Build
+     */
+    passages_to_build: number;
+    /**
+     * Provider
+     */
+    provider: string | null;
+    /**
+     * Ready
+     */
+    ready: number;
+    /**
+     * Waiting
+     */
+    waiting: number;
+};
+
+/**
+ * KnowledgeRelationResponse
+ */
+export type KnowledgeRelationResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Source
+     */
+    source: string;
+    /**
+     * Target
+     */
+    target: string;
+};
+
+/**
  * LastRunResponse
  */
 export type LastRunResponse = {
@@ -4294,6 +4388,10 @@ export type RetrievalTestResponse = {
     chunks: Array<RetrievedChunkResponse>;
     method: RetrievalMethod | null;
     /**
+     * Relations
+     */
+    relations: Array<KnowledgeRelationResponse>;
+    /**
      * Warnings
      */
     warnings: Array<RetrievalWarning>;
@@ -4302,7 +4400,7 @@ export type RetrievalTestResponse = {
 /**
  * RetrievalWarning
  */
-export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed' | 'rerank_failed';
+export type RetrievalWarning = 'query_embedding_failed' | 'no_vectors' | 'no_keywords' | 'external_failed' | 'rerank_failed' | 'graph_failed';
 
 /**
  * RetrievedChunkResponse
@@ -4324,6 +4422,10 @@ export type RetrievedChunkResponse = {
      * Document Name
      */
     document_name: string;
+    /**
+     * From Graph
+     */
+    from_graph: boolean;
     /**
      * Heading
      */
@@ -8971,6 +9073,96 @@ export type SetSegmentEnabledResponses = {
 };
 
 export type SetSegmentEnabledResponse = SetSegmentEnabledResponses[keyof SetSegmentEnabledResponses];
+
+export type GetKnowledgeGraphData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/graph';
+};
+
+export type GetKnowledgeGraphErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetKnowledgeGraphError = GetKnowledgeGraphErrors[keyof GetKnowledgeGraphErrors];
+
+export type GetKnowledgeGraphResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeGraphResponse;
+};
+
+export type GetKnowledgeGraphResponse = GetKnowledgeGraphResponses[keyof GetKnowledgeGraphResponses];
+
+export type SaveKnowledgeGraphData = {
+    body: KnowledgeGraphBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/graph';
+};
+
+export type SaveKnowledgeGraphErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveKnowledgeGraphError = SaveKnowledgeGraphErrors[keyof SaveKnowledgeGraphErrors];
+
+export type SaveKnowledgeGraphResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeGraphResponse;
+};
+
+export type SaveKnowledgeGraphResponse = SaveKnowledgeGraphResponses[keyof SaveKnowledgeGraphResponses];
+
+export type RebuildKnowledgeGraphData = {
+    body?: never;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/graph/rebuild';
+};
+
+export type RebuildKnowledgeGraphErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RebuildKnowledgeGraphError = RebuildKnowledgeGraphErrors[keyof RebuildKnowledgeGraphErrors];
+
+export type RebuildKnowledgeGraphResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeGraphResponse;
+};
+
+export type RebuildKnowledgeGraphResponse = RebuildKnowledgeGraphResponses[keyof RebuildKnowledgeGraphResponses];
 
 export type SetPropertyFieldsData = {
     body: PropertyFieldsBody;

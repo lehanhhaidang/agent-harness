@@ -26,7 +26,7 @@ DEFAULT_GUIDANCE = (
 )
 """A suggested default; admins choose where the block goes with `{{knowledge}}`."""
 
-_TAG = re.compile(r"<(/?)(knowledge|source)\b", re.IGNORECASE)
+_TAG = re.compile(r"<(/?)(knowledge|source|relations)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,11 +42,37 @@ class Passage:
     """Path of the passage's section, so the model can name it; left out of the tag when empty."""
 
 
-def knowledge_block(passages: Sequence[Passage]) -> str:
+@dataclass(frozen=True, slots=True)
+class RelationFact:
+    """How two things named in the documents relate, and the ids of the passages that say so."""
+
+    source: str
+    target: str
+    description: str
+    refs: tuple[str, ...]
+
+
+def knowledge_block(passages: Sequence[Passage], relations: Sequence[RelationFact] = ()) -> str:
     """The guidance and the numbered passages inside `<knowledge>` tags; empty without passages."""
     if not passages:
         return ""
-    return "\n".join((DEFAULT_GUIDANCE, "", "<knowledge>", source_blocks(passages), "</knowledge>"))
+    lines = [DEFAULT_GUIDANCE, "", "<knowledge>", source_blocks(passages)]
+    if relations:
+        lines.append(relations_block(relations))
+    return "\n".join((*lines, "</knowledge>"))
+
+
+def relations_block(relations: Sequence[RelationFact]) -> str:
+    """What the knowledge graph says, with the passages to check and cite. The graph only points the way: a model
+    wrote it from the passages, so the passages have the last word."""
+    lines = [
+        '<relations note="How things named in the documents relate. Follow them to the sources they list; '
+        'cite the sources, not this list.">'
+    ]
+    for r in relations:
+        fact = " ".join(_neutralized(f"{r.source} -- {r.target}: {r.description}").split())
+        lines.append(f"- {fact} (sources: {', '.join(r.refs)})")
+    return "\n".join((*lines, "</relations>"))
 
 
 def source_blocks(passages: Sequence[Passage]) -> str:

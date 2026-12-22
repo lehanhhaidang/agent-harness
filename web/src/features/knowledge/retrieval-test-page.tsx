@@ -205,6 +205,21 @@ function TestResult({ result }: { result: RetrievalTestResponse }) {
           <ResultChunk key={chunk.segment_id ?? `external-${index}`} chunk={chunk} />
         ))}
       </ol>
+      {result.relations.length ? (
+        <section className="flex flex-col gap-2 text-sm">
+          <h3 className="font-medium">{t("knowledge.test.relations")}</h3>
+          <ul className="flex flex-col gap-1">
+            {result.relations.map((relation) => (
+              <li key={`${relation.source}|${relation.target}|${relation.description}`}>
+                <span className="font-medium">
+                  {relation.source} – {relation.target}
+                </span>
+                <span className="text-muted">: {relation.description}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </Panel>
   );
 }
@@ -218,11 +233,17 @@ function ResultChunk({ chunk }: { chunk: RetrievedChunkResponse }) {
   return (
     <li className="flex flex-col gap-2 rounded-control border border-border p-3 text-sm">
       <p className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
-        <span className="font-medium text-foreground">
-          {t("knowledge.test.score", { score: score(chunk.score) })}
-        </span>
-        <span>{t("knowledge.test.vector", { score: score(chunk.vector_score) })}</span>
-        <span>{t("knowledge.test.keyword", { score: score(chunk.keyword_score) })}</span>
+        {chunk.from_graph ? (
+          <span className="font-medium text-foreground">{t("knowledge.test.fromGraph")}</span>
+        ) : (
+          <>
+            <span className="font-medium text-foreground">
+              {t("knowledge.test.score", { score: score(chunk.score) })}
+            </span>
+            <span>{t("knowledge.test.vector", { score: score(chunk.vector_score) })}</span>
+            <span>{t("knowledge.test.keyword", { score: score(chunk.keyword_score) })}</span>
+          </>
+        )}
         <span>
           {chunk.document_name || t("knowledge.test.untitled")}
           {chunk.page ? ` · ${t("knowledge.page", { page: chunk.page })}` : ""}

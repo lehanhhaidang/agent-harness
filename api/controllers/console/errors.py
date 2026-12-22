@@ -85,6 +85,7 @@ from services.knowledge.contracts import (
     SegmentNotFoundError,
     UnreadableFileError,
 )
+from services.knowledge_graph.contracts import InvalidGraphSettingsError
 from services.mcp.contracts import (
     InvalidMcpServerError,
     McpClientIdNeededError,
@@ -311,6 +312,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     FileContentMismatchError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_content_mismatch"),
     InvalidUploadLimitsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_upload_limits"),
     ExternalKnowledgeBaseError: (status.HTTP_409_CONFLICT, "external_knowledge_base"),
+    InvalidGraphSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_graph_settings"),
     PendingFileNotFoundError: (status.HTTP_404_NOT_FOUND, "pending_file_not_found"),
     UnreadableFileError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unreadable_file"),
     ExternalApiNotFoundError: (status.HTTP_404_NOT_FOUND, "external_api_not_found"),
