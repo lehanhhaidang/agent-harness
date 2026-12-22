@@ -304,10 +304,11 @@ def _escape_markdown(text: str) -> str:
     return QUOTE_PREFIX.sub(lambda m: "".join(r"\>" for _ in m.group(1)), escaped)
 
 
-def _best_cut(text: str, budget: int) -> int:
+def _best_cut(text: str, budget: int, after: int = 0) -> int:
+    """The last separator past `after` within `budget`, or `budget` when there is none."""
     for sep in ("\n\n", "\n", " "):
         pos = text.rfind(sep, 0, budget + 1)
-        if pos > 0:
+        if pos > after:
             return pos
     return budget
 
@@ -352,14 +353,17 @@ def _split_markdown(text: str, limit: int) -> list[str]:
 
 
 def _take_markdown_chunk(text: str, limit: int) -> tuple[str, int, tuple[str, str] | None]:
-    cut = _best_cut(text, limit)
+    # A cut right after an opening fence would keep only the fence, and the reopened remainder would never shrink.
+    first_line = text.split("\n", 1)[0]
+    header = len(first_line) if FENCE_PATTERN.match(first_line) else 0
+    cut = _best_cut(text, limit, header)
     chunk = text[:cut].rstrip("\n")
     fence = _track_fence(chunk)
     if fence is None:
         return chunk, cut, None
     close_marker = f"\n{fence[0]}"
     if len(chunk) + len(close_marker) > limit:
-        cut = _best_cut(text, max(1, limit - len(close_marker)))
+        cut = _best_cut(text, max(1, limit - len(close_marker)), header)
         chunk = text[:cut].rstrip("\n")
         fence = _track_fence(chunk)
         if fence is None:

@@ -9,6 +9,7 @@ import { useApiErrorText } from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 
+import { chatAddress } from "./chat-address";
 import { ChoiceSetting, TextSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 
@@ -123,9 +124,7 @@ function RecentChats({
               <Button
                 variant="ghost"
                 className="h-auto w-full justify-start px-2 py-1 text-left font-normal whitespace-normal text-foreground"
-                onClick={() =>
-                  onPick(chat.kind === "channel" && chat.username ? `@${chat.username}` : chat.id)
-                }
+                onClick={() => onPick(chatAddress(channel, chat))}
               >
                 <span>{chat.title}</span>
                 <span className="text-xs text-muted">
