@@ -135,7 +135,7 @@ class FakeChannelState:
     buttons: dict[str, ButtonActionData] = field(default_factory=dict)
     pending: dict[RunId, PendingChannelDelivery] = field(default_factory=dict)
     claims: set[tuple[RunId, str]] = field(default_factory=set)
-    new_conv: set[tuple[DeploymentId, str]] = field(default_factory=set)
+    new_conv: set[tuple[DeploymentId, str, str]] = field(default_factory=set)
     reloads: int = 0
 
     def mark_seen_update(self, deployment_id: DeploymentId, update_id: str, *, ttl_seconds: int) -> bool:
@@ -170,11 +170,11 @@ class FakeChannelState:
     def pop_pending_delivery(self, run_id: RunId) -> PendingChannelDelivery | None:
         return self.pending.pop(run_id, None)
 
-    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> None:
-        self.new_conv.add((deployment_id, sender_id))
+    def mark_new_conversation(self, deployment_id: DeploymentId, sender_id: str, scope: str) -> None:
+        self.new_conv.add((deployment_id, sender_id, scope))
 
-    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str) -> bool:
-        key = (deployment_id, sender_id)
+    def consume_new_conversation(self, deployment_id: DeploymentId, sender_id: str, scope: str) -> bool:
+        key = (deployment_id, sender_id, scope)
         if key in self.new_conv:
             self.new_conv.remove(key)
             return True
@@ -205,11 +205,13 @@ class FakeEventStream:
 class FakeChatService:
     started: list[tuple[ChatCaller, Any, str]] = field(default_factory=list)
     rate_limit: bool = False
+    scopes: list[str | None] = field(default_factory=list)
 
-    def start(self, caller: ChatCaller, conversation_id: Any, question: str) -> StartedRun:
+    def start(self, caller: ChatCaller, conversation_id: Any, question: str, *, scope: str | None = None) -> StartedRun:
         if self.rate_limit:
             raise RateLimitedError(5)
         self.started.append((caller, conversation_id, question))
+        self.scopes.append(scope)
         return StartedRun(run_id=RUN_ID, conversation_id=CONV_ID, read_from="0-0")
 
     def run(self, caller: ChatCaller, run_id: RunId) -> RunRecord:
@@ -486,6 +488,25 @@ def test_the_bot_may_notify_everyone_only_when_the_deployment_allows_it(allowed:
     service.handle_message(DEP, InboundMessage("e1", "42", "private", "Dang", "42", "Dang", None, "/new"))
 
     assert plugin.everyone == [allowed]
+
+
+def test_a_private_chat_and_each_channel_are_separate_conversations() -> None:
+    service, _, _, _, _, _, chat, _ = _make_harness(
+        channel="discord", settings=ChannelDeploymentSettings(receive_mode=ChannelReceiveMode.GATEWAY)
+    )
+
+    def say(update: str, chat_id: str, kind: Any, text: str) -> None:
+        service.handle_message(DEP, InboundMessage(update, chat_id, kind, "x", "7", "Dang", None, text, True))
+
+    say("s1", "900", "private", "a secret")
+    say("s2", "100", "channel", "hello")
+    say("s3", "200", "channel", "hello")
+    say("s4", "100", "channel", "/new")
+    say("s5", "900", "private", "still here")
+    say("s6", "100", "channel", "fresh start")
+
+    assert chat.scopes == ["private:900", "channel:100", "channel:200", "private:900", "channel:100"]
+    assert [conversation for _, conversation, _ in chat.started] == ["latest"] * 4 + [None]
 
 
 def test_discord_scope_answers_dm_and_mentions_only() -> None:

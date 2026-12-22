@@ -94,22 +94,24 @@ class InMemoryChatStore:
     def __init__(self) -> None:
         self.conversations: dict[ConversationId, Owner] = {}
         self.titles: dict[ConversationId, str | None] = {}
+        self.scopes: dict[ConversationId, str | None] = {}
         self.runs: dict[RunId, RunRecord] = {}
         self.outcomes: dict[RunId, RunOutcome] = {}
         self.history_enabled = True
         self.parents: dict[RunId, RunId | None] = {}
 
-    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId:
+    def start_conversation(self, owner: Owner, title: str | None = None, scope: str | None = None) -> ConversationId:
         conversation_id = ConversationId(uuid4())
         self.conversations[conversation_id] = owner
         self.titles[conversation_id] = title
+        self.scopes[conversation_id] = scope
         return conversation_id
 
     def conversation_exists(self, owner: Owner, conversation_id: ConversationId) -> bool:
         return self.conversations.get(conversation_id) == owner
 
-    def latest_conversation(self, owner: Owner) -> ConversationId | None:
-        owned = [cid for cid, c_owner in self.conversations.items() if c_owner == owner]
+    def latest_conversation(self, owner: Owner, scope: str | None = None) -> ConversationId | None:
+        owned = [cid for cid, c_owner in self.conversations.items() if c_owner == owner and self.scopes[cid] == scope]
         return owned[-1] if owned else None
 
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:

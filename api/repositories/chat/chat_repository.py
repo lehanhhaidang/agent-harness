@@ -187,7 +187,7 @@ class SqlChatStore:
 
     # ConversationStore
 
-    def start_conversation(self, owner: Owner, title: str | None = None) -> ConversationId:
+    def start_conversation(self, owner: Owner, title: str | None = None, scope: str | None = None) -> ConversationId:
         with self._sessions.begin() as session:
             row = Conversation(
                 workspace_id=owner.workspace_id,
@@ -195,6 +195,7 @@ class SqlChatStore:
                 deployment_id=owner.deployment_id,
                 end_user_id=owner.end_user_id,
                 title=title,
+                scope=scope,
             )
             session.add(row)
             session.flush()
@@ -213,7 +214,7 @@ class SqlChatStore:
         with self._sessions() as session:
             return bool(session.scalar(statement))
 
-    def latest_conversation(self, owner: Owner) -> ConversationId | None:
+    def latest_conversation(self, owner: Owner, scope: str | None = None) -> ConversationId | None:
         statement = (
             select(Conversation.id)
             .where(
@@ -221,6 +222,7 @@ class SqlChatStore:
                 Conversation.app_id == owner.app_id,
                 Conversation.deployment_id == owner.deployment_id,
                 Conversation.end_user_id == owner.end_user_id,
+                Conversation.scope == scope,
             )
             .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
             .limit(1)

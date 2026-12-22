@@ -39,3 +39,13 @@ def test_a_pending_reply_is_read_claimed_once_and_removed(redis_client: Redis) -
 
 def test_reading_a_run_without_events_returns_at_once(redis_client: Redis) -> None:
     assert RedisRunEventStream(redis_client, 60).read(RunId(uuid4()), "0-0", READ_NOW_MS) == []
+
+
+def test_new_conversation_is_remembered_per_place(redis_client: Redis) -> None:
+    state, deployment = RedisChannelState(redis_client), DeploymentId(uuid4())
+
+    state.mark_new_conversation(deployment, "7", "channel:100")
+
+    assert not state.consume_new_conversation(deployment, "7", "private:900")
+    assert state.consume_new_conversation(deployment, "7", "channel:100")
+    assert not state.consume_new_conversation(deployment, "7", "channel:100")

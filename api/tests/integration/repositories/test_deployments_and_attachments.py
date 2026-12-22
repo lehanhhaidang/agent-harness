@@ -89,6 +89,25 @@ def test_end_users_and_conversations_are_isolated_per_deployment(session_factory
         chat.get_run(same_user_wrong_dep, run1)
 
 
+def test_the_latest_conversation_is_found_per_place(session_factory: sessionmaker[Session]) -> None:
+    workspace_id, app_id = _seed_workspace_and_app(session_factory)
+    deployment = _add_widget_deployment(session_factory, workspace_id, app_id, "dep-places")
+    public = SqlPublicAppDirectory(session_factory).find_by_code("dep-places")
+    assert public is not None
+    user = SqlEndUserStore(session_factory).upsert(public, "u-1", is_anonymous=False)
+    owner = Owner(workspace_id=workspace_id, app_id=app_id, deployment_id=deployment, end_user_id=user)
+    chat = SqlChatStore(session_factory)
+
+    unscoped = chat.start_conversation(owner)
+    private = chat.start_conversation(owner, scope="private:900")
+    channel = chat.start_conversation(owner, scope="channel:100")
+
+    assert chat.latest_conversation(owner) == unscoped
+    assert chat.latest_conversation(owner, "private:900") == private
+    assert chat.latest_conversation(owner, "channel:100") == channel
+    assert chat.latest_conversation(owner, "channel:200") is None
+
+
 def test_message_attachments_persist_order_restrict_file_delete_and_cascade(
     session_factory: sessionmaker[Session],
 ) -> None:
