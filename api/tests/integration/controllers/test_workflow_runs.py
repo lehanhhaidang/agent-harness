@@ -54,7 +54,14 @@ def setup(client: TestClient, answers: list[str]) -> tuple[dict[str, str], Answe
 
 
 def node(key: str, node_type: str, **settings: Any) -> dict:
-    return {"key": key, "type": node_type, "title": key, "position": {"x": 0, "y": 0}, "settings": settings}
+    return {
+        "version": 1,
+        "key": key,
+        "type": node_type,
+        "title": key,
+        "position": {"x": 0, "y": 0},
+        "settings": settings,
+    }
 
 
 def edge(source: str, target: str, handle: str = "out") -> dict:
@@ -63,7 +70,9 @@ def edge(source: str, target: str, handle: str = "out") -> dict:
 
 def workflow(client: TestClient, csrf: dict[str, str], nodes: list[dict], edges: list[dict]) -> str:
     created = client.post(BASE, json={"name": f"wf-{len(nodes)}-{len(edges)}"}, headers=csrf).json()
-    saved = client.put(f"{BASE}/{created['id']}/draft", json={"graph": {"nodes": nodes, "edges": edges}}, headers=csrf)
+    saved = client.put(
+        f"{BASE}/{created['id']}/draft", json={"graph": {"version": 1, "nodes": nodes, "edges": edges}}, headers=csrf
+    )
     assert saved.json()["problems"] == [], saved.json()
     return created["id"]
 
@@ -210,3 +219,52 @@ def test_a_tool_step_left_running_by_a_dead_worker_is_not_called_again(client: T
     result = client.get(f"{BASE}/runs/{run_id}").json()
     assert (result["status"], result["error_code"]) == ("failed", "tool_outcome_unknown")
     assert client.get("/console/api/audit-events", params={"tool": "current_time"}).json() == []
+
+
+def test_filter_preserves_provenance_and_rejects_invalid_rows(client: TestClient) -> None:
+    csrf, runner = setup(client, [])
+    rules = [{"path": ["score"], "kind": "number", "operator": "ge", "value": 75}]
+    nodes = [
+        node("start", "start"),
+        node(
+            "keep",
+            "filter",
+            source={"node_key": "start", "port": "out", "path": ["body", "rows"]},
+            match="all",
+            rules=rules,
+        ),
+        node(
+            "check", "filter", source={"node_key": "keep", "port": "out", "path": ["items"]}, match="any", rules=rules
+        ),
+        node("end", "end"),
+    ]
+    key = workflow(client, csrf, nodes, [edge("start", "keep"), edge("keep", "check"), edge("check", "end")])
+    record = client.get(f"{BASE}/{key}").json()
+    catalog = {entry["type"]: entry for entry in record["catalog"]}
+    assert catalog["filter"]["operators"]["number"]
+    assert catalog["filter"]["mode"] == "collection"
+    sample = {"rows": [{"score": 41}, {"score": 82}, {"score": 75}]}
+    preview = client.post(
+        f"{BASE}/preview/filter", headers=csrf, json={"settings": nodes[1]["settings"], "sample": {"body": sample}}
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["kept"] == 2
+    assert [row["sources"][0]["index"] for row in preview.json()["items"]] == [1, 2]
+    invalid = {"rows": [{"score": 41}, {"score": "82"}]}
+    error = client.post(
+        f"{BASE}/preview/filter", headers=csrf, json={"settings": nodes[1]["settings"], "sample": {"body": invalid}}
+    ).json()
+    assert error["error"] == "item_type_mismatch"
+    assert "Item 2" in error["message"]
+    assert "items" not in error
+    result = run(client, csrf, key, body=sample)
+    assert result["status"] == "succeeded", result
+    steps = by_key(result)
+    output = steps["keep"]["outputs"]
+    assert (output["received"], output["kept"], output["removed"]) == (3, 2, 1)
+    assert steps["check"]["outputs"]["items"] == output["items"]
+    assert [row["sources"][0]["index"] for row in output["items"]] == [1, 2]
+    failed = run(client, csrf, key, body={"rows": [{"score": 41}, {"score": "82"}]})
+    assert by_key(failed)["keep"]["error_code"] == "item_type_mismatch"
+    assert "check" not in by_key(failed)
+    assert not runner.requests

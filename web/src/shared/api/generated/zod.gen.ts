@@ -1135,6 +1135,48 @@ export const zNodeRunStatus = z.enum([
 ]);
 
 /**
+ * NodeType
+ */
+export const zNodeType = z.enum([
+    'filter',
+    'start',
+    'agent',
+    'llm',
+    'tool',
+    'knowledge',
+    'condition',
+    'for_each',
+    'loop',
+    'ask',
+    'template',
+    'send',
+    'end'
+]);
+
+/**
+ * NodeDefinitionResponse
+ */
+export const zNodeDefinitionResponse = z.object({
+    aliases: z.array(z.string()),
+    collection_fields: z.array(z.string()),
+    effect: z.boolean(),
+    form: z.string(),
+    group: z.string(),
+    icon: z.string(),
+    input_ports: z.array(z.string()),
+    label: z.string(),
+    mode: z.string(),
+    operators: z.record(z.string(), z.array(z.string())),
+    output_ports: z.array(z.string()),
+    outputs: z.array(z.string()),
+    pinnable: z.boolean(),
+    settings_schema: z.record(z.string(), z.unknown()),
+    testable: z.boolean(),
+    type: zNodeType,
+    version: z.int()
+});
+
+/**
  * OperationResponse
  */
 export const zOperationResponse = z.object({
@@ -1233,6 +1275,17 @@ export const zParentChildChunkingBody = z.object({
     mode: z.literal('parent_child').optional().default('parent_child'),
     parent_max_chars: z.int().optional().default(1024),
     parent_mode: zParentMode.optional().default('paragraph')
+});
+
+export const zPath = z.array(z.union([z.string(), z.int()])).min(1);
+
+/**
+ * Binding
+ */
+export const zBinding = z.object({
+    node_key: z.string(),
+    path: zPath,
+    port: z.literal('out')
 });
 
 /**
@@ -1640,6 +1693,39 @@ export const zRetrieval = z.object({
  */
 export const zRollbackBody = z.object({
     version: z.int().gte(1)
+});
+
+/**
+ * Rule
+ */
+export const zRule = z.object({
+    kind: z.string(),
+    operator: z.string(),
+    path: zPath,
+    value: z.union([
+        z.string(),
+        z.boolean(),
+        z.int(),
+        z.number()
+    ]).nullish()
+});
+
+/**
+ * FilterSettings
+ */
+export const zFilterSettings = z.object({
+    match: z.enum(['all', 'any']),
+    rules: z.array(zRule).min(1),
+    source: zBinding
+});
+
+/**
+ * FilterPreviewBody
+ */
+export const zFilterPreviewBody = z.object({
+    linked: z.boolean().optional().default(false),
+    sample: z.record(z.string(), z.unknown()),
+    settings: zFilterSettings
 });
 
 /**
@@ -2656,6 +2742,7 @@ export const zWorkflowRequestResponse = z.object({
  * WorkflowResponse
  */
 export const zWorkflowResponse = z.object({
+    catalog: z.array(zNodeDefinitionResponse),
     description: z.string(),
     draft: z.record(z.string(), z.unknown()),
     draft_updated_at: z.iso.datetime(),
@@ -4069,6 +4156,15 @@ export const zCreateWorkflowBody = zWorkflowInfoBody;
  * Successful Response
  */
 export const zCreateWorkflowResponse = zWorkflowResponse;
+
+export const zPreviewWorkflowFilterBody = zFilterPreviewBody;
+
+/**
+ * Response Preview Workflow Filter
+ *
+ * Successful Response
+ */
+export const zPreviewWorkflowFilterResponse = z.record(z.string(), z.unknown());
 
 export const zGetWorkflowRunPath = z.object({
     run_id: z.uuid()

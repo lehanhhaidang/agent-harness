@@ -837,6 +837,21 @@ export type AvailableToolResponse = {
 };
 
 /**
+ * Binding
+ */
+export type Binding = {
+    /**
+     * Node Key
+     */
+    node_key: string;
+    path: Path;
+    /**
+     * Port
+     */
+    port: 'out';
+};
+
+/**
  * Body_upload_document
  */
 export type BodyUploadDocument = {
@@ -2142,6 +2157,38 @@ export type ExternalSourceBody = {
 };
 
 /**
+ * FilterPreviewBody
+ */
+export type FilterPreviewBody = {
+    /**
+     * Linked
+     */
+    linked?: boolean;
+    /**
+     * Sample
+     */
+    sample: {
+        [key: string]: unknown;
+    };
+    settings: FilterSettings;
+};
+
+/**
+ * FilterSettings
+ */
+export type FilterSettings = {
+    /**
+     * Match
+     */
+    match: 'all' | 'any';
+    /**
+     * Rules
+     */
+    rules: Array<Rule>;
+    source: Binding;
+};
+
+/**
  * FormFieldResponse
  */
 export type FormFieldResponse = {
@@ -2924,9 +2971,89 @@ export type NewSigningKeyBody = {
 };
 
 /**
+ * NodeDefinitionResponse
+ */
+export type NodeDefinitionResponse = {
+    /**
+     * Aliases
+     */
+    aliases: Array<string>;
+    /**
+     * Collection Fields
+     */
+    collection_fields: Array<string>;
+    /**
+     * Effect
+     */
+    effect: boolean;
+    /**
+     * Form
+     */
+    form: string;
+    /**
+     * Group
+     */
+    group: string;
+    /**
+     * Icon
+     */
+    icon: string;
+    /**
+     * Input Ports
+     */
+    input_ports: Array<string>;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Mode
+     */
+    mode: string;
+    /**
+     * Operators
+     */
+    operators: {
+        [key: string]: Array<string>;
+    };
+    /**
+     * Output Ports
+     */
+    output_ports: Array<string>;
+    /**
+     * Outputs
+     */
+    outputs: Array<string>;
+    /**
+     * Pinnable
+     */
+    pinnable: boolean;
+    /**
+     * Settings Schema
+     */
+    settings_schema: {
+        [key: string]: unknown;
+    };
+    /**
+     * Testable
+     */
+    testable: boolean;
+    type: NodeType;
+    /**
+     * Version
+     */
+    version: number;
+};
+
+/**
  * NodeRunStatus
  */
 export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'skipped';
+
+/**
+ * NodeType
+ */
+export type NodeType = 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'send' | 'end';
 
 /**
  * OperationDiffResponse
@@ -3013,6 +3140,8 @@ export type ParentChildChunkingBody = {
  * ParentMode
  */
 export type ParentMode = 'paragraph' | 'full_document';
+
+export type Path = Array<string | number>;
 
 /**
  * PendingFileResponse
@@ -3625,6 +3754,25 @@ export type RollbackBody = {
      * Version
      */
     version: number;
+};
+
+/**
+ * Rule
+ */
+export type Rule = {
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Operator
+     */
+    operator: string;
+    path: Path;
+    /**
+     * Value
+     */
+    value?: string | boolean | number | number | null;
 };
 
 /**
@@ -5136,6 +5284,10 @@ export type WorkflowRequestResponse = {
  * WorkflowResponse
  */
 export type WorkflowResponse = {
+    /**
+     * Catalog
+     */
+    catalog: Array<NodeDefinitionResponse>;
     /**
      * Description
      */
@@ -9349,6 +9501,35 @@ export type CreateWorkflowResponses = {
 };
 
 export type CreateWorkflowResponse = CreateWorkflowResponses[keyof CreateWorkflowResponses];
+
+export type PreviewWorkflowFilterData = {
+    body: FilterPreviewBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflows/preview/filter';
+};
+
+export type PreviewWorkflowFilterErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewWorkflowFilterError = PreviewWorkflowFilterErrors[keyof PreviewWorkflowFilterErrors];
+
+export type PreviewWorkflowFilterResponses = {
+    /**
+     * Response Preview Workflow Filter
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PreviewWorkflowFilterResponse = PreviewWorkflowFilterResponses[keyof PreviewWorkflowFilterResponses];
 
 export type GetWorkflowRunData = {
     body?: never;

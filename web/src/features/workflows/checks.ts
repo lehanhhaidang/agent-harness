@@ -6,7 +6,7 @@
  * whether agents, tools, and knowledge bases exist. Both sides run the cases in
  * `api/tests/fixtures/workflow_checks.json`, so they cannot drift apart unnoticed.
  */
-import { CAN_FAIL, type Graph, type GraphNode, handlesOf, type NodeKind, OUTPUTS } from "./graph";
+import { CAN_FAIL, type Graph, type GraphNode, handlesOf, type NodeKind } from "./graph";
 
 export type Problem = { code: string; node: string | null; setting: string | null };
 
@@ -151,6 +151,32 @@ function upstream(graph: Graph, key: string): Set<string> {
 // ---------- settings ----------
 
 function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
+  if (node.definition?.form === "rules") {
+    const result: Problem[] = [];
+    const { source, rules, match } = node.settings;
+    const before = upstream(graph, node.key);
+    if (
+      !isObject(source) ||
+      typeof source.node_key !== "string" ||
+      !before.has(source.node_key) ||
+      source.port !== "out" ||
+      !Array.isArray(source.path) ||
+      !source.path.length ||
+      !graph.nodes
+        .find((n) => n.key === source.node_key)
+        ?.definition?.outputs.includes(String(source.path[0]))
+    )
+      result.push(problem("unknown_variable", node.key, "source"));
+    if (
+      !Array.isArray(rules) ||
+      !rules.length ||
+      rules.some((r) => !validRule(r, node.definition!.operators))
+    )
+      result.push(problem("setting_invalid", node.key, "rules"));
+    if (match !== "all" && match !== "any")
+      result.push(problem("setting_invalid", node.key, "match"));
+    return result;
+  }
   const found = settingsProblems(node.type, node.settings).map((item) =>
     typeof item === "string"
       ? problem("setting_invalid", node.key, item)
@@ -441,6 +467,7 @@ function endProblems(settings: Settings): Found[] {
 }
 
 const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
+  filter: () => [],
   start: startProblems,
   agent: agentProblems,
   llm: llmProblems,
@@ -473,7 +500,7 @@ function textsIn(value: unknown): string[] {
 }
 
 function outputsOf(node: GraphNode): string[] {
-  const fields = [...OUTPUTS[node.type]];
+  const fields = [...(node.definition?.outputs ?? [])];
   if (CAN_FAIL.includes(node.type) && node.settings.on_error === "branch") fields.push("error");
   return fields;
 }
@@ -521,4 +548,19 @@ function referenceProblem(
 
 function problem(code: string, node: string | null = null, setting: string | null = null): Problem {
   return { code, node, setting };
+}
+
+export function validRule(rule: unknown, operators: Record<string, string[]>) {
+  if (
+    !isObject(rule) ||
+    !Array.isArray(rule.path) ||
+    !rule.path.length ||
+    typeof rule.kind !== "string" ||
+    typeof rule.operator !== "string"
+  )
+    return false;
+  const list = operators[rule.kind];
+  if (!Array.isArray(list) || !list.includes(rule.operator)) return false;
+  if (rule.kind === "presence") return rule.value == null;
+  return typeof rule.value === rule.kind && (rule.kind !== "number" || Number.isFinite(rule.value));
 }

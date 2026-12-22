@@ -4,6 +4,7 @@ from enum import StrEnum
 
 
 class NodeType(StrEnum):
+    FILTER = "filter"
     START = "start"
     AGENT = "agent"
     LLM = "llm"

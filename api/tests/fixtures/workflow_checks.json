@@ -1,11 +1,64 @@
 {
   "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order.",
+  "outputs": {
+    "start": [
+      "body",
+      "inputs",
+      "time",
+      "trigger"
+    ],
+    "agent": [
+      "answer",
+      "sources"
+    ],
+    "llm": [
+      "json",
+      "text"
+    ],
+    "tool": [
+      "json",
+      "text"
+    ],
+    "knowledge": [
+      "passages",
+      "text"
+    ],
+    "condition": [],
+    "for_each": [
+      "results"
+    ],
+    "loop": [
+      "result",
+      "rounds"
+    ],
+    "ask": [
+      "answer",
+      "answered_by",
+      "decision"
+    ],
+    "template": [
+      "text"
+    ],
+    "send": [
+      "chat",
+      "message_ids"
+    ],
+    "end": [],
+    "filter": [
+      "items",
+      "kept",
+      "received",
+      "removed"
+    ]
+  },
   "cases": [
     {
       "name": "starter draft",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -16,6 +69,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -39,8 +93,10 @@
     {
       "name": "news workflow",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -61,6 +117,7 @@
             }
           },
           {
+            "version": 1,
             "key": "fetch",
             "type": "tool",
             "title": "",
@@ -76,6 +133,7 @@
             }
           },
           {
+            "version": 1,
             "key": "links",
             "type": "llm",
             "title": "",
@@ -93,6 +151,7 @@
             }
           },
           {
+            "version": 1,
             "key": "each",
             "type": "for_each",
             "title": "",
@@ -113,6 +172,7 @@
             }
           },
           {
+            "version": 1,
             "key": "post",
             "type": "template",
             "title": "",
@@ -125,6 +185,7 @@
             }
           },
           {
+            "version": 1,
             "key": "check",
             "type": "ask",
             "title": "",
@@ -138,6 +199,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -193,8 +255,10 @@
     {
       "name": "no start, no end, cycle",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "a",
             "type": "template",
             "title": "",
@@ -207,6 +271,7 @@
             }
           },
           {
+            "version": 1,
             "key": "b",
             "type": "template",
             "title": "",
@@ -253,8 +318,10 @@
     {
       "name": "unreachable step",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -265,6 +332,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -275,6 +343,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "lost",
             "type": "template",
             "title": "",
@@ -306,8 +375,10 @@
     {
       "name": "edge rules",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -318,6 +389,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "t",
             "type": "template",
             "title": "",
@@ -330,6 +402,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -394,8 +467,10 @@
     {
       "name": "error branch handle needs on_error",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -406,6 +481,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "ask",
             "type": "llm",
             "title": "",
@@ -422,6 +498,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -461,8 +538,10 @@
     {
       "name": "new LLM step",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -473,6 +552,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "llm",
             "type": "llm",
             "title": "",
@@ -487,6 +567,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -526,8 +607,10 @@
     {
       "name": "new agent step, use",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -538,6 +621,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "agent",
             "type": "agent",
             "title": "",
@@ -551,6 +635,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -590,8 +675,10 @@
     {
       "name": "agent step chosen",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -602,6 +689,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "agent",
             "type": "agent",
             "title": "",
@@ -616,6 +704,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -644,8 +733,10 @@
     {
       "name": "agent defined here",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -656,6 +747,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "agent",
             "type": "agent",
             "title": "",
@@ -675,6 +767,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -719,8 +812,10 @@
     {
       "name": "new tool step",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -731,6 +826,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "tool",
             "type": "tool",
             "title": "",
@@ -746,6 +842,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -785,8 +882,10 @@
     {
       "name": "knowledge",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -797,6 +896,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "kb",
             "type": "knowledge",
             "title": "",
@@ -811,6 +911,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -855,8 +956,10 @@
     {
       "name": "condition",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -867,6 +970,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "if",
             "type": "condition",
             "title": "",
@@ -886,6 +990,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -920,8 +1025,10 @@
     {
       "name": "condition without rules",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -932,6 +1039,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "if",
             "type": "condition",
             "title": "",
@@ -944,6 +1052,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -978,8 +1087,10 @@
     {
       "name": "for each new",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -990,6 +1101,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "each",
             "type": "for_each",
             "title": "",
@@ -1009,6 +1121,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1053,8 +1166,10 @@
     {
       "name": "ask choose one option",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1065,6 +1180,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "ask",
             "type": "ask",
             "title": "",
@@ -1085,6 +1201,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1119,8 +1236,10 @@
     {
       "name": "ask new",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1131,6 +1250,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "ask",
             "type": "ask",
             "title": "",
@@ -1145,6 +1265,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1184,8 +1305,10 @@
     {
       "name": "template empty",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1196,6 +1319,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "t",
             "type": "template",
             "title": "",
@@ -1208,6 +1332,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1242,8 +1367,10 @@
     {
       "name": "end outputs",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1254,6 +1381,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1294,8 +1422,10 @@
     {
       "name": "end output name",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1306,6 +1436,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1342,8 +1473,10 @@
     {
       "name": "variables",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1354,6 +1487,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "a",
             "type": "template",
             "title": "",
@@ -1366,6 +1500,7 @@
             }
           },
           {
+            "version": 1,
             "key": "b",
             "type": "template",
             "title": "",
@@ -1378,6 +1513,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1437,8 +1573,10 @@
     {
       "name": "start inputs and schedule",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1462,6 +1600,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1496,8 +1635,10 @@
     {
       "name": "schedule without cron",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1512,6 +1653,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1541,8 +1683,10 @@
     {
       "name": "send node",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1553,6 +1697,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "summary",
             "type": "template",
             "title": "",
@@ -1565,6 +1710,7 @@
             }
           },
           {
+            "version": 1,
             "key": "post",
             "type": "send",
             "title": "",
@@ -1580,6 +1726,7 @@
             }
           },
           {
+            "version": 1,
             "key": "empty",
             "type": "send",
             "title": "",
@@ -1592,6 +1739,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",
@@ -1658,8 +1806,10 @@
     {
       "name": "loop node",
       "graph": {
+        "version": 1,
         "nodes": [
           {
+            "version": 1,
             "key": "start",
             "type": "start",
             "title": "",
@@ -1670,6 +1820,7 @@
             "settings": {}
           },
           {
+            "version": 1,
             "key": "crawl",
             "type": "loop",
             "title": "",
@@ -1704,6 +1855,7 @@
             }
           },
           {
+            "version": 1,
             "key": "bad",
             "type": "loop",
             "title": "",
@@ -1730,6 +1882,7 @@
             }
           },
           {
+            "version": 1,
             "key": "after",
             "type": "template",
             "title": "",
@@ -1742,6 +1895,7 @@
             }
           },
           {
+            "version": 1,
             "key": "end",
             "type": "end",
             "title": "",

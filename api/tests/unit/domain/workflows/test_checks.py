@@ -12,7 +12,14 @@ MODEL = {"provider": "openai", "model": "gpt-test"}
 
 
 def node(key: str, node_type: str, **settings: Any) -> dict[str, Any]:
-    return {"key": key, "type": node_type, "title": key, "position": {"x": 0, "y": 0}, "settings": settings}
+    return {
+        "version": 1,
+        "key": key,
+        "type": node_type,
+        "title": key,
+        "position": {"x": 0, "y": 0},
+        "settings": settings,
+    }
 
 
 def edge(source: str, target: str, handle: str = "out") -> dict[str, str]:
@@ -20,7 +27,7 @@ def edge(source: str, target: str, handle: str = "out") -> dict[str, str]:
 
 
 def problems(nodes: list[dict], edges: list[dict]) -> list[Problem]:
-    return publish_problems(parse({"nodes": nodes, "edges": edges}, MAX_NODES))
+    return publish_problems(parse({"version": 1, "nodes": nodes, "edges": edges}, MAX_NODES))
 
 
 def news() -> tuple[list[dict], list[dict]]:
@@ -126,12 +133,12 @@ def test_settings_are_checked_per_node_type(kind: str, settings: dict, setting: 
     "raw",
     [
         [],
-        {"nodes": "x"},
-        {"nodes": [node("start", "start"), node("start", "end")]},
-        {"nodes": [node("1bad", "start")]},
-        {"nodes": [node("a", "robot")]},
-        {"nodes": [node("a", "start")], "edges": [{"source": "a"}]},
-        {"nodes": [node(f"n{i}", "template") for i in range(MAX_NODES + 1)]},
+        {"version": 1, "nodes": "x"},
+        {"version": 1, "nodes": [node("start", "start"), node("start", "end")]},
+        {"version": 1, "nodes": [node("1bad", "start")]},
+        {"version": 1, "nodes": [node("a", "robot")]},
+        {"version": 1, "nodes": [node("a", "start")], "edges": [{"source": "a"}]},
+        {"version": 1, "nodes": [node(f"n{i}", "template") for i in range(MAX_NODES + 1)]},
     ],
 )
 def test_a_draft_that_is_not_a_graph_is_refused(raw: Any) -> None:

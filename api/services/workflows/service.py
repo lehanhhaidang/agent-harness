@@ -40,9 +40,17 @@ class WebhookAddress:
 
 
 STARTER_DRAFT: Mapping[str, Any] = {
+    "version": 1,
     "nodes": [
-        {"key": "start", "type": "start", "title": "Start", "position": {"x": 0, "y": 0}, "settings": {}},
-        {"key": "end", "type": "end", "title": "End", "position": {"x": 400, "y": 0}, "settings": {"outputs": []}},
+        {"version": 1, "key": "start", "type": "start", "title": "Start", "position": {"x": 0, "y": 0}, "settings": {}},
+        {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "End",
+            "position": {"x": 400, "y": 0},
+            "settings": {"outputs": []},
+        },
     ],
     "edges": [{"source": "start", "handle": "out", "target": "end"}],
 }

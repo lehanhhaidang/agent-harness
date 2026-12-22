@@ -6,6 +6,7 @@ import {
   Bot,
   CircleStop,
   Flag,
+  Funnel,
   GitBranch,
   RefreshCw,
   Repeat,
@@ -24,6 +25,7 @@ import { type FlowNode, type Handle as BranchHandle, handlesOf, type NodeKind } 
 import { isNodeEffectActive, NodeEffect } from "./node-effect";
 
 export const ICONS: Record<NodeKind, LucideIcon> = {
+  filter: Funnel,
   start: Flag,
   agent: Bot,
   llm: Sparkles,

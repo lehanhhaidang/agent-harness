@@ -1,7 +1,7 @@
 """A workflow's graph: its shape, how nodes connect, and how a run moves along edges (spec P4-05, items 2 and 11).
 Pure functions.
 
-A graph is `{"nodes": [...], "edges": [...]}`. A node is `{"key", "type", "title", "position", "settings"}`; an
+Graphs and nodes declare independent versions. A node keeps its key when its title changes. An
 edge is `{"source", "handle", "target"}`, from one of the source's output handles to another node.
 """
 
@@ -38,6 +38,7 @@ class Node:
     title: str
     settings: Mapping[str, Any]
     position: Mapping[str, float]
+    version: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +78,8 @@ def parse(raw: Any, max_nodes: int) -> Graph:
     repeated keys, more than `max_nodes` nodes, or edges that are not three strings."""
     if not isinstance(raw, Mapping):
         raise GraphShapeError("not_an_object")
+    if type(raw.get("version")) is not int or raw["version"] != 1:
+        raise GraphShapeError("unsupported_graph_version")
     raw_nodes, raw_edges = raw.get("nodes"), raw.get("edges", [])
     if not isinstance(raw_nodes, list) or not isinstance(raw_edges, list):
         raise GraphShapeError("not_lists")
@@ -95,8 +98,11 @@ def _node(raw: Any) -> Node:
     settings, position = raw.get("settings", {}), raw.get("position", {})
     if not isinstance(key, str) or not NODE_KEY.match(key):
         raise GraphShapeError("invalid_key")
-    if kind not in NodeType._value2member_map_:
+    if not isinstance(kind, str) or kind not in NodeType._value2member_map_:
         raise GraphShapeError("unknown_type")
+    version = raw.get("version")
+    if type(version) is not int or version < 1:
+        raise GraphShapeError("invalid_node_version")
     if not isinstance(title, str) or len(title) > MAX_TITLE:
         raise GraphShapeError("invalid_title")
     if not isinstance(settings, Mapping) or not isinstance(position, Mapping):
@@ -104,12 +110,14 @@ def _node(raw: Any) -> Node:
     point = {axis: float(position.get(axis, 0)) for axis in ("x", "y") if _is_number(position.get(axis, 0))}
     if len(point) != 2:
         raise GraphShapeError("invalid_position")
-    return Node(key=key, type=NodeType(kind), title=title, settings=dict(settings), position=point)
+    return Node(version=version, key=key, type=NodeType(kind), title=title, settings=dict(settings), position=point)
 
 
 def _edge(raw: Any) -> Edge:
     if not isinstance(raw, Mapping):
         raise GraphShapeError("edge_not_an_object")
+    if raw.get("target_port", "in") != "in":
+        raise GraphShapeError("invalid_target_port")
     parts = (raw.get("source"), raw.get("handle", OUT), raw.get("target"))
     if not all(isinstance(part, str) and part for part in parts):
         raise GraphShapeError("invalid_edge")
@@ -123,8 +131,10 @@ def _is_number(value: Any) -> bool:
 def dump(graph: Graph) -> dict[str, Any]:
     """The JSON form of `graph`, as stored."""
     return {
+        "version": 1,
         "nodes": [
             {
+                "version": node.version,
                 "key": node.key,
                 "type": node.type.value,
                 "title": node.title,

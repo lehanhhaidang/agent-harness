@@ -1435,6 +1435,30 @@
         "title": "AvailableToolResponse",
         "type": "object"
       },
+      "Binding": {
+        "additionalProperties": false,
+        "properties": {
+          "node_key": {
+            "title": "Node Key",
+            "type": "string"
+          },
+          "path": {
+            "$ref": "#/components/schemas/Path"
+          },
+          "port": {
+            "const": "out",
+            "title": "Port",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_key",
+          "port",
+          "path"
+        ],
+        "title": "Binding",
+        "type": "object"
+      },
       "Body_upload_document": {
         "properties": {
           "file": {
@@ -3795,6 +3819,60 @@
         "title": "ExternalSourceBody",
         "type": "object"
       },
+      "FilterPreviewBody": {
+        "properties": {
+          "linked": {
+            "default": false,
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "sample": {
+            "additionalProperties": true,
+            "title": "Sample",
+            "type": "object"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/FilterSettings"
+          }
+        },
+        "required": [
+          "settings",
+          "sample"
+        ],
+        "title": "FilterPreviewBody",
+        "type": "object"
+      },
+      "FilterSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "enum": [
+              "all",
+              "any"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "minItems": 1,
+            "title": "Rules",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Binding"
+          }
+        },
+        "required": [
+          "source",
+          "match",
+          "rules"
+        ],
+        "title": "FilterSettings",
+        "type": "object"
+      },
       "FormFieldResponse": {
         "properties": {
           "default": {
@@ -5079,6 +5157,120 @@
         "title": "NewSigningKeyBody",
         "type": "object"
       },
+      "NodeDefinitionResponse": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "collection_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Collection Fields",
+            "type": "array"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "boolean"
+          },
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "input_ports": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Ports",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "operators": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Operators",
+            "type": "object"
+          },
+          "output_ports": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Output Ports",
+            "type": "array"
+          },
+          "outputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "pinnable": {
+            "title": "Pinnable",
+            "type": "boolean"
+          },
+          "settings_schema": {
+            "additionalProperties": true,
+            "title": "Settings Schema",
+            "type": "object"
+          },
+          "testable": {
+            "title": "Testable",
+            "type": "boolean"
+          },
+          "type": {
+            "$ref": "#/components/schemas/NodeType"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "version",
+          "group",
+          "aliases",
+          "icon",
+          "label",
+          "mode",
+          "form",
+          "outputs",
+          "collection_fields",
+          "input_ports",
+          "output_ports",
+          "effect",
+          "testable",
+          "pinnable",
+          "settings_schema",
+          "operators"
+        ],
+        "title": "NodeDefinitionResponse",
+        "type": "object"
+      },
       "NodeRunStatus": {
         "enum": [
           "running",
@@ -5088,6 +5280,25 @@
           "skipped"
         ],
         "title": "NodeRunStatus",
+        "type": "string"
+      },
+      "NodeType": {
+        "enum": [
+          "filter",
+          "start",
+          "agent",
+          "llm",
+          "tool",
+          "knowledge",
+          "condition",
+          "for_each",
+          "loop",
+          "ask",
+          "template",
+          "send",
+          "end"
+        ],
+        "title": "NodeType",
         "type": "string"
       },
       "OperationDiffResponse": {
@@ -5223,6 +5434,20 @@
         ],
         "title": "ParentMode",
         "type": "string"
+      },
+      "Path": {
+        "items": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        },
+        "minItems": 1,
+        "type": "array"
       },
       "PendingFileResponse": {
         "properties": {
@@ -6260,6 +6485,49 @@
           "version"
         ],
         "title": "RollbackBody",
+        "type": "object"
+      },
+      "Rule": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "operator": {
+            "title": "Operator",
+            "type": "string"
+          },
+          "path": {
+            "$ref": "#/components/schemas/Path"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "operator"
+        ],
+        "title": "Rule",
         "type": "object"
       },
       "RuleMatch": {
@@ -8663,6 +8931,13 @@
       },
       "WorkflowResponse": {
         "properties": {
+          "catalog": {
+            "items": {
+              "$ref": "#/components/schemas/NodeDefinitionResponse"
+            },
+            "title": "Catalog",
+            "type": "array"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -8729,6 +9004,7 @@
           "published_version",
           "updated_at",
           "next_run_at",
+          "catalog",
           "draft",
           "draft_updated_at"
         ],
@@ -15402,6 +15678,50 @@
           }
         },
         "summary": "Create Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/preview/filter": {
+      "post": {
+        "description": "Apply the worker's pure transform to a supplied upstream output without executing a workflow.",
+        "operationId": "preview_workflow_filter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilterPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Workflow Filter",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Workflow Filter",
         "tags": [
           "workflows"
         ]

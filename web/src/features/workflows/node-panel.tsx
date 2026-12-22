@@ -100,6 +100,8 @@ export function NodePanel(props: NodePanelProps) {
             </p>
           ))}
           <NodeSettings
+            key={node.key}
+            upstream={props.graph.nodes}
             node={node}
             settings={node.settings}
             variables={variablesFor(props.graph, node.key)}

@@ -8,7 +8,7 @@ from domain.workflows.values import VariableMissingError, as_list, evaluate_rule
 
 
 def node(key: str, node_type: str = "template") -> dict:
-    return {"key": key, "type": node_type, "title": key, "position": {"x": 0, "y": 0}, "settings": {}}
+    return {"version": 1, "key": key, "type": node_type, "title": key, "position": {"x": 0, "y": 0}, "settings": {}}
 
 
 def edge(source: str, target: str, handle: str = "out") -> dict:
@@ -17,6 +17,7 @@ def edge(source: str, target: str, handle: str = "out") -> dict:
 
 BRANCHES = parse(
     {
+        "version": 1,
         "nodes": [node("start", "start"), node("if", "condition"), node("yes"), node("no"), node("join"), node("end")],
         "edges": [
             edge("start", "if"),
@@ -51,6 +52,7 @@ def test_a_node_waits_for_every_incoming_edge_to_be_decided() -> None:
 def test_everything_behind_a_skipped_branch_alone_is_skipped() -> None:
     graph = parse(
         {
+            "version": 1,
             "nodes": [node("start", "start"), node("if", "condition"), node("a"), node("b"), node("end")],
             "edges": [edge("start", "if"), edge("if", "a", "true"), edge("a", "b"), edge("if", "end", "false")],
         },
