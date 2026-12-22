@@ -13,6 +13,7 @@ import asyncio
 from abc import ABC, abstractmethod
 
 import httpx
+from genai_prices.data_snapshot import get_snapshot
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, ModelHTTPError, UsageLimitExceeded
 from pydantic_ai.models import Model
@@ -71,6 +72,18 @@ def failed_check(kind: ProviderErrorKind) -> ConnectionCheck:
     return ConnectionCheck(ok=False, error_kind=kind, message=error_message(kind))
 
 
+def registered_context_window(provider: str, model: str) -> int | None:
+    """From the model registry Pydantic AI ships with; it does not know every model."""
+    try:
+        _, info = get_snapshot().find_provider_model(
+            model_ref=model, provider=None, provider_id=provider, provider_api_url=None
+        )
+    except LookupError:
+        return None
+    window = info.context_window
+    return window if window and window > 0 else None
+
+
 class PydanticAIModelPlugin(ABC):
     def __init__(self, outbound: OutboundHttp) -> None:
         self._outbound = outbound
@@ -85,6 +98,10 @@ class PydanticAIModelPlugin(ABC):
 
         A plugin whose SDK cannot take this client must only call a fixed endpoint, never an admin-set URL.
         """
+
+    def context_window(self, model: str) -> int | None:
+        """The most tokens `model` accepts, or None when unknown. Never raises."""
+        return registered_context_window(self.manifest.name, model)
 
     def check_connection(self, credentials: CredentialValues, model: str) -> ConnectionCheck:
         """One minimal request (a few output tokens). Never raises for provider failures."""

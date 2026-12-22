@@ -15,9 +15,6 @@ class ChatSettings(BaseSettings):
     CHAT_RUN_TIMEOUT_SECONDS: int = Field(
         default=300, gt=0, description="A whole chat run, model requests and tool calls together, ends after this."
     )
-    CHAT_HISTORY_TURNS: int = Field(
-        default=10, ge=0, le=100, description="Prior conversation turns included in each model prompt."
-    )
     CHAT_STALE_RUN_SECONDS: int = Field(
         default=600,
         ge=60,

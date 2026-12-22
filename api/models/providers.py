@@ -2,11 +2,11 @@
 
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.base import IdMixin, TimestampMixin, TypeBase
-from models.column_lengths import PROVIDER_LENGTH, URL_LENGTH
+from models.column_lengths import MODEL_LENGTH, PROVIDER_LENGTH, URL_LENGTH
 from models.types import JSONColumn, LongText, StringUUID
 
 PROVIDER_NAME_LENGTH = PROVIDER_LENGTH
@@ -44,3 +44,15 @@ class CustomProvider(IdMixin, TimestampMixin, TypeBase):
     base_url: Mapped[str] = mapped_column(String(URL_LENGTH))
     encrypted_api_key: Mapped[str | None] = mapped_column(LongText, default=None)
     models: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
+
+
+class ModelContextWindow(IdMixin, TimestampMixin, TypeBase):
+    """The context window an admin entered for a model, used instead of the detected one."""
+
+    __tablename__ = "model_context_windows"
+    __table_args__ = (UniqueConstraint("workspace_id", "provider", "model"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(PROVIDER_NAME_LENGTH))
+    model: Mapped[str] = mapped_column(String(MODEL_LENGTH))
+    tokens: Mapped[int] = mapped_column(Integer)

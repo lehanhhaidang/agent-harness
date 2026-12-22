@@ -409,7 +409,7 @@ class SqlChatStore:
 
     def history(self, run: RunRecord, limit: int) -> list[Turn]:
         statement = (
-            select(Message.query, Message.answer)
+            select(Message.query, Message.answer, Message.tool_calls)
             .where(
                 Message.conversation_id == run.conversation_id,
                 *_owned(run.owner),
@@ -421,7 +421,10 @@ class SqlChatStore:
         )
         with self._sessions() as session:
             rows = session.execute(statement).all()
-        return [Turn(query=query, answer=answer) for query, answer in reversed(rows)]
+        return [
+            Turn(query=query, answer=answer, tool_calls=tuple(_tool_call(item) for item in calls or ()))
+            for query, answer, calls in reversed(rows)
+        ]
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
         statement = (
@@ -467,7 +470,13 @@ class SqlChatConfigSource:
         model = app.model_name
         if not template.strip() or not provider or not model:
             raise ChatNotConfiguredError
-        return ChatConfig(prompt_template=template, prompt_version=version, provider=provider, model=model)
+        return ChatConfig(
+            prompt_template=template,
+            prompt_version=version,
+            provider=provider,
+            model=model,
+            memory_tokens=app.memory_tokens,
+        )
 
 
 class SqlUsageStore:

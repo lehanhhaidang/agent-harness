@@ -9,6 +9,8 @@ import {
   createCustomProviderMutation,
   deleteCredentialsMutation,
   deleteCustomProviderMutation,
+  getContextWindowOptions,
+  getContextWindowQueryKey,
   getCredentialsOptions,
   getCredentialsQueryKey,
   listCustomProvidersOptions,
@@ -16,6 +18,7 @@ import {
   listProvidersOptions,
   listProvidersQueryKey,
   removeProviderModelMutation,
+  saveContextWindowMutation,
   saveCredentialsMutation,
   updateCustomProviderMutation,
 } from "@/shared/api";
@@ -117,5 +120,25 @@ export function useRemoveProviderModel() {
   return useMutation({
     ...removeProviderModelMutation(),
     onSuccess: () => invalidate(),
+  });
+}
+
+/** How many tokens a model accepts at once: entered by an admin, detected, or assumed. */
+export function useContextWindow(provider: string, model: string) {
+  return useQuery({
+    ...getContextWindowOptions({ path: { provider }, query: { model } }),
+    enabled: model !== "",
+  });
+}
+
+export function useSaveContextWindow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...saveContextWindowMutation(),
+    onSuccess: (view, { path, body }) =>
+      queryClient.setQueryData(
+        getContextWindowQueryKey({ path, query: { model: body.model } }),
+        view,
+      ),
   });
 }

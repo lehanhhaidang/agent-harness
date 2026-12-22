@@ -15,6 +15,7 @@ import {
   SkeletonLines,
 } from "@/shared/ui";
 
+import { ContextWindowForm } from "./context-window-form";
 import { CredentialsForm } from "./credentials-form";
 import { CustomProvidersSection } from "./custom-providers-section";
 import {
@@ -99,7 +100,7 @@ function ProviderRow({ provider }: { provider: ProviderResponse }) {
 
       {editing ? (
         <div className="border-t border-border bg-background/50 px-4 py-4">
-          <div className="max-w-xl">
+          <div className="flex max-w-xl flex-col gap-4">
             <FormError>{credentials.isError ? errorText(credentials.error) : null}</FormError>
             {!ready && !credentials.isError ? (
               <SkeletonLines rows={2} label={t("common.loading")} />
@@ -109,6 +110,12 @@ function ProviderRow({ provider }: { provider: ProviderResponse }) {
                 provider={provider}
                 stored={credentials.data?.values}
                 onDone={() => setEditing(false)}
+              />
+            ) : null}
+            {ready && provider.configured ? (
+              <ContextWindowForm
+                provider={provider.name}
+                models={provider.suggested_models ?? []}
               />
             ) : null}
           </div>

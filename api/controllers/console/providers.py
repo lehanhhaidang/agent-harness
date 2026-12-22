@@ -1,9 +1,10 @@
 """Model providers: installed plugins, custom OpenAI-compatible providers, encrypted credentials, and checks."""
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
@@ -17,6 +18,7 @@ from services.providers.contracts import (
     MaskedCredentials,
     ProviderSummary,
 )
+from services.providers.windows import ContextWindowView
 
 router = APIRouter(prefix="/console/api/providers", tags=["providers"])
 
@@ -110,6 +112,19 @@ class ProviderModelRequest(BaseModel):
 
 class ProviderModelsResponse(BaseModel):
     models: list[str]
+
+
+class ContextWindowRequest(BaseModel):
+    model: str = Field(min_length=1, max_length=200)
+    tokens: int | None = Field(
+        default=None, ge=1_000, le=20_000_000, description="None goes back to the detected window."
+    )
+
+
+class ContextWindowResponse(BaseModel):
+    entered: int | None = Field(description="What an admin entered for this workspace.")
+    detected: int | None = Field(description="What the provider or the model registry says.")
+    used: int
 
 
 def field_response(spec: FormField) -> FormFieldResponse:
@@ -259,3 +274,23 @@ def add_provider_model(
 def remove_provider_model(provider: str, model: str, caller: AdminDep, services: ServicesDep) -> ProviderModelsResponse:
     """Remove a model ID from this workspace's dropdown list for `provider`."""
     return ProviderModelsResponse(models=list(services.providers.remove_model(caller, provider, model)))
+
+
+def _window(view: ContextWindowView) -> ContextWindowResponse:
+    return ContextWindowResponse(entered=view.entered, detected=view.detected, used=view.used)
+
+
+@router.get("/{provider}/context-window", response_model=ContextWindowResponse)
+def get_context_window(
+    provider: str, model: Annotated[str, Query(min_length=1, max_length=200)], caller: AdminDep, services: ServicesDep
+) -> ContextWindowResponse:
+    """How many tokens the model accepts at once."""
+    return _window(services.context_windows.view(caller, provider, model))
+
+
+@router.put("/{provider}/context-window", response_model=ContextWindowResponse)
+def save_context_window(
+    provider: str, body: ContextWindowRequest, caller: AdminDep, services: ServicesDep
+) -> ContextWindowResponse:
+    """Enter the window of a model for this workspace, for one that is not detected or detected wrongly."""
+    return _window(services.context_windows.save(caller, provider, body.model.strip(), body.tokens))

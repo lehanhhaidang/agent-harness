@@ -210,6 +210,22 @@ def test_the_model_asks_to_choose_and_continues_with_the_answer(client: TestClie
     ]
 
 
+def test_the_next_message_still_carries_the_tool_result(client: TestClient) -> None:
+    """Spec P4-15: the model reads what a tool returned in an earlier turn, without calling it again."""
+    world = World(client)
+    first = world.ask()
+    [asked] = first["input_required"]
+    world.answer(first["run_id"], asked["request_id"], "accept", {"choice": ["hr"]})
+    world.work()
+
+    body = {"query": "Which one did I pick?", "external_user_id": "an", "conversation_id": first["conversation_id"]}
+    second = world.client.post("/v1/chat/messages", json=body, headers=world.key).json()
+
+    assert (second["status"], second["answer"]) == ("succeeded", "Done.")
+    assert len(world.told) == 2
+    assert '"choice": ["hr"]' in world.told[1]
+
+
 def test_a_declined_question_reaches_the_model(client: TestClient) -> None:
     """Item 4."""
     world = World(client)

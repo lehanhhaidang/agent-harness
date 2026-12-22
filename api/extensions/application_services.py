@@ -17,6 +17,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
+from adapters.agent_runtime.tokens import estimate_tokens
 from adapters.auth.host_tokens import CompositeHostTokenVerifier
 from adapters.auth.passwords import Argon2PasswordHasher
 from adapters.auth.redis_stores import RedisLoginLimiter, RedisRefreshTokenStore
@@ -111,6 +112,7 @@ from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.mcp.server_repository import SqlMcpServerStore
+from repositories.providers.context_window_repository import SqlContextWindowStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.providers.custom_provider_repository import SqlCustomProviderStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
@@ -158,6 +160,7 @@ from services.mcp.oauth import McpOAuthService
 from services.mcp.run import McpToolService
 from services.mcp.service import McpServerService
 from services.providers.service import ProviderService
+from services.providers.windows import ContextWindowService
 from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
 from services.retrieval.rerank import RerankService
@@ -240,6 +243,7 @@ class ApplicationServices:
     sessions: SessionService
     members: MemberService
     providers: ProviderService
+    context_windows: ContextWindowService
     connections: ConnectionService
     channel_lifecycle: ChannelDeploymentLifecycle
     channel_chat: ChannelChatService
@@ -311,7 +315,11 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         custom=SqlCustomProviderStore(session_factory),
         model_overrides=SqlCredentialStore(session_factory),
     )
-    accounts, readers = SqlAccountStore(session_factory), build_reader_registry(_optional_readers(settings))
+    accounts, readers, context_windows = (
+        SqlAccountStore(session_factory),
+        build_reader_registry(_optional_readers(settings)),
+        ContextWindowService(catalog, SqlContextWindowStore(session_factory)),
+    )
     embeddings = EmbeddingService(
         plugins=build_embedding_registry(outbound),
         credentials=ProviderEmbeddingCredentials(providers),
@@ -485,7 +493,8 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             + RESUME_LOCK_MARGIN_SECONDS,
         ),
         refusals=audit,
-        history_turns=settings.CHAT_HISTORY_TURNS,
+        windows=context_windows,
+        count_tokens=estimate_tokens,
     )
     nested_chat.use(chat_runs)
     public_apps, end_users, api_key_store = (
@@ -555,6 +564,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         providers=providers,
+        context_windows=context_windows,
         connections=workflow.connections,
         channel_lifecycle=channel_lifecycle,
         channel_chat=channel_chat,

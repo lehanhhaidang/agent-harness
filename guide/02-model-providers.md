@@ -32,6 +32,12 @@ Deleting a provider's credentials makes every agent and knowledge base that uses
 | The provider could not be reached. | Network problem or a wrong base URL. |
 | This address is not allowed: it points to a private or internal network. | The base URL points inside the server's network, which is blocked for safety. The operator can allow specific addresses. |
 
+## Context window
+
+The context window is how many tokens a model accepts at once. It limits how much of a conversation an agent can remember (see [03-agents-and-prompts.md](03-agents-and-prompts.md)). Agent Harness detects it for most models of the built-in providers. Click **Edit** on a connected provider and choose a model under **Context window** to see the number.
+
+Enter a number yourself when the page says **Not detected**, which is always the case for custom providers, or when the detected number is wrong. Until you do, 32,768 tokens are assumed. If a server you run yourself (Ollama, vLLM) is set to a smaller window, enter that smaller number. Clear the field to go back to the detected number.
+
 ## Embeddings use the same key
 
 You do not enter a separate key for embeddings. When a knowledge base uses OpenAI or OpenRouter for embeddings, it uses the key saved here. See [08-knowledge-bases.md](08-knowledge-bases.md).

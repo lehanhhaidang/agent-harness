@@ -220,6 +220,15 @@
     "checkModel": "Model để kiểm tra kết nối",
     "checkModelHint": "Phép kiểm tra gửi một yêu cầu rất nhỏ tới model này bằng các giá trị ở trên.",
     "testConnection": "Kiểm tra kết nối",
+    "contextWindow": {
+      "title": "Sức chứa của model",
+      "description": "Số token model nhận được trong một lần. Số này quyết định agent nhớ được bao nhiêu hội thoại.",
+      "tokens": "Token",
+      "tokensHint": "Để trống để dùng số tự nhận biết.",
+      "detected": "Tự nhận biết: {{tokens}} token.",
+      "assumed": "Không nhận biết được. Tạm tính {{tokens}} token: nhập số thật nếu bạn biết.",
+      "saved": "Đã lưu sức chứa của model."
+    },
     "check": {
       "ok": "Kết nối hoạt động.",
       "failed": "Kết nối thất bại.",
@@ -284,6 +293,9 @@
     "deploymentsOn": "Deployment đang bật",
     "showToolActivity": "Hiện hoạt động của công cụ trong chat",
     "showToolActivityHint": "Người dùng thấy một dòng ngắn như \"Đã tìm trên web\" cho mỗi công cụ mà câu trả lời đã dùng. Yêu cầu phê duyệt luôn được hiện.",
+    "memory": "Trí nhớ",
+    "memoryTokens": "Trí nhớ hội thoại (token)",
+    "memoryTokensHint": "Phần hội thoại trước đó mà agent đọc lại ở mỗi tin nhắn, gồm tin nhắn, câu trả lời và kết quả công cụ. Phần cũ nhất bị bỏ trước. Nhớ nhiều hơn thì tốn token hơn, và không bao giờ chiếm quá nửa sức chứa của model.",
     "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán."
   },
   "prompt": {

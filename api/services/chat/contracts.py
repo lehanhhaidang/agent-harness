@@ -92,6 +92,7 @@ class MessageSource:
 class Turn:
     query: str
     answer: str
+    tool_calls: "tuple[ToolCallRecord, ...]" = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +145,8 @@ class ChatConfig:
     """None for a draft: a playground run (spec UI-02), which never waits for approval."""
     provider: str
     model: str
+    memory_tokens: int = 32_000
+    """The most tokens of earlier conversation the prompt carries."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,6 +329,8 @@ class ModelRequest:
     system_prompt: str
     history: list[Turn]
     question: str
+    history_budget: int = 0
+    """The most tokens `history` may take; the run service leaves out what does not fit."""
     tools: tuple[RunTool, ...] = ()
     max_tool_calls: int | None = None
     """The app's own limit; the runner never goes past the operator's."""
@@ -699,6 +704,12 @@ class KnowledgeRetriever(Protocol):
         self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
     ) -> AppRetrievalResult:
         """Chunks from the app's knowledge bases."""
+        ...
+
+
+class ModelWindows(Protocol):
+    def window(self, workspace_id: WorkspaceId, provider: str, model: str) -> int:
+        """How many tokens the model accepts at once; a careful guess when nobody knows."""
         ...
 
 

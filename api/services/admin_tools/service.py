@@ -147,6 +147,7 @@ class AdminToolService:
                 name=name if name is not None else current.name,
                 model=model if model is not None else current.model,
                 show_tool_activity=current.show_tool_activity,
+                memory_tokens=current.memory_tokens,
             )
             app = self.apps.update(caller, app_id, data)
         return {"id": str(app.id), "name": app.settings.name, "model": _model(app.settings.model)}

@@ -17,6 +17,11 @@ class ModelChoice:
     model: str | None = None
 
 
+SUGGESTED_MEMORY_TOKENS = 32_000
+MIN_MEMORY_TOKENS = 1_000
+MAX_MEMORY_TOKENS = 500_000
+
+
 @dataclass(frozen=True, slots=True)
 class AppSettings:
     """Admin-editable settings of an app. Already validated and normalized by the service."""
@@ -25,6 +30,8 @@ class AppSettings:
     model: ModelChoice
     show_tool_activity: bool = True
     """Whether the chat shows end users which tools an answer used."""
+    memory_tokens: int = SUGGESTED_MEMORY_TOKENS
+    """The most tokens of earlier conversation one prompt carries."""
 
 
 @dataclass(frozen=True, slots=True)
