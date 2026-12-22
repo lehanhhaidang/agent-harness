@@ -709,7 +709,6 @@ def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channe
         events=run_events,
         clock=utcnow,
         inbound_queue=CeleryChannelQueue(settings.REDIS_URL),
-        run_wait_timeout_seconds=float(settings.CHAT_RUN_TIMEOUT_SECONDS + 30),
     )
     return connections, lifecycle, channel_chat
 
