@@ -5,6 +5,7 @@ import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { listToolPluginsOptions } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 
 import type { GraphNode } from "./graph";
@@ -48,10 +49,12 @@ function ToolSettingsHarness({
 function show(
   initialArguments: Record<string, string> = {},
   onSettings?: (settings: Record<string, unknown>) => void,
+  plugins: unknown[] = [],
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, enabled: false } },
   });
+  client.setQueryData(listToolPluginsOptions().queryKey as readonly unknown[], plugins);
   return render(
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={createI18n("en")}>
@@ -143,5 +146,38 @@ describe("ToolSettings arguments", () => {
     fireEvent.click(add);
 
     expect(screen.getAllByLabelText("Argument")).toHaveLength(2);
+  });
+});
+
+describe("choosing a tool", () => {
+  it("finds it by its description and opens a row for each argument it needs", async () => {
+    let saved: Record<string, unknown> = {};
+    const tool = (name: string, description: string, required: string[]) => ({
+      name,
+      label: name,
+      description,
+      parameters: { properties: { query: {}, limit: {}, page: {} }, required },
+    });
+    show({ query: "{{start.body.q}}", other: "x" }, (next) => (saved = next), [
+      {
+        label: "Web",
+        tools: [
+          tool("fetch", "Reads a page", []),
+          tool("find", "Searches the web", ["query", "limit"]),
+        ],
+      },
+    ]);
+    // The saved tool is not offered any more, but still shows.
+    const trigger = screen.getByRole("combobox", { name: "Tool" });
+    expect(trigger.textContent).toContain("crm__create_ticket");
+    fireEvent.click(trigger);
+    const search = await screen.findByPlaceholderText("Search tools");
+    fireEvent.change(search, { target: { value: "searches" } });
+    expect(screen.queryByRole("option", { name: /fetch/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: /find/ }));
+    expect(saved).toMatchObject({
+      tool: "find",
+      arguments: { query: "{{start.body.q}}", limit: "" },
+    });
   });
 });
