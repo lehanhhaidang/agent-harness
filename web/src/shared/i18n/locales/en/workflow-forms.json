@@ -1,5 +1,28 @@
 {
   "workflows": {
-    "forms": {}
+    "forms": {
+      "source": "Input list",
+      "sourceHint": "Which list to read, for example fetch.items. Drag it from the Input panel or type it.",
+      "sourceOptional": "Input list (optional)"
+    },
+    "http": {
+      "query": "Query parameters",
+      "headers": "Headers",
+      "headersHint": "Only Accept, Accept-Language, Content-Type and User-Agent are allowed.",
+      "name": "Name",
+      "value": "Value",
+      "body": "Body (JSON)",
+      "bodyHint": "A JSON object. Values may use variables, such as \"{{start.body.id}}\".",
+      "options": "Options",
+      "nextPath": "Next page field",
+      "nextPathHint": "Where the response holds the next page's address or cursor, for example body.next.",
+      "cursorParam": "Cursor parameter",
+      "cursorParamHint": "Query parameter that sends the cursor. Leave empty when the response gives a full address.",
+      "readOnly": "This request changes nothing",
+      "readOnlyHint": "Lets it run again after a crash, and in tests without asking.",
+      "graphql": "GraphQL",
+      "graphqlHint": "The body needs a \"query\" field. Errors in the response fail the step.",
+      "partialData": "Accept partial data"
+    }
   }
 }

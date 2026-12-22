@@ -302,8 +302,6 @@ function InputHandles({ ports }: { ports: string[] }) {
   ));
 }
 
-const NAMED_PORTS = ["true", "false", "approved", "rejected", "error"] as const;
-
 /** One output per branch: its name beside it when there are several, and "+" while nothing follows it. */
 function OutputHandles({
   node,
@@ -320,8 +318,7 @@ function OutputHandles({
       .map((edge) => edge.sourceHandle ?? "out"),
   );
   return ports.map((port, index) => {
-    const named = NAMED_PORTS.find((name) => name === port);
-    const name = named ? t(`workflows.handles.${named}`) : port;
+    const name = t(`workflows.handles.${port}`, { defaultValue: port });
     const top = `${((index + 1) / (ports.length + 1)) * 100}%`;
     return (
       <div key={port} className="contents">

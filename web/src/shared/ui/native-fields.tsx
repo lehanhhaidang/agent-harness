@@ -6,6 +6,8 @@ import { inputClassName } from "./input";
 type LabelledProps = {
   label: ReactNode;
   description?: ReactNode;
+  /** The field's problem, shown under the control and announced when it appears. */
+  error?: ReactNode;
   className?: string;
 };
 
@@ -14,6 +16,7 @@ function Labelled({
   id,
   label,
   description,
+  error,
   className,
   children,
 }: LabelledProps & { id: string; children: ReactNode }) {
@@ -23,6 +26,11 @@ function Labelled({
         {label}
       </label>
       {children}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
       {description ? (
         <p id={`${id}-description`} className="text-xs text-muted">
           {description}
@@ -35,14 +43,26 @@ function Labelled({
 export type TextareaFieldProps = LabelledProps & Omit<ComponentProps<"textarea">, "className">;
 
 /** A labelled multi-line text field (native `textarea`). */
-export function TextareaField({ label, description, className, ...props }: TextareaFieldProps) {
+export function TextareaField({
+  label,
+  description,
+  error,
+  className,
+  ...props
+}: TextareaFieldProps) {
   const id = useId();
+  const described = [error && `${id}-error`, description && `${id}-description`].filter(Boolean);
   return (
-    <Labelled id={id} label={label} description={description} className={className}>
+    <Labelled id={id} label={label} description={description} error={error} className={className}>
       <textarea
         id={id}
-        aria-describedby={description ? `${id}-description` : undefined}
-        className={cx(inputClassName, "h-auto min-h-24 py-2 font-mono")}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described.join(" ") || undefined}
+        className={cx(
+          inputClassName,
+          "h-auto min-h-24 py-2 font-mono",
+          error ? "border-danger" : undefined,
+        )}
         {...props}
       />
     </Labelled>

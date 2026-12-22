@@ -1,5 +1,6 @@
 "use client";
 import type { SettingsProps } from "./node-settings";
+import { useTranslation } from "react-i18next";
 import { ModelChoiceFields } from "@/features/providers";
 import {
   initialMetric,
@@ -9,15 +10,10 @@ import {
   record,
   TRANSFORM_DEFAULTS,
 } from "./transform-config";
-import {
-  type Config,
-  Field,
-  fields,
-  Repeat,
-  SchemaEditor,
-  Source,
-  useLabel,
-} from "./transform-fields";
+import { type Config, Field, fields, Repeat, SchemaEditor, useLabel } from "./transform-fields";
+import { Group, Hint, IssueText, Nested } from "./node-fields";
+import { SourceSetting } from "./path-fields";
+import { TextareaField } from "@/shared/ui";
 
 function rows(props: SettingsProps, name: string) {
   return {
@@ -136,9 +132,7 @@ function OtherFields(props: SettingsProps) {
             {merge ? field("duplicates", ["error", "all", "first"]) : paths(props, "fields")}
           </>
         ) : null}
-        {settings.duplicates === "all" ? (
-          <p className="text-xs text-muted">{label("fanout")}</p>
-        ) : null}
+        {settings.duplicates === "all" ? <Hint>{label("fanout")}</Hint> : null}
       </>
     );
   }
@@ -146,8 +140,14 @@ function OtherFields(props: SettingsProps) {
     return (
       <>
         {field("mode", ["item", "batch"])}
-        <p className="text-xs text-muted">{label("codeHint")}</p>
-        {field("code", "area")}
+        <TextareaField
+          label={label("code")}
+          description={label("codeHint")}
+          rows={10}
+          spellCheck={false}
+          value={String(settings.code ?? "")}
+          onChange={(event) => onChange({ ...settings, code: event.target.value })}
+        />
         <SchemaEditor
           value={settings.output_schema}
           set={(value) => onChange({ ...settings, output_schema: value })}
@@ -159,11 +159,7 @@ function OtherFields(props: SettingsProps) {
     <>
       {field("path", "path")}
       {field("target")}
-      {node.type === "aggregate" ? (
-        <p className="text-xs text-muted">{label("aggregateHint")}</p>
-      ) : (
-        field("keep", "flag")
-      )}
+      {node.type === "aggregate" ? <Hint>{label("aggregateHint")}</Hint> : field("keep", "flag")}
       {node.type === "date_time" ? (
         <>
           {field("timezone")}
@@ -182,7 +178,7 @@ function OtherFields(props: SettingsProps) {
       {["xml", "markdown"].includes(node.type) ? (
         <>
           {field("reverse", "flag")}
-          <p className="text-xs text-muted">{label(node.type + "Hint")}</p>
+          <Hint>{label(node.type + "Hint")}</Hint>
         </>
       ) : null}
     </>
@@ -194,20 +190,21 @@ export function TransformSettings(props: SettingsProps) {
   const draft = { ...props, settings: { ...defaults, ...props.settings } };
   return (
     <>
-      {defaults.source ? <Source {...draft} /> : null}
+      {defaults.source ? <SourceSetting {...draft} /> : null}
       <GroupFields {...draft} />
       <OtherFields {...draft} />
-      {Object.keys(defaults).map((key) => (
-        <span key={key} className="empty:hidden text-xs text-danger">
-          {props.issueOf(key).message}
-        </span>
-      ))}
+      {Object.keys(defaults)
+        .filter((key) => key !== "source")
+        .map((key) => (
+          <IssueText key={key} issue={props.issueOf(key)} />
+        ))}
     </>
   );
 }
 
 function ModelRules({ config, update }: { config: Config; update: (v: Config) => void }) {
   const label = useLabel();
+  const { t } = useTranslation();
   const field = fields(config, update);
   return (
     <>
@@ -227,14 +224,16 @@ function ModelRules({ config, update }: { config: Config; update: (v: Config) =>
             <>
               {rule("path", "path")}
               {rule("value")}
-              <ModelChoiceFields
-                value={{
-                  provider: String(choice.provider ?? ""),
-                  model: String(choice.model ?? ""),
-                }}
-                emptyLabel={label("selectModel")}
-                onCommit={(model) => save({ ...choice, ...model })}
-              />
+              <Group label={t("workflows.fields.model")}>
+                <ModelChoiceFields
+                  value={{
+                    provider: String(choice.provider ?? ""),
+                    model: String(choice.model ?? ""),
+                  }}
+                  emptyLabel={label("selectModel")}
+                  onCommit={(model) => save({ ...choice, ...model })}
+                />
+              </Group>
             </>
           );
         }}
@@ -273,8 +272,8 @@ export function StructuredSettings(props: SettingsProps) {
         }}
       />
       {settings.structured ? (
-        <div className="flex flex-col gap-3 rounded-control border border-border p-3">
-          <p className="text-xs text-muted">{label("promptHint")}</p>
+        <Nested>
+          <Hint>{label("promptHint")}</Hint>
           {field("strategy", ["prompt", "native"])}
           <SchemaEditor
             value={config.output_schema}
@@ -296,7 +295,7 @@ export function StructuredSettings(props: SettingsProps) {
           />
           {useSource ? (
             <>
-              <Source {...props} settings={config} onChange={update} />
+              <SourceSetting {...props} settings={config} onChange={update} />
               <Field
                 name="mode"
                 choices={["item", "batch"]}
@@ -326,8 +325,8 @@ export function StructuredSettings(props: SettingsProps) {
               ) : null}
             </>
           ) : null}
-          <span className="text-xs text-danger">{props.issueOf("structured").message}</span>
-        </div>
+          <IssueText issue={props.issueOf("structured")} />
+        </Nested>
       ) : null}
     </>
   );

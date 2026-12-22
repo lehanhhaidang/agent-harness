@@ -114,20 +114,20 @@ function RecentChats({
         <ul className="flex flex-col gap-1">
           {chats.data.map((chat) => (
             <li key={chat.id}>
-              <button
-                type="button"
-                className="w-full rounded-control px-2 py-1 text-left text-sm hover:bg-foreground/5"
+              <Button
+                variant="ghost"
+                className="h-auto w-full justify-start px-2 py-1 text-left font-normal whitespace-normal text-foreground"
                 onClick={() =>
                   onPick(chat.kind === "channel" && chat.username ? `@${chat.username}` : chat.id)
                 }
               >
-                {chat.title}
+                <span>{chat.title}</span>
                 <span className="text-xs text-muted">
                   {" "}
                   · {t(`workflows.send.chatKinds.${chat.kind}`)}
                   {chat.username ? ` · @${chat.username}` : ""}
                 </span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

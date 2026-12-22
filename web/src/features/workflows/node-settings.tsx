@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApps } from "@/features/apps";
@@ -18,6 +17,7 @@ import { CheckboxField, Input } from "@/shared/ui";
 
 import { TransformSettings, StructuredSettings } from "./transform-settings";
 import { ControlSettings, EngineSettings, ErrorTriggerSetting } from "./control-settings";
+import { PairsSetting } from "./pairs-setting";
 import { ResourceSettings } from "./resource-settings";
 import { LIMITS, OPERATORS } from "./checks";
 import type { FieldIssue } from "./field-issues";
@@ -29,7 +29,11 @@ import { familyMap, canFail, canRetry, type GraphNode, type NodeKind } from "./g
 import {
   ChoiceSetting,
   FlagSetting,
+  Group,
+  Hint,
+  Nested,
   NumberSetting,
+  PlainSetting,
   Row,
   RowList,
   TextSetting,
@@ -98,7 +102,7 @@ function StartSettings(props: SettingsProps) {
   const schedule = props.settings.schedule as Settings | undefined;
   return (
     <>
-      <Row
+      <Group
         label={t("workflows.start.inputs")}
         hint={t("workflows.start.inputsHint")}
         issue={props.issueOf("inputs")}
@@ -124,22 +128,20 @@ function StartSettings(props: SettingsProps) {
           }
           render={(row, change) => (
             <div className="grid grid-cols-2 gap-2">
-              <Input
-                aria-label={t("workflows.start.fieldName")}
-                placeholder={t("workflows.start.fieldName")}
+              <PlainSetting
+                label={t("workflows.start.fieldName")}
                 value={row.name}
-                onChange={(event) => change({ ...row, name: event.target.value })}
+                onChange={(name) => change({ ...row, name })}
               />
-              <Input
-                aria-label={t("workflows.start.fieldLabel")}
-                placeholder={t("workflows.start.fieldLabel")}
+              <PlainSetting
+                label={t("workflows.start.fieldLabel")}
                 value={row.label}
-                onChange={(event) => change({ ...row, label: event.target.value })}
+                onChange={(label) => change({ ...row, label })}
               />
             </div>
           )}
         />
-      </Row>
+      </Group>
       <CheckboxField
         label={t("workflows.start.schedule")}
         checked={Boolean(schedule)}
@@ -176,7 +178,7 @@ function ScheduleSettings(props: SettingsProps & { schedule: Settings }) {
   const change = (name: string, value: unknown) =>
     set("schedule", { ...props.schedule, [name]: value });
   return (
-    <div className="flex flex-col gap-3 rounded-control border border-border p-3">
+    <Nested>
       <ChoiceSetting
         label={t("workflows.start.preset")}
         value={PRESETS.includes(String(props.schedule.cron)) ? props.schedule.cron : null}
@@ -217,7 +219,7 @@ function ScheduleSettings(props: SettingsProps & { schedule: Settings }) {
         value={props.schedule.skip_if_running ?? true}
         onChange={(value) => change("skip_if_running", value)}
       />
-    </div>
+    </Nested>
   );
 }
 
@@ -229,14 +231,14 @@ function ModelSetting(props: SettingsProps) {
     model: null,
   };
   return (
-    <Row label={t("workflows.fields.model")} issue={props.issueOf("model")}>
+    <Group label={t("workflows.fields.model")} issue={props.issueOf("model")}>
       <ModelChoiceFields
         key={`${props.node.key}:${props.path ?? ""}:model`}
         value={model}
         emptyLabel={t("model.none")}
         onCommit={(choice) => set("model", choice)}
       />
-    </Row>
+    </Group>
   );
 }
 
@@ -283,14 +285,16 @@ function ToolsSetting(props: SettingsProps) {
   const set = setterOf(props);
   const tools = (props.settings.tools as { name: string; mode: string }[] | undefined) ?? [];
   return (
-    <Row label={t("workflows.agent.tools")} issue={props.issueOf("tools")}>
+    <Group label={t("workflows.agent.tools")} issue={props.issueOf("tools")}>
       <RowList
         items={tools}
         blank={{ name: "", mode: "allow" }}
         onChange={(rows) => set("tools", rows)}
         render={(row, change) => (
           <>
-            <ToolNameInput value={row.name} onChange={(name) => change({ ...row, name })} />
+            <Row label={t("workflows.tool.tool")}>
+              <ToolNameInput value={row.name} onChange={(name) => change({ ...row, name })} />
+            </Row>
             <CheckboxField
               label={t("workflows.tool.needsApproval")}
               checked={row.mode === "approval"}
@@ -299,7 +303,7 @@ function ToolsSetting(props: SettingsProps) {
           </>
         )}
       />
-    </Row>
+    </Group>
   );
 }
 
@@ -313,8 +317,7 @@ function ToolNameInput({ value, onChange }: { value: string; onChange: (value: s
     <>
       <Input
         list="workflow-tool-names"
-        aria-label={t("workflows.tool.tool")}
-        placeholder={t("workflows.tool.tool")}
+        placeholder={t("workflows.choose")}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="font-mono"
@@ -347,65 +350,21 @@ function LlmSettings(props: SettingsProps) {
   );
 }
 
-type ArgRow = { id: number; name: string; value: string };
-
-function rowsFromArguments(raw: unknown): ArgRow[] {
-  return Object.entries((raw as Record<string, string> | undefined) ?? {}).map(
-    ([name, value], id) => ({ id, name, value }),
-  );
-}
-
-function argumentsFromRows(rows: ArgRow[]): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const row of rows) {
-    if (row.name && !(row.name in result)) result[row.name] = row.value;
-  }
-  return result;
-}
-
 function ToolArguments(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
-  // Keep rows in local state with stable IDs so empty or temporarily colliding names
-  // do not collapse rows, and removing an earlier row does not shift later Lexical editors.
-  const [rows, setRows] = useState<ArgRow[]>(() => rowsFromArguments(props.settings.arguments));
-  const nextId = useRef(rows.length);
-  const update = (next: ArgRow[]) => {
-    setRows(next);
-    set("arguments", argumentsFromRows(next));
-  };
   return (
-    <Row label={t("workflows.tool.arguments")} issue={props.issueOf("arguments")}>
-      <p className="text-xs text-muted">{t("workflows.tool.argumentsHint")}</p>
-      <RowList
-        items={rows}
-        keyOf={(row) => row.id}
-        blank={() => {
-          const id = nextId.current;
-          nextId.current += 1;
-          return { id, name: "", value: "" };
-        }}
-        onChange={update}
-        render={(row, change) => (
-          <>
-            <Input
-              aria-label={t("workflows.tool.argument")}
-              placeholder={t("workflows.tool.argument")}
-              value={row.name}
-              onChange={(event) => change({ ...row, name: event.target.value })}
-              className="font-mono"
-            />
-            <TextSetting
-              inputKey={`${props.node.key}:${props.path ?? ""}:arg:${row.id}`}
-              label={t("workflows.tool.value")}
-              value={row.value}
-              variables={props.variables}
-              onChange={(value) => change({ ...row, value })}
-            />
-          </>
-        )}
-      />
-    </Row>
+    <PairsSetting
+      label={t("workflows.tool.arguments")}
+      hint={t("workflows.tool.argumentsHint")}
+      issue={props.issueOf("arguments")}
+      nameLabel={t("workflows.tool.argument")}
+      valueLabel={t("workflows.tool.value")}
+      value={props.settings.arguments}
+      variables={props.variables}
+      inputKey={`${props.node.key}:${props.path ?? ""}:arg`}
+      onChange={(value) => set("arguments", value)}
+    />
   );
 }
 
@@ -447,7 +406,7 @@ function KnowledgeSettings(props: SettingsProps) {
 
   return (
     <>
-      <Row label={t("workflows.knowledge.bases")} issue={props.issueOf("knowledge_base_ids")}>
+      <Group label={t("workflows.knowledge.bases")} issue={props.issueOf("knowledge_base_ids")}>
         {(bases.data ?? []).map((base) => (
           <CheckboxField
             key={base.id}
@@ -461,7 +420,7 @@ function KnowledgeSettings(props: SettingsProps) {
             }}
           />
         ))}
-      </Row>
+      </Group>
       {text(props, "query", t("workflows.knowledge.query"))}
       <ChoiceSetting
         label={t("knowledge.method")}
@@ -602,7 +561,7 @@ function ConditionSettings(props: SettingsProps) {
         ]}
         onChange={(value) => set("match", value)}
       />
-      <Row label={t("workflows.condition.rules")} issue={props.issueOf("rules")}>
+      <Group label={t("workflows.condition.rules")} issue={props.issueOf("rules")}>
         <RowList
           items={rules}
           blank={{ left: "", operator: "equals", right: "" }}
@@ -637,7 +596,7 @@ function ConditionSettings(props: SettingsProps) {
             </>
           )}
         />
-      </Row>
+      </Group>
     </>
   );
 }
@@ -684,7 +643,7 @@ function ForEachSettings(props: SettingsProps) {
         }))}
         onChange={(kind) => set("step", { type: kind, settings: {} })}
       />
-      <div className="flex flex-col gap-4 rounded-control border border-border p-3">
+      <Nested>
         <NodeSettings
           node={inner}
           settings={step.settings}
@@ -693,7 +652,7 @@ function ForEachSettings(props: SettingsProps) {
           issueOf={(name) => props.issueOf(`step.${name}`)}
           onChange={(settings) => set("step", { type: step.type, settings })}
         />
-      </div>
+      </Nested>
     </>
   );
 }
@@ -721,7 +680,7 @@ function LoopSettings(props: SettingsProps) {
         }))}
         onChange={(kind) => set("step", { type: kind, settings: {} })}
       />
-      <div className="flex flex-col gap-4 rounded-control border border-border p-3">
+      <Nested>
         <NodeSettings
           node={inner}
           settings={step.settings}
@@ -730,16 +689,16 @@ function LoopSettings(props: SettingsProps) {
           issueOf={(name) => props.issueOf(`step.${name}`)}
           onChange={(settings) => set("step", { type: step.type, settings })}
         />
-      </div>
-      <Row label={t("workflows.loop.until")} issue={props.issueOf("until")}>
-        <p className="text-xs text-muted">
+      </Nested>
+      <Group label={t("workflows.loop.until")} issue={props.issueOf("until")}>
+        <Hint>
           {t("workflows.loop.untilHint", {
             text: "{{result.text}}",
             json: "{{result.json.status}}",
             round: "{{round}}",
             interpolation: { escapeValue: false },
           })}
-        </p>
+        </Hint>
         <ConditionSettings
           node={untilNode}
           settings={until}
@@ -748,7 +707,7 @@ function LoopSettings(props: SettingsProps) {
           issueOf={() => props.issueOf("until")}
           onChange={(settings) => set("until", settings)}
         />
-      </Row>
+      </Group>
       <NumberSetting
         label={t("workflows.loop.waitSeconds")}
         value={props.settings.wait_seconds ?? 30}
@@ -779,6 +738,11 @@ function LoopSettings(props: SettingsProps) {
   );
 }
 
+function unusedOption(options: { id: string }[]) {
+  for (let n = options.length + 1; ; n += 1)
+    if (options.every((option) => option.id !== `option_${n}`)) return `option_${n}`;
+}
+
 function AskSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
@@ -797,27 +761,21 @@ function AskSettings(props: SettingsProps) {
       />
       {text(props, "message", t("workflows.fields.message"), true)}
       {props.settings.kind === "choose" ? (
-        <Row label={t("workflows.ask.options")} issue={props.issueOf("options")}>
+        <Group label={t("workflows.ask.options")} issue={props.issueOf("options")}>
           <RowList
             items={options}
-            blank={{ id: "", label: "" }}
-            onChange={(rows) =>
-              set(
-                "options",
-                rows.map((row) => ({
-                  ...row,
-                  id: row.id || row.label.toLowerCase().replace(/\W+/g, "_"),
-                })),
-              )
-            }
+            blank={() => ({ id: unusedOption(options), label: "" })}
+            keyOf={(row) => row.id}
+            onChange={(rows) => set("options", rows)}
             render={(row, change) => (
-              <Input
+              <PlainSetting
+                label={t("workflows.start.fieldLabel")}
                 value={row.label}
-                onChange={(event) => change({ ...row, label: event.target.value })}
+                onChange={(label) => change({ ...row, label })}
               />
             )}
           />
-        </Row>
+        </Group>
       ) : null}
       <NumberSetting
         label={t("workflows.ask.waitHours")}
@@ -843,7 +801,7 @@ function EndSettings(props: SettingsProps) {
   const set = setterOf(props);
   const outputs = (props.settings.outputs as Output[] | undefined) ?? [];
   return (
-    <Row
+    <Group
       label={t("workflows.end.outputs")}
       hint={t("workflows.end.outputsHint")}
       issue={props.issueOf("outputs")}
@@ -854,11 +812,10 @@ function EndSettings(props: SettingsProps) {
         onChange={(rows) => set("outputs", rows)}
         render={(row, change, index) => (
           <>
-            <Input
-              aria-label={t("workflows.end.name")}
-              placeholder={t("workflows.end.name")}
+            <PlainSetting
+              label={t("workflows.end.name")}
               value={row.name}
-              onChange={(event) => change({ ...row, name: event.target.value })}
+              onChange={(name) => change({ ...row, name })}
               className="font-mono"
             />
             <TextSetting
@@ -871,7 +828,7 @@ function EndSettings(props: SettingsProps) {
           </>
         )}
       />
-    </Row>
+    </Group>
   );
 }
 

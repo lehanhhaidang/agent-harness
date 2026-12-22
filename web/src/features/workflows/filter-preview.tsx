@@ -3,7 +3,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+
 import { previewWorkflowFilterMutation, type FilterSettings, useApiErrorText } from "@/shared/api";
+import { Button, Disclosure, FormError, TextareaField } from "@/shared/ui";
 
 function sampleObject(sample: string) {
   const data = JSON.parse(sample);
@@ -29,35 +31,27 @@ export function FilterPreview({ settings, linked }: { settings: FilterSettings; 
     }
   }
   return (
-    <details className="rounded-control border border-border p-2">
-      <summary className="cursor-pointer">{t("workflows.filter.preview")}</summary>
-      <label className="mt-2 block text-xs text-muted">
-        {t("workflows.filter.sample")}
-        <textarea
-          className="my-2 min-h-24 w-full rounded-control border border-border p-2 font-mono"
-          value={sample}
-          onChange={(e) => {
-            preview.reset();
-            setInvalid(false);
-            setSample(e.target.value);
-          }}
-        />
-      </label>
-      <button
-        type="button"
-        disabled={!sample || preview.isPending}
-        onClick={run}
-        className="w-full rounded-control border border-border p-2"
-      >
+    <Disclosure variant="inline" title={t("workflows.filter.preview")}>
+      <TextareaField
+        label={t("workflows.extras.example")}
+        description={t("workflows.filter.sample")}
+        error={invalid ? t("workflows.invalidBody") : null}
+        value={sample}
+        onChange={(event) => {
+          preview.reset();
+          setInvalid(false);
+          setSample(event.target.value);
+        }}
+      />
+      <Button variant="secondary" disabled={!sample || preview.isPending} onClick={run}>
         {t("workflows.filter.preview")}
-      </button>
-      {invalid ? <p role="alert">{t("workflows.invalidBody")}</p> : null}
-      {fresh && preview.error ? <p role="alert">{errorText(preview.error)}</p> : null}
+      </Button>
+      {fresh && preview.error ? <FormError>{errorText(preview.error)}</FormError> : null}
       {fresh && preview.data ? (
-        <pre className="max-h-64 overflow-auto text-xs">
+        <pre className="max-h-64 overflow-auto rounded-control bg-foreground/5 p-3 text-xs">
           {JSON.stringify(preview.data, null, 2)}
         </pre>
       ) : null}
-    </details>
+    </Disclosure>
   );
 }

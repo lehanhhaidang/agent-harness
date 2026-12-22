@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validRule } from "./checks";
-import { draftFields, parsePath } from "./rule-settings";
+import { parsePath } from "./paths";
+import { draftFields } from "./rule-settings";
 import { palette } from "./graph";
 import type { NodeDefinitionResponse } from "@/shared/api";
 

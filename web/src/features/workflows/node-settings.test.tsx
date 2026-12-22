@@ -95,7 +95,7 @@ describe("ToolSettings arguments", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await flushLexical();
 
-    const argInputs = screen.getAllByPlaceholderText("Argument");
+    const argInputs = screen.getAllByLabelText("Argument");
     expect(argInputs).toHaveLength(2);
     const secondName = argInputs[1]!;
     secondName.focus();
@@ -106,7 +106,7 @@ describe("ToolSettings arguments", () => {
     for (const next of ["i", "id", "id_", "id_2"]) {
       fireEvent.change(secondName, { target: { value: next } });
       await flushLexical();
-      expect(screen.getAllByPlaceholderText("Argument")).toHaveLength(2);
+      expect(screen.getAllByLabelText("Argument")).toHaveLength(2);
       expect(document.activeElement).toBe(secondName);
     }
 
@@ -125,7 +125,7 @@ describe("ToolSettings arguments", () => {
     fireEvent.click(removeButtons[0]!);
     await flushLexical();
 
-    const argInputs = screen.getAllByPlaceholderText("Argument") as HTMLInputElement[];
+    const argInputs = screen.getAllByLabelText("Argument") as HTMLInputElement[];
     expect(argInputs).toHaveLength(1);
     expect(argInputs[0]?.value).toBe("second");
 
@@ -142,6 +142,6 @@ describe("ToolSettings arguments", () => {
     fireEvent.click(add);
     fireEvent.click(add);
 
-    expect(screen.getAllByPlaceholderText("Argument")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Argument")).toHaveLength(2);
   });
 });

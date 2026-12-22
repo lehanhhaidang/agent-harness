@@ -26,7 +26,7 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { cx } from "@/shared/ui";
+import { cx, inputClassName } from "@/shared/ui";
 
 const VARIABLE = /\{\{\s*[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*\s*\}\}/;
 const TRIGGER = /\{\{([A-Za-z0-9_.]*)$/;
@@ -196,6 +196,7 @@ function initialState(value: string) {
 /** Text with `{{node.field}}` variables. Typing `{{` lists the variables this node may read. */
 export function VariableInput({
   id,
+  label,
   value,
   variables,
   onChange,
@@ -204,6 +205,8 @@ export function VariableInput({
   invalid = false,
 }: {
   id?: string;
+  /** The accessible name: a visible label cannot point at an editable element that is not a form control. */
+  label?: string;
   value: string;
   variables: string[];
   onChange: (value: string) => void;
@@ -226,18 +229,20 @@ export function VariableInput({
           contentEditable={
             <ContentEditable
               id={id}
+              aria-label={label}
               aria-invalid={invalid || undefined}
               aria-multiline={multiline}
               className={cx(
-                "w-full rounded-control border bg-surface px-3 py-2 text-sm leading-6 whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                multiline ? "min-h-24" : "min-h-9",
-                invalid ? "border-danger" : "border-border",
+                inputClassName,
+                "h-auto leading-5 break-words whitespace-pre-wrap",
+                multiline ? "min-h-24 py-2" : "min-h-9 py-[7px]",
+                invalid && "border-danger",
               )}
             />
           }
           placeholder={
             placeholder ? (
-              <span className="pointer-events-none absolute top-2 left-3 text-sm text-muted">
+              <span className="pointer-events-none absolute top-[7px] left-3 text-sm leading-5 text-muted">
                 {placeholder}
               </span>
             ) : null

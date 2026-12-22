@@ -120,6 +120,7 @@ export type SelectFieldProps = {
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
+  invalid?: boolean;
   className?: string;
 };
 
@@ -127,12 +128,13 @@ export type SelectFieldProps = {
 export function SelectField(props: SelectFieldProps) {
   const { label, description, options, name, value, defaultValue, onValueChange, onOpenChange } =
     props;
-  const { placeholder, required, disabled, className } = props;
+  const { placeholder, required, disabled, invalid, className } = props;
   const labelByValue = new Map(options.map((option) => [option.value, option.label]));
   return (
     <BaseField.Root
       name={name}
       disabled={disabled}
+      invalid={invalid}
       className={cx("flex flex-col gap-1.5", className)}
     >
       <BaseField.Label className="text-sm font-medium">{label}</BaseField.Label>

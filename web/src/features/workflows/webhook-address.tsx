@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useApiErrorText } from "@/shared/api";
 import { Button, FormError } from "@/shared/ui";
 
+import { Group } from "./node-fields";
 import { useRotateWorkflowWebhook, useWorkflowWebhook } from "./workflow-queries";
 
 /** The address that starts the workflow, with copy, rotate, and a sample call (spec P4-06, item 3). */
@@ -17,13 +18,12 @@ export function WebhookAddress({ workflowId }: { workflowId: string }) {
   if (!address.data) return null;
   const shown = address.data.url ?? address.data.path;
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-border p-3 text-sm">
-      <span className="font-medium">{t("workflows.start.webhookAddress")}</span>
-      <code className="break-all text-xs">{shown}</code>
-      {address.data.url ? null : (
-        <span className="text-xs text-muted">{t("workflows.start.publicUrlHint")}</span>
-      )}
-      <pre className="overflow-auto rounded bg-foreground/6 p-2 text-[11px]">
+    <Group
+      label={t("workflows.start.webhookAddress")}
+      hint={address.data.url ? undefined : t("workflows.start.publicUrlHint")}
+    >
+      <code className="rounded-control bg-foreground/5 p-2 text-xs break-all">{shown}</code>
+      <pre className="overflow-auto rounded-control bg-foreground/5 p-2 text-xs">
         {`curl -X POST ${shown} -H 'Content-Type: application/json' -d '{"title": "Hello"}'`}
       </pre>
       <div className="flex gap-2">
@@ -38,6 +38,6 @@ export function WebhookAddress({ workflowId }: { workflowId: string }) {
           {t("workflows.rotate")}
         </Button>
       </div>
-    </div>
+    </Group>
   );
 }

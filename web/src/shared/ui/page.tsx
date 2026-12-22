@@ -20,7 +20,7 @@ export function PageHeader({
         <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {description ? <p className="text-sm text-muted">{description}</p> : null}
       </div>
-      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
@@ -102,7 +102,7 @@ export function Panel({
               ) : null}
             </div>
           ) : null}
-          {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
         </div>
         <div className={contentClassName}>{children}</div>
         {overlay}
@@ -119,7 +119,7 @@ export function Panel({
         {hasHeader ? (
           <div className="flex flex-wrap items-start justify-between gap-4">
             {heading}
-            {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
           </div>
         ) : null}
         {children}

@@ -28,7 +28,7 @@ import { FlowEdge } from "./flow-edge";
 import { type Graph, toFlow, withCatalog } from "./graph";
 import { NodeCard } from "./node-card";
 import { useRunErrorText } from "./problem-text";
-import { isOpen, useRunState } from "./run-data";
+import { isOpen, runsPollMs, useRunState } from "./run-data";
 import { RUN_TONES } from "./run-tones";
 import { NodeRunDetails, useRun } from "./run-panel";
 import { FIT_PADDING } from "./viewport";
@@ -37,7 +37,6 @@ import { useWorkflow } from "./workflow-queries";
 
 const NODE_TYPES = { step: NodeCard };
 const EDGE_TYPES = { flow: FlowEdge };
-const RUNS_POLL_MS = 5000;
 
 /** A workflow's runs beside the one on screen, drawn on its own version's canvas (spec P4-06, item 7). */
 export function WorkflowRunsPage({ workflowId }: { workflowId: string }) {
@@ -65,7 +64,8 @@ function Runs({ workflow }: { workflow: WorkflowResponse }) {
   const chosen = useSearchParams().get("run");
   const runs = useQuery({
     ...listWorkflowRunsOptions({ path: { workflow_id: workflow.id } }),
-    refetchInterval: RUNS_POLL_MS,
+    staleTime: 0,
+    refetchInterval: ({ state }) => runsPollMs(state.data),
   });
   const runId = chosen ?? runs.data?.[0]?.id;
   return (

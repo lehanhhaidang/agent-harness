@@ -4,11 +4,12 @@ import { Trash2 } from "lucide-react";
 import { type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Input } from "@/shared/ui";
+import { Button } from "@/shared/ui";
 
 import type { Problem } from "./checks";
 import { type FieldIssue, LeaveSettingContext } from "./field-issues";
 import { type Graph, type GraphNode, upstreamOf, variablesFor } from "./graph";
+import { PlainSetting } from "./node-fields";
 import { NodeSettings } from "./node-settings";
 import { useProblemText } from "./problem-text";
 import { STRUCTURE_CODES } from "./use-workflow-problems";
@@ -52,11 +53,11 @@ export function NodePanel(props: NodePanelProps) {
       className="nokey flex min-h-0 h-full w-full shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain border-l border-border bg-surface p-4 pb-24 *:shrink-0"
     >
       <div className="flex flex-col gap-1.5">
-        <Input
-          aria-label={t("workflows.nodeTitle")}
+        <PlainSetting
+          label={t("workflows.nodeTitle")}
           placeholder={t(`workflows.nodes.${node.type}`)}
           value={node.title}
-          onChange={(event) => props.onChange({ title: event.target.value })}
+          onChange={(title) => props.onChange({ title })}
         />
         <div className="flex items-center justify-between gap-2">
           <code className="text-xs text-muted">{node.key}</code>
