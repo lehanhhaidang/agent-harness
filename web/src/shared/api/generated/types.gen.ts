@@ -5985,6 +5985,12 @@ export type WorkflowRunResponse = {
      */
     id: string;
     /**
+     * Input Tokens
+     *
+     * Of all its steps.
+     */
+    input_tokens: number;
+    /**
      * Nodes
      */
     nodes: Array<WorkflowNodeRunResponse>;
@@ -5996,6 +6002,10 @@ export type WorkflowRunResponse = {
             [key: string]: string;
         };
     };
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
     /**
      * Outputs
      */
@@ -6066,7 +6076,7 @@ export type WorkflowRunStateResponse = {
 /**
  * WorkflowRunStatus
  */
-export type WorkflowRunStatus = 'queued' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
+export type WorkflowRunStatus = 'queued' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped' | 'skipped';
 
 /**
  * WorkflowRunSummaryResponse
@@ -6088,6 +6098,16 @@ export type WorkflowRunSummaryResponse = {
      * Id
      */
     id: string;
+    /**
+     * Input Tokens
+     *
+     * Of all its steps.
+     */
+    input_tokens: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
     /**
      * Started By
      */
@@ -10916,6 +10936,20 @@ export type ListWorkflowRunsData = {
          * Status
          */
         status?: WorkflowRunStatus | null;
+        /**
+         * Trigger
+         */
+        trigger?: RunTrigger | null;
+        /**
+         * Error Code
+         */
+        error_code?: string | null;
+        /**
+         * Since
+         *
+         * Only runs created at or after this time.
+         */
+        since?: string | null;
         /**
          * Limit
          */

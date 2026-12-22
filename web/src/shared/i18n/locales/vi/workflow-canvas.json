@@ -151,6 +151,21 @@
         "schedule": "Chạy mỗi ngày, mỗi tuần hoặc theo giờ bạn đặt.",
         "webhook": "Chạy khi ứng dụng khác gửi dữ liệu tới địa chỉ của workflow."
       }
+    },
+    "history": {
+      "status": "Trạng thái",
+      "anyStatus": "Mọi trạng thái",
+      "trigger": "Cách khởi động",
+      "anyTrigger": "Mọi cách khởi động",
+      "age": "Thời gian",
+      "anyTime": "Mọi lúc",
+      "lastDays_one": "24 giờ qua",
+      "lastDays_other": "{{count}} ngày qua",
+      "error": "Lỗi",
+      "anyError": "Mọi lỗi",
+      "noMatch": "Không có lần chạy nào khớp bộ lọc.",
+      "tokens_one": "{{count}} token",
+      "tokens_other": "{{count}} token"
     }
   }
 }

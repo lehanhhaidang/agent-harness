@@ -3052,7 +3052,8 @@ export const zWorkflowRunStatus = z.enum([
     'waiting',
     'succeeded',
     'failed',
-    'stopped'
+    'stopped',
+    'skipped'
 ]);
 
 /**
@@ -3092,8 +3093,10 @@ export const zWorkflowRunResponse = z.object({
     finished_at: z.iso.datetime().nullable(),
     graph: z.record(z.string(), z.unknown()),
     id: z.uuid(),
+    input_tokens: z.int(),
     nodes: z.array(zWorkflowNodeRunResponse),
     origins: z.record(z.string(), z.record(z.string(), z.string())),
+    output_tokens: z.int(),
     outputs: z.record(z.string(), z.unknown()),
     start: z.record(z.string(), z.unknown()),
     started_by: z.uuid().nullable(),
@@ -3123,6 +3126,8 @@ export const zWorkflowRunSummaryResponse = z.object({
     error_code: z.string().nullable(),
     finished_at: z.iso.datetime().nullable(),
     id: z.uuid(),
+    input_tokens: z.int(),
+    output_tokens: z.int(),
     started_by: z.uuid().nullable(),
     status: zWorkflowRunStatus,
     trigger: zRunTrigger,
@@ -4728,6 +4733,9 @@ export const zListWorkflowRunsPath = z.object({
 
 export const zListWorkflowRunsQuery = z.object({
     status: zWorkflowRunStatus.nullish(),
+    trigger: zRunTrigger.nullish(),
+    error_code: z.string().nullish(),
+    since: z.iso.datetime().nullish(),
     limit: z.int().optional().default(50)
 });
 

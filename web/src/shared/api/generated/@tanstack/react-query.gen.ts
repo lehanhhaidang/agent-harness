@@ -3154,7 +3154,7 @@ export const listWorkflowRunsQueryKey = (options: Options<ListWorkflowRunsData>)
 /**
  * List Workflow Runs
  *
- * Runs of the workflow, newest first.
+ * Runs of the workflow, newest first. A `skipped` run is a scheduled time that started nothing.
  */
 export const listWorkflowRunsOptions = (options: Options<ListWorkflowRunsData>) => queryOptions<ListWorkflowRunsResponse, ListWorkflowRunsError, ListWorkflowRunsResponse, ReturnType<typeof listWorkflowRunsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

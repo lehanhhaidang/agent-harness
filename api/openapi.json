@@ -10037,6 +10037,11 @@
             "title": "Id",
             "type": "string"
           },
+          "input_tokens": {
+            "description": "Of all its steps.",
+            "title": "Input Tokens",
+            "type": "integer"
+          },
           "nodes": {
             "items": {
               "$ref": "#/components/schemas/WorkflowNodeRunResponse"
@@ -10053,6 +10058,10 @@
             },
             "title": "Origins",
             "type": "object"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
           },
           "outputs": {
             "additionalProperties": true,
@@ -10119,6 +10128,8 @@
           "finished_at",
           "working_ms",
           "error_code",
+          "input_tokens",
+          "output_tokens",
           "graph",
           "start",
           "outputs",
@@ -10196,7 +10207,8 @@
           "waiting",
           "succeeded",
           "failed",
-          "stopped"
+          "stopped",
+          "skipped"
         ],
         "title": "WorkflowRunStatus",
         "type": "string"
@@ -10235,6 +10247,15 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "input_tokens": {
+            "description": "Of all its steps.",
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
           },
           "started_by": {
             "anyOf": [
@@ -10286,7 +10307,9 @@
           "created_at",
           "finished_at",
           "working_ms",
-          "error_code"
+          "error_code",
+          "input_tokens",
+          "output_tokens"
         ],
         "title": "WorkflowRunSummaryResponse",
         "type": "object"
@@ -17890,7 +17913,7 @@
     },
     "/console/api/workflows/{workflow_id}/runs": {
       "get": {
-        "description": "Runs of the workflow, newest first.",
+        "description": "Runs of the workflow, newest first. A `skipped` run is a scheduled time that started nothing.",
         "operationId": "list_workflow_runs",
         "parameters": [
           {
@@ -17917,6 +17940,57 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunTrigger"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trigger"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Code"
+            }
+          },
+          {
+            "description": "Only runs created at or after this time.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only runs created at or after this time.",
+              "title": "Since"
             }
           },
           {

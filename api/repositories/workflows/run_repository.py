@@ -5,6 +5,7 @@ the row. Ending a run is a conditional write from `running` (or `queued`, for a 
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from itertools import starmap
 from typing import Any, cast
@@ -22,6 +23,7 @@ from models.workflows import WorkflowNodeAttempt as History
 from models.workflows import WorkflowPin as Fixture
 from services.workflows.contracts import WorkflowId
 from services.workflows.run_contracts import (
+    SILENT,
     AlreadyQueuedError,
     Attempt,
     NewRun,
@@ -31,6 +33,7 @@ from services.workflows.run_contracts import (
     NodeState,
     Pin,
     PinOwner,
+    RunFilter,
     RunNotFoundError,
     RunRecord,
     RunSummary,
@@ -52,7 +55,9 @@ class SqlWorkflowRunStore:
             workflow_id=new.workflow_id,
             version=new.version,
             trigger=new.trigger,
-            status=WorkflowRunStatus.QUEUED,
+            status=WorkflowRunStatus.SKIPPED if new.skipped else WorkflowRunStatus.QUEUED,
+            error_code=new.skipped,
+            finished_at=utcnow() if new.skipped else None,
             graph=dict(new.graph),
             execution=dict(new.execution),
             start=dict(new.start),
@@ -238,7 +243,8 @@ class SqlWorkflowRunStore:
             )
             if row is None:
                 raise RunNotFoundError
-            return _record(row)
+            record = _record(row)
+            return replace(record, summary=_with_tokens(session, [record.summary])[0])
 
     def load(self, run_id: WorkflowRunId) -> RunRecord | None:
         with self._sessions() as session:
@@ -246,16 +252,20 @@ class SqlWorkflowRunStore:
             return None if row is None else _record(row)
 
     def recent(
-        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, status: WorkflowRunStatus | None, limit: int
+        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, wanted: RunFilter, limit: int
     ) -> list[RunSummary]:
-        wanted = select(WorkflowRun).where(
-            WorkflowRun.workspace_id == workspace_id, WorkflowRun.workflow_id == workflow_id
-        )
-        if status is not None:
-            wanted = wanted.where(WorkflowRun.status == status)
+        conditions = [WorkflowRun.workspace_id == workspace_id, WorkflowRun.workflow_id == workflow_id]
+        if wanted.status is not None:
+            conditions.append(WorkflowRun.status == wanted.status)
+        if wanted.trigger is not None:
+            conditions.append(WorkflowRun.trigger == wanted.trigger)
+        if wanted.error_code is not None:
+            conditions.append(WorkflowRun.error_code == wanted.error_code)
+        if wanted.since is not None:
+            conditions.append(WorkflowRun.created_at >= wanted.since)
+        statement = select(WorkflowRun).where(*conditions).order_by(WorkflowRun.created_at.desc()).limit(limit)
         with self._sessions() as session:
-            rows = session.scalars(wanted.order_by(WorkflowRun.created_at.desc()).limit(limit)).all()
-            return [_summary(row) for row in rows]
+            return _with_tokens(session, [_summary(row) for row in session.scalars(statement)])
 
     def node_runs(self, run_id: WorkflowRunId) -> list[NodeRun]:
         with self._sessions() as session:
@@ -437,6 +447,7 @@ class SqlWorkflowRunStore:
                 error_code=error.code if error else None,
                 error_message=error.message if error else None,
                 finished_at=utcnow(),
+                notify_pending=WorkflowRun.trigger.not_in(SILENT) if status == WorkflowRunStatus.FAILED else False,
             )
         )
         with self._sessions.begin() as session:
@@ -454,6 +465,20 @@ class SqlWorkflowRunStore:
                 .values(state="confirmed" if status == WorkflowRunStatus.SUCCEEDED else "uncertain")
             )
             return True
+
+    def unnotified(self, before: datetime, limit: int) -> list[WorkflowRunId]:
+        with self._sessions() as session:
+            ids = session.scalars(
+                select(WorkflowRun.id)
+                .where(WorkflowRun.notify_pending, WorkflowRun.finished_at < before)
+                .order_by(WorkflowRun.finished_at)
+                .limit(limit)
+            )
+            return [WorkflowRunId(i) for i in ids]
+
+    def mark_notified(self, run_id: WorkflowRunId) -> None:
+        with self._sessions.begin() as session:
+            session.execute(update(WorkflowRun).where(WorkflowRun.id == run_id).values(notify_pending=False))
 
     def has_open(self, workflow_id: WorkflowId) -> bool:
         with self._sessions() as session:
@@ -534,6 +559,19 @@ def _summary(row: WorkflowRun) -> RunSummary:
         working_ms=row.working_ms,
         error_code=row.error_code,
     )
+
+
+def _with_tokens(session: Session, runs: list[RunSummary]) -> list[RunSummary]:
+    row = WorkflowNodeRun
+    totals = {
+        run_id: {"input_tokens": given, "output_tokens": answered}
+        for run_id, given, answered in session.execute(
+            select(row.run_id, func.sum(row.input_tokens), func.sum(row.output_tokens))
+            .where(row.run_id.in_([run.id for run in runs]))
+            .group_by(row.run_id)
+        )
+    }
+    return [replace(run, **totals.get(run.id, {})) for run in runs]
 
 
 def _record(row: WorkflowRun) -> RunRecord:
