@@ -576,7 +576,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             public_url=settings.PUBLIC_URL,
         ),
         mcp_tools=mcp_tools,
-        apps=AppService(apps=app_store, catalog=catalog),
+        apps=AppService(apps=app_store, catalog=catalog, providers=providers),
         deployments=DeploymentService(
             store=SqlDeploymentStore(session_factory),
             accounts=accounts,

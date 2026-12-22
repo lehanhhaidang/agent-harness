@@ -18,6 +18,8 @@ from services.apps.validation import normalize_origin
 from tests.fakes.apps import InMemoryApps
 from tests.fakes.providers import FakeCatalog, FakeModelPlugin
 
+HOME = WorkspaceId(uuid4())
+
 
 def admin(workspace_id: WorkspaceId | None = None) -> AdminCaller:
     return AdminCaller(
@@ -30,9 +32,16 @@ def store() -> InMemoryApps:
     return InMemoryApps()
 
 
+class OneCustomProvider:
+    """`WorkspaceProviders` where only `HOME` added a custom provider."""
+
+    def configured_providers(self, workspace_id: WorkspaceId) -> set[str]:
+        return {"custom:local-ollama"} if workspace_id == HOME else set()
+
+
 @pytest.fixture
 def apps(store: InMemoryApps) -> AppService:
-    return AppService(apps=store, catalog=FakeCatalog(FakeModelPlugin()))
+    return AppService(apps=store, catalog=FakeCatalog(FakeModelPlugin()), providers=OneCustomProvider())
 
 
 @pytest.fixture
@@ -54,6 +63,14 @@ def test_create_normalizes_settings(apps: AppService) -> None:
 def test_origins_must_be_bare_http_origins(origin: str) -> None:
     with pytest.raises(InvalidAppSettingsError):
         normalize_origin(origin)
+
+
+def test_model_choice_accepts_only_the_workspaces_own_custom_providers(apps: AppService) -> None:
+    data = AppSettingsInput(name="App", model=ModelChoice(provider="custom:local-ollama", model="qwen3"))
+
+    assert apps.create(admin(HOME), data).settings.model == data.model
+    with pytest.raises(InvalidAppSettingsError, match="Unknown provider"):
+        apps.create(admin(), data)
 
 
 def test_model_choice_needs_an_installed_provider_and_both_parts(apps: AppService) -> None:
