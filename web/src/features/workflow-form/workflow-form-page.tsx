@@ -84,7 +84,7 @@ export function WorkflowFormPage({ token }: { token: string }) {
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center bg-background px-4 py-10 text-foreground sm:py-16">
-      <div className="flex w-full max-w-lg flex-col gap-5 rounded-card border border-border bg-surface p-6">
+      <div className="flex w-full max-w-lg flex-col gap-5 rounded-panel border border-border bg-surface p-6">
         {children}
       </div>
     </main>

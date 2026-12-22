@@ -28,7 +28,7 @@ import { STEP_MIME } from "./node-picker";
 import { CARD_SIZE } from "./node-size";
 import { NoteCard } from "./note-card";
 import type { useCanvasActions } from "./use-canvas-actions";
-import { openingViewport } from "./viewport";
+import { MIN_ZOOM, openingViewport } from "./viewport";
 
 const NODE_TYPES = { step: StepNode, note: NoteCard };
 const EDGE_TYPES = { flow: FlowEdge };
@@ -89,6 +89,7 @@ export function Canvas({ store, graph, actions, canvas, onOpen, onMenu, children
       }}
     >
       <ReactFlow
+        minZoom={MIN_ZOOM}
         forceColorMode={colorMode}
         style={EDGE_COLORS}
         defaultEdgeOptions={EDGE_OPTIONS}
