@@ -17,7 +17,7 @@ from domain.workflows.collections import Binding, FilterSettings
 from domain.workflows.control import CONTROL_NODES
 from domain.workflows.definition import Check as Check
 from domain.workflows.definition import Definition, Settings
-from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
+from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
 from domain.workflows.resource_nodes import RESOURCE_NODES
 from domain.workflows.structured import structured_problems
 from domain.workflows.transform_nodes import TRANSFORM_NODES
@@ -32,7 +32,7 @@ from domain.workflows.variables import (
     references,
     texts_in,
 )
-from enums.workflows import NodeType
+from enums.workflows import Effect, NodeType
 
 STEP_TYPES = frozenset({NodeType.AGENT, NodeType.LLM, NodeType.TOOL})
 """What a For-each runs for each item."""
@@ -86,7 +86,7 @@ def node_problems(graph: Graph) -> list[Problem]:
 
 def settings_problems(kind: NodeType, settings: Settings, version: int = 1) -> Iterable[str | tuple[str, str]]:
     yield from REGISTRY[kind, version].check(settings)
-    if kind in CAN_FAIL:
+    if REGISTRY[kind, version].can_fail:
         yield from _check_failure(settings)
     for text in texts_in(settings):
         if len(text) > MAX_TEXT:
@@ -352,6 +352,14 @@ def _source_problems(graph: Graph, node: Node, raw: Any) -> Iterable[Problem]:
         yield Problem("unknown_variable", node.key, "source")
 
 
+def _step_effect(settings: Settings) -> Effect:
+    """A For-each or Loop acts as its inner step does. A step that cannot be read yet counts as a write."""
+    step = settings.get("step")
+    if not isinstance(step, Mapping) or step.get("type") not in STEP_TYPES:
+        return Effect.WRITE
+    return REGISTRY[NodeType(step["type"]), 1].effect_of(step.get("settings") or {})
+
+
 def register(definitions: Iterable[Definition]) -> dict[tuple[NodeType, int], Definition]:
     registry = {}
     for definition in definitions:
@@ -368,34 +376,93 @@ REGISTRY = register(
         *CONTROL_NODES,
         *RESOURCE_NODES,
         Definition(
-            NodeType.START, "flow", frozenset({"inputs", "time", "trigger", "body"}), _check_start, input_ports=()
+            NodeType.START,
+            "flow",
+            frozenset({"inputs", "time", "trigger", "body"}),
+            _check_start,
+            input_ports=(),
+            summary=("schedule", "webhook"),
         ),
         Definition(
             NodeType.AGENT,
             "ai",
             frozenset({"answer", "sources"}),
             _check_agent,
-            effect=True,
+            effect=Effect.WRITE,
+            costly=True,
+            can_fail=True,
+            summary=("message",),
             collection_fields=("items",),
         ),
-        Definition(NodeType.LLM, "ai", frozenset({"text", "json"}), _check_llm, collection_fields=("items",)),
-        Definition(NodeType.TOOL, "tools", frozenset({"text", "json"}), _check_tool, effect=True),
-        Definition(NodeType.KNOWLEDGE, "tools", frozenset({"passages", "text"}), _check_knowledge),
-        Definition(NodeType.CONDITION, "flow", frozenset(), _check_condition, ports=("true", "false")),
-        Definition(NodeType.FOR_EACH, "flow", frozenset({"results"}), _check_for_each, effect=True),
-        Definition(NodeType.LOOP, "flow", frozenset({"result", "rounds"}), _check_loop, effect=True),
+        Definition(
+            NodeType.LLM,
+            "ai",
+            frozenset({"text", "json"}),
+            _check_llm,
+            collection_fields=("items",),
+            effect=Effect.READ,
+            costly=True,
+            can_fail=True,
+            summary=("model", "message"),
+        ),
+        Definition(
+            NodeType.TOOL,
+            "tools",
+            frozenset({"text", "json"}),
+            _check_tool,
+            effect=Effect.WRITE,
+            can_fail=True,
+            summary=("tool",),
+        ),
+        Definition(
+            NodeType.KNOWLEDGE,
+            "tools",
+            frozenset({"passages", "text"}),
+            _check_knowledge,
+            effect=Effect.READ,
+            summary=("query",),
+        ),
+        Definition(
+            NodeType.CONDITION, "flow", frozenset(), _check_condition, ports=("true", "false"), summary=("rules",)
+        ),
+        Definition(
+            NodeType.FOR_EACH,
+            "flow",
+            frozenset({"results"}),
+            _check_for_each,
+            effect=_step_effect,
+            costly=True,
+            summary=("list",),
+        ),
+        Definition(
+            NodeType.LOOP,
+            "flow",
+            frozenset({"result", "rounds"}),
+            _check_loop,
+            effect=_step_effect,
+            costly=True,
+            summary=("until", "max_rounds"),
+        ),
         Definition(
             NodeType.ASK,
             "people",
             frozenset({"decision", "answer", "answered_by"}),
             _check_ask,
-            effect=True,
+            effect=Effect.WRITE,
+            summary=("kind", "message"),
             ports=("out", "approved", "rejected"),
             dynamic_ports=lambda s: ("approved", "rejected") if s.get("kind") == "approval" else ("out",),
         ),
-        Definition(NodeType.TEMPLATE, "data", frozenset({"text"}), _check_template),
-        Definition(NodeType.SEND, "channels", frozenset({"message_ids", "chat"}), _check_send, effect=True),
-        Definition(NodeType.END, "data", frozenset(), _check_end, ports=()),
+        Definition(NodeType.TEMPLATE, "data", frozenset({"text"}), _check_template, summary=("text",)),
+        Definition(
+            NodeType.SEND,
+            "channels",
+            frozenset({"message_ids", "chat"}),
+            _check_send,
+            effect=Effect.WRITE,
+            summary=("chat", "message"),
+        ),
+        Definition(NodeType.END, "data", frozenset(), _check_end, ports=(), summary=("outputs",)),
         Definition(
             NodeType.FILTER,
             "data",
@@ -403,11 +470,23 @@ REGISTRY = register(
             _check_filter,
             mode="collection",
             aliases=("where",),
+            summary=("rules",),
             form="rules",
             collection_fields=("items",),
         ),
     ]
 )
+
+
+def can_fail(node: Node) -> bool:
+    """Whether the node has retry and the error branch."""
+    spec = REGISTRY.get((node.type, node.version))
+    return bool(spec and spec.can_fail)
+
+
+def effect_of(node: Node) -> Effect:
+    """What running the node may change. The node's version must be registered."""
+    return REGISTRY[node.type, node.version].effect_of(node.settings)
 
 
 def handles(node: Node) -> frozenset[str]:
@@ -416,7 +495,7 @@ def handles(node: Node) -> frozenset[str]:
     if not spec:
         return frozenset()
     result = set(spec.active_ports(node.settings))
-    if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
+    if can_fail(node) and node.settings.get("on_error") == ON_ERROR_BRANCH:
         result.add(ERROR)
     return frozenset(result)
 
@@ -426,7 +505,7 @@ def outputs_of(node: Node) -> frozenset[str]:
     fields = definition.outputs if definition else frozenset()
     if node.type in {NodeType.AGENT, NodeType.LLM} and node.settings.get("structured"):
         fields |= {"items", "structured"}
-    if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
+    if can_fail(node) and node.settings.get("on_error") == ON_ERROR_BRANCH:
         fields |= {ERROR}
     return fields
 

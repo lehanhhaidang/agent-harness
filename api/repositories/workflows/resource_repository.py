@@ -167,6 +167,8 @@ class SqlResourceStore:
             return [_write(session, schema, ws, settings.operation, row) for row in rows]
 
     def claim(self, ws: WorkspaceId, run: WorkflowRunId, node: str, key: str) -> bool:
+        """Whether this run may process `key`. A key the same run already holds is still its own, so a step that
+        runs again after a crash keeps its items; the caller must not claim one key twice in one execution."""
         try:
             with self.sessions.begin() as session:
                 owner = session.scalar(select(WorkflowRun).where(WorkflowRun.workspace_id == ws, WorkflowRun.id == run))
@@ -174,8 +176,18 @@ class SqlResourceStore:
                     raise NodeFailedError("run_missing")
                 if owner.trigger == RunTrigger.TEST:
                     return True
+                digest = _digest([node, key])
+                earlier = session.scalar(
+                    select(WorkflowClaim).where(
+                        WorkflowClaim.workspace_id == ws,
+                        WorkflowClaim.workflow_id == owner.workflow_id,
+                        WorkflowClaim.digest == digest,
+                    )
+                )
+                if earlier is not None:
+                    return earlier.run_id == run and earlier.state == "pending"
                 claim = WorkflowClaim(
-                    workspace_id=ws, workflow_id=owner.workflow_id, node=node, digest=_digest([node, key]), run_id=run
+                    workspace_id=ws, workflow_id=owner.workflow_id, node=node, digest=digest, run_id=run
                 )
                 session.add(claim)
                 session.flush()

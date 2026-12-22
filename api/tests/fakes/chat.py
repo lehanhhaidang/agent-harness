@@ -113,7 +113,7 @@ class InMemoryChatStore:
         return owned[-1] if owned else None
 
     def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
-        run_id = RunId(uuid4())
+        run_id = run.id or RunId(uuid4())
         self.runs[run_id] = RunRecord(
             run_id=run_id,
             conversation_id=conversation_id,

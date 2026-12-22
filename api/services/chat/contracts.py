@@ -67,6 +67,8 @@ class NewRun:
     attachment_file_ids: tuple[FileId, ...] = ()
     parent_run_id: "RunId | None" = None
     """The run that called this app as a tool; None for a run an end user started."""
+    id: "RunId | None" = None
+    """The id the run gets; None lets the store choose one."""
 
 
 @dataclass(frozen=True, slots=True)

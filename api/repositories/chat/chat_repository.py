@@ -253,6 +253,8 @@ class SqlChatStore:
                 variables=dict(run.variables),
                 parent_run_id=run.parent_run_id,
             )
+            if run.id is not None:
+                row.id = run.id
             session.add(row)
             session.flush()
             if run.attachment_file_ids:

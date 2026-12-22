@@ -91,10 +91,11 @@ def _execute(step: Step, deps: StepTools, runner: Runner, calls: Calls) -> NodeR
     if config.source:
         rows = source_rows(step, config.source, calls.output.context)
         batches = [[row] for row in rows] if config.mode == "item" else ([rows] if rows else [])
-    for batch in batches[len(calls.output.rows) :]:
+    first = len(calls.output.rows)
+    for number, batch in enumerate(batches[first:], first):
         if config.correlation:
             index_keys([row["json"] for row in batch], config.correlation)
-        request = _prompt(step, config, batch)
+        request = replace(_prompt(step, config, batch), call=number)
         calls.output.context.check(request.settings["message"])
         try:
             result = runner(request, deps)

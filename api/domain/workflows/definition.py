@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from domain.workflows.collections import OPERATORS as FILTER_OPERATORS
 from domain.workflows.collections import FilterSettings
-from enums.workflows import NodeType
+from enums.workflows import Effect, NodeType
 
 type Settings = Mapping[str, Any]
 type Check = Callable[[Settings], Iterable[str | tuple[str, str]]]
@@ -26,7 +26,14 @@ class Definition:
     aliases: tuple[str, ...] = ()
     form: str = "custom"
     ports: tuple[str, ...] = ("out",)
-    effect: bool = False
+    effect: Effect | Callable[[Settings], Effect] = Effect.NONE
+    """Fixed, or decided by the settings; read it through `effect_of`."""
+    costly: bool = False
+    """Running it may spend model tokens or start other work."""
+    can_fail: bool = False
+    """Has retry and the error branch."""
+    summary: tuple[str, ...] = ()
+    """Settings the canvas card shows, most important first."""
     collection_fields: tuple[str, ...] = ()
 
     require_all_inputs: bool = False
@@ -38,6 +45,9 @@ class Definition:
 
     def active_ports(self, settings: Settings) -> tuple[str, ...]:
         return self.dynamic_ports(settings) if self.dynamic_ports else self.ports
+
+    def effect_of(self, settings: Settings) -> Effect:
+        return self.effect(settings) if callable(self.effect) else self.effect
 
     @property
     def schema(self) -> dict[str, Any]:

@@ -1,6 +1,6 @@
 """Settings and catalog metadata for data transforms. Paths always address the original item."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import partial
 from typing import Annotated, Any, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -10,7 +10,7 @@ from pydantic import Field, ValidationError, model_validator
 from domain.workflows.collections import Binding, Path, StrictRecord
 from domain.workflows.definition import Definition, Settings
 from domain.workflows.structured import check_schema
-from enums.workflows import NodeType
+from enums.workflows import Effect, NodeType
 
 type RequiredPath = Annotated[Path, Field(min_length=1)]
 type Name = Annotated[str, Field(min_length=1)]
@@ -178,7 +178,15 @@ def _check(model: type[Transform], settings: Settings) -> Iterable[str | tuple[s
                 yield key
 
 
-def _node(kind: NodeType, model: type[Transform], *aliases: str) -> Definition:
+def _dedupe_effect(settings: Settings) -> Effect:
+    return Effect.WRITE if settings.get("persistent") else Effect.NONE
+
+
+def _node(kind: NodeType, model: type[Transform], *aliases: str, summary: tuple[str, ...]) -> Definition:
+    effects: dict[type[Transform], Effect | Callable[[Settings], Effect]] = {
+        Code: Effect.READ,
+        Dedupe: _dedupe_effect,
+    }
     fields = {"items", "received", "count"}
     ports = ("out",)
     collections = ("items",)
@@ -198,7 +206,8 @@ def _node(kind: NodeType, model: type[Transform], *aliases: str) -> Definition:
         partial(_check, model),
         aliases=aliases,
         settings_model=model,
-        effect=model in (Code, Dedupe),
+        effect=effects.get(model, Effect.NONE),
+        summary=summary,
         mode="item" if issubclass(model, (Project, Edit)) else "collection",
         require_all_inputs=model is Compare,
         input_ports=("a", "b") if issubclass(model, Pair) else ("in",),
@@ -208,18 +217,18 @@ def _node(kind: NodeType, model: type[Transform], *aliases: str) -> Definition:
 
 
 TRANSFORM_NODES = (
-    _node(NodeType.EDIT_FIELDS, Edit, "Set", "Rename Keys"),
-    _node(NodeType.DATE_TIME, DateTime),
-    _node(NodeType.SPLIT_OUT, Project, "Flatten"),
-    _node(NodeType.AGGREGATE, Aggregate),
-    _node(NodeType.SORT, Sort),
-    _node(NodeType.LIMIT, Limit),
-    _node(NodeType.REMOVE_DUPLICATES, Dedupe, "Unique"),
-    _node(NodeType.SUMMARIZE, Summary, "Group by"),
-    _node(NodeType.MERGE, Merge, "Join", "Append"),
-    _node(NodeType.COMPARE_DATASETS, Compare, "Diff"),
-    _node(NodeType.CODE, Code, "Python"),
-    _node(NodeType.HTML, Html, "CSS selector"),
-    _node(NodeType.MARKDOWN, Convert),
-    _node(NodeType.XML, Convert),
+    _node(NodeType.EDIT_FIELDS, Edit, "Set", "Rename Keys", summary=("fields",)),
+    _node(NodeType.DATE_TIME, DateTime, summary=("path", "format")),
+    _node(NodeType.SPLIT_OUT, Project, "Flatten", summary=("path",)),
+    _node(NodeType.AGGREGATE, Aggregate, summary=("path", "target")),
+    _node(NodeType.SORT, Sort, summary=("keys",)),
+    _node(NodeType.LIMIT, Limit, summary=("limit",)),
+    _node(NodeType.REMOVE_DUPLICATES, Dedupe, "Unique", summary=("keys",)),
+    _node(NodeType.SUMMARIZE, Summary, "Group by", summary=("metrics", "groups")),
+    _node(NodeType.MERGE, Merge, "Join", "Append", summary=("join",)),
+    _node(NodeType.COMPARE_DATASETS, Compare, "Diff", summary=("a_key", "b_key")),
+    _node(NodeType.CODE, Code, "Python", summary=("mode",)),
+    _node(NodeType.HTML, Html, "CSS selector", summary=("selector",)),
+    _node(NodeType.MARKDOWN, Convert, summary=("path",)),
+    _node(NodeType.XML, Convert, summary=("path",)),
 )

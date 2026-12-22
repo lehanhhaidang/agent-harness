@@ -2158,6 +2158,13 @@ export type EditMcpServerRequest = {
 };
 
 /**
+ * Effect
+ *
+ * What running a node may change outside the run.
+ */
+export type Effect = 'none' | 'read' | 'write';
+
+/**
  * EmbedSettingsResponse
  */
 export type EmbedSettingsResponse = {
@@ -3227,13 +3234,23 @@ export type NodeDefinitionResponse = {
      */
     aliases: Array<string>;
     /**
+     * Can Fail
+     *
+     * Has retry and the error branch.
+     */
+    can_fail: boolean;
+    /**
      * Collection Fields
      */
     collection_fields: Array<string>;
     /**
-     * Effect
+     * Costly
      */
-    effect: boolean;
+    costly: boolean;
+    /**
+     * With default settings; some nodes change it by their settings.
+     */
+    effect: Effect;
     /**
      * Form
      */
@@ -3282,6 +3299,12 @@ export type NodeDefinitionResponse = {
     settings_schema: {
         [key: string]: unknown;
     };
+    /**
+     * Summary
+     *
+     * Settings the canvas card shows, most important first.
+     */
+    summary: Array<string>;
     /**
      * Testable
      */

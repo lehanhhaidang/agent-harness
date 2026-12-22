@@ -95,7 +95,7 @@ def test_a_due_schedule_starts_one_run_and_moves_to_the_next_time(client: TestCl
 
     next_day = replace(services.workflow_runs, clock=lambda: moved + timedelta(seconds=30))
     assert next_day.fire_schedules() == 0  # the first run is still queued: skip if still running
-    assert len(held.run_ids) == 1
+    assert len(set(held.run_ids)) == 1  # a day later the waiting run is only sent to a worker again
 
 
 def test_a_webhook_starts_a_run_with_its_body(client: TestClient) -> None:

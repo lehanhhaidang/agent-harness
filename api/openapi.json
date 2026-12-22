@@ -3812,6 +3812,16 @@
         "title": "EditMcpServerRequest",
         "type": "object"
       },
+      "Effect": {
+        "description": "What running a node may change outside the run.",
+        "enum": [
+          "none",
+          "read",
+          "write"
+        ],
+        "title": "Effect",
+        "type": "string"
+      },
       "EmbedSettingsResponse": {
         "properties": {
           "allow_same_origin": {
@@ -5543,6 +5553,11 @@
             "title": "Aliases",
             "type": "array"
           },
+          "can_fail": {
+            "description": "Has retry and the error branch.",
+            "title": "Can Fail",
+            "type": "boolean"
+          },
           "collection_fields": {
             "items": {
               "type": "string"
@@ -5550,9 +5565,13 @@
             "title": "Collection Fields",
             "type": "array"
           },
-          "effect": {
-            "title": "Effect",
+          "costly": {
+            "title": "Costly",
             "type": "boolean"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/Effect",
+            "description": "With default settings; some nodes change it by their settings."
           },
           "form": {
             "title": "Form",
@@ -5614,6 +5633,14 @@
             "title": "Settings Schema",
             "type": "object"
           },
+          "summary": {
+            "description": "Settings the canvas card shows, most important first.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
           "testable": {
             "title": "Testable",
             "type": "boolean"
@@ -5640,6 +5667,9 @@
           "input_ports",
           "output_ports",
           "effect",
+          "costly",
+          "can_fail",
+          "summary",
           "testable",
           "pinnable",
           "settings_schema",

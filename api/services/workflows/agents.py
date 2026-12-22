@@ -97,10 +97,14 @@ class WorkflowAgentService:
             else:
                 self.attachments.create(fresh, MAX_TOOLS)
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str) -> UUID:
+    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID) -> UUID:
+        if self.runs.load(RunId(run_id)) is not None:
+            return run_id
         channel = self.store.channel(workspace_id, agent_id)
         conversation = self.nested.start_conversation(channel.owner, message[:TITLE_LENGTH] or None)
-        return self.nested.create_run(channel.owner, conversation, NewRun(query=message, variables={}))
+        return self.nested.create_run(
+            channel.owner, conversation, NewRun(query=message, variables={}, id=RunId(run_id))
+        )
 
     def launch(self, chat_run_id: UUID) -> None:
         self.queue.enqueue(RunId(chat_run_id))

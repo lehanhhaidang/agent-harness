@@ -87,7 +87,7 @@ def pages(step: Step, resources: WorkflowResources, settings: Request) -> Iterat
         url = _next(settings, url, value.get("body"))
 
 
-def _feed(step: Step, resources: WorkflowResources, feed: Feed) -> Iterator[Row]:
+def _feed(step: Step, resources: WorkflowResources, feed: Feed, seen: set[str]) -> Iterator[Row]:
     raw = resources.http.request("GET", feed.url, {}, None)
     root = fromstring(raw.data, forbid_dtd=True)
     for item in root.iter():
@@ -98,18 +98,21 @@ def _feed(step: Step, resources: WorkflowResources, feed: Feed) -> Iterator[Row]
         if feed.only_new:
             if not guid:
                 raise NodeFailedError("feed_id_required")
-            if not resources.claim(step.workspace_id, step.run_id, step.key, json.dumps([feed.url, guid])):
+            key = json.dumps([feed.url, guid])
+            if key in seen or not resources.claim(step.workspace_id, step.run_id, step.key, key):
                 continue
+            seen.add(key)
         yield fields
 
 
 def _fetch(step: Step, resources: WorkflowResources, rows: Rows, out: Output, config: Request | Feed) -> None:
+    seen: set[str] = set()
     for row in rows if config.source else [{"json": {}, "sources": []}]:
         values = fill_all(config.model_dump(mode="json", exclude={"source"}), {**step.scope, "item": row["json"]})
         results = (
             pages(step, resources, Request.model_validate(values))
             if isinstance(config, Request)
-            else _feed(step, resources, Feed.model_validate(values))
+            else _feed(step, resources, Feed.model_validate(values), seen)
         )
         for index, result in enumerate(results):
             # Each page is a new source, including requests with no incoming collection.

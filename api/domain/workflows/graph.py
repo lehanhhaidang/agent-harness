@@ -19,8 +19,6 @@ OUT, ERROR = "out", "error"
 TRUE, FALSE = "true", "false"
 APPROVED, REJECTED = "approved", "rejected"
 ON_ERROR_BRANCH = "branch"
-CAN_FAIL = frozenset({NodeType.AGENT, NodeType.LLM, NodeType.TOOL})
-"""Node types with retry and the error branch settings."""
 
 
 class GraphShapeError(ValueError):

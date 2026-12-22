@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from domain.workflows.graph import Graph
 from domain.workflows.values import Scope
@@ -45,6 +45,14 @@ class Step:
     linked: bool = False
     graph: Graph | None = None
     ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    call: int = 0
+    """Which call of the node this is, when one node asks a model or an agent once per row."""
+
+    @property
+    def reserved_id(self) -> UUID:
+        """The id of what this step creates outside the run (an agent run, a request). A worker taking over computes
+        the same id, so it finds what the dead worker created instead of creating it again."""
+        return uuid5(self.run_id, f"{self.key}:{self.attempt}:{self.call}")
 
 
 @dataclass(frozen=True, slots=True)

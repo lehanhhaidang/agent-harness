@@ -171,6 +171,19 @@ class SqlWorkflowRunStore:
             )
             return [WorkflowRunId(i) for i in ids]
 
+    def requeue(self, before: datetime, limit: int) -> list[WorkflowRunId]:
+        with self._sessions.begin() as session:
+            rows = session.scalars(
+                select(WorkflowRun)
+                .where(WorkflowRun.status == WorkflowRunStatus.QUEUED, WorkflowRun.updated_at < before)
+                .order_by(WorkflowRun.updated_at)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+            ).all()
+            for row in rows:
+                row.updated_at = utcnow()
+            return [WorkflowRunId(row.id) for row in rows]
+
     def count_queued(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> int:
         with self._sessions() as session:
             return (

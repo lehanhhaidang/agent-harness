@@ -37,10 +37,11 @@ class SqlWorkflowRequests:
             details=dict(new.details),
             expires_at=new.expires_at,
         )
+        row.id = new.id
         with self._sessions.begin() as session:
-            session.add(row)
-            session.flush()
-            return row.id
+            if session.get(WorkflowRequest, new.id) is None:
+                session.add(row)
+        return new.id
 
     def state(self, request_id: UUID) -> RequestState:
         with self._sessions() as session:
