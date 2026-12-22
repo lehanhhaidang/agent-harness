@@ -1,5 +1,5 @@
 {
-  "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order.",
+  "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order. `can_fail` lists the steps with an error branch, and whether they also have retries.",
   "outputs": {
     "edit_fields": [
       "count",
@@ -166,6 +166,21 @@
       "received",
       "removed"
     ]
+  },
+  "can_fail": {
+    "code": true,
+    "execute_workflow": false,
+    "http_request": true,
+    "rss_feed_read": true,
+    "extract_from_file": true,
+    "convert_to_file": true,
+    "compression": true,
+    "data_table": true,
+    "agent": true,
+    "llm": true,
+    "tool": true,
+    "knowledge": true,
+    "send": false
   },
   "cases": [
     {
@@ -2335,6 +2350,150 @@
           "code": "unknown_container",
           "node": "text",
           "setting": null
+        }
+      ]
+    },
+    {
+      "name": "a request may follow its error branch and use the error",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "fetch",
+            "type": "http_request",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "url": "https://example.com",
+              "retry": 2,
+              "on_error": "branch"
+            }
+          },
+          {
+            "version": 1,
+            "key": "say",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{fetch.error.message}}"
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "fetch"
+          },
+          {
+            "source": "fetch",
+            "handle": "error",
+            "target": "say"
+          },
+          {
+            "source": "fetch",
+            "handle": "out",
+            "target": "end"
+          },
+          {
+            "source": "say",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a request with too many retries",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "fetch",
+            "type": "http_request",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "url": "https://example.com",
+              "retry": 99
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "fetch"
+          },
+          {
+            "source": "fetch",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "fetch",
+          "setting": "retry"
         }
       ]
     }

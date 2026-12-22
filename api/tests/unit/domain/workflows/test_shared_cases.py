@@ -28,3 +28,4 @@ def test_the_api_finds_the_shared_problems(case: dict[str, Any]) -> None:
 
 def test_editor_fixture_tracks_registered_outputs() -> None:
     assert CASES["outputs"] == {d.kind.value: sorted(d.outputs) for d in REGISTRY.values()}
+    assert CASES["can_fail"] == {d.kind.value: d.can_retry for d in REGISTRY.values() if d.can_fail}

@@ -12,7 +12,7 @@ import { controlDefaults, controlProblems } from "./control-config";
 import {
   familyMap,
   inputsOf,
-  CAN_FAIL,
+  canFail,
   type Graph,
   type GraphNode,
   handlesOf,
@@ -225,7 +225,7 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
 
 export function settingsProblems(kind: NodeKind, settings: Settings): Found[] {
   const found = [...CHECKS[kind](settings)];
-  if (CAN_FAIL.includes(kind)) found.push(...failureProblems(settings));
+  if (canFail(kind)) found.push(...failureProblems(settings));
   if (textsIn(settings).some((text) => text.length > LIMITS.text))
     found.push(["settings", "text_too_long"]);
   return found;
@@ -542,7 +542,7 @@ function textsIn(value: unknown): string[] {
 
 function outputsOf(node: GraphNode): string[] {
   const fields = [...(node.definition?.outputs ?? [])];
-  if (CAN_FAIL.includes(node.type) && node.settings.on_error === "branch") fields.push("error");
+  if (canFail(node.type) && node.settings.on_error === "branch") fields.push("error");
   if (node.type === "agent" || node.type === "llm") fields.push(...structuredPaths(node.settings));
   return fields;
 }

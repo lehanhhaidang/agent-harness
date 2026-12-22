@@ -9,7 +9,6 @@
       "disconnect": "Xoá đường nối",
       "addAfter": "Thêm bước tiếp theo",
       "addAfterPort": "Thêm bước sau nhánh {{port}}",
-      "runStep": "Chạy bước này",
       "status": {
         "invalid": "Có lỗi cần sửa",
         "failed": "Lỗi",
@@ -82,7 +81,23 @@
         "green": "Xanh lá",
         "red": "Đỏ",
         "gray": "Xám"
-      }
+      },
+      "reused": "Dùng lại kết quả đã ghim; bước này không chạy.",
+      "log": {
+        "title": "Nhật ký chạy",
+        "show": "Hiện nhật ký chạy",
+        "hide": "Ẩn nhật ký chạy",
+        "resize": "Đổi chiều cao nhật ký chạy",
+        "steps": "Các bước của lần chạy",
+        "empty": "Chạy workflow để xem từng bước ở đây.",
+        "waiting": "Chưa có bước nào bắt đầu.",
+        "noMatch": "Không có bước nào khớp.",
+        "pick": "Chọn một bước để xem dữ liệu.",
+        "openStep": "Mở bước",
+        "attempts_one": "{{count}} lần thử",
+        "attempts_other": "{{count}} lần thử"
+      },
+      "runPrevious": "Chạy “{{step}}” trước"
     }
   }
 }

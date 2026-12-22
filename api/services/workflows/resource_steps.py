@@ -27,10 +27,11 @@ from domain.workflows.resource_nodes import (
 )
 from domain.workflows.rows import Output, Row, Rows, token
 from domain.workflows.values import fill_all
+from enums.workflows import Effect, NodeType
 from services.ingestion.contracts import ReadError
 from services.workflows.file_operations import compress, convert, extract, read_file
 from services.workflows.resources import WebResponse, WorkflowResources
-from services.workflows.run_contracts import NodeFailedError, NodeResult
+from services.workflows.run_contracts import HttpFailedError, NodeFailedError, NodeResult
 from services.workflows.step_contracts import Step, StepTools
 from services.workflows.transform_steps import source_rows
 
@@ -170,11 +171,37 @@ def _apply(step: Step, resources: WorkflowResources, config: Settings, rows: Row
             out.emit({"file": ref.model_dump(mode="json")}, rows)
 
 
+def _once(error: NodeFailedError, sent: int) -> NodeFailedError:
+    """The error of a step that changes something: no retry unless surely nothing was done yet."""
+    if not isinstance(error, HttpFailedError):
+        return NodeFailedError(error.code, error.message, retryable=False)
+    if error.may_have_acted and error.status is None:
+        return NodeFailedError(
+            "tool_outcome_unknown",
+            "The connection broke before the answer came, so the action may or may not have happened. It was not "
+            "repeated.",
+        )
+    if error.may_have_acted or sent:
+        return NodeFailedError(error.code, error.message, retryable=False)
+    return error
+
+
 def execute_resource(step: Step, deps: StepTools) -> NodeResult:
-    if deps.resources is None:
-        raise NodeFailedError("resources_unavailable")
     context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
     out = Output(context, step.key)
+    try:
+        return _execute(step, deps, context, out)
+    except NodeFailedError as error:
+        # A feed that marks entries as read finds its own marks again, so reading it twice is safe.
+        writes = REGISTRY[step.kind, step.version].effect_of(step.settings) is Effect.WRITE
+        if not writes or step.kind is NodeType.RSS_FEED_READ:
+            raise
+        raise _once(error, len(out.rows)) from error
+
+
+def _execute(step: Step, deps: StepTools, context: CollectionContext, out: Output) -> NodeResult:
+    if deps.resources is None:
+        raise NodeFailedError("resources_unavailable")
     model = REGISTRY[step.kind, step.version].settings_model
     assert model
     try:

@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import CursorResult, delete, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from enums.workflows import NodeRunStatus, WorkflowRunStatus
+from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 from libs.clock import utcnow
 from models import WorkflowClaim, WorkflowNodeRun, WorkflowRun
@@ -34,6 +34,7 @@ from services.workflows.run_contracts import (
     RunNotFoundError,
     RunRecord,
     RunSummary,
+    StoredResult,
     UnknownAction,
     WorkflowRunId,
 )
@@ -130,6 +131,35 @@ class SqlWorkflowRunStore:
         with self._sessions() as session:
             rows = session.scalars(select(Fixture).where(*_owner(owner)).order_by(Fixture.node_key, Fixture.handle))
             return [Pin(r.node_key, r.handle, r.signature, r.outputs, r.updated_at, r.source_run_id) for r in rows]
+
+    def latest_results(self, owner: PinOwner, runs: int) -> dict[str, StoredResult]:
+        row = WorkflowNodeRun
+        recent = (
+            select(WorkflowRun.id)
+            .where(
+                WorkflowRun.workspace_id == owner.workspace_id,
+                WorkflowRun.workflow_id == owner.workflow_id,
+                WorkflowRun.trigger == RunTrigger.TEST,
+                WorkflowRun.started_by == owner.account_id,
+            )
+            .order_by(WorkflowRun.created_at.desc())
+            .limit(runs)
+        )
+        with self._sessions() as session:
+            run_ids = session.scalars(recent).all()
+            # Newest per node first, without the data, so that only the rows used are read in full.
+            found = session.execute(
+                select(row.node_key, row.id)
+                .where(
+                    row.run_id.in_(run_ids),
+                    row.signature.is_not(None),
+                    row.status.in_((NodeRunStatus.SUCCEEDED, NodeRunStatus.SKIPPED)),
+                )
+                .order_by(row.finished_at)
+            )
+            newest = {key: identifier for key, identifier in found}  # noqa: C416 - later rows win
+            rows = session.scalars(select(row).where(row.id.in_(newest.values()))).all()
+            return {item.node_key: _stored(item) for item in rows}
 
     def put_pin(self, owner: PinOwner, pin: Pin) -> None:
         with self._sessions.begin() as session:
@@ -301,6 +331,7 @@ class SqlWorkflowRunStore:
                         inputs=dict(inputs),
                         attempts=1,
                         started_at=now,
+                        signature=run.execution.get("signatures", {}).get(key),
                     )
                 )
                 return
@@ -378,6 +409,7 @@ class SqlWorkflowRunStore:
                         node_key=key,
                         status=NodeRunStatus.SKIPPED,
                         finished_at=now,
+                        signature=run.execution.get("signatures", {}).get(key),
                     )
                 )
 
@@ -514,6 +546,18 @@ def _record(row: WorkflowRun) -> RunRecord:
         outputs=dict(row.outputs),
         error_message=row.error_message,
         stop_requested=row.stop_requested,
+    )
+
+
+def _stored(row: WorkflowNodeRun) -> StoredResult:
+    finished = row.finished_at or row.updated_at
+    return StoredResult(
+        run_id=row.run_id,
+        signature=row.signature or "",
+        skipped=row.status is NodeRunStatus.SKIPPED,
+        ports=dict(row.ports) or {row.handle or "out": dict(row.outputs)},
+        started_at=row.started_at or finished,
+        finished_at=finished,
     )
 
 

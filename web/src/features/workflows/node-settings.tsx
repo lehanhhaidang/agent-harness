@@ -25,7 +25,7 @@ import { RuleSettings } from "./rule-settings";
 import { TRANSFORM_DEFAULTS } from "./transform-config";
 import { resourceDefaults } from "./resource-config";
 import { controlDefaults } from "./control-config";
-import { familyMap, canFail, type GraphNode, type NodeKind } from "./graph";
+import { familyMap, canFail, canRetry, type GraphNode, type NodeKind } from "./graph";
 import {
   ChoiceSetting,
   FlagSetting,
@@ -880,14 +880,16 @@ function FailureSettings(props: SettingsProps) {
   const set = setterOf(props);
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3">
-      <NumberSetting
-        label={t("workflows.failure.retry")}
-        value={props.settings.retry ?? 0}
-        min={0}
-        max={LIMITS.retries}
-        onChange={(value) => set("retry", value)}
-        issue={props.issueOf("retry")}
-      />
+      {canRetry(props.node.type) ? (
+        <NumberSetting
+          label={t("workflows.failure.retry")}
+          value={props.settings.retry ?? 0}
+          min={0}
+          max={LIMITS.retries}
+          onChange={(value) => set("retry", value)}
+          issue={props.issueOf("retry")}
+        />
+      ) : null}
       <ChoiceSetting
         label={t("workflows.failure.onError")}
         issue={props.issueOf("on_error")}

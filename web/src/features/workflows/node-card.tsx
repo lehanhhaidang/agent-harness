@@ -11,6 +11,7 @@ import {
   History,
   LoaderCircle,
   Pin,
+  Play,
   Plus,
   Power,
   Trash2,
@@ -219,12 +220,21 @@ function CardToolbar({
         "group-hover/node:pointer-events-auto group-hover/node:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100",
         selected ? "opacity-100" : "pointer-events-none opacity-0",
       )}
-      // The run dialog is a child here, so its clicks would otherwise reach the card.
       onDoubleClick={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5 shadow-md">
-        {step.disabled ? null : actions.runButton(step.key)}
+        {step.disabled ? null : (
+          <IconButton
+            size="sm"
+            side="top"
+            label={t("workflows.editor.node")}
+            disabled={!actions.run}
+            onClick={() => actions.run?.(step.key)}
+          >
+            <Play size={14} aria-hidden="true" />
+          </IconButton>
+        )}
         {step.disabled || canDisable(step) ? (
           <IconButton
             size="sm"

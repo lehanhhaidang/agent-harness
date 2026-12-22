@@ -145,7 +145,7 @@ def test_pin_requires_the_requested_port_and_is_rechecked_before_dispatch(client
     assert client.post(f"{url}/test-plan", json=body, headers=csrf).json()["code"] == "test_input_required"
     assert client.put(f"{pins}/fallback", json=data, headers=csrf).status_code == 204
     plan = client.post(f"{url}/test-plan", json=body, headers=csrf).json()
-    assert plan["execute"] == ["right"]
+    assert [s["key"] for s in plan["steps"] if s["source"] == "execute"] == ["right"]
     assert client.delete(f"{pins}/fallback", headers=csrf).status_code == 204
     stale = client.post(f"{url}/test-run", json={**body, "plan_id": plan["plan_id"]}, headers=csrf)
     assert (stale.status_code, stale.json()["code"]) == (409, "test_plan_stale")

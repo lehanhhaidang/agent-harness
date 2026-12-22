@@ -1,8 +1,11 @@
-"""Plan draft tests against immutable fixtures, without invoking any workflow nodes."""
+"""Plan draft tests without running any node: what must run, and which earlier results, pins and samples stand in.
+
+A test of one node goes back from it and stops at every node that already has data: a sample the admin typed, a pin,
+or the result of an earlier test that still matches the draft. Only what lies between runs."""
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -12,12 +15,12 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from domain.workflows.checks import structure_problems
-from domain.workflows.graph import Graph, Node, dump, sorted_keys, upstream
+from domain.workflows.graph import ERROR, OUT, Graph, Node, Problem, dump, sorted_keys, upstream
 from domain.workflows.nodes import REGISTRY, costly, effect_of, handles, node_problems, outputs_of
 from domain.workflows.variables import references, texts_in
 from enums.workflows import Effect, NodeType
 from services.workflows.contracts import InvalidWorkflowError, WorkflowsError
-from services.workflows.run_contracts import Pin, RunLimits
+from services.workflows.run_contracts import Pin, RunLimits, StoredResult
 
 
 class TestProblemError(WorkflowsError):
@@ -29,7 +32,17 @@ class TestProblemError(WorkflowsError):
 class Mode(StrEnum):
     NODE = "node"
     UNTIL = "until"
+    """The same as `node`."""
     WORKFLOW = "workflow"
+
+
+class Source(StrEnum):
+    """Where a node of a test gets its data."""
+
+    EXECUTE = "execute"
+    PREVIOUS = "previous"
+    PIN = "pin"
+    SAMPLE = "sample"
 
 
 class DraftTest(BaseModel, extra="forbid"):
@@ -37,8 +50,11 @@ class DraftTest(BaseModel, extra="forbid"):
     target: str | None = None
     inputs: dict[str, Any] = Field(default_factory=dict)
     body: dict[str, Any] | None = None
-    samples: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    samples: dict[str, dict[str, Any]] = Field(
+        default_factory=dict, description='Output per node key; `{"error": {...}}` makes the node fail.'
+    )
     ignore_pins: bool = False
+    fresh: bool = Field(default=False, description="Run every step again instead of using earlier results.")
     expected_draft_updated_at: datetime
     request_id: UUID | None = None
     plan_id: str | None = None
@@ -46,12 +62,28 @@ class DraftTest(BaseModel, extra="forbid"):
 
 
 @dataclass(frozen=True)
+class PlanStep:
+    key: str
+    source: Source
+    effect: Effect = Effect.NONE
+    costly: bool = False
+    run_id: UUID | None = None
+    """The run an earlier result or a pin comes from."""
+    finished_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class Plan:
     plan_id: str
-    execute: list[str]
-    reuse: list[str]
-    actions: list[str]
-    costly: list[str]
+    needs_confirmation: bool
+    steps: list[PlanStep]
+    """In the order they run."""
+
+    def keys(self, source: Source) -> list[str]:
+        return [step.key for step in self.steps if step.source is source]
+
+    def writes(self) -> list[str]:
+        return [step.key for step in self.steps if step.source is Source.EXECUTE and step.effect is Effect.WRITE]
 
 
 def digest(value: Any) -> str:
@@ -125,36 +157,43 @@ def _check_pinned_ports(graph: Graph, execute: list[str], mocks: dict[str, dict[
                 raise TestProblemError("test_input_required")
 
 
-def _needed(graph: Graph, request: DraftTest, available: set[str]) -> set[str]:
-    if request.mode == Mode.WORKFLOW:
-        return set(graph.by_key)
-    if request.target not in graph.by_key or not request.target:
-        raise TestProblemError("test_target_required")
-    if request.target in available:
-        raise TestProblemError("target_pinned")
-    needed: set[str] = set()
-    pending = [request.target]
-    while pending:
-        key = pending.pop()
-        if key in needed:
+def sample(node: Node, data: dict[str, Any], limits: RunLimits) -> dict[str, dict[str, Any]]:
+    """The ports a typed sample stands for. `{"error": {...}}` takes the error branch without calling anything."""
+    if set(data) == {ERROR} and isinstance(data[ERROR], Mapping):
+        if ERROR not in handles(node):
+            raise TestProblemError("sample_error_needs_branch")
+        code = str(data[ERROR].get("code", "simulated"))
+        return {ERROR: {ERROR: {"code": code, "message": str(data[ERROR].get("message", ""))}}}
+    return {OUT: fixture(node, OUT, data, limits)}
+
+
+def _inputs_of(graph: Graph, key: str) -> list[str]:
+    """The nodes `key` gets data from: those connected to it, and those its settings read."""
+    node = graph.by_key[key]
+    found = [edge.source for edge in graph.incoming(key)]
+    if not node.disabled:
+        found.extend(ref.node for text in texts_in(node.settings) for ref in references(text))
+        found.extend(name for name, _ in _bindings(node))
+    return [name for name in dict.fromkeys(found) if name in graph.by_key]
+
+
+def signatures(graph: Graph, execute: Iterable[str], given: Set[str]) -> dict[str, str]:
+    """The signatures a run stores with its results. A result made from pins or samples (`given`) gets none, so
+    that test data never passes for a real result later."""
+    return {key: signature(graph, graph.by_key[key]) for key in execute if not (given and upstream(graph, key) & given)}
+
+
+def usable(graph: Graph, results: Mapping[str, StoredResult]) -> dict[str, StoredResult]:
+    """The earlier results the draft may still use: made by the same settings, and after everything they read."""
+    kept: dict[str, StoredResult] = {}
+    for key in sorted_keys(graph):
+        result = results.get(key)
+        if result is None or result.signature != signature(graph, graph.by_key[key]):
             continue
-        needed.add(key)
-        if key in available:
-            continue
-        if graph.by_key[key].disabled:
-            pending.extend(edge.source for edge in graph.incoming(key))
-            continue
-        if request.mode == Mode.NODE and key != request.target and graph.by_key[key].type is not NodeType.START:
-            raise TestProblemError("test_input_required")
-        pending.extend(edge.source for edge in graph.incoming(key))
-        pending.extend(
-            ref.node
-            for text in texts_in(graph.by_key[key].settings)
-            for ref in references(text)
-            if ref.node in graph.by_key
-        )
-        pending.extend(name for name, _ in _bindings(graph.by_key[key]) if name in graph.by_key)
-    return needed
+        before = upstream(graph, key)
+        if all(name in kept and kept[name].finished_at <= result.started_at for name in before):
+            kept[key] = result
+    return kept
 
 
 @dataclass(frozen=True)
@@ -173,54 +212,98 @@ class Planner:
             raise TestProblemError("test_data_expired")
         return fixture(node, pin.handle, pin.outputs, self.limits)
 
-    def plan(self, request: DraftTest, pins: list[Pin]) -> tuple[Plan, dict[str, Any]]:
+    def _given(
+        self, request: DraftTest, pins: list[Pin]
+    ) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, PlanStep]]:
+        """Samples and pins by node key, and the step each makes. The target always runs, so its own are left out."""
+        ports: dict[str, dict[str, dict[str, Any]]] = {}
+        steps: dict[str, PlanStep] = {}
+        for key, data in request.samples.items():
+            if key not in self.graph.by_key:
+                raise TestProblemError("test_input_invalid")
+            ports[key] = sample(self.graph.by_key[key], data, self.limits)
+            steps[key] = PlanStep(key, Source.SAMPLE)
+        for pin in [] if request.ignore_pins else pins:
+            if pin.key in request.samples or pin.key not in self.graph.by_key or pin.key == request.target:
+                continue
+            ports.setdefault(pin.key, {})[pin.handle] = pin.outputs
+            steps[pin.key] = PlanStep(pin.key, Source.PIN, run_id=pin.source_run_id, finished_at=pin.updated_at)
+        return ports, steps
+
+    def _steps(
+        self, request: DraftTest, given: Mapping[str, PlanStep], earlier: Mapping[str, StoredResult]
+    ) -> dict[str, PlanStep]:
+        graph = self.graph
+        if request.mode is not Mode.WORKFLOW and request.target not in graph.by_key:
+            raise TestProblemError("test_target_required")
+        pending = list(graph.by_key) if request.mode is Mode.WORKFLOW else [str(request.target)]
+        steps: dict[str, PlanStep] = {}
+        while pending:
+            key = pending.pop()
+            if key in steps:
+                continue
+            if key in given:
+                steps[key] = given[key]
+            elif key in earlier and key != request.target:
+                steps[key] = PlanStep(
+                    key, Source.PREVIOUS, run_id=earlier[key].run_id, finished_at=earlier[key].finished_at
+                )
+            else:
+                if (node := graph.by_key[key]) and (node.type, node.version) not in REGISTRY:
+                    raise InvalidWorkflowError([Problem("node_version_unavailable", key)])
+                steps[key] = PlanStep(key, Source.EXECUTE, effect_of(node), costly(node))
+                pending.extend(_inputs_of(graph, key))
+        return {key: steps[key] for key in sorted_keys(graph) if key in steps}
+
+    def plan(
+        self, request: DraftTest, pins: list[Pin], results: Mapping[str, StoredResult]
+    ) -> tuple[Plan, dict[str, Any]]:
+        """`results`: the newest result per node of the admin's own tests."""
         graph = self.graph
         if problems := structure_problems(graph):
             raise InvalidWorkflowError(problems)
-        active = [] if request.ignore_pins else [p for p in pins if p.key not in request.samples]
-        keys = _needed(graph, request, {p.key for p in active} | set(request.samples))
-        mocks: dict[str, dict[str, Any]] = {}
-        sources = {}
-        origins: dict[str, dict[str, str]] = {}
-        for pin in active:
-            if pin.key not in keys:
-                continue
-            mocks.setdefault(pin.key, {})[pin.handle] = self._pinned_output(pin)
-            sources[pin.key] = "pin"
-            if pin.source_run_id:
-                origins.setdefault(pin.key, {})[pin.handle] = str(pin.source_run_id)
-        for key, data in request.samples.items():
-            if key not in keys:
-                raise TestProblemError("test_input_invalid")
-            mocks[key] = {"out": fixture(graph.by_key[key], "out", data, self.limits)}
-            sources[key] = "sample"
-        execute = [k for k in sorted_keys(graph) if k in keys and k not in mocks]
+        whole = request.mode is Mode.WORKFLOW or request.fresh
+        if request.inputs or request.body:  # new input for Start: nothing made from the old one holds
+            results = {key: value for key, value in results.items() if graph.by_key[key].type is not NodeType.START}
+        ports, given = self._given(request, pins)
+        earlier = {} if whole else usable(graph, results)
+        steps = self._steps(request, given, earlier)
+        for pin in pins:
+            if steps.get(pin.key) and steps[pin.key].source is Source.PIN:
+                ports[pin.key][pin.handle] = self._pinned_output(pin)
+        given_ports = {key: value for key, value in ports.items() if key in steps}
+        execute = [step.key for step in steps.values() if step.source is Source.EXECUTE]
         if problems := [p for p in node_problems(graph) if p.node in execute]:
             raise InvalidWorkflowError(problems)
-        _check_pinned_ports(graph, execute, mocks)
-        actions = [k for k in execute if effect_of(graph.by_key[k]) is Effect.WRITE]
-        if actions and mocks:
-            raise TestProblemError("mock_action_forbidden")
+        _check_pinned_ports(graph, execute, given_ports)
+        reused = {key: earlier[key] for key, step in steps.items() if step.source is Source.PREVIOUS}
         payload = request.model_dump(mode="json", exclude={"plan_id", "confirm_actions", "request_id"})
-        plan_id = digest(
-            [
-                self.workflow_id,
-                self.account_id,
-                payload,
-                dump(graph),
-                [(p.key, p.handle, p.updated_at) for p in active],
-                mocks,
-            ]
-        )
-        execution = {"execute": execute, "mocks": mocks, "sources": sources, "origins": origins, "plan_id": plan_id}
-        return Plan(plan_id, execute, list(mocks), actions, [k for k in execute if costly(graph.by_key[k])]), execution
+        used = [(key, result.run_id, result.finished_at) for key, result in reused.items()]
+        plan_id = digest([self.workflow_id, self.account_id, payload, dump(graph), given_ports, used])
+        plan = Plan(plan_id, any(step.effect is Effect.WRITE for step in steps.values()), list(steps.values()))
+        mocks = {**given_ports, **{key: result.ports for key, result in reused.items() if not result.skipped}}
+        origins = {
+            key: dict.fromkeys(mocks[key], str(step.run_id))
+            for key, step in steps.items()
+            if step.run_id and key in mocks
+        }
+        execution = {
+            "execute": execute,
+            "mocks": mocks,
+            "skipped": [key for key, result in reused.items() if result.skipped],
+            "sources": {key: step.source.value for key, step in steps.items() if step.source is not Source.EXECUTE},
+            "origins": origins,
+            "signatures": signatures(graph, execute, given_ports.keys()),
+            "plan_id": plan_id,
+        }
+        return plan, execution
 
 
 def selected(graph: Graph, execution: Mapping[str, Any]) -> Graph:
     if "execute" not in execution:
         return graph
     execute = set(execution["execute"])
-    keys = execute | set(execution["mocks"])
+    keys = execute | set(execution["mocks"]) | set(execution.get("skipped", []))
     return Graph(
         tuple(n for n in graph.nodes if n.key in keys),
         tuple(e for e in graph.edges if e.source in keys and e.target in execute),

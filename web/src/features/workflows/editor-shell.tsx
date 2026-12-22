@@ -13,6 +13,7 @@ import {
   listWorkflowRunsOptions,
   type WorkflowResponse,
 } from "@/shared/api";
+import { Button } from "@/shared/ui";
 
 import { Canvas } from "./canvas";
 import { type CanvasView, CanvasViewProvider } from "./canvas-context";
@@ -21,10 +22,12 @@ import { edgeStatuses, outdated, stepStatuses } from "./canvas-run";
 import { CanvasTools } from "./canvas-tools";
 import { type Graph, withCatalog } from "./graph";
 import { createGraphStore, graphOf, withStep } from "./graph-store";
-import { Inspector, Timeline } from "./inspector";
+import { Inspector } from "./inspector";
 import { NodePanel } from "./node-panel";
 import { NodePicker } from "./node-picker";
-import { RunDialog, useRun } from "./run-panel";
+import { useRunSnapshot, useRunState } from "./run-data";
+import { RunLog } from "./run-log";
+import { useQuickRun } from "./run-panel";
 import { TopBar } from "./top-bar";
 import { useAutosave } from "./use-autosave";
 import { switchable, useCanvasActions } from "./use-canvas-actions";
@@ -55,10 +58,24 @@ export function Editor({
   const problems = useWorkflowProblems(graph, server);
   const [checklistOpen, setChecklistOpen] = useState(false);
 
-  const [pickedRun, setRunId] = useState<string | null>(null);
+  const [pickedRun, setPickedRun] = useState<string | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  /** A run just started: show it, step by step. */
+  const setRunId = (id: string) => {
+    setPickedRun(id);
+    setLogOpen(true);
+  };
   // Until the admin picks a run, the canvas shows the newest one.
   const runs = useQuery(listWorkflowRunsOptions({ path: { workflow_id: workflow.id } }));
   const runId = pickedRun ?? runs.data?.[0]?.id ?? null;
+
+  const quick = useQuickRun({
+    workflowId: workflow.id,
+    graph: draft,
+    revision,
+    onStarted: setRunId,
+  });
+  const canRun = !saving && !quick.pending;
 
   // The inspector shows the one selected step; with several selected there is nothing single to show.
   const chosen = nodes.filter((node) => node.selected);
@@ -74,7 +91,6 @@ export function Editor({
 
   const canvas = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const runButton = useRef<HTMLDivElement>(null);
   const picks = usePicks();
   const actions = useCanvasActions({
     store,
@@ -95,8 +111,7 @@ export function Editor({
     duplicate: actions.duplicate,
     toggleDisabled: () => actions.toggleDisabled(chosenKeys),
     add: actions.openPickerAtCenter,
-    // The run dialog keeps its own state and offers no other way in.
-    run: () => runButton.current?.querySelector("button")?.click(),
+    run: () => canRun && quick.run(),
     open: () => {
       if (current) setExpanded(true);
       return current !== undefined;
@@ -110,7 +125,6 @@ export function Editor({
     paste: actions.paste,
   });
 
-  const run = { workflowId: workflow.id, graph: draft, revision, disabled: saving };
   const view = useRunView({ workflow, draft, runId, problem: problems.marked });
 
   return (
@@ -166,14 +180,7 @@ export function Editor({
                 if (!chosen.some((node) => node.id === key)) open(key);
                 setMenu({ ...at, on: "steps" });
               },
-              runButton: (key) => (
-                <span className="contents [&>button]:size-7! [&>button]:border-0! [&>button]:p-0! [&>button]:shadow-none!">
-                  <RunDialog mode="node" target={key} onStarted={setRunId} {...run}>
-                    <Play size={14} aria-hidden="true" />
-                    <span className="sr-only">{t("workflows.canvas.runStep")}</span>
-                  </RunDialog>
-                </span>
-              ),
+              run: canRun ? quick.run : null,
             },
           }}
         >
@@ -191,14 +198,15 @@ export function Editor({
               onNote={actions.addNote}
               onTidy={actions.tidy}
             />
-            <Panel position="bottom-center" ref={runButton}>
-              <RunDialog variant="primary" onStarted={setRunId} {...run}>
+            <Panel position="bottom-center">
+              <Button disabled={!canRun} onClick={() => quick.run()}>
                 <Play size={14} aria-hidden="true" />
                 {t("workflows.testRun")}
-              </RunDialog>
+              </Button>
             </Panel>
           </Canvas>
         </CanvasViewProvider>
+        {quick.dialog}
         <CanvasMenu
           target={menu}
           onClose={() => setMenu(null)}
@@ -228,7 +236,9 @@ export function Editor({
             node={current}
             runId={runId}
             onRun={setRunId}
-            {...run}
+            workflowId={workflow.id}
+            revision={revision}
+            disabled={saving}
             graph={graph}
           >
             <NodePanel
@@ -251,11 +261,14 @@ export function Editor({
           </Inspector>
         ) : null}
       </div>
-      <Timeline
+      <RunLog
         workflowId={workflow.id}
         runId={runId}
-        onRun={setRunId}
-        select={(key) => {
+        graph={graph}
+        open={logOpen}
+        onOpenChange={setLogOpen}
+        onRun={setPickedRun}
+        onOpenStep={(key) => {
           open(key);
           setExpanded(true);
         }}
@@ -285,16 +298,14 @@ function useRunView({
   runId: string | null;
   problem: ReadonlySet<string>;
 }): Pick<CanvasView, "steps" | "edges"> {
-  const run = useRun(runId);
+  const steps = useRunState(runId).data?.nodes;
+  const snapshot = useRunSnapshot(runId).data?.graph;
   const pins = useQuery(listWorkflowPinsOptions({ path: { workflow_id: workflow.id } }));
-  const stale = useMemo(
-    () => outdated(draft, run.data?.graph as Graph | undefined),
-    [draft, run.data?.graph],
-  );
+  const stale = useMemo(() => outdated(draft, snapshot), [draft, snapshot]);
   const pinned = new Set(pins.data?.map((pin) => pin.key));
   return {
-    steps: stepStatuses(draft, run.data, { stale, pinned, problem }),
-    edges: edgeStatuses(draft, run.data, stale),
+    steps: stepStatuses(draft, steps, { stale, pinned, problem }),
+    edges: edgeStatuses(draft, steps, stale),
   };
 }
 

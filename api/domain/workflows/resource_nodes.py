@@ -64,6 +64,7 @@ class TableSchema(BaseModel, frozen=True):
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    retry: int = 0
     on_error: str = "stop"
 
 
@@ -183,6 +184,7 @@ def _definition(
         settings_model=model,
         collection_fields=("items",),
         effect=effect,
+        can_fail=True,
         summary=summary,
     )
 

@@ -7,10 +7,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import {
   getWorkflowRunOptions,
+  getWorkflowRunStateOptions,
   listWorkflowPinsOptions,
   listWorkflowRunsOptions,
   type WorkflowResponse,
 } from "@/shared/api";
+import { client as api } from "@/shared/api/generated/client.gen";
 import { createI18n } from "@/shared/i18n";
 import { ToastProvider } from "@/shared/ui";
 
@@ -113,6 +115,10 @@ function renderEditor() {
     getWorkflowRunOptions({ path: { run_id: "run-1" } }).queryKey as readonly unknown[],
     run,
   );
+  client.setQueryData(
+    getWorkflowRunStateOptions({ path: { run_id: "run-1" } }).queryKey as readonly unknown[],
+    { ...run, nodes: run.nodes.map((node) => ({ ...node, items: {} })) },
+  );
   return render(
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={createI18n("en")}>
@@ -186,4 +192,16 @@ it("turns off only the steps that can pass their input on", async () => {
   expect(view.container.querySelector("[data-kind=start][data-disabled]")).toBeNull();
   fireEvent.keyDown(document.body, { key: "d" });
   await waitFor(() => expect(off()).toBe(0));
+});
+
+it("runs with Ctrl+Enter, one request at a time", async () => {
+  const post = vi.spyOn(api, "post").mockReturnValue(new Promise(() => undefined) as never);
+  renderEditor();
+  const run = screen.getByRole<HTMLButtonElement>("button", { name: "Test run" });
+  expect(run.disabled).toBe(false);
+  fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(run.disabled).toBe(true));
+  fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
+  expect(post).toHaveBeenCalledTimes(1);
+  post.mockRestore();
 });

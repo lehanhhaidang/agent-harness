@@ -13,6 +13,9 @@ class WorkflowSettings(BaseSettings):
     )
     WORKFLOW_MAX_QUEUED_RUNS: int = Field(default=10, gt=0, description="Runs of one workflow that may wait to start.")
     WORKFLOW_RETRY_SECONDS: int = Field(default=10, ge=0, description="Pause before a failed step tries again.")
+    WORKFLOW_TEST_REUSE_RUNS: int = Field(
+        default=20, ge=0, description="An admin's last draft tests whose results a new test may use again."
+    )
     WORKFLOW_RETRY_MAX_SECONDS: int = Field(
         default=300, ge=0, description="Longest pause between attempts; the pause doubles with each one."
     )

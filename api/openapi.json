@@ -3655,6 +3655,12 @@
             "title": "Expected Draft Updated At",
             "type": "string"
           },
+          "fresh": {
+            "default": false,
+            "description": "Run every step again instead of using earlier results.",
+            "title": "Fresh",
+            "type": "boolean"
+          },
           "ignore_pins": {
             "default": false,
             "title": "Ignore Pins",
@@ -3697,6 +3703,7 @@
               "additionalProperties": true,
               "type": "object"
             },
+            "description": "Output per node key; `{\"error\": {...}}` makes the node fail.",
             "title": "Samples",
             "type": "object"
           },
@@ -5554,8 +5561,12 @@
             "type": "array"
           },
           "can_fail": {
-            "description": "Has retry and the error branch.",
+            "description": "Has the error branch, and retry when `can_retry`.",
             "title": "Can Fail",
+            "type": "boolean"
+          },
+          "can_retry": {
+            "title": "Can Retry",
             "type": "boolean"
           },
           "collection_fields": {
@@ -5674,6 +5685,7 @@
           "effect",
           "costly",
           "can_fail",
+          "can_retry",
           "container",
           "summary",
           "testable",
@@ -6012,47 +6024,78 @@
       },
       "Plan": {
         "properties": {
-          "actions": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Actions",
-            "type": "array"
-          },
-          "costly": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Costly",
-            "type": "array"
-          },
-          "execute": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Execute",
-            "type": "array"
+          "needs_confirmation": {
+            "title": "Needs Confirmation",
+            "type": "boolean"
           },
           "plan_id": {
             "title": "Plan Id",
             "type": "string"
           },
-          "reuse": {
+          "steps": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PlanStep"
             },
-            "title": "Reuse",
+            "title": "Steps",
             "type": "array"
           }
         },
         "required": [
           "plan_id",
-          "execute",
-          "reuse",
-          "actions",
-          "costly"
+          "needs_confirmation",
+          "steps"
         ],
         "title": "Plan",
+        "type": "object"
+      },
+      "PlanStep": {
+        "properties": {
+          "costly": {
+            "default": false,
+            "title": "Costly",
+            "type": "boolean"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/Effect",
+            "default": "none"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "key",
+          "source"
+        ],
+        "title": "PlanStep",
         "type": "object"
       },
       "PlaygroundSessionResponse": {
@@ -7912,6 +7955,17 @@
         ],
         "title": "Slot",
         "type": "object"
+      },
+      "Source": {
+        "description": "Where a node of a test gets its data.",
+        "enum": [
+          "execute",
+          "previous",
+          "pin",
+          "sample"
+        ],
+        "title": "Source",
+        "type": "string"
       },
       "StandaloneAccessMode": {
         "enum": [

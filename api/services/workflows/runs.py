@@ -18,7 +18,7 @@ from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
 from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, OUT, Graph, GraphShapeError, Node, dump, parse
-from domain.workflows.nodes import REGISTRY, can_fail, effect_of, producers
+from domain.workflows.nodes import REGISTRY, can_fail, can_retry, effect_of, producers
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all
 from enums.audit import AuditAction, AuditActor
@@ -70,11 +70,13 @@ from services.workflows.testing import (
     DraftTest,
     Plan,
     Planner,
+    Source,
     TestProblemError,
     digest,
     fixture,
     selected,
     signature,
+    signatures,
 )
 
 UNKNOWN_OUTCOME = NodeFailedError(
@@ -205,10 +207,12 @@ class WorkflowRunService:
         except GraphShapeError as error:
             raise InvalidGraphError(error.reason) from error
         planner = Planner(graph, self.steps.limits, self.clock(), workflow_id, caller.account_id)
-        plan, execution = planner.plan(request, self.runs.pins(self._owner(caller, workflow_id)))
+        owner = self._owner(caller, workflow_id)
+        results = self.runs.latest_results(owner, self.steps.limits.reuse_runs)
+        plan, execution = planner.plan(request, self.runs.pins(owner), results)
         start = (
             self._start_outputs(graph, StartRequest(request.inputs, request.body, True), RunTrigger.TEST)
-            if _start_of(graph).key in plan.execute
+            if _start_of(graph).key in plan.keys(Source.EXECUTE)
             else {}
         )
         return plan, NewRun(workflow_id, None, RunTrigger.TEST, record.draft, start, caller.account_id, execution)
@@ -231,16 +235,15 @@ class WorkflowRunService:
                 "test_input_required",
                 "pin_schema_mismatch",
                 "test_data_expired",
-                "target_pinned",
-                "mock_action_forbidden",
             }:
                 raise TestProblemError("test_plan_stale") from exc
             raise
         if plan.plan_id != request.plan_id:
             raise TestProblemError("test_plan_stale")
-        if plan.actions and any(item.key in plan.actions for item in self.unresolved(caller, workflow_id)):
+        writes = plan.writes()
+        if writes and any(item.key in writes for item in self.unresolved(caller, workflow_id)):
             raise TestProblemError("outcome_unknown")
-        if plan.actions and not request.confirm_actions:
+        if plan.needs_confirmation and not request.confirm_actions:
             raise TestProblemError("confirmation_required")
         try:
             return self._queue(
@@ -277,7 +280,8 @@ class WorkflowRunService:
             raise TestProblemError("confirmation_required")
         trigger = RunTrigger.TEST if request.test else RunTrigger.MANUAL
         start = self._start_outputs(graph, request, trigger)
-        return self._queue(caller, NewRun(workflow_id, version, trigger, raw, start, caller.account_id))
+        execution = {"signatures": signatures(graph, graph.by_key, frozenset())} if request.test else {}
+        return self._queue(caller, NewRun(workflow_id, version, trigger, raw, start, caller.account_id, execution))
 
     def _queue(self, caller: AdminCaller, new: NewRun) -> WorkflowRunId:
         workflow_id, version, trigger = new.workflow_id, new.version, new.trigger
@@ -506,6 +510,9 @@ class WorkflowRunService:
         if "execute" not in run.execution and (problems := publish_problems(graph)):
             self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(problems[0].code))
             return
+        if skipped := run.execution.get("skipped"):
+            reached = self._nodes(run)
+            self.runs.skip_nodes(run, [key for key in skipped if key not in reached])
         self._advance(run, selected(graph, run.execution))
 
     def _advance(self, run: RunRecord, graph: Graph) -> None:
@@ -599,7 +606,7 @@ class WorkflowRunService:
             return False
         except NodeFailedError as error:
             self._worked(run, started)
-            if can_fail(node) and error.retryable and number <= int(node.settings.get("retry", 0)):
+            if can_retry(node) and error.retryable and number <= int(node.settings.get("retry", 0)):
                 self._retry_later(run, node, error, number)
                 return False
             return self._fail(run, node, error)
@@ -873,7 +880,14 @@ def _scope(run: RunRecord, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
         if node.status is NodeRunStatus.SUCCEEDED:
             scope[key] = dict(node.outputs)
         elif node.status is NodeRunStatus.FAILED and node.handle == ERROR:
-            scope[key] = {"error": {"code": node.error_code, "message": node.error_message}}
+            scope[key] = {
+                "error": {
+                    "code": node.error_code,
+                    "message": node.error_message,
+                    "node": key,
+                    "attempt": node.attempts,
+                }
+            }
     scope.setdefault(_start_key(run), dict(run.start))
     return scope
 

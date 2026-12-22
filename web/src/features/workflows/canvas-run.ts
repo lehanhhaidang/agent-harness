@@ -1,6 +1,6 @@
-import type { WorkflowRunResponse } from "@/shared/api";
+import type { WorkflowNodeStateResponse } from "@/shared/api";
 
-import type { EdgeStatus, NodeState, StepStatus } from "./canvas-context";
+import type { EdgeStatus, StepStatus } from "./canvas-context";
 import { edgeId, type Graph } from "./graph";
 
 function normalized(value: unknown) {
@@ -38,14 +38,14 @@ export function outdated(graph: Graph, snapshot?: Graph) {
 /** What each step's card shows for a run. */
 export function stepStatuses(
   graph: Graph,
-  run: WorkflowRunResponse | undefined,
+  steps: readonly WorkflowNodeStateResponse[] | undefined,
   marks: {
     stale?: ReadonlySet<string>;
     pinned?: ReadonlySet<string>;
     problem?: ReadonlySet<string>;
   },
 ): Map<string, StepStatus> {
-  const results = new Map(run?.nodes.map((result) => [result.key, result]));
+  const results = new Map(steps?.map((result) => [result.key, result]));
   return new Map(
     graph.nodes.map(({ key }) => {
       const result = results.get(key);
@@ -56,7 +56,7 @@ export function stepStatuses(
       return [
         key,
         {
-          state: result?.status as NodeState | undefined,
+          state: result?.status,
           stale: marks.stale?.has(key),
           pinned: marks.pinned?.has(key),
           problem: marks.problem?.has(key),
@@ -70,20 +70,19 @@ export function stepStatuses(
 /** What each edge carried in a run, by edge id. An edge out of a stale step shows nothing. */
 export function edgeStatuses(
   graph: Graph,
-  run: WorkflowRunResponse | undefined,
+  steps: readonly WorkflowNodeStateResponse[] | undefined,
   stale?: ReadonlySet<string>,
 ): Map<string, EdgeStatus> {
-  const results = new Map(run?.nodes.map((result) => [result.key, result]));
+  const results = new Map(steps?.map((result) => [result.key, result]));
   const statuses = new Map<string, EdgeStatus>();
   for (const edge of graph.edges) {
     const result = results.get(edge.source);
     if (!result?.finished_at || stale?.has(edge.source)) continue;
-    const output =
-      result.ports[edge.handle] ?? (result.handle === edge.handle ? result.outputs : undefined);
+    const taken = edge.handle in result.items || result.handle === edge.handle;
     let state: EdgeStatus["state"] = "skipped";
-    if (output && edge.handle === "error") state = "failed";
-    else if (output) state = results.get(edge.target)?.status === "running" ? "running" : "taken";
-    const items = Array.isArray(output?.items) ? output.items.length : undefined;
+    if (taken && edge.handle === "error") state = "failed";
+    else if (taken) state = results.get(edge.target)?.status === "running" ? "running" : "taken";
+    const items = result.items[edge.handle];
     statuses.set(edgeId(edge), { state, items });
   }
   return statuses;

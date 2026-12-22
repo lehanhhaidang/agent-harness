@@ -91,6 +91,19 @@ class NodeRun:
 
 
 @dataclass(frozen=True, slots=True)
+class StoredResult:
+    """What a node gave in an earlier test of the draft."""
+
+    run_id: UUID
+    signature: str
+    """The settings that made it (see `testing.signature`)."""
+    skipped: bool
+    ports: Mapping[str, Mapping[str, Any]]
+    started_at: datetime
+    finished_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class NodeState:
     """A node run without its data, cheap enough to read every second."""
 
@@ -152,6 +165,8 @@ class RunLimits:
     retention_days: int = 30
     webhook_calls_per_minute: int = 30
     max_body_bytes: int = 256 * 1024
+    reuse_runs: int = 20
+    """How many of an admin's last tests are searched for results to use again."""
     requeue_after_seconds: int = 300
     """How long a run may stay `queued` before it is sent to the queue again."""
 
@@ -224,6 +239,10 @@ class WorkflowRunStore(Protocol):
     def attempts(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> list[Attempt]: ...
 
     def pins(self, owner: PinOwner) -> list[Pin]: ...
+
+    def latest_results(self, owner: PinOwner, runs: int) -> dict[str, StoredResult]:
+        """The newest usable result of each node, from the account's own last `runs` tests of the draft."""
+        ...
 
     def put_pin(self, owner: PinOwner, pin: Pin) -> None: ...
 
@@ -403,6 +422,16 @@ class NodeFailedError(Exception):
         self.retry_after_seconds = retry_after_seconds
         self.code = code
         self.message = message or code.replace("_", " ").capitalize() + "."
+
+
+class HttpFailedError(NodeFailedError):
+    """A web request failed. `may_have_acted` is False only when the service surely did nothing: it was never
+    reached, or it turned the request away unread (429)."""
+
+    def __init__(self, message: str, *, may_have_acted: bool, status: int | None = None, **retry: Any) -> None:
+        super().__init__("request_failed" if status is None else "http_status", message, **retry)
+        self.may_have_acted = may_have_acted
+        self.status = status
 
 
 class RunNotFoundError(WorkflowsError):

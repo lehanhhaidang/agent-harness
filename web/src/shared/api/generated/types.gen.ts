@@ -2083,6 +2083,12 @@ export type DraftTest = {
      */
     expected_draft_updated_at: string;
     /**
+     * Fresh
+     *
+     * Run every step again instead of using earlier results.
+     */
+    fresh?: boolean;
+    /**
      * Ignore Pins
      */
     ignore_pins?: boolean;
@@ -2103,6 +2109,8 @@ export type DraftTest = {
     request_id?: string | null;
     /**
      * Samples
+     *
+     * Output per node key; `{"error": {...}}` makes the node fail.
      */
     samples?: {
         [key: string]: {
@@ -3236,9 +3244,13 @@ export type NodeDefinitionResponse = {
     /**
      * Can Fail
      *
-     * Has retry and the error branch.
+     * Has the error branch, and retry when `can_retry`.
      */
     can_fail: boolean;
+    /**
+     * Can Retry
+     */
+    can_retry: boolean;
     /**
      * Collection Fields
      */
@@ -3511,25 +3523,41 @@ export type Pin = {
  */
 export type Plan = {
     /**
-     * Actions
+     * Needs Confirmation
      */
-    actions: Array<string>;
-    /**
-     * Costly
-     */
-    costly: Array<string>;
-    /**
-     * Execute
-     */
-    execute: Array<string>;
+    needs_confirmation: boolean;
     /**
      * Plan Id
      */
     plan_id: string;
     /**
-     * Reuse
+     * Steps
      */
-    reuse: Array<string>;
+    steps: Array<PlanStep>;
+};
+
+/**
+ * PlanStep
+ */
+export type PlanStep = {
+    /**
+     * Costly
+     */
+    costly?: boolean;
+    effect?: Effect;
+    /**
+     * Finished At
+     */
+    finished_at?: string | null;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Run Id
+     */
+    run_id?: string | null;
+    source: Source;
 };
 
 /**
@@ -4664,6 +4692,13 @@ export type Slot = {
      */
     kind: string;
 };
+
+/**
+ * Source
+ *
+ * Where a node of a test gets its data.
+ */
+export type Source = 'execute' | 'previous' | 'pin' | 'sample';
 
 /**
  * StandaloneAccessMode
