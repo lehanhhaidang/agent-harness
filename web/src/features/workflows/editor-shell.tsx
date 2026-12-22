@@ -27,7 +27,7 @@ import { NodePicker } from "./node-picker";
 import { RunDialog, useRun } from "./run-panel";
 import { TopBar } from "./top-bar";
 import { useAutosave } from "./use-autosave";
-import { useCanvasActions } from "./use-canvas-actions";
+import { switchable, useCanvasActions } from "./use-canvas-actions";
 import { useNodePreferences } from "./use-node-preferences";
 import { useShortcuts } from "./use-shortcuts";
 import { useWorkflowProblems } from "./use-workflow-problems";
@@ -84,6 +84,8 @@ export function Editor({
     addButton,
     onAdded: picks.remember,
   });
+  const chosenKeys = new Set(chosen.map((node) => node.id));
+  const toggles = switchable(graph, chosenKeys);
   const selectAll = () => store.getState().select([...nodes, ...notes].map((node) => node.id));
 
   useShortcuts({
@@ -91,6 +93,7 @@ export function Editor({
     redo: store.getState().redo,
     selectAll,
     duplicate: actions.duplicate,
+    toggleDisabled: () => actions.toggleDisabled(chosenKeys),
     add: actions.openPickerAtCenter,
     // The run dialog keeps its own state and offers no other way in.
     run: () => runButton.current?.querySelector("button")?.click(),
@@ -155,7 +158,10 @@ export function Editor({
               disconnect: actions.disconnect,
               duplicate: (key) => actions.duplicate(new Set([key])),
               remove: (key) => actions.remove([key]),
+              toggleDisabled: (key) => actions.toggleDisabled(new Set([key])),
               editNote: actions.editNote,
+              colorNote: actions.colorNote,
+              settle: store.getState().settle,
               openMenu: (key, at) => {
                 if (!chosen.some((node) => node.id === key)) open(key);
                 setMenu({ ...at, on: "steps" });
@@ -205,6 +211,8 @@ export function Editor({
               [...chosen, ...notes.filter((note) => note.selected)].map(({ id }) => id),
             )
           }
+          onToggleDisabled={toggles.length ? () => actions.toggleDisabled(chosenKeys) : null}
+          disabled={toggles.every((node) => node.disabled)}
           onlyNotes={chosen.length === 0}
           onTidy={actions.tidy}
           onAdd={actions.openPickerAtCenter}

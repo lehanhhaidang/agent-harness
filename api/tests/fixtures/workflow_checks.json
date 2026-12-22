@@ -2077,6 +2077,266 @@
           "setting": "text"
         }
       ]
+    },
+    {
+      "name": "a disabled step passes on what it gets, whatever its settings",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "off",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {},
+            "disabled": true
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "out",
+                  "value": "{{off.time}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "off"
+          },
+          {
+            "source": "off",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "reading what only the disabled step makes",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "off",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "Hi"
+            },
+            "disabled": true
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "out",
+                  "value": "{{off.text}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "off"
+          },
+          {
+            "source": "off",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "disabled_reference",
+          "node": "end",
+          "setting": "outputs"
+        }
+      ]
+    },
+    {
+      "name": "a branching step cannot be disabled",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "check",
+            "type": "condition",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {},
+            "disabled": true
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "check"
+          },
+          {
+            "source": "check",
+            "handle": "true",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "cannot_disable",
+          "node": "check",
+          "setting": null
+        }
+      ]
+    },
+    {
+      "name": "a parent that is not a container",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "text",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "Hi"
+            },
+            "parent": "start"
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "text"
+          },
+          {
+            "source": "text",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "unknown_container",
+          "node": "text",
+          "setting": null
+        }
+      ]
     }
   ]
 }

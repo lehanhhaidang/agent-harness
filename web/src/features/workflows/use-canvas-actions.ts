@@ -8,6 +8,7 @@ import type { WorkflowResponse } from "@/shared/api";
 import { useToast } from "@/shared/ui";
 
 import { arrange } from "./auto-layout";
+import { canDisable } from "./checks";
 import { copySteps, pasteSteps, readClip } from "./clipboard";
 import {
   connectionEdge,
@@ -19,7 +20,14 @@ import {
   toFlow,
   withoutDefinition,
 } from "./graph";
-import { graphOf, type GraphStore, withNote, withoutSteps, withStep } from "./graph-store";
+import {
+  graphOf,
+  type GraphStore,
+  withDisabled,
+  withNote,
+  withoutSteps,
+  withStep,
+} from "./graph-store";
 import { type Insertion, insertStep } from "./insertion";
 import { roomInside, spotAfter } from "./placement";
 import { FIT_PADDING } from "./viewport";
@@ -177,10 +185,27 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     disconnect: (id: string) =>
       store.getState().commit(({ edges }) => ({ edges: edges.filter((edge) => edge.id !== id) })),
     remove,
+    /** Turns the steps off, or on when all of them are off. Steps that decide a route are left alone. */
+    toggleDisabled: (keys: ReadonlySet<string>) => {
+      const steps = switchable(graph, keys);
+      if (!steps.length) return;
+      const disabled = steps.some((node) => !node.disabled);
+      store
+        .getState()
+        .commit((state) => withDisabled(state, new Set(steps.map((node) => node.key)), disabled));
+    },
     addNote: () => store.getState().commit((state) => withNote(state, center())),
     editNote: (id: string, text: string) =>
       store.getState().edit(id, ({ notes }) => ({
-        notes: notes.map((note) => (note.id === id ? { ...note, data: { text } } : note)),
+        notes: notes.map((note) =>
+          note.id === id ? { ...note, data: { ...note.data, text } } : note,
+        ),
+      })),
+    colorNote: (id: string, color: string) =>
+      store.getState().commit(({ notes }) => ({
+        notes: notes.map((note) =>
+          note.id === id ? { ...note, data: { ...note.data, color } } : note,
+        ),
       })),
     tidy: async () => {
       const places = await arrange(graph);
@@ -282,4 +307,9 @@ function useClipboard({ store, graph, catalog, center, remove }: ClipboardOption
 
 function stepNodes(nodes: GraphNode[]) {
   return toFlow({ nodes: nodes.map(withoutDefinition), edges: [] }).nodes;
+}
+
+/** The steps among `keys` that can be turned off or on. */
+export function switchable(graph: Graph, keys: ReadonlySet<string>): GraphNode[] {
+  return graph.nodes.filter((node) => keys.has(node.key) && (node.disabled || canDisable(node)));
 }

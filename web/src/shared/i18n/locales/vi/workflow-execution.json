@@ -1,5 +1,11 @@
 {
   "workflows": {
-    "execution": {}
+    "execution": {
+      "problems": {
+        "cannot_disable": "Không tắt được bước này vì nó quyết định workflow đi hướng nào.",
+        "disabled_reference": "Bước đó đang tắt nên không có giá trị này.",
+        "unknown_container": "Vòng lặp chứa bước này không còn nữa."
+      }
+    }
   }
 }

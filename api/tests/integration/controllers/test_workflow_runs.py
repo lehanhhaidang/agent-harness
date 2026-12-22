@@ -34,11 +34,23 @@ class Answers:
 
 @dataclass
 class InlineRuns:
+    """Runs queued workflow runs in the test process, after the one being moved lets go of it."""
+
     worker: WorkflowRunService | None = None
+    pending: list[WorkflowRunId] = field(default_factory=list)
+    draining: bool = False
 
     def enqueue(self, run_id: WorkflowRunId) -> None:
-        assert self.worker is not None
-        self.worker.advance(run_id)
+        self.pending.append(run_id)
+        if self.draining:
+            return
+        self.draining = True
+        try:
+            while self.pending:
+                assert self.worker is not None
+                self.worker.advance(self.pending.pop(0))
+        finally:
+            self.draining = False
 
 
 def setup(client: TestClient, answers: list[str]) -> tuple[dict[str, str], Answers]:
@@ -47,7 +59,9 @@ def setup(client: TestClient, answers: list[str]) -> tuple[dict[str, str], Answe
     client.put("/console/api/providers/openai/credentials", json={"values": {"api_key": "sk-test-0"}}, headers=csrf)
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     runner, queue = Answers(answers), InlineRuns()
-    steps = replace(services.workflow_runs.steps, models=ChatWorkflowModels(runner, services.chat_runs.credentials))
+    current = services.workflow_runs.steps
+    limits = replace(current.limits, retry_seconds=0)
+    steps = replace(current, models=ChatWorkflowModels(runner, services.chat_runs.credentials), limits=limits)
     worker = replace(services.workflow_runs, queue=queue, steps=steps, sleep=lambda _: None)
     queue.worker = worker
     client.app.state.services = replace(services, workflow_runs=worker)  # pyrefly: ignore[missing-attribute]

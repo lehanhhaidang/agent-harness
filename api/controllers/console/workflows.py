@@ -73,6 +73,7 @@ class NodeDefinitionResponse(BaseModel):
     effect: Effect = Field(description="With default settings; some nodes change it by their settings.")
     costly: bool
     can_fail: bool = Field(description="Has retry and the error branch.")
+    container: bool = Field(description="Other nodes may sit inside it, naming it as their `parent`.")
     summary: list[str] = Field(description="Settings the canvas card shows, most important first.")
     testable: bool
     pinnable: bool
@@ -98,6 +99,7 @@ def _definition(spec: Definition) -> NodeDefinitionResponse:
         effect=spec.effect_of({}),
         costly=spec.costly,
         can_fail=spec.can_fail,
+        container=spec.container,
         summary=list(spec.summary),
         testable=True,
         pinnable=kind is not NodeType.ASK,
@@ -371,6 +373,54 @@ def get_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> W
         origins=run.execution.get("origins", {}),
         nodes=[_node_run(node) for node in nodes],
     )
+
+
+class WorkflowNodeStateResponse(BaseModel):
+    key: str
+    status: NodeRunStatus
+    handle: str | None
+    items: dict[str, int] = Field(description="Items that left each output port.")
+    attempts: int
+    error_code: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class WorkflowRunStateResponse(BaseModel):
+    status: WorkflowRunStatus
+    error_code: str | None
+    finished_at: datetime | None
+    nodes: list[WorkflowNodeStateResponse]
+
+
+@router.get("/runs/{run_id}/state", response_model=WorkflowRunStateResponse)
+def get_workflow_run_state(run_id: UUID, caller: AdminDep, services: ServicesDep) -> WorkflowRunStateResponse:
+    """How far a run is, without the data of its nodes: poll this while the run is open."""
+    summary, nodes = services.workflow_runs.state(caller, WorkflowRunId(run_id))
+    return WorkflowRunStateResponse(
+        status=summary.status,
+        error_code=summary.error_code,
+        finished_at=summary.finished_at,
+        nodes=[
+            WorkflowNodeStateResponse(
+                key=node.key,
+                status=node.status,
+                handle=node.handle,
+                items=dict(node.items),
+                attempts=node.attempts,
+                error_code=node.error_code,
+                started_at=node.started_at,
+                finished_at=node.finished_at,
+            )
+            for node in nodes
+        ],
+    )
+
+
+@router.get("/runs/{run_id}/nodes/{key}", response_model=WorkflowNodeRunResponse)
+def get_workflow_node_run(run_id: UUID, key: str, caller: AdminDep, services: ServicesDep) -> WorkflowNodeRunResponse:
+    """One node of a run with its inputs and outputs. `404` also while the run has not reached it."""
+    return _node_run(services.workflow_runs.node(caller, WorkflowRunId(run_id), key))
 
 
 @router.post("/runs/{run_id}/stop", status_code=status.HTTP_204_NO_CONTENT)

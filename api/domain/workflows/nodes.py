@@ -68,6 +68,8 @@ def node_problems(graph: Graph) -> list[Problem]:
     """Every node's settings and variable problems."""
     problems: list[Problem] = []
     for node in graph.nodes:
+        if node.disabled:
+            continue
         if (node.type, node.version) not in REGISTRY:
             problems.append(Problem("node_version_unavailable", node.key))
             continue
@@ -345,11 +347,12 @@ def _source_problems(graph: Graph, node: Node, raw: Any) -> Iterable[Problem]:
     if (
         not source
         or source.key not in upstream(graph, node.key)
-        or binding.path[0] not in outputs_of(source)
+        or binding.path[0] not in _fields(graph, source)
         or binding.port != "out"
         and binding.port not in handles(source)
     ):
-        yield Problem("unknown_variable", node.key, "source")
+        disabled = source is not None and source.disabled
+        yield Problem("disabled_reference" if disabled else "unknown_variable", node.key, "source")
 
 
 def _step_effect(settings: Settings) -> Effect:
@@ -481,12 +484,28 @@ REGISTRY = register(
 def can_fail(node: Node) -> bool:
     """Whether the node has retry and the error branch."""
     spec = REGISTRY.get((node.type, node.version))
-    return bool(spec and spec.can_fail)
+    return bool(spec and spec.can_fail and not node.disabled)
+
+
+def can_disable(node: Node) -> bool:
+    """Only a step with one way in and one way out can pass its input on instead of running."""
+    spec = REGISTRY.get((node.type, node.version))
+    return bool(spec and len(spec.input_ports) == 1 and spec.active_ports(node.settings) == ("out",))
+
+
+def costly(node: Node) -> bool:
+    """Whether running the node may spend model tokens or start other work."""
+    return not node.disabled and REGISTRY[node.type, node.version].costly
 
 
 def effect_of(node: Node) -> Effect:
     """What running the node may change. The node's version must be registered."""
-    return REGISTRY[node.type, node.version].effect_of(node.settings)
+    return Effect.NONE if node.disabled else REGISTRY[node.type, node.version].effect_of(node.settings)
+
+
+def _has_error_branch(node: Node) -> bool:
+    spec = REGISTRY.get((node.type, node.version))
+    return bool(spec and spec.can_fail and node.settings.get("on_error") == ON_ERROR_BRANCH)
 
 
 def handles(node: Node) -> frozenset[str]:
@@ -495,7 +514,7 @@ def handles(node: Node) -> frozenset[str]:
     if not spec:
         return frozenset()
     result = set(spec.active_ports(node.settings))
-    if can_fail(node) and node.settings.get("on_error") == ON_ERROR_BRANCH:
+    if _has_error_branch(node):
         result.add(ERROR)
     return frozenset(result)
 
@@ -505,9 +524,33 @@ def outputs_of(node: Node) -> frozenset[str]:
     fields = definition.outputs if definition else frozenset()
     if node.type in {NodeType.AGENT, NodeType.LLM} and node.settings.get("structured"):
         fields |= {"items", "structured"}
-    if can_fail(node) and node.settings.get("on_error") == ON_ERROR_BRANCH:
+    if _has_error_branch(node):
         fields |= {ERROR}
     return fields
+
+
+def producers(graph: Graph, key: str) -> list[Node]:
+    """The nodes whose outputs `key` gives: itself, or for a disabled node the ones it passes on."""
+    found: list[Node] = []
+    seen: set[str] = set()
+    pending = [key]
+    while pending:
+        current = pending.pop()
+        node = graph.by_key.get(current)
+        if node is None or current in seen:
+            continue
+        seen.add(current)
+        if node.disabled:
+            pending.extend(edge.source for edge in graph.incoming(current))
+        else:
+            found.append(node)
+    return found
+
+
+def _fields(graph: Graph, source: Node) -> frozenset[str]:
+    """What later nodes can read from `source`. A disabled node offers only what every node before it offers."""
+    given = [outputs_of(node) for node in producers(graph, source.key)]
+    return frozenset.intersection(*given) if given else frozenset()
 
 
 def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
@@ -536,8 +579,8 @@ def _reference_problem(graph: Graph, before: set[str], ref: Reference, inner: fr
         return "unknown_variable"
     if ref.node not in before:
         return "variable_not_upstream"
-    if not ref.path or ref.path[0] not in outputs_of(source):
-        return "unknown_field"
+    if not ref.path or ref.path[0] not in _fields(graph, source):
+        return "disabled_reference" if source.disabled else "unknown_field"
     if source.type is NodeType.START and ref.path[0] == "inputs" and len(ref.path) > 1:
         properties = (source.settings.get("inputs") or {}).get("properties", {})
         if ref.path[1] not in properties:

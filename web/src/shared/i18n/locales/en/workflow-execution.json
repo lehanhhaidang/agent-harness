@@ -1,5 +1,11 @@
 {
   "workflows": {
-    "execution": {}
+    "execution": {
+      "problems": {
+        "cannot_disable": "This step cannot be turned off: it decides where the workflow goes.",
+        "disabled_reference": "That step is turned off, so it does not give this value.",
+        "unknown_container": "The loop this step was in no longer exists."
+      }
+    }
   }
 }

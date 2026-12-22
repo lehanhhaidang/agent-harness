@@ -9,7 +9,12 @@ export function useProblemText() {
   const { t } = useTranslation();
   return {
     message: (problem: Problem) =>
-      t(`workflows.problemCodes.${problem.code}`, { defaultValue: problem.code }),
+      t(
+        [`workflows.execution.problems.${problem.code}`, `workflows.problemCodes.${problem.code}`],
+        {
+          defaultValue: problem.code,
+        },
+      ),
     setting: (problem: Problem) => {
       const name = problem.setting?.split(".").at(-1);
       return name ? t(`workflows.settingNames.${name}`, { defaultValue: name }) : null;

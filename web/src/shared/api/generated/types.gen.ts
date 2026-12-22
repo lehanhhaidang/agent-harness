@@ -3244,6 +3244,12 @@ export type NodeDefinitionResponse = {
      */
     collection_fields: Array<string>;
     /**
+     * Container
+     *
+     * Other nodes may sit inside it, naming it as their `parent`.
+     */
+    container: boolean;
+    /**
      * Costly
      */
     costly: boolean;
@@ -5716,6 +5722,45 @@ export type WorkflowNodeRunResponse = {
 };
 
 /**
+ * WorkflowNodeStateResponse
+ */
+export type WorkflowNodeStateResponse = {
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Handle
+     */
+    handle: string | null;
+    /**
+     * Items
+     *
+     * Items that left each output port.
+     */
+    items: {
+        [key: string]: number;
+    };
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    status: NodeRunStatus;
+};
+
+/**
  * WorkflowRequestResponse
  */
 export type WorkflowRequestResponse = {
@@ -5937,6 +5982,25 @@ export type WorkflowRunStartedResponse = {
      * Run Id
      */
     run_id: string;
+};
+
+/**
+ * WorkflowRunStateResponse
+ */
+export type WorkflowRunStateResponse = {
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Nodes
+     */
+    nodes: Array<WorkflowNodeStateResponse>;
+    status: WorkflowRunStatus;
 };
 
 /**
@@ -10348,6 +10412,40 @@ export type ListWorkflowAttemptsResponses = {
 
 export type ListWorkflowAttemptsResponse = ListWorkflowAttemptsResponses[keyof ListWorkflowAttemptsResponses];
 
+export type GetWorkflowNodeRunData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/runs/{run_id}/nodes/{key}';
+};
+
+export type GetWorkflowNodeRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowNodeRunError = GetWorkflowNodeRunErrors[keyof GetWorkflowNodeRunErrors];
+
+export type GetWorkflowNodeRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowNodeRunResponse;
+};
+
+export type GetWorkflowNodeRunResponse = GetWorkflowNodeRunResponses[keyof GetWorkflowNodeRunResponses];
+
 export type ReconcileWorkflowActionData = {
     body: ResolutionBody;
     path: {
@@ -10381,6 +10479,36 @@ export type ReconcileWorkflowActionResponses = {
 };
 
 export type ReconcileWorkflowActionResponse = ReconcileWorkflowActionResponses[keyof ReconcileWorkflowActionResponses];
+
+export type GetWorkflowRunStateData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/runs/{run_id}/state';
+};
+
+export type GetWorkflowRunStateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowRunStateError = GetWorkflowRunStateErrors[keyof GetWorkflowRunStateErrors];
+
+export type GetWorkflowRunStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowRunStateResponse;
+};
+
+export type GetWorkflowRunStateResponse = GetWorkflowRunStateResponses[keyof GetWorkflowRunStateResponses];
 
 export type StopWorkflowRunData = {
     body?: never;

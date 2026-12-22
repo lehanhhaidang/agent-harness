@@ -71,7 +71,18 @@
       "cannotCopy": "The browser did not allow writing the clipboard. Use Ctrl+C or Ctrl+X instead.",
       "tidy": "Tidy up",
       "deleteNote": "Delete note",
-      "notePlaceholder": "Write a note"
+      "notePlaceholder": "Write a note",
+      "off": "off",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "noteColor": "Note color",
+      "noteColors": {
+        "yellow": "Yellow",
+        "blue": "Blue",
+        "green": "Green",
+        "red": "Red",
+        "gray": "Gray"
+      }
     }
   }
 }

@@ -2,8 +2,8 @@
 
 from collections.abc import Iterable
 
-from domain.workflows.graph import Edge, Graph, Problem, reachable, sorted_keys
-from domain.workflows.nodes import REGISTRY, handles, node_problems
+from domain.workflows.graph import Edge, Graph, Node, Problem, reachable, sorted_keys
+from domain.workflows.nodes import REGISTRY, can_disable, handles, node_problems
 from enums.workflows import NodeType
 
 
@@ -21,12 +21,22 @@ def structure_problems(graph: Graph) -> list[Problem]:
     if not any(node.type is NodeType.END for node in graph.nodes):
         problems.append(Problem("end_needed"))
     problems.extend(_edge_problems(graph))
+    for node in graph.nodes:
+        if node.disabled and not can_disable(node):
+            problems.append(Problem("cannot_disable", node.key))
+        if node.parent and not _is_container(graph.by_key.get(node.parent)):
+            problems.append(Problem("unknown_container", node.key))
     if len(sorted_keys(graph)) != len(graph.nodes):
         problems.append(Problem("cycle"))
     if len(starts) == 1:
         reached = reachable(graph, starts[0].key)
         problems.extend(Problem("unreachable", node.key) for node in graph.nodes if node.key not in reached)
     return problems
+
+
+def _is_container(node: Node | None) -> bool:
+    spec = REGISTRY.get((node.type, node.version)) if node else None
+    return bool(spec and spec.container)
 
 
 def _pair_problems(graph: Graph) -> Iterable[Problem]:

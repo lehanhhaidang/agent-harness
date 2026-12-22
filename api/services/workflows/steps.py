@@ -42,8 +42,6 @@ from services.workflows.structured_steps import structured
 from services.workflows.transform_steps import TRANSFORM_RUNNERS
 
 FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
-SEND_RETRY_SECONDS = (10, 60, 300)
-"""Waits before each retry of a temporary send failure (spec P4-08, item 11; suggested defaults)."""
 
 
 def run_step(step: Step, deps: StepTools) -> NodeResult:
@@ -259,9 +257,9 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
             sent.append(deps.channels.send(step.workspace_id, connection, chat, message))
         except SendLaterError as error:
             failures.append({"at": deps.clock().isoformat(), "error": error.message})
-            if len(failures) > len(SEND_RETRY_SECONDS) or deps.later is None:
+            if len(failures) > len(deps.limits.send_retry_seconds) or deps.later is None:
                 raise NodeFailedError("send_failed", error.message) from error
-            wait = max(SEND_RETRY_SECONDS[len(failures) - 1], error.retry_after_seconds or 0)
+            wait = max(deps.limits.send_retry_seconds[len(failures) - 1], error.retry_after_seconds or 0)
             kept = {"message_ids": sent, "attempts": failures, "retry_in_seconds": wait}
             raise NodeWaitingError(uuid4(), kept, then=partial(deps.later, step.run_id, wait)) from error
     return NodeResult({"message_ids": sent, "chat": chat, "attempts": failures}, OUT)

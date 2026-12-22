@@ -18,6 +18,8 @@ export const STRUCTURE_CODES = new Set([
   "one_start_needed",
   "end_needed",
   "cycle",
+  "cannot_disable",
+  "unknown_container",
 ]);
 
 const id = (problem: Problem) => `${problem.code}|${problem.node ?? ""}|${problem.setting ?? ""}`;

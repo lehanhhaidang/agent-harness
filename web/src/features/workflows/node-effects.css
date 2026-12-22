@@ -92,6 +92,16 @@
   border-style: dashed;
   opacity: 0.6;
 }
+.wf-node[data-disabled="true"] .wf-card {
+  border-color: var(--wf-card-border);
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+.wf-node[data-disabled="true"] .wf-node-icon {
+  color: var(--color-muted);
+  opacity: 0.6;
+}
 .wf-node[data-selected="true"] .wf-card {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-primary) 25%, transparent);

@@ -94,7 +94,7 @@ def bench(**tools: Any) -> Bench:
     store = SqlResourceStore(sessions)
     resources = SimpleNamespace(http=http, claim=store.claim, rows=store.rows, limits=limits)
     steps = StepTools(
-        models=cast(Any, None),
+        models=tools.pop("models", cast(Any, None)),
         tools=cast(Any, None),
         knowledge=cast(Any, None),
         limits=limits,

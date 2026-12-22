@@ -91,12 +91,36 @@ class NodeRun:
 
 
 @dataclass(frozen=True, slots=True)
+class NodeState:
+    """A node run without its data, cheap enough to read every second."""
+
+    key: str
+    status: NodeRunStatus
+    handle: str | None
+    items: Mapping[str, int]
+    """How many items left each port."""
+    attempts: int
+    error_code: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class NodeResult:
     outputs: Mapping[str, Any]
     handle: str
     input_tokens: int = 0
     output_tokens: int = 0
     ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+
+    def item_counts(self) -> dict[str, int]:
+        """Items per port: the length of the port's list, or 1 for a step that returns a single result."""
+        return {port: _count(data) for port, data in (self.ports or {self.handle: self.outputs}).items()}
+
+
+def _count(data: Mapping[str, Any]) -> int:
+    lists = (data[name] for name in ("items", "results", "passages") if isinstance(data.get(name), list))
+    return next((len(rows) for rows in lists), 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +145,10 @@ class RunLimits:
     max_queued: int
     """Runs of one workflow that may wait in the queue."""
     retry_seconds: int = 10
+    """Pause before the second attempt; it doubles with each further one."""
+    retry_max_seconds: int = 300
+    send_retry_seconds: tuple[int, ...] = (10, 60, 300)
+    """Waits before each retry of a message its platform may accept later."""
     retention_days: int = 30
     webhook_calls_per_minute: int = 30
     max_body_bytes: int = 256 * 1024
@@ -226,6 +254,12 @@ class WorkflowRunStore(Protocol):
 
     def node_runs(self, run_id: WorkflowRunId) -> list[NodeRun]: ...
 
+    def node_states(self, run_id: WorkflowRunId) -> list[NodeState]:
+        """The same nodes as `node_runs`, without reading their data."""
+        ...
+
+    def node_run(self, run_id: WorkflowRunId, key: str) -> NodeRun | None: ...
+
     def mark_running(self, run_id: WorkflowRunId) -> bool:
         """`queued` or `running` becomes `running`; False when the run ended."""
         ...
@@ -238,8 +272,12 @@ class WorkflowRunStore(Protocol):
         """A node that waited runs again: `running`, keeping what it stored, without counting an attempt."""
         ...
 
-    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID, outputs: Mapping[str, Any]) -> None:
-        """The node and its run wait on an agent run or a request, in one transaction."""
+    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID | None, outputs: Mapping[str, Any]) -> None:
+        """The node and its run wait on an agent run, a request, or a time, in one transaction."""
+        ...
+
+    def retry_node(self, run_id: WorkflowRunId, key: str, error: "NodeFailedError", outputs: Mapping[str, Any]) -> None:
+        """End the attempt as failed, and let the node and its run wait for the next, in one transaction."""
         ...
 
     def run_waiting_on(self, waiting_on: UUID) -> WorkflowRunId | None:
@@ -334,11 +372,35 @@ class WorkflowKnowledge(Protocol):
 # ---------- errors ----------
 
 
-class NodeFailedError(Exception):
-    """A node could not finish. `code` is stable; `message` is safe to show to the admin."""
+FINAL_CODES = frozenset(
+    {
+        "tool_outcome_unknown",
+        "delivery_outcome_unknown",
+        "forbidden",
+        "approval_required",
+        "invalid_inputs",
+        "variable_missing",
+    }
+)
+"""Failures another attempt cannot fix, or must not risk."""
 
-    def __init__(self, code: str, message: str = "") -> None:
+
+class NodeFailedError(Exception):
+    """A node could not finish. `code` is stable; `message` is safe to show to the admin.
+
+    `retryable` says whether trying again may help and cannot repeat an action; by default the code decides."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str = "",
+        *,
+        retryable: bool | None = None,
+        retry_after_seconds: int | None = None,
+    ) -> None:
         super().__init__(code)
+        self.retryable = code not in FINAL_CODES if retryable is None else retryable
+        self.retry_after_seconds = retry_after_seconds
         self.code = code
         self.message = message or code.replace("_", " ").capitalize() + "."
 
