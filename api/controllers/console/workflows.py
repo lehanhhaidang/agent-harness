@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
+from domain.workflows.graph import CAN_FAIL
 from domain.workflows.nodes import REGISTRY, Definition
 from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.dependencies import ServicesDep
@@ -89,8 +90,8 @@ def _definition(spec: Definition) -> NodeDefinitionResponse:
         mode=spec.mode,
         form=spec.form,
         outputs=sorted(spec.outputs),
-        input_ports=[] if kind is NodeType.START else list(spec.input_ports),
-        output_ports=[*spec.ports, *(["error"] if kind in (NodeType.LLM, NodeType.AGENT, NodeType.TOOL) else [])],
+        input_ports=list(spec.input_ports),
+        output_ports=[*spec.ports, *(["error"] if kind in CAN_FAIL else [])],
         collection_fields=list(spec.collection_fields),
         effect=spec.effect,
         testable=True,

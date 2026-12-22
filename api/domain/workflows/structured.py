@@ -157,27 +157,36 @@ def checked_json(raw: str, schema: Schema) -> dict[str, Any]:
     return data
 
 
-def _keys(rows: Any, key: str) -> set[tuple[str, Any]]:
-    found = set()
+def index_keys(rows: Any, key: str) -> dict[tuple[str, Any], int]:
+    """Index in arrival order, retaining the distinction between 1 and "1"."""
+    found = {}
     if not isinstance(rows, list):
         raise CollectionError("correlation_mismatch", "Missing rows.")
     for index, row in enumerate(rows):
         value = row.get(key) if isinstance(row, dict) else None
-        if type(value) not in {str, int}:
+        if type(value) not in {str, int} or value == "":
             raise CollectionError("correlation_mismatch", f"Item {index + 1}: missing or invalid {key}.")
         token = (_type(value), value)
         if token in found:
             raise CollectionError("correlation_mismatch", f"Item {index + 1}: duplicate {key}.")
-        found.add(token)
+        found[token] = index
     return found
 
 
-def correlate(config: OutputSettings, inputs: list[dict[str, Any]], result: dict[str, Any]) -> None:
+def correlate(config: OutputSettings, inputs: list[dict[str, Any]], result: dict[str, Any]) -> list[list[int]]:
+    """Return slices of the flattened source list in model response order."""
     key = config.correlation
-    if key:
-        expected = _keys(inputs, key)
-        actual = _keys(result.get(config.rows), key)
-        if expected != actual:
-            raise CollectionError(
-                "correlation_mismatch", f"{key}: {len(actual - expected)} unknown, {len(expected - actual)} missing."
-            )
+    if not key:
+        return []
+    expected = index_keys([row["json"] for row in inputs], key)
+    actual = index_keys(result.get(config.rows), key)
+    if expected.keys() != actual.keys():
+        unknown = [index + 1 for token, index in actual.items() if token not in expected]
+        missing = [index + 1 for token, index in expected.items() if token not in actual]
+        raise CollectionError(
+            "correlation_mismatch", f"{key}: unknown output rows {unknown[:5]}, missing input rows {missing[:5]}."
+        )
+    offsets = [0]
+    for row in inputs:
+        offsets.append(offsets[-1] + len(row["sources"]))
+    return [offsets[expected[token] : expected[token] + 2] for token in actual]

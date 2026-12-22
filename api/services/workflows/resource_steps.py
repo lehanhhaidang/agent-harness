@@ -25,7 +25,7 @@ from domain.workflows.resource_nodes import (
     Settings,
     Table,
 )
-from domain.workflows.rows import Output, Row, Rows
+from domain.workflows.rows import Output, Row, Rows, token
 from domain.workflows.values import fill_all
 from services.ingestion.contracts import ReadError
 from services.workflows.file_operations import compress, convert, extract, read_file
@@ -112,7 +112,17 @@ def _fetch(step: Step, resources: WorkflowResources, rows: Rows, out: Output, co
             else _feed(step, resources, Feed.model_validate(values))
         )
         for index, result in enumerate(results):
-            out.emit(result, [row], index)
+            # Each page is a new source, including requests with no incoming collection.
+            offset = len(out.rows)
+            origin = {
+                "run": out.context.run,
+                "node_key": step.key,
+                "port": "out",
+                "path": ["items"],
+                "index": offset,
+                "item_id": token([out.context.run, step.key, offset]),
+            }
+            out.emit(result, [row, {"sources": [origin]}], index)
 
 
 def _archive(step: Step, resources: WorkflowResources, config: Compression, rows: Rows) -> list[tuple[str, bytes]]:

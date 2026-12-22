@@ -51,3 +51,59 @@ def test_structured_call_counts_and_validated_results(client: TestClient) -> Non
     assert "/score" in invalid["assess"]["error_message"]
     assert "accept" not in invalid
     assert len(runner.requests) == 3
+
+
+def test_correlated_batch_links_split_rows_and_blocks_mismatches(client: TestClient) -> None:
+    csrf, runner = setup(
+        client,
+        [
+            '{"rows":[{"id":"B"},{"id":"A"}]}',
+            '{"rows":[{"id":"A"},{"id":"A"}]}',
+            '{"rows":[{"id":"A"},{"id":"C"}]}',
+            '{"rows":[{"id":"B"}]}',
+        ],
+    )
+    record = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
+    schema = {"type": "object", "properties": {"rows": {"type": "array", "items": record}}, "required": ["rows"]}
+    source = {"node_key": "start", "port": "out", "path": ["body", "rows"]}
+    nodes = [
+        node("start", "start"),
+        node(
+            "score",
+            "llm",
+            model=MODEL,
+            message="Score",
+            structured={"source": source, "mode": "batch", "output_schema": schema, "correlation": "id"},
+        ),
+        node(
+            "split",
+            "split_out",
+            source={"node_key": "score", "port": "out", "path": ["items"]},
+            path=["structured", "rows"],
+            target="result",
+            keep=False,
+        ),
+        node("end", "end"),
+    ]
+    key = workflow(client, csrf, nodes, [edge("start", "score"), edge("score", "split"), edge("split", "end")])
+    body = {"rows": [{"id": "A"}, {"id": "B"}]}
+    for invalid in ([{"id": "A"}, {}], [{"id": "A"}, {"id": "A"}]):
+        steps = by_key(run(client, csrf, key, body={"rows": invalid}))
+        assert steps["score"]["error_code"] == "correlation_mismatch"
+        assert "split" not in steps
+    assert not runner.requests
+    steps = by_key(run(client, csrf, key, body=body))
+    (batch,) = steps["score"]["outputs"]["items"]
+    assert [s["index"] for s in batch["sources"]] == [0, 1]
+    assert batch["json"]["structured"]["rows"] == [{"id": "B"}, {"id": "A"}]
+    first, second = steps["split"]["outputs"]["items"]
+    assert first["json"]["result"]["id"] == "B"
+    assert second["json"]["result"]["id"] == "A"
+    assert first["sources"] == [batch["sources"][1]]
+    assert second["sources"] == [batch["sources"][0]]
+    for reason in ("duplicate", "unknown output rows [2]", "missing input rows [1]"):
+        steps = by_key(run(client, csrf, key, body=body))
+        assert steps["score"]["error_code"] == "correlation_mismatch"
+        assert reason in steps["score"]["error_message"]
+        assert "split" not in steps
+    assert len(runner.requests) == 4

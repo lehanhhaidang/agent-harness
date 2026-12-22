@@ -11,8 +11,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from domain.workflows.graph import Graph, Node, dump, handles, sorted_keys, structure_problems, upstream
-from domain.workflows.nodes import REGISTRY, node_problems, outputs_of
+from domain.workflows.checks import structure_problems
+from domain.workflows.graph import Graph, Node, dump, sorted_keys, upstream
+from domain.workflows.nodes import REGISTRY, handles, node_problems, outputs_of
 from domain.workflows.variables import references, texts_in
 from enums.workflows import NodeType
 from services.workflows.contracts import InvalidWorkflowError, WorkflowsError
@@ -93,12 +94,35 @@ def fixture(node: Node, handle: str, data: dict[str, Any], limits: RunLimits) ->
         raise TestProblemError("pin_schema_mismatch")
     if len(json.dumps(data).encode()) > limits.max_body_bytes:
         raise TestProblemError("payload_limit_exceeded")
-    for name in set(definition.collection_fields) & outputs_of(node):
+    for name in (set(definition.collection_fields) & outputs_of(node)) - set(definition.ports):
         if not isinstance(data.get(name), list) or len(data[name]) > limits.max_items:
             raise TestProblemError("pin_schema_mismatch")
     if outputs_of(node) and not outputs_of(node).intersection(data):
         raise TestProblemError("pin_schema_mismatch")
     return _clean(data)
+
+
+def _bindings(node: Node) -> list[tuple[str, str]]:
+    settings = node.settings
+    structured = settings.get("structured")
+    values = [settings.get("source")]
+    if isinstance(structured, Mapping):
+        values.append(structured.get("source"))
+    return [
+        (source["node_key"], source.get("port", "out"))
+        for source in values
+        if isinstance(source, Mapping) and isinstance(source.get("node_key"), str)
+    ]
+
+
+def _check_pinned_ports(graph: Graph, execute: list[str], mocks: dict[str, dict[str, Any]]) -> None:
+    """A partial fixture cannot imply a skipped or empty result on a different port."""
+    for key in execute:
+        required = [(edge.source, edge.handle) for edge in graph.incoming(key)]
+        required.extend(_bindings(graph.by_key[key]))
+        for source, handle in required:
+            if source in mocks and handle not in mocks[source]:
+                raise TestProblemError("test_input_required")
 
 
 def _needed(graph: Graph, request: DraftTest, available: set[str]) -> set[str]:
@@ -126,9 +150,7 @@ def _needed(graph: Graph, request: DraftTest, available: set[str]) -> set[str]:
             for ref in references(text)
             if ref.node in graph.by_key
         )
-        source = graph.by_key[key].settings.get("source")
-        if isinstance(source, dict) and isinstance(source.get("node_key"), str) and source["node_key"] in graph.by_key:
-            pending.append(source["node_key"])
+        pending.extend(name for name, _ in _bindings(graph.by_key[key]) if name in graph.by_key)
     return needed
 
 
@@ -146,6 +168,14 @@ class Planner:
     workflow_id: UUID
     account_id: UUID
 
+    def _pinned_output(self, pin: Pin) -> dict[str, Any]:
+        node = self.graph.by_key[pin.key]
+        if pin.signature != signature(self.graph, node):
+            raise TestProblemError("pin_schema_mismatch")
+        if pin.updated_at < self.now - timedelta(days=self.limits.retention_days):
+            raise TestProblemError("test_data_expired")
+        return fixture(node, pin.handle, pin.outputs, self.limits)
+
     def plan(self, request: DraftTest, pins: list[Pin]) -> tuple[Plan, dict[str, Any]]:
         graph = self.graph
         if problems := structure_problems(graph):
@@ -158,12 +188,7 @@ class Planner:
         for pin in active:
             if pin.key not in keys:
                 continue
-            node = graph.by_key[pin.key]
-            if pin.signature != signature(graph, node):
-                raise TestProblemError("pin_schema_mismatch")
-            if pin.updated_at < self.now - timedelta(days=self.limits.retention_days):
-                raise TestProblemError("test_data_expired")
-            mocks.setdefault(pin.key, {})[pin.handle] = fixture(node, pin.handle, pin.outputs, self.limits)
+            mocks.setdefault(pin.key, {})[pin.handle] = self._pinned_output(pin)
             sources[pin.key] = "pin"
             if pin.source_run_id:
                 origins.setdefault(pin.key, {})[pin.handle] = str(pin.source_run_id)
@@ -175,7 +200,10 @@ class Planner:
         execute = [k for k in sorted_keys(graph) if k in keys and k not in mocks]
         if problems := [p for p in node_problems(graph) if p.node in execute]:
             raise InvalidWorkflowError(problems)
+        _check_pinned_ports(graph, execute, mocks)
         actions = [k for k in execute if has_effect(graph.by_key[k])]
+        if actions and mocks:
+            raise TestProblemError("mock_action_forbidden")
         costly = [
             k
             for k in execute

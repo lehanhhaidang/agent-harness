@@ -180,8 +180,12 @@ class SqlResourceStore:
                 session.add(claim)
                 session.flush()
                 return True
-        except IntegrityError:
-            return False
+        except IntegrityError as error:
+            # Only the workflow/key constraint means another worker already owns this item.
+            diagnostics = getattr(error.orig, "diag", None)
+            if getattr(diagnostics, "constraint_name", None) == "uq_workflow_claims_workflow_id_digest":
+                return False
+            raise
 
     def claims(self, ws: WorkspaceId, workflow: UUID) -> list[ClaimInfo]:
         with self.sessions() as session:

@@ -211,15 +211,24 @@ class WorkflowRunService:
             if previous.execution.get("fingerprint") != fingerprint:
                 raise TestProblemError("request_conflict")
             return reserved
-        plan, new = self.prepare(caller, workflow_id, request)
+        try:
+            plan, new = self.prepare(caller, workflow_id, request)
+        except TestProblemError as exc:
+            if request.plan_id and exc.message in {
+                "test_input_required",
+                "pin_schema_mismatch",
+                "test_data_expired",
+                "target_pinned",
+                "mock_action_forbidden",
+            }:
+                raise TestProblemError("test_plan_stale") from exc
+            raise
         if plan.plan_id != request.plan_id:
             raise TestProblemError("test_plan_stale")
         if plan.actions and any(item.key in plan.actions for item in self.unresolved(caller, workflow_id)):
             raise TestProblemError("outcome_unknown")
         if plan.actions and not request.confirm_actions:
             raise TestProblemError("confirmation_required")
-        if plan.actions and plan.reuse:
-            raise TestProblemError("mock_action_forbidden")
         try:
             return self._queue(
                 caller, replace(new, reserved_id=reserved, execution={**new.execution, "fingerprint": fingerprint})

@@ -47,7 +47,13 @@ import { useTranslation } from "react-i18next";
 import type { WorkflowRunResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
 
-import { type FlowNode, type Handle as BranchHandle, handlesOf, type NodeKind } from "./graph";
+import {
+  type FlowNode,
+  type Handle as BranchHandle,
+  handlesOf,
+  inputsOf,
+  type NodeKind,
+} from "./graph";
 import { isNodeEffectActive, NodeEffect } from "./node-effect";
 
 export const ICONS: Record<NodeKind, LucideIcon> = {
@@ -135,14 +141,7 @@ export function NodeCard({ data, selected }: NodeProps<FlowNode & { data: StepDa
       )}
     >
       {effectActive ? <NodeEffect kind={node.type} /> : null}
-      {(
-        node.definition?.input_ports ??
-        (node.type === "start"
-          ? []
-          : ["merge", "compare_datasets"].includes(node.type)
-            ? ["a", "b"]
-            : ["in"])
-      ).map((port, index, ports) => (
+      {inputsOf(node).map((port, index, ports) => (
         <Handle
           key={port}
           id={port}

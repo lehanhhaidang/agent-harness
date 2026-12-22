@@ -1964,6 +1964,7 @@
       "invalid_cron": "Not a valid cron expression.",
       "invalid_timezone": "Unknown time zone.",
       "schedule_too_often": "Runs too often.",
+      "invalid_target_port": "This input port is unavailable in this version.",
       "pair_input_required": "Connect exactly one edge to each input A and B."
     },
     "paletteHint": "Drag a step onto the canvas.",

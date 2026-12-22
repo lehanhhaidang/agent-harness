@@ -17,7 +17,7 @@ from domain.workflows.collections import Binding, FilterSettings
 from domain.workflows.control import CONTROL_NODES
 from domain.workflows.definition import Check as Check
 from domain.workflows.definition import Definition, Settings
-from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, handles, upstream
+from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
 from domain.workflows.resource_nodes import RESOURCE_NODES
 from domain.workflows.structured import structured_problems
 from domain.workflows.transform_nodes import TRANSFORM_NODES
@@ -391,6 +391,7 @@ REGISTRY = register(
             _check_ask,
             effect=True,
             ports=("out", "approved", "rejected"),
+            dynamic_ports=lambda s: ("approved", "rejected") if s.get("kind") == "approval" else ("out",),
         ),
         Definition(NodeType.TEMPLATE, "data", frozenset({"text"}), _check_template),
         Definition(NodeType.SEND, "channels", frozenset({"message_ids", "chat"}), _check_send, effect=True),
@@ -407,6 +408,17 @@ REGISTRY = register(
         ),
     ]
 )
+
+
+def handles(node: Node) -> frozenset[str]:
+    """Resolve ports for the exact version in the graph, including draft settings."""
+    spec = REGISTRY.get((node.type, node.version))
+    if not spec:
+        return frozenset()
+    result = set(spec.active_ports(node.settings))
+    if node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH:
+        result.add(ERROR)
+    return frozenset(result)
 
 
 def outputs_of(node: Node) -> frozenset[str]:

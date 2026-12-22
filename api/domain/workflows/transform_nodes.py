@@ -200,6 +200,7 @@ def _node(kind: NodeType, model: type[Transform], *aliases: str) -> Definition:
         settings_model=model,
         effect=model in (Code, Dedupe),
         mode="item" if issubclass(model, (Project, Edit)) else "collection",
+        require_all_inputs=model is Compare,
         input_ports=("a", "b") if issubclass(model, Pair) else ("in",),
         ports=ports,
         collection_fields=collections,

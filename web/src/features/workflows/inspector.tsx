@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  type WorkflowRunResponse,
+  type Attempt,
   listWorkflowRunsOptions,
   stopWorkflowRunMutation,
   listWorkflowAttemptsOptions,
@@ -13,6 +15,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import { Button, cx } from "@/shared/ui";
+import { outdated } from "./canvas-run";
 import type { Graph, GraphNode } from "./graph";
 import { WorkflowReconciliation } from "./control-settings";
 import { WorkflowFileLinks } from "./resource-settings";
@@ -126,7 +129,33 @@ type Props = Selection & {
 export function Inspector(props: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState("parameters");
-  const { expanded, children, node, close } = props;
+  const { expanded, children, node, close, runId } = props;
+  const errorText = useApiErrorText();
+  const { data: run } = useRun(runId);
+  const result = run?.nodes.find((n) => n.key === node.key);
+  const attempts = useQuery({
+    ...listWorkflowAttemptsOptions({ path: { run_id: runId ?? "" } }),
+    enabled: !!runId,
+    refetchInterval: run && !run.finished_at ? 1500 : false,
+  });
+  const choices = attempts.data?.filter((a) => a.key === node.key) ?? [];
+  const scope = JSON.stringify([runId, node.key]);
+  const [selection, setSelection] = useState<{ scope: string; attempt?: number }>({ scope });
+  if (selection.scope !== scope) setSelection({ scope });
+  const number = selection.scope === scope ? selection.attempt : undefined;
+  const setNumber = (attempt: number) => setSelection({ scope, attempt });
+  const attempt = choices.find((a) => a.attempt === number) ?? choices.at(-1);
+  const current = attempt ?? result;
+  const stale = run && outdated(props.graph, run.graph as Graph).has(node.key);
+  const canPin =
+    !!runId &&
+    run?.id === runId &&
+    !props.disabled &&
+    !stale &&
+    result?.status === "succeeded" &&
+    attempt?.attempt === result.attempts &&
+    attempts.isSuccess;
+
   return (
     <div
       className={cx(
@@ -151,6 +180,29 @@ export function Inspector(props: Props) {
             {t(`workflows.editor.${mode}`)}
           </RunDialog>
         ))}
+        {attempt ? (
+          <select
+            className="bg-surface"
+            aria-label={t("workflows.editor.attempt")}
+            value={attempt.attempt}
+            onChange={(e) => {
+              setNumber(Number(e.target.value));
+            }}
+          >
+            {choices.map((a) => (
+              <option key={a.attempt} value={a.attempt}>
+                {t("workflows.editor.attempt")} {a.attempt} · {a.source} ·{" "}
+                {t(`workflows.states.${a.status}`)}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {stale ? (
+          <span role="status" className="text-xs">
+            {t("workflows.editor.stale")}
+          </span>
+        ) : null}
+        {attempts.isError ? <span role="alert">{errorText(attempts.error)}</span> : null}
         <button
           type="button"
           className="ml-auto cursor-pointer px-2 text-lg"
@@ -191,7 +243,14 @@ export function Inspector(props: Props) {
             {part === "parameters" ? (
               children
             ) : expanded || tab === part ? (
-              <DataPanel key={props.runId ?? ""} {...props} part={part} />
+              <DataPanel
+                key={scope + String(attempt?.attempt)}
+                {...props}
+                run={run}
+                current={current}
+                canPin={canPin}
+                part={part}
+              />
             ) : null}
           </div>
         ))}
@@ -200,20 +259,16 @@ export function Inspector(props: Props) {
   );
 }
 
-function DataPanel({ part, node, workflowId, runId, graph }: Props & { part: "input" | "output" }) {
+type DataProps = Props & {
+  part: "input" | "output";
+  run?: WorkflowRunResponse;
+  current?: Attempt | WorkflowRunResponse["nodes"][number];
+  canPin: boolean;
+};
+function DataPanel({ part, node, workflowId, runId, run, current, canPin }: DataProps) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const { data: run } = useRun(runId);
   const result = run?.nodes.find((n) => n.key === node.key);
-  const attempts = useQuery({
-    ...listWorkflowAttemptsOptions({ path: { run_id: runId ?? "" } }),
-    enabled: !!runId,
-    refetchInterval: run && !run.finished_at ? 1500 : false,
-  });
-  const choices = attempts.data?.filter((a) => a.key === node.key) ?? [];
-  const [number, setNumber] = useState<number>();
-  const attempt = choices.find((a) => a.attempt === number) ?? choices.at(-1);
-  const current = attempt ?? result;
   const pins = useQuery(listWorkflowPinsOptions({ path: { workflow_id: workflowId } }));
   const pin = useMutation(putWorkflowPinMutation());
   const remove = useMutation(deleteWorkflowPinMutation());
@@ -223,7 +278,7 @@ function DataPanel({ part, node, workflowId, runId, graph }: Props & { part: "in
   const output = current?.ports[handle] ?? current?.outputs;
   const path = { workflow_id: workflowId, key: node.key, handle };
   const pinned = pins.data?.find((p) => p.key === node.key && p.handle === handle);
-  const error = pin.error ?? remove.error ?? pins.error ?? attempts.error;
+  const error = pin.error ?? remove.error ?? pins.error;
   const refresh = () => {
     void pins.refetch();
   };
@@ -232,24 +287,6 @@ function DataPanel({ part, node, workflowId, runId, graph }: Props & { part: "in
       <h3 className="font-semibold">
         {t(`workflows.editor.${part}`)} · {node.key}
       </h3>
-      {attempt ? (
-        <select
-          className="bg-surface"
-          aria-label={t("workflows.editor.attempt")}
-          value={attempt.attempt}
-          onChange={(e) => {
-            setNumber(Number(e.target.value));
-            setPort("");
-          }}
-        >
-          {choices.map((a) => (
-            <option key={a.attempt} value={a.attempt}>
-              {t("workflows.editor.attempt")} {a.attempt} · {a.source} ·{" "}
-              {t(`workflows.states.${a.status}`)}
-            </option>
-          ))}
-        </select>
-      ) : null}
       {error ? (
         <p role="alert" className="text-danger">
           {errorText(error)}
@@ -293,7 +330,7 @@ function DataPanel({ part, node, workflowId, runId, graph }: Props & { part: "in
           ) : node.definition?.pinnable && output && current?.status === "succeeded" ? (
             <Button
               variant="secondary"
-              disabled={pin.isPending}
+              disabled={pin.isPending || !canPin}
               onClick={() =>
                 pin.mutate(
                   { path, body: { outputs: output, source_run_id: runId } },
@@ -306,7 +343,7 @@ function DataPanel({ part, node, workflowId, runId, graph }: Props & { part: "in
           ) : null}
           <WorkflowFileLinks value={output} />
           <Payload
-            key={handle + String(number)}
+            key={handle}
             value={output ?? (!runId ? pinned?.outputs : undefined)}
             source={node.key}
             port={handle}
@@ -315,7 +352,7 @@ function DataPanel({ part, node, workflowId, runId, graph }: Props & { part: "in
       ) : (
         <>
           <Payload value={current?.inputs} source="" port="in" />
-          {graph.edges
+          {((run?.graph as Graph | undefined)?.edges ?? [])
             .filter((edge) => edge.target === node.key)
             .map((edge) => {
               const upstream = run?.nodes.find((n) => n.key === edge.source);

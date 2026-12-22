@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from domain.workflows.collections import CollectionContext, CollectionError
 from domain.workflows.rows import Output, Rows
-from domain.workflows.structured import OutputSettings, checked_json, correlate
+from domain.workflows.structured import OutputSettings, checked_json, correlate, index_keys
 from domain.workflows.values import fill
 from enums.workflows import NodeType
 from services.workflows.run_contracts import NodeFailedError, NodeResult, NodeWaitingError
@@ -31,7 +31,7 @@ class Calls:
         text = result.outputs["answer" if step.kind == NodeType.AGENT else "text"]
         try:
             parsed = checked_json(text, self.config.output_schema)
-            correlate(self.config, [item["json"] for item in batch], parsed)
+            spans = correlate(self.config, batch, parsed)
         except CollectionError as error:
             usage = f"Tokens in/out {self.input_tokens}/{self.output_tokens}."
             raise NodeFailedError(error.code, f"Call {len(self.output.rows) + 1}: {error}. {usage}") from error
@@ -44,7 +44,9 @@ class Calls:
         }
         if "chat_run_id" in result.outputs:
             data["chat_run_id"] = result.outputs["chat_run_id"]
-        self.output.emit(data, batch)
+        item = self.output.emit(data, batch)
+        if spans:
+            item["correlation"] = {"path": ["structured", self.config.rows], "spans": spans}
 
     def wait(self, error: NodeWaitingError) -> NodeWaitingError:
         state = {
@@ -90,6 +92,8 @@ def _execute(step: Step, deps: StepTools, runner: Runner, calls: Calls) -> NodeR
         rows = source_rows(step, config.source, calls.output.context)
         batches = [[row] for row in rows] if config.mode == "item" else ([rows] if rows else [])
     for batch in batches[len(calls.output.rows) :]:
+        if config.correlation:
+            index_keys([row["json"] for row in batch], config.correlation)
         request = _prompt(step, config, batch)
         calls.output.context.check(request.settings["message"])
         try:

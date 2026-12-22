@@ -5,6 +5,7 @@ import pytest
 from domain.workflows.graph import parse
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, as_list, evaluate_rule, fill, resolve
+from services.workflows.steps import RUNNERS, register_runners
 
 
 def node(key: str, node_type: str = "template") -> dict:
@@ -90,3 +91,8 @@ def test_a_for_each_list_reads_json_or_lines() -> None:
 )
 def test_condition_rules(operator: str, left: str, right: str, expected: bool) -> None:
     assert evaluate_rule(operator, left, right) is expected
+
+
+def test_registration_rejects_duplicate_execution_handlers() -> None:
+    with pytest.raises(ValueError, match="Duplicate workflow runner"):
+        register_runners(RUNNERS, RUNNERS)

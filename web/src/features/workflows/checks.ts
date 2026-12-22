@@ -1,6 +1,6 @@
-import { transformProblems, structuredPaths } from "./transform-config";
-import { resourceProblems } from "./resource-config";
-import { controlProblems } from "./control-config";
+import { TRANSFORM_DEFAULTS, transformProblems, structuredPaths } from "./transform-config";
+import { resourceDefaults, resourceProblems } from "./resource-config";
+import { controlDefaults, controlProblems } from "./control-config";
 /**
  * What blocks publishing a workflow, found in the browser as the admin edits (spec P4-06, item 4).
  *
@@ -9,7 +9,15 @@ import { controlProblems } from "./control-config";
  * whether agents, tools, and knowledge bases exist. Both sides run the cases in
  * `api/tests/fixtures/workflow_checks.json`, so they cannot drift apart unnoticed.
  */
-import { CAN_FAIL, type Graph, type GraphNode, handlesOf, type NodeKind } from "./graph";
+import {
+  familyMap,
+  inputsOf,
+  CAN_FAIL,
+  type Graph,
+  type GraphNode,
+  handlesOf,
+  type NodeKind,
+} from "./graph";
 
 export type Problem = { code: string; node: string | null; setting: string | null };
 
@@ -66,8 +74,9 @@ function structureProblems(graph: Graph): Problem[] {
   if (starts.length !== 1) problems.push(problem("one_start_needed"));
   if (!graph.nodes.some((node) => node.type === "end")) problems.push(problem("end_needed"));
   for (const node of graph.nodes) {
-    if (node.type === "merge" || node.type === "compare_datasets")
-      for (const port of ["a", "b"]) {
+    const ports = inputsOf(node);
+    if (ports.length > 1)
+      for (const port of ports) {
         if (graph.edges.filter((e) => e.target === node.key && e.target_port === port).length !== 1)
           problems.push(problem("pair_input_required", node.key, port));
       }
@@ -86,12 +95,8 @@ function structureProblems(graph: Graph): Problem[] {
     if (target.type === "start" || edge.source === edge.target) {
       problems.push(problem("invalid_edge", target.key));
     }
-    if (
-      target.definition?.input_ports &&
-      target.type !== "start" &&
-      !target.definition.input_ports.includes(edge.target_port ?? "in")
-    )
-      problems.push(problem("invalid_edge", target.key));
+    if (target.type !== "start" && !inputsOf(target).includes(edge.target_port ?? "in"))
+      problems.push(problem("invalid_target_port", target.key, edge.target_port ?? "in"));
     const id = `${edge.target_port ?? "in"}:${edge.source}\u0000${edge.handle}\u0000${edge.target}`;
     if (seen.has(id)) problems.push(problem("duplicate_edge", source.key));
     seen.add(id);
@@ -487,31 +492,9 @@ function endProblems(settings: Settings): Found[] {
 }
 
 const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
-  edit_fields: (s) => transformProblems("edit_fields", s),
-  date_time: (s) => transformProblems("date_time", s),
-  split_out: (s) => transformProblems("split_out", s),
-  aggregate: (s) => transformProblems("aggregate", s),
-  sort: (s) => transformProblems("sort", s),
-  limit: (s) => transformProblems("limit", s),
-  remove_duplicates: (s) => transformProblems("remove_duplicates", s),
-  summarize: (s) => transformProblems("summarize", s),
-  merge: (s) => transformProblems("merge", s),
-  compare_datasets: (s) => transformProblems("compare_datasets", s),
-  code: (s) => transformProblems("code", s),
-  html: (s) => transformProblems("html", s),
-  markdown: (s) => transformProblems("markdown", s),
-  xml: (s) => transformProblems("xml", s),
-  http_request: (s) => resourceProblems("http_request", s),
-  extract_from_file: (s) => resourceProblems("extract_from_file", s),
-  convert_to_file: (s) => resourceProblems("convert_to_file", s),
-  data_table: (s) => resourceProblems("data_table", s),
-  compression: (s) => resourceProblems("compression", s),
-  rss_feed_read: (s) => resourceProblems("rss_feed_read", s),
-  wait: (s) => controlProblems("wait", s),
-  execute_workflow: (s) => controlProblems("execute_workflow", s),
-  stop_error: (s) => controlProblems("stop_error", s),
-  no_op: (s) => controlProblems("no_op", s),
-  switch: (s) => controlProblems("switch", s),
+  ...familyMap(TRANSFORM_DEFAULTS, (kind) => (s: Settings) => transformProblems(kind, s)),
+  ...familyMap(resourceDefaults, (kind) => (s: Settings) => resourceProblems(kind, s)),
+  ...familyMap(controlDefaults, (kind) => (s: Settings) => controlProblems(kind, s)),
   filter: () => [],
   start: startProblems,
   agent: (s) => [...agentProblems(s), ...transformProblems("agent", s)],

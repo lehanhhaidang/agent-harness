@@ -29,8 +29,15 @@ class Definition:
     effect: bool = False
     collection_fields: tuple[str, ...] = ()
 
+    require_all_inputs: bool = False
+    """Skip the node if any declared input is skipped, even when another branch produced data."""
     input_ports: tuple[str, ...] = ("in",)
     settings_model: type[BaseModel] | None = None
+
+    dynamic_ports: Callable[[Settings], tuple[str, ...]] | None = None
+
+    def active_ports(self, settings: Settings) -> tuple[str, ...]:
+        return self.dynamic_ports(settings) if self.dynamic_ports else self.ports
 
     @property
     def schema(self) -> dict[str, Any]:

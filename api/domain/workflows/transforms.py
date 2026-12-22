@@ -50,6 +50,23 @@ def _convert(kind: NodeType, config: Project, raw: Any) -> Any:
     return xml(raw, reverse=False)
 
 
+def _split_parent(row: Row, path: Path, index: int) -> Row:
+    """A correlated batch stores a source slice per child, outside the model's JSON."""
+    link = row.get("correlation")
+    if not isinstance(link, dict) or link.get("path") != path:
+        return row
+    spans = link.get("spans")
+    span = spans[index] if isinstance(spans, list) and index < len(spans) else None
+    if not (
+        isinstance(span, list)
+        and len(span) == 2
+        and all(type(v) is int for v in span)
+        and 0 <= span[0] <= span[1] <= len(row["sources"])
+    ):
+        raise CollectionError("correlation_mismatch", "Invalid source span.")
+    return {"sources": row["sources"][span[0] : span[1]]}
+
+
 def project(kind: NodeType, config: Project, rows: Rows, out: Output) -> None:
     for i, row in enumerate(rows):
         raw = value(row, config.path, i)
@@ -60,7 +77,7 @@ def project(kind: NodeType, config: Project, rows: Rows, out: Output) -> None:
                     raise CollectionError("collection_expected", "Expected an array.")
                 check_count(out.context, len(out.rows) + len(raw))
                 for index, child in enumerate(raw):
-                    out.emit({**data, config.target: child}, [row], index)
+                    out.emit({**data, config.target: child}, [_split_parent(row, config.path, index)], index)
             else:
                 out.emit({**data, config.target: _convert(kind, config, raw)}, [row])
         except CollectionError as error:

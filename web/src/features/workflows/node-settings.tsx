@@ -22,7 +22,10 @@ import { ResourceSettings } from "./resource-settings";
 import { LIMITS, OPERATORS } from "./checks";
 import type { FieldIssue } from "./field-issues";
 import { RuleSettings } from "./rule-settings";
-import { canFail, type GraphNode, type NodeKind } from "./graph";
+import { TRANSFORM_DEFAULTS } from "./transform-config";
+import { resourceDefaults } from "./resource-config";
+import { controlDefaults } from "./control-config";
+import { familyMap, canFail, type GraphNode, type NodeKind } from "./graph";
 import {
   ChoiceSetting,
   FlagSetting,
@@ -900,31 +903,9 @@ function FailureSettings(props: SettingsProps) {
 }
 
 const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
-  edit_fields: TransformSettings,
-  date_time: TransformSettings,
-  split_out: TransformSettings,
-  aggregate: TransformSettings,
-  sort: TransformSettings,
-  limit: TransformSettings,
-  remove_duplicates: TransformSettings,
-  summarize: TransformSettings,
-  merge: TransformSettings,
-  compare_datasets: TransformSettings,
-  code: TransformSettings,
-  html: TransformSettings,
-  markdown: TransformSettings,
-  xml: TransformSettings,
-  http_request: ResourceSettings,
-  extract_from_file: ResourceSettings,
-  convert_to_file: ResourceSettings,
-  data_table: ResourceSettings,
-  compression: ResourceSettings,
-  rss_feed_read: ResourceSettings,
-  wait: ControlSettings,
-  execute_workflow: ControlSettings,
-  stop_error: ControlSettings,
-  no_op: ControlSettings,
-  switch: ControlSettings,
+  ...familyMap(TRANSFORM_DEFAULTS, () => TransformSettings),
+  ...familyMap(resourceDefaults, () => ResourceSettings),
+  ...familyMap(controlDefaults, () => ControlSettings),
   filter: RuleSettings,
   start: StartSettings,
   agent: AgentSettings,

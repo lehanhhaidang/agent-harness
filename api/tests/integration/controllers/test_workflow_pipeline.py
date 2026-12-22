@@ -84,3 +84,70 @@ def test_pinned_snapshot_keeps_origin_and_rejects_changed_ancestors(client: Test
     saved = client.put(f"{url}/draft", json=draft, headers=csrf).json()
     request = {"mode": "node", "target": "c", "expected_draft_updated_at": saved["updated_at"]}
     assert client.post(f"{url}/test-plan", json=request, headers=csrf).json()["code"] == "pin_schema_mismatch"
+
+
+def test_compare_skips_missing_branch_but_accepts_empty_output(client: TestClient) -> None:
+    csrf, _ = setup(client, [])
+    nodes = [
+        node("start", "start"),
+        node(
+            "route",
+            "switch",
+            source={"node_key": "start", "port": "out", "path": ["body", "rows"]},
+            rules=[{"handle": "left", "kind": "boolean", "operator": "eq", "value": True, "path": ["left"]}],
+        ),
+        node("empty", "limit", source={"node_key": "route", "port": "fallback", "path": ["items"]}, limit=0),
+        node("compare", "compare_datasets"),
+        node("append", "merge"),
+        node("end", "end"),
+    ]
+    edges = [
+        edge("start", "route"),
+        edge("route", "empty", "fallback"),
+        edge("append", "end"),
+        edge("compare", "end", "only_a"),
+    ]
+    for key in ("append", "compare"):
+        edges.extend([{**edge("route", key, "left"), "target_port": "a"}, {**edge("empty", key), "target_port": "b"}])
+    key = workflow(client, csrf, nodes, edges)
+    first = {"id": 1, "left": True}
+    skipped = by_key(run(client, csrf, key, body={"rows": [first]}))
+    assert skipped["compare"]["status"] == "skipped"
+    assert skipped["append"]["outputs"]["count"] == 1
+    emitted = by_key(run(client, csrf, key, body={"rows": [first, {"id": 2, "left": False}]}))
+    assert emitted["empty"]["outputs"]["items"] == []
+    assert emitted["compare"]["status"] == "succeeded"
+    assert emitted["compare"]["ports"]["only_a"]["items"][0]["json"] == first
+    assert emitted["compare"]["ports"]["only_b"]["items"] == []
+
+
+def test_pin_requires_the_requested_port_and_is_rechecked_before_dispatch(client: TestClient) -> None:
+    csrf, runner = setup(client, [])
+    nodes = [
+        node("start", "start"),
+        node(
+            "route",
+            "switch",
+            source={"node_key": "start", "port": "out", "path": ["body", "rows"]},
+            rules=[{"handle": "left", "kind": "boolean", "operator": "eq", "value": True, "path": ["left"]}],
+        ),
+        node("right", "no_op"),
+        node("end", "end"),
+    ]
+    key = workflow(
+        client, csrf, nodes, [edge("start", "route"), edge("route", "right", "fallback"), edge("right", "end")]
+    )
+    url = f"{BASE}/{key}"
+    body = {"mode": "node", "target": "right", "expected_draft_updated_at": client.get(url).json()["draft_updated_at"]}
+    pins = f"{url}/pins/route"
+    data = {"outputs": {"items": []}}
+    assert client.put(f"{pins}/left", json=data, headers=csrf).status_code == 204
+    assert client.post(f"{url}/test-plan", json=body, headers=csrf).json()["code"] == "test_input_required"
+    assert client.put(f"{pins}/fallback", json=data, headers=csrf).status_code == 204
+    plan = client.post(f"{url}/test-plan", json=body, headers=csrf).json()
+    assert plan["execute"] == ["right"]
+    assert client.delete(f"{pins}/fallback", headers=csrf).status_code == 204
+    stale = client.post(f"{url}/test-run", json={**body, "plan_id": plan["plan_id"]}, headers=csrf)
+    assert (stale.status_code, stale.json()["code"]) == (409, "test_plan_stale")
+    assert client.get(f"{url}/runs").json() == []
+    assert not runner.requests

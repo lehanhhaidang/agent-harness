@@ -1964,6 +1964,7 @@
       "invalid_cron": "Biểu thức cron không hợp lệ.",
       "invalid_timezone": "Múi giờ không tồn tại.",
       "schedule_too_often": "Chạy quá dày.",
+      "invalid_target_port": "Cổng đầu vào không có trong phiên bản này.",
       "pair_input_required": "Nối đúng một cạnh vào mỗi cổng A và B."
     },
     "paletteHint": "Kéo một bước thả vào canvas.",

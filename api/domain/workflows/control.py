@@ -66,9 +66,25 @@ def _definition(kind: NodeType, model: type[BaseModel], *outputs: str, **options
     return Definition(kind, "flow", frozenset(outputs), partial(_check, model), settings_model=model, **options)
 
 
+def _switch_ports(settings: Settings) -> tuple[str, ...]:
+    rules = settings.get("rules")
+    if not isinstance(rules, list):
+        return ("fallback",)
+    return (
+        *(rule["handle"] for rule in rules if isinstance(rule, dict) and isinstance(rule.get("handle"), str)),
+        "fallback",
+    )
+
+
 CONTROL_NODES = (
     _definition(
-        NodeType.SWITCH, SwitchSettings, "items", ports=("fallback",), mode="collection", collection_fields=("items",)
+        NodeType.SWITCH,
+        SwitchSettings,
+        "items",
+        ports=("fallback",),
+        dynamic_ports=_switch_ports,
+        mode="collection",
+        collection_fields=("items",),
     ),
     _definition(NodeType.WAIT, WaitSettings, "resumed_at"),
     _definition(NodeType.EXECUTE_WORKFLOW, ChildSettings, "run_id", "outputs", effect=True),

@@ -296,22 +296,38 @@ def item_output(result: NodeResult) -> Any:
     return as_text(outputs)
 
 
-RUNNERS: Mapping[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]] = {
-    **TRANSFORM_RUNNERS,
-    **CONTROL_RUNNERS,
-    **RESOURCE_RUNNERS,
-    (NodeType.FILTER, 1): _filter,
-    (NodeType.START, 1): _start,
-    (NodeType.TEMPLATE, 1): _template,
-    (NodeType.CONDITION, 1): _condition,
-    (NodeType.END, 1): _end,
-    (NodeType.LLM, 1): _llm,
-    (NodeType.TOOL, 1): _tool,
-    (NodeType.KNOWLEDGE, 1): _knowledge,
-    (NodeType.AGENT, 1): _agent,
-    (NodeType.ASK, 1): _ask,
-    (NodeType.SEND, 1): _send,
-}
+type RunnerMap = Mapping[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]]
+
+
+def register_runners(*families: RunnerMap) -> RunnerMap:
+    """Fail at startup instead of silently replacing handlers across node families."""
+    runners: dict[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]] = {}
+    for family in families:
+        for key, runner in family.items():
+            if key in runners:
+                raise ValueError(f"Duplicate workflow runner {key}")
+            runners[key] = runner
+    return runners
+
+
+RUNNERS = register_runners(
+    TRANSFORM_RUNNERS,
+    CONTROL_RUNNERS,
+    RESOURCE_RUNNERS,
+    {
+        (NodeType.FILTER, 1): _filter,
+        (NodeType.START, 1): _start,
+        (NodeType.TEMPLATE, 1): _template,
+        (NodeType.CONDITION, 1): _condition,
+        (NodeType.END, 1): _end,
+        (NodeType.LLM, 1): _llm,
+        (NodeType.TOOL, 1): _tool,
+        (NodeType.KNOWLEDGE, 1): _knowledge,
+        (NodeType.AGENT, 1): _agent,
+        (NodeType.ASK, 1): _ask,
+        (NodeType.SEND, 1): _send,
+    },
+)
 """For-each runs in the run service, which stores each item as it ends."""
 
 

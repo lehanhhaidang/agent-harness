@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fromFlow, type Graph, handlesOf, newKey, toFlow, variablesFor } from "./graph";
+import { fromFlow, type Graph, handlesOf, inputsOf, newKey, toFlow, variablesFor } from "./graph";
 
 const node = (key: string, type: Graph["nodes"][number]["type"], settings = {}) => ({
   version: 1,
@@ -43,4 +43,16 @@ describe("workflow graph", () => {
     const flow = toFlow(graph);
     expect(fromFlow(flow.nodes, flow.edges)).toEqual(graph);
   });
+});
+
+it("uses registered ports instead of guessing by node type", () => {
+  const item = {
+    ...node("v2", "template"),
+    definition: {
+      input_ports: ["primary", "secondary"],
+      output_ports: ["first", "second"],
+    } as Graph["nodes"][number]["definition"],
+  };
+  expect(inputsOf(item)).toEqual(["primary", "secondary"]);
+  expect(handlesOf(item)).toEqual(["first", "second"]);
 });

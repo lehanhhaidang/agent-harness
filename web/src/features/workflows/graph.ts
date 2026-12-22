@@ -25,8 +25,6 @@ export type Graph = {
 
 export type NodeKind = NodeType;
 
-/** The palette's groups, in order (spec P4-06, item 2). */
-export type PaletteGroup = "ai" | "tools" | "flow" | "people" | "channels" | "data";
 export type Handle = string;
 
 export function withCatalog(graph: Graph, catalog: WorkflowResponse["catalog"]): Graph {
@@ -81,14 +79,33 @@ export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   end: { outputs: [] },
 };
 
+/** Family members share a form and validation logic. Keep their keys tied to the defaults. */
+export function familyMap<T extends object, V>(defaults: T, make: (kind: string) => V) {
+  type Members = { [K in keyof T as string extends K ? never : K]: V };
+  return Object.fromEntries(Object.keys(defaults).map((kind) => [kind, make(kind)])) as Members;
+}
+
+/** Historical run snapshots have no catalog. Keep their original port layout as a fallback. */
+export function inputsOf(node: GraphNode): string[] {
+  if (node.definition?.input_ports) return node.definition.input_ports;
+  if (node.type === "start") return [];
+  return node.type === "merge" || node.type === "compare_datasets" ? ["a", "b"] : ["in"];
+}
+
 /** A node's output handles: one per branch, plus `error` when it follows its error branch. */
 export function handlesOf(node: GraphNode): Handle[] {
   if (node.type === "switch") return switchHandles(node.settings);
+  if (node.type === "ask")
+    return node.settings.kind === "approval" ? ["approved", "rejected"] : ["out"];
+  if (node.definition?.output_ports)
+    return node.definition.output_ports.filter(
+      (port) => port !== "error" || node.settings.on_error === "branch",
+    );
   if (node.type === "compare_datasets") return ["only_a", "same", "different", "only_b"];
   if (node.type === "end" || node.type === "stop_error") return [];
   let base: Handle[] = ["out"];
   if (node.type === "condition") base = ["true", "false"];
-  if (node.type === "ask" && node.settings.kind === "approval") base = ["approved", "rejected"];
+
   if (CAN_FAIL.includes(node.type) && node.settings.on_error === "branch")
     base = [...base, "error"];
   return base;
