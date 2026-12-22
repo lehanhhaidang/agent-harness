@@ -40,6 +40,7 @@ import {
   refreshMcpServerMutation,
   saveCodeSandboxMutation,
   saveToolCredentialsMutation,
+  listMcpAppsOptions,
   startMcpSignInMutation,
   type ToolSource,
   tryToolMutation,
@@ -169,6 +170,11 @@ export function useDeleteMcpServer() {
 }
 
 /** Leaves the page: the browser goes to the server's sign-in and comes back to the server's page. */
+/** Well-known apps that can be added without looking up their address. */
+export function useMcpApps() {
+  return useQuery(listMcpAppsOptions());
+}
+
 export function useMcpSignIn() {
   return useMutation({
     ...startMcpSignInMutation(),

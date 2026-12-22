@@ -487,6 +487,33 @@ def test_a_missing_scope_is_asked_for_at_the_next_sign_in(mcp) -> None:
     assert start(mcp, view)["scope"] == "tickets:read tickets:write"
 
 
+def test_entered_scopes_are_asked_for_at_every_sign_in_until_the_address_changes(mcp) -> None:
+    view = oauth_server(mcp, scope=" files:read  offline_access ")
+    assert view.scope == "files:read offline_access"
+
+    first = start(mcp, view)
+    assert (first["scope"], first["prompt"]) == ("files:read offline_access", "consent")
+    sign_in(mcp, view, McpTokens("access-1", "refresh-1", scope="files:read"))
+    assert start(mcp, view)["scope"] == "files:read offline_access"
+
+    edited = mcp.service.edit(mcp.admin, view.record.id, EditMcpServer(scope="files:write"))
+    assert edited.scope == "files:write"
+    again = start(mcp, view)
+    assert (again["scope"], "prompt" in again) == ("files:write", False)
+    moved = mcp.service.edit(mcp.admin, view.record.id, EditMcpServer(url="https://other.example.com/mcp"))
+    assert moved.scope == ""
+
+
+def test_a_missing_scope_is_added_to_the_entered_ones(mcp) -> None:
+    view = oauth_server(mcp, scope="files:read offline_access")
+    sign_in(mcp, view, McpTokens("access-1", scope="files:read"))
+    mcp.approve(mcp.service.get(mcp.admin, view.record.id), "create_ticket")
+    mcp.connector.session.missing_scope = "files:write"
+    mcp.offered()
+    mcp.connector.session.missing_scope = None
+    assert start(mcp, view)["scope"] == "files:read files:write offline_access"
+
+
 def test_client_credentials_need_no_browser_and_renew_themselves(mcp) -> None:
     with pytest.raises(InvalidMcpServerError):
         oauth_server(mcp, grant=McpGrant.CLIENT_CREDENTIALS)

@@ -136,8 +136,9 @@ class McpConnections:
     def _ask_for_scope(self, record: McpServerRecord, scope: str) -> None:
         """Remember the union of scopes for the next connect. A run never opens a browser step."""
         connection = self.of(self.store.get(record.workspace_id, record.id))
-        union = " ".join(sorted({*connection.oauth.scope.split(), *scope.split()}))
-        connection = replace(connection, oauth=replace(connection.oauth, wanted_scope=union))
+        oauth = connection.oauth
+        union = " ".join(sorted({*oauth.scope.split(), *oauth.wanted_scope.split(), *scope.split()}))
+        connection = replace(connection, oauth=replace(oauth, wanted_scope=union))
         change = McpServerChange(
             encrypted_connection=self.seal(record.workspace_id, record.id, connection),
             status=McpServerStatus.NEEDS_AUTH,

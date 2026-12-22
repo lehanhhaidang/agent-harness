@@ -1394,7 +1394,27 @@
       "saved_other": "Đã duyệt {{count}} công cụ.",
       "approvedVersion": "Phiên bản đã duyệt",
       "newVersion": "Phiên bản mới",
-      "changedLine": "Đã đổi:"
+      "changedLine": "Đã đổi:",
+      "addApp": "Thêm ứng dụng",
+      "addAppSignIn": "Thêm và đăng nhập",
+      "addAppTitle": "Thêm ứng dụng phổ biến",
+      "addAppDescription": "Ứng dụng được thêm dưới dạng MCP server. Chưa công cụ nào dùng được cho tới khi bạn duyệt.",
+      "app": "Ứng dụng",
+      "appDocs": "Hướng dẫn của nhà cung cấp",
+      "token": "Token",
+      "tokenHint": "Được lưu mã hoá và chỉ gửi tới ứng dụng này.",
+      "callbackUrl": "Redirect URI cần nhập cho client của bạn",
+      "scope": "Scope",
+      "scopeHint": "Cách nhau bằng dấu cách. Để trống thì xin các scope server đề xuất. Thay đổi có hiệu lực ở lần đăng nhập sau.",
+      "apps": {
+        "atlassian": "Jira và Confluence. Admin của tổ chức phải cho phép tên miền của trang này dùng Atlassian MCP server trước.",
+        "github": "Repository, issue và pull request. Tạo personal access token trên GitHub, chỉ cấp quyền agent cần. Tổ chức có thể phải cho phép MCP server trước.",
+        "gmail": "Tìm mail và soạn nháp. Trong Google Cloud, bật Gmail API và dịch vụ MCP của nó, rồi tạo client loại Web application có chọn \"Use this client for an AI-powered agent\".",
+        "google_calendar": "Đọc và sửa sự kiện lịch. Trong Google Cloud, bật Calendar API và dịch vụ MCP của nó, rồi tạo client loại Web application có chọn \"Use this client for an AI-powered agent\".",
+        "google_drive": "Tìm, đọc file và tạo file mới. Trong Google Cloud, bật Drive API và dịch vụ MCP của nó, rồi tạo client loại Web application có chọn \"Use this client for an AI-powered agent\".",
+        "linear": "Issue, dự án và bình luận. Đăng nhập bằng tài khoản Linear; agent thấy những gì tài khoản đó thấy.",
+        "notion": "Trang và database. Đăng nhập bằng tài khoản Notion; agent thấy những gì tài khoản đó thấy."
+      }
     },
     "apisDescription": "Biến API của bạn thành công cụ: nhập tài liệu OpenAPI, hoặc mô tả một lệnh gọi HTTP.",
     "apisEmpty": "Chưa có API nào.",

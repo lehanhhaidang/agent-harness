@@ -89,6 +89,12 @@ export type AddMcpServerRequest = {
      */
     name: string;
     /**
+     * Scope
+     *
+     * For `oauth`: scopes, space separated; empty asks for the suggested ones.
+     */
+    scope?: string;
+    /**
      * Timeout Seconds
      *
      * Per call; omit for the suggested default.
@@ -2303,6 +2309,12 @@ export type EditMcpServerRequest = {
      */
     name?: string | null;
     /**
+     * Scope
+     *
+     * Asked for at the next sign-in.
+     */
+    scope?: string | null;
+    /**
      * Timeout Seconds
      */
     timeout_seconds?: number | null;
@@ -3261,6 +3273,62 @@ export type MatchedChildResponse = {
 };
 
 /**
+ * McpAppId
+ *
+ * Well-known apps offered as a list; stable, since the Admin UI's texts are named after them.
+ */
+export type McpAppId = 'atlassian' | 'github' | 'gmail' | 'google_calendar' | 'google_drive' | 'linear' | 'notion';
+
+/**
+ * McpAppResponse
+ */
+export type McpAppResponse = {
+    /**
+     * `headers`: a token sent as `Authorization: Bearer`.
+     */
+    auth: McpAuthKind;
+    /**
+     * Docs Url
+     */
+    docs_url: string;
+    id: McpAppId;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Needs Client
+     *
+     * The admin must create an OAuth client at the vendor first.
+     */
+    needs_client: boolean;
+    /**
+     * Scope
+     */
+    scope: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * McpAppsResponse
+ */
+export type McpAppsResponse = {
+    /**
+     * Apps
+     */
+    apps: Array<McpAppResponse>;
+    /**
+     * Callback Url
+     *
+     * The redirect URI for a client made by hand; null while the operator has not set PUBLIC_URL.
+     */
+    callback_url: string | null;
+};
+
+/**
  * McpAuthKind
  */
 export type McpAuthKind = 'none' | 'headers' | 'oauth';
@@ -3316,6 +3384,12 @@ export type McpServerResponse = {
      * Name
      */
     name: string;
+    /**
+     * Scope
+     *
+     * Scopes asked for at sign-in; empty means the ones the server suggests.
+     */
+    scope: string;
     status: McpServerStatus;
     /**
      * Timeout Seconds
@@ -9599,6 +9673,22 @@ export type AddMcpServerResponses = {
 };
 
 export type AddMcpServerResponse = AddMcpServerResponses[keyof AddMcpServerResponses];
+
+export type ListMcpAppsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/mcp-servers/apps';
+};
+
+export type ListMcpAppsResponses = {
+    /**
+     * Successful Response
+     */
+    200: McpAppsResponse;
+};
+
+export type ListMcpAppsResponse = ListMcpAppsResponses[keyof ListMcpAppsResponses];
 
 export type FinishMcpSignInData = {
     body?: never;

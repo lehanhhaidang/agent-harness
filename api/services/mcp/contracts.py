@@ -40,7 +40,8 @@ class McpOAuth:
     resource: str = ""
     scope: str = ""
     wanted_scope: str = ""
-    """Scopes to ask for at the next connect, after the server answered `insufficient_scope`."""
+    """Scopes to ask for at every sign-in: entered by the admin, plus any the server answered were missing.
+    Empty asks for the ones the server suggests."""
     access_token: str = ""
     refresh_token: str = ""
     expires_at: float | None = None
