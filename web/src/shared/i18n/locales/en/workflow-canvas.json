@@ -151,6 +151,21 @@
         "schedule": "Runs every day, week, or at any time you set.",
         "webhook": "Runs when another app sends data to its address."
       }
+    },
+    "history": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "trigger": "Trigger",
+      "anyTrigger": "Any trigger",
+      "age": "Time",
+      "anyTime": "Any time",
+      "lastDays_one": "Last 24 hours",
+      "lastDays_other": "Last {{count}} days",
+      "error": "Error",
+      "anyError": "Any error",
+      "noMatch": "No run matches these filters.",
+      "tokens_one": "{{count}} token",
+      "tokens_other": "{{count}} tokens"
     }
   }
 }

@@ -39,6 +39,7 @@ from services.workflows.contracts import (
     WorkflowStore,
 )
 from services.workflows.run_contracts import (
+    SILENT,
     TERMINAL,
     AlreadyQueuedError,
     Attempt,
@@ -52,6 +53,7 @@ from services.workflows.run_contracts import (
     Pin,
     PinOwner,
     Resolution,
+    RunFilter,
     RunLock,
     RunNotFoundError,
     RunQueue,
@@ -102,6 +104,8 @@ OWN_RECOVERY = frozenset(
 INNER_STEPS = frozenset({NodeType.FOR_EACH, NodeType.LOOP})
 """Nodes whose settings hold variables only their own step can fill (`{{item}}`, `{{round}}`, `{{result}}`)."""
 MAX_LISTED = 100
+NOTIFY_AGAIN_AFTER = timedelta(minutes=1)
+"""Gives the worker that ended a failed run time to start its handlers itself."""
 MISSED_AFTER = timedelta(minutes=2)
 """A due time further back than this was missed (the server was down), not just reached."""
 
@@ -316,10 +320,10 @@ class WorkflowRunService:
         }
 
     def recent(
-        self, caller: AdminCaller, workflow_id: WorkflowId, status: WorkflowRunStatus | None, limit: int = 50
+        self, caller: AdminCaller, workflow_id: WorkflowId, wanted: RunFilter, limit: int = 50
     ) -> list[RunSummary]:
         self.workflows.get(caller.workspace_id, workflow_id)
-        return self.runs.recent(caller.workspace_id, workflow_id, status, max(1, min(limit, MAX_LISTED)))
+        return self.runs.recent(caller.workspace_id, workflow_id, wanted, max(1, min(limit, MAX_LISTED)))
 
     def get(self, caller: AdminCaller, run_id: WorkflowRunId) -> tuple[RunRecord, list[NodeRun]]:
         run = self.runs.get(caller.workspace_id, run_id)
@@ -369,35 +373,52 @@ class WorkflowRunService:
 
     def fire_schedules(self, limit: int = 100) -> int:
         """Called every minute by `beat`: start the workflows whose schedule is due, and set their next time."""
-        now, started = self.clock(), 0
+        now = self.clock()
         for waiting in self.runs.due(now, limit):
             self.queue.enqueue(waiting)
         for lost in self.runs.requeue(now - timedelta(seconds=self.steps.limits.requeue_after_seconds), limit):
             self.queue.enqueue(lost)
-        for target in self.workflows.due(now, limit):
-            try:
-                graph = self._published(target)
-            except (InvalidGraphError, InvalidWorkflowError):
-                self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
-                continue
-            schedule = _start_of(graph).settings.get("schedule") or {}
-            if not schedule.get("cron") or target.next_run_at is None:
-                self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
-                continue
-            following = self.schedules.next_after(schedule["cron"], schedule.get("timezone", "UTC"), now)
-            if not self.workflows.move_next_run(target.workflow_id, target.next_run_at, following):
-                continue  # another worker fired it
-            missed = now - target.next_run_at > MISSED_AFTER
-            if missed and schedule.get("missed", "once") == "skip":
-                continue
-            if schedule.get("skip_if_running", True) and self.runs.has_open(target.workflow_id):
-                continue
+        for failed in self.runs.unnotified(now - NOTIFY_AGAIN_AFTER, limit):
+            if run := self.runs.load(failed):
+                self._notify_failure(run)
+        return sum(self._fire(target, now) for target in self.workflows.due(now, limit))
+
+    def _fire(self, target: TriggerTarget, now: datetime) -> bool:
+        """Move a due schedule on and start its run. False when nothing started."""
+        try:
+            graph = self._published(target)
+        except (InvalidGraphError, InvalidWorkflowError):
+            self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
+            return False
+        schedule = _start_of(graph).settings.get("schedule") or {}
+        if not schedule.get("cron") or target.next_run_at is None:
+            self.workflows.move_next_run(target.workflow_id, target.next_run_at or now, None)
+            return False
+        following = self.schedules.next_after(schedule["cron"], schedule.get("timezone", "UTC"), now)
+        if not self.workflows.move_next_run(target.workflow_id, target.next_run_at, following):
+            return False  # another worker fired it
+        missed = now - target.next_run_at > MISSED_AFTER
+        if missed and schedule.get("missed", "once") == "skip":
+            reason = "schedule_missed"
+        elif schedule.get("skip_if_running", True) and self.runs.has_open(target.workflow_id):
+            reason = "still_running"
+        else:
             try:
                 self._start_system(target, graph, RunTrigger.SCHEDULE, None)
-                started += 1
+                return True
             except TooManyRunsError:
-                continue
-        return started
+                reason = "too_many_runs"
+        self._skip_schedule(target, graph, reason)
+        return False
+
+    def _skip_schedule(self, target: TriggerTarget, graph: Graph, reason: str) -> None:
+        """Leave a line in the history, so that a schedule that starts nothing does not look broken."""
+        start = {"inputs": {}, "body": {}, "time": self.clock().isoformat(), "trigger": RunTrigger.SCHEDULE.value}
+        version = target.published_version
+        self.runs.create(
+            target.workspace_id,
+            NewRun(target.workflow_id, version, RunTrigger.SCHEDULE, dump(graph), start, None, skipped=reason),
+        )
 
     def forget_old_runs(self) -> int:
         cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days)
@@ -442,10 +463,14 @@ class WorkflowRunService:
         return run_id
 
     def _notify_failure(self, run: RunRecord) -> None:
-        """Only a final production failure triggers handlers, never a recovery branch or an error handler's child."""
+        """Only a final production failure triggers handlers, never a recovery branch or an error handler's child.
+
+        The run stays `notify_pending` when a worker dies here or a handler's queue is full; the minute tick then
+        calls this again. Fixed run ids keep a handler from hearing twice."""
         summary = run.summary
-        if summary.status is not WorkflowRunStatus.FAILED or summary.trigger in {RunTrigger.ERROR, RunTrigger.TEST}:
+        if summary.status is not WorkflowRunStatus.FAILED or summary.trigger in SILENT:
             return
+        told = True
         failed = next(
             (n.key for n in self.runs.node_runs(summary.id) if n.status is NodeRunStatus.FAILED and n.handle is None),
             None,
@@ -464,8 +489,12 @@ class WorkflowRunService:
             try:
                 graph = self._published(target)
                 self._start_system(target, graph, RunTrigger.ERROR, body, reserved_id=reserved)
+            except TooManyRunsError:
+                told = False
             except (AlreadyQueuedError, WorkflowsError):
                 continue
+        if told:
+            self.runs.mark_notified(summary.id)
 
     # ---------- the worker ----------
 

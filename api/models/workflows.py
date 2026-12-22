@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRequestStatus, WorkflowRunStatus
@@ -67,6 +67,7 @@ class WorkflowRun(IdMixin, TimestampMixin, TypeBase):
     __tablename__ = "workflow_runs"
     __table_args__ = (
         Index("ix_workflow_runs_workspace_id_workflow_id_created_at", "workspace_id", "workflow_id", "created_at"),
+        Index("ix_workflow_runs_notify_pending", "finished_at", postgresql_where=text("notify_pending")),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
@@ -85,6 +86,8 @@ class WorkflowRun(IdMixin, TimestampMixin, TypeBase):
     execution: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
     stop_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     working_ms: Mapped[int] = mapped_column(Integer, default=0)
+    notify_pending: Mapped[bool] = mapped_column(Boolean, default=False)
+    """Set together with a failure that error handlers must hear about; cleared once their runs are stored."""
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
 

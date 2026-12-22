@@ -20,7 +20,11 @@ from services.workflows.contracts import WorkflowId, WorkflowsError
 
 WorkflowRunId = NewType("WorkflowRunId", UUID)
 
-TERMINAL = frozenset({WorkflowRunStatus.SUCCEEDED, WorkflowRunStatus.FAILED, WorkflowRunStatus.STOPPED})
+TERMINAL = frozenset(
+    {WorkflowRunStatus.SUCCEEDED, WorkflowRunStatus.FAILED, WorkflowRunStatus.STOPPED, WorkflowRunStatus.SKIPPED}
+)
+SILENT = frozenset({RunTrigger.TEST, RunTrigger.ERROR})
+"""Runs whose failure starts no error handler: tests, and the handlers themselves."""
 
 # ---------- records ----------
 
@@ -37,6 +41,8 @@ class NewRun:
     started_by: AccountId | None
     execution: Mapping[str, Any] = field(default_factory=dict)
     reserved_id: WorkflowRunId | None = None
+    skipped: str | None = None
+    """Why this scheduled run never starts; it is stored as `skipped`, only for the history."""
 
 
 class AlreadyQueuedError(Exception):
@@ -56,6 +62,19 @@ class RunSummary:
     working_ms: int
     """Time spent running nodes, without time spent waiting."""
     error_code: str | None
+    input_tokens: int = 0
+    """Tokens of all its steps. Filled where runs are shown, not for the worker."""
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class RunFilter:
+    """Which runs to list; None means any."""
+
+    status: WorkflowRunStatus | None = None
+    trigger: RunTrigger | None = None
+    error_code: str | None = None
+    since: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,7 +285,7 @@ class WorkflowRunStore(Protocol):
     def load(self, run_id: WorkflowRunId) -> RunRecord | None: ...
 
     def recent(
-        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, status: WorkflowRunStatus | None, limit: int
+        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, wanted: RunFilter, limit: int
     ) -> list[RunSummary]:
         """Newest first."""
         ...
@@ -322,8 +341,14 @@ class WorkflowRunStore(Protocol):
         outputs: Mapping[str, Any],
         error: "NodeFailedError | None" = None,
     ) -> bool:
-        """End a `running` run; False when it already ended."""
+        """End an open run; False when it already ended. A failure not in `SILENT` is stored as `notify_pending`."""
         ...
+
+    def unnotified(self, before: datetime, limit: int) -> list[WorkflowRunId]:
+        """Runs that ended before `before` and are still `notify_pending`, oldest first."""
+        ...
+
+    def mark_notified(self, run_id: WorkflowRunId) -> None: ...
 
     def has_open(self, workflow_id: WorkflowId) -> bool:
         """Whether a run of the workflow is queued, running, or waiting."""

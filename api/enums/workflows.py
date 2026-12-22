@@ -65,6 +65,8 @@ class WorkflowRunStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     STOPPED = "stopped"
+    SKIPPED = "skipped"
+    """A scheduled time that started no run; `error_code` says why."""
 
 
 class NodeRunStatus(StrEnum):

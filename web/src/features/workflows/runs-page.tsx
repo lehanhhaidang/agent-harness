@@ -2,7 +2,7 @@
 
 import "@xyflow/react/dist/style.css";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Background, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -30,6 +30,7 @@ import { NodeCard } from "./node-card";
 import { useRunErrorText } from "./problem-text";
 import { isOpen, runsPollMs, useRunState } from "./run-data";
 import { RUN_TONES } from "./run-tones";
+import { type RunFilter, RunFilters } from "./run-filters";
 import { NodeRunDetails, useRun } from "./run-panel";
 import { FIT_PADDING } from "./viewport";
 import { WorkflowHeader } from "./workflow-header";
@@ -62,8 +63,11 @@ function Runs({ workflow }: { workflow: WorkflowResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const chosen = useSearchParams().get("run");
+  const [filter, setFilter] = useState<RunFilter>({});
+  const filtered = Object.values(filter).some(Boolean);
   const runs = useQuery({
-    ...listWorkflowRunsOptions({ path: { workflow_id: workflow.id } }),
+    ...listWorkflowRunsOptions({ path: { workflow_id: workflow.id }, query: filter }),
+    placeholderData: keepPreviousData,
     staleTime: 0,
     refetchInterval: ({ state }) => runsPollMs(state.data),
   });
@@ -74,15 +78,22 @@ function Runs({ workflow }: { workflow: WorkflowResponse }) {
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <nav
           aria-label={t("workflows.runs")}
-          className="flex max-h-48 shrink-0 flex-col overflow-y-auto border-b border-border bg-surface md:max-h-none md:w-72 md:border-r md:border-b-0"
+          className="flex max-h-64 shrink-0 flex-col overflow-y-auto border-b border-border bg-surface md:max-h-none md:w-72 md:border-r md:border-b-0"
         >
+          <RunFilters
+            value={filter}
+            errors={(runs.data ?? []).flatMap((run) => run.error_code ?? [])}
+            onChange={setFilter}
+          />
           {runs.isError ? (
             <div className="p-4">
               <FormError>{errorText(runs.error)}</FormError>
             </div>
           ) : null}
           {runs.data?.length === 0 ? (
-            <p className="p-4 text-sm text-muted">{t("workflows.noRuns")}</p>
+            <p className="p-4 text-sm text-muted">
+              {t(filtered ? "workflows.history.noMatch" : "workflows.noRuns")}
+            </p>
           ) : null}
           {runs.data?.map((run) => (
             <RunRow key={run.id} run={run} workflowId={workflow.id} active={run.id === runId} />
@@ -97,7 +108,15 @@ function Runs({ workflow }: { workflow: WorkflowResponse }) {
 type RunRowProps = {
   run: Pick<
     WorkflowRunResponse,
-    "id" | "status" | "trigger" | "version" | "created_at" | "working_ms"
+    | "id"
+    | "status"
+    | "trigger"
+    | "version"
+    | "created_at"
+    | "working_ms"
+    | "error_code"
+    | "input_tokens"
+    | "output_tokens"
   >;
   workflowId: string;
   active: boolean;
@@ -106,6 +125,8 @@ type RunRowProps = {
 function RunRow({ run, workflowId, active }: RunRowProps) {
   const { t } = useTranslation();
   const format = useFormat();
+  const errorText = useRunErrorText();
+  const tokens = run.input_tokens + run.output_tokens;
   return (
     <Link
       href={ROUTES.workflowRuns(workflowId, run.id)}
@@ -121,8 +142,15 @@ function RunRow({ run, workflowId, active }: RunRowProps) {
       </span>
       <span className="text-xs text-muted tabular-nums">
         {t(`workflows.triggers.${run.trigger}`)}
-        {run.version ? ` · v${run.version}` : null} · {t("workflows.took", { ms: run.working_ms })}
+        {run.version ? ` · v${run.version}` : null}
+        {run.status === "skipped" ? null : ` · ${t("workflows.took", { ms: run.working_ms })}`}
+        {tokens ? ` · ${t("workflows.history.tokens", { count: tokens })}` : null}
       </span>
+      {run.error_code ? (
+        <span className="line-clamp-2 text-xs text-muted">
+          {errorText({ code: run.error_code })}
+        </span>
+      ) : null}
     </Link>
   );
 }

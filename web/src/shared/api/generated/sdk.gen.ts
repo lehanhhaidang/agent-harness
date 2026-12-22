@@ -2769,7 +2769,7 @@ export const publishWorkflow = <ThrowOnError extends boolean = false>(options: O
 /**
  * List Workflow Runs
  *
- * Runs of the workflow, newest first.
+ * Runs of the workflow, newest first. A `skipped` run is a scheduled time that started nothing.
  */
 export const listWorkflowRuns = <ThrowOnError extends boolean = false>(options: Options<ListWorkflowRunsData, ThrowOnError>): RequestResult<ListWorkflowRunsResponses, ListWorkflowRunsErrors, ThrowOnError> => (options.client ?? client).get<ListWorkflowRunsResponses, ListWorkflowRunsErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

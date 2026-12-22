@@ -1,11 +1,11 @@
 """Workflows of the workspace: drafts, publishing, versions, and turning them on (spec P4-05, items 1, 2, 10)."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Query, status
+from pydantic import AwareDatetime, BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
@@ -22,7 +22,7 @@ from services.workflows.contracts import (
     WorkflowRecord,
     WorkflowSummary,
 )
-from services.workflows.run_contracts import NodeRun, RunSummary, StartRequest, WorkflowRunId
+from services.workflows.run_contracts import NodeRun, RunFilter, RunSummary, StartRequest, WorkflowRunId
 
 router = APIRouter(prefix="/console/api/workflows", tags=["workflows"])
 
@@ -277,6 +277,14 @@ class WorkflowRunStartedResponse(BaseModel):
     run_id: UUID
 
 
+class RunsQuery(BaseModel):
+    status: WorkflowRunStatus | None = None
+    trigger: RunTrigger | None = None
+    error_code: str | None = None
+    since: AwareDatetime | None = Field(default=None, description="Only runs created at or after this time.")
+    limit: int = 50
+
+
 class WorkflowRunSummaryResponse(BaseModel):
     id: UUID
     workflow_id: UUID
@@ -288,6 +296,8 @@ class WorkflowRunSummaryResponse(BaseModel):
     finished_at: datetime | None
     working_ms: int
     error_code: str | None
+    input_tokens: int = Field(description="Of all its steps.")
+    output_tokens: int
 
 
 class WorkflowNodeRunResponse(BaseModel):
@@ -328,6 +338,8 @@ def _run_summary(summary: RunSummary) -> WorkflowRunSummaryResponse:
         finished_at=summary.finished_at,
         working_ms=summary.working_ms,
         error_code=summary.error_code,
+        input_tokens=summary.input_tokens,
+        output_tokens=summary.output_tokens,
     )
 
 
@@ -361,14 +373,11 @@ def start_workflow_run(
 
 @router.get("/{workflow_id}/runs", response_model=list[WorkflowRunSummaryResponse])
 def list_workflow_runs(
-    workflow_id: UUID,
-    caller: AdminDep,
-    services: ServicesDep,
-    status: WorkflowRunStatus | None = None,
-    limit: int = 50,
+    workflow_id: UUID, query: Annotated[RunsQuery, Query()], caller: AdminDep, services: ServicesDep
 ) -> list[WorkflowRunSummaryResponse]:
-    """Runs of the workflow, newest first."""
-    runs = services.workflow_runs.recent(caller, WorkflowId(workflow_id), status, limit)
+    """Runs of the workflow, newest first. A `skipped` run is a scheduled time that started nothing."""
+    wanted = RunFilter(status=query.status, trigger=query.trigger, error_code=query.error_code, since=query.since)
+    runs = services.workflow_runs.recent(caller, WorkflowId(workflow_id), wanted, query.limit)
     return [_run_summary(run) for run in runs]
 
 
