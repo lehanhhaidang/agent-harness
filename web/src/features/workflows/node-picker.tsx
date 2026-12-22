@@ -180,8 +180,8 @@ export function NodePicker({
                 <div
                   id={"pick-" + i}
                   className={cx(
-                    "flex items-center rounded-control px-2 hover:bg-foreground/5",
-                    index === i && "bg-primary/10 text-primary",
+                    "group flex items-center rounded-control px-2 hover:bg-foreground/5",
+                    index === i && "bg-primary/10",
                   )}
                 >
                   <button
@@ -191,13 +191,23 @@ export function NodePicker({
                     onDragStart={(event) => event.dataTransfer.setData(STEP_MIME, def.type)}
                     onClick={() => onPick(def.type)}
                   >
-                    <span className="rounded-control bg-primary/10 p-1.5 text-primary">
-                      <Icon size={16} />
+                    <span className="wf-node" data-kind={def.type} data-group={def.group}>
+                      <span className="wf-node-icon block rounded-control bg-foreground/5 p-1.5">
+                        <Icon size={18} aria-hidden="true" />
+                      </span>
                     </span>
-                    <span className="truncate">{label(def.type)}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{label(def.type)}</span>
+                      {windowed ? null : (
+                        <span className="line-clamp-2 text-xs text-muted">
+                          {t(`workflows.canvas.about.${def.type}`, { defaultValue: "" })}
+                        </span>
+                      )}
+                    </span>
                   </button>
                   <button
                     type="button"
+                    className="cursor-pointer rounded-control p-1 text-muted hover:text-foreground focus-visible:opacity-100 aria-pressed:text-warning aria-pressed:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0"
                     aria-pressed={favorites.includes(def.type)}
                     aria-label={t("workflows.editor.favorites") + " " + label(def.type)}
                     onClick={() => toggle(def.type)}

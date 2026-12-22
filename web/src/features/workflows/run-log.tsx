@@ -20,11 +20,9 @@ import type { Graph, GraphNode } from "./graph";
 import { ICONS } from "./node-card";
 import { CARD_SIZE } from "./node-size";
 import { useRunErrorText } from "./problem-text";
-import { isOpen, useNodeRun, useRunSnapshot, useRunState } from "./run-data";
+import { isOpen, runsPollMs, useNodeRun, useRunSnapshot, useRunState } from "./run-data";
 import { RUN_TONES } from "./run-tones";
 import { StepData } from "./step-data";
-
-const RUNS_POLL_MS = 5000;
 
 type RunLogProps = {
   workflowId: string;
@@ -48,7 +46,7 @@ export function RunLog({ open, onOpenChange, ...props }: RunLogProps) {
   const { height, handle } = useHeight();
   const runs = useQuery({
     ...listWorkflowRunsOptions({ path: { workflow_id: workflowId } }),
-    refetchInterval: runId ? RUNS_POLL_MS : false,
+    refetchInterval: ({ state }) => (runId ? runsPollMs(state.data) : false),
   });
   const { data: run } = useRunState(runId);
   const stop = useMutation(stopWorkflowRunMutation());
@@ -174,8 +172,16 @@ function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
   if (runId === null) return <Empty>{t("workflows.canvas.log.empty")}</Empty>;
   if (!steps?.length) return <Empty>{t("workflows.canvas.log.waiting")}</Empty>;
 
-  // Until the admin picks a step, show the one that failed.
-  const key = picked ?? steps.find((step) => step.status === "failed")?.key ?? null;
+  // Until the admin picks a step, show the one that failed, or the last one once the run is over.
+  const latest = steps
+    .filter((step) => step.finished_at)
+    .toSorted((a, b) => (at(a.finished_at) ?? 0) - (at(b.finished_at) ?? 0))
+    .at(-1);
+  const key =
+    picked ??
+    steps.find((step) => step.status === "failed")?.key ??
+    (state.data && isOpen(state.data.status) ? null : latest?.key) ??
+    null;
   const node =
     graph.nodes.find((item) => item.key === key) ??
     snapshot.data?.graph.nodes.find((item) => item.key === key);
@@ -191,6 +197,9 @@ function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
         {node ? (
           <>
             <div className="sticky top-0 z-10 flex items-center gap-4 border-b border-border bg-surface px-4 text-sm">
+              <h3 className="min-w-0 truncate font-semibold">
+                {node.title || t(`workflows.nodes.${node.type}`)}
+              </h3>
               {(["input", "output"] as const).map((name) => (
                 <button
                   key={name}
@@ -328,6 +337,11 @@ function StepList({
   );
 }
 
+/** The step shown at first may be below the fold. */
+function showRow(row: HTMLButtonElement | null) {
+  row?.scrollIntoView?.({ block: "nearest" });
+}
+
 type StepRowProps = {
   step: WorkflowNodeStateResponse;
   name: string;
@@ -356,6 +370,7 @@ function StepRow({ step, name, kind, picked, from, span, onPick }: StepRowProps)
   return (
     <button
       type="button"
+      ref={picked ? showRow : undefined}
       aria-current={picked || undefined}
       onClick={onPick}
       className={cx(

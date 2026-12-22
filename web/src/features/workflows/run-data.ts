@@ -18,6 +18,10 @@ const OPEN: ReadonlySet<WorkflowRunStatus> = new Set(["queued", "running", "wait
 
 export const isOpen = (status: WorkflowRunStatus) => OPEN.has(status);
 
+/** The runs list follows a run that is going closely, and otherwise only watches for new ones. */
+export const runsPollMs = (runs?: readonly { status: WorkflowRunStatus }[]) =>
+  runs?.some((run) => isOpen(run.status)) ? POLL_MS : 5 * POLL_MS;
+
 /** How far a run is, without any step's data; asked every second while the run is open. */
 export function useRunState(runId: string | null) {
   return useQuery({

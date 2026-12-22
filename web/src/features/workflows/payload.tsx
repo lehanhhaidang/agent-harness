@@ -175,7 +175,7 @@ export function Payload(props: Props) {
               header={header}
               initial={
                 name !== "sources" &&
-                next.length <= base.length + 2 &&
+                next.length <= base.length + (linked ? 3 : 2) &&
                 (!Array.isArray(val) || val.length <= SIZE)
               }
             >
@@ -284,14 +284,9 @@ export function Payload(props: Props) {
         </p>
       ) : (
         <>
-          {linked ? (
-            <code className="block truncate text-xs text-muted" title={rowId(current, active)}>
-              {rowId(current, active)}
-            </code>
-          ) : null}
           {view === "json" ? (
             <pre className="overflow-auto rounded-control bg-foreground/5 p-3 text-xs">
-              {JSON.stringify(current, null, 2)}
+              {JSON.stringify(linked ? cells(current) : current, null, 2)}
             </pre>
           ) : null}
           {view === "schema" ? (
@@ -299,7 +294,7 @@ export function Payload(props: Props) {
               {source ? (
                 <p className="text-xs text-muted">{t("workflows.editor.dragHint")}</p>
               ) : null}
-              {tree(current, base)}
+              {linked ? tree(cells(current), [...base, "json"]) : tree(current, base)}
             </>
           ) : null}
           {view === "table" ? (

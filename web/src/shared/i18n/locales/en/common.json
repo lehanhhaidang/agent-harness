@@ -1767,7 +1767,8 @@
       "true": "True",
       "false": "False",
       "remove": "Remove rule",
-      "add": "Add rule"
+      "add": "Add rule",
+      "rules": "Rules"
     },
     "nodes": {
       "filter": "Filter",
@@ -2107,9 +2108,9 @@
       "none": "No matching nodes",
       "expand": "Expand inspector",
       "minimize": "Back to canvas",
-      "keepSource": "Keep existing source",
-      "useNew": "Use inserted step",
-      "binding": "Still reads from",
+      "keepSource": "Keep it",
+      "useNew": "Read from the new step",
+      "binding": "“{{step}}” still reads its data from “{{source}}”.",
       "inputs": "Execution inputs",
       "step": "Step",
       "dragHint": "Drag a field into a setting or copy its path.",

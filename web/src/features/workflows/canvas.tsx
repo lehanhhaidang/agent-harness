@@ -198,13 +198,20 @@ function InsertionOffer({ store, actions }: Pick<CanvasProps, "store" | "actions
     offer ? JSON.stringify(graphOf(state)) === offer.resultJson : false,
   );
   if (!offer || !current) return null;
+  const nameOf = (key?: string) => {
+    const node = offer.after.nodes.find((item) => item.key === key);
+    return node ? node.title || t(`workflows.nodes.${node.type}`) : key;
+  };
   return (
     <Panel
       position="top-center"
       className="flex max-w-lg flex-wrap items-center gap-2 rounded-panel border border-border bg-surface p-3 text-sm shadow-lg"
     >
       <span>
-        <b>{offer.target}</b> {t("workflows.editor.binding")} <code>{offer.source}</code>
+        {t("workflows.editor.binding", {
+          step: nameOf(offer.target),
+          source: nameOf(offer.source),
+        })}
       </span>
       <Button variant="secondary" onClick={actions.dismissOffer}>
         {t("workflows.editor.keepSource")}

@@ -46,8 +46,14 @@ export function Inspector(props: Props) {
     ...listWorkflowAttemptsOptions({ path: { run_id: runId ?? "" } }),
     enabled: !!runId,
     // Attempts only change while this step is still going, or may still be reached.
-    refetchInterval:
-      state.data && isOpen(state.data.status) && !reached?.finished_at ? ATTEMPTS_POLL_MS : false,
+    refetchInterval: ({ state: { data, status } }) => {
+      if (status === "error") return false;
+      if (!reached?.finished_at)
+        return state.data && isOpen(state.data.status) ? ATTEMPTS_POLL_MS : false;
+      const known = data?.filter((a) => a.key === node.key) ?? [];
+      const behind = known.length < reached.attempts || known.some((a) => !a.finished_at);
+      return behind && known.length > 0 ? ATTEMPTS_POLL_MS : false;
+    },
   });
   const choices = !run ? [] : (attempts.data?.filter((a) => a.key === node.key) ?? []);
   const scope = JSON.stringify([runId, node.key]);
@@ -173,12 +179,12 @@ export function Inspector(props: Props) {
         </p>
       ) : null}
       <div className="flex items-center justify-between gap-3 border-b border-border px-4 text-sm">
-        <div className={cx("flex gap-4", expanded && "lg:hidden")}>
+        <div className={cx("flex shrink-0 gap-4", expanded && "lg:hidden")}>
           {(["input", "parameters", "output"] as const).map((key) => (
             <button
               type="button"
               aria-pressed={key === tab}
-              className="-mb-px cursor-pointer border-b-2 border-transparent py-2 font-medium text-muted hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
+              className="-mb-px cursor-pointer border-b-2 border-transparent py-2 font-medium whitespace-nowrap text-muted hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
               key={key}
               onClick={() => setTab(key)}
             >

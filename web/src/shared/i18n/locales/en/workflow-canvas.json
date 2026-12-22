@@ -97,7 +97,46 @@
         "attempts_one": "{{count}} attempt",
         "attempts_other": "{{count}} attempts"
       },
-      "runPrevious": "Run “{{step}}” first"
+      "runPrevious": "Run “{{step}}” first",
+      "about": {
+        "agent": "Lets one of your agents work on a message with its tools.",
+        "llm": "Asks a model once and returns text or structured data.",
+        "send": "Sends a message to a connected channel.",
+        "tool": "Runs one tool with the inputs you set.",
+        "knowledge": "Searches your knowledge bases.",
+        "filter": "Keeps only the items that match your rules.",
+        "condition": "Splits into a true branch and a false branch.",
+        "switch": "Sends items to one of several branches.",
+        "for_each": "Runs a step once for each item in a list.",
+        "loop": "Repeats a step until a condition is met.",
+        "ask": "Pauses until a person answers or approves.",
+        "template": "Builds text from values of earlier steps.",
+        "end": "Ends the run and returns its outputs.",
+        "edit_fields": "Adds, renames, or changes fields.",
+        "date_time": "Formats, shifts, or compares dates.",
+        "split_out": "Turns a list inside an item into separate items.",
+        "aggregate": "Collects many items into one.",
+        "sort": "Orders items by one or more fields.",
+        "limit": "Keeps only the first or last items.",
+        "remove_duplicates": "Drops items that repeat the same values.",
+        "summarize": "Counts, sums, or averages items, by group.",
+        "merge": "Combines items from two branches.",
+        "compare_datasets": "Finds what differs between two lists.",
+        "code": "Runs your Python in the sandbox.",
+        "html": "Reads parts of a page with CSS selectors.",
+        "markdown": "Converts between Markdown and HTML.",
+        "xml": "Converts between XML and JSON.",
+        "http_request": "Calls any web API.",
+        "extract_from_file": "Reads data out of a file.",
+        "convert_to_file": "Writes items to a file.",
+        "data_table": "Reads or changes rows in a workspace table.",
+        "compression": "Packs or unpacks archives.",
+        "rss_feed_read": "Reads the entries of an RSS feed.",
+        "wait": "Pauses for a while or until a set time.",
+        "execute_workflow": "Runs another workflow and uses its outputs.",
+        "stop_error": "Ends the run as failed, with your message.",
+        "no_op": "Passes data through unchanged."
+      }
     }
   }
 }

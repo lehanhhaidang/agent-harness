@@ -18,7 +18,6 @@ export { Field, FieldControl, type FieldProps } from "./field";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export { formChecked, formLines, formOptionalText, formText } from "./form-values";
 export { IconButton, type IconButtonProps } from "./icon-button";
-export { Input, type InputProps } from "./input";
 export {
   MenuContent,
   MenuItem,
@@ -28,6 +27,7 @@ export {
   type MenuContentProps,
   type MenuItemProps,
 } from "./menu";
+export { Input, inputClassName, type InputProps } from "./input";
 export { FormError, TextareaField, type TextareaFieldProps } from "./native-fields";
 export { CardGrid, GRID_CARD_CLASS, GRID_PANEL_CLASS, ListCard, Panel, PageHeader } from "./page";
 export {

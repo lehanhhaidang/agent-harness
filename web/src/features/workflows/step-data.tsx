@@ -116,7 +116,9 @@ export function StepData({
               onChange={(e) => setPort(e.target.value)}
             >
               {ports.map((key) => (
-                <option key={key}>{key}</option>
+                <option key={key} value={key}>
+                  {t(`workflows.handles.${key}`, { defaultValue: key })}
+                </option>
               ))}
             </CompactSelect>
           ) : null}
@@ -151,12 +153,14 @@ export function StepData({
             </Button>
           ) : null}
           <WorkflowFileLinks value={output} />
-          <Payload
-            key={handle}
-            value={output ?? (!runId ? pinned?.outputs : undefined)}
-            source={node.key}
-            port={handle}
-          />
+          {current?.error_code && !Object.keys(output ?? {}).length ? null : (
+            <Payload
+              key={handle}
+              value={output ?? (!runId ? pinned?.outputs : undefined)}
+              source={node.key}
+              port={handle}
+            />
+          )}
         </>
       ) : (
         <>
@@ -174,7 +178,10 @@ export function StepData({
                 <h4 className="font-medium">
                   {step ? step.title || t(`workflows.nodes.${step.type}`) : edge.source}
                   {edge.handle === "out" ? null : (
-                    <span className="text-muted"> · {edge.handle}</span>
+                    <span className="text-muted">
+                      {" · "}
+                      {t(`workflows.handles.${edge.handle}`, { defaultValue: edge.handle })}
+                    </span>
                   )}
                 </h4>
                 <Payload

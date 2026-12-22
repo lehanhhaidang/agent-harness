@@ -10,16 +10,15 @@ import { NodePicker } from "./node-picker";
 import { type Graph, fromFlow, toFlow } from "./graph";
 import { outdated } from "./canvas-run";
 import { useAutosave } from "./use-autosave";
-import { Field } from "./transform-fields";
-import { PathInput, droppedPath } from "./rule-settings";
+import { PathSetting, SourceSetting } from "./path-fields";
+import { droppedPath } from "./paths";
 
 const save = vi.hoisted(() => ({
-  mutate:
+  mutateAsync:
     vi.fn<
-      (
-        variables: { body: { expected_draft_updated_at: string; graph: Graph } },
-        options: { onSuccess: (result: { updated_at: string; problems: never[] }) => void },
-      ) => void
+      (variables: {
+        body: { expected_draft_updated_at: string; graph: Graph };
+      }) => Promise<{ updated_at: string; problems: never[] }>
     >(),
   isPending: false,
   isError: false,
@@ -33,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   save.isPending = false;
   save.isError = false;
-  save.mutate.mockClear();
+  save.mutateAsync.mockReset();
 });
 
 const graph: Graph = {
@@ -105,8 +104,11 @@ it("selects by alias from a thousand catalog entries with the keyboard", () => {
   expect(close).toHaveBeenCalledOnce();
 });
 
-it("queues the next snapshot against the acknowledged revision and blocks conflicts", () => {
+it("queues the next snapshot against the acknowledged revision and blocks conflicts", async () => {
   vi.useFakeTimers();
+  const sent = Promise.withResolvers<{ updated_at: string; problems: never[] }>();
+  save.mutateAsync.mockReturnValueOnce(sent.promise);
+  save.mutateAsync.mockResolvedValue({ updated_at: "r3", problems: [] });
   const { result, rerender } = renderHook((draft) => useAutosave("id", draft, "r1"), {
     initialProps: graph,
   });
@@ -114,16 +116,19 @@ it("queues the next snapshot against the acknowledged revision and blocks confli
   rerender(first);
   expect(result.current.status).toBe("saving");
   act(() => vi.advanceTimersByTime(700));
-  expect(save.mutate.mock.calls[0]![0].body.expected_draft_updated_at).toBe("r1");
+  expect(save.mutateAsync.mock.calls[0]![0].body.expected_draft_updated_at).toBe("r1");
   save.isPending = true;
   const second = { ...graph, notes: [{ x: 0, y: 0, text: "second" }] };
   rerender(second);
   act(() => vi.advanceTimersByTime(1000));
-  expect(save.mutate).toHaveBeenCalledOnce();
+  expect(save.mutateAsync).toHaveBeenCalledOnce();
   save.isPending = false;
-  act(() => save.mutate.mock.calls[0]![1].onSuccess({ updated_at: "r2", problems: [] }));
-  act(() => vi.advanceTimersByTime(700));
-  expect(save.mutate.mock.calls[1]![0].body).toEqual({
+  await act(async () => {
+    sent.resolve({ updated_at: "r2", problems: [] });
+    await sent.promise;
+  });
+  await act(async () => vi.advanceTimersByTime(700));
+  expect(save.mutateAsync.mock.calls[1]![0].body).toEqual({
     expected_draft_updated_at: "r2",
     graph: second,
   });
@@ -132,7 +137,34 @@ it("queues the next snapshot against the acknowledged revision and blocks confli
   rerender(second);
   expect(result.current.status).toBe("conflict");
   act(() => vi.advanceTimersByTime(2000));
-  expect(save.mutate).toHaveBeenCalledTimes(2);
+  expect(save.mutateAsync).toHaveBeenCalledTimes(2);
+});
+
+it("saves an edit still waiting when the editor closes, after the save already on its way", async () => {
+  vi.useFakeTimers();
+  const sent = Promise.withResolvers<{ updated_at: string; problems: never[] }>();
+  save.mutateAsync.mockReturnValueOnce(sent.promise);
+  save.mutateAsync.mockResolvedValue({ updated_at: "r3", problems: [] });
+  const { rerender, unmount } = renderHook((draft) => useAutosave("id", draft, "r1"), {
+    initialProps: graph,
+  });
+  rerender({ ...graph, notes: [{ x: 0, y: 0, text: "first" }] });
+  act(() => vi.advanceTimersByTime(700));
+  const second = { ...graph, notes: [{ x: 0, y: 0, text: "second" }] };
+  rerender(second);
+  unmount();
+  expect(save.mutateAsync).toHaveBeenCalledOnce();
+  await act(async () => sent.resolve({ updated_at: "r2", problems: [] }));
+  expect(save.mutateAsync.mock.calls[1]![0].body).toEqual({
+    expected_draft_updated_at: "r2",
+    graph: second,
+  });
+});
+
+it("saves nothing more when the editor closes with everything saved", () => {
+  const { unmount } = renderHook(() => useAutosave("id", graph, "r1"));
+  unmount();
+  expect(save.mutateAsync).not.toHaveBeenCalled();
 });
 
 it("inserts without redirecting data, optionally reconnects and can undo both changes", () => {
@@ -186,40 +218,39 @@ it("keeps the selected item across views, including typed keys on the second pag
   render(
     <I18nextProvider i18n={createI18n("en")}>
       <Payload value={{ items }} source="fetch" port="out" />
-      <Field
-        name="source"
-        value={[]}
-        kind="path"
-        set={vi.fn<(value: unknown) => void>()}
-        bind={bind}
+      <SourceSetting
+        settings={{}}
+        variables={[]}
+        issueOf={(setting) => ({ setting, message: null })}
+        onChange={bind}
       />
-      <PathInput kind="number" path={[]} update={update} />
-      <PathInput kind="string" path={[]} update={update} />
+      <PathSetting label="Number" kind="number" path={[]} onChange={update} />
+      <PathSetting label="Text" kind="string" path={[]} onChange={update} />
     </I18nextProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Table" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
   fireEvent.click(screen.getAllByRole("button", { name: "54" })[0]!);
   fireEvent.click(screen.getByRole("button", { name: "JSON" }));
-  expect(screen.getByText(/"id": "row-53"/)).toBeTruthy();
+  expect(screen.getByText(/"a.b": 53/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Schema" }));
   const transfer = new Map<string, string>();
   fireEvent.dragStart(screen.getByText("a.b"), {
     dataTransfer: { setData: (k: string, v: string) => transfer.set(k, v) },
   });
-  const [source, number, string] = screen.getAllByRole("textbox");
+  const source = screen.getByLabelText("Input list");
+  const number = screen.getByLabelText("Number");
+  const string = screen.getByLabelText("Text");
   const drop = { dataTransfer: { getData: (key: string) => transfer.get(key) } };
-  fireEvent.drop(source!, drop);
+  fireEvent.drop(source, drop);
   expect(bind).toHaveBeenCalledWith({
-    node_key: "fetch",
-    port: "out",
-    path: ["items", 53, "json", "a.b"],
+    source: { node_key: "fetch", port: "out", path: ["items", 53, "json", "a.b"] },
   });
-  fireEvent.drop(number!, drop);
-  expect(update).toHaveBeenCalledWith({ path: ["a.b"] });
-  fireEvent.drop(string!, drop);
+  fireEvent.drop(number, drop);
+  expect(update).toHaveBeenCalledWith(["a.b"]);
+  fireEvent.drop(string, drop);
   expect(update).toHaveBeenCalledTimes(1);
-  expect(string!.getAttribute("aria-invalid")).toBe("true");
+  expect(string.getAttribute("aria-invalid")).toBe("true");
   expect(droppedPath(transfer.get("application/x-workflow-binding")!)?.path).toEqual([
     "items",
     53,
@@ -228,26 +259,27 @@ it("keeps the selected item across views, including typed keys on the second pag
   ]);
 });
 
-it("requires a successful retry before the editor is ready to run", () => {
+it("requires a successful retry before the editor is ready to run", async () => {
   vi.useFakeTimers();
+  save.mutateAsync.mockRejectedValueOnce(new Error("offline"));
   const { result, rerender } = renderHook((draft) => useAutosave("wf", draft, "r1"), {
     initialProps: graph,
   });
   const edited = { ...graph, notes: [{ x: 1, y: 2, text: "changed" }] };
   rerender(edited);
-  act(() => vi.advanceTimersByTime(700));
+  await act(async () => vi.advanceTimersByTime(700));
   save.isError = true;
   save.error = new Error("offline");
   rerender(edited);
   expect(result.current.status).toBe("error");
   act(() => vi.advanceTimersByTime(2000));
-  expect(save.mutate).toHaveBeenCalledOnce();
+  expect(save.mutateAsync).toHaveBeenCalledOnce();
   act(() => result.current.retry());
   save.isError = false;
   rerender(edited);
   expect(result.current.status).toBe("saving");
-  act(() => vi.advanceTimersByTime(700));
-  act(() => save.mutate.mock.calls[1]![1].onSuccess({ updated_at: "r2", problems: [] }));
+  save.mutateAsync.mockResolvedValueOnce({ updated_at: "r2", problems: [] });
+  await act(async () => vi.advanceTimersByTime(700));
   expect(result.current.status).toBe("saved");
   expect(result.current.revision).toBe("r2");
 });

@@ -198,7 +198,7 @@ export function Editor({
               onNote={actions.addNote}
               onTidy={actions.tidy}
             />
-            <Panel position="bottom-center">
+            <Panel position="bottom-center" className="max-sm:!mb-16">
               <Button disabled={!canRun} onClick={() => quick.run()}>
                 <Play size={14} aria-hidden="true" />
                 {t("workflows.testRun")}
@@ -265,8 +265,11 @@ export function Editor({
         workflowId={workflow.id}
         runId={runId}
         graph={graph}
-        open={logOpen}
-        onOpenChange={setLogOpen}
+        open={logOpen && !(current && expanded)}
+        onOpenChange={(next) => {
+          setLogOpen(next);
+          if (next) setExpanded(false);
+        }}
         onRun={setPickedRun}
         onOpenStep={(key) => {
           open(key);

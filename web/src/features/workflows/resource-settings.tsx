@@ -11,62 +11,20 @@ import {
   uploadWorkflowFileMutation,
   type TableSchema,
 } from "@/shared/api";
-import { Button, Input } from "@/shared/ui";
-import { ChoiceSetting, FlagSetting, TextSetting, NumberSetting } from "./node-fields";
+import { Button, Disclosure, Field, FormError, Input } from "@/shared/ui";
+import {
+  ChoiceSetting,
+  FlagSetting,
+  JsonSetting,
+  NumberSetting,
+  Row,
+  TextSetting,
+} from "./node-fields";
+import { SourceSetting } from "./path-fields";
 import type { SettingsProps } from "./node-settings";
+import { HttpSettings } from "./http-settings";
 import { resourceDefaults } from "./resource-config";
-
-function Source(props: SettingsProps) {
-  const { t } = useTranslation();
-  const { settings: s, upstream = [], onChange } = props;
-  const source = s.source as
-    | { node_key: string; path: (number | string)[]; port: string }
-    | undefined;
-  const nodes = upstream.map((n) => ({ value: n.key, label: n.title || n.key }));
-  return (
-    <>
-      <ChoiceSetting
-        label={t("workflows.resources.source")}
-        value={source?.node_key || "_"}
-        issue={props.issueOf("source")}
-        options={[{ value: "_", label: t("workflows.resources.unbound") }, ...nodes]}
-        onChange={(key) =>
-          onChange({
-            ...s,
-            file_id: undefined,
-            source: key === "_" ? undefined : { node_key: key, path: ["items"], port: "out" },
-          })
-        }
-      />
-      {source?.node_key ? (
-        <>
-          <label>
-            {t("workflows.resources.path")}
-            <Input
-              value={source.path.join(".")}
-              onChange={(e) =>
-                onChange({
-                  ...s,
-                  source: {
-                    ...source,
-                    path: e.target.value.split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : p)),
-                  },
-                })
-              }
-            />
-          </label>
-          <label>
-            {t("workflows.resources.port")}
-            <Input
-              value={source.port}
-              onChange={(e) => onChange({ ...s, source: { ...source, port: e.target.value } })}
-            />
-          </label>
-        </>
-      ) : null}
-    </>
-  );
-}
+import { record } from "./transform-config";
 
 function TablePicker({ settings, onChange, issueOf }: SettingsProps) {
   const { t } = useTranslation();
@@ -96,13 +54,14 @@ function TablePicker({ settings, onChange, issueOf }: SettingsProps) {
       {current ? (
         <div className="text-xs text-muted">
           {t("workflows.resources.key")} · {current.key}
-          <pre className="overflow-auto">{JSON.stringify(current.columns, null, 2)}</pre>
+          <pre className="mt-1 overflow-auto rounded-control bg-foreground/5 p-2">
+            {JSON.stringify(current.columns, null, 2)}
+          </pre>
         </div>
       ) : null}
-      <details>
-        <summary>{t("workflows.resources.newTable")}</summary>
+      <Disclosure variant="inline" title={t("workflows.resources.newTable")}>
         <form
-          className="grid gap-2"
+          className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             const fields = new FormData(e.currentTarget);
@@ -131,65 +90,44 @@ function TablePicker({ settings, onChange, issueOf }: SettingsProps) {
             }
           }}
         >
-          <label>
-            {t("workflows.resources.name")}
+          <Field label={t("workflows.resources.name")}>
             <Input name="name" required />
-          </label>
-          <label>
-            {t("workflows.resources.key")}
+          </Field>
+          <Field label={t("workflows.resources.key")}>
             <Input name="key" required defaultValue="id" />
-          </label>
-          <label>
-            {t("workflows.resources.schema")}
+          </Field>
+          <Field label={t("workflows.resources.schema")}>
             <Input name="columns" required defaultValue='{"id":"string","score":"number"}' />
-          </label>
+          </Field>
           {invalid || add.isError ? (
-            <span role="alert">{t("workflows.resources.invalid")}</span>
+            <FormError>{t("workflows.resources.invalid")}</FormError>
           ) : null}
           <Button type="submit" disabled={add.isPending}>
             {t("workflows.resources.create")}
           </Button>
         </form>
-      </details>
+      </Disclosure>
     </>
   );
 }
 
 function Advanced({ props, names }: { props: SettingsProps; names: string[] }) {
   const { t } = useTranslation();
-  const [bad, setBad] = useState(false);
   const data = Object.fromEntries(
     names.map((name) => [name, props.settings[name] ?? resourceDefaults[props.node.type]?.[name]]),
   );
   return (
-    <label>
-      {t("workflows.resources.advanced")}
-      <textarea
-        className="w-full rounded-md border border-border p-2 font-mono text-xs"
-        rows={9}
-        defaultValue={JSON.stringify(data, null, 2)}
-        onChange={(e) => {
-          try {
-            const parsed = JSON.parse(e.target.value);
-            if (
-              !parsed ||
-              Array.isArray(parsed) ||
-              typeof parsed !== "object" ||
-              Object.keys(parsed).some((k) => !names.includes(k))
-            )
-              throw new Error();
-            props.onChange({
-              ...props.settings,
-              ...Object.fromEntries(names.map((n) => [n, parsed[n]])),
-            });
-            setBad(false);
-          } catch {
-            setBad(true);
-          }
-        }}
-      />
-      {bad ? <span role="alert">{t("workflows.resources.invalid")}</span> : null}
-    </label>
+    <JsonSetting
+      label={t("workflows.resources.advanced")}
+      value={data}
+      onChange={(next) => {
+        const parsed = record(next);
+        props.onChange({
+          ...props.settings,
+          ...Object.fromEntries(names.map((name) => [name, parsed[name]])),
+        });
+      }}
+    />
   );
 }
 
@@ -198,9 +136,9 @@ function Upload({ settings, onChange }: SettingsProps) {
   const upload = useMutation(uploadWorkflowFileMutation());
   return (
     <>
-      <label>
-        {t("workflows.resources.upload")}
+      <Row label={t("workflows.resources.upload")}>
         <Input
+          className="py-1.5"
           type="file"
           disabled={upload.isPending}
           onChange={(e) => {
@@ -215,8 +153,8 @@ function Upload({ settings, onChange }: SettingsProps) {
               );
           }}
         />
-      </label>
-      {upload.isError ? <span role="alert">{t("workflows.resources.failure")}</span> : null}
+      </Row>
+      {upload.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
       {settings.file_id ? <WorkflowFileLinks value={settings} /> : null}
     </>
   );
@@ -263,7 +201,7 @@ export function WorkflowFileLinks({ value }: { value: unknown }) {
           {t("workflows.resources.download")} · {name}
         </Button>
       ))}
-      {failed ? <span role="alert">{t("workflows.resources.failure")}</span> : null}
+      {failed ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
     </>
   );
 }
@@ -278,8 +216,10 @@ export function saveBlob(data: Blob, name: string) {
 
 export function ResourceSettings(props: SettingsProps) {
   const { t } = useTranslation();
-  const { settings: s, node } = props;
+  const { node } = props;
   const kind = node.type;
+  // A setting that was never written shows what the node will use.
+  const s: Record<string, unknown> = { ...resourceDefaults[kind], ...props.settings };
   const field = (key: string) => ({
     value: s[key],
     issue: props.issueOf(key),
@@ -296,7 +236,7 @@ export function ResourceSettings(props: SettingsProps) {
   const flag = (key: "only_new" | "split" | "empty_as_null" | "decompress") => (
     <FlagSetting {...field(key)} label={t(`workflows.resources.${key}`)} />
   );
-  const number = (key: "pages" | "offset" | "limit") => (
+  const number = (key: "offset" | "limit") => (
     <NumberSetting
       {...field(key)}
       label={t(`workflows.resources.${key}`)}
@@ -304,11 +244,7 @@ export function ResourceSettings(props: SettingsProps) {
       max={Number.MAX_SAFE_INTEGER}
     />
   );
-  const pick = (
-    key: "method" | "response" | "format" | "operation",
-    options: string[],
-    labels?: string[],
-  ) => (
+  const pick = (key: "format" | "operation", options: string[], labels?: string[]) => (
     <ChoiceSetting
       {...field(key)}
       label={t(`workflows.resources.${key}`)}
@@ -317,33 +253,14 @@ export function ResourceSettings(props: SettingsProps) {
   );
   return (
     <>
-      {s.operation !== "search" ? <Source {...props} /> : null}
-      {kind === "http_request" ? (
-        <>
-          {pick("method", ["GET", "POST", "PUT", "PATCH", "DELETE"])}
-          {text("url")}
-          {pick(
-            "response",
-            ["json", "text", "file"],
-            ["JSON", t("workflows.resources.text"), t("workflows.resources.binary")],
-          )}
-          {s.response === "file" ? text("filename") : null}
-          {number("pages")}
-          <Advanced
-            key={node.key}
-            props={props}
-            names={[
-              "query",
-              "headers",
-              "body",
-              "graphql",
-              "partial_data",
-              "next_path",
-              "cursor_param",
-            ]}
-          />
-        </>
+      {s.operation !== "search" ? (
+        <SourceSetting
+          {...props}
+          optional={["http_request", "rss_feed_read", "extract_from_file"].includes(kind)}
+          onChange={(next) => props.onChange(next.source ? { ...next, file_id: undefined } : next)}
+        />
       ) : null}
+      {kind === "http_request" ? <HttpSettings {...props} settings={s} /> : null}
       {kind === "rss_feed_read" ? (
         <>
           {text("url")}

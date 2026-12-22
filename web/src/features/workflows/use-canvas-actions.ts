@@ -135,6 +135,12 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
         graph.nodes.find((item) => item.key === source)?.definition?.collection_fields ?? [];
       if (node.settings.source && field)
         node.settings.source = { node_key: source, port, path: [field] };
+      else if (node.settings.source && picker?.edge) {
+        // The step before names no list of its own (Start does not): read the one the next step reads from it.
+        const read = graph.nodes.find((item) => item.key === picker.edge?.target)?.settings.source;
+        if ((read as { node_key?: string } | undefined)?.node_key === source)
+          node.settings.source = structuredClone(read);
+      }
     }
     setOffer(null);
     if (picker?.edge) {

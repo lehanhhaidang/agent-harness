@@ -1,5 +1,28 @@
 {
   "workflows": {
-    "forms": {}
+    "forms": {
+      "source": "Danh sách đầu vào",
+      "sourceHint": "Danh sách cần đọc, ví dụ fetch.items. Kéo từ khung Đầu vào hoặc gõ tay.",
+      "sourceOptional": "Danh sách đầu vào (không bắt buộc)"
+    },
+    "http": {
+      "query": "Tham số query",
+      "headers": "Header",
+      "headersHint": "Chỉ dùng được Accept, Accept-Language, Content-Type và User-Agent.",
+      "name": "Tên",
+      "value": "Giá trị",
+      "body": "Nội dung (JSON)",
+      "bodyHint": "Một đối tượng JSON. Giá trị có thể dùng biến, ví dụ \"{{start.body.id}}\".",
+      "options": "Tùy chọn",
+      "nextPath": "Trường trang tiếp theo",
+      "nextPathHint": "Vị trí chứa địa chỉ hoặc con trỏ của trang tiếp theo, ví dụ body.next.",
+      "cursorParam": "Tham số con trỏ",
+      "cursorParamHint": "Tham số query dùng để gửi con trỏ. Để trống nếu phản hồi trả về địa chỉ đầy đủ.",
+      "readOnly": "Yêu cầu này không thay đổi gì",
+      "readOnlyHint": "Cho phép chạy lại sau sự cố, và chạy thử mà không cần hỏi.",
+      "graphql": "GraphQL",
+      "graphqlHint": "Nội dung cần có trường \"query\". Lỗi trong phản hồi sẽ làm bước thất bại.",
+      "partialData": "Chấp nhận dữ liệu một phần"
+    }
   }
 }

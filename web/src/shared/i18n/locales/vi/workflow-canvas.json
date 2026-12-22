@@ -97,7 +97,46 @@
         "attempts_one": "{{count}} lần thử",
         "attempts_other": "{{count}} lần thử"
       },
-      "runPrevious": "Chạy “{{step}}” trước"
+      "runPrevious": "Chạy “{{step}}” trước",
+      "about": {
+        "agent": "Giao một tin nhắn cho agent xử lý bằng tool của nó.",
+        "llm": "Hỏi model một lần, nhận văn bản hoặc dữ liệu có cấu trúc.",
+        "send": "Gửi tin nhắn tới kênh đã kết nối.",
+        "tool": "Chạy một tool với đầu vào bạn đặt.",
+        "knowledge": "Tìm trong các kho knowledge.",
+        "filter": "Chỉ giữ các dòng khớp quy tắc.",
+        "condition": "Rẽ thành nhánh đúng và nhánh sai.",
+        "switch": "Đưa dữ liệu vào một trong nhiều nhánh.",
+        "for_each": "Chạy một bước cho từng mục trong danh sách.",
+        "loop": "Lặp lại một bước cho tới khi đạt điều kiện.",
+        "ask": "Tạm dừng tới khi có người trả lời hoặc duyệt.",
+        "template": "Ghép văn bản từ dữ liệu các bước trước.",
+        "end": "Kết thúc lần chạy và trả kết quả.",
+        "edit_fields": "Thêm, đổi tên hoặc sửa trường.",
+        "date_time": "Định dạng, cộng trừ hoặc so sánh ngày giờ.",
+        "split_out": "Tách danh sách trong một dòng thành nhiều dòng.",
+        "aggregate": "Gom nhiều dòng thành một.",
+        "sort": "Sắp xếp các dòng theo một hoặc nhiều trường.",
+        "limit": "Chỉ giữ các dòng đầu hoặc cuối.",
+        "remove_duplicates": "Bỏ các dòng trùng giá trị.",
+        "summarize": "Đếm, tính tổng hoặc trung bình, theo nhóm.",
+        "merge": "Ghép dữ liệu từ hai nhánh.",
+        "compare_datasets": "Tìm điểm khác nhau giữa hai danh sách.",
+        "code": "Chạy mã Python của bạn trong sandbox.",
+        "html": "Lấy nội dung trang web bằng CSS selector.",
+        "markdown": "Chuyển đổi giữa Markdown và HTML.",
+        "xml": "Chuyển đổi giữa XML và JSON.",
+        "http_request": "Gọi bất kỳ API web nào.",
+        "extract_from_file": "Đọc dữ liệu từ tệp.",
+        "convert_to_file": "Ghi dữ liệu ra tệp.",
+        "data_table": "Đọc hoặc sửa dòng trong bảng của workspace.",
+        "compression": "Nén hoặc giải nén tệp.",
+        "rss_feed_read": "Đọc các bài trong nguồn RSS.",
+        "wait": "Tạm dừng một lúc hoặc tới giờ đã đặt.",
+        "execute_workflow": "Chạy một workflow khác và dùng kết quả của nó.",
+        "stop_error": "Dừng lần chạy và báo lỗi với nội dung bạn đặt.",
+        "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
+      }
     }
   }
 }
