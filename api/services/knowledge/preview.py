@@ -32,6 +32,8 @@ class PreviewChunk:
     page: int | None
     children: tuple[str, ...] = ()
     """Parent-child only: the child chunks that would be searched."""
+    heading: str = ""
+    """Path of the chunk's section; empty outside any section."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +72,8 @@ class ChunkPreviewService:
                 position=c.position,
                 content=c.content,
                 page=c.page,
-                children=c.children if isinstance(c, ParentChunk) else (),
+                children=tuple(k.content for k in c.children) if isinstance(c, ParentChunk) else (),
+                heading=c.heading,
             )
             for c in prepared.chunks[:PREVIEW_CHUNKS]
         )

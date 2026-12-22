@@ -1,0 +1,34 @@
+Contents
+Article 1. Scope of work
+Article 2. Price and payment
+Article 3. Delivery
+Article 4. Warranty
+Article 5. Penalties
+Article 6. Termination
+Article 7. Governing law
+---
+SERVICE AGREEMENT
+This agreement is made between Blue Lake Trading and North Pine Software.
+Article 1. Scope of work
+The supplier builds and maintains an online store for the customer,
+including a warehouse module and a mobile application.
+Article 2. Price and payment
+The total price is 48,000 dollars. The customer pays thirty percent on
+signing and the balance within fifteen days after acceptance.
+---
+Article 3. Delivery
+The first release is due twelve weeks after signing. The customer has ten
+working days to test it and to report defects in writing.
+Article 4. Warranty
+The supplier repairs defects free of charge for eighteen months after
+acceptance. Damage caused by third-party changes is excluded.
+---
+Article 5. Penalties
+A party that breaches its obligations pays eight percent of the value of
+the breached part. Late release costs half a percent per week, up to the
+same limit.
+Article 6. Termination
+Either party may end this agreement with sixty days of written notice.
+Prepaid fees for work not yet done are returned within thirty days.
+Article 7. Governing law
+Disputes go to arbitration in Singapore, in English, with one arbitrator.

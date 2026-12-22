@@ -42,6 +42,8 @@ class PreviewChunkResponse(BaseModel):
     content: str
     page: int | None
     children: list[str]
+    heading: str
+    """Path of the chunk's section, such as "Chapter 1 > Leave"; empty when it has none."""
 
 
 class ChunkPreviewResponse(BaseModel):
@@ -106,7 +108,9 @@ def _preview(preview: ChunkPreview) -> ChunkPreviewResponse:
     return ChunkPreviewResponse(
         total_chunks=preview.total_chunks,
         chunks=[
-            PreviewChunkResponse(position=c.position, content=c.content, page=c.page, children=list(c.children))
+            PreviewChunkResponse(
+                position=c.position, content=c.content, page=c.page, children=list(c.children), heading=c.heading
+            )
             for c in preview.chunks
         ],
         char_count=preview.char_count,

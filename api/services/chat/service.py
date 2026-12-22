@@ -377,6 +377,7 @@ class ChatRunService:
                     document_id=str(s.document_id) if s.document_id is not None else None,
                     position=s.segment_position,
                     ref=ref_of(s),
+                    section=s.heading,
                 )
                 for s in sources
             ]
@@ -558,6 +559,7 @@ class ChatRunService:
                 score=chunk.score,
                 content=chunk.content,
                 segment_position=chunk.position if chunk.document_id is not None else None,
+                heading=chunk.heading,
             )
             for position, chunk in enumerate(result.chunks, start=1)
         )

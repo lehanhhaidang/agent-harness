@@ -1,6 +1,8 @@
 """Cohere-compatible rerank plugin and RerankService against a mock HTTP transport."""
 
+import json
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from uuid import uuid4
 
 import httpx
@@ -90,6 +92,25 @@ def test_openrouter_rerank_plugin_sends_cohere_schema_and_reorders() -> None:
     assert [c.score for c in reordered] == [pytest.approx(0.94), pytest.approx(0.21)]
     assert seen[0].url == httpx.URL("https://openrouter.ai/api/v1/rerank")
     assert seen[0].headers["Authorization"] == "Bearer sk-or-test"
+
+
+def test_the_reranker_reads_the_section_name_with_the_text() -> None:
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"results": [{"index": 0, "relevance_score": 0.9}]})
+
+    service = RerankService(
+        plugins=RerankPluginRegistry([openrouter_rerank_plugin(_FakeOutbound(handler))]),
+        credentials=_FakeCreds({"openrouter": {"api_key": "k"}}),
+    )
+    chunk = replace(_chunk("The fee is 8%."), heading="Article 7")
+
+    [ranked] = service.rerank(RerankRequest(WS, "openrouter", "cohere/rerank-v3.5", "fee", [chunk], 1))
+
+    assert bodies[0]["documents"] == ["Article 7\nThe fee is 8%."]
+    assert (ranked.heading, ranked.content) == ("Article 7", "The fee is 8%.")
 
 
 def test_rerank_plugin_raises_on_http_error_or_bad_index() -> None:

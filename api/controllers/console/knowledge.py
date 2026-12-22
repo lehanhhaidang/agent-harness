@@ -139,6 +139,8 @@ class SegmentResponse(BaseModel):
     content: str
     char_count: int
     enabled: bool
+    heading: str
+    """Path of the chunk's section, such as "Chapter 1 > Leave"; empty when it has none."""
 
 
 class SegmentPageResponse(BaseModel):
@@ -253,6 +255,7 @@ def _segment(record: SegmentRecord) -> SegmentResponse:
         content=record.content,
         char_count=record.char_count,
         enabled=record.enabled,
+        heading=record.heading,
     )
 
 

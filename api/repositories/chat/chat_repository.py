@@ -109,6 +109,7 @@ def source_record(item: dict[str, Any]) -> MessageSource:
         content=str(item.get("content", "")),
         cited=item.get("cited"),
         cited_at=tuple(item.get("cited_at") or ()),
+        heading=str(item.get("heading", "")),
     )
 
 
@@ -124,6 +125,7 @@ def source_json(source: MessageSource) -> dict[str, Any]:
         "content": source.content,
         "cited": source.cited,
         "cited_at": list(source.cited_at),
+        "heading": source.heading,
     }
 
 

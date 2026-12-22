@@ -38,6 +38,7 @@ class MatchedChildResponse(BaseModel):
     segment_id: UUID
     content: str
     score: float
+    heading: str
 
 
 class RetrievedChunkResponse(BaseModel):
@@ -52,6 +53,8 @@ class RetrievedChunkResponse(BaseModel):
     vector_score: float | None
     keyword_score: float | None
     children: list[MatchedChildResponse]
+    heading: str
+    """Path of the chunk's section, such as "Chapter 1 > Leave"; empty when it has none."""
 
 
 class RetrievalTestResponse(BaseModel):
@@ -121,8 +124,10 @@ def _chunk(chunk: RetrievedChunk) -> RetrievedChunkResponse:
         vector_score=chunk.vector_score,
         keyword_score=chunk.keyword_score,
         children=[
-            MatchedChildResponse(segment_id=c.segment_id, content=c.content, score=c.score) for c in chunk.children
+            MatchedChildResponse(segment_id=c.segment_id, content=c.content, score=c.score, heading=c.heading)
+            for c in chunk.children
         ],
+        heading=chunk.heading,
     )
 
 

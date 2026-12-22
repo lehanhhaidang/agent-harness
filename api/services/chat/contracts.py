@@ -90,6 +90,8 @@ class MessageSource:
     """The number the answer cites it with; None when the answer does not use it."""
     cited_at: tuple[int, ...] = ()
     """Where its `[number]` stands in the answer, in characters."""
+    heading: str = ""
+    """Path of the chunk's section; empty when it has none or the message was stored before headings were kept."""
 
 
 @dataclass(frozen=True, slots=True)

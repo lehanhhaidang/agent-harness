@@ -255,6 +255,17 @@ def test_parent_child_returns_each_parent_once_scored_by_its_best_child() -> Non
     assert all(c.parent_id is None for c in result.chunks)
 
 
+def test_the_heading_counts_as_keywords_and_is_returned() -> None:
+    hits = [replace(candidate("mức phạt là tám phần trăm", None), heading="Điều 7"), candidate("mức phạt khác", None)]
+
+    result = service(FakeIndex(keyword_hits=hits)).retrieve(
+        WORKSPACE, KB, Requester(), "điều 7", RetrievalSettings(method=RetrievalMethod.FULL_TEXT)
+    )
+
+    assert result.chunks[0].heading == "Điều 7"
+    assert (result.chunks[0].keyword_score or 0) > (result.chunks[1].keyword_score or 0)
+
+
 def test_top_k_counts_children_so_parents_can_be_fewer() -> None:
     parent = SegmentId(uuid4())
     children = [candidate(str(i), 0.9 - i / 10, parent) for i in range(4)]

@@ -136,8 +136,8 @@ def test_paragraph_parents_hold_their_children() -> None:
 
     assert len(parents) == 2
     assert parents[0].content.startswith("Chính sách nghỉ phép.")
-    assert all(child in parent.content for parent in parents for child in parent.children)
-    assert all(len(child) <= 60 for parent in parents for child in parent.children)
+    assert all(child.content in parent.content for parent in parents for child in parent.children)
+    assert all(len(child.content) <= 60 for parent in parents for child in parent.children)
     assert {p.page for p in parents} == {3}
 
 
@@ -146,8 +146,8 @@ def test_full_document_parent_holds_every_section() -> None:
 
     assert EN in parent.content
     assert ZH in parent.content
-    assert all(len(child) <= 50 for child in parent.children)
-    assert not any("leave" in child and "年假" in child for child in parent.children)
+    assert all(len(child.content) <= 50 for child in parent.children)
+    assert not any("leave" in child.content and "年假" in child.content for child in parent.children)
     assert full_document_parent_chunk([Section("  ")], 50) == []
 
 
@@ -187,3 +187,116 @@ def test_non_continuous_sections_never_merge_rows() -> None:
     chunks = general_chunks(rows, max_chars=1500, overlap_chars=50, continuous=False)
 
     assert [c.content for c in chunks] == ["name: Alice", "name: Bob"]
+
+
+# ---------- sections ----------
+
+
+def test_a_docx_like_document_gives_one_chunk_with_its_heading_path() -> None:
+    text = "# Nghỉ phép\n\n## Nghỉ không lương\n\nTối đa ba mươi ngày mỗi năm."
+
+    [chunk] = general_chunks([Section(text)], 500, 50, continuous=True)
+
+    assert chunk.heading == "Nghỉ phép > Nghỉ không lương"
+    assert chunk.content == "## Nghỉ không lương\n\nTối đa ba mươi ngày mỗi năm."
+
+
+def test_every_chunk_of_a_long_article_carries_its_heading() -> None:
+    body = "Bên vi phạm chịu phạt tám phần trăm giá trị phần nghĩa vụ bị vi phạm. " * 12
+    pages = [Section(f"Điều 7. Phạt vi phạm\n{body}", page=1), Section("Điều 8. Hiệu lực\nTừ ngày ký.", page=2)]
+
+    chunks = general_chunks(pages, 500, 50, continuous=True)
+
+    assert [c.heading for c in chunks] == ["Điều 7. Phạt vi phạm"] * 2 + ["Điều 8. Hiệu lực"]
+    assert [c.page for c in chunks] == [1, 1, 2]
+    assert "Điều 7" not in chunks[1].content
+    assert "phạt" not in chunks[2].content
+
+
+def test_text_before_the_first_heading_has_no_heading() -> None:
+    chunks = general_chunks([Section("Lời nói đầu.\n\n# Phần chính\n\nNội dung.")], 500, 0, continuous=True)
+
+    assert [(c.heading, c.content) for c in chunks] == [
+        ("", "Lời nói đầu."),
+        ("Phần chính", "# Phần chính\n\nNội dung."),
+    ]
+
+
+def test_a_heading_with_nothing_under_it_is_not_lost() -> None:
+    chunks = general_chunks([Section("# A\n\n## B\n\n# C\n\nText.")], 500, 0, continuous=True)
+
+    assert [(c.heading, c.content) for c in chunks] == [("A > B", "## B"), ("C", "# C\n\nText.")]
+
+
+def test_a_long_heading_path_keeps_the_nearest_headings() -> None:
+    names = [f"{letter * 90}" for letter in "abc"]
+    text = "\n".join(f"{'#' * level} {name}" for level, name in enumerate(names, start=1))
+
+    [chunk] = general_chunks([Section(text + "\nText.")], 1000, 0, continuous=True)
+
+    assert chunk.heading == " > ".join(names[1:])
+
+
+def test_parents_follow_sections_and_children_carry_the_heading() -> None:
+    text = "# Một\n\n" + "Câu thứ nhất. " * 20 + "\n\n# Hai\n\nCâu thứ hai."
+
+    parents = paragraph_parent_chunks([Section(text)], 1000, 100, continuous=True)
+    [whole] = full_document_parent_chunk([Section(text)], 100, continuous=True)
+
+    assert [p.heading for p in parents] == ["Một", "Hai"]
+    assert all(child.heading == parent.heading for parent in parents for child in parent.children)
+    assert (whole.heading, whole.content) == ("", text)
+    assert {child.heading for child in whole.children} == {"Một", "Hai"}
+
+
+def test_records_never_get_headings() -> None:
+    [chunk] = general_chunks([Section("# not: a heading\nChương 1: x")], 500, 0, continuous=False)
+
+    assert chunk.heading == ""
+
+
+# ---------- tables and code ----------
+
+HEADER = "| Mã | Giá |\n| --- | --- |\n"
+
+
+def test_every_piece_of_a_long_table_starts_with_its_header() -> None:
+    rows = [f"| SP{i} | {i}000 đồng một cái |" for i in range(60)]
+
+    chunks = split_text(HEADER + "\n".join(rows), 500, overlap_chars=50)
+
+    assert len(chunks) > 2
+    assert all(c.startswith(HEADER) and len(c) <= 500 for c in chunks)
+    assert [line for c in chunks for line in c.splitlines()[2:]] == rows
+
+
+def test_the_heading_of_a_long_table_is_not_a_chunk_of_its_own() -> None:
+    rows = "\n".join(f"| SP{i} | {i}000 đồng |" for i in range(60))
+
+    chunks = general_chunks([Section(f"# Bảng giá\n\n{HEADER}{rows}")], 300, 0, continuous=True)
+
+    assert all(c.content.startswith(HEADER) and c.heading == "Bảng giá" for c in chunks)
+
+
+def test_a_table_that_fits_stays_whole_beside_long_text() -> None:
+    table = HEADER + "| SP1 | 1000 |\n| SP2 | 2000 |"
+    text = "Lời giới thiệu khá dài về bảng giá này. " * 4 + "\n" + table + "\nGhi chú cuối bảng. " * 8
+
+    assert any(table in c for c in split_text(text, 160))
+
+
+def test_a_row_longer_than_a_chunk_is_cut_like_text() -> None:
+    chunks = split_text(HEADER + "| SP1 | " + "rất dài " * 60 + "|\n| SP2 | 2000 |", 120)
+
+    assert all(len(c) <= 120 for c in chunks)
+    assert chunks[-1].endswith(HEADER + "| SP2 | 2000 |")
+
+
+def test_a_code_fence_that_fits_stays_whole_and_a_long_one_is_cut_at_lines() -> None:
+    lines = [f"run --step {i}" for i in range(12)]
+    fence = "```\n" + "\n\n".join(lines) + "\n```"
+    text = "Mở đầu bằng một câu dài. " * 6 + "\n\n" + fence
+
+    assert fence in split_text(text, len(fence))
+    pieces = split_text(text, 60)
+    assert all(line in "\n".join(pieces).splitlines() for line in lines)

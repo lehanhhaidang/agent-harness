@@ -3026,6 +3026,10 @@ export type MatchedChildResponse = {
      */
     content: string;
     /**
+     * Heading
+     */
+    heading: string;
+    /**
      * Score
      */
     score: number;
@@ -3776,6 +3780,10 @@ export type PreviewChunkResponse = {
      */
     content: string;
     /**
+     * Heading
+     */
+    heading: string;
+    /**
      * Page
      */
     page: number | null;
@@ -4213,6 +4221,10 @@ export type RetrievedChunkResponse = {
      */
     document_name: string;
     /**
+     * Heading
+     */
+    heading: string;
+    /**
      * Keyword Score
      */
     keyword_score: number | null;
@@ -4256,6 +4268,10 @@ export type RetrievedSource = {
      * Excerpt
      */
     excerpt: string;
+    /**
+     * Heading
+     */
+    heading?: string;
     /**
      * Knowledge Base Id
      */
@@ -4628,6 +4644,10 @@ export type SegmentResponse = {
      * Enabled
      */
     enabled: boolean;
+    /**
+     * Heading
+     */
+    heading: string;
     /**
      * Id
      */

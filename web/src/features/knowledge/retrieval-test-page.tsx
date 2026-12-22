@@ -24,6 +24,7 @@ import {
   TextareaField,
 } from "@/shared/ui";
 
+import { ChunkHeading } from "./chunk-heading";
 import { useKnowledgeBase, useRetrievalTest } from "./knowledge-queries";
 import { RerankFields } from "./source-fields";
 
@@ -208,6 +209,7 @@ function ResultChunk({ chunk }: { chunk: RetrievedChunkResponse }) {
           {chunk.page ? ` · ${t("knowledge.page", { page: chunk.page })}` : ""}
         </span>
       </p>
+      <ChunkHeading heading={chunk.heading} />
       <p className="whitespace-pre-wrap">{chunk.content}</p>
       {chunk.children.length ? (
         <details>
@@ -220,6 +222,7 @@ function ResultChunk({ chunk }: { chunk: RetrievedChunkResponse }) {
                 <span className="text-muted">
                   {t("knowledge.test.score", { score: score(child.score) })}
                 </span>
+                {child.heading !== chunk.heading ? <ChunkHeading heading={child.heading} /> : null}
                 <p className="whitespace-pre-wrap">{child.content}</p>
               </li>
             ))}
