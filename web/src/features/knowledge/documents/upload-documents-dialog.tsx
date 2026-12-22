@@ -174,7 +174,7 @@ function SelectedFileList({
         <span>{t("knowledge.uploadDialog.selectedCount", { count: files.length })}</span>
         <span className="tabular-nums">{totalLabel}</span>
       </div>
-      <ul className="flex max-h-44 flex-col divide-y divide-border overflow-y-auto pr-2">
+      <ul className="flex max-h-44 flex-col divide-y divide-border overflow-y-auto">
         {files.map((file, index) => (
           <li
             key={`${file.name}-${file.size}-${index}`}

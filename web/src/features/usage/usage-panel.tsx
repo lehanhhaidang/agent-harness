@@ -96,7 +96,7 @@ function UsageContent({ rows }: { rows: DailyUsageResponse[] }) {
       </div>
 
       <ListCard>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-scroll">
           <table className="w-full text-left text-sm tabular-nums">
             <thead className="border-b border-border bg-background/40 text-xs text-muted">
               <tr>

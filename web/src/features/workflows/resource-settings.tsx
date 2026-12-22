@@ -54,7 +54,7 @@ function TablePicker({ settings, onChange, issueOf }: SettingsProps) {
       {current ? (
         <div className="text-xs text-muted">
           {t("workflows.resources.key")} · {current.key}
-          <pre className="mt-1 overflow-auto rounded-control bg-foreground/5 p-2">
+          <pre className="mt-1 overflow-x-scroll rounded-control bg-foreground/5 p-2">
             {JSON.stringify(current.columns, null, 2)}
           </pre>
         </div>

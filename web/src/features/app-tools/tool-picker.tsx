@@ -76,7 +76,7 @@ export function ToolPicker({
         onSelectShown={selectShown}
         onClear={() => onSelectedChange(new Set())}
       />
-      <div className="flex max-h-[55dvh] flex-col gap-4 overflow-y-auto pr-1">
+      <div className="flex max-h-[55dvh] flex-col gap-4 overflow-y-auto">
         {visible.length === 0 ? (
           <p className="py-4 text-sm text-muted">{t("appTools.noneFound")}</p>
         ) : (

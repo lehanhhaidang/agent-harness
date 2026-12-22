@@ -23,7 +23,7 @@ export function WebhookAddress({ workflowId }: { workflowId: string }) {
       hint={address.data.url ? undefined : t("workflows.start.publicUrlHint")}
     >
       <code className="rounded-control bg-foreground/5 p-2 text-xs break-all">{shown}</code>
-      <pre className="overflow-auto rounded-control bg-foreground/5 p-2 text-xs">
+      <pre className="overflow-x-scroll rounded-control bg-foreground/5 p-2 text-xs">
         {`curl -X POST ${shown} -H 'Content-Type: application/json' -d '{"title": "Hello"}'`}
       </pre>
       <div className="flex gap-2">

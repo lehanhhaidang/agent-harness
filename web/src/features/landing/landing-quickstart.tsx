@@ -123,7 +123,7 @@ export function LandingQuickstart() {
               {copied ? t("landing.quickstart.copied") : t("landing.quickstart.copy")}
             </Button>
           </div>
-          <pre className="overflow-x-auto bg-background p-5 font-mono text-xs leading-6 text-foreground">
+          <pre className="overflow-x-scroll bg-background p-5 font-mono text-xs leading-6 text-foreground">
             {SNIPPETS[active].code}
           </pre>
         </div>

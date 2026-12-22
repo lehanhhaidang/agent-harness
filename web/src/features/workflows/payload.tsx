@@ -285,7 +285,7 @@ export function Payload(props: Props) {
       ) : (
         <>
           {view === "json" ? (
-            <pre className="overflow-auto rounded-control bg-foreground/5 p-3 text-xs">
+            <pre className="overflow-x-scroll rounded-control bg-foreground/5 p-3 text-xs">
               {JSON.stringify(linked ? cells(current) : current, null, 2)}
             </pre>
           ) : null}
@@ -298,7 +298,7 @@ export function Payload(props: Props) {
             </>
           ) : null}
           {view === "table" ? (
-            <div className="overflow-auto rounded-control border border-border">
+            <div className="overflow-x-scroll rounded-control border border-border">
               <table className="w-full text-left text-xs">
                 <thead className="bg-foreground/5">
                   <tr>

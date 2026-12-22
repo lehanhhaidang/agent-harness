@@ -25,7 +25,7 @@ export function CodeBlock({ title, code }: { title: string; code: string }) {
           {copied ? t("deployments.copied") : t("deployments.copy")}
         </Button>
       </figcaption>
-      <pre className="max-w-full overflow-x-auto rounded-control border border-border bg-background p-3 font-mono text-xs leading-relaxed">
+      <pre className="max-w-full overflow-x-scroll rounded-control border border-border bg-background p-3 font-mono text-xs leading-relaxed">
         {code}
       </pre>
     </figure>

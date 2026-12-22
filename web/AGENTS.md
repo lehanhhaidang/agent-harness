@@ -24,6 +24,7 @@
 - Give save and submit flows a real form boundary with visible labels and accessible errors.
 - Preserve a visible focus indicator. Use semantic elements before ARIA.
 - Choose UI by viewport width with CSS; use JavaScript width checks only for behavior.
+- A scrollbar never shifts the layout. Make scroll areas only with `overflow-y-auto` and `overflow-x-scroll`; `globals.css` makes both hold the room for the bar, and a test rejects the other forms.
 
 ## Components and hooks
 

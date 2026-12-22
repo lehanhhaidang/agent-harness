@@ -78,10 +78,34 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 
+  /* A text box keeps its line breaks when the text outgrows it. */
+  textarea {
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-muted) transparent;
+  }
+
   /* Keep a visible focus indicator on every focusable element. */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
   }
+}
+
+/*
+ * A scrollbar never moves the content next to it. These extend Tailwind's own utilities, so every
+ * scroll area holds the room for its bar before the bar is needed. `scrollbar-gutter` only holds
+ * room for the vertical bar; sideways, use `overflow-x-scroll`:
+ * its bar is always there, invisible until there is something to scroll.
+ */
+@utility overflow-y-auto {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-muted) transparent;
+}
+
+@utility overflow-x-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-muted) transparent;
 }
 
 @keyframes tab-panel-in {

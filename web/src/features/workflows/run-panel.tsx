@@ -77,7 +77,7 @@ function Json({ label, value }: { label: string; value: unknown }) {
   return (
     <details open className="rounded-control border border-border">
       <summary className="cursor-pointer px-2 py-1 text-xs font-medium">{label}</summary>
-      <pre className="max-h-72 overflow-auto px-2 py-1 text-xs whitespace-pre-wrap">
+      <pre className="max-h-72 overflow-y-auto px-2 py-1 text-xs whitespace-pre-wrap">
         {JSON.stringify(value, null, 2)}
       </pre>
     </details>
