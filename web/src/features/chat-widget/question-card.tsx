@@ -5,9 +5,10 @@ import { useTranslation } from "react-i18next";
 
 import { ExpiresIn } from "@/features/tool-arguments";
 import type { AnsweredQuestionResponse, InputAction, InputRequest } from "@/shared/api";
+import type { FormSchema } from "@/shared/schema-form";
 import { Button, CheckboxField } from "@/shared/ui";
 
-import { QuestionForm, type FormSchema } from "./question-form";
+import { QuestionForm } from "./question-form";
 
 /** What an answer carries: nothing for `confirm`, `{choice: [ids]}` for `choose`, the values for `form`. */
 export type AnswerContent = Record<string, unknown>;

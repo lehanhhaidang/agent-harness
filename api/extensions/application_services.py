@@ -793,6 +793,7 @@ def _run_limits(settings: HarnessSettings) -> RunLimits:
         max_working_seconds=settings.WORKFLOW_RUN_MAX_SECONDS,
         max_queued=settings.WORKFLOW_MAX_QUEUED_RUNS,
         retry_seconds=settings.WORKFLOW_RETRY_SECONDS,
+        reuse_runs=settings.WORKFLOW_TEST_REUSE_RUNS,
         retry_max_seconds=settings.WORKFLOW_RETRY_MAX_SECONDS,
         send_retry_seconds=settings.WORKFLOW_SEND_RETRY_SECONDS,
         requeue_after_seconds=settings.WORKFLOW_REQUEUE_SECONDS,

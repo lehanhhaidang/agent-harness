@@ -31,7 +31,9 @@ class Definition:
     costly: bool = False
     """Running it may spend model tokens or start other work."""
     can_fail: bool = False
-    """Has retry and the error branch."""
+    """Has the error branch, and retry unless `can_retry` is off."""
+    can_retry: bool = True
+    """Off for steps that try again by their own rules or would repeat work already done."""
     summary: tuple[str, ...] = ()
     """Settings the canvas card shows, most important first."""
     collection_fields: tuple[str, ...] = ()

@@ -78,7 +78,8 @@ def node_problems(graph: Graph) -> list[Problem]:
         config = node.settings.get("structured")
         if isinstance(config, Mapping) and config.get("source"):
             problems.extend(_source_problems(graph, node, config["source"]))
-        for found in settings_problems(node.type, node.settings, node.version):
+        # A settings model and the shared failure check may both name the same setting.
+        for found in dict.fromkeys(settings_problems(node.type, node.settings, node.version)):
             setting, code = found if isinstance(found, tuple) else (found, "setting_invalid")
             problems.append(Problem(code, node.key, setting))
         if node.type is not NodeType.FILTER:
@@ -423,6 +424,7 @@ REGISTRY = register(
             frozenset({"passages", "text"}),
             _check_knowledge,
             effect=Effect.READ,
+            can_fail=True,
             summary=("query",),
         ),
         Definition(
@@ -463,6 +465,8 @@ REGISTRY = register(
             frozenset({"message_ids", "chat"}),
             _check_send,
             effect=Effect.WRITE,
+            can_fail=True,
+            can_retry=False,
             summary=("chat", "message"),
         ),
         Definition(NodeType.END, "data", frozenset(), _check_end, ports=(), summary=("outputs",)),
@@ -482,9 +486,14 @@ REGISTRY = register(
 
 
 def can_fail(node: Node) -> bool:
-    """Whether the node has retry and the error branch."""
+    """Whether the node has the error branch."""
     spec = REGISTRY.get((node.type, node.version))
     return bool(spec and spec.can_fail and not node.disabled)
+
+
+def can_retry(node: Node) -> bool:
+    """Whether the node's `retry` setting applies."""
+    return can_fail(node) and REGISTRY[node.type, node.version].can_retry
 
 
 def can_disable(node: Node) -> bool:

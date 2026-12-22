@@ -7,7 +7,24 @@ import httpx
 
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from services.workflows.resources import WebResponse
-from services.workflows.run_contracts import NodeFailedError
+from services.workflows.run_contracts import HttpFailedError, NodeFailedError
+
+NOT_REACHED = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+"""Failures before any byte of the request left."""
+PASSING_STATUS = frozenset({408, 429})
+"""Refusals that may be gone on the next try, besides every 5xx."""
+
+
+def _refused(response: httpx.Response) -> HttpFailedError:
+    status = response.status_code
+    after = response.headers.get("retry-after", "")
+    return HttpFailedError(
+        f"HTTP {status}",
+        status=status,
+        may_have_acted=status != 429,
+        retryable=status in PASSING_STATUS or status >= 500,
+        retry_after_seconds=int(after) if after.isascii() and after.isdigit() else None,
+    )
 
 
 @dataclass(frozen=True)
@@ -19,17 +36,17 @@ class GuardedResourceHttp:
         try:
             target = httpx.URL(url)
             if target.userinfo or target.scheme not in ("https", "http") or not target.host:
-                raise NodeFailedError("invalid_url")
+                raise NodeFailedError("invalid_url", retryable=False)
             with (
                 self.outbound.client() as client,
                 client.stream(method, target, headers=headers, json=body, follow_redirects=False) as response,
             ):
                 if not response.is_success:
-                    raise NodeFailedError("http_status", f"HTTP {response.status_code}")
+                    raise _refused(response)
                 data = bytearray()
                 for chunk in response.iter_bytes():
                     if len(data) + len(chunk) > self.max_bytes:
-                        raise NodeFailedError("response_too_large")
+                        raise NodeFailedError("response_too_large", retryable=False)
                     data.extend(chunk)
                 safe = {
                     k: v
@@ -37,5 +54,11 @@ class GuardedResourceHttp:
                     if k in ("content-type", "content-length", "date", "last-modified")
                 }
                 return WebResponse(response.status_code, safe, bytes(data))
-        except (OutboundRefusedError, httpx.HTTPError, httpx.InvalidURL, ValueError, OSError) as error:
-            raise NodeFailedError("request_failed") from error
+        except NOT_REACHED as error:
+            raise HttpFailedError("The service could not be reached.", may_have_acted=False, retryable=True) from error
+        except (httpx.HTTPError, OSError) as error:
+            raise HttpFailedError(
+                "The connection broke before the answer came.", may_have_acted=True, retryable=True
+            ) from error
+        except (OutboundRefusedError, httpx.InvalidURL, ValueError) as error:
+            raise NodeFailedError("request_failed", "This address is not allowed.", retryable=False) from error

@@ -207,6 +207,7 @@ def _node(kind: NodeType, model: type[Transform], *aliases: str, summary: tuple[
         aliases=aliases,
         settings_model=model,
         effect=effects.get(model, Effect.NONE),
+        can_fail=model is Code,
         summary=summary,
         mode="item" if issubclass(model, (Project, Edit)) else "collection",
         require_all_inputs=model is Compare,

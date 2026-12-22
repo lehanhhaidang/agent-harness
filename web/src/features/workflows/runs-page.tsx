@@ -15,11 +15,10 @@ import {
   useApiErrorText,
   type WorkflowResponse,
   type WorkflowRunResponse,
-  type WorkflowRunStatus,
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
-import { Badge, type BadgeTone, Button, cx, FormError, PanelSkeleton } from "@/shared/ui";
+import { Badge, Button, cx, FormError, PanelSkeleton } from "@/shared/ui";
 
 import { CanvasViewProvider } from "./canvas-context";
 import { CanvasControls } from "./canvas-controls";
@@ -28,6 +27,9 @@ import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { FlowEdge } from "./flow-edge";
 import { type Graph, toFlow, withCatalog } from "./graph";
 import { NodeCard } from "./node-card";
+import { useRunErrorText } from "./problem-text";
+import { isOpen, useRunState } from "./run-data";
+import { RUN_TONES } from "./run-tones";
 import { NodeRunDetails, useRun } from "./run-panel";
 import { FIT_PADDING } from "./viewport";
 import { WorkflowHeader } from "./workflow-header";
@@ -36,14 +38,6 @@ import { useWorkflow } from "./workflow-queries";
 const NODE_TYPES = { step: NodeCard };
 const EDGE_TYPES = { flow: FlowEdge };
 const RUNS_POLL_MS = 5000;
-const TONES: Record<WorkflowRunStatus, BadgeTone> = {
-  succeeded: "success",
-  failed: "danger",
-  waiting: "warning",
-  running: "warning",
-  queued: "neutral",
-  stopped: "neutral",
-};
 
 /** A workflow's runs beside the one on screen, drawn on its own version's canvas (spec P4-06, item 7). */
 export function WorkflowRunsPage({ workflowId }: { workflowId: string }) {
@@ -123,7 +117,7 @@ function RunRow({ run, workflowId, active }: RunRowProps) {
     >
       <span className="flex items-center justify-between gap-2">
         <span className="tabular-nums">{format.dateTime(run.created_at)}</span>
-        <Badge tone={TONES[run.status] ?? "neutral"}>{t(`workflows.states.${run.status}`)}</Badge>
+        <Badge tone={RUN_TONES[run.status]}>{t(`workflows.states.${run.status}`)}</Badge>
       </span>
       <span className="text-xs text-muted tabular-nums">
         {t(`workflows.triggers.${run.trigger}`)}
@@ -160,7 +154,8 @@ function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: Work
   const colorMode = useCanvasColorMode();
   const graph = withCatalog(run.graph as Graph, workflow.catalog);
   const flow = toFlow(graph);
-  const view = { steps: stepStatuses(graph, run, {}), edges: edgeStatuses(graph, run) };
+  const steps = useRunState(run.id).data?.nodes;
+  const view = { steps: stepStatuses(graph, steps, {}), edges: edgeStatuses(graph, steps) };
   const nodes = flow.nodes.map((node) => ({ ...node, selected: node.id === selected }));
   const step = graph.nodes.find((node) => node.key === selected);
   return (
@@ -212,15 +207,18 @@ function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: Work
 /** Why the run failed, or the button that stops it while it is going; nothing for a run that ended well. */
 function RunProblem({ run }: { run: WorkflowRunResponse }) {
   const { t } = useTranslation();
-  const errorText = useApiErrorText();
+  const errorText = useRunErrorText();
   const stop = useMutation(stopWorkflowRunMutation());
-  const open = ["queued", "running", "waiting"].includes(run.status);
+  const open = isOpen(run.status);
   if (!open && !run.error_code) return null;
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2 text-sm">
       {run.error_code ? (
         <p role="alert" className="text-danger">
-          {run.error_code}: {run.error_message}
+          {errorText({ code: run.error_code })}
+          {run.error_message ? (
+            <span className="block text-xs text-muted">{run.error_message}</span>
+          ) : null}
         </p>
       ) : null}
       {open ? (

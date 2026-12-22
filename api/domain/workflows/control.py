@@ -43,6 +43,7 @@ class ChildSettings(BaseModel, extra="forbid"):
     workflow_id: UUID
     version: int = Field(ge=1, strict=True)
     inputs: dict[str, Any] = Field(default_factory=dict)
+    on_error: str = "stop"
 
 
 class StopSettings(StrictRecord):
@@ -95,6 +96,8 @@ CONTROL_NODES = (
         "outputs",
         effect=Effect.WRITE,
         costly=True,
+        can_fail=True,
+        can_retry=False,
         summary=("workflow_id",),
     ),
     _definition(NodeType.STOP_ERROR, StopSettings, ports=(), summary=("code", "message")),

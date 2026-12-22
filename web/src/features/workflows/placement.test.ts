@@ -45,14 +45,9 @@ it("tells the taken branch from the skipped one", () => {
       { source: "if", handle: "false", target: "c" },
     ],
   };
-  const result = {
-    key: "if",
-    finished_at: "x",
-    handle: "true",
-    outputs: { items: [1, 2] },
-    ports: {},
-  };
-  const run = { nodes: [result] } as unknown as Parameters<typeof edgeStatuses>[1];
+  const run = [
+    { key: "if", finished_at: "x", handle: "true", items: { true: 2 } },
+  ] as unknown as Parameters<typeof edgeStatuses>[1];
   expect([...edgeStatuses(branches, run).values()]).toEqual([
     { state: "taken", items: 2 },
     { state: "skipped", items: undefined },

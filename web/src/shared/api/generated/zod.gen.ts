@@ -1143,6 +1143,7 @@ export const zDraftTest = z.object({
     body: z.record(z.string(), z.unknown()).nullish(),
     confirm_actions: z.boolean().optional().default(false),
     expected_draft_updated_at: z.iso.datetime(),
+    fresh: z.boolean().optional().default(false),
     ignore_pins: z.boolean().optional().default(false),
     inputs: z.record(z.string(), z.unknown()).optional(),
     mode: zMode.optional().default('workflow'),
@@ -1309,6 +1310,7 @@ export const zNodeType = z.enum([
 export const zNodeDefinitionResponse = z.object({
     aliases: z.array(z.string()),
     can_fail: z.boolean(),
+    can_retry: z.boolean(),
     collection_fields: z.array(z.string()),
     container: z.boolean(),
     costly: z.boolean(),
@@ -1463,17 +1465,6 @@ export const zPin = z.object({
     signature: z.string(),
     source_run_id: z.uuid().nullish(),
     updated_at: z.iso.datetime()
-});
-
-/**
- * Plan
- */
-export const zPlan = z.object({
-    actions: z.array(z.string()),
-    costly: z.array(z.string()),
-    execute: z.array(z.string()),
-    plan_id: z.string(),
-    reuse: z.array(z.string())
 });
 
 /**
@@ -2232,6 +2223,39 @@ export const zPreview = z.object({
     dependencies: z.array(zSlot),
     preview_id: z.string(),
     warnings: z.array(z.string())
+});
+
+/**
+ * Source
+ *
+ * Where a node of a test gets its data.
+ */
+export const zSource = z.enum([
+    'execute',
+    'previous',
+    'pin',
+    'sample'
+]);
+
+/**
+ * PlanStep
+ */
+export const zPlanStep = z.object({
+    costly: z.boolean().optional().default(false),
+    effect: zEffect.optional().default('none'),
+    finished_at: z.iso.datetime().nullish(),
+    key: z.string(),
+    run_id: z.uuid().nullish(),
+    source: zSource
+});
+
+/**
+ * Plan
+ */
+export const zPlan = z.object({
+    needs_confirmation: z.boolean(),
+    plan_id: z.string(),
+    steps: z.array(zPlanStep)
 });
 
 /**

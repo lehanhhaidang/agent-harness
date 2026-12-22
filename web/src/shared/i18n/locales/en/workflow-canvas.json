@@ -9,7 +9,6 @@
       "disconnect": "Remove connection",
       "addAfter": "Add the next step",
       "addAfterPort": "Add a step after {{port}}",
-      "runStep": "Run this step",
       "status": {
         "invalid": "Has problems",
         "failed": "Failed",
@@ -82,7 +81,23 @@
         "green": "Green",
         "red": "Red",
         "gray": "Gray"
-      }
+      },
+      "reused": "Reused from a pinned result; this step did not run.",
+      "log": {
+        "title": "Run log",
+        "show": "Show the run log",
+        "hide": "Hide the run log",
+        "resize": "Resize the run log",
+        "steps": "Steps of this run",
+        "empty": "Run the workflow to see each step here.",
+        "waiting": "No step has started yet.",
+        "noMatch": "No step matches.",
+        "pick": "Choose a step to see its data.",
+        "openStep": "Open step",
+        "attempts_one": "{{count}} attempt",
+        "attempts_other": "{{count}} attempts"
+      },
+      "runPrevious": "Run “{{step}}” first"
     }
   }
 }

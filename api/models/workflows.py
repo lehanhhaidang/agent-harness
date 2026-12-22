@@ -111,6 +111,8 @@ class WorkflowNodeRun(IdMixin, TimestampMixin, TypeBase):
     ports: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
     item_counts: Mapped[dict[str, int]] = mapped_column(JSONColumn, default_factory=dict)
     """Items per output port, so that showing a run does not read its data."""
+    signature: Mapped[str | None] = mapped_column(String(64), default=None)
+    """The draft settings that made the result; null when test data stood in, or outside draft tests."""
     wake_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None, index=True)
     waiting_on: Mapped[UUID | None] = mapped_column(StringUUID, default=None, index=True)
     """The agent run or the request a `waiting` node waits on."""

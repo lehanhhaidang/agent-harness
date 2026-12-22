@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  getWorkflowNodeRunOptions,
   getWorkflowRunOptions,
+  getWorkflowRunStateOptions,
   listWorkflowAttemptsOptions,
   listWorkflowPinsOptions,
 } from "@/shared/api";
@@ -46,7 +48,7 @@ function setup(
       listWorkflowAttemptsOptions(params).queryKey as readonly unknown[],
       attempts,
     );
-    client.setQueryData(getWorkflowRunOptions(params).queryKey as readonly unknown[], {
+    const run = {
       id,
       graph: failed
         ? {
@@ -82,7 +84,18 @@ function setup(
             ]
           : []),
       ],
+    };
+    client.setQueryData(getWorkflowRunOptions(params).queryKey as readonly unknown[], run);
+    client.setQueryData(getWorkflowRunStateOptions(params).queryKey as readonly unknown[], {
+      ...run,
+      nodes: run.nodes.map((step) => ({ items: {}, ...step })),
     });
+    for (const step of run.nodes)
+      client.setQueryData(
+        getWorkflowNodeRunOptions({ path: { run_id: id, key: step.key ?? "" } })
+          .queryKey as readonly unknown[],
+        step,
+      );
   }
   const locale = createI18n("en");
   const ui = (runId: string, step = node, disabled = false) => (
@@ -181,4 +194,35 @@ it("ignores a late attempt response after switching runs", async () => {
   expect(screen.queryByText("late-output")).toBeNull();
   expect(screen.getByText("B-output-2")).toBeTruthy();
   expect(screen.getByText("B-input-2")).toBeTruthy();
+});
+
+it("offers to run the step before when there is no input yet", () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  client.setQueryData(listWorkflowPinsOptions({ path }).queryKey, []);
+  const fetchStep: GraphNode = { ...node, key: "fetch", title: "Fetch" };
+  render(
+    <QueryClientProvider client={client}>
+      <I18nextProvider i18n={createI18n("en")}>
+        <Inspector
+          node={node}
+          graph={{
+            nodes: [fetchStep, node],
+            edges: [{ source: "fetch", target: node.key, handle: "out" }],
+          }}
+          runId={null}
+          onRun={vi.fn<(id: string) => void>()}
+          workflowId="wf"
+          revision="r1"
+          disabled={false}
+          expanded
+          close={vi.fn<() => void>()}
+        >
+          <input aria-label="draft" />
+        </Inspector>
+      </I18nextProvider>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("button", { name: "Run “Fetch” first" })).toBeTruthy();
 });

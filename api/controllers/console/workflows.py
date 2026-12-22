@@ -72,7 +72,8 @@ class NodeDefinitionResponse(BaseModel):
     output_ports: list[str]
     effect: Effect = Field(description="With default settings; some nodes change it by their settings.")
     costly: bool
-    can_fail: bool = Field(description="Has retry and the error branch.")
+    can_fail: bool = Field(description="Has the error branch, and retry when `can_retry`.")
+    can_retry: bool
     container: bool = Field(description="Other nodes may sit inside it, naming it as their `parent`.")
     summary: list[str] = Field(description="Settings the canvas card shows, most important first.")
     testable: bool
@@ -99,6 +100,7 @@ def _definition(spec: Definition) -> NodeDefinitionResponse:
         effect=spec.effect_of({}),
         costly=spec.costly,
         can_fail=spec.can_fail,
+        can_retry=spec.can_fail and spec.can_retry,
         container=spec.container,
         summary=list(spec.summary),
         testable=True,

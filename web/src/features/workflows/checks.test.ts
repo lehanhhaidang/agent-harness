@@ -4,13 +4,14 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { checkGraph, type Problem } from "./checks";
-import type { Graph } from "./graph";
+import { CAN_FAIL, type Graph } from "./graph";
 
 /** The cases the API runs too (`api/tests/unit/domain/workflows/test_shared_cases.py`): both must agree. */
 const cases = JSON.parse(
   readFileSync(resolve(__dirname, "../../../../api/tests/fixtures/workflow_checks.json"), "utf8"),
 ) as {
   outputs: Record<string, string[]>;
+  can_fail: Record<string, boolean>;
   cases: { name: string; graph: Graph; problems: Problem[] }[];
 };
 
@@ -18,6 +19,10 @@ const sorted = (problems: Problem[]) =>
   problems.map((p) => `${p.code}|${p.node ?? ""}|${p.setting ?? ""}`).sort();
 
 describe("workflow checks match the API", () => {
+  it("knows which steps have an error branch", () => {
+    expect(CAN_FAIL).toEqual(cases.can_fail);
+  });
+
   it.each(cases.cases.map((item) => [item.name, item] as const))("%s", (_, item) => {
     for (const node of item.graph.nodes)
       node.definition = { outputs: cases.outputs[node.type] } as typeof node.definition;

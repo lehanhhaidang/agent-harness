@@ -69,7 +69,22 @@ export function palette(catalog: WorkflowResponse["catalog"]) {
   return Array.from(groups, ([group, kinds]) => ({ group, kinds }));
 }
 
-export const CAN_FAIL: readonly NodeKind[] = ["agent", "llm", "tool"];
+/** Steps with an error branch, and whether they also have retries. A shared test keeps it equal to the API's. */
+export const CAN_FAIL: Partial<Record<NodeKind, boolean>> = {
+  code: true,
+  execute_workflow: false,
+  http_request: true,
+  rss_feed_read: true,
+  extract_from_file: true,
+  convert_to_file: true,
+  compression: true,
+  data_table: true,
+  agent: true,
+  llm: true,
+  tool: true,
+  knowledge: true,
+  send: false,
+};
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   ...TRANSFORM_DEFAULTS,
@@ -127,13 +142,16 @@ export function handlesOf(node: GraphNode): Handle[] {
   let base: Handle[] = ["out"];
   if (node.type === "condition") base = ["true", "false"];
 
-  if (CAN_FAIL.includes(node.type) && node.settings.on_error === "branch")
-    base = [...base, "error"];
+  if (canFail(node.type) && node.settings.on_error === "branch") base = [...base, "error"];
   return base;
 }
 
 export function canFail(kind: NodeKind) {
-  return CAN_FAIL.includes(kind);
+  return kind in CAN_FAIL;
+}
+
+export function canRetry(kind: NodeKind) {
+  return CAN_FAIL[kind] === true;
 }
 
 /** A key not used yet, from the node type: `llm`, `llm_2`, ... */

@@ -34,7 +34,12 @@ def test_single_node_uses_private_pin_and_deduplicates_confirmations(client: Tes
     edges = [edge("start", "source"), edge("source", "show"), edge("show", "end")]
     url = f"{BASE}/{workflow(client, csrf, nodes, edges)}"
     body = {"mode": "node", "target": "show", "expected_draft_updated_at": client.get(url).json()["draft_updated_at"]}
-    assert client.post(f"{url}/test-plan", json=body, headers=csrf).json()["code"] == "test_input_required"
+    unpinned = client.post(f"{url}/test-plan", json=body, headers=csrf).json()
+    assert [(s["key"], s["source"]) for s in unpinned["steps"]] == [
+        ("start", "execute"),
+        ("source", "execute"),
+        ("show", "execute"),
+    ]
     for value in ("one", "two"):
         pinned = client.put(
             f"{url}/pins/source/out", json={"outputs": {"text": value, "token": "secret"}}, headers=csrf
@@ -44,7 +49,7 @@ def test_single_node_uses_private_pin_and_deduplicates_confirmations(client: Tes
             stale = client.post(f"{url}/test-run", json=body, headers=csrf)
             assert stale.status_code == 409, stale.text
         plan = client.post(f"{url}/test-plan", json=body, headers=csrf).json()
-        assert plan["execute"] == ["show"]
+        assert [(s["key"], s["source"]) for s in plan["steps"]] == [("source", "pin"), ("show", "execute")]
         body.update(plan_id=plan["plan_id"], request_id=str(uuid4()))
     first = client.post(f"{url}/test-run", json=body, headers=csrf)
     assert first.status_code == 202, first.text

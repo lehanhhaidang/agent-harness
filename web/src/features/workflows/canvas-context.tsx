@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, useContext } from "react";
 
 /** How a step looks after a run (spec P4-06, item 6). */
 export type NodeState = "running" | "waiting" | "succeeded" | "failed" | "skipped";
@@ -31,8 +31,8 @@ export type CanvasActions = {
   /** Turns a step off or on; its input passes through while it is off. */
   toggleDisabled: (key: string) => void;
   openMenu: (key: string, at: { x: number; y: number }) => void;
-  /** The button that runs one step, with the dialog it may need. */
-  runButton: (key: string) => ReactNode;
+  /** Runs one step with what it needs; null while the draft is saving or a run is starting. */
+  run: ((key: string) => void) | null;
   editNote: (id: string, text: string) => void;
   colorNote: (id: string, color: string) => void;
   /** A resize ended: it is one step to undo. */
