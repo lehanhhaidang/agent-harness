@@ -47,6 +47,17 @@ class NodeType(StrEnum):
     END = "end"
 
 
+class Effect(StrEnum):
+    """What running a node may change outside the run."""
+
+    NONE = "none"
+    """Pure computation."""
+    READ = "read"
+    """Reads from outside or makes a temporary file; running it again is safe."""
+    WRITE = "write"
+    """Changes something or sends it to someone; running it again may act twice."""
+
+
 class WorkflowRunStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"

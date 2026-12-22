@@ -157,7 +157,7 @@ def _agent(step: Step, deps: StepTools) -> NodeResult:
         agent_id = _agent_of(step, deps.agents)
         message = _message(step)
         agents = deps.agents
-        started = agents.create(step.workspace_id, agent_id, message)
+        started = agents.create(step.workspace_id, agent_id, message, step.reserved_id)
         raise NodeWaitingError(started, {"chat_run_id": str(started)}, then=lambda: agents.launch(started))
     state = deps.agents.state(UUID(str(chat_run)))
     if not state.finished:
@@ -217,6 +217,7 @@ def _asked(step: Step, deps: StepTools, question: Question) -> RequestState:
     request = step.earlier.get("request_id")
     if request is None:
         new = NewRequest(
+            id=step.reserved_id,
             run_id=step.run_id,
             node_key=step.key,
             kind=question.kind,

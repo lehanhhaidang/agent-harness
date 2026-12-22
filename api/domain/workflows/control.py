@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, Field, ValidationError, model_val
 
 from domain.workflows.collections import Binding, Rule, StrictRecord
 from domain.workflows.definition import Definition, Settings
-from enums.workflows import NodeType
+from enums.workflows import Effect, NodeType
 
 
 class BranchRule(Rule):
@@ -85,9 +85,18 @@ CONTROL_NODES = (
         dynamic_ports=_switch_ports,
         mode="collection",
         collection_fields=("items",),
+        summary=("rules",),
     ),
-    _definition(NodeType.WAIT, WaitSettings, "resumed_at"),
-    _definition(NodeType.EXECUTE_WORKFLOW, ChildSettings, "run_id", "outputs", effect=True),
-    _definition(NodeType.STOP_ERROR, StopSettings, ports=()),
+    _definition(NodeType.WAIT, WaitSettings, "resumed_at", summary=("seconds", "until")),
+    _definition(
+        NodeType.EXECUTE_WORKFLOW,
+        ChildSettings,
+        "run_id",
+        "outputs",
+        effect=Effect.WRITE,
+        costly=True,
+        summary=("workflow_id",),
+    ),
+    _definition(NodeType.STOP_ERROR, StopSettings, ports=(), summary=("code", "message")),
     _definition(NodeType.NO_OP, PassSettings, "items", "data"),
 )

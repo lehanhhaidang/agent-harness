@@ -1,6 +1,6 @@
 """Settings shared by publish checks, the catalog and resource execution."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from enum import StrEnum
 from functools import partial
 from typing import Any
@@ -10,7 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from domain.workflows.collections import Binding
 from domain.workflows.definition import Definition
-from enums.workflows import NodeType
+from domain.workflows.definition import Settings as RawSettings
+from enums.workflows import Effect, NodeType
 
 
 class Method(StrEnum):
@@ -76,6 +77,9 @@ class Request(Settings):
     source: Binding | None = None
     url: str = Field(min_length=1)
     method: Method = Method.GET
+    read_only: bool = False
+    """The builder vouches that this request changes nothing, such as a search by POST or a GraphQL query. It then
+    runs again after a crash and in tests without asking."""
     query: dict[str, str] = Field(default_factory=dict)
     headers: dict[str, str] = Field(default_factory=dict)
     body: dict[str, Any] | None = None
@@ -150,7 +154,26 @@ def _check(model: type[Settings], raw: Mapping[str, Any]) -> Iterable[str]:
             yield str((problem["loc"] or ("settings",))[0])
 
 
-def _definition(kind: NodeType, model: type[Settings], *aliases: str) -> Definition:
+def _request_effect(settings: RawSettings) -> Effect:
+    safe = settings.get("method", Method.GET) == Method.GET or settings.get("read_only") is True
+    return Effect.READ if safe else Effect.WRITE
+
+
+def _feed_effect(settings: RawSettings) -> Effect:
+    return Effect.WRITE if settings.get("only_new") else Effect.READ
+
+
+def _table_effect(settings: RawSettings) -> Effect:
+    return Effect.READ if settings.get("operation") == Operation.SEARCH else Effect.WRITE
+
+
+def _definition(
+    kind: NodeType,
+    model: type[Settings],
+    *aliases: str,
+    summary: tuple[str, ...],
+    effect: Effect | Callable[[RawSettings], Effect] = Effect.READ,
+) -> Definition:
     return Definition(
         kind,
         "resources",
@@ -159,15 +182,18 @@ def _definition(kind: NodeType, model: type[Settings], *aliases: str) -> Definit
         aliases=aliases,
         settings_model=model,
         collection_fields=("items",),
-        effect=kind != NodeType.EXTRACT_FROM_FILE,
+        effect=effect,
+        summary=summary,
     )
 
 
 RESOURCE_NODES = (
-    _definition(NodeType.HTTP_REQUEST, Request, "GraphQL", "REST"),
-    _definition(NodeType.RSS_FEED_READ, Feed, "Atom"),
-    _definition(NodeType.EXTRACT_FROM_FILE, Extract, "Spreadsheet File", "CSV", "XLSX", "JSON"),
-    _definition(NodeType.CONVERT_TO_FILE, Convert, "Spreadsheet File", "CSV", "XLSX", "JSON"),
-    _definition(NodeType.COMPRESSION, Compression, "ZIP"),
-    _definition(NodeType.DATA_TABLE, Table, "Upsert"),
+    _definition(NodeType.HTTP_REQUEST, Request, "GraphQL", "REST", summary=("method", "url"), effect=_request_effect),
+    _definition(NodeType.RSS_FEED_READ, Feed, "Atom", summary=("url",), effect=_feed_effect),
+    _definition(NodeType.EXTRACT_FROM_FILE, Extract, "Spreadsheet File", "CSV", "XLSX", "JSON", summary=("source",)),
+    _definition(
+        NodeType.CONVERT_TO_FILE, Convert, "Spreadsheet File", "CSV", "XLSX", "JSON", summary=("format", "filename")
+    ),
+    _definition(NodeType.COMPRESSION, Compression, "ZIP", summary=("filename",)),
+    _definition(NodeType.DATA_TABLE, Table, "Upsert", summary=("operation",), effect=_table_effect),
 )

@@ -16,12 +16,12 @@ from uuid import UUID, uuid4, uuid5
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
-from domain.workflows.graph import CAN_FAIL, ERROR, ON_ERROR_BRANCH, Graph, GraphShapeError, Node, dump, parse
-from domain.workflows.nodes import REGISTRY
+from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, Graph, GraphShapeError, Node, dump, parse
+from domain.workflows.nodes import REGISTRY, can_fail, effect_of
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all
 from enums.audit import AuditAction, AuditActor
-from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
+from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from libs.caller import AdminCaller
 from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLimiter, RateRule, rate_limit_key
 from services.audit.contracts import AuditLog, NewAuditEvent
@@ -70,20 +70,30 @@ from services.workflows.testing import (
     TestProblemError,
     digest,
     fixture,
-    has_effect,
     selected,
     signature,
 )
 
 UNKNOWN_OUTCOME = NodeFailedError(
     "tool_outcome_unknown",
-    "The worker stopped during this tool call, so it may or may not have happened. It was not repeated.",
+    "The worker stopped during this step, so its action may or may not have happened. It was not repeated.",
 )
 DELIVERY_UNKNOWN = NodeFailedError(
     "delivery_outcome_unknown",
     "The worker stopped while sending, so the message may or may not have arrived. It was not sent again; check the "
     "chat.",
 )
+OWN_RECOVERY = frozenset(
+    {
+        NodeType.FOR_EACH,
+        NodeType.AGENT,
+        NodeType.ASK,
+        NodeType.EXECUTE_WORKFLOW,
+        NodeType.RSS_FEED_READ,
+        NodeType.REMOVE_DUPLICATES,
+    }
+)
+"""Writing steps that may run again after a dead worker: they find their own earlier work by a fixed id or claim."""
 INNER_STEPS = frozenset({NodeType.FOR_EACH, NodeType.LOOP})
 """Nodes whose settings hold variables only their own step can fill (`{{item}}`, `{{round}}`, `{{result}}`)."""
 MAX_LISTED = 100
@@ -260,7 +270,7 @@ class WorkflowRunService:
         problems = publish_problems(graph)
         if problems:
             raise InvalidWorkflowError(problems)
-        if request.test and any(has_effect(node) for node in graph.nodes):
+        if request.test and any(effect_of(node) is Effect.WRITE for node in graph.nodes):
             raise TestProblemError("confirmation_required")
         trigger = RunTrigger.TEST if request.test else RunTrigger.MANUAL
         start = self._start_outputs(graph, request, trigger)
@@ -343,6 +353,8 @@ class WorkflowRunService:
         now, started = self.clock(), 0
         for waiting in self.runs.due(now, limit):
             self.queue.enqueue(waiting)
+        for lost in self.runs.requeue(now - timedelta(seconds=self.steps.limits.requeue_after_seconds), limit):
+            self.queue.enqueue(lost)
         for target in self.workflows.due(now, limit):
             try:
                 graph = self._published(target)
@@ -509,16 +521,13 @@ class WorkflowRunService:
         return {node.key: node for node in self.runs.node_runs(run.summary.id)}
 
     def _recover(self, run: RunRecord, graph: Graph, nodes: Mapping[str, NodeRun]) -> bool:
-        """A Tool or Send node left `running` by a dead worker fails rather than call or send again."""
-        for key, node in nodes.items():
-            if node.status is not NodeRunStatus.RUNNING:
+        """A writing step left `running` by a dead worker fails rather than act again. Other steps run again."""
+        for key, state in nodes.items():
+            if state.status is not NodeRunStatus.RUNNING or key in run.execution.get("mocks", {}):
                 continue
-            if graph.by_key[key].type is NodeType.TOOL:
-                return self._fail(run, graph.by_key[key], UNKNOWN_OUTCOME)
-            if graph.by_key[key].type is NodeType.SEND:
-                return self._fail(run, graph.by_key[key], DELIVERY_UNKNOWN)
-            if graph.by_key[key].type is NodeType.LOOP and _step_type(graph.by_key[key]) is NodeType.TOOL:
-                return self._fail(run, graph.by_key[key], UNKNOWN_OUTCOME)
+            node = graph.by_key[key]
+            if error := _unknown_outcome(node):
+                return self._fail(run, node, error)
         return True
 
     def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun], graph: Graph) -> bool:
@@ -534,7 +543,7 @@ class WorkflowRunService:
         except VariableMissingError as error:
             self.runs.begin_node(run, node.key, {})
             return self._fail(run, node, NodeFailedError("variable_missing", f"No value for {error.reference}."))
-        attempts = 1 + int(node.settings.get("retry", 0)) if node.type in CAN_FAIL else 1
+        attempts = 1 + int(node.settings.get("retry", 0)) if can_fail(node) else 1
         started = time.monotonic()
         earlier = nodes.get(node.key)
         waited = earlier is not None and earlier.status is NodeRunStatus.WAITING
@@ -761,12 +770,23 @@ class WorkflowRunService:
         return len(done) - 1
 
     def _fail(self, run: RunRecord, node: Node, error: NodeFailedError) -> bool:
-        follows = node.type in CAN_FAIL and node.settings.get("on_error") == ON_ERROR_BRANCH
+        follows = can_fail(node) and node.settings.get("on_error") == ON_ERROR_BRANCH
         self.runs.fail_node(run.summary.id, node.key, error, ERROR if follows else None)
         if follows:
             return True
         self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
         return False
+
+
+def _unknown_outcome(node: Node) -> NodeFailedError | None:
+    """The failure of a step whose action may have happened, or None when running it again is safe."""
+    if node.type is NodeType.SEND:
+        return DELIVERY_UNKNOWN
+    if node.type is NodeType.LOOP:
+        return UNKNOWN_OUTCOME if _step_type(node) is NodeType.TOOL else None
+    if node.type in OWN_RECOVERY or effect_of(node) is not Effect.WRITE:
+        return None
+    return UNKNOWN_OUTCOME
 
 
 def _step_type(node: Node) -> NodeType | None:

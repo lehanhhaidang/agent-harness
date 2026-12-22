@@ -124,6 +124,8 @@ class RunLimits:
     retention_days: int = 30
     webhook_calls_per_minute: int = 30
     max_body_bytes: int = 256 * 1024
+    requeue_after_seconds: int = 300
+    """How long a run may stay `queued` before it is sent to the queue again."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +202,11 @@ class WorkflowRunStore(Protocol):
     def delete_pin(self, owner: PinOwner, key: str, handle: str) -> None: ...
 
     def due(self, now: datetime, limit: int) -> list[WorkflowRunId]: ...
+
+    def requeue(self, before: datetime, limit: int) -> list[WorkflowRunId]:
+        """Runs still `queued` and untouched since `before`: their queue message was lost. Marks them touched, so
+        each is returned once per interval."""
+        ...
 
     def create(self, workspace_id: WorkspaceId, new: NewRun) -> WorkflowRunId: ...
 
@@ -421,8 +428,10 @@ class WorkflowAgents(Protocol):
         """The hidden agent for `agent`, created or brought up to date. Raises `NodeFailedError`."""
         ...
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str) -> UUID:
+    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID) -> UUID:
         """A run of the agent on its hidden `workflow` channel, not queued yet; returns its id.
+
+        `run_id` is that id. When a run with it exists, nothing is created.
 
         Raises `NodeFailedError` (`agent_not_found`)."""
         ...
@@ -436,6 +445,8 @@ class WorkflowAgents(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class NewRequest:
+    id: UUID
+    """Chosen by the caller, so that asking again after a crash finds the first request."""
     run_id: WorkflowRunId
     node_key: str
     kind: str
@@ -455,6 +466,8 @@ class RequestState:
 
 
 class WorkflowRequests(Protocol):
-    def create(self, workspace_id: WorkspaceId, new: NewRequest) -> UUID: ...
+    def create(self, workspace_id: WorkspaceId, new: NewRequest) -> UUID:
+        """Returns `new.id`. When that request exists, it stays as it is."""
+        ...
 
     def state(self, request_id: UUID) -> RequestState: ...

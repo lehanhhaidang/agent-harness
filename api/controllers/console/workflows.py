@@ -9,9 +9,8 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
-from domain.workflows.graph import CAN_FAIL
 from domain.workflows.nodes import REGISTRY, Definition
-from enums.workflows import NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
+from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.dependencies import ServicesDep
 from services.workflows.contracts import (
     MAX_DESCRIPTION,
@@ -71,7 +70,10 @@ class NodeDefinitionResponse(BaseModel):
     collection_fields: list[str]
     input_ports: list[str]
     output_ports: list[str]
-    effect: bool
+    effect: Effect = Field(description="With default settings; some nodes change it by their settings.")
+    costly: bool
+    can_fail: bool = Field(description="Has retry and the error branch.")
+    summary: list[str] = Field(description="Settings the canvas card shows, most important first.")
     testable: bool
     pinnable: bool
     settings_schema: dict[str, Any]
@@ -91,11 +93,14 @@ def _definition(spec: Definition) -> NodeDefinitionResponse:
         form=spec.form,
         outputs=sorted(spec.outputs),
         input_ports=list(spec.input_ports),
-        output_ports=[*spec.ports, *(["error"] if kind in CAN_FAIL else [])],
+        output_ports=[*spec.ports, *(["error"] if spec.can_fail else [])],
         collection_fields=list(spec.collection_fields),
-        effect=spec.effect,
+        effect=spec.effect_of({}),
+        costly=spec.costly,
+        can_fail=spec.can_fail,
+        summary=list(spec.summary),
         testable=True,
-        pinnable=not spec.effect,
+        pinnable=kind is not NodeType.ASK,
         settings_schema=spec.schema,
         operators=spec.operators,
     )

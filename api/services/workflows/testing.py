@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 
 from domain.workflows.checks import structure_problems
 from domain.workflows.graph import Graph, Node, dump, sorted_keys, upstream
-from domain.workflows.nodes import REGISTRY, handles, node_problems, outputs_of
+from domain.workflows.nodes import REGISTRY, effect_of, handles, node_problems, outputs_of
 from domain.workflows.variables import references, texts_in
-from enums.workflows import NodeType
+from enums.workflows import Effect, NodeType
 from services.workflows.contracts import InvalidWorkflowError, WorkflowsError
 from services.workflows.run_contracts import Pin, RunLimits
 
@@ -154,12 +154,6 @@ def _needed(graph: Graph, request: DraftTest, available: set[str]) -> set[str]:
     return needed
 
 
-def has_effect(node: Node) -> bool:
-    if node.type in {NodeType.FOR_EACH, NodeType.LOOP}:
-        return node.settings["step"]["type"] != NodeType.LLM
-    return REGISTRY[node.type, node.version].effect
-
-
 @dataclass(frozen=True)
 class Planner:
     graph: Graph
@@ -201,15 +195,10 @@ class Planner:
         if problems := [p for p in node_problems(graph) if p.node in execute]:
             raise InvalidWorkflowError(problems)
         _check_pinned_ports(graph, execute, mocks)
-        actions = [k for k in execute if has_effect(graph.by_key[k])]
+        actions = [k for k in execute if effect_of(graph.by_key[k]) is Effect.WRITE]
         if actions and mocks:
             raise TestProblemError("mock_action_forbidden")
-        costly = [
-            k
-            for k in execute
-            if graph.by_key[k].type
-            in {NodeType.LLM, NodeType.AGENT, NodeType.EXECUTE_WORKFLOW, NodeType.LOOP, NodeType.FOR_EACH}
-        ]
+        costly = [k for k in execute if REGISTRY[graph.by_key[k].type, graph.by_key[k].version].costly]
         payload = request.model_dump(mode="json", exclude={"plan_id", "confirm_actions", "request_id"})
         plan_id = digest(
             [

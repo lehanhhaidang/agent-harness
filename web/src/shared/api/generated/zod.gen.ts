@@ -678,6 +678,17 @@ export const zDraftTestStarted = z.object({
 });
 
 /**
+ * Effect
+ *
+ * What running a node may change outside the run.
+ */
+export const zEffect = z.enum([
+    'none',
+    'read',
+    'write'
+]);
+
+/**
  * EmbedSettingsResponse
  */
 export const zEmbedSettingsResponse = z.object({
@@ -1297,8 +1308,10 @@ export const zNodeType = z.enum([
  */
 export const zNodeDefinitionResponse = z.object({
     aliases: z.array(z.string()),
+    can_fail: z.boolean(),
     collection_fields: z.array(z.string()),
-    effect: z.boolean(),
+    costly: z.boolean(),
+    effect: zEffect,
     form: z.string(),
     group: z.string(),
     icon: z.string(),
@@ -1310,6 +1323,7 @@ export const zNodeDefinitionResponse = z.object({
     outputs: z.array(z.string()),
     pinnable: z.boolean(),
     settings_schema: z.record(z.string(), z.unknown()),
+    summary: z.array(z.string()),
     testable: z.boolean(),
     type: zNodeType,
     version: z.int()
