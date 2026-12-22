@@ -8,7 +8,14 @@ import { Button } from "@/shared/ui";
 
 import type { Problem } from "./checks";
 import { type FieldIssue, LeaveSettingContext } from "./field-issues";
-import { type Graph, type GraphNode, upstreamOf, variablesFor } from "./graph";
+import {
+  type Graph,
+  type GraphNode,
+  isContainer,
+  upstreamOf,
+  variablesFor,
+  variablesInside,
+} from "./graph";
 import { PlainSetting } from "./node-fields";
 import { NodeSettings } from "./node-settings";
 import { useProblemText } from "./problem-text";
@@ -83,6 +90,7 @@ export function NodePanel(props: NodePanelProps) {
           node={node}
           settings={node.settings}
           variables={variablesFor(props.graph, node.key)}
+          inside={isContainer(node) ? variablesInside(props.graph, node) : undefined}
           issueOf={issueOf}
           onChange={(settings) => props.onChange({ settings })}
         />

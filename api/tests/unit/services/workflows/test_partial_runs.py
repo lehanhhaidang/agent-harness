@@ -214,6 +214,8 @@ def test_every_step_can_be_tested_after_a_step_with_data(
     kind, version = key
     ports = REGISTRY[key].input_ports
     raw = [START, FETCH, {**node("target", kind.value), "version": version}, END]
+    if REGISTRY[key].container:
+        raw.append({**node("inside", "template"), "parent": "target"})
     edges = [{"source": "start", "handle": "out", "target": "fetch"}]
     edges += [{"source": "fetch", "handle": "out", "target": "target", "target_port": port} for port in ports]
     out = sorted(handles(Node("target", kind, "", {}, {}, version)))

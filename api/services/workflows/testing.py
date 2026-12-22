@@ -16,7 +16,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from domain.workflows.checks import structure_problems
-from domain.workflows.graph import ERROR, OUT, Graph, Node, Problem, dump, sorted_keys, upstream
+from domain.workflows.graph import ERROR, OUT, Graph, Node, Problem, children, dump, outer, sorted_keys, upstream
 from domain.workflows.nodes import REGISTRY, costly, effect_of, handles, node_problems, outputs_of
 from domain.workflows.variables import references, texts_in
 from enums.workflows import Effect, NodeType
@@ -94,6 +94,7 @@ def digest(value: Any) -> str:
 def signature(graph: Graph, node: Node) -> str:
     """Bind a fixture to the producing subgraph, excluding labels and positions."""
     keys = upstream(graph, node.key) | {node.key}
+    keys |= {child.key for child in graph.nodes if child.parent in keys}
     return digest(
         [
             [
@@ -176,10 +177,21 @@ def _inputs_of(graph: Graph, key: str) -> list[str]:
     """The nodes `key` gets data from: those connected to it, and those its settings read."""
     node = graph.by_key[key]
     found = [edge.source for edge in graph.incoming(key)]
-    if not node.disabled:
-        found.extend(ref.node for text in texts_in(node.settings) for ref in references(text))
-        found.extend(name for name, _ in _bindings(node))
-    return [name for name in dict.fromkeys(found) if name in graph.by_key]
+    for reader in () if node.disabled else (node, *children(graph, key).nodes):
+        found.extend(ref.node for text in texts_in(reader.settings) for ref in references(text))
+        found.extend(name for name, _ in _bindings(reader))
+    return [name for name in dict.fromkeys(found) if name in graph.by_key and graph.by_key[name].parent is None]
+
+
+def _execute(graph: Graph, key: str) -> PlanStep:
+    """A container acts as its steps do together."""
+    node = graph.by_key[key]
+    parts = (node, *(() if node.disabled else children(graph, key).nodes))
+    if missing := next((part for part in parts if (part.type, part.version) not in REGISTRY), None):
+        raise InvalidWorkflowError([Problem("node_version_unavailable", missing.key)])
+    effects = {effect_of(part) for part in parts}
+    effect = next((found for found in (Effect.WRITE, Effect.READ) if found in effects), Effect.NONE)
+    return PlanStep(key, Source.EXECUTE, effect, any(costly(part) for part in parts))
 
 
 def signatures(graph: Graph, execute: Iterable[str], given: Set[str]) -> dict[str, str]:
@@ -191,7 +203,7 @@ def signatures(graph: Graph, execute: Iterable[str], given: Set[str]) -> dict[st
 def usable(graph: Graph, results: Mapping[str, StoredResult]) -> dict[str, StoredResult]:
     """The earlier results the draft may still use: made by the same settings, and after everything they read."""
     kept: dict[str, StoredResult] = {}
-    for key in sorted_keys(graph):
+    for key in sorted_keys(outer(graph)):
         result = results.get(key)
         if result is None or result.signature != signature(graph, graph.by_key[key]):
             continue
@@ -221,19 +233,27 @@ class Planner:
         self, request: DraftTest, pins: list[Pin]
     ) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[str, PlanStep]]:
         """Samples and pins by node key, and the step each makes. The target always runs, so its own are left out."""
+        target = self._target(request)
         ports: dict[str, dict[str, dict[str, Any]]] = {}
         steps: dict[str, PlanStep] = {}
         for key, data in request.samples.items():
-            if key not in self.graph.by_key:
+            if key not in self.graph.by_key or self.graph.by_key[key].parent:
                 raise TestProblemError("test_input_invalid")
             ports[key] = sample(self.graph.by_key[key], data, self.limits)
             steps[key] = PlanStep(key, Source.SAMPLE)
         for pin in [] if request.ignore_pins else pins:
-            if pin.key in request.samples or pin.key not in self.graph.by_key or pin.key == request.target:
+            if pin.key in request.samples or pin.key not in self.graph.by_key or pin.key == target:
+                continue
+            if self.graph.by_key[pin.key].parent:
                 continue
             ports.setdefault(pin.key, {})[pin.handle] = pin.outputs
             steps[pin.key] = PlanStep(pin.key, Source.PIN, run_id=pin.source_run_id, finished_at=pin.updated_at)
         return ports, steps
+
+    def _target(self, request: DraftTest) -> str | None:
+        """Testing a step inside a container runs the container: the step needs an item or a round."""
+        node = self.graph.by_key.get(request.target or "")
+        return (node.parent or node.key) if node else request.target
 
     def _steps(
         self, request: DraftTest, given: Mapping[str, PlanStep], earlier: Mapping[str, StoredResult]
@@ -241,7 +261,8 @@ class Planner:
         graph = self.graph
         if request.mode is not Mode.WORKFLOW and request.target not in graph.by_key:
             raise TestProblemError("test_target_required")
-        pending = list(graph.by_key) if request.mode is Mode.WORKFLOW else [str(request.target)]
+        target = self._target(request)
+        pending = list(outer(graph).by_key) if request.mode is Mode.WORKFLOW else [str(target)]
         steps: dict[str, PlanStep] = {}
         while pending:
             key = pending.pop()
@@ -249,14 +270,12 @@ class Planner:
                 continue
             if key in given:
                 steps[key] = given[key]
-            elif key in earlier and key != request.target:
+            elif key in earlier and key != target:
                 steps[key] = PlanStep(
                     key, Source.PREVIOUS, run_id=earlier[key].run_id, finished_at=earlier[key].finished_at
                 )
             else:
-                if (node := graph.by_key[key]) and (node.type, node.version) not in REGISTRY:
-                    raise InvalidWorkflowError([Problem("node_version_unavailable", key)])
-                steps[key] = PlanStep(key, Source.EXECUTE, effect_of(node), costly(node))
+                steps[key] = _execute(graph, key)
                 pending.extend(_inputs_of(graph, key))
         return {key: steps[key] for key in sorted_keys(graph) if key in steps}
 
@@ -278,9 +297,10 @@ class Planner:
                 ports[pin.key][pin.handle] = self._pinned_output(pin)
         given_ports = {key: value for key, value in ports.items() if key in steps}
         execute = [step.key for step in steps.values() if step.source is Source.EXECUTE]
-        if problems := [p for p in node_problems(graph) if p.node in execute]:
+        running = {node.key for node in graph.nodes if (node.parent or node.key) in execute}
+        if problems := [p for p in node_problems(graph) if p.node in running]:
             raise InvalidWorkflowError(problems)
-        _check_pinned_ports(graph, execute, given_ports)
+        _check_pinned_ports(graph, sorted(running), given_ports)
         reused = {key: earlier[key] for key, step in steps.items() if step.source is Source.PREVIOUS}
         payload = request.model_dump(mode="json", exclude={"plan_id", "confirm_actions", "request_id"})
         used = [(key, result.run_id, result.finished_at) for key, result in reused.items()]
@@ -309,7 +329,8 @@ def selected(graph: Graph, execution: Mapping[str, Any]) -> Graph:
         return graph
     execute = set(execution["execute"])
     keys = execute | set(execution["mocks"]) | set(execution.get("skipped", []))
+    inside = {n.key for n in graph.nodes if n.parent in execute}
     return Graph(
-        tuple(n for n in graph.nodes if n.key in keys),
-        tuple(e for e in graph.edges if e.source in keys and e.target in execute),
+        tuple(n for n in graph.nodes if n.key in keys | inside),
+        tuple(e for e in graph.edges if e.source in keys | inside and e.target in execute | inside),
     )

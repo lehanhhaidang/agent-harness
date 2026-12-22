@@ -1,5 +1,5 @@
 {
-  "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order. `can_fail` lists the steps with an error branch, and whether they also have retries.",
+  "_doc": "Cases both the API (domain/workflows) and the canvas (features/workflows/checks.ts) must agree on. Problems compare as lists in any order. `can_fail` lists the steps with an error branch, and whether they also have retries. `containers` lists the versions that hold other steps.",
   "outputs": {
     "edit_fields": [
       "count",
@@ -181,6 +181,10 @@
     "tool": true,
     "knowledge": true,
     "send": false
+  },
+  "containers": {
+    "for_each": 2,
+    "loop": 2
   },
   "cases": [
     {
@@ -2527,6 +2531,580 @@
           "setting": "retry"
         }
       ]
+    },
+    {
+      "name": "several steps inside a for-each",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "list": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "version": 2,
+            "key": "each",
+            "type": "for_each",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "output": "{{item}} {{b.text}}",
+              "list": "{{start.inputs.list}}",
+              "on_failure": "skip"
+            }
+          },
+          {
+            "version": 1,
+            "key": "a",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{item.title}} {{index}} {{start.time}}"
+            },
+            "parent": "each"
+          },
+          {
+            "version": 1,
+            "key": "b",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{a.text}}"
+            },
+            "parent": "each"
+          },
+          {
+            "version": 1,
+            "key": "after",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{each.results}}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "each"
+          },
+          {
+            "source": "a",
+            "handle": "out",
+            "target": "b"
+          },
+          {
+            "source": "each",
+            "handle": "out",
+            "target": "after"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "several steps inside a loop",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "list": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "version": 2,
+            "key": "again",
+            "type": "loop",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "until": {
+                "match": "all",
+                "rules": [
+                  {
+                    "left": "{{result.text}}{{say.text}}{{round}}",
+                    "operator": "equals",
+                    "right": "x"
+                  }
+                ]
+              },
+              "on_error": "branch"
+            }
+          },
+          {
+            "version": 1,
+            "key": "say",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{round}}"
+            },
+            "parent": "again"
+          },
+          {
+            "version": 1,
+            "key": "after",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{again.error.code}}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "again"
+          },
+          {
+            "source": "again",
+            "handle": "error",
+            "target": "after"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "what a container may hold and how it connects",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "list": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "version": 2,
+            "key": "each",
+            "type": "for_each",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "list": "{{start.inputs.list}}",
+              "on_failure": "skip"
+            }
+          },
+          {
+            "version": 1,
+            "key": "a",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            },
+            "parent": "each"
+          },
+          {
+            "version": 1,
+            "key": "b",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            },
+            "parent": "each"
+          },
+          {
+            "version": 2,
+            "key": "inner",
+            "type": "loop",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "until": {
+                "match": "all",
+                "rules": [
+                  {
+                    "left": "{{result.text}}{{say.text}}{{round}}",
+                    "operator": "equals",
+                    "right": "x"
+                  }
+                ]
+              }
+            },
+            "parent": "each"
+          },
+          {
+            "version": 2,
+            "key": "empty",
+            "type": "loop",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "until": {
+                "match": "all",
+                "rules": [
+                  {
+                    "left": "{{result.text}}",
+                    "operator": "equals",
+                    "right": "x"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "after",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "each"
+          },
+          {
+            "source": "each",
+            "handle": "out",
+            "target": "empty"
+          },
+          {
+            "source": "empty",
+            "handle": "out",
+            "target": "after"
+          },
+          {
+            "source": "a",
+            "handle": "out",
+            "target": "after"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "container_entry",
+          "node": "each",
+          "setting": null
+        },
+        {
+          "code": "container_depth",
+          "node": "inner",
+          "setting": null
+        },
+        {
+          "code": "container_empty",
+          "node": "inner",
+          "setting": null
+        },
+        {
+          "code": "container_empty",
+          "node": "empty",
+          "setting": null
+        },
+        {
+          "code": "edge_crosses_container",
+          "node": "after",
+          "setting": null
+        },
+        {
+          "code": "unknown_variable",
+          "node": "inner",
+          "setting": "until"
+        }
+      ]
+    },
+    {
+      "name": "names that only work inside their container",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "list": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "version": 2,
+            "key": "each",
+            "type": "for_each",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "list": "{{a.text}}",
+              "on_failure": "skip"
+            }
+          },
+          {
+            "version": 1,
+            "key": "a",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{round}}"
+            },
+            "parent": "each"
+          },
+          {
+            "version": 1,
+            "key": "after",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{a.text}}"
+            }
+          },
+          {
+            "version": 1,
+            "key": "last",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "{{item}}"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "each"
+          },
+          {
+            "source": "each",
+            "handle": "out",
+            "target": "after"
+          },
+          {
+            "source": "after",
+            "handle": "out",
+            "target": "last"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "variable_not_upstream",
+          "node": "each",
+          "setting": "list"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "a",
+          "setting": "text"
+        },
+        {
+          "code": "variable_not_upstream",
+          "node": "after",
+          "setting": "text"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "last",
+          "setting": "text"
+        }
+      ]
+    },
+    {
+      "name": "steps in a container that is off are not checked",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "list": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "version": 2,
+            "key": "each",
+            "type": "for_each",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {},
+            "disabled": true
+          },
+          {
+            "version": 1,
+            "key": "a",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {},
+            "parent": "each"
+          },
+          {
+            "version": 1,
+            "key": "after",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "x"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "each"
+          },
+          {
+            "source": "each",
+            "handle": "out",
+            "target": "after"
+          }
+        ]
+      },
+      "problems": []
     }
   ]
 }

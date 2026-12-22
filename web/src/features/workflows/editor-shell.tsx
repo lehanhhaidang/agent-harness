@@ -21,7 +21,7 @@ import { CanvasMenu, type MenuTarget } from "./canvas-menu";
 import { edgeStatuses, outdated, stepStatuses } from "./canvas-run";
 import { CanvasTools } from "./canvas-tools";
 import { FirstStep } from "./first-step";
-import { type Graph, withCatalog } from "./graph";
+import { fitsInside, type Graph, withCatalog } from "./graph";
 import { createGraphStore, graphOf, withStep } from "./graph-store";
 import { Inspector } from "./inspector";
 import { NodePanel } from "./node-panel";
@@ -148,14 +148,18 @@ export function Editor({
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {actions.picker ? (
           <NodePicker
-            catalog={workflow.catalog}
+            catalog={
+              actions.picker.parent
+                ? workflow.catalog.filter((def) => fitsInside(def.type))
+                : workflow.catalog
+            }
             close={actions.closePicker}
             onPick={(kind) => actions.picker && actions.add(kind, actions.picker.at)}
             recent={picks.recent}
             favorites={picks.favorites}
             toggle={picks.toggleFavorite}
             onTrigger={
-              hasTrigger(graph)
+              hasTrigger(graph) || actions.picker.parent
                 ? undefined
                 : (kind) => actions.picker && actions.addTrigger(kind, actions.picker.at)
             }
@@ -182,7 +186,8 @@ export function Editor({
               toggleDisabled: (key) => actions.toggleDisabled(new Set([key])),
               editNote: actions.editNote,
               colorNote: actions.colorNote,
-              settle: store.getState().settle,
+              addInside: actions.addInside,
+              settle: actions.resized,
               openMenu: (key, at) => {
                 if (!chosen.some((node) => node.id === key)) open(key);
                 setMenu({ ...at, on: "steps" });

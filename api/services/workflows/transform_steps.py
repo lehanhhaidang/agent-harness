@@ -41,7 +41,7 @@ def source_rows(step: Step, binding: Binding, ctx: CollectionContext, scope: Map
 def _port(step: Step, port: str, path: Path, context: CollectionContext) -> Rows:
     if port not in step.ports:
         return []
-    edge = next((e for e in step.graph.incoming(step.key) if e.target_port == port), None) if step.graph else None
+    edge = next((e for e in step.graph.incoming(step.node_key) if e.target_port == port), None) if step.graph else None
     binding = Binding(node_key=edge.source if edge else port, port=edge.handle if edge else "out", path=path)
     return source_rows(step, binding, context, {binding.node_key: step.ports[port]})
 
@@ -89,7 +89,7 @@ def _single(step: Step, deps: StepTools, config: Single, rows: Rows, out: Output
     def claim(key: str) -> bool:
         if not deps.resources:
             raise NodeFailedError("resources_unavailable")
-        return deps.resources.claim(step.workspace_id, step.run_id, step.key, key)
+        return deps.resources.claim(step.workspace_id, step.run_id, step.node_key, key)
 
     if isinstance(config, Dedupe):
         return {"discarded": dedupe(config, rows, out, claim)}
@@ -117,7 +117,7 @@ def _pure(step: Step, config: Single, rows: Rows, out: Output) -> None:
 
 def transform(step: Step, deps: StepTools) -> NodeResult:
     ctx = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
-    out = Output(ctx, step.key)
+    out = Output(ctx, step.node_key)
     model = REGISTRY[step.kind, step.version].settings_model
     assert model is not None
     try:

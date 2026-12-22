@@ -12,6 +12,8 @@ from libs.clock import utcnow
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.types import EnumText, JSONColumn, LongText, StringUUID
 
+STEP_KEY_LENGTH = 100
+"""A node key (40), or `<container>:<number>:<node>` for a step inside a container."""
 WORKFLOW_NAME_LENGTH = 100
 
 
@@ -99,7 +101,7 @@ class WorkflowNodeRun(IdMixin, TimestampMixin, TypeBase):
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflow_runs.id", ondelete="CASCADE"))
-    node_key: Mapped[str] = mapped_column(String(40))
+    node_key: Mapped[str] = mapped_column(String(STEP_KEY_LENGTH))
     status: Mapped[NodeRunStatus] = mapped_column(EnumText(NodeRunStatus))
     handle: Mapped[str | None] = mapped_column(String(32), default=None)
     inputs: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict)
@@ -130,7 +132,7 @@ class WorkflowRequest(IdMixin, TimestampMixin, TypeBase):
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflow_runs.id", ondelete="CASCADE"), index=True)
-    node_key: Mapped[str] = mapped_column(String(64))
+    node_key: Mapped[str] = mapped_column(String(STEP_KEY_LENGTH))
     kind: Mapped[str] = mapped_column(String(32))
     message: Mapped[str] = mapped_column(LongText)
     details: Mapped[dict[str, Any]] = mapped_column(JSONColumn)
@@ -169,7 +171,7 @@ class WorkflowNodeAttempt(IdMixin, TimestampMixin, TypeBase):
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
     run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflow_runs.id", ondelete="CASCADE"))
-    node_key: Mapped[str] = mapped_column(String(40))
+    node_key: Mapped[str] = mapped_column(String(STEP_KEY_LENGTH))
     attempt: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(32))
     status: Mapped[NodeRunStatus] = mapped_column(EnumText(NodeRunStatus))

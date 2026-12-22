@@ -15,10 +15,12 @@ import {
 import { useFormat } from "@/shared/i18n";
 import { Badge, Button, CompactSelect, cx, IconButton } from "@/shared/ui";
 
+import { mainRun, runsOf, stepResults } from "./canvas-run";
 import { WorkflowReconciliation } from "./control-settings";
 import type { Graph, GraphNode } from "./graph";
 import { ICONS } from "./node-card";
-import { CARD_SIZE } from "./node-size";
+import { ItemPicker } from "./item-picker";
+import { cardSize } from "./node-size";
 import { useRunErrorText } from "./problem-text";
 import { isOpen, runsPollMs, useNodeRun, useRunSnapshot, useRunState } from "./run-data";
 import { RUN_TONES } from "./run-tones";
@@ -163,14 +165,17 @@ type LogBodyProps = Omit<RunLogProps, "open" | "onOpenChange" | "onRun">;
 
 function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
   const { t } = useTranslation();
-  const { getNode, setCenter, getZoom } = useReactFlow();
+  const { getInternalNode, setCenter, getZoom } = useReactFlow();
   const state = useRunState(runId);
   const snapshot = useRunSnapshot(runId);
   const [picked, setPicked] = useState<string | null>(null);
   const [part, setPart] = useState<"input" | "output">("output");
-  const steps = state.data?.nodes;
+  /** The item or round looked at, for a step inside a container. */
+  const [pass, setPass] = useState<string | null>(null);
+  const all = state.data?.nodes;
+  const steps = Array.from(stepResults(all), ([key, step]) => ({ ...step, key }));
   if (runId === null) return <Empty>{t("workflows.canvas.log.empty")}</Empty>;
-  if (!steps?.length) return <Empty>{t("workflows.canvas.log.waiting")}</Empty>;
+  if (!all?.length) return <Empty>{t("workflows.canvas.log.waiting")}</Empty>;
 
   // Until the admin picks a step, show the one that failed, or the last one once the run is over.
   const latest = steps
@@ -187,9 +192,15 @@ function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
     snapshot.data?.graph.nodes.find((item) => item.key === key);
   const pick = (next: string) => {
     setPicked(next);
-    const at = getNode(next)?.position;
-    if (at) void setCenter(at.x + CARD_SIZE / 2, at.y + CARD_SIZE / 2, { zoom: getZoom() });
+    setPass(null);
+    const at = getInternalNode(next)?.internals.positionAbsolute;
+    const step = graph.nodes.find((item) => item.key === next);
+    if (!at || !step) return;
+    const { width, height } = cardSize(step);
+    void setCenter(at.x + width / 2, at.y + height / 2, { zoom: getZoom() });
   };
+  const runs = key === null ? [] : runsOf(all, key);
+  const runKey = (runs.find((run) => run.key === pass) ?? mainRun(runs))?.key ?? key ?? "";
   return (
     <div className="flex h-full max-md:flex-col">
       <StepList steps={steps} nodes={snapshot.data?.graph.nodes ?? []} picked={key} onPick={pick} />
@@ -211,6 +222,7 @@ function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
                   {t(`workflows.editor.${name}`)}
                 </button>
               ))}
+              <ItemPicker {...{ graph, runs }} value={runKey} onChange={setPass} />
               {graph.nodes.some((item) => item.key === node.key) ? (
                 <Button
                   size="sm"
@@ -223,8 +235,9 @@ function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
               ) : null}
             </div>
             <PickedStep
-              key={`${node.key}:${part}`}
-              {...{ node, part, workflowId, runId, steps, run: snapshot.data }}
+              key={`${runKey}:${part}`}
+              {...{ node, runKey, part, workflowId, runId, run: snapshot.data }}
+              steps={all}
             />
           </>
         ) : (
@@ -241,6 +254,7 @@ function Empty({ children }: { children: string }) {
 
 type PickedStepProps = {
   node: GraphNode;
+  runKey: string;
   part: "input" | "output";
   workflowId: string;
   runId: string;
@@ -248,9 +262,9 @@ type PickedStepProps = {
   run: ReturnType<typeof useRunSnapshot>["data"];
 };
 
-function PickedStep(props: PickedStepProps) {
+function PickedStep({ runKey, ...props }: PickedStepProps) {
   const errorText = useApiErrorText();
-  const { data, error } = useNodeRun(props.runId, props.node.key, props.steps);
+  const { data, error } = useNodeRun(props.runId, runKey, props.steps);
   if (error)
     return (
       <p role="alert" className="p-4 text-sm text-danger">
@@ -325,6 +339,7 @@ function StepList({
               step={step}
               name={nameOf(step.key)}
               kind={byKey.get(step.key)?.type}
+              inside={Boolean(byKey.get(step.key)?.parent)}
               picked={step.key === picked}
               from={from}
               span={span}
@@ -346,6 +361,8 @@ type StepRowProps = {
   step: WorkflowNodeStateResponse;
   name: string;
   kind?: GraphNode["type"];
+  /** It sits in a container. */
+  inside: boolean;
   picked: boolean;
   /** When the run's first step started, and how long until its last step ended (ms). */
   from: number;
@@ -353,7 +370,7 @@ type StepRowProps = {
   onPick: () => void;
 };
 
-function StepRow({ step, name, kind, picked, from, span, onPick }: StepRowProps) {
+function StepRow({ step, name, kind, inside, picked, from, span, onPick }: StepRowProps) {
   const { t } = useTranslation();
   const Icon = kind ? ICONS[kind] : null;
   const started = at(step.started_at);
@@ -374,7 +391,8 @@ function StepRow({ step, name, kind, picked, from, span, onPick }: StepRowProps)
       aria-current={picked || undefined}
       onClick={onPick}
       className={cx(
-        "flex w-full cursor-pointer flex-col gap-1 px-3 py-1.5 text-left",
+        "flex w-full cursor-pointer flex-col gap-1 py-1.5 pr-3 text-left",
+        inside ? "pl-8" : "pl-3",
         picked ? "bg-primary/8" : "hover:bg-foreground/4",
       )}
     >

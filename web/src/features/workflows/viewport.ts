@@ -1,7 +1,7 @@
 import { getViewportForBounds, type Viewport } from "@xyflow/react";
 
 import type { Graph } from "./graph";
-import { CARD_LABEL_HEIGHT, cardSize } from "./node-size";
+import { blockSize, cardSize } from "./node-size";
 
 /** React Flow reads a bare number as pixels, so the padding names its unit. */
 export const FIT_PADDING = "8.3%";
@@ -20,11 +20,13 @@ export function openingViewport(
 ): Viewport {
   const start = graph.nodes.find((node) => node.type === "start") ?? graph.nodes[0];
   if (!start) return { x: 0, y: 0, zoom: 1 };
-  const boxes = graph.nodes.map((node) => ({ ...node.position, ...cardSize(node) }));
+  const boxes = graph.nodes
+    .filter((node) => !node.parent)
+    .map((node) => ({ ...node.position, ...blockSize(node) }));
   const left = Math.min(...boxes.map((box) => box.x));
   const top = Math.min(...boxes.map((box) => box.y));
   const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height + CARD_LABEL_HEIGHT));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
   const bounds = { x: left, y: top, width: right - left, height: bottom - top };
   const fitted = getViewportForBounds(bounds, width, height, MIN_ZOOM, 1, FIT_PADDING);
   if (fitted.zoom >= OPENING_MIN_ZOOM) return fitted;

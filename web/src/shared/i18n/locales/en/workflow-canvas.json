@@ -107,8 +107,8 @@
         "filter": "Keeps only the items that match your rules.",
         "condition": "Splits into a true branch and a false branch.",
         "switch": "Sends items to one of several branches.",
-        "for_each": "Runs a step once for each item in a list.",
-        "loop": "Repeats a step until a condition is met.",
+        "for_each": "Runs the steps inside once for every item in a list.",
+        "loop": "Repeats the steps inside until a condition is met.",
         "ask": "Pauses until a person answers or approves.",
         "template": "Builds text from values of earlier steps.",
         "end": "Ends the run and returns its outputs.",
@@ -138,7 +138,12 @@
         "no_op": "Passes data through unchanged."
       },
       "lastRun": "Last run {{at}}: {{status}}",
-      "neverRan": "Never ran"
+      "neverRan": "Never ran",
+      "addInside": "Add a step to repeat",
+      "item": "Item",
+      "round": "Round",
+      "itemNumber": "Item {{number}}",
+      "roundNumber": "Round {{number}}"
     },
     "starts": {
       "title": "Triggers",

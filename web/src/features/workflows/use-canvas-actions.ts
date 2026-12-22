@@ -10,11 +10,14 @@ import { useToast } from "@/shared/ui";
 import { arrange } from "./auto-layout";
 import { canDisable } from "./checks";
 import { copySteps, pasteSteps, readClip } from "./clipboard";
+import { containerAt, fitContainers } from "./containers";
 import {
   connectionEdge,
   type Graph,
   type GraphNode,
   newKey,
+  isContainer,
+  fitsInside,
   type NodeKind,
   STARTER_SETTINGS,
   toFlow,
@@ -29,14 +32,23 @@ import {
   withStep,
 } from "./graph-store";
 import { type Insertion, insertStep } from "./insertion";
-import { STEP_X } from "./node-size";
-import { roomInside, spotAfter } from "./placement";
+import { blockSize, CARD_SIZE, cardSize, INSIDE, STEP_X } from "./node-size";
+import { freeSpot, roomInside, siblings, spotAfter } from "./placement";
 import { type TriggerKind, TRIGGERS } from "./triggers";
 import { FIT_PADDING } from "./viewport";
 
 type XY = { x: number; y: number };
-/** Where the step picked next goes: on its own, after an output, or into a connection. */
-export type PickerTarget = { at: XY; edge?: Edge; source?: string; port?: string };
+/**
+ * Where the step picked next goes: on its own, after an output, or into a connection. `at` counts from the container
+ * `parent` when there is one.
+ */
+export type PickerTarget = {
+  at: XY;
+  edge?: Edge;
+  source?: string;
+  port?: string;
+  parent?: string;
+};
 /** After an insertion, the next step may still read from the step before the new one. */
 export type Offer = Insertion & { resultJson: string };
 
@@ -81,7 +93,15 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     (picker.opener?.isConnected ? picker.opener : addButton.current)?.focus();
   };
 
-  const stepOf = (kind: NodeKind, at: XY): GraphNode | null => {
+  const parentOf = (key?: string) =>
+    graph.nodes.find((node) => node.key === key)?.parent ?? undefined;
+  /** A point of the canvas as a place in the container `parent`. */
+  const within = (parent: string | undefined, at: XY): XY => {
+    const from = store.getState().nodes.find((item) => item.id === parent)?.position;
+    return from ? { x: at.x - from.x, y: at.y - from.y } : at;
+  };
+
+  const stepOf = (kind: NodeKind, at: XY, parent?: string): GraphNode | null => {
     const definition = catalog
       .filter((def) => def.type === kind)
       .toSorted((a, b) => b.version - a.version)[0];
@@ -97,6 +117,7 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
       position: { x: Math.round(at.x), y: Math.round(at.y) },
       settings: structuredClone(STARTER_SETTINGS[kind] ?? {}),
       definition,
+      ...(parent ? { parent } : {}),
     };
   };
 
@@ -104,8 +125,9 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     const current = graphOf(store.getState());
     const edge = current.edges[store.getState().edges.findIndex((item) => item.id === into.id)];
     if (!edge) return false;
-    const { at, shift } = roomInside(graph, edge);
-    const inserted = insertStep(current, edge, { ...node, position: at });
+    const { at, shift } = roomInside(graph, edge, cardSize(node).width);
+    const position = { x: at.x, y: at.y - above(node) };
+    const inserted = insertStep(current, edge, { ...node, position });
     if (!inserted) return false;
     store.getState().commit(({ nodes }) => ({
       nodes: [
@@ -113,7 +135,7 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
           const by = shift.get(item.id);
           return by ? { ...item, position: { ...item.position, x: item.position.x + by } } : item;
         }),
-        ...stepNodes([{ ...node, position: at }]),
+        ...stepNodes([{ ...node, position }]),
       ],
       edges: toFlow(inserted.after).edges,
     }));
@@ -140,9 +162,13 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     store.getState().select([node.key]);
   };
 
-  const add = (kind: NodeKind, at: XY) => {
-    const node = stepOf(kind, at);
+  const add = (kind: NodeKind, at: XY, parent = picker?.parent) => {
+    const node = stepOf(kind, at, parent);
     if (!node || kind === "start") return;
+    if (parent && !fitsInside(kind)) {
+      setIncompatible(true);
+      return;
+    }
     // As in other workflow editors, a first step that is not a trigger brings the manual one.
     const trigger = graph.nodes.length ? null : stepOf("start", { x: at.x - STEP_X, y: at.y });
     const source = picker?.edge?.source ?? picker?.source;
@@ -163,6 +189,10 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
         if ((read as { node_key?: string } | undefined)?.node_key === source)
           node.settings.source = structuredClone(read);
       }
+    }
+    if (isContainer(node)) {
+      const spot = { x: node.position.x, y: node.position.y - above(node) };
+      node.position = freeSpot(siblings(graph, parent), spot, blockSize(node));
     }
     setOffer(null);
     if (picker?.edge) {
@@ -204,13 +234,28 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     incompatible,
     center,
     add,
+    /** A step dragged from the picker: into the container under it, or onto the canvas. */
+    dropStep: (kind: NodeKind, at: XY) => {
+      const parent = containerAt(store.getState().nodes, at, kind)?.id;
+      const corner = { x: at.x - CARD_SIZE / 2, y: at.y - CARD_SIZE / 2 };
+      add(kind, within(parent, corner), parent);
+    },
+    /** Opens the picker for a step after `source`, at a point of the canvas. */
+    appendAt: (source: string, port: string, at: XY) => {
+      const parent = parentOf(source);
+      openPicker({ source, port, parent, at: within(parent, at) });
+    },
+    addInside: (parent: string) => openPicker({ parent, at: { x: INSIDE.left, y: INSIDE.top } }),
     addTrigger,
     append: (source: string, port: string) => {
       const node = graph.nodes.find((item) => item.key === source);
-      if (node) openPicker({ source, port, at: spotAfter(graph, node, port) });
+      if (node)
+        openPicker({ source, port, parent: parentOf(source), at: spotAfter(graph, node, port) });
     },
-    insertInto: (id: string, at: XY) =>
-      openPicker({ edge: store.getState().edges.find((edge) => edge.id === id), at }),
+    insertInto: (id: string, at: XY) => {
+      const edge = store.getState().edges.find((item) => item.id === id);
+      openPicker({ edge, at, parent: parentOf(edge?.source) });
+    },
     disconnect: (id: string) =>
       store.getState().commit(({ edges }) => ({ edges: edges.filter((edge) => edge.id !== id) })),
     remove,
@@ -239,7 +284,12 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     tidy: async () => {
       const places = await arrange(graph);
       store.getState().commit(({ nodes }) => ({
-        nodes: nodes.map((node) => ({ ...node, position: places.get(node.id) ?? node.position })),
+        nodes: nodes.map((node) => {
+          const place = places.get(node.id);
+          if (!place) return node;
+          const { size, ...position } = place;
+          return { ...node, position, ...size };
+        }),
       }));
       // The canvas takes the new positions first.
       requestAnimationFrame(() => void fitView({ maxZoom: 1, padding: FIT_PADDING }));
@@ -255,6 +305,8 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
           .commit((state) => withStep(state, target.key, { settings: target.settings }));
       setOffer(null);
     },
+    /** A frame was resized: it still holds all its steps. */
+    resized: () => store.getState().drop(({ nodes }) => ({ nodes: fitContainers(nodes) })),
     ...useClipboard({ store, graph, catalog, center, remove }),
   };
 }
@@ -274,10 +326,10 @@ function useClipboard({ store, graph, catalog, center, remove }: ClipboardOption
         .nodes.filter((node) => node.selected)
         .map((node) => node.id),
     );
-  const place = (text: string, at: XY): boolean => {
+  const place = (text: string, at: XY, parent?: string | null): boolean => {
     const clip = readClip(text, catalog);
     if (!clip) return false;
-    const pasted = pasteSteps(graph, clip, at);
+    const pasted = pasteSteps(graph, clip, at, parent);
     const flow = toFlow(pasted);
     store.getState().commit(({ nodes, edges }) => ({
       nodes: [...nodes, ...flow.nodes],
@@ -309,11 +361,21 @@ function useClipboard({ store, graph, catalog, center, remove }: ClipboardOption
     duplicate: (keys: ReadonlySet<string> = selected()) => {
       const text = copySteps(graph, keys);
       if (text === null) return;
-      const copied = graph.nodes.filter((node) => keys.has(node.key) && node.type !== "start");
-      place(text, {
-        x: Math.min(...copied.map((node) => node.position.x)),
-        y: Math.min(...copied.map((node) => node.position.y)),
-      });
+      const copied = graph.nodes.filter(
+        (node) =>
+          keys.has(node.key) && node.type !== "start" && !(node.parent && keys.has(node.parent)),
+      );
+      // Copies stay in the container only when every step comes from that one.
+      const parents = new Set(copied.map((node) => node.parent ?? null));
+      const [parent] = parents.size === 1 ? parents : [];
+      place(
+        text,
+        {
+          x: Math.min(...copied.map((node) => node.position.x)),
+          y: Math.min(...copied.map((node) => node.position.y)),
+        },
+        parent,
+      );
     },
     /** The menu has no clipboard event to use, so it asks the browser. */
     copyFromMenu: () => write(copy()),
@@ -332,6 +394,11 @@ function useClipboard({ store, graph, catalog, center, remove }: ClipboardOption
       if (!place(text, center())) toast.add({ title: t("workflows.canvas.notSteps") });
     },
   };
+}
+
+/** How much higher a container starts than a card whose connections run at the same height. */
+function above(node: GraphNode) {
+  return isContainer(node) ? (cardSize(node).height - CARD_SIZE) / 2 : 0;
 }
 
 function linkInto(source: string, node: GraphNode): Edge {

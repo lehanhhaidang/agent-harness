@@ -2,9 +2,12 @@
 
 from collections.abc import Iterable
 
-from domain.workflows.graph import Edge, Graph, Node, Problem, reachable, sorted_keys
-from domain.workflows.nodes import REGISTRY, can_disable, handles, node_problems
+from domain.workflows.graph import Edge, Graph, Node, Problem, children, reachable, sorted_keys
+from domain.workflows.nodes import REGISTRY, can_disable, handles, is_container, node_problems
 from enums.workflows import NodeType
+
+NOT_INSIDE = frozenset({NodeType.START, NodeType.END, NodeType.FOR_EACH, NodeType.LOOP})
+"""Steps a container cannot hold: a run's ends, and other containers."""
 
 
 def publish_problems(graph: Graph) -> list[Problem]:
@@ -22,19 +25,34 @@ def structure_problems(graph: Graph) -> list[Problem]:
     for node in graph.nodes:
         if node.disabled and not can_disable(node):
             problems.append(Problem("cannot_disable", node.key))
-        if node.parent and not _is_container(graph.by_key.get(node.parent)):
+        if node.parent and not is_container(graph.by_key.get(node.parent)):
             problems.append(Problem("unknown_container", node.key))
+    problems.extend(_container_problems(graph))
     if len(sorted_keys(graph)) != len(graph.nodes):
         problems.append(Problem("cycle"))
     if len(starts) == 1:
         reached = reachable(graph, starts[0].key)
-        problems.extend(Problem("unreachable", node.key) for node in graph.nodes if node.key not in reached)
+        # With one entry and no cycle, every step inside a container is reached from that entry.
+        inside = {node.key for node in graph.nodes if _container_of(graph, node)}
+        problems.extend(Problem("unreachable", node.key) for node in graph.nodes if node.key not in reached | inside)
     return problems
 
 
-def _is_container(node: Node | None) -> bool:
-    spec = REGISTRY.get((node.type, node.version)) if node else None
-    return bool(spec and spec.container)
+def _container_of(graph: Graph, node: Node) -> str | None:
+    return node.parent if node.parent and is_container(graph.by_key.get(node.parent)) else None
+
+
+def _container_problems(graph: Graph) -> Iterable[Problem]:
+    for node in graph.nodes:
+        if node.parent and node.type in NOT_INSIDE:
+            yield Problem("container_depth", node.key)
+        if not is_container(node) or node.disabled:
+            continue
+        inner = children(graph, node.key)
+        if not inner.nodes:
+            yield Problem("container_empty", node.key)
+        elif sum(not inner.incoming(child.key) for child in inner.nodes) != 1:
+            yield Problem("container_entry", node.key)
 
 
 def _pair_problems(graph: Graph) -> Iterable[Problem]:
@@ -58,6 +76,8 @@ def _edge_problems(graph: Graph) -> Iterable[Problem]:
             yield Problem("unknown_handle", source.key, edge.handle)
         if target.type is NodeType.START or edge.source == edge.target:
             yield Problem("invalid_edge", target.key)
+        if _container_of(graph, source) != _container_of(graph, target):
+            yield Problem("edge_crosses_container", target.key)
         spec = REGISTRY.get((target.type, target.version))
         if spec and spec.input_ports and edge.target_port not in spec.input_ports:
             yield Problem("invalid_target_port", target.key, edge.target_port)
