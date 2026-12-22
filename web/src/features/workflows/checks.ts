@@ -72,7 +72,6 @@ function structureProblems(graph: Graph): Problem[] {
   const byKey = new Map(graph.nodes.map((node) => [node.key, node]));
   const starts = graph.nodes.filter((node) => node.type === "start");
   if (starts.length !== 1) problems.push(problem("one_start_needed"));
-  if (!graph.nodes.some((node) => node.type === "end")) problems.push(problem("end_needed"));
   for (const node of graph.nodes) {
     const ports = inputsOf(node);
     if (ports.length > 1)

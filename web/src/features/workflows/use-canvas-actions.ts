@@ -29,7 +29,9 @@ import {
   withStep,
 } from "./graph-store";
 import { type Insertion, insertStep } from "./insertion";
+import { STEP_X } from "./node-size";
 import { roomInside, spotAfter } from "./placement";
+import { type TriggerKind, TRIGGERS } from "./triggers";
 import { FIT_PADDING } from "./viewport";
 
 type XY = { x: number; y: number };
@@ -83,7 +85,7 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     const definition = catalog
       .filter((def) => def.type === kind)
       .toSorted((a, b) => b.version - a.version)[0];
-    if (!definition || kind === "start") return null;
+    if (!definition) return null;
     return {
       key: newKey(
         kind,
@@ -120,9 +122,29 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     return true;
   };
 
+  /** Adds the workflow's trigger, joined to the one step nothing leads to yet. */
+  const addTrigger = (kind: TriggerKind, at: XY) => {
+    const roots = graph.nodes.filter(
+      (node) => !graph.edges.some((edge) => edge.target === node.key),
+    );
+    const [first] = roots.length === 1 ? roots : [];
+    const spot = first ? { x: first.position.x - STEP_X, y: first.position.y } : at;
+    const node = stepOf("start", spot);
+    if (!node) return;
+    node.settings = TRIGGERS.find((trigger) => trigger.kind === kind)?.settings() ?? {};
+    store.getState().commit(({ nodes, edges }) => ({
+      nodes: [...nodes, ...stepNodes([node])],
+      edges: [...edges, ...(first ? [linkInto(node.key, first)] : [])],
+    }));
+    closePicker();
+    store.getState().select([node.key]);
+  };
+
   const add = (kind: NodeKind, at: XY) => {
     const node = stepOf(kind, at);
-    if (!node) return;
+    if (!node || kind === "start") return;
+    // As in other workflow editors, a first step that is not a trigger brings the manual one.
+    const trigger = graph.nodes.length ? null : stepOf("start", { x: at.x - STEP_X, y: at.y });
     const source = picker?.edge?.source ?? picker?.source;
     const port = picker?.edge?.sourceHandle ?? picker?.port ?? "out";
     const input = node.definition?.input_ports[0];
@@ -160,8 +182,8 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
           ]
         : [];
       store.getState().commit(({ nodes, edges }) => ({
-        nodes: [...nodes, ...stepNodes([node])],
-        edges: [...edges, ...link],
+        nodes: [...nodes, ...stepNodes(trigger ? [trigger, node] : [node])],
+        edges: [...edges, ...(trigger ? [linkInto(trigger.key, node)] : link)],
       }));
     }
     onAdded(kind);
@@ -182,6 +204,7 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     incompatible,
     center,
     add,
+    addTrigger,
     append: (source: string, port: string) => {
       const node = graph.nodes.find((item) => item.key === source);
       if (node) openPicker({ source, port, at: spotAfter(graph, node, port) });
@@ -309,6 +332,15 @@ function useClipboard({ store, graph, catalog, center, remove }: ClipboardOption
       if (!place(text, center())) toast.add({ title: t("workflows.canvas.notSteps") });
     },
   };
+}
+
+function linkInto(source: string, node: GraphNode): Edge {
+  return connectionEdge({
+    source,
+    sourceHandle: "out",
+    target: node.key,
+    targetHandle: node.definition?.input_ports[0] ?? "in",
+  });
 }
 
 function stepNodes(nodes: GraphNode[]) {

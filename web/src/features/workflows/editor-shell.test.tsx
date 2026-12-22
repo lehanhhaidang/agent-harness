@@ -91,7 +91,7 @@ const workflow = {
   ],
 } as unknown as WorkflowResponse;
 
-function renderEditor() {
+function renderEditor(shown = workflow) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: Infinity, retry: false } },
   });
@@ -124,7 +124,7 @@ function renderEditor() {
       <I18nextProvider i18n={createI18n("en")}>
         <ToastProvider>
           <ReactFlowProvider>
-            <Editor workflow={workflow} onRestored={() => undefined} />
+            <Editor workflow={shown} onRestored={() => undefined} />
           </ReactFlowProvider>
         </ToastProvider>
       </I18nextProvider>
@@ -204,4 +204,24 @@ it("runs with Ctrl+Enter, one request at a time", async () => {
   fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
   expect(post).toHaveBeenCalledTimes(1);
   post.mockRestore();
+});
+
+it("starts from an empty canvas: a first step brings its trigger, or a trigger is picked", async () => {
+  const empty = { ...workflow, draft: { version: 1, nodes: [], edges: [] } } as WorkflowResponse;
+  const view = renderEditor(empty);
+  expect(screen.queryByRole("button", { name: "Test run" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Add the first step" }));
+  const search = screen.getByLabelText("Search nodes or aliases");
+  fireEvent.change(search, { target: { value: "mustache" } });
+  fireEvent.keyDown(search, { key: "Enter" });
+  await waitFor(() => expect(cards(view)).toEqual(["start", "template"]));
+  fireEvent.keyDown(document.body, { key: "+" });
+  expect(screen.queryByRole("button", { name: /On a schedule/ })).toBeNull();
+  cleanup();
+
+  const again = renderEditor(empty);
+  fireEvent.click(screen.getByRole("button", { name: "Add the first step" }));
+  fireEvent.click(screen.getByRole("button", { name: /On a schedule/ }));
+  await waitFor(() => expect(cards(again)).toEqual(["start"]));
+  expect(screen.getByRole("button", { name: "Test run" })).toBeDefined();
 });

@@ -137,6 +137,18 @@
         "stop_error": "Ends the run as failed, with your message.",
         "no_op": "Passes data through unchanged."
       }
+    },
+    "starts": {
+      "title": "Triggers",
+      "first": "Add the first step",
+      "manual": "Run by hand",
+      "schedule": "On a schedule",
+      "webhook": "On a webhook call",
+      "about": {
+        "manual": "Runs when you press the run button.",
+        "schedule": "Runs every day, week, or at any time you set.",
+        "webhook": "Runs when another app sends data to its address."
+      }
     }
   }
 }

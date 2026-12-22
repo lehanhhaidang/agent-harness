@@ -899,7 +899,15 @@ def _start_key(run: RunRecord) -> str:
 
 
 def _end_outputs(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
+    """What the End steps name. A workflow without one gives the outputs of the last step that ran."""
     outputs: dict[str, Any] = {}
+    if not any(node.type is NodeType.END for node in graph.nodes):
+        done = [
+            (node.finished_at, node.key)
+            for node in nodes.values()
+            if node.status is NodeRunStatus.SUCCEEDED and node.finished_at
+        ]
+        return dict(nodes[max(done)[1]].outputs) if done else {}
     for node in graph.nodes:
         run = nodes.get(node.key)
         if node.type is NodeType.END and run is not None and run.status is NodeRunStatus.SUCCEEDED:

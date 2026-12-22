@@ -16996,7 +16996,7 @@
         ]
       },
       "post": {
-        "description": "A new workflow, off, whose draft is a Start node joined to an End node.",
+        "description": "A new workflow, off, whose draft is empty.",
         "operationId": "create_workflow",
         "requestBody": {
           "content": {

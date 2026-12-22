@@ -7,6 +7,7 @@ import type { WorkflowResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
 import type { NodeKind } from "./graph";
 import { ICONS } from "./node-card";
+import { type TriggerKind, TRIGGERS } from "./triggers";
 
 export const STEP_MIME = "application/x-workflow-step";
 type Catalog = WorkflowResponse["catalog"];
@@ -39,6 +40,7 @@ export function NodePicker({
   recent,
   favorites,
   toggle,
+  onTrigger,
 }: {
   catalog: Catalog;
   onPick: (kind: NodeKind) => void;
@@ -46,6 +48,8 @@ export function NodePicker({
   recent: NodeKind[];
   favorites: NodeKind[];
   toggle: (kind: NodeKind) => void;
+  /** Offers the ways to start; only while the workflow has no trigger yet. */
+  onTrigger?: (kind: TriggerKind) => void;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -91,6 +95,11 @@ export function NodePicker({
       )
       .map((item) => item.def);
   }, [catalog, query, label, group, favorites, recent]);
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const triggers = TRIGGERS.filter(({ kind }) => {
+    const text = `${t(`workflows.starts.${kind}`)} ${kind}`.toLowerCase();
+    return onTrigger && words.every((word) => text.includes(word));
+  });
   const windowed = results.length > 60;
   const start = windowed ? Math.max(0, Math.floor(offset / 44) - 5) : 0;
   const visible = windowed ? results.slice(start, start + 40) : results;
@@ -123,6 +132,8 @@ export function NodePicker({
               close();
               return;
             }
+            if (event.key === "Enter" && !results.length && triggers[0])
+              onTrigger?.(triggers[0].kind);
             if (!results.length) return;
             if (event.key === "Enter") {
               const item = results[index];
@@ -154,7 +165,34 @@ export function NodePicker({
           if (windowed) setOffset(event.currentTarget.scrollTop);
         }}
       >
-        {!results.length ? (
+        {triggers.length ? (
+          <section aria-label={t("workflows.starts.title")}>
+            <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted">
+              {t("workflows.starts.title")}
+            </h3>
+            {triggers.map(({ kind, icon: Icon }) => (
+              <button
+                key={kind}
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm hover:bg-foreground/5"
+                onClick={() => onTrigger?.(kind)}
+              >
+                <span className="wf-node" data-kind="start" data-group="flow">
+                  <span className="wf-node-icon block rounded-control bg-foreground/5 p-1.5">
+                    <Icon size={18} aria-hidden="true" />
+                  </span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate">{t(`workflows.starts.${kind}`)}</span>
+                  <span className="line-clamp-2 text-xs text-muted">
+                    {t(`workflows.starts.about.${kind}`)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </section>
+        ) : null}
+        {!results.length && !triggers.length ? (
           <p role="status" className="px-2 py-6 text-sm text-muted">
             {t("workflows.editor.none")}
           </p>

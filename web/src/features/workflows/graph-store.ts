@@ -159,9 +159,9 @@ export function withStep(canvas: Canvas, key: string, change: Partial<GraphNode>
   };
 }
 
-/** The canvas without these steps, their connections, and these notes. Start always stays. */
+/** The canvas without these steps, their connections, and these notes. */
 export function withoutSteps(canvas: Canvas, keys: ReadonlySet<string>): Partial<Canvas> {
-  const nodes = canvas.nodes.filter((item) => !keys.has(item.id) || item.deletable === false);
+  const nodes = canvas.nodes.filter((item) => !keys.has(item.id));
   const left = new Set(nodes.map((item) => item.id));
   return {
     nodes,
