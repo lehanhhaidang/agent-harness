@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  apiErrorCode,
   type WorkflowRunResponse,
   type Attempt,
   listWorkflowRunsOptions,
@@ -16,8 +17,8 @@ import {
 } from "@/shared/api";
 import { Maximize2, Minimize2, X, TriangleAlert } from "lucide-react";
 import { Payload } from "./payload";
-import { apiErrorCode } from "@/shared/api";
-import { Button, cx } from "@/shared/ui";
+import { useFormat } from "@/shared/i18n";
+import { Button, CompactSelect, cx, Disclosure, IconButton } from "@/shared/ui";
 import { outdated } from "./canvas-run";
 import type { Graph, GraphNode } from "./graph";
 import { WorkflowReconciliation } from "./control-settings";
@@ -36,17 +37,29 @@ export function Timeline({
   const [filter, setFilter] = useState("");
   const stop = useMutation(stopWorkflowRunMutation());
   const errorText = useApiErrorText();
+  const format = useFormat();
   const runs = useQuery({
     ...listWorkflowRunsOptions({ path: { workflow_id: workflowId } }),
     refetchInterval: runId ? 5000 : false,
   });
   const { data } = useRun(runId);
+  const steps = new Map((data?.graph as Graph | undefined)?.nodes.map((step) => [step.key, step]));
+  const nameOf = (key: string) => {
+    const step = steps.get(key);
+    return step ? step.title || t(`workflows.nodes.${step.type}`) : key;
+  };
+  const wanted = search.trim().toLowerCase();
+  const shown = data?.nodes.filter(
+    (n) =>
+      (!filter || n.status === filter) &&
+      (n.key.toLowerCase().includes(wanted) || nameOf(n.key).toLowerCase().includes(wanted)),
+  );
   return (
-    <footer className="flex shrink-0 items-center gap-3 overflow-x-auto border-t border-border bg-surface px-3 py-2 text-xs whitespace-nowrap">
+    <footer className="flex shrink-0 items-center gap-2 overflow-x-auto border-t border-border bg-surface px-3 py-2 text-xs whitespace-nowrap">
       <WorkflowReconciliation workflowId={workflowId} />
-      <select
-        className="max-w-56 rounded-control border border-border bg-surface p-1"
-        aria-label={t("workflows.editor.history")}
+      <CompactSelect
+        className="w-56 shrink-0"
+        label={t("workflows.editor.history")}
         value={runId ?? ""}
         onChange={(e) => onRun(e.target.value)}
       >
@@ -55,17 +68,13 @@ export function Timeline({
         </option>
         {runs.data?.map((item) => (
           <option key={item.id} value={item.id}>
-            {new Date(item.created_at).toLocaleString()} · {t(`workflows.states.${item.status}`)}
+            {format.dateTime(item.created_at)} · {t(`workflows.states.${item.status}`)}
           </option>
         ))}
-      </select>
-      {data ? (
-        <strong>
-          {t(`workflows.states.${data.status}`)} · {data.working_ms} ms
-        </strong>
-      ) : null}
+      </CompactSelect>
       {data && !data.finished_at ? (
         <Button
+          size="sm"
           variant="danger"
           disabled={data.stop_requested || stop.isPending}
           onClick={() => stop.mutate({ path: { run_id: data.id } })}
@@ -73,19 +82,26 @@ export function Timeline({
           {t("workflows.stop")}
         </Button>
       ) : null}
-      {stop.isError ? <p role="alert">{errorText(stop.error)}</p> : null}
+      {stop.isError ? (
+        <p role="alert" className="text-danger">
+          {errorText(stop.error)}
+        </p>
+      ) : null}
       {data ? (
         <>
+          <span className="text-muted tabular-nums">
+            {t("workflows.took", { ms: data.working_ms })}
+          </span>
           <input
-            className="w-32 rounded-control border border-border p-1"
+            className="h-7 w-32 shrink-0 rounded-control border border-border bg-surface px-2 placeholder:text-muted"
             value={search}
             aria-label={t("workflows.editor.searchLog")}
             placeholder={t("workflows.editor.searchLog")}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <select
-            className="bg-surface"
-            aria-label={t("workflows.editor.all")}
+          <CompactSelect
+            className="w-32 shrink-0"
+            label={t("workflows.canvas.filterByState")}
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           >
@@ -95,27 +111,18 @@ export function Timeline({
                 {t(`workflows.states.${key}`)}
               </option>
             ))}
-          </select>
+          </CompactSelect>
         </>
       ) : null}
-      {data?.nodes
-        .filter(
-          (n) =>
-            (!filter || n.status === filter) && n.key.toLowerCase().includes(search.toLowerCase()),
-        )
-        .map((n) => (
-          <button
-            key={n.key}
-            type="button"
-            className={cx(
-              "cursor-pointer rounded-control border border-border px-2 py-1 hover:bg-foreground/5",
-              n.status === "failed" && "text-danger",
-            )}
-            onClick={() => select(n.key)}
-          >
-            {n.key} · {t(`workflows.states.${n.status}`)} {n.attempts > 1 ? "×" + n.attempts : ""}
-          </button>
-        ))}
+      {shown?.map((n) => (
+        <Button key={n.key} size="sm" variant="secondary" onClick={() => select(n.key)}>
+          {nameOf(n.key)}
+          <span className={n.status === "failed" ? "text-danger" : "text-muted"}>
+            {t(`workflows.states.${n.status}`)}
+            {n.attempts > 1 ? ` ×${n.attempts}` : null}
+          </span>
+        </Button>
+      ))}
     </footer>
   );
 }
@@ -196,31 +203,78 @@ export function Inspector(props: Props) {
         "flex min-h-0 flex-col border-l border-border bg-surface",
         expanded
           ? "absolute inset-0 z-30"
-          : "absolute inset-y-0 right-0 z-10 w-full md:relative md:w-96 md:shrink-0",
+          : "absolute inset-0 z-30 md:relative md:inset-auto md:z-10 md:w-96 md:shrink-0",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
-        <strong className="max-w-60 truncate text-sm">
+      <div className="flex items-center gap-1.5 border-b border-border py-2 pr-2 pl-4">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
           {node.title || t(`workflows.nodes.${node.type}`)}
-        </strong>
-        {(["node", "until"] as const).map((mode) => (
-          <RunDialog
-            key={mode}
-            mode={mode}
-            target={node.key}
-            revision={props.revision}
-            graph={props.graph}
-            workflowId={props.workflowId}
-            disabled={props.disabled}
-            onStarted={props.onRun}
-          >
-            {t(`workflows.editor.${mode}`)}
-          </RunDialog>
-        ))}
+        </h2>
+        {node.type === "start"
+          ? null
+          : (["until", "node"] as const).map((mode) => (
+              <RunDialog
+                key={mode}
+                mode={mode}
+                target={node.key}
+                revision={props.revision}
+                graph={props.graph}
+                workflowId={props.workflowId}
+                disabled={props.disabled}
+                onStarted={props.onRun}
+                variant={mode === "node" ? "secondary" : "ghost"}
+              >
+                {t(`workflows.editor.${mode}`)}
+              </RunDialog>
+            ))}
+        {props.onExpand ? (
+          <span className="contents max-md:hidden">
+            <IconButton
+              label={t(expanded ? "workflows.editor.minimize" : "workflows.editor.expand")}
+              onClick={() => props.onExpand?.(!expanded)}
+            >
+              {expanded ? (
+                <Minimize2 size={16} aria-hidden="true" />
+              ) : (
+                <Maximize2 size={16} aria-hidden="true" />
+              )}
+            </IconButton>
+          </span>
+        ) : null}
+        <IconButton label={t("workflows.editor.close")} onClick={close}>
+          <X size={16} aria-hidden="true" />
+        </IconButton>
+      </div>
+      {stale || expired || attempts.isError || runError ? (
+        <p
+          role={stale && !expired && !runError && !attempts.isError ? "status" : "alert"}
+          className="border-b border-border bg-warning/10 px-4 py-1.5 text-xs"
+        >
+          {expired
+            ? t("workflows.editor.expired")
+            : runError || attempts.isError
+              ? errorText(runError ?? attempts.error)
+              : t("workflows.editor.stale")}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 text-sm">
+        <div className={cx("flex gap-4", expanded && "lg:hidden")}>
+          {(["input", "parameters", "output"] as const).map((key) => (
+            <button
+              type="button"
+              aria-pressed={key === tab}
+              className="-mb-px cursor-pointer border-b-2 border-transparent py-2 font-medium text-muted hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
+              key={key}
+              onClick={() => setTab(key)}
+            >
+              {t(`workflows.editor.${key}`)}
+            </button>
+          ))}
+        </div>
         {attempt ? (
-          <select
-            className="bg-surface"
-            aria-label={t("workflows.editor.attempt")}
+          <CompactSelect
+            className="my-1.5"
+            label={t("workflows.editor.attempt")}
             value={attempt.attempt}
             onChange={(e) => {
               setNumber(Number(e.target.value));
@@ -228,55 +282,11 @@ export function Inspector(props: Props) {
           >
             {choices.map((a) => (
               <option key={a.attempt} value={a.attempt}>
-                {t("workflows.editor.attempt")} {a.attempt} · {a.source} ·{" "}
-                {t(`workflows.states.${a.status}`)}
+                {t("workflows.editor.attempt")} {a.attempt} · {t(`workflows.states.${a.status}`)}
               </option>
             ))}
-          </select>
+          </CompactSelect>
         ) : null}
-        {stale ? (
-          <span role="status" className="text-xs">
-            {t("workflows.editor.stale")}
-          </span>
-        ) : null}
-        {expired ? (
-          <span role="alert">{t("workflows.editor.expired")}</span>
-        ) : attempts.isError || runError ? (
-          <span role="alert">{errorText(runError ?? attempts.error)}</span>
-        ) : null}
-        {props.onExpand ? (
-          <button
-            type="button"
-            className="ml-auto rounded-control p-2 hover:bg-foreground/5"
-            aria-label={t(expanded ? "workflows.editor.minimize" : "workflows.editor.expand")}
-            onClick={() => props.onExpand?.(!expanded)}
-          >
-            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="cursor-pointer rounded-control p-2 hover:bg-foreground/5"
-          aria-label={t("workflows.editor.close")}
-          onClick={close}
-        >
-          <X size={16} />
-        </button>
-      </div>
-      <div
-        className={cx("flex gap-3 border-b border-border px-3 text-sm", expanded && "lg:hidden")}
-      >
-        {(["input", "parameters", "output"] as const).map((key) => (
-          <button
-            type="button"
-            aria-pressed={key === tab}
-            className="border-b-2 border-transparent py-2 aria-pressed:border-primary aria-pressed:text-primary"
-            key={key}
-            onClick={() => setTab(key)}
-          >
-            {t(`workflows.editor.${key}`)}
-          </button>
-        ))}
       </div>
       <div
         className={cx(
@@ -350,6 +360,7 @@ function DataPanel({
 }: DataProps) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
+  const format = useFormat();
   const result = run?.nodes.find((n) => n.key === node.key);
   const pins = useQuery(listWorkflowPinsOptions({ path: { workflow_id: workflowId } }));
   const pin = useMutation(putWorkflowPinMutation());
@@ -361,13 +372,15 @@ function DataPanel({
   const path = { workflow_id: workflowId, key: node.key, handle };
   const pinned = pins.data?.find((p) => p.key === node.key && p.handle === handle);
   const error = pin.error ?? remove.error ?? pins.error;
+  const snapshot = run?.graph as Graph | undefined;
+  const incoming = snapshot?.edges.filter((edge) => edge.target === node.key) ?? [];
   const refresh = () => {
     void pins.refetch();
   };
   return (
     <section className="space-y-4 p-4 text-sm">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
-        {t(`workflows.editor.${part}`)} · {node.key}
+        {t(`workflows.editor.${part}`)}
       </h3>
       {error ? (
         <p role="alert" className="text-danger">
@@ -377,38 +390,36 @@ function DataPanel({
       {part === "output" ? (
         <>
           {current?.error_code ? (
-            <p role="alert" className="text-danger">
-              <TriangleAlert size={16} className="inline" /> {current.error_code}{" "}
-              {current.error_message}
+            <div role="alert" className="flex flex-col items-start gap-2 text-danger">
+              <p>
+                <TriangleAlert size={16} aria-hidden="true" className="inline" />{" "}
+                {current.error_code} {current.error_message}
+              </p>
               {onLocate ? (
-                <button
-                  type="button"
-                  className="mt-2 block rounded-control border border-danger/30 px-2 py-1 font-medium"
-                  onClick={onLocate}
-                >
+                <Button size="sm" variant="secondary" onClick={onLocate}>
                   {t("workflows.editor.goTo")}
-                </button>
+                </Button>
               ) : null}
-            </p>
+            </div>
           ) : null}
           {ports.length > 1 ? (
-            <select
-              className="bg-surface"
-              aria-label={t("workflows.editor.output")}
+            <CompactSelect
+              className="self-start"
+              label={t("workflows.editor.output")}
               value={handle}
               onChange={(e) => setPort(e.target.value)}
             >
               {ports.map((key) => (
                 <option key={key}>{key}</option>
               ))}
-            </select>
+            </CompactSelect>
           ) : null}
           {run?.origins[node.key]?.[handle] ? (
             <code className="block text-xs">{run.origins[node.key]?.[handle]}</code>
           ) : null}
           {pinned ? (
-            <p className="text-xs">
-              {new Date(pinned.updated_at).toLocaleString()} {pinned.source_run_id}
+            <p className="text-xs text-muted">
+              {t("workflows.canvas.pinnedAt", { at: format.dateTime(pinned.updated_at) })}
             </p>
           ) : null}
           {pinned ? (
@@ -443,31 +454,38 @@ function DataPanel({
         </>
       ) : (
         <>
-          <Payload value={current?.inputs} source="" port="in" />
-          {((run?.graph as Graph | undefined)?.edges ?? [])
-            .filter((edge) => edge.target === node.key)
-            .map((edge) => {
-              const upstream = run?.nodes.find((n) => n.key === edge.source);
-              const value =
-                upstream?.ports[edge.handle] ??
-                (upstream?.handle === edge.handle ? upstream.outputs : undefined);
-              const bound = binding?.node_key === edge.source && binding.port === edge.handle;
-              return (
-                <div key={JSON.stringify(edge)}>
-                  <h4 className="my-2 font-mono">
-                    {edge.source} · {edge.handle}
-                  </h4>
-                  <Payload
-                    key={bound ? focus?.revision : undefined}
-                    focus={bound ? focus : undefined}
-                    path={bound ? binding.path : undefined}
-                    value={value}
-                    source={edge.source}
-                    port={edge.handle}
-                  />
-                </div>
-              );
-            })}
+          {incoming.length ? null : <p className="text-muted">{t("workflows.canvas.noInput")}</p>}
+          {incoming.map((edge) => {
+            const upstream = run?.nodes.find((n) => n.key === edge.source);
+            const value =
+              upstream?.ports[edge.handle] ??
+              (upstream?.handle === edge.handle ? upstream.outputs : undefined);
+            const bound = binding?.node_key === edge.source && binding.port === edge.handle;
+            const step = snapshot?.nodes.find((n) => n.key === edge.source);
+            return (
+              <div key={JSON.stringify(edge)} className="flex flex-col gap-2">
+                <h4 className="font-medium">
+                  {step ? step.title || t(`workflows.nodes.${step.type}`) : edge.source}
+                  {edge.handle === "out" ? null : (
+                    <span className="text-muted"> · {edge.handle}</span>
+                  )}
+                </h4>
+                <Payload
+                  key={bound ? focus?.revision : undefined}
+                  focus={bound ? focus : undefined}
+                  path={bound ? binding.path : undefined}
+                  value={value}
+                  source={edge.source}
+                  port={edge.handle}
+                />
+              </div>
+            );
+          })}
+          {current?.inputs ? (
+            <Disclosure variant="inline" title={t("workflows.canvas.resolvedSettings")}>
+              <Payload value={current.inputs} source="" port="in" />
+            </Disclosure>
+          ) : null}
         </>
       )}
     </section>

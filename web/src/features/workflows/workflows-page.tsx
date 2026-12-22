@@ -1,26 +1,26 @@
 "use client";
 
-import { ArrowRight, Workflow } from "lucide-react";
+import { Workflow } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
-import { TemplateSection } from "@/features/templates";
+import { TemplateDialog } from "@/features/templates";
 import { useApiErrorText, type WorkflowSummaryResponse } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
+import { ROUTES } from "@/shared/routes";
 import {
-  Badge,
-  CardGrid,
-  CardGridSkeleton,
   Field,
   FieldControl,
   FormDialog,
   FormError,
-  GRID_CARD_CLASS,
+  ListCard,
+  ListCardSkeleton,
   PageHeader,
   formText,
 } from "@/shared/ui";
 
+import { EnabledSwitch } from "./enabled-switch";
 import { ImportWorkflowButton } from "./package-actions";
 import { useCreateWorkflow, useWorkflows } from "./workflow-queries";
 
@@ -36,6 +36,7 @@ export function WorkflowsPage() {
         description={t("workflows.description")}
         actions={
           <>
+            <TemplateDialog kind="workflow" />
             <ImportWorkflowButton />
             <CreateWorkflowDialog />
           </>
@@ -43,58 +44,56 @@ export function WorkflowsPage() {
       />
       <FormError>{workflows.isError ? errorText(workflows.error) : null}</FormError>
       {!workflows.data && !workflows.isError ? (
-        <CardGridSkeleton cards={3} label={t("common.loading")} />
+        <ListCardSkeleton label={t("common.loading")} />
       ) : null}
       {workflows.data?.length === 0 ? (
         <p className="rounded-panel border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
           {t("workflows.empty")}
         </p>
       ) : null}
-      {workflows.data?.length ? <WorkflowGrid workflows={workflows.data} /> : null}
-      <TemplateSection kind="workflow" />
+      {workflows.data?.length ? <WorkflowList workflows={workflows.data} /> : null}
     </>
   );
 }
 
-function WorkflowGrid({ workflows }: { workflows: WorkflowSummaryResponse[] }) {
+function WorkflowList({ workflows }: { workflows: WorkflowSummaryResponse[] }) {
+  return (
+    <ListCard>
+      {workflows.map((workflow) => (
+        <WorkflowRow key={workflow.id} workflow={workflow} />
+      ))}
+    </ListCard>
+  );
+}
+
+/** One line per workflow; the whole row opens it, apart from the switch. */
+function WorkflowRow({ workflow }: { workflow: WorkflowSummaryResponse }) {
   const { t } = useTranslation();
   const format = useFormat();
   return (
-    <CardGrid>
-      {workflows.map((workflow) => (
-        <Link key={workflow.id} href={`/workflows/${workflow.id}`} className={GRID_CARD_CLASS}>
-          <div className="flex items-start justify-between gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-foreground/6 text-foreground">
-              <Workflow size={18} aria-hidden="true" />
-            </span>
-            <Badge tone={workflow.enabled ? "success" : "neutral"}>
-              {workflow.enabled ? t("workflows.on") : t("workflows.off")}
-            </Badge>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-sm font-medium text-foreground">{workflow.name}</span>
-            {workflow.description ? (
-              <span className="line-clamp-2 text-xs text-muted">{workflow.description}</span>
-            ) : null}
-          </div>
-          <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted">
-            <span className="truncate">
-              {workflow.published_version
-                ? t("workflows.version", { version: workflow.published_version })
-                : t("workflows.unpublished")}
-              {workflow.next_run_at
-                ? ` · ${t("workflows.nextRun", { at: format.dateTime(workflow.next_run_at) })}`
-                : null}
-            </span>
-            <ArrowRight
-              size={15}
-              aria-hidden="true"
-              className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
-            />
-          </div>
+    <div className="relative flex items-center gap-4 px-4 py-2.5 text-sm hover:bg-foreground/4">
+      <Workflow size={16} aria-hidden="true" className="shrink-0 text-muted" />
+      <div className="flex min-w-0 flex-1 items-baseline gap-3">
+        <Link
+          href={ROUTES.workflow(workflow.id)}
+          title={workflow.description || undefined}
+          className="truncate font-medium after:absolute after:inset-0"
+        >
+          {workflow.name}
         </Link>
-      ))}
-    </CardGrid>
+        <span className="shrink-0 text-xs text-muted">
+          {workflow.published_version
+            ? t("workflows.version", { version: workflow.published_version })
+            : t("workflows.unpublished")}
+        </span>
+      </div>
+      <span className="hidden shrink-0 text-xs text-muted tabular-nums md:block">
+        {workflow.next_run_at
+          ? t("workflows.canvas.nextRun", { at: format.dateTime(workflow.next_run_at) })
+          : t("workflows.canvas.edited", { at: format.dateTime(workflow.updated_at) })}
+      </span>
+      <EnabledSwitch describe workflow={workflow} className="relative z-10 shrink-0" />
+    </div>
   );
 }
 
@@ -114,7 +113,7 @@ function CreateWorkflowDialog() {
       onSubmit={(form) =>
         create.mutate(
           { body: { name: formText(form, "name"), description: formText(form, "description") } },
-          { onSuccess: (workflow) => router.push(`/workflows/${workflow.id}`) },
+          { onSuccess: (workflow) => router.push(ROUTES.workflow(workflow.id)) },
         )
       }
     >

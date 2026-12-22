@@ -38,7 +38,24 @@
           "left": "Giữ toàn bộ A",
           "full": "Giữ cả hai bên"
         }
-      }
+      },
+      "backToList": "Về danh sách workflow",
+      "tabs": "Các trang của workflow",
+      "editor": "Trình soạn",
+      "more": "Thao tác khác",
+      "controls": "Khung nhìn",
+      "fit": "Vừa màn hình",
+      "zoomIn": "Phóng to",
+      "zoomOut": "Thu nhỏ",
+      "tools": "Công cụ",
+      "addNote": "Thêm ghi chú",
+      "runDetails": "Chi tiết bước",
+      "noInput": "Chạy workflow để xem dữ liệu bước này nhận được.",
+      "resolvedSettings": "Cấu hình dùng trong lần chạy này",
+      "filterByState": "Lọc theo trạng thái",
+      "pinnedAt": "Đã ghim lúc {{at}}",
+      "nextRun": "Chạy tiếp lúc {{at}}",
+      "edited": "Sửa lúc {{at}}"
     }
   }
 }

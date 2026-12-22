@@ -3,9 +3,9 @@
 import "@xyflow/react/dist/style.css";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Background, Controls, ReactFlow, ReactFlowProvider } from "@xyflow/react";
+import { Background, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,22 +13,24 @@ import {
   listWorkflowRunsOptions,
   stopWorkflowRunMutation,
   useApiErrorText,
+  type WorkflowResponse,
   type WorkflowRunResponse,
   type WorkflowRunStatus,
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
-import { Badge, type BadgeTone, Button, cx, FormError, ListCard, PageHeader } from "@/shared/ui";
+import { Badge, type BadgeTone, Button, cx, FormError, PanelSkeleton } from "@/shared/ui";
 
-import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
-
-import { type Graph, toFlow, withCatalog } from "./graph";
-import { FIT_PADDING } from "./viewport";
 import { CanvasViewProvider } from "./canvas-context";
+import { CanvasControls } from "./canvas-controls";
 import { edgeStatuses, stepStatuses } from "./canvas-run";
+import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { FlowEdge } from "./flow-edge";
+import { type Graph, toFlow, withCatalog } from "./graph";
 import { NodeCard } from "./node-card";
 import { NodeRunDetails, useRun } from "./run-panel";
+import { FIT_PADDING } from "./viewport";
+import { WorkflowHeader } from "./workflow-header";
 import { useWorkflow } from "./workflow-queries";
 
 const NODE_TYPES = { step: NodeCard };
@@ -43,99 +45,129 @@ const TONES: Record<WorkflowRunStatus, BadgeTone> = {
   stopped: "neutral",
 };
 
-/** A workflow's runs; opening one draws it on its own version's canvas (spec P4-06, item 7). */
+/** A workflow's runs beside the one on screen, drawn on its own version's canvas (spec P4-06, item 7). */
 export function WorkflowRunsPage({ workflowId }: { workflowId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const format = useFormat();
-  const router = useRouter();
-  const chosen = useSearchParams().get("run");
   const workflow = useWorkflow(workflowId);
+  if (workflow.isError)
+    return (
+      <div className="p-6">
+        <FormError>{errorText(workflow.error)}</FormError>
+      </div>
+    );
+  if (!workflow.data)
+    return (
+      <div className="p-6">
+        <PanelSkeleton label={t("common.loading")} />
+      </div>
+    );
+  return <Runs workflow={workflow.data} />;
+}
+
+function Runs({ workflow }: { workflow: WorkflowResponse }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const chosen = useSearchParams().get("run");
   const runs = useQuery({
-    ...listWorkflowRunsOptions({ path: { workflow_id: workflowId } }),
+    ...listWorkflowRunsOptions({ path: { workflow_id: workflow.id } }),
     refetchInterval: RUNS_POLL_MS,
   });
+  const runId = chosen ?? runs.data?.[0]?.id;
   return (
-    <>
-      <PageHeader
-        title={t("workflows.runsOf", { name: workflow.data?.name ?? "" })}
-        actions={
-          <Link href={ROUTES.workflow(workflowId)} className="text-sm text-primary hover:underline">
-            {t("workflows.backToCanvas")}
-          </Link>
-        }
-      />
-      <FormError>{runs.isError ? errorText(runs.error) : null}</FormError>
-      {chosen ? <RunView runId={chosen} /> : null}
-      {runs.data?.length === 0 ? (
-        <p className="text-sm text-muted">{t("workflows.noRuns")}</p>
-      ) : null}
-      {runs.data?.length ? (
-        <ListCard>
-          {runs.data.map((run) => (
-            <button
-              key={run.id}
-              type="button"
-              onClick={() => router.push(`/workflows/${workflowId}/runs?run=${run.id}`)}
-              aria-current={run.id === chosen || undefined}
-              className={cx(
-                "flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-foreground/4",
-                run.id === chosen && "bg-primary/8",
-              )}
-            >
-              <span className="flex items-center gap-2">
-                <Badge tone={TONES[run.status] ?? "neutral"}>
-                  {t(`workflows.states.${run.status}`)}
-                </Badge>
-                {t(`workflows.triggers.${run.trigger}`)}
-                {run.version ? <span className="text-xs text-muted">v{run.version}</span> : null}
-              </span>
-              <span className="text-xs text-muted tabular-nums">
-                {format.dateTime(run.created_at)} · {t("workflows.took", { ms: run.working_ms })}
-              </span>
-            </button>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <WorkflowHeader workflow={workflow} tab="runs" />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <nav
+          aria-label={t("workflows.runs")}
+          className="flex max-h-48 shrink-0 flex-col overflow-y-auto border-b border-border bg-surface md:max-h-none md:w-72 md:border-r md:border-b-0"
+        >
+          {runs.isError ? (
+            <div className="p-4">
+              <FormError>{errorText(runs.error)}</FormError>
+            </div>
+          ) : null}
+          {runs.data?.length === 0 ? (
+            <p className="p-4 text-sm text-muted">{t("workflows.noRuns")}</p>
+          ) : null}
+          {runs.data?.map((run) => (
+            <RunRow key={run.id} run={run} workflowId={workflow.id} active={run.id === runId} />
           ))}
-        </ListCard>
-      ) : null}
-    </>
+        </nav>
+        {runId ? <RunView key={runId} runId={runId} workflow={workflow} /> : null}
+      </div>
+    </div>
   );
 }
 
-function RunView({ runId }: { runId: string }) {
+type RunRowProps = {
+  run: Pick<
+    WorkflowRunResponse,
+    "id" | "status" | "trigger" | "version" | "created_at" | "working_ms"
+  >;
+  workflowId: string;
+  active: boolean;
+};
+
+function RunRow({ run, workflowId, active }: RunRowProps) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  return (
+    <Link
+      href={ROUTES.workflowRuns(workflowId, run.id)}
+      aria-current={active || undefined}
+      className={cx(
+        "flex flex-col gap-1.5 border-b border-border px-4 py-3 text-sm",
+        active ? "bg-primary/8" : "hover:bg-foreground/4",
+      )}
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="tabular-nums">{format.dateTime(run.created_at)}</span>
+        <Badge tone={TONES[run.status] ?? "neutral"}>{t(`workflows.states.${run.status}`)}</Badge>
+      </span>
+      <span className="text-xs text-muted tabular-nums">
+        {t(`workflows.triggers.${run.trigger}`)}
+        {run.version ? ` · v${run.version}` : null} · {t("workflows.took", { ms: run.working_ms })}
+      </span>
+    </Link>
+  );
+}
+
+function RunView({ runId, workflow }: { runId: string; workflow: WorkflowResponse }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
   const run = useRun(runId);
-  if (!run.data) return null;
+  if (!run.data)
+    return (
+      <div className="flex-1 p-6">
+        {run.isError ? (
+          <FormError>{errorText(run.error)}</FormError>
+        ) : (
+          <PanelSkeleton label={t("common.loading")} />
+        )}
+      </div>
+    );
   return (
     <ReactFlowProvider>
-      <RunCanvas run={run.data} />
+      <RunCanvas run={run.data} workflow={workflow} />
     </ReactFlowProvider>
   );
 }
 
-function RunCanvas({ run }: { run: WorkflowRunResponse }) {
+function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: WorkflowResponse }) {
   const { t } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const colorMode = useCanvasColorMode();
-  const graph = useWorkflowCatalog(run);
+  const graph = withCatalog(run.graph as Graph, workflow.catalog);
   const flow = toFlow(graph);
   const view = { steps: stepStatuses(graph, run, {}), edges: edgeStatuses(graph, run) };
-  const nodes = flow.nodes.map((node) => ({
-    ...node,
-    draggable: false,
-  }));
-  const open = ["queued", "running", "waiting"].includes(run.status);
+  const nodes = flow.nodes.map((node) => ({ ...node, selected: node.id === selected }));
+  const step = graph.nodes.find((node) => node.key === selected);
   return (
-    <div className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-3">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Badge tone={TONES[run.status] ?? "neutral"}>{t(`workflows.states.${run.status}`)}</Badge>
-        {run.error_code ? (
-          <span className="text-danger">
-            {run.error_code}: {run.error_message}
-          </span>
-        ) : null}
-        {open ? <StopButton runId={run.id} /> : null}
-      </div>
-      <div className="flex h-[28rem] gap-3">
-        <div className="min-w-0 flex-1 rounded-control border border-border">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <RunProblem run={run} />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="min-h-0 min-w-0 flex-1">
           <CanvasViewProvider value={view}>
             <ReactFlow
               forceColorMode={colorMode}
@@ -146,18 +178,28 @@ function RunCanvas({ run }: { run: WorkflowRunResponse }) {
               nodeTypes={NODE_TYPES}
               edgeTypes={EDGE_TYPES}
               nodesConnectable={false}
+              nodesDraggable={false}
               onNodeClick={(_, node) => setSelected(node.id)}
+              onPaneClick={() => setSelected(null)}
               fitView
               fitViewOptions={{ maxZoom: 1, padding: FIT_PADDING }}
             >
               <Background gap={20} />
-              <Controls showInteractive={false} />
+              <CanvasControls />
             </ReactFlow>
           </CanvasViewProvider>
         </div>
-        <aside className="w-80 shrink-0 overflow-y-auto">
-          {selected ? (
-            <NodeRunDetails run={run} nodeKey={selected} />
+        <aside
+          aria-label={t("workflows.canvas.runDetails")}
+          className="flex max-h-[45%] shrink-0 flex-col gap-4 overflow-y-auto border-t border-border bg-surface p-4 md:max-h-none md:w-80 md:border-t-0 md:border-l"
+        >
+          {step ? (
+            <>
+              <h2 className="text-sm font-semibold">
+                {step.title || t(`workflows.nodes.${step.type}`)}
+              </h2>
+              <NodeRunDetails run={run} nodeKey={step.key} />
+            </>
           ) : (
             <p className="text-sm text-muted">{t("workflows.pickNode")}</p>
           )}
@@ -167,27 +209,30 @@ function RunCanvas({ run }: { run: WorkflowRunResponse }) {
   );
 }
 
-/** The run's own graph, with the catalog's ports and groups once the workflow is loaded. */
-function useWorkflowCatalog(run: WorkflowRunResponse): Graph {
-  const workflow = useWorkflow(run.workflow_id);
-  const graph = run.graph as Graph;
-  return workflow.data ? withCatalog(graph, workflow.data.catalog) : graph;
-}
-
-function StopButton({ runId }: { runId: string }) {
+/** Why the run failed, or the button that stops it while it is going; nothing for a run that ended well. */
+function RunProblem({ run }: { run: WorkflowRunResponse }) {
   const { t } = useTranslation();
-  const stop = useStopRun();
+  const errorText = useApiErrorText();
+  const stop = useMutation(stopWorkflowRunMutation());
+  const open = ["queued", "running", "waiting"].includes(run.status);
+  if (!open && !run.error_code) return null;
   return (
-    <Button
-      variant="danger"
-      disabled={stop.isPending}
-      onClick={() => stop.mutate({ path: { run_id: runId } })}
-    >
-      {t("workflows.stop")}
-    </Button>
+    <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2 text-sm">
+      {run.error_code ? (
+        <p role="alert" className="text-danger">
+          {run.error_code}: {run.error_message}
+        </p>
+      ) : null}
+      {open ? (
+        <Button
+          variant="danger"
+          disabled={stop.isPending}
+          onClick={() => stop.mutate({ path: { run_id: run.id } })}
+        >
+          {t("workflows.stop")}
+        </Button>
+      ) : null}
+      <FormError>{stop.isError ? errorText(stop.error) : null}</FormError>
+    </div>
   );
-}
-
-function useStopRun() {
-  return useMutation(stopWorkflowRunMutation());
 }

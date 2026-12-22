@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { usePendingApprovals } from "@/features/approvals";
@@ -80,22 +80,29 @@ const TOGGLE_SIDEBAR_KEY = "[";
 /**
  * Frame of every signed-in page. The workspace navigation stays expanded by default — even inside
  * an app — and collapses into a 52px icon rail only when the admin toggles it (button or `[` key),
- * remembering that choice in localStorage.
+ * remembering that choice in localStorage. The workflow editor needs the width, so it starts there with the rail and
+ * leaves the remembered choice alone.
  */
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const inApp = APP_DETAIL_PATH.test(pathname);
   const inWorkflow = ROUTE_PATTERNS.workflowDetail.test(pathname);
-  const [expanded, toggle] = useSidebarExpanded();
+  const [expanded, toggle] = useSidebarExpanded(inWorkflow);
 
   return (
     <SessionGuard>
-      <div className="flex min-h-screen flex-col md:flex-row">
+      <div
+        className={cx(
+          "flex flex-col md:flex-row",
+          // The workflow pages fill the window and scroll inside their own panels.
+          inWorkflow ? "h-dvh overflow-hidden" : "min-h-screen",
+        )}
+      >
         <WorkspaceSidebar expanded={expanded} onToggle={toggle} />
         <main
           className={
             inApp
-              ? "flex min-w-0 flex-1 flex-col"
+              ? "flex min-h-0 min-w-0 flex-1 flex-col"
               : "mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-6 px-6 py-7 md:px-8"
           }
         >
@@ -124,18 +131,31 @@ function subscribeSidebarExpanded(onChange: () => void): () => void {
   };
 }
 
-/** Expanded by default; toggled via button or `[` and remembered across reloads. */
-function useSidebarExpanded(): [boolean, () => void] {
-  const expanded = useSyncExternalStore(subscribeSidebarExpanded, readSidebarExpanded, () => true);
+/**
+ * Expanded by default; toggled via button or `[` and remembered across reloads. While `compact`, it starts collapsed
+ * and a toggle lasts only until the admin leaves the compact pages.
+ */
+function useSidebarExpanded(compact: boolean): [boolean, () => void] {
+  const remembered = useSyncExternalStore(
+    subscribeSidebarExpanded,
+    readSidebarExpanded,
+    () => true,
+  );
+  const [opened, setOpened] = useState(false);
+  if (!compact && opened) setOpened(false);
 
   const toggle = useCallback(() => {
+    if (compact) {
+      setOpened((value) => !value);
+      return;
+    }
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!readSidebarExpanded()));
     } catch {
       // Storage may be unavailable in private browsing.
     }
     window.dispatchEvent(new Event(SIDEBAR_CHANGE_EVENT));
-  }, []);
+  }, [compact]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -151,7 +171,7 @@ function useSidebarExpanded(): [boolean, () => void] {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggle]);
 
-  return [expanded, toggle];
+  return [compact ? opened : remembered, toggle];
 }
 
 function useNavCounts(): Partial<Record<string, number>> {
@@ -179,7 +199,7 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
           expanded ? "md:w-[220px]" : "md:w-[52px]",
         )}
       >
-        <div className="flex min-w-0 items-center gap-1 md:flex-col md:items-stretch md:gap-3">
+        <div className="flex min-w-0 items-center gap-1 max-md:overflow-x-auto md:flex-col md:items-stretch md:gap-3">
           <div
             className={cx(
               "hidden h-8 items-center md:flex",

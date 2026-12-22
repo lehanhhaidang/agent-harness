@@ -12,12 +12,22 @@ export { ComboboxInput, type ComboboxInputProps } from "./combobox";
 export { cx } from "./class-names";
 export { ConfirmButton, type ConfirmButtonProps } from "./confirm-button";
 export { Disclosure, type DisclosureProps } from "./disclosure";
+export { CompactSelect, type CompactSelectProps } from "./compact-select";
 export { DialogClose, DialogContent, DialogRoot, DialogTrigger } from "./dialog";
 export { Field, FieldControl, type FieldProps } from "./field";
 export { FormDialog, type FormDialogProps } from "./form-dialog";
 export { formChecked, formLines, formOptionalText, formText } from "./form-values";
 export { IconButton, type IconButtonProps } from "./icon-button";
 export { Input, type InputProps } from "./input";
+export {
+  MenuContent,
+  MenuItem,
+  MenuRoot,
+  MenuSeparator,
+  MenuTrigger,
+  type MenuContentProps,
+  type MenuItemProps,
+} from "./menu";
 export { FormError, TextareaField, type TextareaFieldProps } from "./native-fields";
 export { CardGrid, GRID_CARD_CLASS, GRID_PANEL_CLASS, ListCard, Panel, PageHeader } from "./page";
 export {

@@ -1,1 +1,1 @@
-export { TemplateSection } from "./template-section";
+export { TemplateDialog, TemplateSection } from "./template-section";
