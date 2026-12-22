@@ -538,6 +538,7 @@ const SEND_FORMATS = ["markdown", "plain"];
 function sendProblems(settings: Settings): Found[] {
   const found: Found[] = missing(settings, "connection_id", "chat", "message");
   if (!SEND_FORMATS.includes(String(or(settings.format, "markdown")))) found.push("format");
+  if (typeof or(settings.file, "") !== "string") found.push("file");
   return found;
 }
 

@@ -33,13 +33,19 @@ export const resourceDefaults: Record<keyof typeof initialSettings, Record<strin
 
 export function resourceProblems(kind: string, s: Record<string, unknown>): string[] {
   const issues: string[] = [];
+  const writesText = kind === "convert_to_file" && s.format === "md";
   const optional =
-    kind === "http_request" || kind === "rss_feed_read" || s.operation === "search" || !!s.file_id;
+    writesText ||
+    kind === "http_request" ||
+    kind === "rss_feed_read" ||
+    s.operation === "search" ||
+    !!s.file_id;
   const source = s.source as { node_key?: string; path?: unknown[] } | undefined;
   if ((source || !optional) && (!source?.node_key || !source.path?.length)) issues.push("source");
   if ((kind === "http_request" || kind === "rss_feed_read") && !s.url) issues.push("url");
   if (kind === "data_table" && !s.table_id) issues.push("table_id");
   if (kind === "http_request" && Number(s.pages) < 1) issues.push("pages");
   if (kind === "convert_to_file" && !s.filename) issues.push("filename");
+  if (writesText && !String(s.text ?? "").trim()) issues.push("text");
   return issues;
 }

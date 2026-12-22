@@ -19,6 +19,7 @@ from domain.workflows.resource_nodes import (
     Convert,
     Extract,
     Feed,
+    Format,
     Operation,
     Request,
     ResponseKind,
@@ -26,7 +27,7 @@ from domain.workflows.resource_nodes import (
     Table,
 )
 from domain.workflows.rows import Output, Row, Rows, token
-from domain.workflows.values import fill_all
+from domain.workflows.values import fill, fill_all
 from enums.workflows import Effect, NodeType
 from services.ingestion.contracts import ReadError
 from services.workflows.file_operations import compress, convert, extract, read_file
@@ -149,6 +150,14 @@ def _table(step: Step, resources: WorkflowResources, config: Table, rows: Rows, 
         out.emit(result, [] if config.operation == Operation.SEARCH else [rows[i]])
 
 
+def _converted(step: Step, resources: WorkflowResources, config: Convert, rows: Rows) -> tuple[str, bytes]:
+    if config.format is Format.MARKDOWN:
+        data = fill(config.text, step.scope).encode()
+    else:
+        data = convert([r["json"] for r in rows], config, resources)
+    return fill(config.filename, step.scope), data
+
+
 def _apply(step: Step, resources: WorkflowResources, config: Settings, rows: Rows, out: Output) -> None:
     if isinstance(config, Request | Feed):
         _fetch(step, resources, rows, out, config)
@@ -163,7 +172,7 @@ def _apply(step: Step, resources: WorkflowResources, config: Settings, rows: Row
         _table(step, resources, config, rows, out)
     elif isinstance(config, Compression | Convert):
         if isinstance(config, Convert):
-            files = [(config.filename, convert([r["json"] for r in rows], config, resources))]
+            files = [_converted(step, resources, config, rows)]
         else:
             files = _archive(step, resources, config, rows)
         for name, data in files:

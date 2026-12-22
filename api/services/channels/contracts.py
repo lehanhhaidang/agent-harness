@@ -131,12 +131,20 @@ class ChannelCheck:
 
 
 @dataclass(frozen=True, slots=True)
+class OutgoingFile:
+    name: str
+    data: bytes
+
+
+@dataclass(frozen=True, slots=True)
 class OutgoingMessage:
     """One message ready to send: plain text plus the platform's formatting, already within its length limit."""
 
     text: str
     formatting: tuple[Mapping[str, Any], ...] = ()
     """For Telegram, `MessageEntity` objects as JSON."""
+    file: OutgoingFile | None = None
+    """A file sent as a message of its own; `text` is then empty."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -1970,6 +1970,160 @@
       ]
     },
     {
+      "name": "markdown file and an attached file",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "make",
+            "type": "convert_to_file",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "format": "md",
+              "text": "# News",
+              "filename": "news.md"
+            }
+          },
+          {
+            "version": 1,
+            "key": "post",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "See the file",
+              "file": "{{make.items}}"
+            }
+          },
+          {
+            "version": 1,
+            "key": "blank",
+            "type": "convert_to_file",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "format": "md",
+              "filename": "a.md"
+            }
+          },
+          {
+            "version": 1,
+            "key": "rows",
+            "type": "convert_to_file",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "format": "csv",
+              "filename": "a.csv"
+            }
+          },
+          {
+            "version": 1,
+            "key": "bad",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "x",
+              "file": 3
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "make"
+          },
+          {
+            "source": "make",
+            "handle": "out",
+            "target": "post"
+          },
+          {
+            "source": "post",
+            "handle": "out",
+            "target": "blank"
+          },
+          {
+            "source": "blank",
+            "handle": "out",
+            "target": "rows"
+          },
+          {
+            "source": "rows",
+            "handle": "out",
+            "target": "bad"
+          },
+          {
+            "source": "bad",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "blank",
+          "setting": "text"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "rows",
+          "setting": "source"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "bad",
+          "setting": "file"
+        }
+      ]
+    },
+    {
       "name": "loop node",
       "graph": {
         "version": 1,

@@ -214,23 +214,43 @@ export function saveBlob(data: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+const FILE_FORMATS = [
+  { value: "csv", label: "CSV" },
+  { value: "xlsx", label: "XLSX" },
+  { value: "json", label: "JSON" },
+  { value: "md", label: "Markdown" },
+];
+
+/** Another file format: the filename's ending follows, and only the inputs that format reads are kept. */
+function withFormat(settings: Record<string, unknown>, format: string) {
+  const filename = String(settings.filename ?? "").replace(/\.(csv|xlsx|json|md)$/i, `.${format}`);
+  if (format === "md")
+    return { ...settings, format, filename, source: undefined, columns: undefined };
+  const source = settings.source ?? resourceDefaults.convert_to_file.source;
+  return { ...settings, format, filename, source, text: undefined };
+}
+
 export function ResourceSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const { node } = props;
   const kind = node.type;
   // A setting that was never written shows what the node will use.
   const s: Record<string, unknown> = { ...resourceDefaults[kind], ...props.settings };
+  const writesText = kind === "convert_to_file" && s.format === "md";
   const field = (key: string) => ({
     value: s[key],
     issue: props.issueOf(key),
-    onChange: (v: unknown) => props.onChange({ ...s, [key]: v }),
+    onChange: (v: unknown) =>
+      // A Markdown file is made from text, so the default input must not be saved with it.
+      props.onChange({ ...s, ...(writesText ? { source: undefined } : {}), [key]: v }),
   });
-  const text = (key: "url" | "filename") => (
+  const text = (key: "url" | "filename" | "text", multiline = false) => (
     <TextSetting
       {...field(key)}
       inputKey={node.key + key}
       label={t(`workflows.resources.${key}`)}
       variables={props.variables}
+      multiline={multiline}
     />
   );
   const flag = (key: "only_new" | "split" | "empty_as_null" | "decompress") => (
@@ -244,7 +264,7 @@ export function ResourceSettings(props: SettingsProps) {
       max={Number.MAX_SAFE_INTEGER}
     />
   );
-  const pick = (key: "format" | "operation", options: string[], labels?: string[]) => (
+  const pick = (key: "operation", options: string[], labels?: string[]) => (
     <ChoiceSetting
       {...field(key)}
       label={t(`workflows.resources.${key}`)}
@@ -253,7 +273,7 @@ export function ResourceSettings(props: SettingsProps) {
   );
   return (
     <>
-      {s.operation !== "search" ? (
+      {s.operation !== "search" && !writesText ? (
         <SourceSetting
           {...props}
           optional={["http_request", "rss_feed_read", "extract_from_file"].includes(kind)}
@@ -276,9 +296,15 @@ export function ResourceSettings(props: SettingsProps) {
       ) : null}
       {kind === "convert_to_file" ? (
         <>
-          {pick("format", ["csv", "xlsx", "json"])}
+          <ChoiceSetting
+            {...field("format")}
+            label={t("workflows.resources.format")}
+            options={FILE_FORMATS}
+            onChange={(format) => props.onChange(withFormat(s, format))}
+          />
+          {writesText ? text("text", true) : null}
           {text("filename")}
-          <Advanced key={node.key} props={props} names={["columns"]} />
+          {writesText ? null : <Advanced key={node.key} props={props} names={["columns"]} />}
         </>
       ) : null}
       {kind === "compression" ? (

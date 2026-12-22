@@ -75,6 +75,12 @@ export function SendSettings(props: SettingsProps) {
         onChange={(value) => set("format", value)}
         issue={props.issueOf("format")}
       />
+      {textSetting(
+        "file",
+        t("workflows.send.file"),
+        false,
+        t("workflows.send.fileHint", { example: "{{make_file.items}}" }),
+      )}
     </>
   );
 }

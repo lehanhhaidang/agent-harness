@@ -65,6 +65,7 @@ class FakeChannelPlugin:
         return ChannelCheck(ok=True, account=ChannelAccount(id=bot, name=bot.title(), username=f"{bot}_bot"))
 
     sent: list[tuple[str, str]] = field(default_factory=list)
+    files: list[tuple[str, bytes]] = field(default_factory=list)
     failures: list[ChannelSendError] = field(default_factory=list)
     """Raised by the next sends, in order, before they succeed."""
 
@@ -77,6 +78,8 @@ class FakeChannelPlugin:
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         if self.failures:
             raise self.failures.pop(0)
+        if message.file is not None:
+            self.files.append((message.file.name, message.file.data))
         self.sent.append((chat, message.text))
         return str(len(self.sent))
 

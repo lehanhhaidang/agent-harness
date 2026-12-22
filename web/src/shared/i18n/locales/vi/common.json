@@ -2077,6 +2077,8 @@
         "markdown": "Markdown (đậm, link, danh sách)",
         "plain": "Chữ thường"
       },
+      "file": "File đính kèm (không bắt buộc)",
+      "fileHint": "File từ bước trước, ví dụ {{example}}. File được gửi sau tin nhắn.",
       "testRunWarning": "Các bước Gửi tin nhắn sẽ gửi thật."
     },
     "loop": {
