@@ -61,6 +61,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.tools import ToolApproved, ToolDefinition, ToolDenied
 from pydantic_ai.usage import RunUsage, UsageLimits
+from pydantic_ai_harness.compaction import ClearToolResults
 
 from adapters.agent_runtime.history import history_messages
 from domain.prompts.tool_results import cut, tool_result_block
@@ -98,6 +99,9 @@ ModelFactory = Callable[[str, str, dict[str, str], httpx.AsyncClient], Model]
 
 TOOL_ERROR = ToolErrorCode.TOOL_ERROR
 TOOL_TIMEOUT = ToolErrorCode.TOOL_TIMEOUT
+CLEAR_RESULTS_ABOVE = 0.7
+"""Share of the context window."""
+KEPT_TOOL_RESULTS = 3
 STOP_POLL_INTERVAL_SECONDS = 0.25
 MAX_RECORDED_NAME = 128
 USAGE_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "requests", "tool_calls")
@@ -344,12 +348,21 @@ def _resumed(resume: AgentResume) -> _Start:
     )
 
 
+def _clear_old_results(request: ModelRequest) -> list[ClearToolResults[None]]:
+    """A run with many tool calls can fill the window by itself: the model then keeps only the newest results."""
+    if request.context_window is None:
+        return []
+    return [
+        ClearToolResults(max_tokens=int(request.context_window * CLEAR_RESULTS_ABOVE), keep_pairs=KEPT_TOOL_RESULTS)
+    ]
+
+
 def _build_agent(model: Model, request: ModelRequest, tools: list[Tool[None]], max_calls: int) -> Agent[None, Any]:
     async def prepare(ctx: RunContext[None], definitions: list[ToolDefinition]) -> list[ToolDefinition]:
         return [] if ctx.usage.tool_calls >= max_calls else definitions
 
     agent = Agent(
-        capabilities=[PrepareTools(prepare)] if max_calls else [],
+        capabilities=[PrepareTools(prepare), *_clear_old_results(request)] if max_calls else [],
         model=model,
         instructions=request.system_prompt,
         tools=tools,

@@ -2,7 +2,7 @@
 
 from enums.chat import ToolCallStatus
 from services.chat.contracts import ToolCallRecord, Turn
-from services.chat.memory import TOOL_RESULT_CHARS, memory_budget, remembered, shortened_summary, to_summarize
+from services.chat.memory import TOOL_RESULT_CHARS, memory_budget, reduced, remembered, shortened_summary, to_summarize
 
 
 def call(tool: str = "list_jobs", result: str = "r" * 10, status: ToolCallStatus = ToolCallStatus.SUCCEEDED):
@@ -81,3 +81,13 @@ def test_a_summary_and_the_kept_turns_do_not_ask_for_another_summary() -> None:
 
     assert 20 <= len(summary) <= 25
     assert to_summarize(kept, len(summary), 100, len) == []
+
+
+def test_a_refused_conversation_is_reduced_to_a_quarter_with_its_newest_turn() -> None:
+    turns = [Turn("q" * 10, "a" * 10) for _ in range(9)] + [Turn("newest", "a" * 14)]
+
+    summary, kept = reduced("s" * 40, turns, len)
+
+    assert 0 < len(summary) <= 15
+    assert kept[-1] == turns[-1]
+    assert len(summary) + sum(len(turn.query) + len(turn.answer) for turn in kept) <= 60

@@ -32,6 +32,7 @@ class ChatErrorCode(StrEnum):
     MODEL_QUOTA_EXCEEDED = "model_quota_exceeded"
     NOT_CONFIGURED = "not_configured"
     TOOL_LIMIT_REACHED = "tool_limit_reached"
+    CONTEXT_TOO_LONG = "context_too_long"
     INTERNAL_ERROR = "internal_error"
 
 

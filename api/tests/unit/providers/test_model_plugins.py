@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 from pydantic_ai import Agent
-from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
+from pydantic_ai.exceptions import ModelAPIError, ModelContextWindowExceededError, ModelHTTPError
 
 from enums.providers import ProviderErrorKind
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
@@ -32,6 +32,10 @@ def http_error(status: int, code: str | None = None) -> ModelHTTPError:
         (http_error(429, "insufficient_quota"), ProviderErrorKind.QUOTA),
         (http_error(404), ProviderErrorKind.INVALID_REQUEST),
         (http_error(503), ProviderErrorKind.UNAVAILABLE),
+        (
+            ModelContextWindowExceededError(model_name="m", message="too long"),
+            ProviderErrorKind.CONTEXT_TOO_LONG,
+        ),
         (ModelAPIError(model_name="m", message="connection reset"), ProviderErrorKind.UNAVAILABLE),
     ],
 )

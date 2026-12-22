@@ -15,7 +15,13 @@ from abc import ABC, abstractmethod
 import httpx
 from genai_prices.data_snapshot import get_snapshot
 from pydantic_ai import Agent
-from pydantic_ai.exceptions import AgentRunError, ModelAPIError, ModelHTTPError, UsageLimitExceeded
+from pydantic_ai.exceptions import (
+    AgentRunError,
+    ModelAPIError,
+    ModelContextWindowExceededError,
+    ModelHTTPError,
+    UsageLimitExceeded,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
@@ -44,6 +50,7 @@ _MESSAGES: dict[ProviderErrorKind, str] = {
     ProviderErrorKind.RATE_LIMIT: "The provider is rate limiting requests. Try again shortly.",
     ProviderErrorKind.QUOTA: "The provider account has no remaining quota or credit.",
     ProviderErrorKind.INVALID_REQUEST: "The provider rejected the request. Check the model id.",
+    ProviderErrorKind.CONTEXT_TOO_LONG: "The text is longer than the model accepts.",
     ProviderErrorKind.UNAVAILABLE: "The provider could not be reached.",
     ProviderErrorKind.BLOCKED_ADDRESS: "This address is not allowed: it points to a private or internal network.",
 }
@@ -53,6 +60,8 @@ def classify_model_error(error: Exception) -> ProviderErrorKind:
     """Map a Pydantic AI failure to a category. Unknown failures count as `UNAVAILABLE`."""
     if blocked_by_policy(error):
         return ProviderErrorKind.BLOCKED_ADDRESS
+    if isinstance(error, ModelContextWindowExceededError):
+        return ProviderErrorKind.CONTEXT_TOO_LONG
     if not isinstance(error, ModelHTTPError):
         return ProviderErrorKind.UNAVAILABLE
     details = f"{error.provider_error_code or ''} {error.provider_error_type or ''} {error.body or ''}".lower()

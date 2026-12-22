@@ -286,6 +286,7 @@ export const zChatErrorCode = z.enum([
     'model_quota_exceeded',
     'not_configured',
     'tool_limit_reached',
+    'context_too_long',
     'internal_error'
 ]);
 
@@ -1584,6 +1585,7 @@ export const zProviderErrorKind = z.enum([
     'quota',
     'invalid_request',
     'unavailable',
+    'context_too_long',
     'blocked_address'
 ]);
 

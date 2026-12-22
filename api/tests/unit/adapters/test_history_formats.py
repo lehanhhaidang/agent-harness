@@ -12,6 +12,7 @@ from pydantic_ai.providers.anthropic import AnthropicProvider
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
 from adapters.agent_runtime.tokens import estimate_tokens
 from enums.chat import ToolCallStatus
+from enums.providers import ProviderErrorKind
 from providers.registry import PluginCatalog, builtin_model_plugins
 from services.chat.contracts import ChatModelError, ModelRequest, RunTool, ToolCallRecord, ToolOutcome, Turn
 from tests.fakes.tools import MockOutbound
@@ -31,14 +32,15 @@ TOOL = RunTool(name="list_jobs", description="Jobs.", parameters={"type": "objec
 class CapturingOutbound(MockOutbound):
     """Keeps the body of the model request, then refuses it."""
 
-    def __init__(self) -> None:
+    def __init__(self, error: dict[str, Any] | None = None) -> None:
         super().__init__(lambda _: httpx.Response(400))
+        self.error = error or {"message": "no"}
         self.bodies: list[dict[str, Any]] = []
 
     def async_client(self) -> httpx.AsyncClient:
         def refuse(request: httpx.Request) -> httpx.Response:
             self.bodies.append(json.loads(request.content))
-            return httpx.Response(400, json={"error": {"message": "no"}})
+            return httpx.Response(400, json={"error": self.error})
 
         return httpx.AsyncClient(transport=httpx.MockTransport(refuse))
 
@@ -133,3 +135,31 @@ def test_a_run_without_tools_sends_no_tool_messages() -> None:
 
 def test_dense_scripts_count_higher_than_english() -> None:
     assert estimate_tokens("word " * 100) < estimate_tokens("漢字漢字漢" * 100)
+
+
+@pytest.mark.parametrize(
+    ("provider", "credentials", "error"),
+    [
+        ("openai", {}, {"code": "context_length_exceeded", "message": "Your input exceeds the context window."}),
+        (
+            "openai",
+            {"base_url": "https://llm.example.com/v1"},
+            {"message": "This model's maximum context length is 8192 tokens. However, you requested 9000 tokens."},
+        ),
+        (
+            "openrouter",
+            {},
+            {"code": 400, "message": "This endpoint's maximum context length is 8192 tokens. You requested 9000."},
+        ),
+    ],
+)
+def test_a_prompt_that_is_too_long_is_recognized(
+    provider: str, credentials: dict[str, str], error: dict[str, Any]
+) -> None:
+    outbound = CapturingOutbound(error)
+    runner = PydanticAIChatRunner(PluginCatalog(builtin_model_plugins(outbound)).build_model, outbound)
+
+    with pytest.raises(ChatModelError) as raised:
+        runner.run(history_request(provider, credentials), lambda _: True)
+
+    assert raised.value.kind is ProviderErrorKind.CONTEXT_TOO_LONG

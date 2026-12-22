@@ -21,6 +21,8 @@ class ProviderErrorKind(StrEnum):
     QUOTA = "quota"
     INVALID_REQUEST = "invalid_request"
     UNAVAILABLE = "unavailable"
+    CONTEXT_TOO_LONG = "context_too_long"
+    """The input is longer than the model accepts."""
     BLOCKED_ADDRESS = "blocked_address"
     """The endpoint is on an address the outbound policy denies (private, loopback, metadata)."""
 

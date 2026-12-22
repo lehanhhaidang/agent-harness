@@ -484,3 +484,26 @@ def test_timeout_is_not_a_user_stop() -> None:
     with pytest.raises(ChatModelError) as caught:
         run(runner, replace(_with_tools(slow), timeout_seconds=0.1))
     assert caught.value.kind == ProviderErrorKind.UNAVAILABLE
+
+
+def test_a_run_near_the_context_window_keeps_only_its_newest_tool_results() -> None:
+    """Spec P4-15: what the run stores about its calls stays whole. The scripted model reports almost no input tokens,
+    so one result alone passes 70% of this small window."""
+    seen: list[list[str]] = []
+
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+        del info
+        returns = [str(p.content) for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+        seen.append(returns)
+        if len(returns) < 5:
+            yield {0: DeltaToolCall("lookup_order", json_args='{"order_id": "A1"}', tool_call_id=f"c{len(returns)}")}
+        else:
+            yield "Done."
+
+    runner = PydanticAIChatRunner(lambda *_: FunctionModel(stream_function=stream), OUTBOUND)
+    request = replace(REQUEST, tools=(tool(lambda _: ToolOutcome.ok("word " * 400)),), context_window=600)
+
+    result, _ = run(runner, request)
+
+    assert [("word word" in text) for text in seen[-1]] == [False, False, True, True, True]
+    assert all("word word" in call.result for call in result.tool_calls)

@@ -237,6 +237,7 @@
       "quota": "The account has no quota or credit left.",
       "invalid_request": "The provider rejected the request. Check the model name.",
       "unavailable": "The provider could not be reached.",
+      "context_too_long": "The text is longer than the model accepts.",
       "blocked_address": "This address is not allowed: it points to a private or internal network."
     }
   },
@@ -379,6 +380,7 @@
       "model_quota_exceeded": "The assistant is unavailable right now. Try again later.",
       "not_configured": "This chat is not set up yet.",
       "tool_limit_reached": "The assistant needed too many steps for this question. Try asking something simpler.",
+      "context_too_long": "This conversation is too long for the assistant. Start a new one, or send a shorter message.",
       "internal_error": "Something went wrong. Try again."
     },
     "unavailable": {
