@@ -16,6 +16,7 @@ from pydantic import Field, field_validator
 
 from enums.providers import FieldType
 from enums.tools import ToolErrorCode
+from libs.hosts import host_allowed
 from libs.outbound_http import OutboundHttp, OutboundRefusedError
 from providers.tool.base import (
     DEFAULT_DOWNLOAD_MAX_BYTES,
@@ -163,18 +164,6 @@ class WebToolPlugin(NativeToolPlugin):
 def allowed_hosts(text: str) -> tuple[str, ...]:
     """The admin's host list: commas or new lines between entries, compared without case."""
     return tuple(h.strip().lower().rstrip(".") for h in text.replace("\n", ",").split(",") if h.strip())
-
-
-def host_allowed(host: str, allowed: tuple[str, ...]) -> bool:
-    """Exact hosts match themselves; `*.example.com` matches its subdomains but not example.com."""
-    name = host.lower().rstrip(".")
-    for entry in allowed:
-        if entry.startswith("*."):
-            if name.endswith(entry[1:]) and name != entry[2:]:
-                return True
-        elif name == entry:
-            return True
-    return False
 
 
 def fixed_headers(text: str) -> dict[str, str]:

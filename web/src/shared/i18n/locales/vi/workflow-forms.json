@@ -6,9 +6,13 @@
       "sourceOptional": "Danh sách đầu vào (không bắt buộc)"
     },
     "http": {
+      "credential": "Thông tin xác thực",
+      "noCredential": "Không dùng",
+      "credentialHint": "Được thêm vào từng yêu cầu lúc gửi. Workflow và lịch sử chạy chỉ giữ tham chiếu, không giữ giá trị bí mật.",
+      "noCredentials": "Chưa có thông tin xác thực nào. Thêm ở trang",
       "query": "Tham số query",
       "headers": "Header",
-      "headersHint": "Chỉ dùng được Accept, Accept-Language, Content-Type và User-Agent.",
+      "headersHint": "Chỉ dùng được Accept, Accept-Language, Content-Type và User-Agent. Nếu cần token hoặc khoá, hãy chọn thông tin xác thực.",
       "name": "Tên",
       "value": "Giá trị",
       "body": "Nội dung (JSON)",

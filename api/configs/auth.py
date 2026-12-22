@@ -14,6 +14,9 @@ class AuthSettings(BaseSettings):
     CHANNEL_MAX_PER_WORKSPACE: int = Field(
         default=20, gt=0, description="Maximum channel connections one workspace may configure."
     )
+    HTTP_CREDENTIAL_MAX_PER_WORKSPACE: int = Field(
+        default=50, gt=0, description="Maximum saved credentials for HTTP requests one workspace may have."
+    )
     DEPLOYMENT_MAX_SIGNING_KEYS: int = Field(
         default=5, gt=0, description="Maximum active ES256 signing keys per deployment."
     )

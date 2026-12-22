@@ -1637,6 +1637,25 @@ export type CreateConnectionBody = {
 };
 
 /**
+ * CreateHttpCredentialBody
+ */
+export type CreateHttpCredentialBody = {
+    /**
+     * Hosts it may be sent to; `*.example.com` allows subdomains.
+     */
+    allowed_hosts: Hosts;
+    kind: HttpCredentialKind;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * `bearer`: token. `basic`: username, password. `header` and `query`: name, value.
+     */
+    values: Values;
+};
+
+/**
  * CreatedApiKeyResponse
  */
 export type CreatedApiKeyResponse = {
@@ -2679,6 +2698,70 @@ export type HostSessionRequest = {
      * Host Token
      */
     host_token: string;
+};
+
+export type Hosts = Array<string>;
+
+/**
+ * HttpCredentialKind
+ *
+ * Where a request carries the credential.
+ */
+export type HttpCredentialKind = 'bearer' | 'basic' | 'header' | 'query';
+
+/**
+ * HttpCredentialResponse
+ */
+export type HttpCredentialResponse = {
+    /**
+     * Allowed Hosts
+     */
+    allowed_hosts: Array<string>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    kind: HttpCredentialKind;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Used By
+     *
+     * Workflows whose draft or live version uses it.
+     */
+    used_by: Array<HttpCredentialUseResponse>;
+    /**
+     * Values
+     *
+     * Secrets are masked.
+     */
+    values: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * HttpCredentialUseResponse
+ */
+export type HttpCredentialUseResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -5784,6 +5867,23 @@ export type UpdateConnectionBody = {
 };
 
 /**
+ * UpdateHttpCredentialBody
+ *
+ * Only the sent fields change. Allowing another host needs the secret entered again.
+ */
+export type UpdateHttpCredentialBody = {
+    allowed_hosts?: Hosts | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * A masked secret keeps the stored one.
+     */
+    values?: Values | null;
+};
+
+/**
  * UploadLimitsBody
  */
 export type UploadLimitsBody = {
@@ -5885,6 +5985,10 @@ export type ValidationError = {
      * Error Type
      */
     type: string;
+};
+
+export type Values = {
+    [key: string]: string;
 };
 
 /**
@@ -8503,6 +8607,109 @@ export type UpdateExternalApiResponses = {
 };
 
 export type UpdateExternalApiResponse = UpdateExternalApiResponses[keyof UpdateExternalApiResponses];
+
+export type ListHttpCredentialsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/http-credentials';
+};
+
+export type ListHttpCredentialsResponses = {
+    /**
+     * Response List Http Credentials
+     *
+     * Successful Response
+     */
+    200: Array<HttpCredentialResponse>;
+};
+
+export type ListHttpCredentialsResponse = ListHttpCredentialsResponses[keyof ListHttpCredentialsResponses];
+
+export type CreateHttpCredentialData = {
+    body: CreateHttpCredentialBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/http-credentials';
+};
+
+export type CreateHttpCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateHttpCredentialError = CreateHttpCredentialErrors[keyof CreateHttpCredentialErrors];
+
+export type CreateHttpCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    201: HttpCredentialResponse;
+};
+
+export type CreateHttpCredentialResponse = CreateHttpCredentialResponses[keyof CreateHttpCredentialResponses];
+
+export type DeleteHttpCredentialData = {
+    body?: never;
+    path: {
+        /**
+         * Credential Id
+         */
+        credential_id: string;
+    };
+    query?: never;
+    url: '/console/api/http-credentials/{credential_id}';
+};
+
+export type DeleteHttpCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteHttpCredentialError = DeleteHttpCredentialErrors[keyof DeleteHttpCredentialErrors];
+
+export type DeleteHttpCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteHttpCredentialResponse = DeleteHttpCredentialResponses[keyof DeleteHttpCredentialResponses];
+
+export type UpdateHttpCredentialData = {
+    body: UpdateHttpCredentialBody;
+    path: {
+        /**
+         * Credential Id
+         */
+        credential_id: string;
+    };
+    query?: never;
+    url: '/console/api/http-credentials/{credential_id}';
+};
+
+export type UpdateHttpCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateHttpCredentialError = UpdateHttpCredentialErrors[keyof UpdateHttpCredentialErrors];
+
+export type UpdateHttpCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    200: HttpCredentialResponse;
+};
+
+export type UpdateHttpCredentialResponse = UpdateHttpCredentialResponses[keyof UpdateHttpCredentialResponses];
 
 export type CreateHttpToolData = {
     body: HttpToolRequest;

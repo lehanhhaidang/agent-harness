@@ -114,6 +114,7 @@ from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
+from repositories.http_credentials.credential_repository import SqlHttpCredentialStore
 from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
@@ -158,6 +159,8 @@ from services.embeddings.service import EmbeddingService
 from services.evaluation.service import EvaluationService
 from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
+from services.http_credentials.contracts import HttpCredentialId
+from services.http_credentials.service import HttpCredentialService
 from services.ingestion.indexing import IndexingService
 from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.preview import ChunkPreviewService
@@ -254,6 +257,7 @@ class ApplicationServices:
     providers: ProviderService
     context_windows: ContextWindowService
     connections: ConnectionService
+    http_credentials: HttpCredentialService
     channel_lifecycle: ChannelDeploymentLifecycle
     channel_chat: ChannelChatService
     tools: ToolService
@@ -564,6 +568,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             knowledge_store=knowledge_store,
             audit=audit_log,
             connections=connections,
+            http_credential_key=derive_key(master_key, "http-credentials"),
         ),
         run_ended,
     )
@@ -600,6 +605,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         providers=providers,
         context_windows=context_windows,
         connections=workflow.connections,
+        http_credentials=workflow.http_credentials,
         channel_lifecycle=channel_lifecycle,
         channel_chat=channel_chat,
         tools=tools,
@@ -893,6 +899,7 @@ class WorkflowParts:
     knowledge_store: SqlKnowledgeStore
     audit: SqlAuditLog
     connections: ConnectionService
+    http_credential_key: bytes
 
 
 @dataclass(frozen=True, slots=True)
@@ -904,6 +911,7 @@ class WorkflowSlice:
     requests: WorkflowRequestService
     connections: ConnectionService
     """Built with the workflows because Send nodes deliver through it (spec P4-08)."""
+    http_credentials: HttpCredentialService
 
 
 def _workflow_slice(
@@ -930,14 +938,21 @@ def _workflow_slice(
         tools=parts.tools,
         new_id=new_id,
     )
+    http_credentials = HttpCredentialService(
+        store=SqlHttpCredentialStore(session_factory),
+        cipher=AesGcmCredentialCipher(parts.http_credential_key),
+        new_id=lambda: HttpCredentialId(new_id()),
+        max_per_workspace=settings.HTTP_CREDENTIAL_MAX_PER_WORKSPACE,
+    )
     resources = WorkflowResources(
         SqlResourceStore(session_factory),
         parts.files.store,
-        GuardedResourceHttp(parts.outbound, settings.TOOL_DOWNLOAD_MAX_BYTES),
+        GuardedResourceHttp(parts.outbound, parts.outbound, settings.TOOL_DOWNLOAD_MAX_BYTES),
         _run_limits(settings),
         parts.files.ceiling_bytes,
         Spreadsheets(),
         BuiltinReader(),
+        http_credentials,
     )
     steps = StepTools(
         resources=resources,
@@ -994,6 +1009,10 @@ def _workflow_slice(
                 Choice(id=str(v.record.id), name=v.record.name, kind="connection_id", channel=v.record.channel)
                 for v in parts.connections.all(caller)
             ),
+            *(
+                Choice(id=str(v.record.id), name=v.record.name, kind="credential_id")
+                for v in http_credentials.all(caller)
+            ),
             *(Choice(id=str(t.id), name=t.name, kind="table_id") for t in resources.store.tables(caller.workspace_id)),
             *(
                 Choice(id=str(w.id), name=w.name, kind="workflow_id")
@@ -1009,4 +1028,5 @@ def _workflow_slice(
         runs=runs,
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
         connections=parts.connections,
+        http_credentials=http_credentials,
     )

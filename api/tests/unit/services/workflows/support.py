@@ -18,6 +18,7 @@ from models import Workflow
 from models.base import TypeBase
 from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
+from services.http_credentials.contracts import HttpAuth
 from services.workflows.contracts import WorkflowId
 from services.workflows.resources import WebResponse
 from services.workflows.run_contracts import NewRun, NodeRun, RunLimits, WorkflowRunId
@@ -36,8 +37,10 @@ class FakeHttp:
     calls: list[tuple[str, str]] = field(default_factory=list)
     die_after: int | None = None
 
-    def request(self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None) -> WebResponse:
-        del headers, body
+    def request(
+        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
+    ) -> WebResponse:
+        del headers, body, auth
         self.calls.append((method, url))
         if self.die_after == len(self.calls):
             raise WorkerDiedError

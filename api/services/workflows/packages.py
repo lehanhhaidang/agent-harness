@@ -74,6 +74,7 @@ _PRIVATE = re.compile(
 _RUNTIME = {"pins", "pin", "history", "runs", "cursor_state", "dedup_history", "webhook_token", "form_token", "run_id"}
 _SLOTS = {
     "connection_id",
+    "credential_id",
     "agent_id",
     "knowledge_base_ids",
     "workflow_id",

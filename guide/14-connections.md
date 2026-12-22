@@ -1,5 +1,7 @@
 # Connections
 
+This page holds two things: the bots and accounts that send messages, and the [HTTP credentials](#http-credentials) that workflows use to call other services.
+
 A **connection** is a bot or an account on a messaging platform, saved once for the whole workspace. Telegram is the first platform.
 
 Connections are used in two ways:
@@ -58,3 +60,32 @@ How sending behaves:
 - **Edit** changes the name, or replaces the token. A new token is checked before it is saved. The masked token can be left as it is.
 - **Delete** removes the saved token; the bot itself stays on Telegram. A connection that a workflow or deployment uses cannot be deleted. **Used by** on its row says where it is used: a workflow counts when its draft or its published version has a Send message step on that connection.
 - A revoked token found while sending also marks the connection **Needs attention**.
+
+## HTTP credentials
+
+An **HTTP credential** is a token or key that **HTTP Request** steps send, saved once for the workspace. A step only names the credential, so the secret never appears in the workflow, its run history, or an exported file.
+
+1. Open **Connections** and click **Add credential** under **HTTP credentials**.
+2. Choose how the service expects it:
+
+   | Sent as | What is sent | Example service documentation |
+   |---|---|---|
+   | Bearer token | `Authorization: Bearer <token>` | "Send your API token as a bearer token" |
+   | User name and password | `Authorization: Basic ...` | "Use HTTP basic authentication" |
+   | Header | A header you name | "Send your key in `X-Api-Key`" |
+   | Query parameter | `?<name>=<value>` in the address | "Add `api_key` to the URL" |
+
+3. Enter the **allowed hosts**, one per line: `api.example.com`, or `*.example.com` for its subdomains (not `example.com` itself). Do not enter `https://`, a port, or a path.
+4. In the workflow, open the HTTP Request step and choose the credential.
+
+How it behaves:
+
+- The host is checked before every request, including each page of a paged answer. If the address leads to a host that is not allowed, the step fails and nothing is sent.
+- A credential is only sent over https, except to networks the operator allowed.
+- Redirects are never followed, so a service cannot pass the credential on to another one.
+- If the service repeats the secret in its answer, it is replaced with `***`. Secrets shorter than 8 characters are not replaced, because they are often ordinary text.
+- Adding a host asks for the secret again, so someone who can edit a credential but does not know it cannot send it to their own server. Removing a host does not.
+- There is no **Check** button: every service has its own rules. Run the step to see whether the service accepts the credential.
+- A credential that a workflow uses, in its draft or its published version, cannot be deleted.
+- An imported workflow asks which of your credentials to use.
+- A workspace can have up to 50 credentials. The operator can change this with `HTTP_CREDENTIAL_MAX_PER_WORKSPACE`.

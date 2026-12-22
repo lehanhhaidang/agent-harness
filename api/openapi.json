@@ -2748,6 +2748,35 @@
         "title": "CreateConnectionBody",
         "type": "object"
       },
+      "CreateHttpCredentialBody": {
+        "properties": {
+          "allowed_hosts": {
+            "$ref": "#/components/schemas/Hosts",
+            "description": "Hosts it may be sent to; `*.example.com` allows subdomains."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HttpCredentialKind"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "$ref": "#/components/schemas/Values",
+            "description": "`bearer`: token. `basic`: username, password. `header` and `query`: name, value."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "allowed_hosts",
+          "values"
+        ],
+        "title": "CreateHttpCredentialBody",
+        "type": "object"
+      },
       "CreatedApiKeyResponse": {
         "properties": {
           "created_at": {
@@ -4647,6 +4676,105 @@
           "host_token"
         ],
         "title": "HostSessionRequest",
+        "type": "object"
+      },
+      "Hosts": {
+        "items": {
+          "maxLength": 253,
+          "type": "string"
+        },
+        "maxItems": 20,
+        "type": "array"
+      },
+      "HttpCredentialKind": {
+        "description": "Where a request carries the credential.",
+        "enum": [
+          "bearer",
+          "basic",
+          "header",
+          "query"
+        ],
+        "title": "HttpCredentialKind",
+        "type": "string"
+      },
+      "HttpCredentialResponse": {
+        "properties": {
+          "allowed_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Hosts",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/HttpCredentialKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "used_by": {
+            "description": "Workflows whose draft or live version uses it.",
+            "items": {
+              "$ref": "#/components/schemas/HttpCredentialUseResponse"
+            },
+            "title": "Used By",
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Secrets are masked.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "allowed_hosts",
+          "values",
+          "used_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "HttpCredentialResponse",
+        "type": "object"
+      },
+      "HttpCredentialUseResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "HttpCredentialUseResponse",
         "type": "object"
       },
       "HttpToolParameterRequest": {
@@ -9711,6 +9839,47 @@
         "title": "UpdateConnectionBody",
         "type": "object"
       },
+      "UpdateHttpCredentialBody": {
+        "description": "Only the sent fields change. Allowing another host needs the secret entered again.",
+        "properties": {
+          "allowed_hosts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hosts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Values"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A masked secret keeps the stored one."
+          }
+        },
+        "title": "UpdateHttpCredentialBody",
+        "type": "object"
+      },
       "UploadLimitsBody": {
         "properties": {
           "allowed_extensions": {
@@ -9861,6 +10030,14 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Values": {
+        "additionalProperties": {
+          "maxLength": 8000,
+          "type": "string"
+        },
+        "maxProperties": 4,
         "type": "object"
       },
       "VerifyTokenBody": {
@@ -14215,6 +14392,158 @@
         "summary": "Update External Api",
         "tags": [
           "external-knowledge"
+        ]
+      }
+    },
+    "/console/api/http-credentials": {
+      "get": {
+        "operationId": "list_http_credentials",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HttpCredentialResponse"
+                  },
+                  "title": "Response List Http Credentials",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Http Credentials",
+        "tags": [
+          "http-credentials"
+        ]
+      },
+      "post": {
+        "operationId": "create_http_credential",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHttpCredentialBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpCredentialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Http Credential",
+        "tags": [
+          "http-credentials"
+        ]
+      }
+    },
+    "/console/api/http-credentials/{credential_id}": {
+      "delete": {
+        "description": "Refused with `http_credential_in_use` while a workflow uses it.",
+        "operationId": "delete_http_credential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Http Credential",
+        "tags": [
+          "http-credentials"
+        ]
+      },
+      "patch": {
+        "operationId": "update_http_credential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHttpCredentialBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpCredentialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Http Credential",
+        "tags": [
+          "http-credentials"
         ]
       }
     },

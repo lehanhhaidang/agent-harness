@@ -29,6 +29,7 @@ from domain.workflows.resource_nodes import (
 from domain.workflows.rows import Output, Row, Rows, token
 from domain.workflows.values import fill, fill_all
 from enums.workflows import Effect, NodeType
+from services.http_credentials.contracts import HttpAuth, HttpCredentialId, HttpCredentialNotFoundError
 from services.ingestion.contracts import ReadError
 from services.workflows.file_operations import compress, convert, extract, read_file
 from services.workflows.resources import WebResponse, WorkflowResources
@@ -74,7 +75,19 @@ def _body(response: WebResponse, settings: Request, resources: WorkflowResources
     return {"body": body}
 
 
+def _auth(step: Step, resources: WorkflowResources, settings: Request) -> HttpAuth | None:
+    if settings.credential_id is None:
+        return None
+    try:
+        return resources.credentials.auth(step.workspace_id, HttpCredentialId(settings.credential_id))
+    except HttpCredentialNotFoundError as error:
+        raise NodeFailedError(
+            "credential_missing", "The credential of this step was deleted. Choose another one.", retryable=False
+        ) from error
+
+
 def pages(step: Step, resources: WorkflowResources, settings: Request) -> Iterator[Row]:
+    auth = _auth(step, resources, settings)
     url = _url(settings.url, settings.query)
     seen = set()
     while url:
@@ -83,14 +96,14 @@ def pages(step: Step, resources: WorkflowResources, settings: Request) -> Iterat
         if len(seen) >= min(settings.pages, resources.limits.max_items):
             raise NodeFailedError("page_limit_exceeded")
         seen.add(url)
-        response = resources.http.request(settings.method.value, url, settings.headers, settings.body)
+        response = resources.http.request(settings.method.value, url, settings.headers, settings.body, auth)
         value = _body(response, settings, resources, step)
         yield {"status": response.status, "headers": response.headers, **value}
         url = _next(settings, url, value.get("body"))
 
 
 def _feed(step: Step, resources: WorkflowResources, feed: Feed, seen: set[str]) -> Iterator[Row]:
-    raw = resources.http.request("GET", feed.url, {}, None)
+    raw = resources.http.request("GET", feed.url, {}, None, None)
     root = fromstring(raw.data, forbid_dtd=True)
     for item in root.iter():
         if item.tag.split("}")[-1] not in ("item", "entry"):

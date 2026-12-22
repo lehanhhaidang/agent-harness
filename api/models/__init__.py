@@ -19,6 +19,7 @@ from models.channels import ChannelConnection, ChannelSeenChat
 from models.chat import Conversation, ConversationSummary, Message, MessageAttachment
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
+from models.http_credentials import HttpCredential
 from models.knowledge import (
     AppKnowledgeBase,
     AppRetrievalSettings,
@@ -63,6 +64,7 @@ __all__ = [
     "EmbeddingUsage",
     "EndUser",
     "ExternalKnowledgeApi",
+    "HttpCredential",
     "KnowledgeBase",
     "KnowledgeGraph",
     "McpServer",

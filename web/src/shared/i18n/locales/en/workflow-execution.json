@@ -128,7 +128,10 @@
         "unsupported_schema": "This output schema is not supported.",
         "variable_missing": "A variable this step uses has no value.",
         "workflow_not_found": "The workflow no longer exists.",
-        "run_stopped": "The run was stopped."
+        "run_stopped": "The run was stopped.",
+        "credential_missing": "The credential of this step was deleted. Choose another one.",
+        "credential_host_not_allowed": "The credential of this step may not be sent to this host, so nothing was sent. Check the URL, or add the host to the credential on the Connections page.",
+        "credential_needs_https": "A credential is only sent over https, so nothing was sent."
       }
     }
   }
