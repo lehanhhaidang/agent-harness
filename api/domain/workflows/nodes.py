@@ -60,15 +60,24 @@ INNER_NAMES: Mapping[tuple[NodeType, str], frozenset[str]] = {
     (NodeType.FOR_EACH, "step"): frozenset({ITEM, INDEX}),
     (NodeType.LOOP, "step"): frozenset({ROUND}),
     (NodeType.LOOP, "until"): frozenset({ROUND, RESULT}),
+    (NodeType.FOR_EACH, "output"): frozenset({ITEM, INDEX}),
 }
 """Which loop names a setting may use; elsewhere they are unknown variables."""
+CONTAINER_NAMES: Mapping[NodeType, frozenset[str]] = {
+    NodeType.FOR_EACH: frozenset({ITEM, INDEX}),
+    NodeType.LOOP: frozenset({ROUND}),
+}
+"""Which loop names every step inside a container may use."""
+AFTER_INSIDE = frozenset({"output", "until"})
+"""Settings of a container read after its steps ran, so they may name those steps."""
 
 
 def node_problems(graph: Graph) -> list[Problem]:
     """Every node's settings and variable problems."""
     problems: list[Problem] = []
     for node in graph.nodes:
-        if node.disabled:
+        container = graph.by_key.get(node.parent) if node.parent else None
+        if node.disabled or (container and container.disabled):
             continue
         if (node.type, node.version) not in REGISTRY:
             problems.append(Problem("node_version_unavailable", node.key))
@@ -101,6 +110,10 @@ def _missing(settings: Settings, *names: str) -> Iterable[tuple[str, str]]:
         value = settings.get(name)
         if value is None or (isinstance(value, str | list | Mapping) and not value):
             yield (name, "setting_required")
+
+
+def _is_map(value: Any) -> bool:
+    return isinstance(value, Mapping)
 
 
 def _is_int(value: Any, low: int, high: int) -> bool:
@@ -244,6 +257,11 @@ def _rule_ok(rule: Any) -> bool:
 
 
 def _check_for_each(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _check_items(settings)
+    yield from _check_step(settings)
+
+
+def _check_items(settings: Settings) -> Iterable[str | tuple[str, str]]:
     size = settings.get("batch_size", 1)
     if type(size) is not int or size < 1:
         yield ("batch_size", "invalid_batch_size")
@@ -254,11 +272,16 @@ def _check_for_each(settings: Settings) -> Iterable[str | tuple[str, str]]:
         yield ("list", "variable_required")
     if settings.get("on_failure", "stop") not in {"stop", "skip"}:
         yield "on_failure"
-    yield from _check_step(settings)
+    if not isinstance(settings.get("output", ""), str):
+        yield "output"
 
 
 def _check_loop(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _check_step(settings)
+    yield from _check_rounds(settings)
+
+
+def _check_rounds(settings: Settings) -> Iterable[str | tuple[str, str]]:
     until = settings.get("until")
     if not isinstance(until, Mapping):
         yield ("until", "setting_required")
@@ -449,6 +472,28 @@ REGISTRY = register(
             summary=("until", "max_rounds"),
         ),
         Definition(
+            NodeType.FOR_EACH,
+            "flow",
+            frozenset({"results"}),
+            _check_items,
+            version=2,
+            container=True,
+            can_fail=True,
+            can_retry=False,
+            summary=("list",),
+        ),
+        Definition(
+            NodeType.LOOP,
+            "flow",
+            frozenset({"result", "rounds"}),
+            _check_rounds,
+            version=2,
+            container=True,
+            can_fail=True,
+            can_retry=False,
+            summary=("until", "max_rounds"),
+        ),
+        Definition(
             NodeType.ASK,
             "people",
             frozenset({"decision", "answer", "answered_by"}),
@@ -485,6 +530,11 @@ REGISTRY = register(
 )
 
 
+def is_container(node: Node | None) -> bool:
+    spec = REGISTRY.get((node.type, node.version)) if node else None
+    return bool(spec and spec.container)
+
+
 def can_fail(node: Node) -> bool:
     """Whether the node has the error branch."""
     spec = REGISTRY.get((node.type, node.version))
@@ -508,7 +558,8 @@ def costly(node: Node) -> bool:
 
 
 def effect_of(node: Node) -> Effect:
-    """What running the node may change. The node's version must be registered."""
+    """What running the node may change. The node's version must be registered. A container changes nothing by
+    itself; its steps have their own effects."""
     return Effect.NONE if node.disabled else REGISTRY[node.type, node.version].effect_of(node.settings)
 
 
@@ -564,17 +615,21 @@ def _fields(graph: Graph, source: Node) -> frozenset[str]:
 
 def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
     before = upstream(graph, node.key)
+    container = graph.by_key.get(node.parent) if node.parent else None
+    given = CONTAINER_NAMES.get(container.type, frozenset()) if container else frozenset()
     for setting, value in node.settings.items():
-        inner = INNER_NAMES.get((node.type, setting), frozenset()) if isinstance(value, Mapping) else frozenset()
+        after = is_container(node) and setting in AFTER_INSIDE
+        inner = given | (INNER_NAMES.get((node.type, setting), frozenset()) if after or _is_map(value) else frozenset())
         if (
             node.type in {NodeType.HTTP_REQUEST, NodeType.RSS_FEED_READ}
             and node.settings.get("source")
             and setting in {"url", "headers", "body", "query"}
         ):
-            inner = frozenset({ITEM, INDEX})
+            inner |= {ITEM, INDEX}
+        known = before | {child.key for child in graph.nodes if after and child.parent == node.key}
         for text in texts_in(value):
             for ref in references(text):
-                code = _reference_problem(graph, before, ref, inner)
+                code = _reference_problem(graph, known, ref, inner)
                 if code is not None:
                     yield Problem(code, node.key, setting)
 

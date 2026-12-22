@@ -17,10 +17,21 @@ from uuid import UUID, uuid4, uuid5
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
-from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, OUT, Graph, GraphShapeError, Node, dump, parse
-from domain.workflows.nodes import REGISTRY, can_fail, can_retry, effect_of, producers
+from domain.workflows.graph import (
+    ERROR,
+    ON_ERROR_BRANCH,
+    OUT,
+    Graph,
+    GraphShapeError,
+    Node,
+    children,
+    dump,
+    outer,
+    parse,
+)
+from domain.workflows.nodes import REGISTRY, can_fail, can_retry, effect_of, is_container, producers
 from domain.workflows.scheduling import Finished, next_nodes
-from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all
+from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all, resolve
 from enums.audit import AuditAction, AuditActor
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from libs.caller import AdminCaller
@@ -67,7 +78,7 @@ from services.workflows.run_contracts import (
     WorkflowRunId,
     WorkflowRunStore,
 )
-from services.workflows.steps import Step, StepTools, item_output, item_scope, items_of, run_step
+from services.workflows.steps import Step, StepTools, item_output, item_scope, items_of, main_output, run_step
 from services.workflows.testing import (
     DraftTest,
     Plan,
@@ -111,6 +122,30 @@ MISSED_AFTER = timedelta(minutes=2)
 
 
 @dataclass(frozen=True, slots=True)
+class Inside:
+    """One pass through the steps of a container: an item of a For-each, or a round of a Loop."""
+
+    container: str
+    number: int
+    """The item's index, or the round."""
+    names: Mapping[str, Any]
+    """What the steps may use besides earlier steps: `item` and `index`, or `round`."""
+
+    @property
+    def prefix(self) -> str:
+        """Before a step's key where its results are stored. Node keys have no colon, so it never clashes."""
+        return f"{self.container}:{self.number}:"
+
+
+class RunInterruptedError(Exception):
+    """The run was stopped, ended, or ran out of time while a container was working."""
+
+    def __init__(self, error: NodeFailedError) -> None:
+        super().__init__(error.code)
+        self.error = error
+
+
+@dataclass(frozen=True, slots=True)
 class WorkflowRunService:
     workflows: WorkflowStore
     runs: WorkflowRunStore
@@ -150,7 +185,7 @@ class WorkflowRunService:
         record = self.workflows.get(caller.workspace_id, workflow_id)
         graph = parse(record.draft, self.graph_limits.max_nodes(caller.workspace_id))
         node = graph.by_key.get(pin.key)
-        if node is None:
+        if node is None or node.parent:
             raise TestProblemError("pin_schema_mismatch")
         stamp = signature(graph, node)
         if pin.source_run_id:
@@ -245,7 +280,7 @@ class WorkflowRunService:
         if plan.plan_id != request.plan_id:
             raise TestProblemError("test_plan_stale")
         writes = plan.writes()
-        if writes and any(item.key in writes for item in self.unresolved(caller, workflow_id)):
+        if writes and any(item.key.split(":")[0] in writes for item in self.unresolved(caller, workflow_id)):
             raise TestProblemError("outcome_unknown")
         if plan.needs_confirmation and not request.confirm_actions:
             raise TestProblemError("confirmation_required")
@@ -472,7 +507,7 @@ class WorkflowRunService:
             return
         told = True
         failed = next(
-            (n.key for n in self.runs.node_runs(summary.id) if n.status is NodeRunStatus.FAILED and n.handle is None),
+            (n.key for n in self._nodes(run).values() if n.status is NodeRunStatus.FAILED and n.handle is None),
             None,
         )
         body = {
@@ -552,14 +587,15 @@ class WorkflowRunService:
             if current.stop_requested:
                 self.runs.finish(run.summary.id, WorkflowRunStatus.STOPPED, _end_outputs(graph, self._nodes(run)))
                 return
-            if current.summary.working_ms > self.steps.limits.max_working_seconds * 1000:
-                timeout = NodeFailedError("run_timeout", "The run took longer than allowed.")
-                self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, timeout)
+            error = self._timeout(current)
+            if error is None and not self._recover(current, graph, self._nodes(run)):
                 return
             nodes = self._nodes(run)
-            if not self._recover(current, graph, nodes):
+            # A step failed for good when a worker died between storing its failure and ending the run.
+            if error := error or _broken(nodes):
+                self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
                 return
-            following = next_nodes(graph, _finished(graph, nodes), frozenset())
+            following = next_nodes(outer(graph), _finished(graph, nodes), frozenset())
             if following.skipped:
                 self.runs.skip_nodes(current, following.skipped)
             if not following.ready:
@@ -568,46 +604,65 @@ class WorkflowRunService:
             if not self._run_node(current, graph.by_key[following.ready[0]], nodes, graph):
                 return
 
-    def _nodes(self, run: RunRecord) -> dict[str, NodeRun]:
-        return {node.key: node for node in self.runs.node_runs(run.summary.id)}
+    def _timeout(self, run: RunRecord) -> NodeFailedError | None:
+        if run.summary.working_ms <= self.steps.limits.max_working_seconds * 1000:
+            return None
+        return NodeFailedError("run_timeout", "The run took longer than allowed.")
 
-    def _recover(self, run: RunRecord, graph: Graph, nodes: Mapping[str, NodeRun]) -> bool:
+    def _nodes(self, run: RunRecord, inside: Inside | None = None) -> dict[str, NodeRun]:
+        """The steps by node key: those of the run itself, or those of one pass through a container."""
+        prefix = inside.prefix if inside else ""
+        found = self.runs.node_runs(run.summary.id, prefix)
+        return {node.key.removeprefix(prefix): replace(node, key=node.key.removeprefix(prefix)) for node in found}
+
+    def _recover(
+        self, run: RunRecord, graph: Graph, nodes: Mapping[str, NodeRun], inside: Inside | None = None
+    ) -> bool:
         """A writing step left `running` by a dead worker fails rather than act again. Other steps run again."""
         for key, state in nodes.items():
             if state.status is not NodeRunStatus.RUNNING or key in run.execution.get("mocks", {}):
                 continue
             node = graph.by_key[key]
             if error := _unknown_outcome(node):
-                return self._fail(run, node, error)
+                return self._fail(run, node, error, inside)
         return True
 
-    def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun], graph: Graph) -> bool:
-        """Run one node and store its result. False when the run ended because of it."""
+    def _run_node(
+        self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun], graph: Graph, inside: Inside | None = None
+    ) -> bool:
+        """Run one node and store its result. False when the run now waits or ended because of it. Inside a
+        container a failure without an error branch is raised instead: the container decides what it means."""
+        key = _stored_key(node, inside)
         scope, ports = _bindings(run, node, nodes, graph)
+        if inside:
+            scope.update(inside.names)
+            if not graph.incoming(node.key):
+                ports["in"] = inside.names
         if ready := _without_running(run, node, ports):
-            self.runs.begin_node(run, node.key, {})
-            self.runs.finish_node(run.summary.id, node.key, ready)
+            self.runs.begin_node(run, key, {})
+            self.runs.finish_node(run.summary.id, key, ready)
             return True
         try:
             inputs = _inputs(node, scope)
         except VariableMissingError as error:
-            self.runs.begin_node(run, node.key, {})
-            return self._fail(run, node, NodeFailedError("variable_missing", f"No value for {error.reference}."))
+            self.runs.begin_node(run, key, {})
+            missing = NodeFailedError("variable_missing", f"No value for {error.reference}.")
+            return self._fail(run, node, missing, inside)
         earlier = nodes.get(node.key)
         retrying = earlier is not None and "resume_at" in earlier.outputs and "try" in earlier.outputs
         waiting = earlier is not None and earlier.status is NodeRunStatus.WAITING
         if earlier and retrying and waiting and datetime.fromisoformat(earlier.outputs["resume_at"]) > self.clock():
-            self.runs.wait_node(run.summary.id, node.key, None, earlier.outputs)
+            self.runs.wait_node(run.summary.id, key, None, earlier.outputs)
             return False
         if waiting and not retrying:
-            self.runs.rerun_node(run.summary.id, node.key)
+            self.runs.rerun_node(run.summary.id, key)
         else:
-            self.runs.begin_node(run, node.key, inputs)
+            self.runs.begin_node(run, key, inputs)
         kept = {} if earlier is None or retrying else {k: v for k, v in earlier.outputs.items() if k != "try"}
         step = Step(
             run.workspace_id,
             run.summary.id,
-            node.key,
+            key,
             node.type,
             node.settings,
             scope,
@@ -619,40 +674,48 @@ class WorkflowRunService:
             graph=graph,
             ports=ports,
         )
-        return self._try(run, node, step, earlier)
+        execute = partial(self._contain, run, node, step, nodes) if is_container(node) else None
+        return self._try(run, node, step, execute or partial(self._execute, run, node, step, earlier), inside)
 
-    def _try(self, run: RunRecord, node: Node, step: Step, earlier: NodeRun | None) -> bool:
+    def _try(
+        self, run: RunRecord, node: Node, step: Step, execute: Callable[[], NodeResult], inside: Inside | None
+    ) -> bool:
         """One attempt. False when the run now waits or ended."""
         started, number = time.monotonic(), step.attempt
         try:
-            result = self._execute(run, node, step, earlier)
+            result = execute()
+        except RunInterruptedError as interrupted:
+            self.runs.fail_node(run.summary.id, step.key, interrupted.error, None)
+            return True  # `_advance` sees why and ends the run
         except NodeWaitingError as waiting:
-            self._worked(run, started)
+            self._worked(run, node, started)
             state = {**waiting.outputs, "try": number} if number > 1 else waiting.outputs
-            self.runs.wait_node(run.summary.id, node.key, waiting.waiting_on, state)
+            self.runs.wait_node(run.summary.id, step.key, waiting.waiting_on, state)
             if waiting.then is not None:
                 waiting.then()
             return False
         except NodeFailedError as error:
-            self._worked(run, started)
+            self._worked(run, node, started)
             if can_retry(node) and error.retryable and number <= int(node.settings.get("retry", 0)):
-                self._retry_later(run, node, error, number)
+                self._retry_later(run, step.key, error, number)
                 return False
-            return self._fail(run, node, error)
-        self._worked(run, started)
-        self.runs.finish_node(run.summary.id, node.key, result)
+            return self._fail(run, node, error, inside)
+        self._worked(run, node, started)
+        self.runs.finish_node(run.summary.id, step.key, result)
         return True
 
-    def _worked(self, run: RunRecord, started: float) -> None:
+    def _worked(self, run: RunRecord, node: Node, started: float) -> None:
+        if is_container(node):
+            return  # its steps counted their own time
         self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
 
-    def _retry_later(self, run: RunRecord, node: Node, error: NodeFailedError, number: int) -> None:
+    def _retry_later(self, run: RunRecord, key: str, error: NodeFailedError, number: int) -> None:
         """Store the failed attempt and let the run wait without a worker until the next one."""
         limits = self.steps.limits
         delay = min(limits.retry_seconds * 2 ** (number - 1), limits.retry_max_seconds)
         delay = max(delay + random.uniform(0, delay / 10), error.retry_after_seconds or 0)  # noqa: S311
         resume = self.clock() + timedelta(seconds=delay)
-        self.runs.retry_node(run.summary.id, node.key, error, {"try": number + 1, "resume_at": resume.isoformat()})
+        self.runs.retry_node(run.summary.id, key, error, {"try": number + 1, "resume_at": resume.isoformat()})
         if delay and self.steps.later is not None:
             self.steps.later(run.summary.id, delay)
         else:
@@ -666,6 +729,100 @@ class WorkflowRunService:
         if node.type is NodeType.EXECUTE_WORKFLOW:
             return self._child(run, step)
         return run_step(step, self.steps)
+
+    # ---------- containers ----------
+
+    def _contain(self, run: RunRecord, node: Node, step: Step, nodes: Mapping[str, NodeRun]) -> NodeResult:
+        return self._items(run, node, step, nodes) if node.type is NodeType.FOR_EACH else self._rounds(run, step, nodes)
+
+    def _pass(
+        self, run: RunRecord, step: Step, nodes: Mapping[str, NodeRun], inside: Inside, state: Mapping[str, Any]
+    ) -> tuple[NodeResult, dict[str, Any]]:
+        """Run the container's steps once: the result of the last one, and what the container's settings may read.
+
+        Each step is stored under its own key, so a worker taking over goes on after the last finished step. Raises
+        `NodeWaitingError` with `state` when a step waits, and `NodeFailedError` when one failed for good."""
+        graph = step.graph
+        if graph is None:
+            raise NodeFailedError("internal_error")
+        inner = children(graph, step.node_key)
+        while True:
+            current = self._still_running(run)
+            reached = self._nodes(run, inside)
+            self._recover(current, inner, reached, inside)
+            reached = self._nodes(run, inside)
+            if broken := _broken(reached):
+                raise broken
+            following = next_nodes(inner, _finished(inner, reached), frozenset())
+            if following.skipped:
+                self.runs.skip_nodes(current, [inside.prefix + key for key in following.skipped])
+            if not following.ready:
+                break
+            if not self._run_node(current, graph.by_key[following.ready[0]], {**nodes, **reached}, graph, inside):
+                raise NodeWaitingError(uuid4(), dict(state))
+        scope = {**_scope(run, reached), **step.scope, **inside.names}
+        return _last_result(reached), scope
+
+    def _still_running(self, run: RunRecord) -> RunRecord:
+        current = self.runs.load(run.summary.id)
+        if current is None or current.summary.status in TERMINAL or current.stop_requested:
+            raise RunInterruptedError(NodeFailedError("run_stopped", "The run was stopped."))
+        if timeout := self._timeout(current):
+            raise RunInterruptedError(timeout)
+        return current
+
+    def _items(self, run: RunRecord, node: Node, step: Step, nodes: Mapping[str, NodeRun]) -> NodeResult:
+        """Items one after another. `items` keeps each one's state, so the run goes on at the item it left."""
+        settings, limit = node.settings, self.steps.limits.max_items
+        items, done = _batches(settings, step.scope, limit), [dict(item) for item in step.earlier.get("items", [])]
+        if done and done[-1]["status"] in {"running", "waiting"}:
+            done.pop()
+        for index in range(len(done), len(items)):
+            done.append({"index": index, "status": "running"})
+            self.runs.progress_node(run.summary.id, step.key, {"items": done})
+            inside = Inside(node.key, index, {"item": items[index], "index": index})
+            waiting = [*done[:-1], {"index": index, "status": "waiting"}]
+            try:
+                last, scope = self._pass(run, step, nodes, inside, {"items": waiting})
+                output = resolve(settings["output"], scope) if settings.get("output") else main_output(last)
+                done[-1] = {"index": index, "status": "succeeded", "output": output}
+            except (NodeFailedError, VariableMissingError) as error:
+                failed = error if isinstance(error, NodeFailedError) else _missing_value(error)
+                done[-1] = {"index": index, "status": "failed", "error": failed.code}
+                if settings.get("on_failure") != "skip":
+                    self.runs.progress_node(run.summary.id, step.key, {"items": done})
+                    raise failed from error
+            self.runs.progress_node(run.summary.id, step.key, {"items": done})
+        return _collected(done, flatten=bool(settings.get("flatten")))
+
+    def _rounds(self, run: RunRecord, step: Step, nodes: Mapping[str, NodeRun]) -> NodeResult:
+        """Rounds until `until` holds. Between rounds the run waits without a worker; `resume_at` lets the minute
+        tick go on when the timer was lost."""
+        settings, state = step.settings, dict(step.earlier)
+        number, limit = int(state.get("round", 1)), int(settings.get("max_rounds", 10))
+        pause = int(settings.get("wait_seconds", 30))
+        if (due := state.get("resume_at")) and datetime.fromisoformat(due) > self.clock():
+            raise NodeWaitingError(uuid4(), state)
+        while True:
+            self.runs.progress_node(run.summary.id, step.key, {"round": number})
+            inside = Inside(step.node_key, number, {"round": number})
+            last, scope = self._pass(run, step, nodes, inside, {"round": number})
+            outputs = dict(last.outputs)
+            try:
+                met = _holds(settings.get("until", {}), {**scope, "result": outputs})
+            except VariableMissingError as error:
+                raise _missing_value(error) from error
+            if met or number >= limit:
+                if not met and settings.get("on_limit", "fail") != "continue":
+                    raise NodeFailedError("loop_limit_reached", f"The condition was not met after {number} rounds.")
+                reached = {} if met else {"limit_reached": True}
+                return NodeResult({"result": outputs, "rounds": number, **reached}, OUT)
+            number += 1
+            if pause and self.steps.later is not None:
+                kept = {"round": number, "resume_at": (self.clock() + timedelta(seconds=pause)).isoformat()}
+                raise NodeWaitingError(uuid4(), kept, then=partial(self.steps.later, run.summary.id, pause))
+            if pause:
+                self.sleep(pause)
 
     def _child(self, run: RunRecord, step: Step) -> NodeResult:
         child_id = WorkflowRunId(uuid5(run.summary.id, step.key))
@@ -716,14 +873,7 @@ class WorkflowRunService:
     def _for_each(self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None) -> NodeResult:
         """Items one after another, each stored as it ends; a worker taking over continues after the last one, and
         an item that waits for an agent or a person makes the whole node wait."""
-        try:
-            items = items_of(node.settings, scope, self.steps.limits.max_items)
-            if size := node.settings.get("batch_size"):
-                if size > self.steps.limits.max_items:
-                    raise NodeFailedError("invalid_batch_size")
-                items = [items[i : i + size] for i in range(0, len(items), size)]
-        except VariableMissingError as error:
-            raise NodeFailedError("variable_missing", f"No value for {error.reference}.") from error
+        items = _batches(node.settings, scope, self.steps.limits.max_items)
         inner = node.settings["step"]
         kind, skip = NodeType(inner["type"]), node.settings.get("on_failure") == "skip"
         done = [dict(item) for item in (earlier.outputs.get("items", []) if earlier else [])]
@@ -754,10 +904,7 @@ class WorkflowRunService:
                     self.runs.progress_node(run.summary.id, node.key, {"items": done})
                     raise
             self.runs.progress_node(run.summary.id, node.key, {"items": done})
-        results = [item["output"] for item in done if item["status"] == "succeeded"]
-        if node.settings.get("flatten"):
-            results = [value for row in results for value in (row if isinstance(row, list) else [row])]
-        return NodeResult({"results": results, "items": done}, "out")
+        return _collected(done, flatten=bool(node.settings.get("flatten")))
 
     def _loop(self, run: RunRecord, node: Node, scope: Mapping[str, Any], earlier: NodeRun | None) -> NodeResult:
         """Run the step round after round until `until` holds (spec P4-10). Between rounds the run waits without a
@@ -792,16 +939,7 @@ class WorkflowRunService:
                 raise NodeWaitingError(waiting.waiting_on, kept, waiting.then) from waiting
             outputs = dict(result.outputs)
             checked = {**here, "result": outputs}
-            met = all_or_any(
-                str(until.get("match", "all")),
-                [
-                    evaluate_rule(
-                        rule["operator"], fill(rule["left"], checked), fill(str(rule.get("right", "")), checked)
-                    )
-                    for rule in until.get("rules", [])
-                ],
-            )
-            if met:
+            if _holds(until, checked):
                 return NodeResult({"result": outputs, "rounds": number}, "out")
             if number >= limit:
                 if settings.get("on_limit", "fail") == "continue":
@@ -828,13 +966,66 @@ class WorkflowRunService:
             return len(done)
         return len(done) - 1
 
-    def _fail(self, run: RunRecord, node: Node, error: NodeFailedError) -> bool:
+    def _fail(self, run: RunRecord, node: Node, error: NodeFailedError, inside: Inside | None = None) -> bool:
         follows = can_fail(node) and node.settings.get("on_error") == ON_ERROR_BRANCH
-        self.runs.fail_node(run.summary.id, node.key, error, ERROR if follows else None)
+        self.runs.fail_node(run.summary.id, _stored_key(node, inside), error, ERROR if follows else None)
         if follows:
             return True
+        if inside:
+            raise error
         self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
         return False
+
+
+def _stored_key(node: Node, inside: Inside | None) -> str:
+    return (inside.prefix if inside else "") + node.key
+
+
+def _broken(nodes: Mapping[str, NodeRun]) -> NodeFailedError | None:
+    """The failure that ends the run or the pass: a failed step without an error branch."""
+    failed = next((n for n in nodes.values() if n.status is NodeRunStatus.FAILED and n.handle is None), None)
+    return NodeFailedError(failed.error_code or "internal_error", failed.error_message or "") if failed else None
+
+
+def _missing_value(error: VariableMissingError) -> NodeFailedError:
+    return NodeFailedError("variable_missing", f"No value for {error.reference}.")
+
+
+def _batches(settings: Mapping[str, Any], scope: Mapping[str, Any], limit: int) -> list[Any]:
+    """What a For-each goes through: the items, or lists of `batch_size` items."""
+    try:
+        items = items_of(settings, scope, limit)
+    except VariableMissingError as error:
+        raise _missing_value(error) from error
+    size = settings.get("batch_size")
+    if not size:
+        return items
+    if size > limit:
+        raise NodeFailedError("invalid_batch_size")
+    return [items[i : i + size] for i in range(0, len(items), size)]
+
+
+def _collected(done: list[dict[str, Any]], *, flatten: bool) -> NodeResult:
+    results = [item["output"] for item in done if item["status"] == "succeeded"]
+    if flatten:
+        results = [value for row in results for value in (row if isinstance(row, list) else [row])]
+    return NodeResult({"results": results, "items": done}, OUT)
+
+
+def _holds(condition: Mapping[str, Any], scope: Mapping[str, Any]) -> bool:
+    return all_or_any(
+        str(condition.get("match", "all")),
+        [
+            evaluate_rule(rule["operator"], fill(rule["left"], scope), fill(str(rule.get("right", "")), scope))
+            for rule in condition.get("rules", [])
+        ],
+    )
+
+
+def _last_result(nodes: Mapping[str, NodeRun]) -> NodeResult:
+    """The step that succeeded last."""
+    done = [(n.finished_at, key) for key, n in nodes.items() if n.status is NodeRunStatus.SUCCEEDED and n.finished_at]
+    return NodeResult(nodes[max(done)[1]].outputs if done else {}, OUT)
 
 
 def _without_running(run: RunRecord, node: Node, ports: Mapping[str, Mapping[str, Any]]) -> NodeResult | None:
@@ -931,12 +1122,7 @@ def _end_outputs(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
     """What the End steps name. A workflow without one gives the outputs of the last step that ran."""
     outputs: dict[str, Any] = {}
     if not any(node.type is NodeType.END for node in graph.nodes):
-        done = [
-            (node.finished_at, node.key)
-            for node in nodes.values()
-            if node.status is NodeRunStatus.SUCCEEDED and node.finished_at
-        ]
-        return dict(nodes[max(done)[1]].outputs) if done else {}
+        return dict(_last_result(nodes).outputs)
     for node in graph.nodes:
         run = nodes.get(node.key)
         if node.type is NodeType.END and run is not None and run.status is NodeRunStatus.SUCCEEDED:

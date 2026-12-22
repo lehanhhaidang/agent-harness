@@ -1,17 +1,20 @@
 import type { WorkflowResponse } from "@/shared/api";
 
 import { type Graph, type GraphEdge, type GraphNode, newKey, withoutDefinition } from "./graph";
-import { groupSpot } from "./placement";
+import { withInside } from "./containers";
+import { blockSize } from "./node-size";
+import { groupSpot, siblings } from "./placement";
 
 const KIND = "agent-harness/nodes";
 const VERSION = 1;
 
 export type Clip = { nodes: GraphNode[]; edges: GraphEdge[] };
 
-/** The chosen steps and the connections between them, as clipboard text. Null when only Start is chosen. */
+/** The chosen steps, what is inside the containers among them, and the connections between them, as clipboard text. Null when only Start is chosen. */
 export function copySteps(graph: Graph, keys: ReadonlySet<string>): string | null {
+  const all = withInside(graph.nodes, keys);
   const nodes = graph.nodes
-    .filter((node) => keys.has(node.key) && node.type !== "start")
+    .filter((node) => all.has(node.key) && node.type !== "start")
     .map(withoutDefinition);
   if (!nodes.length) return null;
   const copied = new Set(nodes.map((node) => node.key));
@@ -39,6 +42,7 @@ export function readClip(text: string, catalog: WorkflowResponse["catalog"]): Cl
     node.type !== "start" &&
     isRecord(node.settings) &&
     isRecord(node.position) &&
+    (node.parent === undefined || node.parent === null || typeof node.parent === "string") &&
     Number.isFinite(node.position.x) &&
     Number.isFinite(node.position.y) &&
     catalog.some((def) => def.type === node.type && def.version === node.version);
@@ -69,8 +73,16 @@ function rewire(value: unknown, keys: ReadonlyMap<string, string>): unknown {
   );
 }
 
-/** Copies of the steps with new keys, their top-left corner at `at` or the first free place below it. */
-export function pasteSteps(graph: Graph, clip: Clip, at: { x: number; y: number }): Clip {
+/**
+ * Copies of the steps with new keys, their top-left corner at `at` or the first free place below it. Steps copied
+ * without their container go into `parent`, or onto the canvas.
+ */
+export function pasteSteps(
+  graph: Graph,
+  clip: Clip,
+  at: { x: number; y: number },
+  parent?: string | null,
+): Clip {
   const taken = new Set(graph.nodes.map((node) => node.key));
   const keys = new Map<string, string>();
   for (const node of clip.nodes) {
@@ -78,21 +90,29 @@ export function pasteSteps(graph: Graph, clip: Clip, at: { x: number; y: number 
     taken.add(key);
     keys.set(node.key, key);
   }
-  const left = Math.min(...clip.nodes.map((node) => node.position.x));
-  const top = Math.min(...clip.nodes.map((node) => node.position.y));
-  const moved = clip.nodes.map((node) => ({
-    ...node,
-    position: {
-      x: Math.round(node.position.x - left + at.x),
-      y: Math.round(node.position.y - top + at.y),
-    },
-  }));
-  const down = groupSpot(graph.nodes, moved);
+  const within = (node: GraphNode) => Boolean(node.parent && keys.has(node.parent));
+  const roots = clip.nodes.filter((node) => !within(node));
+  const left = Math.min(...roots.map((node) => node.position.x));
+  const top = Math.min(...roots.map((node) => node.position.y));
+  const moved = ({ position: { x, y } }: GraphNode) => ({
+    x: Math.round(x - left + at.x),
+    y: Math.round(y - top + at.y),
+  });
+  const down = groupSpot(
+    siblings(graph, parent),
+    roots.map((node) => ({ position: moved(node), ...blockSize(node) })),
+  );
+  /** A copied step stays with its container's copy; any other goes to `parent`. */
+  const placed = (node: GraphNode): Partial<GraphNode> => {
+    if (within(node)) return { parent: keys.get(node.parent ?? ""), position: node.position };
+    const { x, y } = moved(node);
+    return { parent: parent ?? undefined, position: { x, y: y + down } };
+  };
   return {
-    nodes: moved.map((node) => ({
+    nodes: clip.nodes.map((node) => ({
       ...node,
+      ...placed(node),
       key: keys.get(node.key) ?? node.key,
-      position: { x: node.position.x, y: node.position.y + down },
       settings: rewire(node.settings, keys) as GraphNode["settings"],
     })),
     edges: clip.edges.flatMap((edge) => {

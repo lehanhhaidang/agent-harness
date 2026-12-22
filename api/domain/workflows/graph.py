@@ -223,8 +223,26 @@ def reachable(graph: Graph, start: str) -> set[str]:
     return seen
 
 
+def children(graph: Graph, key: str) -> Graph:
+    """The steps inside the container `key`, and how they connect."""
+    return _part(graph, {node.key for node in graph.nodes if node.parent == key})
+
+
+def outer(graph: Graph) -> Graph:
+    """The graph without the steps inside containers: a run and a test see a container as one step."""
+    return _part(graph, {node.key for node in graph.nodes if node.parent is None})
+
+
+def _part(graph: Graph, keys: set[str]) -> Graph:
+    return Graph(
+        tuple(node for node in graph.nodes if node.key in keys),
+        tuple(edge for edge in graph.edges if edge.source in keys and edge.target in keys),
+    )
+
+
 def upstream(graph: Graph, key: str) -> set[str]:
-    """Every node with a path to `key`, not including `key`."""
+    """Every node with a path to `key`, not including `key`. A step inside a container also comes after everything
+    before that container."""
     seen: set[str] = set()
     queue = deque([key])
     while queue:
@@ -233,6 +251,9 @@ def upstream(graph: Graph, key: str) -> set[str]:
                 seen.add(edge.source)
                 queue.append(edge.source)
     seen.discard(key)
+    node = graph.by_key.get(key)
+    if node and node.parent in graph.by_key and node.parent != key and graph.by_key[node.parent].parent is None:
+        seen |= upstream(graph, node.parent)
     return seen
 
 

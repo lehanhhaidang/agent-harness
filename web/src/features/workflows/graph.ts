@@ -51,6 +51,22 @@ export function withCatalog(graph: Graph, catalog: WorkflowResponse["catalog"]):
   };
 }
 
+/** Steps a container cannot hold: a run's ends, and other containers. */
+const NOT_INSIDE: ReadonlySet<NodeKind> = new Set(["start", "end", "for_each", "loop"]);
+
+export function fitsInside(kind: NodeKind) {
+  return !NOT_INSIDE.has(kind);
+}
+
+/** The first version of each repeating step that holds other steps; before it, one step sat in the settings. */
+export const CONTAINERS: Partial<Record<NodeKind, number>> = { for_each: 2, loop: 2 };
+
+/** Whether other steps can sit inside this one. */
+export function isContainer(node: GraphNode | undefined): boolean {
+  const since = node && CONTAINERS[node.type];
+  return since !== undefined && (node?.version ?? 1) >= since;
+}
+
 /** The step as it is saved: the catalog definition is only for this page. */
 export function withoutDefinition(node: GraphNode): GraphNode {
   const saved = { ...node };
@@ -101,9 +117,8 @@ export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   tool: { tool: "", arguments: {}, mode: "allow" },
   knowledge: { knowledge_base_ids: [], query: "", top_k: 5 },
   condition: { match: "all", rules: [{ left: "", operator: "equals", right: "" }] },
-  for_each: { list: "", on_failure: "stop", step: { type: "llm", settings: { message: "" } } },
+  for_each: { list: "", on_failure: "stop" },
   loop: {
-    step: { type: "tool", settings: { tool: "", arguments: {}, mode: "allow" } },
     until: { match: "all", rules: [{ left: "", operator: "equals", right: "" }] },
     wait_seconds: 30,
     max_rounds: 10,
@@ -142,16 +157,16 @@ export function handlesOf(node: GraphNode): Handle[] {
   let base: Handle[] = ["out"];
   if (node.type === "condition") base = ["true", "false"];
 
-  if (canFail(node.type) && node.settings.on_error === "branch") base = [...base, "error"];
+  if (canFail(node) && node.settings.on_error === "branch") base = [...base, "error"];
   return base;
 }
 
-export function canFail(kind: NodeKind) {
-  return kind in CAN_FAIL;
+export function canFail(node: GraphNode) {
+  return node.type in CAN_FAIL || isContainer(node);
 }
 
-export function canRetry(kind: NodeKind) {
-  return CAN_FAIL[kind] === true;
+export function canRetry(node: GraphNode) {
+  return CAN_FAIL[node.type] === true;
 }
 
 /** A key not used yet, from the node type: `llm`, `llm_2`, ... */
@@ -200,15 +215,36 @@ export function fromNoteNodes(notes: NoteNode[]): GraphNote[] {
 }
 
 export function toFlow(graph: Graph): { nodes: FlowNode[]; edges: Edge[] } {
+  // The canvas needs a container before the steps inside it.
+  const nodes = graph.nodes.toSorted(
+    (a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent)),
+  );
   return {
-    nodes: graph.nodes.map((node) => ({
-      id: node.key,
-      type: "step",
-      position: node.position,
-      data: { node },
-    })),
+    nodes: nodes.map(toFlowNode),
     edges: graph.edges.map(toFlowEdge),
   };
+}
+
+/** Used until the admin resizes a container or its steps need more room. */
+export const CONTAINER_SIZE = { width: 480, height: 280 };
+
+function toFlowNode(node: GraphNode): FlowNode {
+  return {
+    id: node.key,
+    type: "step",
+    position: node.position,
+    data: { node },
+    ...(isContainer(node) ? (node.size ?? CONTAINER_SIZE) : {}),
+    ...(node.parent ? { parentId: node.parent } : {}),
+  };
+}
+
+/** Only a size that is not the default is saved. */
+function sizeOf({ width, height, data: { node } }: FlowNode): Pick<GraphNode, "size"> {
+  if (!isContainer(node) || !width || !height) return {};
+  const size = { width: Math.round(width), height: Math.round(height) };
+  const standard = size.width === CONTAINER_SIZE.width && size.height === CONTAINER_SIZE.height;
+  return node.size || !standard ? { size } : {};
 }
 
 export function fromFlow(nodes: FlowNode[], edges: Edge[]): Graph {
@@ -217,6 +253,7 @@ export function fromFlow(nodes: FlowNode[], edges: Edge[]): Graph {
     nodes: nodes.map((item) => ({
       ...item.data.node,
       position: { x: Math.round(item.position.x), y: Math.round(item.position.y) },
+      ...sizeOf(item),
     })),
     edges: edges.map((edge) => ({
       source: edge.source,
@@ -254,7 +291,7 @@ export function edgeId(edge: GraphEdge) {
   return `${edge.source}:${edge.handle}->${edge.target}:${edge.target_port ?? "in"}`;
 }
 
-/** Keys of every node with a path to `key`. */
+/** Keys of every step before `key`. A step inside a container also comes after everything before that container. */
 export function upstreamOf(graph: Graph, key: string): Set<string> {
   const seen = new Set<string>();
   const queue = [key];
@@ -268,13 +305,34 @@ export function upstreamOf(graph: Graph, key: string): Set<string> {
     }
   }
   seen.delete(key);
+  const parent = graph.nodes.find((node) => node.key === key)?.parent;
+  const container = graph.nodes.find((node) => node.key === parent);
+  if (container && container.key !== key && !container.parent)
+    for (const before of upstreamOf(graph, container.key)) seen.add(before);
   return seen;
 }
 
+/** The names a container gives the steps inside it. */
+export function loopNames(container: GraphNode | undefined): string[] {
+  if (container?.type === "for_each") return ["item", "index"];
+  return container?.type === "loop" ? ["round"] : [];
+}
+
 /** The variables a node may read: each upstream node's outputs, and the Start node's input fields. */
-export function variablesFor(graph: Graph, key: string, inLoop = false): string[] {
-  const before = upstreamOf(graph, key);
-  const names: string[] = inLoop ? ["item", "index"] : [];
+export function variablesFor(graph: Graph, key: string): string[] {
+  const parent = graph.nodes.find((node) => node.key === key)?.parent;
+  const container = graph.nodes.find((node) => node.key === parent);
+  return [...loopNames(container), ...variablesOf(graph, upstreamOf(graph, key))];
+}
+
+/** What a container's own settings may read once its steps ran: those steps, and the item or round. */
+export function variablesInside(graph: Graph, container: GraphNode): string[] {
+  const inside = graph.nodes.filter((node) => node.parent === container.key);
+  return [...loopNames(container), ...variablesOf(graph, new Set(inside.map((node) => node.key)))];
+}
+
+function variablesOf(graph: Graph, before: ReadonlySet<string>): string[] {
+  const names: string[] = [];
   for (const node of graph.nodes) {
     if (!before.has(node.key)) continue;
     for (const field of node.definition?.outputs ?? []) names.push(`${node.key}.${field}`);
@@ -286,7 +344,7 @@ export function variablesFor(graph: Graph, key: string, inLoop = false): string[
       )?.properties;
       for (const name of Object.keys(properties ?? {})) names.push(`${node.key}.inputs.${name}`);
     }
-    if (canFail(node.type) && node.settings.on_error === "branch") {
+    if (canFail(node) && node.settings.on_error === "branch") {
       names.push(`${node.key}.error.code`, `${node.key}.error.message`);
     }
   }

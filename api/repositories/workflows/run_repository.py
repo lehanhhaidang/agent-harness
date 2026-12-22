@@ -267,11 +267,13 @@ class SqlWorkflowRunStore:
         with self._sessions() as session:
             return _with_tokens(session, [_summary(row) for row in session.scalars(statement)])
 
-    def node_runs(self, run_id: WorkflowRunId) -> list[NodeRun]:
+    def node_runs(self, run_id: WorkflowRunId, prefix: str | None = None) -> list[NodeRun]:
+        key = WorkflowNodeRun.node_key
+        wanted = select(WorkflowNodeRun).where(WorkflowNodeRun.run_id == run_id)
+        if prefix is not None:
+            wanted = wanted.where(key.startswith(prefix, autoescape=True) if prefix else ~key.contains(":"))
         with self._sessions() as session:
-            rows = session.scalars(
-                select(WorkflowNodeRun).where(WorkflowNodeRun.run_id == run_id).order_by(WorkflowNodeRun.created_at)
-            ).all()
+            rows = session.scalars(wanted.order_by(WorkflowNodeRun.created_at)).all()
             return [_node(row) for row in rows]
 
     def node_states(self, run_id: WorkflowRunId) -> list[NodeState]:

@@ -290,7 +290,10 @@ class WorkflowRunStore(Protocol):
         """Newest first."""
         ...
 
-    def node_runs(self, run_id: WorkflowRunId) -> list[NodeRun]: ...
+    def node_runs(self, run_id: WorkflowRunId, prefix: str | None = None) -> list[NodeRun]:
+        """All of them; or with a container pass's prefix (`each:3:`) that pass's steps; or with an empty prefix the
+        steps outside containers."""
+        ...
 
     def node_states(self, run_id: WorkflowRunId) -> list[NodeState]:
         """The same nodes as `node_runs`, without reading their data."""

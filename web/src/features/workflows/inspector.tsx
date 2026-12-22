@@ -8,8 +8,9 @@ import { useTranslation } from "react-i18next";
 import { apiErrorCode, listWorkflowAttemptsOptions, useApiErrorText } from "@/shared/api";
 import { CompactSelect, cx, IconButton } from "@/shared/ui";
 
-import { outdated } from "./canvas-run";
+import { mainRun, outdated, runsOf } from "./canvas-run";
 import type { Graph, GraphNode } from "./graph";
+import { ItemPicker } from "./item-picker";
 import { isOpen, useNodeRun, useRunSnapshot, useRunState } from "./run-data";
 import { RunDialog } from "./run-panel";
 import { StepData } from "./step-data";
@@ -38,8 +39,14 @@ export function Inspector(props: Props) {
   const state = useRunState(runId);
   const started = useRunSnapshot(runId);
   const steps = state.data?.nodes;
-  const reached = steps?.find((n) => n.key === node.key);
-  const nodeRun = useNodeRun(runId, node.key, steps);
+  /** Inside a container a step has one run per item or round. */
+  const runs = runsOf(steps, node.key);
+  const [picked, setPicked] = useState<{ runId: string | null; key: string }>();
+  const reached =
+    (picked?.runId === runId ? runs.find((run) => run.key === picked?.key) : undefined) ??
+    mainRun(runs);
+  const runKey = reached?.key ?? node.key;
+  const nodeRun = useNodeRun(runId, runKey, steps);
   const runError = state.error ?? started.error ?? nodeRun.error;
   const run = runError ? undefined : started.data;
   const attempts = useQuery({
@@ -50,13 +57,13 @@ export function Inspector(props: Props) {
       if (status === "error") return false;
       if (!reached?.finished_at)
         return state.data && isOpen(state.data.status) ? ATTEMPTS_POLL_MS : false;
-      const known = data?.filter((a) => a.key === node.key) ?? [];
+      const known = data?.filter((a) => a.key === runKey) ?? [];
       const behind = known.length < reached.attempts || known.some((a) => !a.finished_at);
       return behind && known.length > 0 ? ATTEMPTS_POLL_MS : false;
     },
   });
-  const choices = !run ? [] : (attempts.data?.filter((a) => a.key === node.key) ?? []);
-  const scope = JSON.stringify([runId, node.key]);
+  const choices = !run ? [] : (attempts.data?.filter((a) => a.key === runKey) ?? []);
+  const scope = JSON.stringify([runId, runKey]);
   const [selection, setSelection] = useState<{ scope: string; attempt?: number }>({ scope });
   if (selection.scope !== scope) setSelection({ scope });
   const number = selection.scope === scope ? selection.attempt : undefined;
@@ -95,6 +102,7 @@ export function Inspector(props: Props) {
   const stale = run && outdated(props.graph, run.graph).has(node.key);
   const canPin =
     !!runId &&
+    !node.parent &&
     run !== undefined &&
     !props.disabled &&
     !stale &&
@@ -192,6 +200,13 @@ export function Inspector(props: Props) {
             </button>
           ))}
         </div>
+        <ItemPicker
+          className="my-1.5"
+          graph={props.graph}
+          runs={runs}
+          value={runKey}
+          onChange={(key) => setPicked({ runId, key })}
+        />
         {attempt ? (
           <CompactSelect
             className="my-1.5"

@@ -1918,7 +1918,9 @@
       "stop": "Dừng",
       "skip": "Bỏ qua",
       "step": "Bước cho mỗi mục",
-      "listHint": "Một biến chứa danh sách. Chọn biến, rồi thêm tên trường sau dấu chấm để đi vào trong JSON, ví dụ {{example}}."
+      "listHint": "Một biến chứa danh sách. Chọn biến, rồi thêm tên trường sau dấu chấm để đi vào trong JSON, ví dụ {{example}}.",
+      "output": "Kết quả của mỗi mục",
+      "outputHint": "Để trống thì lấy kết quả của bước cuối cùng bên trong."
     },
     "ask": {
       "kind": "Hỏi gì",

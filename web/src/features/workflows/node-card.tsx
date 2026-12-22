@@ -186,7 +186,7 @@ export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
   );
 }
 
-function StatusIcon({ status, elapsedMs }: { status: CardStatus; elapsedMs?: number }) {
+export function StatusIcon({ status, elapsedMs }: { status: CardStatus; elapsedMs?: number }) {
   const { t } = useTranslation();
   if (status === "idle") return null;
   const { icon: Icon, className } = STATUS_ICONS[status];
@@ -201,7 +201,7 @@ function StatusIcon({ status, elapsedMs }: { status: CardStatus; elapsedMs?: num
 }
 
 /** Quick actions above the card, on hover, when selected, or when one of them has keyboard focus. */
-function CardToolbar({
+export function CardToolbar({
   step,
   selected,
   actions,
@@ -285,7 +285,7 @@ function CardToolbar({
   );
 }
 
-function InputHandles({ ports }: { ports: string[] }) {
+export function InputHandles({ ports }: { ports: string[] }) {
   return ports.map((port, index) => (
     <Handle
       key={port}
@@ -305,7 +305,7 @@ function InputHandles({ ports }: { ports: string[] }) {
 }
 
 /** One output per branch: its name beside it when there are several, and "+" while nothing follows it. */
-function OutputHandles({
+export function OutputHandles({
   node,
   append,
 }: {
@@ -376,7 +376,7 @@ function OutputHandles({
   });
 }
 
-function useSummaryWords(): SummaryWords {
+export function useSummaryWords(): SummaryWords {
   const { t } = useTranslation();
   return {
     daily: (time) => t("workflows.canvas.summary.daily", { time }),

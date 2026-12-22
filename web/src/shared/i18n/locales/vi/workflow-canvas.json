@@ -107,8 +107,8 @@
         "filter": "Chỉ giữ các dòng khớp quy tắc.",
         "condition": "Rẽ thành nhánh đúng và nhánh sai.",
         "switch": "Đưa dữ liệu vào một trong nhiều nhánh.",
-        "for_each": "Chạy một bước cho từng mục trong danh sách.",
-        "loop": "Lặp lại một bước cho tới khi đạt điều kiện.",
+        "for_each": "Chạy các bước bên trong một lần cho mỗi mục của danh sách.",
+        "loop": "Lặp lại các bước bên trong cho tới khi đạt điều kiện.",
         "ask": "Tạm dừng tới khi có người trả lời hoặc duyệt.",
         "template": "Ghép văn bản từ dữ liệu các bước trước.",
         "end": "Kết thúc lần chạy và trả kết quả.",
@@ -138,7 +138,12 @@
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
       },
       "lastRun": "Lần chạy cuối {{at}}: {{status}}",
-      "neverRan": "Chưa chạy lần nào"
+      "neverRan": "Chưa chạy lần nào",
+      "addInside": "Thêm bước cần lặp",
+      "item": "Mục",
+      "round": "Vòng",
+      "itemNumber": "Mục {{number}}",
+      "roundNumber": "Vòng {{number}}"
     },
     "starts": {
       "title": "Kích hoạt",

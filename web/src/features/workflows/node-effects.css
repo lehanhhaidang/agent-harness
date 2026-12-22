@@ -77,6 +77,11 @@
   border-top-left-radius: 36px;
   border-bottom-left-radius: 36px;
 }
+/* A frame around other steps: only a hint of color, so the cards and connections inside stay readable. */
+.wf-node[data-container="true"] .wf-card {
+  background: color-mix(in oklch, var(--wf-node-accent) 5%, transparent);
+  box-shadow: none;
+}
 .wf-node[data-status="succeeded"] .wf-card {
   border-color: var(--color-success);
 }

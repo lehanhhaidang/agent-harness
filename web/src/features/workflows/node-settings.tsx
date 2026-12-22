@@ -48,6 +48,8 @@ export type SettingsProps = {
   node: GraphNode;
   settings: Settings;
   variables: string[];
+  /** What a container's settings may read once its steps ran. */
+  inside?: string[];
   upstream?: GraphNode[];
   /** Each setting's problem as its field shows it. */
   issueOf: (setting: string) => FieldIssue;
@@ -66,7 +68,7 @@ export function NodeSettings(props: SettingsProps) {
       {["llm", "agent"].includes(props.node.type) ? <StructuredSettings {...props} /> : null}
       {!props.path ? <EngineSettings {...props} /> : null}
       {/* A For-each step has no retry or error branch of its own: the For-each decides per item. */}
-      {canFail(props.node.type) && !props.path ? <FailureSettings {...props} /> : null}
+      {canFail(props.node) && !props.path ? <FailureSettings {...props} /> : null}
     </div>
   );
 }
@@ -627,14 +629,43 @@ function ConditionSettings(props: SettingsProps) {
   );
 }
 
-function ForEachSettings(props: SettingsProps) {
+type InnerStepProps = SettingsProps & { kinds: ("agent" | "llm" | "tool")[]; names: string[] };
+
+/** The one step a repeating step holds in its own settings, before it could hold steps of the canvas. */
+function InnerStep({ kinds, names, ...props }: InnerStepProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
   const step = (props.settings.step as { type: NodeKind; settings: Settings } | undefined) ?? {
-    type: "llm" as NodeKind,
+    type: props.node.type === "loop" ? "tool" : "llm",
     settings: {},
   };
   const inner: GraphNode = { ...props.node, type: step.type, settings: step.settings };
+  return (
+    <>
+      <ChoiceSetting
+        label={t(props.node.type === "loop" ? "workflows.loop.step" : "workflows.forEach.step")}
+        issue={props.issueOf("step")}
+        value={step.type}
+        options={kinds.map((kind) => ({ value: kind, label: t(`workflows.nodes.${kind}`) }))}
+        onChange={(kind) => set("step", { type: kind, settings: {} })}
+      />
+      <Nested>
+        <NodeSettings
+          node={inner}
+          settings={step.settings}
+          path={`step:${step.type}`}
+          variables={[...names, ...props.variables]}
+          issueOf={(name) => props.issueOf(`step.${name}`)}
+          onChange={(settings) => set("step", { type: step.type, settings })}
+        />
+      </Nested>
+    </>
+  );
+}
+
+function ForEachSettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
   return (
     <>
       <TextSetting
@@ -659,63 +690,34 @@ function ForEachSettings(props: SettingsProps) {
         ]}
         onChange={(value) => set("on_failure", value)}
       />
-      <ChoiceSetting
-        label={t("workflows.forEach.step")}
-        issue={props.issueOf("step")}
-        value={step.type}
-        options={(["agent", "llm", "tool"] as const).map((kind) => ({
-          value: kind,
-          label: t(`workflows.nodes.${kind}`),
-        }))}
-        onChange={(kind) => set("step", { type: kind, settings: {} })}
-      />
-      <Nested>
-        <NodeSettings
-          node={inner}
-          settings={step.settings}
-          path={`step:${step.type}`}
-          variables={["item", "index", ...props.variables]}
-          issueOf={(name) => props.issueOf(`step.${name}`)}
-          onChange={(settings) => set("step", { type: step.type, settings })}
+      {props.inside ? (
+        <TextSetting
+          inputKey={`${props.node.key}:output`}
+          label={t("workflows.forEach.output")}
+          hint={t("workflows.forEach.outputHint")}
+          value={props.settings.output ?? ""}
+          variables={[...props.inside, ...props.variables]}
+          onChange={(value) => set("output", value || undefined)}
+          issue={props.issueOf("output")}
         />
-      </Nested>
+      ) : (
+        <InnerStep {...props} kinds={["agent", "llm", "tool"]} names={["item", "index"]} />
+      )}
     </>
   );
 }
 
-/** Repeat one step until rules on its result hold, pausing between rounds (spec P4-10). */
+/** Repeat steps until rules on their result hold, pausing between rounds (spec P4-10). */
 function LoopSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
-  const step = (props.settings.step as { type: NodeKind; settings: Settings } | undefined) ?? {
-    type: "tool" as NodeKind,
-    settings: {},
-  };
-  const inner: GraphNode = { ...props.node, type: step.type, settings: step.settings };
   const until = (props.settings.until as Settings | undefined) ?? { match: "all", rules: [] };
   const untilNode: GraphNode = { ...props.node, type: "condition", settings: until };
   return (
     <>
-      <ChoiceSetting
-        label={t("workflows.loop.step")}
-        issue={props.issueOf("step")}
-        value={step.type}
-        options={(["tool", "llm", "agent"] as const).map((kind) => ({
-          value: kind,
-          label: t(`workflows.nodes.${kind}`),
-        }))}
-        onChange={(kind) => set("step", { type: kind, settings: {} })}
-      />
-      <Nested>
-        <NodeSettings
-          node={inner}
-          settings={step.settings}
-          path={`step:${step.type}`}
-          variables={["round", ...props.variables]}
-          issueOf={(name) => props.issueOf(`step.${name}`)}
-          onChange={(settings) => set("step", { type: step.type, settings })}
-        />
-      </Nested>
+      {props.inside ? null : (
+        <InnerStep {...props} kinds={["tool", "llm", "agent"]} names={["round"]} />
+      )}
       <Group label={t("workflows.loop.until")} issue={props.issueOf("until")}>
         <Hint>
           {t("workflows.loop.untilHint", {
@@ -729,7 +731,13 @@ function LoopSettings(props: SettingsProps) {
           node={untilNode}
           settings={until}
           path="until"
-          variables={["result.text", "result.json", "result.answer", "round", ...props.variables]}
+          variables={[
+            "result.text",
+            "result.json",
+            "result.answer",
+            ...(props.inside ?? ["round"]),
+            ...props.variables,
+          ]}
           issueOf={() => props.issueOf("until")}
           onChange={(settings) => set("until", settings)}
         />
@@ -863,7 +871,7 @@ function FailureSettings(props: SettingsProps) {
   const set = setterOf(props);
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3">
-      {canRetry(props.node.type) ? (
+      {canRetry(props.node) ? (
         <NumberSetting
           label={t("workflows.failure.retry")}
           value={props.settings.retry ?? 0}

@@ -100,7 +100,7 @@ def _feed(step: Step, resources: WorkflowResources, feed: Feed, seen: set[str]) 
             if not guid:
                 raise NodeFailedError("feed_id_required")
             key = json.dumps([feed.url, guid])
-            if key in seen or not resources.claim(step.workspace_id, step.run_id, step.key, key):
+            if key in seen or not resources.claim(step.workspace_id, step.run_id, step.node_key, key):
                 continue
             seen.add(key)
         yield fields
@@ -120,7 +120,7 @@ def _fetch(step: Step, resources: WorkflowResources, rows: Rows, out: Output, co
             offset = len(out.rows)
             origin = {
                 "run": out.context.run,
-                "node_key": step.key,
+                "node_key": step.node_key,
                 "port": "out",
                 "path": ["items"],
                 "index": offset,
@@ -188,7 +188,7 @@ def _once(error: NodeFailedError, sent: int) -> NodeFailedError:
 
 def execute_resource(step: Step, deps: StepTools) -> NodeResult:
     context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
-    out = Output(context, step.key)
+    out = Output(context, step.node_key)
     try:
         return _execute(step, deps, context, out)
     except NodeFailedError as error:

@@ -4,7 +4,11 @@
       "problems": {
         "cannot_disable": "Không tắt được bước này vì nó quyết định workflow đi hướng nào.",
         "disabled_reference": "Bước đó đang tắt nên không có giá trị này.",
-        "unknown_container": "Vòng lặp chứa bước này không còn nữa."
+        "unknown_container": "Vòng lặp chứa bước này không còn nữa.",
+        "container_depth": "Bước này không nằm trong khung lặp được.",
+        "container_empty": "Thêm ít nhất một bước vào bên trong.",
+        "container_entry": "Bên trong chỉ được có một bước đầu tiên. Nối các bước còn lại vào sau nó.",
+        "edge_crosses_container": "Đường nối không đi ra hoặc đi vào khung lặp được."
       },
       "advanced": "Nâng cao",
       "confirm": "Chạy thật",
@@ -122,7 +126,8 @@
         "unsupported_format": "Không hỗ trợ định dạng file này.",
         "unsupported_schema": "Không hỗ trợ schema đầu ra này.",
         "variable_missing": "Có biến mà bước này dùng chưa có giá trị.",
-        "workflow_not_found": "Workflow này không còn nữa."
+        "workflow_not_found": "Workflow này không còn nữa.",
+        "run_stopped": "Lần chạy đã bị dừng."
       }
     }
   }

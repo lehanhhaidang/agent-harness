@@ -19,17 +19,18 @@ import { CanvasControls } from "./canvas-controls";
 import type { MenuTarget } from "./canvas-menu";
 import { CanvasMiniMap } from "./canvas-minimap";
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
+import { StepNode } from "./container-card";
+import { rehomed } from "./containers";
 import { FlowEdge } from "./flow-edge";
 import { type CanvasNode, connectionEdge, type Graph, type NodeKind } from "./graph";
 import { graphOf, type GraphStore } from "./graph-store";
-import { NodeCard } from "./node-card";
 import { STEP_MIME } from "./node-picker";
 import { CARD_SIZE } from "./node-size";
 import { NoteCard } from "./note-card";
 import type { useCanvasActions } from "./use-canvas-actions";
 import { openingViewport } from "./viewport";
 
-const NODE_TYPES = { step: NodeCard, note: NoteCard };
+const NODE_TYPES = { step: StepNode, note: NoteCard };
 const EDGE_TYPES = { flow: FlowEdge };
 
 type CanvasProps = {
@@ -48,7 +49,13 @@ type CanvasProps = {
 export function Canvas({ store, graph, actions, canvas, onOpen, onMenu, children }: CanvasProps) {
   const { screenToFlowPosition } = useReactFlow();
   const colorMode = useCanvasColorMode();
-  const { nodes, notes, edges, commit, changeNodes, changeEdges, select, settle } = useStore(store);
+  const { nodes, notes, edges, commit, changeNodes, changeEdges, select, settle, drop } =
+    useStore(store);
+  const parentOf = (key: string) => nodes.find((item) => item.id === key)?.parentId;
+  const onDrop = (moved: { id: string }[]) => {
+    const keys = new Set(moved.map((item) => item.id));
+    drop((state) => rehomed(state, keys));
+  };
   const shown: CanvasNode[] = [
     ...notes,
     ...nodes.map((item, i) => ({
@@ -57,9 +64,10 @@ export function Canvas({ store, graph, actions, canvas, onOpen, onMenu, children
     })),
   ];
 
-  /** No edge into Start, from a node to itself, or twice between the same handle and node. */
+  /** No edge into Start, across a container, from a node to itself, or twice between the same handle and node. */
   const isValidConnection = (connection: Connection | Edge) =>
     connection.source !== connection.target &&
+    parentOf(connection.source) === parentOf(connection.target) &&
     nodes.find((item) => item.id === connection.target)?.data.node.type !== "start" &&
     !edges.some(
       (edge) =>
@@ -90,8 +98,8 @@ export function Canvas({ store, graph, actions, canvas, onOpen, onMenu, children
         edgeTypes={EDGE_TYPES}
         onNodesChange={changeNodes}
         onEdgesChange={changeEdges}
-        onNodeDragStop={settle}
-        onSelectionDragStop={settle}
+        onNodeDragStop={(_, __, moved) => onDrop(moved)}
+        onSelectionDragStop={(_, moved) => onDrop(moved)}
         onBeforeDelete={() => {
           settle();
           return Promise.resolve(true);
@@ -104,14 +112,18 @@ export function Canvas({ store, graph, actions, canvas, onOpen, onMenu, children
         }
         isValidConnection={isValidConnection}
         onConnectEnd={(event, state) => {
-          if (state.isValid || state.toNode || state.fromHandle?.type !== "source") return;
+          if (
+            state.isValid ||
+            (state.toNode && state.toNode.id !== parentOf(state.fromNode?.id ?? "")) ||
+            state.fromHandle?.type !== "source"
+          )
+            return;
           const point = "changedTouches" in event ? event.changedTouches[0] : event;
           if (!point || !state.fromNode) return;
           const at = screenToFlowPosition({ x: point.clientX, y: point.clientY });
-          actions.openPicker({
-            at: { x: at.x, y: at.y - CARD_SIZE / 2 },
-            source: state.fromNode.id,
-            port: state.fromHandle.id ?? "out",
+          actions.appendAt(state.fromNode.id, state.fromHandle.id ?? "out", {
+            x: at.x,
+            y: at.y - CARD_SIZE / 2,
           });
         }}
         deleteKeyCode={["Backspace", "Delete"]}
@@ -138,9 +150,7 @@ export function Canvas({ store, graph, actions, canvas, onOpen, onMenu, children
           event.preventDefault();
           const kind = event.dataTransfer.getData(STEP_MIME) as NodeKind;
           if (!kind) return;
-          const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-          // Land the step centred under the pointer, not by its top-left corner.
-          actions.add(kind, { x: at.x - CARD_SIZE / 2, y: at.y - CARD_SIZE / 2 });
+          actions.dropStep(kind, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
         }}
         snapToGrid
         snapGrid={[20, 20]}

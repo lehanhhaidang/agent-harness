@@ -12,7 +12,12 @@ import { controlDefaults, controlProblems } from "./control-config";
 import {
   familyMap,
   inputsOf,
+  isContainer,
+  CAN_FAIL,
   canFail,
+  fitsInside,
+  loopNames,
+  upstreamOf,
   type Graph,
   type GraphNode,
   handlesOf,
@@ -82,9 +87,14 @@ function structureProblems(graph: Graph): Problem[] {
   }
   for (const node of graph.nodes) {
     if (node.disabled && !canDisable(node)) problems.push(problem("cannot_disable", node.key));
-    if (node.parent && !byKey.get(node.parent)?.definition?.container)
+    if (node.parent && !isContainer(byKey.get(node.parent)))
       problems.push(problem("unknown_container", node.key));
+    if (node.parent && !fitsInside(node.type)) problems.push(problem("container_depth", node.key));
+    if (isContainer(node) && !node.disabled) problems.push(...insideProblems(graph, node));
   }
+  /** The container a step really sits in. */
+  const containerOf = (node: GraphNode) =>
+    node.parent && isContainer(byKey.get(node.parent)) ? node.parent : null;
   const seen = new Set<string>();
   for (const edge of graph.edges) {
     const source = byKey.get(edge.source);
@@ -99,6 +109,8 @@ function structureProblems(graph: Graph): Problem[] {
     if (target.type === "start" || edge.source === edge.target) {
       problems.push(problem("invalid_edge", target.key));
     }
+    if (containerOf(source) !== containerOf(target))
+      problems.push(problem("edge_crosses_container", target.key));
     if (target.type !== "start" && !inputsOf(target).includes(edge.target_port ?? "in"))
       problems.push(problem("invalid_target_port", target.key, edge.target_port ?? "in"));
     const id = `${edge.target_port ?? "in"}:${edge.source}\u0000${edge.handle}\u0000${edge.target}`;
@@ -110,10 +122,26 @@ function structureProblems(graph: Graph): Problem[] {
   if (start) {
     const reached = reachable(graph, start.key);
     for (const node of graph.nodes) {
-      if (!reached.has(node.key)) problems.push(problem("unreachable", node.key));
+      // With one entry and no cycle, every step inside a container is reached from that entry.
+      if (!reached.has(node.key) && !containerOf(node))
+        problems.push(problem("unreachable", node.key));
     }
   }
   return problems;
+}
+
+/** A container runs its steps from the one nothing inside leads to. */
+function insideProblems(graph: Graph, container: GraphNode): Problem[] {
+  const inside = new Set(
+    graph.nodes.filter((node) => node.parent === container.key).map((node) => node.key),
+  );
+  if (!inside.size) return [problem("container_empty", container.key)];
+  const led = new Set(
+    graph.edges
+      .filter((edge) => inside.has(edge.source) && inside.has(edge.target))
+      .map((edge) => edge.target),
+  );
+  return inside.size - led.size === 1 ? [] : [problem("container_entry", container.key)];
 }
 
 /** Only a step with one way in and one way out can pass its input on instead of running. */
@@ -162,31 +190,14 @@ function hasCycle(graph: Graph): boolean {
   return done !== graph.nodes.length;
 }
 
-function upstream(graph: Graph, key: string): Set<string> {
-  const edges = known(graph);
-  const seen = new Set<string>();
-  const queue = [key];
-  while (queue.length) {
-    const current = queue.shift();
-    for (const edge of edges) {
-      if (edge.target === current && !seen.has(edge.source)) {
-        seen.add(edge.source);
-        queue.push(edge.source);
-      }
-    }
-  }
-  seen.delete(key);
-  return seen;
-}
-
 // ---------- settings ----------
 
 function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
-  if (node.disabled) return [];
+  if (node.disabled || graph.nodes.find((item) => item.key === node.parent)?.disabled) return [];
   if (node.definition?.form === "rules") {
     const result: Problem[] = [];
     const { source, rules, match } = node.settings;
-    const before = upstream(graph, node.key);
+    const before = upstreamOf(graph, node.key);
     const origin = isObject(source) && graph.nodes.find((n) => n.key === source.node_key);
     if (
       !isObject(source) ||
@@ -214,7 +225,10 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
       result.push(problem("setting_invalid", node.key, "match"));
     return result;
   }
-  const found = settingsProblems(node.type, node.settings).map((item) =>
+  const own = isContainer(node)
+    ? containerProblems(node)
+    : settingsProblems(node.type, node.settings);
+  const found = own.map((item) =>
     typeof item === "string"
       ? problem("setting_invalid", node.key, item)
       : problem(item[1], node.key, item[0]),
@@ -224,10 +238,22 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
 
 export function settingsProblems(kind: NodeKind, settings: Settings): Found[] {
   const found = [...CHECKS[kind](settings)];
-  if (canFail(kind)) found.push(...failureProblems(settings));
+  if (kind in CAN_FAIL) found.push(...failureProblems(settings));
+  return [...found, ...lengthProblems(settings)];
+}
+
+function containerProblems({ type, settings }: GraphNode): Found[] {
+  return [
+    ...(type === "loop" ? roundProblems(settings) : itemProblems(settings)),
+    ...failureProblems(settings),
+    ...lengthProblems(settings),
+  ];
+}
+
+function lengthProblems(settings: Settings): Found[] {
   if (textsIn(settings).some((text) => text.length > LIMITS.text))
-    found.push(["settings", "text_too_long"]);
-  return found;
+    return [["settings", "text_too_long"]];
+  return [];
 }
 
 function isEmpty(value: unknown): boolean {
@@ -412,16 +438,25 @@ function conditionProblems(settings: Settings): Found[] {
 }
 
 function forEachProblems(settings: Settings): Found[] {
+  return [...itemProblems(settings), ...stepProblems(settings)];
+}
+
+function itemProblems(settings: Settings): Found[] {
   const found: Found[] = [];
   const listed = settings.list;
   if (typeof listed !== "string" || !WHOLE_REFERENCE.test(listed.trim()))
     found.push(["list", "variable_required"]);
   if (!["stop", "skip"].includes(String(or(settings.on_failure, "stop")))) found.push("on_failure");
-  return [...found, ...stepProblems(settings)];
+  if (typeof or(settings.output, "") !== "string") found.push("output");
+  return found;
 }
 
 function loopProblems(settings: Settings): Found[] {
-  const found = stepProblems(settings);
+  return [...stepProblems(settings), ...roundProblems(settings)];
+}
+
+function roundProblems(settings: Settings): Found[] {
+  const found: Found[] = [];
   const until = settings.until;
   if (!isObject(until)) found.push(["until", "setting_required"]);
   else
@@ -529,8 +564,11 @@ const LOOP_NAMES = ["item", "index", "round", "result"];
 const INNER_NAMES: Record<string, string[]> = {
   "for_each.step": ["item", "index"],
   "loop.step": ["round"],
+  "for_each.output": ["item", "index"],
   "loop.until": ["round", "result"],
 };
+/** Settings of a container read after its steps ran, so they may name those steps. */
+const AFTER_INSIDE = ["output", "until"];
 
 function textsIn(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -541,7 +579,7 @@ function textsIn(value: unknown): string[] {
 
 function outputsOf(node: GraphNode): string[] {
   const fields = [...(node.definition?.outputs ?? [])];
-  if (canFail(node.type) && node.settings.on_error === "branch") fields.push("error");
+  if (canFail(node) && node.settings.on_error === "branch") fields.push("error");
   if (node.type === "agent" || node.type === "llm") fields.push(...structuredPaths(node.settings));
   return fields;
 }
@@ -565,22 +603,27 @@ function fieldsOf(graph: Graph, source: GraphNode): string[] {
 }
 
 function variableProblems(graph: Graph, node: GraphNode): Problem[] {
-  const before = upstream(graph, node.key);
+  const before = upstreamOf(graph, node.key);
   const byKey = new Map(graph.nodes.map((item) => [item.key, item]));
+  const given = loopNames(node.parent ? byKey.get(node.parent) : undefined);
+  const inside = graph.nodes.filter((item) => item.parent === node.key).map((item) => item.key);
   const problems: Problem[] = [];
   for (const [setting, value] of Object.entries(node.settings)) {
-    const inner =
+    const after = isContainer(node) && AFTER_INSIDE.includes(setting);
+    const known = after ? new Set([...before, ...inside]) : before;
+    const own =
       ["http_request", "rss_feed_read"].includes(node.type) &&
       node.settings.source &&
       ["url", "headers", "body", "query"].includes(setting)
-        ? ["item"]
-        : isObject(value)
+        ? ["item", "index"]
+        : after || isObject(value)
           ? (INNER_NAMES[`${node.type}.${setting}`] ?? [])
           : [];
+    const inner = [...given, ...own];
     for (const text of textsIn(value)) {
       for (const match of text.matchAll(REFERENCE)) {
         const path = (match[2] ?? "").split(".").filter(Boolean);
-        const code = referenceProblem(graph, byKey, before, match[1] ?? "", path, inner);
+        const code = referenceProblem(graph, byKey, known, match[1] ?? "", path, inner);
         if (code) problems.push(problem(code, node.key, setting));
       }
     }

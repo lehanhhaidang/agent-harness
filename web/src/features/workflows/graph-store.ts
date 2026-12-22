@@ -2,6 +2,7 @@ import type { Edge, EdgeChangeset, NodeChangeset } from "@xyflow/react";
 import { temporal } from "zundo";
 import { createStore } from "zustand/vanilla";
 
+import { fitContainers, withInside } from "./containers";
 import {
   type CanvasNode,
   type FlowNode,
@@ -21,6 +22,8 @@ export type GraphState = Canvas & {
   canRedo: boolean;
   /** One change, one step to undo: add, delete, connect, paste. */
   commit: (change: (canvas: Canvas) => Partial<Canvas>) => void;
+  /** The end of a drag: what the drop changes belongs to the same step to undo as the move. */
+  drop: (change: (canvas: Canvas) => Partial<Canvas> | null) => void;
   /** Typing: changes to the same field become one step once it pauses. */
   edit: (field: string, change: (canvas: Canvas) => Partial<Canvas>) => void;
   /** Moves, measures and selection coming from the canvas; a move is one step once it ends. */
@@ -100,6 +103,13 @@ export function createGraphStore(initial: Graph) {
       commit: (change) => {
         settle();
         set(change(get()));
+        const { nodes } = get();
+        if (nodes.some((node) => node.parentId)) set({ nodes: fitContainers(nodes) });
+        settle();
+      },
+      drop: (change) => {
+        const changed = change(get());
+        if (changed) set(changed);
         settle();
       },
       edit: (field, change) => {
@@ -159,8 +169,12 @@ export function withStep(canvas: Canvas, key: string, change: Partial<GraphNode>
   };
 }
 
-/** The canvas without these steps, their connections, and these notes. */
-export function withoutSteps(canvas: Canvas, keys: ReadonlySet<string>): Partial<Canvas> {
+/** The canvas without these steps, the ones inside them, their connections, and these notes. */
+export function withoutSteps(canvas: Canvas, chosen: ReadonlySet<string>): Partial<Canvas> {
+  const keys = withInside(
+    canvas.nodes.map((item) => ({ key: item.id, parent: item.parentId })),
+    chosen,
+  );
   const nodes = canvas.nodes.filter((item) => !keys.has(item.id));
   const left = new Set(nodes.map((item) => item.id));
   return {

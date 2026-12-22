@@ -42,7 +42,7 @@ class Definition:
     """Skip the node if any declared input is skipped, even when another branch produced data."""
     input_ports: tuple[str, ...] = ("in",)
     container: bool = False
-    """Other nodes may name it as their `parent`."""
+    """Other nodes may name it as their `parent`; it runs them once per item or round."""
     settings_model: type[BaseModel] | None = None
 
     dynamic_ports: Callable[[Settings], tuple[str, ...]] | None = None

@@ -178,7 +178,7 @@ def _agent_of(step: Step, agents: WorkflowAgents) -> UUID:
     tools = tuple((str(t["name"]), str(t.get("mode", "allow"))) for t in settings.get("tools", []))
     defined = DefinedAgent(
         workflow_id=step.workflow_id,  # pyrefly: ignore[bad-argument-type]
-        node_key=step.key.split(":")[0],
+        node_key=step.node_key,
         model=settings["model"],
         instructions=str(settings["instructions"]),
         tools=tools,
@@ -286,6 +286,9 @@ def item_scope(scope: Scope, item: Any, index: int) -> dict[str, Any]:
     return {**scope, "item": item, "index": index}
 
 
+MAIN_OUTPUTS = ("json", "structured", "answer", "text", "items")
+
+
 def item_output(result: NodeResult) -> Any:
     """What one item adds to `results`: the step's main output."""
     outputs = result.outputs
@@ -293,6 +296,11 @@ def item_output(result: NodeResult) -> Any:
         if name in outputs:
             return outputs[name]
     return as_text(outputs)
+
+
+def main_output(result: NodeResult) -> Any:
+    """What a pass through a container gives: the last step's main output, with its type."""
+    return next((result.outputs[name] for name in MAIN_OUTPUTS if name in result.outputs), dict(result.outputs))
 
 
 type RunnerMap = Mapping[tuple[NodeType, int], Callable[[Step, StepTools], NodeResult]]
@@ -331,8 +339,9 @@ RUNNERS = register_runners(
 
 
 def _check_runner_keys() -> None:
-    """Control nodes resume in the run service. All other versions must have exactly one runner."""
+    """Control nodes run in the run service. All other versions must have exactly one runner."""
     control = {(NodeType.EXECUTE_WORKFLOW, 1), (NodeType.FOR_EACH, 1), (NodeType.LOOP, 1)}
+    control |= {key for key, spec in REGISTRY.items() if spec.container}
     if set(RUNNERS) != set(REGISTRY) - control:
         raise RuntimeError("Workflow node registry and execution handlers disagree")
 

@@ -113,7 +113,7 @@ def structured(step: Step, deps: StepTools, runner: Runner) -> NodeResult:
         if config.strategy == "native":
             # WorkflowModels and WorkflowAgents expose text completion only.
             raise NodeFailedError("model_capability_missing")
-        output = Output(context, step.key)
+        output = Output(context, step.node_key)
         for row in step.earlier.get("completed", []):
             output.append(row)
         calls = Calls(output, config, step.earlier.get("input_tokens", 0), step.earlier.get("output_tokens", 0))

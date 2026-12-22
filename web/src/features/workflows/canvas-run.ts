@@ -11,6 +11,52 @@ function normalized(value: unknown) {
   );
 }
 
+/** The part of a run a step inside a container belongs to, from its key `container:number:step`. */
+export function passOf(key: string): { container: string; number: number } | null {
+  const [container = "", number, step] = key.split(":");
+  return step === undefined ? null : { container, number: Number(number) };
+}
+
+/** The step's key on the canvas, from its key in a run. */
+const stepKey = (key: string) => key.slice(key.lastIndexOf(":") + 1);
+
+type Steps = readonly WorkflowNodeStateResponse[] | undefined;
+
+/** Every time a step ran: once per item or round inside a container, in that order. */
+export function runsOf(steps: Steps, key: string): WorkflowNodeStateResponse[] {
+  return (steps ?? [])
+    .filter((step) => stepKey(step.key) === key)
+    .toSorted((a, b) => (passOf(a.key)?.number ?? 0) - (passOf(b.key)?.number ?? 0));
+}
+
+/** Of a step's runs, the one that says most: the failed one, the one still going, or the last. */
+export function mainRun(
+  runs: readonly WorkflowNodeStateResponse[],
+): WorkflowNodeStateResponse | undefined {
+  return (
+    runs.find((run) => run.status === "failed") ??
+    runs.find((run) => run.status === "running" || run.status === "waiting") ??
+    runs.at(-1)
+  );
+}
+
+/** One state per step on the canvas, by the step's key there. */
+export function stepResults(steps: Steps): Map<string, WorkflowNodeStateResponse> {
+  const runs = new Map<string, WorkflowNodeStateResponse[]>();
+  for (const step of steps ?? []) {
+    const key = stepKey(step.key);
+    const known = runs.get(key);
+    if (known) known.push(step);
+    else runs.set(key, [step]);
+  }
+  const results = new Map<string, WorkflowNodeStateResponse>();
+  for (const [key, all] of runs) {
+    const main = mainRun(all.length > 1 ? runsOf(all, key) : all);
+    if (main) results.set(key, main);
+  }
+  return results;
+}
+
 /** Layout and labels do not affect outputs. A changed input invalidates downstream results. */
 export function outdated(graph: Graph, snapshot?: Graph) {
   const stale = new Set<string>();
@@ -30,22 +76,28 @@ export function outdated(graph: Graph, snapshot?: Graph) {
     )
       stale.add(node.key);
   }
-  for (const key of stale)
+  // A container's result comes from its steps, and theirs from what the container gave them.
+  for (const key of stale) {
     for (const edge of graph.edges) if (edge.source === key) stale.add(edge.target);
+    for (const node of graph.nodes) {
+      if (node.key === key && node.parent) stale.add(node.parent);
+      if (node.parent === key) stale.add(node.key);
+    }
+  }
   return stale;
 }
 
 /** What each step's card shows for a run. */
 export function stepStatuses(
   graph: Graph,
-  steps: readonly WorkflowNodeStateResponse[] | undefined,
+  steps: Steps,
   marks: {
     stale?: ReadonlySet<string>;
     pinned?: ReadonlySet<string>;
     problem?: ReadonlySet<string>;
   },
 ): Map<string, StepStatus> {
-  const results = new Map(steps?.map((result) => [result.key, result]));
+  const results = stepResults(steps);
   return new Map(
     graph.nodes.map(({ key }) => {
       const result = results.get(key);
@@ -70,10 +122,10 @@ export function stepStatuses(
 /** What each edge carried in a run, by edge id. An edge out of a stale step shows nothing. */
 export function edgeStatuses(
   graph: Graph,
-  steps: readonly WorkflowNodeStateResponse[] | undefined,
+  steps: Steps,
   stale?: ReadonlySet<string>,
 ): Map<string, EdgeStatus> {
-  const results = new Map(steps?.map((result) => [result.key, result]));
+  const results = stepResults(steps);
   const statuses = new Map<string, EdgeStatus>();
   for (const edge of graph.edges) {
     const result = results.get(edge.source);

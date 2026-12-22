@@ -33,7 +33,8 @@ class Step:
     workspace_id: WorkspaceId
     run_id: WorkflowRunId
     key: str
-    """The node key; for a For-each item, `<key>:<index>`."""
+    """What its results are stored under: the node key; `<container>:<number>:<node>` for a step inside a container;
+    `<key>:<index>` for the one step of an old For-each or Loop."""
     kind: NodeType
     settings: Mapping[str, Any]
     scope: Scope
@@ -47,6 +48,12 @@ class Step:
     ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     call: int = 0
     """Which call of the node this is, when one node asks a model or an agent once per row."""
+
+    @property
+    def node_key(self) -> str:
+        """The key in the graph."""
+        parts = self.key.split(":")
+        return parts[2] if len(parts) > 2 else parts[0]
 
     @property
     def reserved_id(self) -> UUID:

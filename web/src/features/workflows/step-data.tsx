@@ -66,15 +66,21 @@ export function StepData({
   const remove = useMutation(deleteWorkflowPinMutation());
   const [port, setPort] = useState("");
   const ports = Object.keys(current?.ports ?? {});
-  const handle = port || ports[0] || steps?.find((step) => step.key === node.key)?.handle || "out";
+  const handle =
+    port ||
+    ports[0] ||
+    steps?.find((step) => step.key === (current?.key ?? node.key))?.handle ||
+    "out";
   const output = current?.ports[handle] ?? current?.outputs;
   const path = { workflow_id: workflowId, key: node.key, handle };
   const pinned = pins.data?.find((p) => p.key === node.key && p.handle === handle);
   const error = pin.error ?? remove.error ?? pins.error;
   const incoming = run?.graph.edges.filter((edge) => edge.target === node.key) ?? [];
+  // Inside a container, a step reads the steps before it in the same item or round.
+  const pass = current?.key.slice(0, current.key.lastIndexOf(":") + 1) ?? "";
   const before = useNodeRuns(
     runId,
-    part === "input" ? [...new Set(incoming.map((edge) => edge.source))] : [],
+    part === "input" ? [...new Set(incoming.map((edge) => pass + edge.source))] : [],
     steps,
   );
   const refresh = () => {
@@ -167,7 +173,7 @@ export function StepData({
           {incoming.length ? null : <p className="text-muted">{t("workflows.canvas.noInput")}</p>}
           {before.size === 0 ? runPrevious : null}
           {incoming.map((edge) => {
-            const upstream = before.get(edge.source);
+            const upstream = before.get(pass + edge.source);
             const value =
               upstream?.ports[edge.handle] ??
               (upstream?.handle === edge.handle ? upstream.outputs : undefined);

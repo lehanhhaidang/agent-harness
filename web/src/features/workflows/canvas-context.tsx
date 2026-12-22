@@ -24,6 +24,8 @@ export type EdgeStatus = {
 export type CanvasActions = {
   /** Picks the step to add after this output. */
   append: (key: string, port: string) => void;
+  /** Picks the first step inside a container. */
+  addInside: (container: string) => void;
   insert: (edgeId: string, at: { x: number; y: number }) => void;
   disconnect: (edgeId: string) => void;
   duplicate: (key: string) => void;

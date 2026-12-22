@@ -26,7 +26,7 @@ import { edgeStatuses, stepStatuses } from "./canvas-run";
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { FlowEdge } from "./flow-edge";
 import { type Graph, toFlow, withCatalog } from "./graph";
-import { NodeCard } from "./node-card";
+import { StepNode } from "./container-card";
 import { useRunErrorText } from "./problem-text";
 import { isOpen, runsPollMs, useRunState } from "./run-data";
 import { RUN_TONES } from "./run-tones";
@@ -36,7 +36,7 @@ import { FIT_PADDING } from "./viewport";
 import { WorkflowHeader } from "./workflow-header";
 import { useWorkflow } from "./workflow-queries";
 
-const NODE_TYPES = { step: NodeCard };
+const NODE_TYPES = { step: StepNode };
 const EDGE_TYPES = { flow: FlowEdge };
 
 /** A workflow's runs beside the one on screen, drawn on its own version's canvas (spec P4-06, item 7). */
