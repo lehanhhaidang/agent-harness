@@ -50,27 +50,29 @@ class SqlSearchIndex:
         ]
 
     def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
+        """Neighbors are counted, not computed from positions: in parent-child bases the children of a parent
+        take the positions up to the next parent."""
         if not window.knowledge_base_ids:
             return []
-        low = max(1, window.position - max(0, window.before))
-        high = window.position + max(0, window.after)
+        readable = (
+            select(Segment, Document.name)
+            .join(Document, Document.id == Segment.document_id)
+            .where(
+                Segment.workspace_id == window.workspace_id,
+                Document.workspace_id == window.workspace_id,
+                Document.knowledge_base_id.in_(window.knowledge_base_ids),
+                Segment.document_id == window.document_id,
+                Document.enabled.is_(True),
+                Segment.enabled.is_(True),
+                Segment.parent_id.is_(None),
+            )
+        )
+        upto = readable.where(Segment.position <= window.position).order_by(Segment.position.desc())
+        following = readable.where(Segment.position > window.position).order_by(Segment.position.asc())
         with self._sessions() as session:
-            rows = session.execute(
-                select(Segment, Document.name)
-                .join(Document, Document.id == Segment.document_id)
-                .where(
-                    Segment.workspace_id == window.workspace_id,
-                    Document.workspace_id == window.workspace_id,
-                    Document.knowledge_base_id.in_(window.knowledge_base_ids),
-                    Segment.document_id == window.document_id,
-                    Document.enabled.is_(True),
-                    Segment.enabled.is_(True),
-                    Segment.parent_id.is_(None),
-                    Segment.position >= low,
-                    Segment.position <= high,
-                )
-                .order_by(Segment.position.asc())
-            ).all()
+            head = session.execute(upto.limit(max(0, window.before) + 1)).all()
+            tail = session.execute(following.limit(max(0, window.after))).all()
+        rows = [*reversed(head), *tail]
         return [
             RetrievedChunk(
                 knowledge_base_id=KnowledgeBaseId(segment.knowledge_base_id),
