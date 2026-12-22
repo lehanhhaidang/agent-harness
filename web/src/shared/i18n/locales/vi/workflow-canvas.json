@@ -136,7 +136,9 @@
         "execute_workflow": "Chạy một workflow khác và dùng kết quả của nó.",
         "stop_error": "Dừng lần chạy và báo lỗi với nội dung bạn đặt.",
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
-      }
+      },
+      "lastRun": "Lần chạy cuối {{at}}: {{status}}",
+      "neverRan": "Chưa chạy lần nào"
     },
     "starts": {
       "title": "Kích hoạt",

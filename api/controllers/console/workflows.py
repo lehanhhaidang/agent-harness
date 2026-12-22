@@ -47,6 +47,12 @@ class ProblemResponse(BaseModel):
     setting: str | None = Field(description="The setting or output handle at fault, when there is one.")
 
 
+class LastRunResponse(BaseModel):
+    id: UUID
+    status: WorkflowRunStatus
+    created_at: datetime
+
+
 class WorkflowSummaryResponse(BaseModel):
     id: UUID
     name: str
@@ -55,6 +61,8 @@ class WorkflowSummaryResponse(BaseModel):
     published_version: int | None = Field(description="The version triggers run; null until the first publish.")
     updated_at: datetime
     next_run_at: datetime | None = Field(description="When the schedule runs next; null when off or unscheduled.")
+    triggers: list[RunTrigger] = Field(description="How runs start, in the published version or else the draft.")
+    last_run: LastRunResponse | None = Field(description="The newest run that was not a test; only in the list.")
 
 
 class NodeDefinitionResponse(BaseModel):
@@ -132,6 +140,7 @@ class VersionResponse(VersionSummaryResponse):
 
 
 def _summary(summary: WorkflowSummary) -> WorkflowSummaryResponse:
+    last = summary.last_run
     return WorkflowSummaryResponse(
         id=summary.id,
         name=summary.name,
@@ -140,6 +149,8 @@ def _summary(summary: WorkflowSummary) -> WorkflowSummaryResponse:
         published_version=summary.published_version,
         updated_at=summary.updated_at,
         next_run_at=summary.next_run_at,
+        triggers=list(summary.triggers),
+        last_run=LastRunResponse(id=last.id, status=last.status, created_at=last.created_at) if last else None,
     )
 
 

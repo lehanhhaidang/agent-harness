@@ -1,8 +1,25 @@
-import { CalendarClock, type LucideIcon, MousePointerClick, Webhook } from "lucide-react";
+import {
+  CalendarClock,
+  FlaskConical,
+  type LucideIcon,
+  MousePointerClick,
+  TriangleAlert,
+  Webhook,
+} from "lucide-react";
+
+import type { RunTrigger } from "@/shared/api";
 
 import type { Graph } from "./graph";
 
 export type TriggerKind = "manual" | "schedule" | "webhook";
+
+export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
+  manual: MousePointerClick,
+  test: FlaskConical,
+  schedule: CalendarClock,
+  webhook: Webhook,
+  error: TriangleAlert,
+};
 
 /** Every morning at 8, in the admin's own time zone. */
 export function defaultSchedule() {
@@ -20,9 +37,13 @@ export const TRIGGERS: {
   icon: LucideIcon;
   settings: () => Record<string, unknown>;
 }[] = [
-  { kind: "manual", icon: MousePointerClick, settings: () => ({}) },
-  { kind: "schedule", icon: CalendarClock, settings: () => ({ schedule: defaultSchedule() }) },
-  { kind: "webhook", icon: Webhook, settings: () => ({ webhook: true }) },
+  { kind: "manual", icon: TRIGGER_ICONS.manual, settings: () => ({}) },
+  {
+    kind: "schedule",
+    icon: TRIGGER_ICONS.schedule,
+    settings: () => ({ schedule: defaultSchedule() }),
+  },
+  { kind: "webhook", icon: TRIGGER_ICONS.webhook, settings: () => ({ webhook: true }) },
 ];
 
 export function hasTrigger(graph: Pick<Graph, "nodes">) {

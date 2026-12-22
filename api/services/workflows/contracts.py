@@ -14,6 +14,7 @@ from typing import Any, NewType, Protocol
 from uuid import UUID
 
 from domain.workflows.graph import Problem
+from enums.workflows import RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 
 WorkflowId = NewType("WorkflowId", UUID)
@@ -21,6 +22,13 @@ MAX_NAME = 100
 MAX_DESCRIPTION = 1_000
 
 # ---------- records ----------
+
+
+@dataclass(frozen=True, slots=True)
+class LastRun:
+    id: UUID
+    status: WorkflowRunStatus
+    created_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +42,10 @@ class WorkflowSummary:
     updated_at: datetime
     next_run_at: datetime | None = None
     """When the schedule runs it next; None when it is off or has no schedule."""
+    triggers: tuple[RunTrigger, ...] = ()
+    """How runs start, in the published version, or in the draft before the first publish. Empty without a trigger."""
+    last_run: LastRun | None = None
+    """The newest run that was not a test. Filled only in the list."""
 
 
 @dataclass(frozen=True, slots=True)

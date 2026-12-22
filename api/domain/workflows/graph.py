@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from enums.workflows import NodeType
+from enums.workflows import NodeType, RunTrigger
 
 NODE_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
 NOTE_COLOR = re.compile(r"^[a-z0-9_-]{1,20}$")
@@ -253,3 +253,17 @@ def sorted_keys(graph: Graph) -> Sequence[str]:
                 if waiting[edge.target] == 0:
                     queue.append(edge.target)
     return order
+
+
+def triggers_of(raw: Mapping[str, Any]) -> tuple[RunTrigger, ...]:
+    """How runs of a stored graph start. Reads the raw graph, because a draft may not parse."""
+    start = next((node for node in raw.get("nodes", []) if node.get("type") == NodeType.START), None)
+    if start is None:
+        return ()
+    settings = start.get("settings") or {}
+    kinds = {
+        RunTrigger.SCHEDULE: settings.get("schedule"),
+        RunTrigger.WEBHOOK: settings.get("webhook"),
+        RunTrigger.ERROR: settings.get("error_workflow_id"),
+    }
+    return tuple(kind for kind, on in kinds.items() if on) or (RunTrigger.MANUAL,)

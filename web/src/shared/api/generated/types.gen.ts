@@ -2915,6 +2915,21 @@ export type KnowledgeBaseResponse = {
 };
 
 /**
+ * LastRunResponse
+ */
+export type LastRunResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    status: WorkflowRunStatus;
+};
+
+/**
  * MatchedChildResponse
  */
 export type MatchedChildResponse = {
@@ -5878,6 +5893,10 @@ export type WorkflowResponse = {
      */
     id: string;
     /**
+     * The newest run that was not a test; only in the list.
+     */
+    last_run: LastRunResponse | null;
+    /**
      * Name
      */
     name: string;
@@ -5893,6 +5912,12 @@ export type WorkflowResponse = {
      * The version triggers run; null until the first publish.
      */
     published_version: number | null;
+    /**
+     * Triggers
+     *
+     * How runs start, in the published version or else the draft.
+     */
+    triggers: Array<RunTrigger>;
     /**
      * Updated At
      */
@@ -6102,6 +6127,10 @@ export type WorkflowSummaryResponse = {
      */
     id: string;
     /**
+     * The newest run that was not a test; only in the list.
+     */
+    last_run: LastRunResponse | null;
+    /**
      * Name
      */
     name: string;
@@ -6117,6 +6146,12 @@ export type WorkflowSummaryResponse = {
      * The version triggers run; null until the first publish.
      */
     published_version: number | null;
+    /**
+     * Triggers
+     *
+     * How runs start, in the published version or else the draft.
+     */
+    triggers: Array<RunTrigger>;
     /**
      * Updated At
      */
