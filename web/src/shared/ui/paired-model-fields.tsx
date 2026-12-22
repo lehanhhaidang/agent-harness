@@ -82,7 +82,9 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
 
   function commitIfComplete(nextProvider: string, nextModel: string) {
     const trimmed = nextModel.trim();
-    if (nextProvider && trimmed) maybeAddModel(nextProvider, trimmed);
+    // An unchanged choice is not a new model: adding it would bring back one just removed from the list.
+    const changed = nextProvider !== (provider ?? "") || trimmed !== (model ?? "");
+    if (nextProvider && trimmed && changed) maybeAddModel(nextProvider, trimmed);
     if (!onCommit) return;
     const normalized: PairedModelValue =
       nextProvider === ""
