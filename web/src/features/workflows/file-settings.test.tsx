@@ -104,6 +104,6 @@ it("names an uploaded file instead of showing its id", () => {
 
   expect(screen.getByRole("button", { name: "Download · profile.md" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Replace file" })).toBeTruthy();
-  expect(screen.getByText(/Kept until/)).toBeTruthy();
+  expect(screen.getByText(/Kept while/)).toBeTruthy();
   expect(screen.queryByText(new RegExp(id))).toBeNull();
 });

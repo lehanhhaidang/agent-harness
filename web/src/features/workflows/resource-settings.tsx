@@ -12,7 +12,6 @@ import {
   uploadWorkflowFileMutation,
   type TableSchema,
 } from "@/shared/api";
-import { useFormat } from "@/shared/i18n";
 import { Button, Disclosure, Field, FileButton, FormError, Input } from "@/shared/ui";
 import {
   ChoiceSetting,
@@ -161,10 +160,9 @@ function Upload({ settings, onChange }: SettingsProps) {
   );
 }
 
-/** The file a step reads: its name, until when it is kept, and its download. */
+/** The file a step reads: its name, how long it is kept, and its download. */
 function UploadedFile({ fileId }: { fileId: string }) {
   const { t } = useTranslation();
-  const format = useFormat();
   const file = useQuery(getWorkflowFileOptions({ path: { file_id: fileId } }));
   if (file.isError) {
     // Only the server saying so means the file is gone; anything else may pass.
@@ -175,9 +173,7 @@ function UploadedFile({ fileId }: { fileId: string }) {
   return (
     <>
       <WorkflowFileLinks value={file.data} />
-      <p className="text-xs text-muted">
-        {t("workflows.resources.keptUntil", { at: format.dateTime(file.data.expires_at) })}
-      </p>
+      <p className="text-xs text-muted">{t("workflows.resources.keptWhileUsed")}</p>
     </>
   );
 }

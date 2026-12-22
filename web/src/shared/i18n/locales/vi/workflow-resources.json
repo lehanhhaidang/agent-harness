@@ -49,7 +49,7 @@
       "newest": "Xuất bản nháp đã lưu",
       "chooseFile": "Chọn tệp",
       "replaceFile": "Thay tệp",
-      "keptUntil": "Được lưu đến {{at}}. Hãy tải lên lại trước lúc đó.",
+      "keptWhileUsed": "Được giữ khi còn workflow dùng file này.",
       "fileGone": "Tệp này không còn được lưu. Hãy tải lên lại."
     }
   }

@@ -155,6 +155,45 @@ def test_file_retention_removes_expired_bytes_and_metadata(client: TestClient, m
     assert client.get(f"{RES}/files/{active['file_id']}").content == b"id"
 
 
+def test_an_uploaded_file_stays_while_a_draft_or_published_workflow_reads_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csrf, _ = setup(client, [])
+    services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
+    storage = services.workflow_resources
+    now = utcnow()
+
+    def upload(name: str) -> str:
+        return client.post(f"{RES}/files", headers=csrf, files={"file": (name, b"id", "text/csv")}).json()["file_id"]
+
+    def sweep(days: int) -> int:
+        monkeypatch.setattr(resources, "utcnow", lambda: now + timedelta(days=days))
+        return storage.purge_expired()
+
+    def reading(file_id: str) -> list[dict]:
+        return [node("start", "start"), node("read", "extract_from_file", file_id=file_id), node("end", "end")]
+
+    edges = [edge("start", "read"), edge("read", "end")]
+    first, second, unused = upload("first.csv"), upload("second.csv"), upload("unused.csv")
+    key = workflow(client, csrf, reading(first), edges)
+    assert client.post(f"{BASE}/{key}/publish", headers=csrf).status_code == 201
+    graph = {"version": 1, "nodes": reading(second), "edges": edges}
+    assert client.put(f"{BASE}/{key}/draft", json={"graph": graph}, headers=csrf).status_code == 200
+
+    # The published version reads the first file, the draft the second.
+    assert sweep(20) == 0
+    assert sweep(40) == 1
+    status = {name: client.get(f"{RES}/files/{name}").status_code for name in (first, second, unused)}
+    assert (status[first], status[second]) == (200, 200)
+    assert status[unused] != 200
+
+    # Once nothing reads the first file, it goes after its usual time.
+    assert client.post(f"{BASE}/{key}/publish", headers=csrf).status_code == 201
+    assert sweep(75) == 1
+    assert client.get(f"{RES}/files/{first}").status_code != 200
+    assert client.get(f"{RES}/files/{second}").status_code == 200
+
+
 def _page_sync(client: TestClient, csrf: dict[str, str], pages: int) -> tuple[str, str]:
     schema = {"name": "Remote", "key": "id", "columns": {"id": "string"}}
     table = client.post(f"{RES}/tables", json=schema, headers=csrf).json()["id"]
