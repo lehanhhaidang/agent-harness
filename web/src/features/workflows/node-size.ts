@@ -9,7 +9,7 @@ export const STEP_Y = 180;
 export const CARD_LABEL_HEIGHT = 64;
 const PORT_GAP = 40;
 /** Room a container keeps around its steps; its title takes the top. */
-export const INSIDE = { left: 60, top: 80, right: 60, bottom: 20 };
+export const INSIDE = { left: 60, top: 80, right: 90, bottom: 20 };
 
 /** The card grows with its ports so branches never crowd each other. */
 export function cardSize(node: GraphNode): { width: number; height: number } {
