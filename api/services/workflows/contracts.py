@@ -10,7 +10,7 @@ Invariants:
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, NewType, Protocol
+from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
 from domain.workflows.graph import Problem
@@ -86,13 +86,17 @@ class NewWorkflow:
 
 @dataclass(frozen=True, slots=True)
 class TriggerTarget:
-    """A workflow as a schedule or a webhook starts it."""
+    """A workflow as a schedule, a webhook, or a form starts it."""
 
     workspace_id: WorkspaceId
     workflow_id: WorkflowId
     enabled: bool
     published_version: int | None
     next_run_at: datetime | None
+    name: str = ""
+
+
+TokenUse = Literal["webhook", "form"]
 
 
 # ---------- ports ----------
@@ -155,11 +159,11 @@ class WorkflowStore(Protocol):
 
     def set_next_run(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, at: datetime | None) -> None: ...
 
-    def webhook_token(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, rotate: bool) -> str:
-        """The workflow's webhook token, made on first use; `rotate` replaces it."""
+    def token(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, use: TokenUse, rotate: bool) -> str:
+        """The secret of the workflow's webhook or form address, made on first use; `rotate` replaces it."""
         ...
 
-    def by_token(self, token: str) -> "TriggerTarget | None": ...
+    def by_token(self, use: TokenUse, token: str) -> "TriggerTarget | None": ...
 
     def error_handlers(self, workspace_id: WorkspaceId, source: WorkflowId) -> list[TriggerTarget]: ...
 

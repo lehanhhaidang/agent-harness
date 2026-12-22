@@ -68,10 +68,10 @@ class ImportStore(Protocol):
 
 
 _PRIVATE = re.compile(
-    r"^(?:access_token|refresh_token|api_key|apikey|x_api_key|authorization|cookie|set_cookie|password|token|secret|credentials?|webhook_token|client_secret|private_key|signed_url)$",
+    r"^(?:access_token|refresh_token|api_key|apikey|x_api_key|authorization|cookie|set_cookie|password|token|secret|credentials?|webhook_token|form_token|client_secret|private_key|signed_url)$",
     re.IGNORECASE,
 )
-_RUNTIME = {"pins", "pin", "history", "runs", "cursor_state", "dedup_history", "webhook_token", "run_id"}
+_RUNTIME = {"pins", "pin", "history", "runs", "cursor_state", "dedup_history", "webhook_token", "form_token", "run_id"}
 _SLOTS = {
     "connection_id",
     "agent_id",

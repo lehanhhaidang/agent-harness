@@ -13,6 +13,7 @@ import {
   listToolPluginsOptions,
   type ModelChoiceBody,
 } from "@/shared/api";
+import type { FormSchema } from "@/shared/schema-form";
 import { CheckboxField, Input, SearchSelect } from "@/shared/ui";
 
 import { TransformSettings, StructuredSettings } from "./transform-settings";
@@ -38,6 +39,7 @@ import {
   RowList,
   TextSetting,
 } from "./node-fields";
+import { StartFields } from "./start-fields";
 import { SendSettings } from "./send-settings";
 import { type ToolChoice, workflowToolChoices } from "./tool-names";
 import { defaultSchedule } from "./triggers";
@@ -96,55 +98,15 @@ function text(props: SettingsProps, name: string, label: string, multiline = fal
 function StartSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
-  const inputs =
-    (props.settings.inputs as { properties?: Record<string, { title?: string }> }) ?? {};
-  const fields = Object.entries(inputs.properties ?? {}).map(([name, field]) => ({
-    name,
-    label: field.title ?? "",
-  }));
+  const form = props.settings.form as Settings | undefined;
   const schedule = props.settings.schedule as Settings | undefined;
   return (
     <>
-      <Group
-        label={t("workflows.start.inputs")}
-        hint={t("workflows.start.inputsHint")}
+      <StartFields
+        schema={props.settings.inputs as Partial<FormSchema> | undefined}
         issue={props.issueOf("inputs")}
-      >
-        <RowList
-          items={fields}
-          blank={{ name: "", label: "" }}
-          onChange={(rows) =>
-            set(
-              "inputs",
-              rows.length
-                ? {
-                    type: "object",
-                    properties: Object.fromEntries(
-                      rows.map((row) => [
-                        row.name,
-                        { type: "string", title: row.label || row.name },
-                      ]),
-                    ),
-                  }
-                : undefined,
-            )
-          }
-          render={(row, change) => (
-            <div className="grid grid-cols-2 gap-2">
-              <PlainSetting
-                label={t("workflows.start.fieldName")}
-                value={row.name}
-                onChange={(name) => change({ ...row, name })}
-              />
-              <PlainSetting
-                label={t("workflows.start.fieldLabel")}
-                value={row.label}
-                onChange={(label) => change({ ...row, label })}
-              />
-            </div>
-          )}
-        />
-      </Group>
+        onChange={(schema) => set("inputs", schema)}
+      />
       <CheckboxField
         label={t("workflows.start.schedule")}
         checked={Boolean(schedule)}
@@ -156,6 +118,32 @@ function StartSettings(props: SettingsProps) {
         value={props.settings.webhook}
         onChange={(on) => set("webhook", on || undefined)}
       />
+      <FlagSetting
+        label={t("workflows.start.form")}
+        hint={t("workflows.start.formHint")}
+        value={Boolean(form)}
+        onChange={(on) => set("form", on ? {} : undefined)}
+      />
+      {form ? (
+        <Nested>
+          <PlainSetting
+            label={t("workflows.start.formTitle")}
+            hint={t("workflows.start.formTitleHint")}
+            value={form.title ?? ""}
+            maxLength={200}
+            onChange={(title) => set("form", { ...form, title: title || undefined })}
+            issue={props.issueOf("form")}
+          />
+          <PlainSetting
+            label={t("workflows.start.formDescription")}
+            value={form.description ?? ""}
+            maxLength={2000}
+            onChange={(description) =>
+              set("form", { ...form, description: description || undefined })
+            }
+          />
+        </Nested>
+      ) : null}
     </>
   );
 }

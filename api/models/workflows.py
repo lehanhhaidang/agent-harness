@@ -43,6 +43,8 @@ class Workflow(IdMixin, TimestampMixin, TypeBase):
     """Source of final errors selected by this workflow's published Start node."""
     webhook_token: Mapped[str | None] = mapped_column(String(64), default=None, unique=True)
     """The secret part of `/hooks/workflows/{token}`; shown to admins so they can copy the address."""
+    form_token: Mapped[str | None] = mapped_column(String(64), default=None, unique=True)
+    """The secret part of the public form's address. Not the webhook's, so that sharing one never gives the other."""
     import_digest: Mapped[str | None] = mapped_column(String(64), default=None)
     import_request: Mapped[UUID | None] = mapped_column(StringUUID, default=None)
 

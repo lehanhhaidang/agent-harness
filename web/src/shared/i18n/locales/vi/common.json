@@ -496,6 +496,14 @@
       }
     }
   },
+  "workflowForm": {
+    "notFound": "Form này không tồn tại hoặc đang tắt.",
+    "sent": "Đã gửi. Cảm ơn bạn.",
+    "again": "Gửi thêm",
+    "send": "Gửi",
+    "invalid": "Có câu trả lời còn thiếu hoặc chưa đúng. Kiểm tra lại rồi gửi.",
+    "busy": "Đang có quá nhiều người gửi form này. Chờ một chút rồi thử lại."
+  },
   "standalone": {
     "notFound": "Trang chat này không tồn tại hoặc đang tắt."
   },
@@ -1683,7 +1691,7 @@
   },
   "workflows": {
     "title": "Workflow",
-    "description": "Các bước chạy nền: bấm tay, theo lịch, hoặc từ webhook. Agent, model, tool và con người mỗi bên làm một phần.",
+    "description": "Các bước chạy nền: bấm tay, theo lịch, từ webhook, hoặc từ form. Agent, model, tool và con người mỗi bên làm một phần.",
     "empty": "Chưa có workflow nào. Tạo một cái để vẽ quy trình đầu tiên.",
     "create": "Tạo workflow",
     "descriptionField": "Mô tả",
@@ -1836,6 +1844,7 @@
       "test": "Chạy thử",
       "schedule": "Theo lịch",
       "webhook": "Webhook",
+      "form": "Form",
       "error": "Lỗi quy trình"
     },
     "fields": {
@@ -1846,7 +1855,7 @@
     },
     "start": {
       "inputs": "Trường nhập",
-      "inputsHint": "Được hỏi khi chạy tay. Các bước sau đọc chúng bằng start.inputs.<tên>.",
+      "inputsHint": "Hỏi khi chạy thủ công và trên form công khai. Các bước sau đọc bằng start.inputs.<tên>.",
       "fieldName": "Tên",
       "fieldLabel": "Nhãn",
       "schedule": "Theo lịch",
@@ -1865,6 +1874,26 @@
       "skipIfRunning": "Bỏ qua nếu lần trước chưa xong",
       "webhook": "Từ webhook",
       "webhookAddress": "Địa chỉ webhook",
+      "form": "Từ form",
+      "formHint": "Một trang công khai hỏi các trường nhập ở trên. Ai có địa chỉ cũng gửi được.",
+      "formTitle": "Tiêu đề form",
+      "formTitleHint": "Để trống thì hiện tên workflow.",
+      "formDescription": "Mô tả form",
+      "formAddress": "Địa chỉ form",
+      "formAddressHint": "Dùng được khi workflow đã xuất bản và đang bật.",
+      "fieldKind": "Loại",
+      "fieldRequired": "Bắt buộc",
+      "fieldChoices": "Các lựa chọn",
+      "fieldChoice": "Lựa chọn {{number}}",
+      "fieldKinds": {
+        "text": "Văn bản",
+        "email": "Email",
+        "link": "Đường dẫn",
+        "date": "Ngày",
+        "number": "Số",
+        "checkbox": "Ô đánh dấu",
+        "choice": "Lựa chọn"
+      },
       "publicUrlHint": "Đặt PUBLIC_URL để có địa chỉ đầy đủ."
     },
     "agent": {
@@ -1961,6 +1990,7 @@
       "unknown_node": "Kết nối trỏ tới bước không tồn tại.",
       "setting_required": "Bắt buộc.",
       "setting_invalid": "Không hợp lệ.",
+      "form_needs_fields": "Form cần ít nhất một trường.",
       "variable_required": "Chọn một biến.",
       "unknown_variable": "Biến không tồn tại.",
       "variable_not_upstream": "Bước này chạy trước bước kia.",
@@ -1980,7 +2010,7 @@
     "close": "Đóng",
     "choose": "Chọn…",
     "deleteTitle": "Xoá \"{{name}}\"?",
-    "deleteDescription": "Các phiên bản và lần chạy của nó cũng bị xoá, lịch chạy và webhook dừng lại. Không hoàn tác được.",
+    "deleteDescription": "Các phiên bản và lần chạy của nó cũng bị xoá, lịch chạy, webhook và form dừng lại. Không hoàn tác được.",
     "deleteWorkflow": "Xoá workflow",
     "settingNames": {
       "model": "Model",
@@ -2010,6 +2040,7 @@
       "inputs": "Trường nhập",
       "schedule": "Lịch chạy",
       "webhook": "Webhook",
+      "form": "Form",
       "json": "Trả lời dạng JSON",
       "settings": "Cài đặt",
       "connection_id": "Kết nối",

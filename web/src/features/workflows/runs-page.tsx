@@ -22,17 +22,18 @@ import { Badge, Button, cx, FormError, PanelSkeleton } from "@/shared/ui";
 
 import { CanvasViewProvider } from "./canvas-context";
 import { CanvasControls } from "./canvas-controls";
-import { edgeStatuses, stepStatuses } from "./canvas-run";
+import { edgeStatuses, mainRun, runsOf, stepStatuses } from "./canvas-run";
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { FlowEdge } from "./flow-edge";
 import { type Graph, toFlow, withCatalog } from "./graph";
+import { ItemPicker } from "./item-picker";
 import { StepNode } from "./container-card";
 import { useRunErrorText } from "./problem-text";
 import { isOpen, runsPollMs, useRunState } from "./run-data";
 import { RUN_TONES } from "./run-tones";
 import { type RunFilter, RunFilters } from "./run-filters";
 import { NodeRunDetails, useRun } from "./run-panel";
-import { FIT_PADDING } from "./viewport";
+import { FIT_PADDING, MIN_ZOOM } from "./viewport";
 import { WorkflowHeader } from "./workflow-header";
 import { useWorkflow } from "./workflow-queries";
 
@@ -204,6 +205,7 @@ function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: Work
               nodesDraggable={false}
               onNodeClick={(_, node) => setSelected(node.id)}
               onPaneClick={() => setSelected(null)}
+              minZoom={MIN_ZOOM}
               fitView
               fitViewOptions={{ maxZoom: 1, padding: FIT_PADDING }}
             >
@@ -221,7 +223,7 @@ function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: Work
               <h2 className="text-sm font-semibold">
                 {step.title || t(`workflows.nodes.${step.type}`)}
               </h2>
-              <NodeRunDetails run={run} nodeKey={step.key} />
+              <StepRunDetails key={step.key} run={run} graph={graph} stepKey={step.key} />
             </>
           ) : (
             <p className="text-sm text-muted">{t("workflows.pickNode")}</p>
@@ -229,6 +231,20 @@ function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: Work
         </aside>
       </div>
     </div>
+  );
+}
+
+/** What a step did; one inside a container ran once per item or round, so it also offers which to look at. */
+function StepRunDetails(props: { run: WorkflowRunResponse; graph: Graph; stepKey: string }) {
+  const { run, graph, stepKey } = props;
+  const [picked, setPicked] = useState<string | null>(null);
+  const runs = runsOf(useRunState(run.id).data?.nodes, stepKey);
+  const shown = picked ?? mainRun(runs)?.key ?? stepKey;
+  return (
+    <>
+      <ItemPicker graph={graph} runs={runs} value={shown} onChange={setPicked} />
+      <NodeRunDetails run={run} nodeKey={shown} />
+    </>
   );
 }
 

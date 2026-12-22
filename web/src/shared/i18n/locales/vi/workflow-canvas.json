@@ -151,10 +151,12 @@
       "manual": "Chạy thủ công",
       "schedule": "Theo lịch",
       "webhook": "Khi có webhook gọi tới",
+      "form": "Từ form",
       "about": {
         "manual": "Chạy khi bạn bấm nút chạy.",
         "schedule": "Chạy mỗi ngày, mỗi tuần hoặc theo giờ bạn đặt.",
-        "webhook": "Chạy khi ứng dụng khác gửi dữ liệu tới địa chỉ của workflow."
+        "webhook": "Chạy khi ứng dụng khác gửi dữ liệu tới địa chỉ của workflow.",
+        "form": "Chạy khi có người gửi form ở trang công khai."
       }
     },
     "history": {

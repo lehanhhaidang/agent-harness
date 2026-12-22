@@ -285,6 +285,8 @@ def triggers_of(raw: Mapping[str, Any]) -> tuple[RunTrigger, ...]:
     kinds = {
         RunTrigger.SCHEDULE: settings.get("schedule"),
         RunTrigger.WEBHOOK: settings.get("webhook"),
+        # A form with neither title nor description is still on.
+        RunTrigger.FORM: settings.get("form") is not None,
         RunTrigger.ERROR: settings.get("error_workflow_id"),
     }
     return tuple(kind for kind, on in kinds.items() if on) or (RunTrigger.MANUAL,)

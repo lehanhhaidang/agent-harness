@@ -11,11 +11,14 @@ from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
 from domain.workflows.nodes import REGISTRY, Definition
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
+from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
+from libs.caller import AdminCaller
 from services.workflows.contracts import (
     MAX_DESCRIPTION,
     MAX_NAME,
     DraftSaved,
+    TokenUse,
     VersionRecord,
     VersionSummary,
     WorkflowId,
@@ -456,18 +459,35 @@ class WebhookResponse(BaseModel):
     url: str | None = Field(description="The full address; null until `PUBLIC_URL` is set.")
 
 
+def _address(
+    services: ApplicationServices, caller: AdminCaller, workflow_id: UUID, use: TokenUse, rotate: bool = False
+) -> WebhookResponse:
+    address = services.workflows.address(caller, WorkflowId(workflow_id), use, rotate)
+    return WebhookResponse(path=address.path, url=address.url)
+
+
 @router.get("/{workflow_id}/webhook", response_model=WebhookResponse)
 def get_workflow_webhook(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
     """The address that starts the workflow with a POST, made on first use. Anyone with it can start runs."""
-    address = services.workflows.webhook(caller, WorkflowId(workflow_id))
-    return WebhookResponse(path=address.path, url=address.url)
+    return _address(services, caller, workflow_id, "webhook")
 
 
 @router.post("/{workflow_id}/webhook/rotate", response_model=WebhookResponse)
 def rotate_workflow_webhook(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
     """A new address; the old one stops working at once."""
-    address = services.workflows.webhook(caller, WorkflowId(workflow_id), rotate=True)
-    return WebhookResponse(path=address.path, url=address.url)
+    return _address(services, caller, workflow_id, "webhook", rotate=True)
+
+
+@router.get("/{workflow_id}/form", response_model=WebhookResponse)
+def get_workflow_form_address(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
+    """The page with the workflow's form, made on first use. Anyone with it can start runs."""
+    return _address(services, caller, workflow_id, "form")
+
+
+@router.post("/{workflow_id}/form/rotate", response_model=WebhookResponse)
+def rotate_workflow_form_address(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
+    """A new address; the old one stops working at once."""
+    return _address(services, caller, workflow_id, "form", rotate=True)
 
 
 requests_router = APIRouter(prefix="/console/api/workflow-requests", tags=["workflows"])

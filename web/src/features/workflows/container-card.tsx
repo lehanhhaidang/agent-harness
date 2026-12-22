@@ -1,7 +1,8 @@
 "use client";
 
-import { type NodeProps, NodeResizer, useNodes } from "@xyflow/react";
+import { type NodeProps, NodeResizer, useNodes, useUpdateNodeInternals } from "@xyflow/react";
 import { Plus } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useCanvasView } from "./canvas-context";
@@ -38,6 +39,16 @@ function ContainerCard({ id, data, selected, width, height }: NodeProps<FlowNode
   const size = cardSize(node);
   const summary = summaryOf(node, words);
   const Icon = ICONS[node.type];
+  // The frame also changes size when its steps do. Connections follow only once its ports are measured again.
+  // Not on the first render: that would fit the view before the other steps are measured.
+  const measureAgain = useUpdateNodeInternals();
+  const measured = useRef(`${width}x${height}`);
+  useEffect(() => {
+    const now = `${width}x${height}`;
+    if (measured.current === now) return;
+    measured.current = now;
+    measureAgain(id);
+  }, [measureAgain, id, width, height]);
   return (
     <div
       data-kind={node.type}

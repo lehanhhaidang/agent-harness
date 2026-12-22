@@ -4,7 +4,7 @@ import { widgetContentSecurityPolicy } from "@/features/chat-widget/embed-policy
 import { getEmbedSettings } from "@/shared/api";
 import { apiOrigin } from "@/shared/api/api-origin";
 
-const API_PATHS = ["/console/api/", "/widget/api/", "/v1/"];
+const API_PATHS = ["/console/api/", "/widget/api/", "/v1/", "/workflow-forms/"];
 
 function isApiPath(pathname: string): boolean {
   return pathname === "/health" || API_PATHS.some((prefix) => pathname.startsWith(prefix));
@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
   if (isApiPath(pathname)) {
     return NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()));
   }
-  if (pathname.startsWith("/s/")) {
+  if (pathname.startsWith("/s/") || pathname.startsWith("/f/")) {
     const response = NextResponse.next();
     response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
     return response;
@@ -52,8 +52,10 @@ export const config = {
     "/console/api/:path*",
     "/widget/api/:path*",
     "/v1/:path*",
+    "/workflow-forms/:path*",
     "/health",
     "/chat/:appCode",
     "/s/:code",
+    "/f/:token",
   ],
 };

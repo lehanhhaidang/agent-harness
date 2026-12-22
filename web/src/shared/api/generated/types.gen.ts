@@ -4369,7 +4369,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form';
 
 /**
  * SandboxLimitsModel
@@ -5692,6 +5692,56 @@ export type WorkflowAnswerBody = {
     content?: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * WorkflowFormResponse
+ */
+export type WorkflowFormResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Fields
+     *
+     * The form's fields, as a JSON Schema object.
+     */
+    fields: {
+        [key: string]: unknown;
+    };
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * WorkflowFormSentResponse
+ */
+export type WorkflowFormSentResponse = {
+    /**
+     * Run Id
+     */
+    run_id: string;
+};
+
+/**
+ * WorkflowFormSubmission
+ */
+export type WorkflowFormSubmission = {
+    /**
+     * Submission Id
+     *
+     * Chosen by the page once per filled form: sending it twice starts one run.
+     */
+    submission_id: string;
+    /**
+     * Values
+     */
+    values?: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -10780,6 +10830,66 @@ export type SetWorkflowEnabledResponses = {
 
 export type SetWorkflowEnabledResponse = SetWorkflowEnabledResponses[keyof SetWorkflowEnabledResponses];
 
+export type GetWorkflowFormAddressData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/form';
+};
+
+export type GetWorkflowFormAddressErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowFormAddressError = GetWorkflowFormAddressErrors[keyof GetWorkflowFormAddressErrors];
+
+export type GetWorkflowFormAddressResponses = {
+    /**
+     * Successful Response
+     */
+    200: WebhookResponse;
+};
+
+export type GetWorkflowFormAddressResponse = GetWorkflowFormAddressResponses[keyof GetWorkflowFormAddressResponses];
+
+export type RotateWorkflowFormAddressData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/form/rotate';
+};
+
+export type RotateWorkflowFormAddressErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RotateWorkflowFormAddressError = RotateWorkflowFormAddressErrors[keyof RotateWorkflowFormAddressErrors];
+
+export type RotateWorkflowFormAddressResponses = {
+    /**
+     * Successful Response
+     */
+    200: WebhookResponse;
+};
+
+export type RotateWorkflowFormAddressResponse = RotateWorkflowFormAddressResponses[keyof RotateWorkflowFormAddressResponses];
+
 export type ListWorkflowPinsData = {
     body?: never;
     path: {
@@ -12210,3 +12320,63 @@ export type StartPublicStandaloneSessionResponses = {
 };
 
 export type StartPublicStandaloneSessionResponse = StartPublicStandaloneSessionResponses[keyof StartPublicStandaloneSessionResponses];
+
+export type GetWorkflowFormData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/workflow-forms/{token}';
+};
+
+export type GetWorkflowFormErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowFormError = GetWorkflowFormErrors[keyof GetWorkflowFormErrors];
+
+export type GetWorkflowFormResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowFormResponse;
+};
+
+export type GetWorkflowFormResponse = GetWorkflowFormResponses[keyof GetWorkflowFormResponses];
+
+export type SubmitWorkflowFormData = {
+    body: WorkflowFormSubmission;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/workflow-forms/{token}';
+};
+
+export type SubmitWorkflowFormErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitWorkflowFormError = SubmitWorkflowFormErrors[keyof SubmitWorkflowFormErrors];
+
+export type SubmitWorkflowFormResponses = {
+    /**
+     * Successful Response
+     */
+    202: WorkflowFormSentResponse;
+};
+
+export type SubmitWorkflowFormResponse = SubmitWorkflowFormResponses[keyof SubmitWorkflowFormResponses];

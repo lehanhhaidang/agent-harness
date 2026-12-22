@@ -7,7 +7,8 @@ import { blockSize, cardSize } from "./node-size";
 export const FIT_PADDING = "8.3%";
 /** Below this, a card's title is too small to read. */
 export const OPENING_MIN_ZOOM = 0.75;
-const MIN_ZOOM = 0.1;
+/** As far out as the canvas goes, so that "Fit view" can show a long workflow whole. */
+export const MIN_ZOOM = 0.1;
 const START_MARGIN = 80;
 
 /**

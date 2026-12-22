@@ -117,6 +117,30 @@ def test_a_webhook_starts_a_run_with_its_body(client: TestClient) -> None:
     assert len(held.run_ids) == 1
 
 
+def test_a_public_form_starts_one_run_per_submission(client: TestClient) -> None:
+    csrf, held = setup(client)
+    fields = {"type": "object", "properties": {"email": {"type": "string"}}, "required": ["email"]}
+    workflow_id = published(client, csrf, {"form": {"title": "Contact us"}, "inputs": fields})
+    token = client.get(f"{BASE}/{workflow_id}/form").json()["path"].removeprefix("/f/")
+    path = f"/workflow-forms/{token}"
+    assert client.get(path).json() == {"title": "Contact us", "description": "", "fields": fields}
+
+    sent = {"values": {"email": "a@b.c"}, "submission_id": str(uuid4())}
+    first, again = client.post(path, json=sent), client.post(path, json=sent)
+    assert (first.status_code, again.json()) == (202, first.json()), first.text
+    run = client.get(f"{BASE}/runs/{first.json()['run_id']}").json()
+    assert (run["trigger"], run["start"]["inputs"]) == ("form", {"email": "a@b.c"})
+    assert client.post(path, json={**sent, "submission_id": str(uuid4()), "values": {}}).json()["code"] == (
+        "invalid_inputs"
+    )
+    # The form's secret opens nothing else.
+    assert client.post(f"/hooks/workflows/{token}", json={}).status_code == 404
+
+    client.post(f"{BASE}/{workflow_id}/form/rotate", headers=csrf)
+    assert client.get(path).status_code == 404
+    assert len(held.run_ids) == 1
+
+
 def test_old_runs_are_deleted_after_the_retention_time(client: TestClient) -> None:
     csrf, _ = setup(client)
     workflow_id = published(client, csrf, {"webhook": True})

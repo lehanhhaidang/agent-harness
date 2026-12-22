@@ -28,7 +28,7 @@
       "retryAllowed": "The action can safely be retried",
       "errorSource": "Run when this workflow fails",
       "disabled": "Off",
-      "errorHint": "Replaces the schedule and webhook. Enable this workflow after publishing. Start.body contains workflow_id, run_id, node, code and link for final production failures."
+      "errorHint": "Replaces the schedule, webhook and form. Enable this workflow after publishing. Start.body contains workflow_id, run_id, node, code and link for final production failures."
     }
   }
 }

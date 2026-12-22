@@ -84,6 +84,8 @@ class RunTrigger(StrEnum):
     """A run of the draft from the canvas."""
     SCHEDULE = "schedule"
     WEBHOOK = "webhook"
+    FORM = "form"
+    """Someone sent the workflow's public form."""
 
 
 class WorkflowRequestStatus(StrEnum):

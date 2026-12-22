@@ -496,6 +496,14 @@
       }
     }
   },
+  "workflowForm": {
+    "notFound": "This form does not exist or is turned off.",
+    "sent": "Sent. Thank you.",
+    "again": "Send another",
+    "send": "Send",
+    "invalid": "Some answers are missing or not valid. Check them and send again.",
+    "busy": "Too many people are sending this form right now. Wait a moment and try again."
+  },
   "standalone": {
     "notFound": "This chat page does not exist or is turned off."
   },
@@ -1683,7 +1691,7 @@
   },
   "workflows": {
     "title": "Workflows",
-    "description": "Steps that run in the background: by hand, on a schedule, or from a webhook. Agents, models, tools, and people each do a part.",
+    "description": "Steps that run in the background: by hand, on a schedule, from a webhook, or from a form. Agents, models, tools, and people each do a part.",
     "empty": "No workflows yet. Create one to draw your first process.",
     "create": "Create workflow",
     "descriptionField": "Description",
@@ -1836,6 +1844,7 @@
       "test": "Test run",
       "schedule": "Schedule",
       "webhook": "Webhook",
+      "form": "Form",
       "error": "Workflow failure"
     },
     "fields": {
@@ -1846,7 +1855,7 @@
     },
     "start": {
       "inputs": "Input fields",
-      "inputsHint": "Asked when the workflow is run by hand. Later steps read them as start.inputs.<name>.",
+      "inputsHint": "Asked when the workflow is run by hand and on its public form. Later steps read them as start.inputs.<name>.",
       "fieldName": "Name",
       "fieldLabel": "Label",
       "schedule": "On a schedule",
@@ -1865,6 +1874,26 @@
       "skipIfRunning": "Skip if the previous run is still going",
       "webhook": "From a webhook",
       "webhookAddress": "Webhook address",
+      "form": "From a form",
+      "formHint": "A public page asks for the input fields. Anyone with the address can send it.",
+      "formTitle": "Form title",
+      "formTitleHint": "Empty shows the workflow's name.",
+      "formDescription": "Form description",
+      "formAddress": "Form address",
+      "formAddressHint": "Works once the workflow is published and on.",
+      "fieldKind": "Kind",
+      "fieldRequired": "Required",
+      "fieldChoices": "Choices",
+      "fieldChoice": "Choice {{number}}",
+      "fieldKinds": {
+        "text": "Text",
+        "email": "Email",
+        "link": "Link",
+        "date": "Date",
+        "number": "Number",
+        "checkbox": "Checkbox",
+        "choice": "Choice"
+      },
       "publicUrlHint": "Set PUBLIC_URL to get the full address."
     },
     "agent": {
@@ -1961,6 +1990,7 @@
       "unknown_node": "A connection points to a missing step.",
       "setting_required": "Required.",
       "setting_invalid": "Not valid.",
+      "form_needs_fields": "The form needs at least one field.",
       "variable_required": "Pick a variable.",
       "unknown_variable": "Unknown variable.",
       "variable_not_upstream": "This step runs before that one.",
@@ -1980,7 +2010,7 @@
     "close": "Close",
     "choose": "Choose…",
     "deleteTitle": "Delete \"{{name}}\"?",
-    "deleteDescription": "Its versions and runs are deleted too, and its schedule and webhook stop. This cannot be undone.",
+    "deleteDescription": "Its versions and runs are deleted too, and its schedule, webhook and form stop. This cannot be undone.",
     "deleteWorkflow": "Delete workflow",
     "settingNames": {
       "model": "Model",
@@ -2010,6 +2040,7 @@
       "inputs": "Input fields",
       "schedule": "Schedule",
       "webhook": "Webhook",
+      "form": "Form",
       "json": "Answer as JSON",
       "settings": "Settings",
       "connection_id": "Connection",

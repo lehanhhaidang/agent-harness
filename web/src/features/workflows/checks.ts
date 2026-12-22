@@ -47,6 +47,8 @@ export const OPERATORS = [
 ] as const;
 const UNARY = ["is_empty", "is_not_empty"];
 const ASK_KINDS = ["approval", "confirm", "choose", "form"];
+/** What the public form shows above its fields, and how long each may be. */
+const FORM_TEXT = { title: 200, description: 2000 };
 const FIELD_TYPES = ["string", "number", "integer", "boolean", "array"];
 export const LIMITS = {
   retries: 3,
@@ -325,11 +327,25 @@ function formOk(schema: unknown): boolean {
   );
 }
 
+/** The public form shows `inputs`, so it needs at least one. */
+function formProblems({ form, inputs }: Settings): Found[] {
+  if (form === undefined || form === null) return [];
+  const ok =
+    isObject(form) &&
+    Object.entries(FORM_TEXT).every(([name, length]) => {
+      const text = or(form[name], "");
+      return typeof text === "string" && text.length <= length;
+    });
+  const asks = isObject(inputs) && Object.keys(inputs).length > 0;
+  return [...(ok ? [] : ["form"]), ...(asks ? [] : [["inputs", "form_needs_fields"] as Found])];
+}
+
 function startProblems(settings: Settings): Found[] {
   const found: Found[] = [];
   if (settings.inputs !== undefined && settings.inputs !== null && !formOk(settings.inputs))
     found.push("inputs");
   if (typeof or(settings.webhook, false) !== "boolean") found.push("webhook");
+  found.push(...formProblems(settings));
   const schedule = settings.schedule;
   if (schedule === undefined || schedule === null) return found;
   if (!isObject(schedule) || typeof schedule.cron !== "string" || !schedule.cron.trim()) {
