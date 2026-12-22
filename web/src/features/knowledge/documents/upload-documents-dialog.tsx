@@ -48,7 +48,9 @@ export function UploadDocumentsDialog({ kb }: { kb: KnowledgeBaseResponse }) {
 
   function addFiles(list: FileList | null) {
     if (!list?.length) return;
-    setFiles((prev) => [...prev, ...Array.from(list)]);
+    // Clearing the input empties this same list, possibly before the state updater runs.
+    const picked = Array.from(list);
+    setFiles((prev) => [...prev, ...picked]);
     setFailures([]);
     if (inputRef.current) inputRef.current.value = "";
   }

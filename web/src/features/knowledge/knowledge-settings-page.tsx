@@ -140,8 +140,11 @@ function SettingsForm({ kb, deletePanel }: { kb: KnowledgeBaseResponse; deletePa
       { path: { kb_id: kb.id }, body },
       {
         onSuccess: () => {
-          setIndexingDirty(false);
-          setIncompleteEmbedding(false);
+          // Saving another section leaves the indexing draft in the form, still unsaved.
+          if (section === "indexing") {
+            setIndexingDirty(false);
+            setIncompleteEmbedding(false);
+          }
           if (isReindex) {
             indicator.markIdle();
             setPendingReindex(null);
