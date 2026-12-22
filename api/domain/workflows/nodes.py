@@ -360,6 +360,8 @@ def _check_send(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _missing(settings, "connection_id", "chat", "message")
     if settings.get("format", "markdown") not in SEND_FORMATS:
         yield "format"
+    if not isinstance(settings.get("file", ""), str):
+        yield "file"
 
 
 def _check_end(settings: Settings) -> Iterable[str]:

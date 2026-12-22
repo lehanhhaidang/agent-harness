@@ -2077,6 +2077,8 @@
         "markdown": "Markdown (bold, links, lists)",
         "plain": "Plain text"
       },
+      "file": "Attached file (optional)",
+      "fileHint": "A file from an earlier step, such as {{example}}. It is sent after the message.",
       "testRunWarning": "Send message steps post for real."
     },
     "loop": {

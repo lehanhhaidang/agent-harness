@@ -116,6 +116,7 @@
         "test_plan_stale": "Bản nháp hoặc dữ liệu đã thay đổi. Hãy chạy lại.",
         "test_target_required": "Hãy chọn bước cần chạy.",
         "timezone_required": "Hãy cho biết giờ này thuộc múi giờ nào.",
+        "too_many_files": "Mỗi bước gửi được tối đa 10 file.",
         "too_many_items": "Danh sách có nhiều mục hơn mức cho phép.",
         "too_many_runs": "Đang có nhiều lần chạy chờ. Hãy thử lại khi bớt đi.",
         "tool_call_rejected": "Quản trị viên không duyệt lần gọi công cụ này.",

@@ -1,13 +1,16 @@
 """The Send message node end to end (spec P4-08, part B): real PostgreSQL, a fake platform, inline workers."""
 
 from dataclasses import replace
+from itertools import pairwise
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 from adapters.workflows.steps import ConnectionWorkflowChannels
 from extensions.application_services import ApplicationServices
-from services.channels.contracts import ChannelSendError
+from services.channels.contracts import ChannelSendError, OutgoingMessage
+from services.providers.contracts import CredentialValues
 from services.workflows.run_contracts import WorkflowRunId
 from tests.fakes.channels import FakeChannelCatalog, FakeChannelPlugin
 from tests.integration.controllers.test_workflow_runs import BASE, by_key, confirmed, edge, node, setup
@@ -135,3 +138,59 @@ def test_a_missing_connection_fails_the_node(client: TestClient) -> None:
     result = run(client, csrf, send_workflow(client, csrf, "00000000-0000-0000-0000-000000000000"))
 
     assert by_key(result)["post"]["error_code"] == "connection_not_found"
+
+
+def file_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, file: str) -> str:
+    nodes = [
+        node("start", "start"),
+        node("summary", "template", text="Gold"),
+        node("make", "convert_to_file", format="md", text="# {{summary.text}}", filename="{{summary.text}}.md"),
+        node("post", "send", connection_id=connection_id, chat="@news", message="See the file", file=file),
+        node("end", "end"),
+    ]
+    edges = [edge(a["key"], b["key"]) for a, b in pairwise(nodes)]
+    created = client.post(BASE, json={"name": f"Files {uuid4().hex[:6]}"}, headers=csrf).json()
+    graph = {"version": 1, "nodes": nodes, "edges": edges}
+    saved = client.put(f"{BASE}/{created['id']}/draft", json={"graph": graph}, headers=csrf)
+    assert saved.json()["problems"] == [], saved.json()
+    return created["id"]
+
+
+@pytest.mark.parametrize("file", ["{{make.items}}", "{{make.items.0.json.file}}"])
+def test_text_becomes_a_markdown_file_sent_after_the_message(client: TestClient, file: str) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, _ = with_platform(client, csrf)
+
+    result = run(client, csrf, file_workflow(client, csrf, connection_id, file))
+
+    assert result["status"] == "succeeded", result
+    assert plugin.sent == [("@news", "md:See the file"), ("@news", "")]
+    assert plugin.files == [("Gold.md", b"# Gold")]
+    assert by_key(result)["post"]["outputs"]["message_ids"] == ["1", "2"]
+
+
+def test_a_file_that_fails_for_now_is_retried_without_repeating_the_message(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, waits = with_platform(client, csrf)
+    send = plugin.send
+
+    def busy_once(credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
+        if message.file is not None and not waits:
+            raise ChannelSendError("temporary", "busy")
+        return send(credentials, chat, message)
+
+    plugin.send = busy_once  # pyrefly: ignore[bad-assignment]
+
+    result = run(client, csrf, file_workflow(client, csrf, connection_id, "{{make.items}}"))
+
+    assert (result["status"], waits) == ("succeeded", [10])
+    assert (len(plugin.sent), len(plugin.files)) == (2, 1)
+
+
+def test_something_that_is_not_a_file_sends_nothing(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, _ = with_platform(client, csrf)
+
+    result = run(client, csrf, file_workflow(client, csrf, connection_id, "{{summary.text}}"))
+
+    assert (by_key(result)["post"]["error_code"], plugin.sent) == ("file_required", [])

@@ -15,7 +15,13 @@ from enums.knowledge import FusionMode, RetrievalMethod
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
-from services.channels.contracts import ChannelSendError, ConnectionId, ConnectionNotFoundError, OutgoingMessage
+from services.channels.contracts import (
+    ChannelSendError,
+    ConnectionId,
+    ConnectionNotFoundError,
+    OutgoingFile,
+    OutgoingMessage,
+)
 from services.channels.service import ConnectionService
 from services.chat.contracts import (
     ChatModelError,
@@ -169,6 +175,9 @@ class ConnectionWorkflowChannels:
             return self._connections.prepare(workspace_id, _connection(connection_id), text, markdown=markdown)
         except ConnectionNotFoundError as error:
             raise NO_CONNECTION from error
+
+    def attach(self, name: str, data: bytes) -> OutgoingMessage:
+        return OutgoingMessage(text="", file=OutgoingFile(name, data))
 
     def send(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message: Any) -> str:
         if not isinstance(message, OutgoingMessage):

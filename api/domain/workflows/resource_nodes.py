@@ -6,7 +6,7 @@ from functools import partial
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
 from domain.workflows.collections import Binding
 from domain.workflows.definition import Definition
@@ -26,6 +26,7 @@ class Format(StrEnum):
     CSV = "csv"
     XLSX = "xlsx"
     JSON = "json"
+    MARKDOWN = "md"
 
 
 class ResponseKind(StrEnum):
@@ -119,10 +120,28 @@ class Extract(Settings):
 
 
 class Convert(Settings):
-    source: Binding
-    columns: list[str] = Field(default_factory=list)
+    """A file from rows (`source`), or from `text` when the format is Markdown."""
+
     format: Format = Format.CSV
+    """First, because the checks below read it."""
+    source: Binding | None = Field(default=None, validate_default=True)
+    text: str = Field(default="", validate_default=True)
+    columns: list[str] = Field(default_factory=list)
     filename: str = Field(default="export.csv", min_length=1)
+
+    @field_validator("source")
+    @classmethod
+    def check_source(cls, value: Binding | None, info: ValidationInfo) -> Binding | None:
+        if value is None and info.data.get("format") != Format.MARKDOWN:
+            raise ValueError("source_required")
+        return value
+
+    @field_validator("text")
+    @classmethod
+    def check_text(cls, value: str, info: ValidationInfo) -> str:
+        if info.data.get("format") == Format.MARKDOWN and not value.strip():
+            raise ValueError("text_required")
+        return value
 
 
 class Compression(Settings):
@@ -194,7 +213,14 @@ RESOURCE_NODES = (
     _definition(NodeType.RSS_FEED_READ, Feed, "Atom", summary=("url",), effect=_feed_effect),
     _definition(NodeType.EXTRACT_FROM_FILE, Extract, "Spreadsheet File", "CSV", "XLSX", "JSON", summary=("source",)),
     _definition(
-        NodeType.CONVERT_TO_FILE, Convert, "Spreadsheet File", "CSV", "XLSX", "JSON", summary=("format", "filename")
+        NodeType.CONVERT_TO_FILE,
+        Convert,
+        "Spreadsheet File",
+        "CSV",
+        "XLSX",
+        "JSON",
+        "Markdown",
+        summary=("format", "filename"),
     ),
     _definition(NodeType.COMPRESSION, Compression, "ZIP", summary=("filename",)),
     _definition(NodeType.DATA_TABLE, Table, "Upsert", summary=("operation",), effect=_table_effect),

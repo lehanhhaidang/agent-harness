@@ -9,7 +9,7 @@ import pytest
 
 from enums.channels import ChannelErrorKind
 from providers.channel.discord import DiscordChannelPlugin
-from services.channels.contracts import ChannelButton, ChannelSendError, MessageEdit, OutgoingMessage
+from services.channels.contracts import ChannelButton, ChannelSendError, MessageEdit, OutgoingFile, OutgoingMessage
 
 TOKEN = ".".join(["A" * 24, "B" * 6, "test_discord_hmac_0123456789"])
 CREDENTIALS = {"bot_token": TOKEN}
@@ -281,3 +281,16 @@ def test_send_buttons_edit_message_and_typing_204() -> None:
     assert chosen["style"] == 3
     assert chosen["label"] == "✓ Opt 2"
     assert outbound.requests[2].url.path.endswith(f"/channels/{CHANNEL_ID}/typing")
+
+
+def test_a_file_is_uploaded_without_text() -> None:
+    outbound = MockOutbound(answer(200, {"id": "9"}))
+    message = OutgoingMessage("", file=OutgoingFile("jobs.md", b"# Jobs"))
+
+    sent = DiscordChannelPlugin(outbound).send(CREDENTIALS, CHANNEL_ID, message)
+
+    [request] = outbound.requests
+    assert (sent, request.url.path) == ("9", f"/api/v10/channels/{CHANNEL_ID}/messages")
+    assert request.headers["content-type"].startswith("multipart/form-data")
+    assert b'name="files[0]"; filename="jobs.md"' in request.content
+    assert b"# Jobs" in request.content

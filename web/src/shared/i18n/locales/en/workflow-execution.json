@@ -116,6 +116,7 @@
         "test_plan_stale": "The draft or its data changed. Run it again.",
         "test_target_required": "Choose a step to run.",
         "timezone_required": "Say which time zone this local time is in.",
+        "too_many_files": "A step can send at most 10 files.",
         "too_many_items": "The list has more items than allowed.",
         "too_many_runs": "Many runs are already waiting. Try again when some have finished.",
         "tool_call_rejected": "An admin did not approve this tool call.",

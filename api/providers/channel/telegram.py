@@ -23,6 +23,7 @@ from services.channels.contracts import (
     InboundButtonPress,
     InboundMessage,
     MessageEdit,
+    OutgoingFile,
     OutgoingMessage,
 )
 from services.providers.contracts import CredentialValues, FormField
@@ -30,6 +31,7 @@ from services.providers.contracts import CredentialValues, FormField
 API_BASE = "https://api.telegram.org"
 CHECK_TIMEOUT_SECONDS = 10.0
 SEND_TIMEOUT_SECONDS = 20.0
+UPLOAD_TIMEOUT_SECONDS = 120.0
 MAX_LENGTH = 4096
 TOKEN_PATTERN = re.compile(r"^\d{5,20}:[A-Za-z0-9_-]{30,64}$")
 REFUSED = "Telegram does not accept this bot token. Copy it again from @BotFather."
@@ -107,10 +109,12 @@ class TelegramChannelPlugin:
 
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         token = credentials.get("bot_token", "")
-        payload: dict[str, Any] = {"chat_id": chat.strip(), "text": message.text}
+        payload: dict[str, Any] = {"chat_id": chat.strip()}
+        if message.file is None:
+            payload["text"] = message.text
         if message.formatting:
             payload["entities"] = list(message.formatting)
-        status, body = self._send(token, payload)
+        status, body = self._send(token, payload, message.file)
         if not body.get("ok") and message.formatting and _bad_formatting(body):
             payload.pop("entities")
             status, body = self._send(token, payload)
@@ -238,22 +242,34 @@ class TelegramChannelPlugin:
             return _parse_message(update_id, message)
         return None
 
-    def _send(self, token: str, payload: Mapping[str, Any]) -> tuple[int, dict[str, Any]]:
+    def _send(
+        self, token: str, payload: Mapping[str, Any], file: OutgoingFile | None = None
+    ) -> tuple[int, dict[str, Any]]:
         try:
+            if file is not None:
+                return self._post(token, "sendDocument", payload, UPLOAD_TIMEOUT_SECONDS, file)
             return self._post(token, "sendMessage", payload, SEND_TIMEOUT_SECONDS)
         except (httpx.ConnectError, httpx.ConnectTimeout, OutboundRefusedError) as error:
             raise ChannelSendError("temporary", UNREACHABLE) from error
         except (httpx.HTTPError, ValueError) as error:
             raise ChannelSendError("unknown", UNKNOWN) from error
 
-    def _post(self, token: str, method: str, payload: Mapping[str, Any], timeout: float) -> tuple[int, dict[str, Any]]:
+    def _post(
+        self, token: str, method: str, payload: Mapping[str, Any], timeout: float, file: OutgoingFile | None = None
+    ) -> tuple[int, dict[str, Any]]:
         """One Bot API call: the status and the JSON body, also for errors (Telegram answers `ok: false`).
 
         Raises `httpx.HTTPError` for a 5xx answer or no answer, `ValueError` for a body that is not an object."""
         if not TOKEN_PATTERN.match(token):
             return 401, {"ok": False, "error_code": 401}
+        url = f"{API_BASE}/bot{token}/{method}"
         with self._outbound.client() as client:
-            response = client.post(f"{API_BASE}/bot{token}/{method}", json=dict(payload), timeout=timeout)
+            if file is None:
+                response = client.post(url, json=dict(payload), timeout=timeout)
+            else:
+                response = client.post(
+                    url, data=dict(payload), files={"document": (file.name, file.data)}, timeout=timeout
+                )
         if response.status_code >= 500:
             raise httpx.HTTPStatusError("Telegram error", request=response.request, response=response)
         body = response.json()

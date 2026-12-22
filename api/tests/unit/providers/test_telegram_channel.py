@@ -15,6 +15,7 @@ from services.channels.contracts import (
     InboundButtonPress,
     InboundMessage,
     MessageEdit,
+    OutgoingFile,
     OutgoingMessage,
 )
 
@@ -237,3 +238,30 @@ def test_webhook_connect_disconnect_and_parse_updates() -> None:
     )
     assert isinstance(press, InboundButtonPress)
     assert (press.update_id, press.message_id, press.callback_data, press.callback_id) == ("11", "88", "req:1", "cb-1")
+
+
+def test_a_file_is_uploaded_as_a_document() -> None:
+    outbound = MockOutbound(lambda _: httpx.Response(200, json={"ok": True, "result": {"message_id": 7}}))
+    message = OutgoingMessage("", file=OutgoingFile("việc.md", b"# Jobs"))
+
+    sent = TelegramChannelPlugin(outbound).send({"bot_token": TOKEN}, " 42 ", message)
+
+    [request] = outbound.requests
+    body = request.content
+    assert (sent, request.url.path) == ("7", f"/bot{TOKEN}/sendDocument")
+    assert request.headers["content-type"].startswith("multipart/form-data")
+    assert b'name="chat_id"\r\n\r\n42\r\n' in body
+    assert 'name="document"; filename="việc.md"'.encode() in body
+    assert b"# Jobs" in body
+
+
+def test_a_file_telegram_finds_too_large_is_refused() -> None:
+    body = {"ok": False, "error_code": 413, "description": "Request Entity Too Large"}
+    outbound = MockOutbound(lambda _: httpx.Response(413, json=body))
+
+    with pytest.raises(ChannelSendError, match="Too Large") as error:
+        TelegramChannelPlugin(outbound).send(
+            {"bot_token": TOKEN}, "42", OutgoingMessage("", file=OutgoingFile("a.md", b"x"))
+        )
+
+    assert error.value.kind == "refused"

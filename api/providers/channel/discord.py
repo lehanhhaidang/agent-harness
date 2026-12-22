@@ -24,6 +24,7 @@ from services.channels.contracts import (
     InboundButtonPress,
     InboundMessage,
     MessageEdit,
+    OutgoingFile,
     OutgoingMessage,
 )
 from services.providers.contracts import CredentialValues, FormField
@@ -32,6 +33,7 @@ API_BASE = "https://discord.com/api/v10"
 USER_AGENT = "DiscordBot (https://github.com/lehanhhaidang/agent-harness, 1.0)"
 CHECK_TIMEOUT_SECONDS = 10.0
 SEND_TIMEOUT_SECONDS = 20.0
+UPLOAD_TIMEOUT_SECONDS = 120.0
 MAX_LENGTH = 2000
 MAX_GUILDS = 25
 TEXT_CHANNEL_TYPES = frozenset({0, 5})
@@ -113,9 +115,8 @@ class DiscordChannelPlugin:
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         token = credentials.get("bot_token", "").strip()
         channel_id = self._resolve_channel(token, chat)
-        status, body, retry_after = self._send_post(
-            f"/channels/{channel_id}/messages", token, {"content": message.text}
-        )
+        payload = {"content": message.text} if message.file is None else {}
+        status, body, retry_after = self._send_post(f"/channels/{channel_id}/messages", token, payload, message.file)
         if status in (200, 201) and isinstance(body, dict):
             return str(body.get("id", ""))
         raise _send_error(status, body, retry_after)
@@ -154,7 +155,7 @@ class DiscordChannelPlugin:
                 "PATCH",
                 f"/channels/{channel_id}/messages/{edit.message_id}",
                 token,
-                json=payload,
+                content=payload,
                 timeout=CHECK_TIMEOUT_SECONDS,
             )
         except (httpx.HTTPError, OutboundRefusedError, ValueError):
@@ -228,9 +229,13 @@ class DiscordChannelPlugin:
         except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
             raise ChannelSendError("temporary", UNREACHABLE) from error
 
-    def _send_post(self, path: str, token: str, payload: Mapping[str, Any]) -> tuple[int, Any, int | None]:
+    def _send_post(
+        self, path: str, token: str, payload: Mapping[str, Any], file: OutgoingFile | None = None
+    ) -> tuple[int, Any, int | None]:
         try:
-            return self._request("POST", path, token, json=dict(payload), timeout=SEND_TIMEOUT_SECONDS)
+            if file is not None:
+                return self._request("POST", path, token, content=file, timeout=UPLOAD_TIMEOUT_SECONDS)
+            return self._request("POST", path, token, content=dict(payload), timeout=SEND_TIMEOUT_SECONDS)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.HTTPStatusError, OutboundRefusedError) as error:
             raise ChannelSendError("temporary", UNREACHABLE) from error
         except (httpx.HTTPError, ValueError) as error:
@@ -243,7 +248,7 @@ class DiscordChannelPlugin:
         token: str,
         *,
         timeout: float,
-        json: dict[str, Any] | None = None,
+        content: dict[str, Any] | OutgoingFile | None = None,
     ) -> tuple[int, Any, int | None]:
         """One Discord REST API call returning `(status, decoded_json, retry_after_seconds)`.
 
@@ -252,15 +257,18 @@ class DiscordChannelPlugin:
         if not TOKEN_PATTERN.match(token):
             return 401, {"code": 0, "message": "401: Unauthorized"}, None
         headers = {"Authorization": f"Bot {token}", "User-Agent": USER_AGENT}
+        body: dict[str, Any] = {"json": content}
+        if isinstance(content, OutgoingFile):
+            body = {"files": {"files[0]": (content.name, content.data)}}
         with self._outbound.client() as client:
-            response = client.request(method, f"{API_BASE}{path}", headers=headers, json=json, timeout=timeout)
+            response = client.request(method, f"{API_BASE}{path}", headers=headers, timeout=timeout, **body)
         if response.status_code >= 500:
             raise httpx.HTTPStatusError("Discord error", request=response.request, response=response)
         if response.status_code == 204 or not response.content:
             return response.status_code, None, None
-        body = response.json()
-        retry_after = _parse_retry_after(body, response.headers.get("Retry-After"))
-        return response.status_code, body, retry_after
+        answer = response.json()
+        retry_after = _parse_retry_after(answer, response.headers.get("Retry-After"))
+        return response.status_code, answer, retry_after
 
 
 def _parse_retry_after(body: Any, header: str | None) -> int | None:

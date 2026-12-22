@@ -509,6 +509,10 @@ class WorkflowChannels(Protocol):
         (`connection_not_found`)."""
         ...
 
+    def attach(self, name: str, data: bytes) -> Any:
+        """A message holding only this file, for `send`."""
+        ...
+
     def send(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message: Any) -> str:
         """Send one prepared message; returns its id. Raises `SendLaterError`, or `NodeFailedError` for a refusal
         (`send_refused`, `connection_broken`) or an unknown outcome (`delivery_outcome_unknown`)."""

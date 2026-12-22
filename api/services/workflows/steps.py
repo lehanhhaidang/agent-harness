@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
+from itertools import starmap
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -24,6 +25,7 @@ from domain.workflows.values import (
 )
 from enums.workflows import NodeType
 from services.workflows.control import CONTROL_RUNNERS
+from services.workflows.file_operations import read_file
 from services.workflows.resource_steps import RESOURCE_RUNNERS
 from services.workflows.run_contracts import (
     DefinedAgent,
@@ -40,6 +42,9 @@ from services.workflows.step_contracts import Step as Step
 from services.workflows.step_contracts import StepTools as StepTools
 from services.workflows.structured_steps import structured
 from services.workflows.transform_steps import TRANSFORM_RUNNERS
+
+MAX_FILES = 10
+"""Files one Send step may attach; each is a message of its own."""
 
 FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
@@ -231,8 +236,24 @@ def _asked(step: Step, deps: StepTools, question: Question) -> RequestState:
     return state
 
 
+def _attached(step: Step, deps: StepTools) -> list[tuple[str, bytes]]:
+    """The files the `file` setting names: one file, or the items of a step that makes files."""
+    setting = str(step.settings.get("file") or "").strip()
+    if not setting:
+        return []
+    if deps.resources is None:
+        raise NodeFailedError("resources_unavailable")
+    value = resolve(setting, step.scope)
+    entries = value if isinstance(value, list) else [value]
+    if len(entries) > MAX_FILES:
+        raise NodeFailedError("too_many_files", f"There are {len(entries)} files; at most {MAX_FILES} can be sent.")
+    if not entries or not all(isinstance(e, dict) for e in entries):
+        raise NodeFailedError("file_required")
+    return [read_file(step, deps.resources, e.get("json", e)) for e in entries]
+
+
 def _send(step: Step, deps: StepTools) -> NodeResult:
-    """Send the message through a connection, part by part (spec P4-08, items 9-13).
+    """Send the message through a connection, part by part, then its files (spec P4-08, items 9-13).
 
     A temporary failure waits and retries without holding a worker; parts already sent are not sent again. A dead
     worker mid-send fails the node as `delivery_outcome_unknown` (the run service's recovery), so nothing is sent
@@ -250,6 +271,8 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
     )
     if not messages:
         raise NodeFailedError("message_empty", "The message is empty.")
+    # Read before the first message, so a missing file sends nothing.
+    messages = [*messages, *starmap(deps.channels.attach, _attached(step, deps))]
     sent = [str(i) for i in step.earlier.get("message_ids", [])]
     failures = list(step.earlier.get("attempts", []))
     for message in messages[len(sent) :]:
