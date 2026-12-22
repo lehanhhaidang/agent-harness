@@ -71,7 +71,18 @@
       "cannotCopy": "Trình duyệt không cho ghi clipboard. Hãy dùng Ctrl+C hoặc Ctrl+X.",
       "tidy": "Sắp xếp gọn",
       "deleteNote": "Xoá ghi chú",
-      "notePlaceholder": "Viết ghi chú"
+      "notePlaceholder": "Viết ghi chú",
+      "off": "tắt",
+      "turnOff": "Tắt",
+      "turnOn": "Bật",
+      "noteColor": "Màu ghi chú",
+      "noteColors": {
+        "yellow": "Vàng",
+        "blue": "Xanh dương",
+        "green": "Xanh lá",
+        "red": "Đỏ",
+        "gray": "Xám"
+      }
     }
   }
 }

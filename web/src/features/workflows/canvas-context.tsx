@@ -28,10 +28,15 @@ export type CanvasActions = {
   disconnect: (edgeId: string) => void;
   duplicate: (key: string) => void;
   remove: (key: string) => void;
+  /** Turns a step off or on; its input passes through while it is off. */
+  toggleDisabled: (key: string) => void;
   openMenu: (key: string, at: { x: number; y: number }) => void;
   /** The button that runs one step, with the dialog it may need. */
   runButton: (key: string) => ReactNode;
   editNote: (id: string, text: string) => void;
+  colorNote: (id: string, color: string) => void;
+  /** A resize ended: it is one step to undo. */
+  settle: () => void;
 };
 
 export type CanvasView = {

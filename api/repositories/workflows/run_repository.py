@@ -6,6 +6,7 @@ the row. Ending a run is a conditional write from `running` (or `queued`, for a 
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from itertools import starmap
 from typing import Any, cast
 from uuid import UUID
 
@@ -27,6 +28,7 @@ from services.workflows.run_contracts import (
     NodeFailedError,
     NodeResult,
     NodeRun,
+    NodeState,
     Pin,
     PinOwner,
     RunNotFoundError,
@@ -232,6 +234,29 @@ class SqlWorkflowRunStore:
             ).all()
             return [_node(row) for row in rows]
 
+    def node_states(self, run_id: WorkflowRunId) -> list[NodeState]:
+        row = WorkflowNodeRun
+        columns = (
+            row.node_key,
+            row.status,
+            row.handle,
+            row.item_counts,
+            row.attempts,
+            row.error_code,
+            row.started_at,
+            row.finished_at,
+        )
+        with self._sessions() as session:
+            found = session.execute(select(*columns).where(row.run_id == run_id).order_by(row.created_at))
+            return list(starmap(NodeState, found))
+
+    def node_run(self, run_id: WorkflowRunId, key: str) -> NodeRun | None:
+        with self._sessions() as session:
+            row = session.scalar(
+                select(WorkflowNodeRun).where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
+            )
+            return None if row is None else _node(row)
+
     def mark_running(self, run_id: WorkflowRunId) -> bool:
         statement = (
             update(WorkflowRun)
@@ -280,32 +305,21 @@ class SqlWorkflowRunStore:
                 )
                 return
             row.status, row.inputs, row.attempts = NodeRunStatus.RUNNING, dict(inputs), row.attempts + 1
-            row.error_code = row.error_message = row.handle = None
+            row.error_code = row.error_message = row.handle = row.wake_at = None
 
     def rerun_node(self, run_id: WorkflowRunId, key: str) -> None:
         self._update_node(run_id, key, status=NodeRunStatus.RUNNING, waiting_on=None, wake_at=None)
 
-    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID, outputs: Mapping[str, Any]) -> None:
-        now = utcnow()
-        due = datetime.fromisoformat(outputs["resume_at"]) if outputs.get("resume_at") else None
+    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID | None, outputs: Mapping[str, Any]) -> None:
         with self._sessions.begin() as session:
             _attempt(session, run_id, key, status=NodeRunStatus.WAITING, outputs=dict(outputs))
-            session.execute(
-                update(WorkflowNodeRun)
-                .where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
-                .values(
-                    status=NodeRunStatus.WAITING,
-                    waiting_on=waiting_on,
-                    wake_at=due,
-                    outputs=dict(outputs),
-                    updated_at=now,
-                )
-            )
-            session.execute(
-                update(WorkflowRun)
-                .where(WorkflowRun.id == run_id, WorkflowRun.status == WorkflowRunStatus.RUNNING)
-                .values(status=WorkflowRunStatus.WAITING, updated_at=now)
-            )
+            _wait(session, run_id, key, outputs, waiting_on=waiting_on)
+
+    def retry_node(self, run_id: WorkflowRunId, key: str, error: NodeFailedError, outputs: Mapping[str, Any]) -> None:
+        reason = {"error_code": error.code, "error_message": error.message}
+        with self._sessions.begin() as session:
+            _attempt(session, run_id, key, status=NodeRunStatus.FAILED, finished_at=utcnow(), **reason)
+            _wait(session, run_id, key, outputs, waiting_on=None, **reason)
 
     def run_waiting_on(self, waiting_on: UUID) -> WorkflowRunId | None:
         with self._sessions() as session:
@@ -326,6 +340,7 @@ class SqlWorkflowRunStore:
             status=NodeRunStatus.SUCCEEDED,
             handle=result.handle,
             ports=dict(result.ports),
+            item_counts=result.item_counts(),
             outputs=dict(result.outputs),
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
@@ -443,6 +458,21 @@ def _owner(owner: PinOwner) -> tuple[Any, ...]:
         Fixture.workspace_id == owner.workspace_id,
         Fixture.workflow_id == owner.workflow_id,
         Fixture.account_id == owner.account_id,
+    )
+
+
+def _wait(session: Session, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any], **values: Any) -> None:
+    now = utcnow()
+    due = datetime.fromisoformat(outputs["resume_at"]) if outputs.get("resume_at") else None
+    session.execute(
+        update(WorkflowNodeRun)
+        .where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
+        .values(status=NodeRunStatus.WAITING, wake_at=due, outputs=dict(outputs), updated_at=now, **values)
+    )
+    session.execute(
+        update(WorkflowRun)
+        .where(WorkflowRun.id == run_id, WorkflowRun.status == WorkflowRunStatus.RUNNING)
+        .values(status=WorkflowRunStatus.WAITING, updated_at=now)
     )
 
 

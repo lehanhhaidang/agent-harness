@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from domain.workflows.checks import structure_problems
 from domain.workflows.graph import Graph, Node, dump, sorted_keys, upstream
-from domain.workflows.nodes import REGISTRY, effect_of, handles, node_problems, outputs_of
+from domain.workflows.nodes import REGISTRY, costly, effect_of, handles, node_problems, outputs_of
 from domain.workflows.variables import references, texts_in
 from enums.workflows import Effect, NodeType
 from services.workflows.contracts import InvalidWorkflowError, WorkflowsError
@@ -64,7 +64,7 @@ def signature(graph: Graph, node: Node) -> str:
     return digest(
         [
             [
-                (k, graph.by_key[k].type, graph.by_key[k].version, graph.by_key[k].settings)
+                (k, graph.by_key[k].type, graph.by_key[k].version, graph.by_key[k].settings, graph.by_key[k].disabled)
                 for k in sorted(keys)
                 if k in graph.by_key
             ],
@@ -141,6 +141,9 @@ def _needed(graph: Graph, request: DraftTest, available: set[str]) -> set[str]:
         needed.add(key)
         if key in available:
             continue
+        if graph.by_key[key].disabled:
+            pending.extend(edge.source for edge in graph.incoming(key))
+            continue
         if request.mode == Mode.NODE and key != request.target and graph.by_key[key].type is not NodeType.START:
             raise TestProblemError("test_input_required")
         pending.extend(edge.source for edge in graph.incoming(key))
@@ -198,7 +201,6 @@ class Planner:
         actions = [k for k in execute if effect_of(graph.by_key[k]) is Effect.WRITE]
         if actions and mocks:
             raise TestProblemError("mock_action_forbidden")
-        costly = [k for k in execute if REGISTRY[graph.by_key[k].type, graph.by_key[k].version].costly]
         payload = request.model_dump(mode="json", exclude={"plan_id", "confirm_actions", "request_id"})
         plan_id = digest(
             [
@@ -211,7 +213,7 @@ class Planner:
             ]
         )
         execution = {"execute": execute, "mocks": mocks, "sources": sources, "origins": origins, "plan_id": plan_id}
-        return Plan(plan_id, execute, list(mocks), actions, costly), execution
+        return Plan(plan_id, execute, list(mocks), actions, [k for k in execute if costly(graph.by_key[k])]), execution
 
 
 def selected(graph: Graph, execution: Mapping[str, Any]) -> Graph:

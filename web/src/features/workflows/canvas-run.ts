@@ -24,6 +24,7 @@ export function outdated(graph: Graph, snapshot?: Graph) {
       !old ||
       node.type !== old.type ||
       node.version !== old.version ||
+      Boolean(node.disabled) !== Boolean(old.disabled) ||
       normalized(node.settings) !== normalized(old.settings) ||
       normalized(incoming(graph, node.key)) !== normalized(incoming(snapshot, node.key))
     )

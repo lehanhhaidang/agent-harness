@@ -14,6 +14,8 @@ from typing import Any
 from enums.workflows import NodeType
 
 NODE_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
+NOTE_COLOR = re.compile(r"^[a-z0-9_-]{1,20}$")
+"""A color name; the canvas decides what it looks like."""
 MAX_TITLE = 100
 OUT, ERROR = "out", "error"
 TRUE, FALSE = "true", "false"
@@ -37,6 +39,12 @@ class Node:
     settings: Mapping[str, Any]
     position: Mapping[str, float]
     version: int = 1
+    disabled: bool = False
+    """Passes its input on without running."""
+    parent: str | None = None
+    """The container the node sits in; its position is relative to that container."""
+    size: Mapping[str, float] | None = None
+    """`width` and `height` of a container on the canvas."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,18 +97,25 @@ def parse(raw: Any, max_nodes: int) -> Graph:
     if len({node.key for node in nodes}) != len(nodes):
         raise GraphShapeError("duplicate_key")
     notes = raw.get("notes", [])
-    if not isinstance(notes, list) or not all(
-        isinstance(note, Mapping)
-        and isinstance(note.get("text"), str)
-        and all(_is_number(note.get(axis)) for axis in ("x", "y"))
-        for note in notes
-    ):
+    if not isinstance(notes, list):
         raise GraphShapeError("invalid_notes")
     return Graph(
-        notes=tuple({key: note[key] for key in ("text", "x", "y")} for note in notes),
+        notes=tuple(_note(note) for note in notes),
         nodes=nodes,
         edges=tuple(_edge(item) for item in raw_edges),
     )
+
+
+def _note(raw: Any) -> dict[str, Any]:
+    if (
+        not isinstance(raw, Mapping)
+        or not isinstance(raw.get("text"), str)
+        or not all(_is_number(raw.get(axis)) for axis in ("x", "y"))
+        or not all(_is_length(raw[side]) for side in ("width", "height") if side in raw)
+        or ("color" in raw and not (isinstance(raw["color"], str) and NOTE_COLOR.match(raw["color"])))
+    ):
+        raise GraphShapeError("invalid_notes")
+    return {key: raw[key] for key in ("text", "x", "y", "color", "width", "height") if key in raw}
 
 
 def _node(raw: Any) -> Node:
@@ -122,7 +137,24 @@ def _node(raw: Any) -> Node:
     point = {axis: float(position.get(axis, 0)) for axis in ("x", "y") if _is_number(position.get(axis, 0))}
     if len(point) != 2:
         raise GraphShapeError("invalid_position")
-    return Node(version=version, key=key, type=NodeType(kind), title=title, settings=dict(settings), position=point)
+    disabled, parent, size = raw.get("disabled", False), raw.get("parent"), raw.get("size")
+    if not isinstance(disabled, bool) or not (parent is None or (isinstance(parent, str) and NODE_KEY.match(parent))):
+        raise GraphShapeError("invalid_node")
+    if size is not None and not (
+        isinstance(size, Mapping) and all(_is_length(size.get(side)) for side in ("width", "height"))
+    ):
+        raise GraphShapeError("invalid_size")
+    return Node(
+        version=version,
+        key=key,
+        type=NodeType(kind),
+        title=title,
+        settings=dict(settings),
+        position=point,
+        disabled=disabled,
+        parent=parent,
+        size=None if size is None else {side: float(size[side]) for side in ("width", "height")},
+    )
 
 
 def _edge(raw: Any) -> Edge:
@@ -142,6 +174,10 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
+def _is_length(value: Any) -> bool:
+    return _is_number(value) and value > 0
+
+
 def dump(graph: Graph) -> dict[str, Any]:
     """The JSON form of `graph`, as stored."""
     return {
@@ -154,6 +190,9 @@ def dump(graph: Graph) -> dict[str, Any]:
                 "title": node.title,
                 "position": dict(node.position),
                 "settings": dict(node.settings),
+                **({"disabled": True} if node.disabled else {}),
+                **({"parent": node.parent} if node.parent else {}),
+                **({"size": dict(node.size)} if node.size else {}),
             }
             for node in graph.nodes
         ],

@@ -8,6 +8,7 @@ import {
   CopyPlus,
   Maximize2,
   Plus,
+  Power,
   Scissors,
   Trash2,
 } from "lucide-react";
@@ -28,6 +29,10 @@ export type CanvasMenuProps = {
   onCopy: () => void;
   onCut: () => void;
   onDuplicate: () => void;
+  /** Null when none of the selected steps can be turned off. */
+  onToggleDisabled: (() => void) | null;
+  /** Every step the toggle applies to is off. */
+  disabled: boolean;
   onDelete: () => void;
   onAdd: () => void;
   onPaste: () => void;
@@ -94,6 +99,15 @@ export function CanvasMenu({ target, onClose, ...actions }: CanvasMenuProps) {
                 >
                   {t("workflows.canvas.duplicate")}
                 </MenuItem>
+                {actions.onToggleDisabled ? (
+                  <MenuItem
+                    icon={<Power size={14} />}
+                    shortcut="D"
+                    onClick={actions.onToggleDisabled}
+                  >
+                    {t(actions.disabled ? "workflows.canvas.turnOn" : "workflows.canvas.turnOff")}
+                  </MenuItem>
+                ) : null}
                 <MenuSeparator />
               </>
             )}

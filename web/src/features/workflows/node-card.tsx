@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Pin,
   Plus,
+  Power,
   Trash2,
   TriangleAlert,
   Pencil,
@@ -58,6 +59,7 @@ import { useTranslation } from "react-i18next";
 
 import { cx, IconButton } from "@/shared/ui";
 
+import { canDisable } from "./checks";
 import { type CanvasActions, type StepStatus, useCanvasView } from "./canvas-context";
 import { type FlowNode, type GraphNode, handlesOf, inputsOf, type NodeKind } from "./graph";
 import { isNodeEffectActive, NodeEffect } from "./node-effect";
@@ -156,6 +158,7 @@ export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
       data-group={node.definition?.group}
       data-status={status}
       data-selected={selected || undefined}
+      data-disabled={node.disabled || undefined}
       data-active={active ? "true" : undefined}
       style={cardSize(node)}
       className="wf-node group/node relative"
@@ -170,12 +173,15 @@ export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
       <div className="pointer-events-none absolute top-full left-1/2 flex w-48 -translate-x-1/2 flex-col gap-0.5 pt-2 text-center">
         <span className="line-clamp-2 text-sm leading-tight font-semibold break-words">
           {node.title || t(`workflows.nodes.${node.type}`)}
+          {node.disabled ? (
+            <span className="font-normal text-muted"> ({t("workflows.canvas.off")})</span>
+          ) : null}
         </span>
         {summary ? <span className="truncate text-xs text-muted">{summary}</span> : null}
       </div>
       <OutputHandles node={node} append={actions?.append} />
       {actions && node.type !== "start" ? (
-        <CardToolbar stepKey={node.key} selected={selected} actions={actions} />
+        <CardToolbar step={node} selected={selected} actions={actions} />
       ) : null}
     </div>
   );
@@ -197,11 +203,11 @@ function StatusIcon({ status, elapsedMs }: { status: CardStatus; elapsedMs?: num
 
 /** Quick actions above the card, on hover, when selected, or when one of them has keyboard focus. */
 function CardToolbar({
-  stepKey,
+  step,
   selected,
   actions,
 }: {
-  stepKey: string;
+  step: GraphNode;
   selected: boolean;
   actions: CanvasActions;
 }) {
@@ -218,13 +224,25 @@ function CardToolbar({
       onClick={(event) => event.stopPropagation()}
     >
       <div className="flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5 shadow-md">
-        {actions.runButton(stepKey)}
+        {step.disabled ? null : actions.runButton(step.key)}
+        {step.disabled || canDisable(step) ? (
+          <IconButton
+            size="sm"
+            side="top"
+            label={t(step.disabled ? "workflows.canvas.turnOn" : "workflows.canvas.turnOff")}
+            shortcut="D"
+            aria-pressed={Boolean(step.disabled)}
+            onClick={() => actions.toggleDisabled(step.key)}
+          >
+            <Power size={14} aria-hidden="true" />
+          </IconButton>
+        ) : null}
         <IconButton
           size="sm"
           side="top"
           label={t("workflows.canvas.duplicate")}
           shortcut="Ctrl+D"
-          onClick={() => actions.duplicate(stepKey)}
+          onClick={() => actions.duplicate(step.key)}
         >
           <Copy size={14} aria-hidden="true" />
         </IconButton>
@@ -234,7 +252,7 @@ function CardToolbar({
           variant="danger"
           label={t("workflows.deleteStep")}
           shortcut="Del"
-          onClick={() => actions.remove(stepKey)}
+          onClick={() => actions.remove(step.key)}
         >
           <Trash2 size={14} aria-hidden="true" />
         </IconButton>
@@ -245,7 +263,7 @@ function CardToolbar({
           aria-haspopup="menu"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
-            actions.openMenu(stepKey, { x: box.left, y: box.bottom + 4 });
+            actions.openMenu(step.key, { x: box.left, y: box.bottom + 4 });
           }}
         >
           <Ellipsis size={14} aria-hidden="true" />

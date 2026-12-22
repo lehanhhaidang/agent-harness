@@ -5,6 +5,7 @@ node's result as it ends, so a worker that dies leaves a run another worker can 
 """
 
 import json
+import random
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -16,8 +17,8 @@ from uuid import UUID, uuid4, uuid5
 from domain.inputs.forms import InputProblemError, check_values
 from domain.workflows.checks import publish_problems
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
-from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, Graph, GraphShapeError, Node, dump, parse
-from domain.workflows.nodes import REGISTRY, can_fail, effect_of
+from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, OUT, Graph, GraphShapeError, Node, dump, parse
+from domain.workflows.nodes import REGISTRY, can_fail, effect_of, producers
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all
 from enums.audit import AuditAction, AuditActor
@@ -46,11 +47,13 @@ from services.workflows.run_contracts import (
     NodeFailedError,
     NodeResult,
     NodeRun,
+    NodeState,
     NodeWaitingError,
     Pin,
     PinOwner,
     Resolution,
     RunLock,
+    RunNotFoundError,
     RunQueue,
     RunRecord,
     RunSummary,
@@ -318,6 +321,18 @@ class WorkflowRunService:
         run = self.runs.get(caller.workspace_id, run_id)
         return run, self.runs.node_runs(run_id)
 
+    def state(self, caller: AdminCaller, run_id: WorkflowRunId) -> tuple[RunSummary, list[NodeState]]:
+        """How far a run is, without the data of its nodes. Raises `RunNotFoundError`."""
+        return self.runs.get(caller.workspace_id, run_id).summary, self.runs.node_states(run_id)
+
+    def node(self, caller: AdminCaller, run_id: WorkflowRunId, key: str) -> NodeRun:
+        """One node with its data. Raises `RunNotFoundError`, also for a node the run has not reached."""
+        self.runs.get(caller.workspace_id, run_id)
+        found = self.runs.node_run(run_id, key)
+        if found is None:
+            raise RunNotFoundError
+        return found
+
     def stop(self, caller: AdminCaller, run_id: WorkflowRunId) -> None:
         self.runs.request_stop(caller.workspace_id, run_id)
 
@@ -532,72 +547,80 @@ class WorkflowRunService:
 
     def _run_node(self, run: RunRecord, node: Node, nodes: Mapping[str, NodeRun], graph: Graph) -> bool:
         """Run one node and store its result. False when the run ended because of it."""
-        if mock := run.execution.get("mocks", {}).get(node.key):
-            self.runs.begin_node(run, node.key, {})
-            handle = next(iter(mock))
-            self.runs.finish_node(run.summary.id, node.key, NodeResult(mock[handle], handle, ports=mock))
-            return True
         scope, ports = _bindings(run, node, nodes, graph)
+        if ready := _without_running(run, node, ports):
+            self.runs.begin_node(run, node.key, {})
+            self.runs.finish_node(run.summary.id, node.key, ready)
+            return True
         try:
             inputs = _inputs(node, scope)
         except VariableMissingError as error:
             self.runs.begin_node(run, node.key, {})
             return self._fail(run, node, NodeFailedError("variable_missing", f"No value for {error.reference}."))
-        attempts = 1 + int(node.settings.get("retry", 0)) if can_fail(node) else 1
-        started = time.monotonic()
         earlier = nodes.get(node.key)
-        waited = earlier is not None and earlier.status is NodeRunStatus.WAITING
-        for attempt in range(1, attempts + 1):
-            if waited and attempt == 1:
-                self.runs.rerun_node(run.summary.id, node.key)
-            else:
-                self.runs.begin_node(run, node.key, inputs)
-            try:
-                step = Step(
-                    run.workspace_id,
-                    run.summary.id,
-                    node.key,
-                    node.type,
-                    node.settings,
-                    scope,
-                    attempt,
-                    earlier=dict(earlier.outputs) if earlier else {},
-                    workflow_id=run.summary.workflow_id,
-                    version=node.version,
-                    linked=_linked(run, node),
-                    graph=graph,
-                    ports=ports,
-                )
-                result = self._execute(run, node, step, earlier)
-            except NodeWaitingError as waiting:
-                self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
-                self.runs.wait_node(run.summary.id, node.key, waiting.waiting_on, waiting.outputs)
-                if waiting.then is not None:
-                    waiting.then()
+        retrying = earlier is not None and "resume_at" in earlier.outputs and "try" in earlier.outputs
+        waiting = earlier is not None and earlier.status is NodeRunStatus.WAITING
+        if earlier and retrying and waiting and datetime.fromisoformat(earlier.outputs["resume_at"]) > self.clock():
+            self.runs.wait_node(run.summary.id, node.key, None, earlier.outputs)
+            return False
+        if waiting and not retrying:
+            self.runs.rerun_node(run.summary.id, node.key)
+        else:
+            self.runs.begin_node(run, node.key, inputs)
+        kept = {} if earlier is None or retrying else {k: v for k, v in earlier.outputs.items() if k != "try"}
+        step = Step(
+            run.workspace_id,
+            run.summary.id,
+            node.key,
+            node.type,
+            node.settings,
+            scope,
+            int(earlier.outputs.get("try", 1)) if earlier else 1,
+            earlier=kept,
+            workflow_id=run.summary.workflow_id,
+            version=node.version,
+            linked=_linked(graph, node),
+            graph=graph,
+            ports=ports,
+        )
+        return self._try(run, node, step, earlier)
+
+    def _try(self, run: RunRecord, node: Node, step: Step, earlier: NodeRun | None) -> bool:
+        """One attempt. False when the run now waits or ended."""
+        started, number = time.monotonic(), step.attempt
+        try:
+            result = self._execute(run, node, step, earlier)
+        except NodeWaitingError as waiting:
+            self._worked(run, started)
+            state = {**waiting.outputs, "try": number} if number > 1 else waiting.outputs
+            self.runs.wait_node(run.summary.id, node.key, waiting.waiting_on, state)
+            if waiting.then is not None:
+                waiting.then()
+            return False
+        except NodeFailedError as error:
+            self._worked(run, started)
+            if can_fail(node) and error.retryable and number <= int(node.settings.get("retry", 0)):
+                self._retry_later(run, node, error, number)
                 return False
-            except NodeFailedError as error:
-                if attempt < attempts and error.code not in {
-                    "tool_outcome_unknown",
-                    "delivery_outcome_unknown",
-                    "forbidden",
-                    "approval_required",
-                    "invalid_inputs",
-                    "variable_missing",
-                }:
-                    self.runs.fail_node(run.summary.id, node.key, error, None)
-                    self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
-                    self.sleep(self.steps.limits.retry_seconds)
-                    if (latest := self.runs.load(run.summary.id)) and latest.stop_requested:
-                        self.runs.finish(run.summary.id, WorkflowRunStatus.STOPPED, {})
-                        return False
-                    started = time.monotonic()
-                    continue
-                self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
-                return self._fail(run, node, error)
-            self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
-            self.runs.finish_node(run.summary.id, node.key, result)
-            return True
-        raise AssertionError("Expected a positive attempt count")
+            return self._fail(run, node, error)
+        self._worked(run, started)
+        self.runs.finish_node(run.summary.id, node.key, result)
+        return True
+
+    def _worked(self, run: RunRecord, started: float) -> None:
+        self.runs.add_working_ms(run.summary.id, int((time.monotonic() - started) * 1000))
+
+    def _retry_later(self, run: RunRecord, node: Node, error: NodeFailedError, number: int) -> None:
+        """Store the failed attempt and let the run wait without a worker until the next one."""
+        limits = self.steps.limits
+        delay = min(limits.retry_seconds * 2 ** (number - 1), limits.retry_max_seconds)
+        delay = max(delay + random.uniform(0, delay / 10), error.retry_after_seconds or 0)  # noqa: S311
+        resume = self.clock() + timedelta(seconds=delay)
+        self.runs.retry_node(run.summary.id, node.key, error, {"try": number + 1, "resume_at": resume.isoformat()})
+        if delay and self.steps.later is not None:
+            self.steps.later(run.summary.id, delay)
+        else:
+            self.queue.enqueue(run.summary.id)
 
     def _execute(self, run: RunRecord, node: Node, step: Step, earlier: NodeRun | None) -> NodeResult:
         if node.type is NodeType.FOR_EACH:
@@ -778,6 +801,14 @@ class WorkflowRunService:
         return False
 
 
+def _without_running(run: RunRecord, node: Node, ports: Mapping[str, Mapping[str, Any]]) -> NodeResult | None:
+    """The result of a node that does not run: test data stands in for it, or it is disabled and passes its input."""
+    if mock := run.execution.get("mocks", {}).get(node.key):
+        handle = next(iter(mock))
+        return NodeResult(mock[handle], handle, ports=mock)
+    return NodeResult(dict(ports.get("in", {})), OUT) if node.disabled else None
+
+
 def _unknown_outcome(node: Node) -> NodeFailedError | None:
     """The failure of a step whose action may have happened, or None when running it again is safe."""
     if node.type is NodeType.SEND:
@@ -868,11 +899,13 @@ def _inputs(node: Node, scope: Mapping[str, Any]) -> dict[str, Any]:
     return fill_all(dict(node.settings), scope) if node.type not in INNER_STEPS else {}
 
 
-def _linked(run: RunRecord, node: Node) -> bool:
+def _linked(graph: Graph, node: Node) -> bool:
     if node.type not in {NodeType.FILTER, NodeType.SWITCH}:
         return False
     binding = node.settings["source"]
     if len(binding["path"]) != 1:
         return False
-    source = next(n for n in run.graph["nodes"] if n["key"] == binding["node_key"])
-    return binding["path"][0] in REGISTRY[NodeType(source["type"]), source["version"]].collection_fields
+    sources = producers(graph, binding["node_key"])
+    return bool(sources) and all(
+        binding["path"][0] in REGISTRY[source.type, source.version].collection_fields for source in sources
+    )

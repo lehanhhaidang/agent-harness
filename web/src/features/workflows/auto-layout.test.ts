@@ -37,8 +37,8 @@ it("lays steps out left to right, branches in port order, and keeps Start in pla
   expect(at("no").y - at("yes").y).toBeGreaterThanOrEqual(164);
 });
 
-it("saves notes as text and position only, and undoes them like steps", () => {
-  const note = { text: "Check this", x: 5, y: 6 };
+it("saves a note with only what the admin chose, and undoes it like a step", () => {
+  const note = { x: 5, y: 6, text: "Check this", color: "blue", width: 300, height: 200 };
   const store = createGraphStore({ ...graph, notes: [note] });
   expect(graphOf(store.getState()).notes).toEqual([note]);
   store.getState().commit((state) => withoutSteps(state, new Set(["note:0"])));

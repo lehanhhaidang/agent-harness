@@ -7,6 +7,7 @@ export type Shortcuts = {
   redo: () => void;
   selectAll: () => void;
   duplicate: () => void;
+  toggleDisabled: () => void;
   add: () => void;
   run: () => void;
   /** Enter on a step; false when there is no single step to open. */
@@ -81,6 +82,10 @@ function runShortcut(event: KeyboardEvent, shortcuts: Shortcuts): boolean {
   if (event.altKey) return false;
   if (key === "+" || key === "insert") {
     shortcuts.add();
+    return true;
+  }
+  if (key === "d") {
+    shortcuts.toggleDisabled();
     return true;
   }
   if (key === "escape") {

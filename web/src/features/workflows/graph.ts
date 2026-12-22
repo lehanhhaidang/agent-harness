@@ -13,11 +13,25 @@ export type GraphNode = {
   title: string;
   position: { x: number; y: number };
   settings: Record<string, unknown>;
+  /** Passes its input on without running. */
+  disabled?: boolean;
+  /** The container the step sits in; `position` is relative to it. */
+  parent?: string | null;
+  size?: { width: number; height: number } | null;
+};
+
+export type GraphNote = {
+  x: number;
+  y: number;
+  text: string;
+  color?: string;
+  width?: number;
+  height?: number;
 };
 
 export type GraphEdge = { source: string; handle: string; target: string; target_port?: string };
 export type Graph = {
-  notes?: { x: number; y: number; text: string }[];
+  notes?: GraphNote[];
   version?: number;
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -132,21 +146,38 @@ export function newKey(kind: NodeKind, taken: Iterable<string>): string {
 }
 
 export type FlowNode = Node<{ node: GraphNode }, "step">;
-export type NoteNode = Node<{ text: string }, "note">;
+export type NoteNode = Node<{ text: string; color?: string }, "note">;
 export type CanvasNode = FlowNode | NoteNode;
 
 /** The part of a note it is dragged by; the rest is text to edit. */
 export const NOTE_GRIP_CLASS = "note-grip";
 
+/** Used until the admin resizes a note. */
+const NOTE_SIZE = { width: 224, height: 144 };
+
 /** Notes as canvas nodes. A step's key never holds ":", so the ids cannot clash. */
-export function toNoteNodes(notes: NonNullable<Graph["notes"]>, from = 0): NoteNode[] {
-  return notes.map(({ x, y, text }, index) => ({
+export function toNoteNodes(notes: GraphNote[], from = 0): NoteNode[] {
+  return notes.map(({ x, y, text, color, width, height }, index) => ({
     id: `note:${from + index}`,
     type: "note",
     position: { x, y },
-    data: { text },
+    data: { text, color },
+    // Only a size the admin chose is saved; `style` is where the default lives.
+    style: NOTE_SIZE,
+    width,
+    height,
     dragHandle: `.${NOTE_GRIP_CLASS}`,
     zIndex: -1,
+  }));
+}
+
+export function fromNoteNodes(notes: NoteNode[]): GraphNote[] {
+  return notes.map(({ position, data, width, height }) => ({
+    x: Math.round(position.x),
+    y: Math.round(position.y),
+    text: data.text,
+    ...(data.color ? { color: data.color } : {}),
+    ...(width && height ? { width: Math.round(width), height: Math.round(height) } : {}),
   }));
 }
 

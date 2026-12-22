@@ -1310,6 +1310,7 @@ export const zNodeDefinitionResponse = z.object({
     aliases: z.array(z.string()),
     can_fail: z.boolean(),
     collection_fields: z.array(z.string()),
+    container: z.boolean(),
     costly: z.boolean(),
     effect: zEffect,
     form: z.string(),
@@ -2973,6 +2974,20 @@ export const zWorkflowNodeRunResponse = z.object({
 });
 
 /**
+ * WorkflowNodeStateResponse
+ */
+export const zWorkflowNodeStateResponse = z.object({
+    attempts: z.int(),
+    error_code: z.string().nullable(),
+    finished_at: z.iso.datetime().nullable(),
+    handle: z.string().nullable(),
+    items: z.record(z.string(), z.int()),
+    key: z.string(),
+    started_at: z.iso.datetime().nullable(),
+    status: zNodeRunStatus
+});
+
+/**
  * WorkflowRequestResponse
  */
 export const zWorkflowRequestResponse = z.object({
@@ -3053,6 +3068,16 @@ export const zWorkflowRunResponse = z.object({
     version: z.int().nullable(),
     workflow_id: z.uuid(),
     working_ms: z.int()
+});
+
+/**
+ * WorkflowRunStateResponse
+ */
+export const zWorkflowRunStateResponse = z.object({
+    error_code: z.string().nullable(),
+    finished_at: z.iso.datetime().nullable(),
+    nodes: z.array(zWorkflowNodeStateResponse),
+    status: zWorkflowRunStatus
 });
 
 /**
@@ -4521,6 +4546,16 @@ export const zListWorkflowAttemptsPath = z.object({
  */
 export const zListWorkflowAttemptsResponse = z.array(zAttempt);
 
+export const zGetWorkflowNodeRunPath = z.object({
+    run_id: z.uuid(),
+    key: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowNodeRunResponse = zWorkflowNodeRunResponse;
+
 export const zReconcileWorkflowActionBody = zResolutionBody;
 
 export const zReconcileWorkflowActionPath = z.object({
@@ -4532,6 +4567,15 @@ export const zReconcileWorkflowActionPath = z.object({
  * Successful Response
  */
 export const zReconcileWorkflowActionResponse = z.void();
+
+export const zGetWorkflowRunStatePath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowRunStateResponse = zWorkflowRunStateResponse;
 
 export const zStopWorkflowRunPath = z.object({
     run_id: z.uuid()

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { outdated } from "./canvas-run";
 import { copySteps, pasteSteps, readClip } from "./clipboard";
 import type { Graph, GraphNode } from "./graph";
-import { createGraphStore, graphOf, withoutSteps, withStep } from "./graph-store";
+import { createGraphStore, graphOf, withDisabled, withoutSteps, withStep } from "./graph-store";
 import { insertStep } from "./insertion";
 import { toFlow } from "./graph";
 import type { WorkflowResponse } from "@/shared/api";
@@ -155,4 +156,19 @@ it("ignores clipboard text that is not usable steps", () => {
   expect(readClip("[1]", catalog)).toBeNull();
   expect(readClip(text, [])).toBeNull();
   expect(readClip(text.replace('"settings"', '"other"'), catalog)).toBeNull();
+});
+
+it("turns a step off and on without leaving a trace in the saved graph", () => {
+  const store = createGraphStore(initial);
+  const before = JSON.stringify(graphOf(store.getState()));
+  const turn = (disabled: boolean) =>
+    store.getState().commit((state) => withDisabled(state, new Set(["a"]), disabled));
+  turn(true);
+  const off = graphOf(store.getState());
+  expect(off.nodes[1]?.disabled).toBe(true);
+  expect(outdated(off, initial)).toEqual(new Set(["a"]));
+  turn(false);
+  expect(JSON.stringify(graphOf(store.getState()))).toBe(before);
+  store.getState().undo();
+  expect(graphOf(store.getState())).toEqual(off);
 });

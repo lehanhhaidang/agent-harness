@@ -5565,6 +5565,11 @@
             "title": "Collection Fields",
             "type": "array"
           },
+          "container": {
+            "description": "Other nodes may sit inside it, naming it as their `parent`.",
+            "title": "Container",
+            "type": "boolean"
+          },
           "costly": {
             "title": "Costly",
             "type": "boolean"
@@ -5669,6 +5674,7 @@
           "effect",
           "costly",
           "can_fail",
+          "container",
           "summary",
           "testable",
           "pinnable",
@@ -9620,6 +9626,87 @@
         "title": "WorkflowNodeRunResponse",
         "type": "object"
       },
+      "WorkflowNodeStateResponse": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "items": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Items that left each output port.",
+            "title": "Items",
+            "type": "object"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NodeRunStatus"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "handle",
+          "items",
+          "attempts",
+          "error_code",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "WorkflowNodeStateResponse",
+        "type": "object"
+      },
       "WorkflowRequestResponse": {
         "properties": {
           "created_at": {
@@ -9956,6 +10043,51 @@
           "run_id"
         ],
         "title": "WorkflowRunStartedResponse",
+        "type": "object"
+      },
+      "WorkflowRunStateResponse": {
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowNodeStateResponse"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkflowRunStatus"
+          }
+        },
+        "required": [
+          "status",
+          "error_code",
+          "finished_at",
+          "nodes"
+        ],
+        "title": "WorkflowRunStateResponse",
         "type": "object"
       },
       "WorkflowRunStatus": {
@@ -16985,6 +17117,59 @@
         ]
       }
     },
+    "/console/api/workflows/runs/{run_id}/nodes/{key}": {
+      "get": {
+        "description": "One node of a run with its inputs and outputs. `404` also while the run has not reached it.",
+        "operationId": "get_workflow_node_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowNodeRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Node Run",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflows/runs/{run_id}/reconcile/{key}": {
       "post": {
         "description": "Record a checked outcome. This operation never resends a request.",
@@ -17036,6 +17221,50 @@
           }
         },
         "summary": "Reconcile Workflow Action",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/runs/{run_id}/state": {
+      "get": {
+        "description": "How far a run is, without the data of its nodes: poll this while the run is open.",
+        "operationId": "get_workflow_run_state",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowRunStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Run State",
         "tags": [
           "workflows"
         ]

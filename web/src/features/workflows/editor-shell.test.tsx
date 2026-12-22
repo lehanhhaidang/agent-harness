@@ -176,3 +176,14 @@ it("copies the selected steps and pastes them, but leaves the keys alone inside 
   fireEvent.keyDown(title, { key: "z", ctrlKey: true });
   expect(cards(view)).toHaveLength(3);
 });
+
+it("turns off only the steps that can pass their input on", async () => {
+  const view = renderEditor();
+  const off = () => view.container.querySelectorAll(".wf-node[data-disabled]").length;
+  fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+  fireEvent.keyDown(document.body, { key: "d" });
+  await waitFor(() => expect(off()).toBe(1));
+  expect(view.container.querySelector("[data-kind=start][data-disabled]")).toBeNull();
+  fireEvent.keyDown(document.body, { key: "d" });
+  await waitFor(() => expect(off()).toBe(0));
+});

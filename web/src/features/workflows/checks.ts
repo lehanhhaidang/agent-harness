@@ -81,6 +81,11 @@ function structureProblems(graph: Graph): Problem[] {
           problems.push(problem("pair_input_required", node.key, port));
       }
   }
+  for (const node of graph.nodes) {
+    if (node.disabled && !canDisable(node)) problems.push(problem("cannot_disable", node.key));
+    if (node.parent && !byKey.get(node.parent)?.definition?.container)
+      problems.push(problem("unknown_container", node.key));
+  }
   const seen = new Set<string>();
   for (const edge of graph.edges) {
     const source = byKey.get(edge.source);
@@ -110,6 +115,12 @@ function structureProblems(graph: Graph): Problem[] {
     }
   }
   return problems;
+}
+
+/** Only a step with one way in and one way out can pass its input on instead of running. */
+export function canDisable(node: GraphNode): boolean {
+  const ways = (handlesOf(node) as string[]).filter((handle) => handle !== "error");
+  return inputsOf(node).length === 1 && ways.length === 1 && ways[0] === "out";
 }
 
 function known(graph: Graph) {
@@ -172,10 +183,12 @@ function upstream(graph: Graph, key: string): Set<string> {
 // ---------- settings ----------
 
 function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
+  if (node.disabled) return [];
   if (node.definition?.form === "rules") {
     const result: Problem[] = [];
     const { source, rules, match } = node.settings;
     const before = upstream(graph, node.key);
+    const origin = isObject(source) && graph.nodes.find((n) => n.key === source.node_key);
     if (
       !isObject(source) ||
       typeof source.node_key !== "string" ||
@@ -186,12 +199,12 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
         )) ||
       !Array.isArray(source.path) ||
       !source.path.length ||
-      !graph.nodes.some(
-        (n) =>
-          n.key === source.node_key && outputsOf(n).includes(String((source.path as unknown[])[0])),
-      )
-    )
-      result.push(problem("unknown_variable", node.key, "source"));
+      !origin ||
+      !fieldsOf(graph, origin).includes(String(source.path[0]))
+    ) {
+      const code = origin && origin.disabled ? "disabled_reference" : "unknown_variable";
+      result.push(problem(code, node.key, "source"));
+    }
     if (
       !Array.isArray(rules) ||
       !rules.length ||
@@ -534,6 +547,24 @@ function outputsOf(node: GraphNode): string[] {
   return fields;
 }
 
+/** What later steps can read from `source`. A disabled one offers only what every step before it offers. */
+function fieldsOf(graph: Graph, source: GraphNode): string[] {
+  const seen = new Set<string>();
+  const pending = [source.key];
+  const given: string[][] = [];
+  while (pending.length) {
+    const key = pending.pop();
+    const node = graph.nodes.find((item) => item.key === key);
+    if (!node || seen.has(node.key)) continue;
+    seen.add(node.key);
+    if (node.disabled)
+      pending.push(...graph.edges.filter((e) => e.target === key).map((e) => e.source));
+    else given.push(outputsOf(node));
+  }
+  const [first = [], ...rest] = given;
+  return first.filter((field) => rest.every((fields) => fields.includes(field)));
+}
+
 function variableProblems(graph: Graph, node: GraphNode): Problem[] {
   const before = upstream(graph, node.key);
   const byKey = new Map(graph.nodes.map((item) => [item.key, item]));
@@ -550,7 +581,7 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
     for (const text of textsIn(value)) {
       for (const match of text.matchAll(REFERENCE)) {
         const path = (match[2] ?? "").split(".").filter(Boolean);
-        const code = referenceProblem(byKey, before, match[1] ?? "", path, inner);
+        const code = referenceProblem(graph, byKey, before, match[1] ?? "", path, inner);
         if (code) problems.push(problem(code, node.key, setting));
       }
     }
@@ -559,6 +590,7 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
 }
 
 function referenceProblem(
+  graph: Graph,
   byKey: Map<string, GraphNode>,
   before: Set<string>,
   name: string,
@@ -573,7 +605,8 @@ function referenceProblem(
   if (!source) return "unknown_variable";
   if (!before.has(name)) return "variable_not_upstream";
   const field = path[0];
-  if (!field || !outputsOf(source).includes(field)) return "unknown_field";
+  if (!field || !fieldsOf(graph, source).includes(field))
+    return source.disabled ? "disabled_reference" : "unknown_field";
   if (source.type === "start" && field === "inputs" && path.length > 1) {
     const inputs = source.settings.inputs;
     const properties = isObject(inputs) && isObject(inputs.properties) ? inputs.properties : {};

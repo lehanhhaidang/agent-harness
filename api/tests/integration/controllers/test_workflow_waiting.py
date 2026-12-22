@@ -1,7 +1,7 @@
 """Workflows that wait for agents and people (spec P4-05, items 5, 9, and 12): real PostgreSQL and Redis, scripted
 models, and inline workers for chat runs and workflow runs."""
 
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 from uuid import uuid4
@@ -13,37 +13,14 @@ from extensions.application_services import ApplicationServices
 from libs.clock import utcnow
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from services.workflows.agents import WorkflowAgentService
-from services.workflows.run_contracts import WorkflowRunId
-from services.workflows.runs import WorkflowRunService
 from tests.fakes.chat import scripted_model
 from tests.integration.controllers.test_console_auth import run_setup, sign_in
 from tests.integration.controllers.test_widget_chat import InlineQueue
-from tests.integration.controllers.test_workflow_runs import confirmed
+from tests.integration.controllers.test_workflow_runs import InlineRuns, confirmed
 
 BASE = "/console/api/workflows"
 REQUESTS = "/console/api/workflow-requests"
 MODEL = {"provider": "openai", "model": "gpt-test"}
-
-
-@dataclass
-class InlineRuns:
-    """Runs queued workflow runs in the test process, after the one being moved lets go of it."""
-
-    worker: WorkflowRunService | None = None
-    pending: list[WorkflowRunId] = field(default_factory=list)
-    draining: bool = False
-
-    def enqueue(self, run_id: WorkflowRunId) -> None:
-        self.pending.append(run_id)
-        if self.draining:
-            return
-        self.draining = True
-        try:
-            while self.pending:
-                assert self.worker is not None
-                self.worker.advance(self.pending.pop(0))
-        finally:
-            self.draining = False
 
 
 def setup(client: TestClient, answer: str = "Agent says hi") -> dict[str, str]:
@@ -58,7 +35,9 @@ def setup(client: TestClient, answer: str = "Agent says hi") -> dict[str, str]:
     current = services.workflow_runs.steps.agents
     assert isinstance(current, WorkflowAgentService)
     agents = replace(current, queue=InlineQueue(chat))
-    steps = replace(services.workflow_runs.steps, agents=agents)
+    current_steps = services.workflow_runs.steps
+    limits = replace(current_steps.limits, retry_seconds=0)
+    steps = replace(current_steps, agents=agents, limits=limits)
     worker = replace(services.workflow_runs, queue=queue, steps=steps, sleep=lambda _: None)
     queue.worker = worker
     chat.runs._ended.target = worker.continue_after  # pyrefly: ignore[missing-attribute]

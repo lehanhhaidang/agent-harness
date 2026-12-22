@@ -6,6 +6,7 @@ import {
   type CanvasNode,
   type FlowNode,
   fromFlow,
+  fromNoteNodes,
   type Graph,
   type GraphNode,
   type NoteNode,
@@ -38,11 +39,7 @@ const SETTLE_AFTER_MS = 500;
 
 /** The part of the canvas that is saved: no selection, no measured sizes. */
 export function graphOf({ nodes, edges, notes }: Canvas): Graph {
-  const saved = notes.map(({ position, data }) => ({
-    x: Math.round(position.x),
-    y: Math.round(position.y),
-    text: data.text,
-  }));
+  const saved = fromNoteNodes(notes);
   return { ...fromFlow(nodes, edges), ...(saved.length ? { notes: saved } : {}) };
 }
 
@@ -177,4 +174,20 @@ export function withoutSteps(canvas: Canvas, keys: ReadonlySet<string>): Partial
 export function withNote(canvas: Canvas, at: { x: number; y: number }): Partial<Canvas> {
   const next = Math.max(-1, ...canvas.notes.map((note) => Number(note.id.split(":")[1]))) + 1;
   return { notes: [...canvas.notes, ...toNoteNodes([{ ...at, text: "" }], next)] };
+}
+
+/** The canvas with these steps turned off (their input passes through) or on again. */
+export function withDisabled(
+  canvas: Canvas,
+  keys: ReadonlySet<string>,
+  disabled: boolean,
+): Partial<Canvas> {
+  return {
+    nodes: canvas.nodes.map((item) => {
+      if (!keys.has(item.id) || Boolean(item.data.node.disabled) === disabled) return item;
+      const node = { ...item.data.node };
+      delete node.disabled;
+      return { ...item, data: { node: disabled ? { ...node, disabled } : node } };
+    }),
+  };
 }

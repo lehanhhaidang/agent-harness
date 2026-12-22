@@ -1,6 +1,6 @@
 """Workflow ceilings (spec P4-05, item 14). Values are suggested defaults; the operator may lower or raise them."""
 
-from pydantic import Field
+from pydantic import Field, NonNegativeInt
 from pydantic_settings import BaseSettings
 
 
@@ -13,6 +13,12 @@ class WorkflowSettings(BaseSettings):
     )
     WORKFLOW_MAX_QUEUED_RUNS: int = Field(default=10, gt=0, description="Runs of one workflow that may wait to start.")
     WORKFLOW_RETRY_SECONDS: int = Field(default=10, ge=0, description="Pause before a failed step tries again.")
+    WORKFLOW_RETRY_MAX_SECONDS: int = Field(
+        default=300, ge=0, description="Longest pause between attempts; the pause doubles with each one."
+    )
+    WORKFLOW_SEND_RETRY_SECONDS: tuple[NonNegativeInt, ...] = Field(
+        default=(10, 60, 300), description="Pauses before each new attempt to send a message that may pass later."
+    )
     WORKFLOW_REQUEUE_SECONDS: int = Field(
         default=300, ge=60, description="A run still waiting to start after this long is sent to the queue again."
     )
