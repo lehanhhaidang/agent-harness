@@ -99,7 +99,7 @@ it("grows to hold a new step and pushes what follows", () => {
     ],
   }));
   expect(nodesOf(store).get("each")?.size).toEqual({ width: 690, height: 280 });
-  expect(nodesOf(store).get("after")?.position.x).toBe(1000);
+  expect(nodesOf(store).get("after")?.position.x).toBe(1030);
 });
 
 it("copies and deletes a container with its steps", () => {
@@ -127,7 +127,7 @@ it("tidies the steps inside and sizes the container around them", async () => {
   expect(places.get("a")).toEqual({ x: 60, y: 80 });
   expect(places.get("b")!.x).toBeGreaterThanOrEqual(260);
   const { x, size } = places.get("each")!;
-  expect(size!.width).toBe(places.get("b")!.x + 160);
+  expect(size!.width).toBe(places.get("b")!.x + 190);
   expect(places.get("after")!.x).toBeGreaterThanOrEqual(x + size!.width + 100);
 });
 
