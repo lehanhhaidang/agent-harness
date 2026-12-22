@@ -7,9 +7,9 @@ from typing import Any
 from uuid import UUID
 
 from domain.workflows.checks import publish_problems
-from domain.workflows.graph import Graph, GraphShapeError, Problem, dump, parse
+from domain.workflows.graph import Graph, GraphShapeError, Problem, dump, parse, triggers_of
 from enums.audit import AuditAction, AuditActor
-from enums.workflows import NodeType
+from enums.workflows import NodeType, RunTrigger
 from libs.caller import AdminCaller
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.contracts import (
@@ -22,6 +22,7 @@ from services.workflows.contracts import (
     InvalidWorkflowError,
     InvalidWorkflowNameError,
     NewWorkflow,
+    TokenUse,
     VersionRecord,
     VersionSummary,
     WorkflowId,
@@ -32,11 +33,12 @@ from services.workflows.contracts import (
     WorkflowSummary,
 )
 
-HOOK_PATH = "/hooks/workflows"
+ADDRESS_PATHS: Mapping[TokenUse, str] = {"webhook": "/hooks/workflows", "form": "/f"}
+"""Where each public address of a workflow starts; the form's is a page of the web app."""
 
 
 @dataclass(frozen=True, slots=True)
-class WebhookAddress:
+class PublicAddress:
     path: str
     url: str | None
     """The full address; None while `PUBLIC_URL` is not set."""
@@ -108,7 +110,8 @@ class WorkflowService:
             return None
         try:
             source = WorkflowId(UUID(str(raw)))
-            if source == workflow_id or start.settings.get("schedule") or start.settings.get("webhook"):
+            starts_otherwise = set(triggers_of(dump(graph))) - {RunTrigger.ERROR}
+            if source == workflow_id or starts_otherwise:
                 raise ValueError
             self.store.get(caller.workspace_id, source)
         except (ValueError, WorkflowNotFoundError) as error:
@@ -144,12 +147,13 @@ class WorkflowService:
     def delete(self, caller: AdminCaller, workflow_id: WorkflowId) -> None:
         self.store.delete(caller.workspace_id, workflow_id)
 
-    def webhook(self, caller: AdminCaller, workflow_id: WorkflowId, rotate: bool = False) -> WebhookAddress:
+    def address(
+        self, caller: AdminCaller, workflow_id: WorkflowId, use: TokenUse, rotate: bool = False
+    ) -> PublicAddress:
         """The address that starts the workflow; `rotate` cuts off the old one. Made on first use."""
-        token = self.store.webhook_token(caller.workspace_id, workflow_id, rotate)
-        path = f"{HOOK_PATH}/{token}"
+        path = f"{ADDRESS_PATHS[use]}/{self.store.token(caller.workspace_id, workflow_id, use, rotate)}"
         base = (self.public_url or "").rstrip("/")
-        return WebhookAddress(path=path, url=f"{base}{path}" if base else None)
+        return PublicAddress(path=path, url=f"{base}{path}" if base else None)
 
     def next_run(self, graph: Graph, after: datetime | None = None) -> datetime | None:
         """When the Start node's schedule fires next, or None without a schedule."""

@@ -43,6 +43,7 @@ from services.workflows.contracts import (
     InvalidGraphError,
     InvalidWorkflowError,
     NotPublishedError,
+    TokenUse,
     TriggerTarget,
     WorkflowId,
     WorkflowLimits,
@@ -63,6 +64,7 @@ from services.workflows.run_contracts import (
     NodeWaitingError,
     Pin,
     PinOwner,
+    PublicForm,
     Resolution,
     RunFilter,
     RunLock,
@@ -341,14 +343,8 @@ class WorkflowRunService:
         return run_id
 
     def _start_outputs(self, graph: Graph, request: StartRequest, trigger: RunTrigger) -> dict[str, Any]:
-        start = next(node for node in graph.nodes if node.type is NodeType.START)
-        schema = start.settings.get("inputs")
-        try:
-            inputs = check_values(schema, request.inputs) if schema else {}
-        except InputProblemError as error:
-            raise InvalidInputsError(str(error)) from error
         return {
-            "inputs": inputs,
+            "inputs": _checked_inputs(graph, request.inputs),
             "body": dict(request.body or {}),
             "time": self.clock().isoformat(),
             "trigger": trigger.value,
@@ -384,12 +380,7 @@ class WorkflowRunService:
     def webhook(self, token: str, raw: bytes) -> WorkflowRunId:
         """A POST to `/hooks/workflows/{token}`. Raises `WebhookNotFoundError`, `WebhookBodyError`,
         `RateLimitedError`, or `TooManyRunsError`."""
-        target = self.workflows.by_token(token)
-        if target is None or not target.enabled or target.published_version is None:
-            raise WebhookNotFoundError
-        graph = self._published(target)
-        if not _start_of(graph).settings.get("webhook"):
-            raise WebhookNotFoundError
+        target, graph = self._addressed("webhook", token)
         if len(raw) > self.steps.limits.max_body_bytes:
             raise WebhookBodyError
         try:
@@ -398,13 +389,48 @@ class WorkflowRunService:
             raise WebhookBodyError from error
         if not isinstance(body, dict):
             raise WebhookBodyError
+        self._count_call(target)
+        return self._start_system(target, graph, RunTrigger.WEBHOOK, body=body)
+
+    def form(self, token: str) -> PublicForm:
+        """What the page of a form shows. Raises `WebhookNotFoundError`."""
+        target, graph = self._addressed("form", token)
+        settings = _start_of(graph).settings
+        shown = settings["form"]
+        return PublicForm(shown.get("title") or target.name, shown.get("description", ""), settings["inputs"])
+
+    def submit_form(self, token: str, values: Mapping[str, Any], submission_id: UUID) -> WorkflowRunId:
+        """Start a run with a form's answers. The same submission again is the run it started. Raises
+        `WebhookNotFoundError`, `InvalidInputsError`, `RateLimitedError`, or `TooManyRunsError`."""
+        target, graph = self._addressed("form", token)
+        reserved = WorkflowRunId(uuid5(target.workflow_id, f"form/{submission_id}"))
+        if self.runs.load(reserved):
+            return reserved
+        self._count_call(target)
+        inputs = _checked_inputs(graph, values)
+        try:
+            return self._start_system(target, graph, RunTrigger.FORM, inputs=inputs, reserved_id=reserved)
+        except AlreadyQueuedError:
+            return reserved
+
+    def _addressed(self, use: TokenUse, token: str) -> tuple[TriggerTarget, Graph]:
+        """The workflow behind a public address, when it is on and its published Start step uses that address."""
+        target = self.workflows.by_token(use, token)
+        if target is None or not target.enabled or target.published_version is None:
+            raise WebhookNotFoundError
+        graph = self._published(target)
+        if _start_of(graph).settings.get(use) in (None, False):
+            raise WebhookNotFoundError
+        return target, graph
+
+    def _count_call(self, target: TriggerTarget) -> None:
+        """Webhook calls and forms share one limit per workflow. Raises `RateLimitedError`."""
         key = rate_limit_key(target.workspace_id, "workflow-hook", target.workflow_id)
         decision = self.limiter.hit(
             [RateRule(key, self.steps.limits.webhook_calls_per_minute, RATE_LIMIT_WINDOW_SECONDS)]
         )
         if not decision.allowed:
             raise RateLimitedError(decision.retry_after_seconds)
-        return self._start_system(target, graph, RunTrigger.WEBHOOK, body)
 
     def fire_schedules(self, limit: int = 100) -> int:
         """Called every minute by `beat`: start the workflows whose schedule is due, and set their next time."""
@@ -439,7 +465,7 @@ class WorkflowRunService:
             reason = "still_running"
         else:
             try:
-                self._start_system(target, graph, RunTrigger.SCHEDULE, None)
+                self._start_system(target, graph, RunTrigger.SCHEDULE)
                 return True
             except TooManyRunsError:
                 reason = "too_many_runs"
@@ -474,13 +500,19 @@ class WorkflowRunService:
         target: TriggerTarget,
         graph: Graph,
         trigger: RunTrigger,
-        body: Mapping[str, Any] | None,
         *,
+        body: Mapping[str, Any] | None = None,
+        inputs: Mapping[str, Any] | None = None,
         reserved_id: WorkflowRunId | None = None,
     ) -> WorkflowRunId:
         if self.runs.count_queued(target.workspace_id, target.workflow_id) >= self.steps.limits.max_queued:
             raise TooManyRunsError
-        start = {"inputs": {}, "body": dict(body or {}), "time": self.clock().isoformat(), "trigger": trigger.value}
+        start = {
+            "inputs": dict(inputs or {}),
+            "body": dict(body or {}),
+            "time": self.clock().isoformat(),
+            "trigger": trigger.value,
+        }
         new = NewRun(
             target.workflow_id, target.published_version, trigger, dump(graph), start, None, reserved_id=reserved_id
         )
@@ -523,7 +555,7 @@ class WorkflowRunService:
             reserved = WorkflowRunId(uuid5(summary.id, f"error:{target.workflow_id}"))
             try:
                 graph = self._published(target)
-                self._start_system(target, graph, RunTrigger.ERROR, body, reserved_id=reserved)
+                self._start_system(target, graph, RunTrigger.ERROR, body=body, reserved_id=reserved)
             except TooManyRunsError:
                 told = False
             except (AlreadyQueuedError, WorkflowsError):
@@ -1057,6 +1089,15 @@ def _step_type(node: Node) -> NodeType | None:
 
 def _start_of(graph: Graph) -> Node:
     return next(node for node in graph.nodes if node.type is NodeType.START)
+
+
+def _checked_inputs(graph: Graph, values: Mapping[str, Any]) -> dict[str, Any]:
+    """`values` as the Start step's fields want them. Raises `InvalidInputsError`."""
+    schema = _start_of(graph).settings.get("inputs")
+    try:
+        return check_values(schema, values) if schema else {}
+    except InputProblemError as error:
+        raise InvalidInputsError(str(error)) from error
 
 
 def _finished(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Finished]:

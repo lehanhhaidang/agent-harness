@@ -1993,7 +1993,8 @@ export const zRunTrigger = z.enum([
     'manual',
     'test',
     'schedule',
-    'webhook'
+    'webhook',
+    'form'
 ]);
 
 /**
@@ -2968,6 +2969,30 @@ export const zWebhookResponse = z.object({
 export const zWorkflowAnswerBody = z.object({
     action: z.enum(['accept', 'decline']),
     content: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
+ * WorkflowFormResponse
+ */
+export const zWorkflowFormResponse = z.object({
+    description: z.string(),
+    fields: z.record(z.string(), z.unknown()),
+    title: z.string()
+});
+
+/**
+ * WorkflowFormSentResponse
+ */
+export const zWorkflowFormSentResponse = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * WorkflowFormSubmission
+ */
+export const zWorkflowFormSubmission = z.object({
+    submission_id: z.uuid(),
+    values: z.record(z.string(), z.unknown()).optional()
 });
 
 /**
@@ -4679,6 +4704,24 @@ export const zSetWorkflowEnabledPath = z.object({
  */
 export const zSetWorkflowEnabledResponse = zWorkflowResponse;
 
+export const zGetWorkflowFormAddressPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowFormAddressResponse = zWebhookResponse;
+
+export const zRotateWorkflowFormAddressPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRotateWorkflowFormAddressResponse = zWebhookResponse;
+
 export const zListWorkflowPinsPath = z.object({
     workflow_id: z.uuid()
 });
@@ -5167,3 +5210,23 @@ export const zStartPublicStandaloneSessionPath = z.object({
  * Successful Response
  */
 export const zStartPublicStandaloneSessionResponse = zControllersWidgetSessionSessionResponse;
+
+export const zGetWorkflowFormPath = z.object({
+    token: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowFormResponse = zWorkflowFormResponse;
+
+export const zSubmitWorkflowFormBody = zWorkflowFormSubmission;
+
+export const zSubmitWorkflowFormPath = z.object({
+    token: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zSubmitWorkflowFormResponse = zWorkflowFormSentResponse;

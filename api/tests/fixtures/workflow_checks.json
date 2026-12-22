@@ -3105,6 +3105,78 @@
         ]
       },
       "problems": []
+    },
+    {
+      "name": "a public form",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "form": {
+                "title": "Contact us"
+              },
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        ],
+        "edges": []
+      },
+      "problems": []
+    },
+    {
+      "name": "a public form without fields, and with a bad title",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "form": {
+                "title": 3
+              }
+            }
+          }
+        ],
+        "edges": []
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "form"
+        },
+        {
+          "code": "form_needs_fields",
+          "node": "start",
+          "setting": "inputs"
+        }
+      ]
     }
   ]
 }

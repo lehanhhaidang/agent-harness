@@ -20,6 +20,7 @@ from services.workflows.contracts import (
     LastRun,
     NewWorkflow,
     NotPublishedError,
+    TokenUse,
     TriggerTarget,
     VersionNotFoundError,
     VersionRecord,
@@ -247,7 +248,7 @@ class SqlWorkflowStore:
                 .values(next_run_at=at)
             )
 
-    def webhook_token(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, rotate: bool) -> str:
+    def token(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, use: TokenUse, rotate: bool) -> str:
         with self._sessions.begin() as session:
             row = session.scalar(
                 select(Workflow)
@@ -256,15 +257,19 @@ class SqlWorkflowStore:
             )
             if row is None:
                 raise WorkflowNotFoundError
-            token = row.webhook_token
+            token = row.webhook_token if use == "webhook" else row.form_token
             if rotate or token is None:
                 token = secrets.token_urlsafe(TOKEN_BYTES)
-                row.webhook_token = token
+                if use == "webhook":
+                    row.webhook_token = token
+                else:
+                    row.form_token = token
             return token
 
-    def by_token(self, token: str) -> TriggerTarget | None:
+    def by_token(self, use: TokenUse, token: str) -> TriggerTarget | None:
+        column = Workflow.webhook_token if use == "webhook" else Workflow.form_token
         with self._sessions() as session:
-            row = session.scalar(select(Workflow).where(Workflow.webhook_token == token))
+            row = session.scalar(select(Workflow).where(column == token))
             return None if row is None else _target(row)
 
     def error_handlers(self, workspace_id: WorkspaceId, source: WorkflowId) -> list[TriggerTarget]:
@@ -303,6 +308,7 @@ def _target(row: Workflow) -> TriggerTarget:
         enabled=row.enabled,
         published_version=row.published_version,
         next_run_at=row.next_run_at,
+        name=row.name,
     )
 
 

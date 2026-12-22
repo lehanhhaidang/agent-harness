@@ -63,6 +63,8 @@ INNER_NAMES: Mapping[tuple[NodeType, str], frozenset[str]] = {
     (NodeType.FOR_EACH, "output"): frozenset({ITEM, INDEX}),
 }
 """Which loop names a setting may use; elsewhere they are unknown variables."""
+FORM_TEXT: Mapping[str, int] = {"title": 200, "description": 2000}
+"""What the public form shows above its fields, and how long each may be."""
 CONTAINER_NAMES: Mapping[NodeType, frozenset[str]] = {
     NodeType.FOR_EACH: frozenset({ITEM, INDEX}),
     NodeType.LOOP: frozenset({ROUND}),
@@ -133,6 +135,12 @@ def _check_failure(settings: Settings) -> Iterable[str]:
         yield "on_error"
 
 
+def _is_form(form: Any) -> bool:
+    return isinstance(form, Mapping) and all(
+        isinstance(form.get(name, ""), str) and len(form.get(name, "")) <= length for name, length in FORM_TEXT.items()
+    )
+
+
 def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
     inputs = settings.get("inputs")
     if inputs is not None:
@@ -142,6 +150,12 @@ def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
             yield "inputs"
     if not isinstance(settings.get("webhook", False), bool):
         yield "webhook"
+    form = settings.get("form")
+    if form is not None:
+        if not _is_form(form):
+            yield "form"
+        if not inputs:
+            yield ("inputs", "form_needs_fields")
     schedule = settings.get("schedule")
     if schedule is None:
         return
@@ -408,7 +422,7 @@ REGISTRY = register(
             frozenset({"inputs", "time", "trigger", "body"}),
             _check_start,
             input_ports=(),
-            summary=("schedule", "webhook"),
+            summary=("schedule", "webhook", "form"),
         ),
         Definition(
             NodeType.AGENT,

@@ -7464,7 +7464,8 @@
           "manual",
           "test",
           "schedule",
-          "webhook"
+          "webhook",
+          "form"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -9566,6 +9567,65 @@
           "action"
         ],
         "title": "WorkflowAnswerBody",
+        "type": "object"
+      },
+      "WorkflowFormResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "description": "The form's fields, as a JSON Schema object.",
+            "title": "Fields",
+            "type": "object"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "fields"
+        ],
+        "title": "WorkflowFormResponse",
+        "type": "object"
+      },
+      "WorkflowFormSentResponse": {
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "WorkflowFormSentResponse",
+        "type": "object"
+      },
+      "WorkflowFormSubmission": {
+        "properties": {
+          "submission_id": {
+            "description": "Chosen by the page once per filled form: sending it twice starts one run.",
+            "format": "uuid",
+            "title": "Submission Id",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": true,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "submission_id"
+        ],
+        "title": "WorkflowFormSubmission",
         "type": "object"
       },
       "WorkflowInfoBody": {
@@ -17687,6 +17747,94 @@
         ]
       }
     },
+    "/console/api/workflows/{workflow_id}/form": {
+      "get": {
+        "description": "The page with the workflow's form, made on first use. Anyone with it can start runs.",
+        "operationId": "get_workflow_form_address",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Form Address",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/form/rotate": {
+      "post": {
+        "description": "A new address; the old one stops working at once.",
+        "operationId": "rotate_workflow_form_address",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Workflow Form Address",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/console/api/workflows/{workflow_id}/pins": {
       "get": {
         "operationId": "list_workflow_pins",
@@ -20251,6 +20399,100 @@
         "summary": "Start Public Standalone Session",
         "tags": [
           "widget"
+        ]
+      }
+    },
+    "/workflow-forms/{token}": {
+      "get": {
+        "description": "What the published form asks. `404` for an unknown token or a workflow that is off.",
+        "operationId": "get_workflow_form",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowFormResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Form",
+        "tags": [
+          "workflow forms"
+        ]
+      },
+      "post": {
+        "description": "Start a run with the answers as `{{start.inputs.…}}`. `404` as for reading the form, `422 invalid_inputs`,\n`429` past the workflow's rate limit or queue.",
+        "operationId": "submit_workflow_form",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowFormSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowFormSentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Workflow Form",
+        "tags": [
+          "workflow forms"
         ]
       }
     }

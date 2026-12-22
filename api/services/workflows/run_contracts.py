@@ -471,13 +471,20 @@ class TooManyRunsError(WorkflowsError):
 
 
 class WebhookNotFoundError(WorkflowsError):
-    """Unknown token, or a workflow that is off, unpublished, or has no webhook: the same answer for all."""
+    """Unknown token, or a workflow that is off, unpublished, or has no webhook or form: the same answer for all."""
 
     message = "Not found."
 
 
 class WebhookBodyError(WorkflowsError):
     message = "The body must be a JSON object of at most 256 KB."
+
+
+@dataclass(frozen=True, slots=True)
+class PublicForm:
+    title: str
+    description: str
+    fields: Mapping[str, Any]
 
 
 class InvalidInputsError(WorkflowsError):
