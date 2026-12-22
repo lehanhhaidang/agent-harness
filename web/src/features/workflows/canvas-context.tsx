@@ -26,9 +26,12 @@ export type CanvasActions = {
   append: (key: string, port: string) => void;
   insert: (edgeId: string, at: { x: number; y: number }) => void;
   disconnect: (edgeId: string) => void;
+  duplicate: (key: string) => void;
   remove: (key: string) => void;
+  openMenu: (key: string, at: { x: number; y: number }) => void;
   /** The button that runs one step, with the dialog it may need. */
   runButton: (key: string) => ReactNode;
+  editNote: (id: string, text: string) => void;
 };
 
 export type CanvasView = {

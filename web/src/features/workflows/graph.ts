@@ -37,6 +37,13 @@ export function withCatalog(graph: Graph, catalog: WorkflowResponse["catalog"]):
   };
 }
 
+/** The step as it is saved: the catalog definition is only for this page. */
+export function withoutDefinition(node: GraphNode): GraphNode {
+  const saved = { ...node };
+  delete saved.definition;
+  return saved;
+}
+
 export function palette(catalog: WorkflowResponse["catalog"]) {
   const groups = new Map<string, NodeKind[]>();
   for (const def of catalog) {
@@ -125,6 +132,23 @@ export function newKey(kind: NodeKind, taken: Iterable<string>): string {
 }
 
 export type FlowNode = Node<{ node: GraphNode }, "step">;
+export type NoteNode = Node<{ text: string }, "note">;
+export type CanvasNode = FlowNode | NoteNode;
+
+/** The part of a note it is dragged by; the rest is text to edit. */
+export const NOTE_GRIP_CLASS = "note-grip";
+
+/** Notes as canvas nodes. A step's key never holds ":", so the ids cannot clash. */
+export function toNoteNodes(notes: NonNullable<Graph["notes"]>, from = 0): NoteNode[] {
+  return notes.map(({ x, y, text }, index) => ({
+    id: `note:${from + index}`,
+    type: "note",
+    position: { x, y },
+    data: { text },
+    dragHandle: `.${NOTE_GRIP_CLASS}`,
+    zIndex: -1,
+  }));
+}
 
 export function toFlow(graph: Graph): { nodes: FlowNode[]; edges: Edge[] } {
   return {
