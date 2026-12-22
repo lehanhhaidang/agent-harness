@@ -5,6 +5,7 @@ or the result of an earlier test that still matches the draft. Only what lies be
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -105,18 +106,22 @@ def signature(graph: Graph, node: Node) -> str:
     )
 
 
+_SECRET_NAME = re.compile(
+    r"(?:^|_)(?:secret|passwords?|passwd|token|api_?key|private_key|authorization|cookies?|credentials?)$"
+)
+"""Names that end in a secret word. `max_tokens` and `token_count` hold numbers, so they stay readable."""
+_WORD_START = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+
+
+def _is_secret(name: str) -> bool:
+    return bool(_SECRET_NAME.search(_WORD_START.sub("_", name).replace("-", "_").lower()))
+
+
 def _clean(value: Any) -> Any:
     if isinstance(value, list):
         return [_clean(v) for v in value]
     if isinstance(value, dict):
-        return {
-            k: "[redacted]"
-            if any(
-                s in k.lower() for s in ("secret", "password", "token", "api_key", "apikey", "authorization", "cookie")
-            )
-            else _clean(v)
-            for k, v in value.items()
-        }
+        return {k: "[redacted]" if _is_secret(k) else _clean(v) for k, v in value.items()}
     return value
 
 
