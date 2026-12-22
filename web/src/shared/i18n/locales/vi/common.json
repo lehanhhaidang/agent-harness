@@ -1883,7 +1883,10 @@
       "argument": "Tham số",
       "value": "Giá trị",
       "needsApproval": "Cần duyệt",
-      "argumentsHint": "Mỗi giá trị được đổi theo kiểu mà tool yêu cầu: danh sách và object viết dạng JSON, ví dụ [\"a\", \"b\"]; số và true/false viết như bình thường. Giá trị chỉ gồm đúng một biến thì giữ nguyên kiểu của biến."
+      "argumentsHint": "Mỗi giá trị được đổi theo kiểu mà tool yêu cầu: danh sách và object viết dạng JSON, ví dụ [\"a\", \"b\"]; số và true/false viết như bình thường. Giá trị chỉ gồm đúng một biến thì giữ nguyên kiểu của biến.",
+      "search": "Tìm công cụ",
+      "noMatch": "Không có công cụ nào khớp.",
+      "none": "Chưa có công cụ nào. Thêm ở trang Công cụ."
     },
     "knowledge": {
       "bases": "Knowledge base",

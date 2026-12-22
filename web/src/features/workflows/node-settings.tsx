@@ -13,7 +13,7 @@ import {
   listToolPluginsOptions,
   type ModelChoiceBody,
 } from "@/shared/api";
-import { CheckboxField, Input } from "@/shared/ui";
+import { CheckboxField, Input, SearchSelect } from "@/shared/ui";
 
 import { TransformSettings, StructuredSettings } from "./transform-settings";
 import { ControlSettings, EngineSettings, ErrorTriggerSetting } from "./control-settings";
@@ -39,7 +39,7 @@ import {
   TextSetting,
 } from "./node-fields";
 import { SendSettings } from "./send-settings";
-import { workflowToolChoices } from "./tool-names";
+import { type ToolChoice, workflowToolChoices } from "./tool-names";
 import { defaultSchedule } from "./triggers";
 
 type Settings = Record<string, unknown>;
@@ -282,7 +282,7 @@ function ToolsSetting(props: SettingsProps) {
         render={(row, change) => (
           <>
             <Row label={t("workflows.tool.tool")}>
-              <ToolNameInput value={row.name} onChange={(name) => change({ ...row, name })} />
+              <ToolSelect value={row.name} onChange={(name) => change({ ...row, name })} />
             </Row>
             <CheckboxField
               label={t("workflows.tool.needsApproval")}
@@ -296,27 +296,48 @@ function ToolsSetting(props: SettingsProps) {
   );
 }
 
-function ToolNameInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { t } = useTranslation();
+function useToolChoices() {
   const plugins = useQuery(listToolPluginsOptions());
   const imports = useQuery(listToolImportsOptions());
   const servers = useQuery(listMcpServersOptions());
-  const choices = workflowToolChoices(plugins.data ?? [], imports.data ?? [], servers.data ?? []);
+  return workflowToolChoices(plugins.data ?? [], imports.data ?? [], servers.data ?? []);
+}
+
+/** The workspace's tools, grouped by where they come from. */
+function ToolSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string, tool?: ToolChoice) => void;
+}) {
+  const { t } = useTranslation();
+  const choices = useToolChoices();
+  const groups = Object.entries(Object.groupBy(choices, (tool) => tool.from)).map(
+    ([label, tools = []]) => ({
+      label,
+      items: tools.map((tool) => ({
+        value: tool.name,
+        label: tool.label,
+        hint: tool.description,
+      })),
+    }),
+  );
   return (
-    <>
-      <Input
-        list="workflow-tool-names"
-        placeholder={t("workflows.choose")}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="font-mono"
-      />
-      <datalist id="workflow-tool-names">
-        {choices.map((choice) => (
-          <option key={choice.name} value={choice.name} label={choice.from} />
-        ))}
-      </datalist>
-    </>
+    <SearchSelect
+      label={t("workflows.tool.tool")}
+      groups={groups}
+      value={value}
+      onValueChange={(name) =>
+        onChange(
+          name,
+          choices.find((tool) => tool.name === name),
+        )
+      }
+      placeholder={t("workflows.choose")}
+      searchPlaceholder={t("workflows.tool.search")}
+      empty={t(choices.length ? "workflows.tool.noMatch" : "workflows.tool.none")}
+    />
   );
 }
 
@@ -342,6 +363,7 @@ function LlmSettings(props: SettingsProps) {
 function ToolArguments(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
+  const tool = useToolChoices().find((choice) => choice.name === props.settings.tool);
   return (
     <PairsSetting
       label={t("workflows.tool.arguments")}
@@ -349,6 +371,7 @@ function ToolArguments(props: SettingsProps) {
       issue={props.issueOf("arguments")}
       nameLabel={t("workflows.tool.argument")}
       valueLabel={t("workflows.tool.value")}
+      names={tool?.parameters}
       value={props.settings.arguments}
       variables={props.variables}
       inputKey={`${props.node.key}:${props.path ?? ""}:arg`}
@@ -360,15 +383,29 @@ function ToolArguments(props: SettingsProps) {
 function ToolSettings(props: SettingsProps) {
   const { t } = useTranslation();
   const set = setterOf(props);
+  /** Another tool takes other arguments: keep the values of the names both have, and open a row per required one. */
+  const choose = (name: string, tool?: ToolChoice) => {
+    const before = (props.settings.arguments ?? {}) as Record<string, string>;
+    const wanted = tool?.parameters.filter(
+      (item) => item in before || tool.required.includes(item),
+    );
+    props.onChange({
+      ...props.settings,
+      tool: name,
+      arguments: wanted
+        ? Object.fromEntries(wanted.map((item) => [item, before[item] ?? ""]))
+        : before,
+    });
+  };
   return (
     <>
       <Row label={t("workflows.tool.tool")} issue={props.issueOf("tool")}>
-        <ToolNameInput
-          value={String(props.settings.tool ?? "")}
-          onChange={(name) => set("tool", name)}
-        />
+        <ToolSelect value={String(props.settings.tool ?? "")} onChange={choose} />
       </Row>
-      <ToolArguments key={`${props.node.key}:${props.path ?? ""}`} {...props} />
+      <ToolArguments
+        key={`${props.node.key}:${props.path ?? ""}:${String(props.settings.tool)}`}
+        {...props}
+      />
       <FlagSetting
         label={t("workflows.tool.needsApproval")}
         value={props.settings.mode === "approval"}
