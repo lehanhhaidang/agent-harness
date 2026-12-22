@@ -1,9 +1,10 @@
 """App and prompt use cases. Every admin (owner or admin) may manage apps."""
 
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from domain.prompts.template import PromptTooLongError, check_prompt
-from libs.caller import AdminCaller
+from libs.caller import AdminCaller, WorkspaceId
 from services.apps.contracts import (
     AppId,
     AppRecord,
@@ -29,12 +30,19 @@ class AppSettingsInput:
     show_tool_activity: bool = True
 
 
+class WorkspaceProviders(Protocol):
+    def configured_providers(self, workspace_id: WorkspaceId) -> set[str]:
+        """Providers the workspace set up, its custom ones included."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class AppService:
-    """Invariant: model choices name an installed provider plugin."""
+    """Invariant: model choices name an installed provider plugin or a custom provider of the workspace."""
 
     apps: AppStore
     catalog: ModelPluginCatalog
+    providers: WorkspaceProviders
 
     def create(self, caller: AdminCaller, data: AppSettingsInput, starter_prompt: str | None = None) -> AppRecord:
         """The app starts with no deployment; the admin adds widgets, chat pages, or API access later.
@@ -43,7 +51,7 @@ class AppService:
         admin can chat right away (spec UI-01, smart defaults). Raises `InvalidAppSettingsError` for a
         prompt that is too long.
         """
-        settings = self._settings(data)
+        settings = self._settings(caller, data)
         starter = None
         if starter_prompt is not None and starter_prompt.strip():
             _check(starter_prompt)
@@ -57,15 +65,15 @@ class AppService:
         return self.apps.get_app(caller.workspace_id, app_id)
 
     def update(self, caller: AdminCaller, app_id: AppId, data: AppSettingsInput) -> AppRecord:
-        return self.apps.update_app(caller.workspace_id, app_id, self._settings(data))
+        return self.apps.update_app(caller.workspace_id, app_id, self._settings(caller, data))
 
-    def _settings(self, data: AppSettingsInput) -> AppSettings:
+    def _settings(self, caller: AdminCaller, data: AppSettingsInput) -> AppSettings:
         name = data.name.strip()
         if not name:
             raise InvalidAppSettingsError("The app needs a name.")
         return AppSettings(
             name=name,
-            model=check_model(self.catalog, data.model),
+            model=check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id)),
             show_tool_activity=data.show_tool_activity,
         )
 
