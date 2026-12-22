@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -23,10 +23,10 @@ const node: GraphNode = {
 };
 const graph = { nodes: [node], edges: [] };
 const path = { workflow_id: "wf" };
-function setup() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
-  });
+function setup(
+  failed = false,
+  client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } }),
+) {
   client.setQueryData(listWorkflowPinsOptions({ path }).queryKey, []);
   for (const id of ["A", "B"]) {
     const params = { path: { run_id: id } };
@@ -36,6 +36,9 @@ function setup() {
       status: "succeeded",
       source: "live",
       ports: {},
+      ...(failed
+        ? { error_code: "item_type_mismatch", error_message: "Item 54: ['score'] expected number" }
+        : {}),
       inputs: { text: id + "-input-" + attempt },
       outputs: { text: id + "-output-" + attempt },
     }));
@@ -45,11 +48,40 @@ function setup() {
     );
     client.setQueryData(getWorkflowRunOptions(params).queryKey as readonly unknown[], {
       id,
-      graph,
+      graph: failed
+        ? {
+            nodes: [
+              {
+                ...node,
+                settings: {
+                  source: { node_key: "fetch", port: "out", path: ["body", "rows"] },
+                  rules: [{ path: ["score"] }],
+                },
+              },
+            ],
+            edges: [{ source: "fetch", target: node.key, handle: "out" }],
+          }
+        : graph,
       origins: {},
       finished_at: "2026-12-01",
       status: "succeeded",
-      nodes: [{ ...attempts[1], handle: "out", attempts: 2 }],
+      nodes: [
+        { ...attempts[1], handle: "out", attempts: 2 },
+        ...(failed
+          ? [
+              {
+                key: "fetch",
+                ports: {},
+                handle: "out",
+                outputs: {
+                  body: {
+                    rows: Array.from({ length: 55 }, (_, i) => ({ score: i === 53 ? "bad" : i })),
+                  },
+                },
+              },
+            ]
+          : []),
+      ],
     });
   }
   const locale = createI18n("en");
@@ -102,4 +134,51 @@ it("rejects unsaved and outdated snapshots but allows renamed steps", () => {
   expect(pin().disabled).toBe(true);
   show("A", { ...node, title: "Renamed" });
   expect(pin().disabled).toBe(false);
+});
+
+it("opens the failing input item and retains the selected attempt", () => {
+  setup(true);
+  fireEvent.change(screen.getByLabelText("Attempt"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Inspect failing item" }));
+  expect(screen.getByText("bad")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Item").value).toBe("54");
+  expect(screen.getByLabelText<HTMLSelectElement>("Attempt").value).toBe("1");
+});
+
+it("ignores a late attempt response after switching runs", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
+  const show = setup(false, client);
+  const queryKey = listWorkflowAttemptsOptions({ path: { run_id: "A" } })
+    .queryKey as readonly unknown[];
+  let resolve!: () => void;
+  const pending = new Promise<void>((done) => {
+    resolve = done;
+  });
+  const response = client.fetchQuery({
+    queryKey,
+    staleTime: 0,
+    queryFn: async () => {
+      await pending;
+      return [
+        {
+          key: node.key,
+          attempt: 3,
+          inputs: { text: "late-input" },
+          outputs: { text: "late-output" },
+          ports: {},
+        },
+      ];
+    },
+  });
+  show("B");
+  await act(async () => {
+    resolve();
+    await response;
+  });
+  expect(client.getQueryData(queryKey)).toEqual([expect.objectContaining({ attempt: 3 })]);
+  expect(screen.queryByText("late-output")).toBeNull();
+  expect(screen.getByText("B-output-2")).toBeTruthy();
+  expect(screen.getByText("B-input-2")).toBeTruthy();
 });

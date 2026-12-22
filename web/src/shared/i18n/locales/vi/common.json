@@ -2095,7 +2095,27 @@
       "stale": "Kết quả từ cấu hình trước",
       "rows": "dòng",
       "searchLog": "Tìm bước đã chạy",
-      "all": "Mọi trạng thái"
+      "all": "Mọi trạng thái",
+      "row": "Dòng",
+      "goTo": "Xem dòng bị lỗi",
+      "expired": "payload_expired · Dữ liệu lần chạy này đã hết hạn.",
+      "unavailable": "Không có dòng này trong bản ghi lần chạy.",
+      "fields": "Trường dữ liệu",
+      "array": "Danh sách",
+      "copyPath": "Sao chép đường dẫn",
+      "copied": "Đã sao chép",
+      "none": "Không tìm thấy node phù hợp",
+      "expand": "Mở rộng bảng kiểm tra",
+      "minimize": "Về canvas",
+      "keepSource": "Giữ nguồn hiện tại",
+      "useNew": "Dùng bước vừa chèn",
+      "binding": "Vẫn đọc từ",
+      "inputs": "Dữ liệu đầu vào khi chạy",
+      "step": "Bước",
+      "dragHint": "Kéo trường vào cấu hình hoặc sao chép đường dẫn.",
+      "go": "Đến",
+      "interpolate": "Sao chép biểu thức",
+      "emptyList": "Danh sách rỗng"
     }
   },
   "connections": {

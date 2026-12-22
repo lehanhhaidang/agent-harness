@@ -1,7 +1,7 @@
 "use client";
 
-import { Star, Search, X } from "lucide-react";
-import { useState } from "react";
+import { Star, Search, X, Boxes } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
@@ -11,6 +11,12 @@ import { ICONS } from "./node-card";
 export const STEP_MIME = "application/x-workflow-step";
 type Catalog = WorkflowResponse["catalog"];
 
+function aliases(kind: NodeKind) {
+  if (kind === "send") return ["Telegram", "Discord"];
+  if (kind === "http_request") return ["GraphQL"];
+  if (kind === "edit_fields") return ["Rename Keys"];
+  return [];
+}
 export function matchingNodes(catalog: Catalog, query: string, label: (kind: NodeKind) => string) {
   const words = query.toLowerCase().trim().split(/\s+/);
   const latest = new Map<NodeKind, Catalog[number]>();
@@ -19,7 +25,9 @@ export function matchingNodes(catalog: Catalog, query: string, label: (kind: Nod
     latest.set(def.type, def);
   }
   return Array.from(latest.values()).filter((def) => {
-    const search = [label(def.type), def.type, def.group, ...def.aliases].join(" ").toLowerCase();
+    const search = [label(def.type), def.type, def.group, ...def.aliases, ...aliases(def.type)]
+      .join(" ")
+      .toLowerCase();
     return words.every((word) => search.includes(word));
   });
 }
@@ -41,27 +49,60 @@ export function NodePicker({
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const scroll = useRef<HTMLDivElement>(null);
+  const [offset, setOffset] = useState(0);
   const [index, setIndex] = useState(0);
-  const label = (kind: NodeKind) => t(`workflows.nodes.${kind}`);
-  const group = (def: Catalog[number]) =>
-    favorites.includes(def.type)
-      ? t("workflows.editor.favorites")
-      : recent.includes(def.type)
-        ? t("workflows.editor.recent")
-        : t("workflows.groups." + def.group, { defaultValue: def.group });
-  const rank = (def: Catalog[number]) =>
-    favorites.includes(def.type) ? -2 : recent.includes(def.type) ? -1 : 0;
-  const results = matchingNodes(catalog, query, label).sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      group(a).localeCompare(group(b)) ||
-      recent.indexOf(a.type) - recent.indexOf(b.type),
+  const label = useCallback((kind: NodeKind) => t(`workflows.nodes.${kind}`), [t]);
+  const group = useCallback(
+    (def: Catalog[number]) =>
+      favorites.includes(def.type)
+        ? t("workflows.editor.favorites")
+        : recent.includes(def.type)
+          ? t("workflows.editor.recent")
+          : t("workflows.groups." + def.group, { defaultValue: def.group }),
+    [favorites, recent, t],
   );
+  const results = useMemo(() => {
+    const rank = (def: Catalog[number]) =>
+      favorites.includes(def.type) ? -2 : recent.includes(def.type) ? -1 : 0;
+    const needle = query.trim().toLowerCase();
+    function score(def: Catalog[number]) {
+      if (!needle) return 0;
+      const terms = [def.type, label(def.type), ...def.aliases, ...aliases(def.type)].map((term) =>
+        term.toLowerCase(),
+      );
+      if (terms.includes(needle)) return 0;
+      return terms.some((term) => term.startsWith(needle)) ? 1 : 2;
+    }
+    return matchingNodes(catalog, query, label)
+      .map((def) => ({
+        def,
+        score: score(def),
+        rank: rank(def),
+        group: group(def),
+        recent: recent.indexOf(def.type),
+      }))
+      .sort(
+        (a, b) =>
+          a.score - b.score ||
+          a.rank - b.rank ||
+          a.group.localeCompare(b.group) ||
+          a.recent - b.recent,
+      )
+      .map((item) => item.def);
+  }, [catalog, query, label, group, favorites, recent]);
+  const windowed = results.length > 60;
+  const start = windowed ? Math.max(0, Math.floor(offset / 44) - 5) : 0;
+  const visible = windowed ? results.slice(start, start + 40) : results;
   return (
     <nav
       aria-label={t("workflows.palette")}
-      className="absolute inset-y-0 left-0 z-20 flex w-64 max-w-full flex-col gap-2 border-r border-border bg-surface p-3 shadow-lg"
+      className="absolute inset-y-0 left-0 z-20 flex w-80 max-w-full flex-col gap-2 border-r border-border bg-surface p-3 shadow-lg"
     >
+      <div className="flex items-center justify-between px-1 pt-1">
+        <strong className="text-sm">{t("workflows.editor.add")}</strong>
+        <span className="text-xs tabular-nums text-muted">{results.length}</span>
+      </div>
       <div className="flex items-center gap-2 rounded-control border border-border p-2 focus-within:border-primary">
         <Search size={14} />
         <input
@@ -73,6 +114,8 @@ export function NodePicker({
           onChange={(event) => {
             setQuery(event.target.value);
             setIndex(0);
+            setOffset(0);
+            if (scroll.current) scroll.current.scrollTop = 0;
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -90,7 +133,13 @@ export function NodePicker({
               const next =
                 (index + (event.key === "ArrowUp" ? -1 : 1) + results.length) % results.length;
               setIndex(next);
-              document.getElementById("pick-" + next)?.scrollIntoView({ block: "nearest" });
+              if (windowed && scroll.current) {
+                const box = scroll.current;
+                if (next * 44 < box.scrollTop || next * 44 + 44 > box.scrollTop + box.clientHeight)
+                  box.scrollTop = next * 44;
+                setOffset(box.scrollTop);
+              } else
+                document.getElementById("pick-" + next)?.scrollIntoView?.({ block: "nearest" });
             }
           }}
         />
@@ -98,43 +147,68 @@ export function NodePicker({
           <X size={16} />
         </button>
       </div>
-      <div className="overflow-y-auto">
-        {results.map((def, i) => {
-          const Icon = ICONS[def.type];
-          return (
-            <div key={def.type}>
-              {!i || group(results[i - 1]!) !== group(def) ? (
-                <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted">{group(def)}</h3>
-              ) : null}
-              <div
-                id={"pick-" + i}
-                className={cx(
-                  "flex items-center rounded-control px-2 hover:bg-foreground/5",
-                  index === i && "bg-primary/10 text-primary",
-                )}
-              >
-                <button
-                  type="button"
-                  className="flex flex-1 cursor-grab items-center gap-2 py-2 text-left text-sm"
-                  draggable
-                  onDragStart={(event) => event.dataTransfer.setData(STEP_MIME, def.type)}
-                  onClick={() => onPick(def.type)}
+      <div
+        ref={scroll}
+        className="overflow-y-auto"
+        onScroll={(event) => {
+          if (windowed) setOffset(event.currentTarget.scrollTop);
+        }}
+      >
+        {!results.length ? (
+          <p role="status" className="px-2 py-6 text-sm text-muted">
+            {t("workflows.editor.none")}
+          </p>
+        ) : null}
+        <div
+          style={
+            windowed
+              ? {
+                  paddingTop: start * 44,
+                  paddingBottom: Math.max(0, results.length - start - visible.length) * 44,
+                }
+              : undefined
+          }
+        >
+          {visible.map((def, position) => {
+            const i = position + start;
+            const Icon = ICONS[def.type] ?? Boxes;
+            return (
+              <div key={def.type} className={windowed ? "h-11" : undefined}>
+                {!windowed && (!i || group(results[i - 1]!) !== group(def)) ? (
+                  <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted">{group(def)}</h3>
+                ) : null}
+                <div
+                  id={"pick-" + i}
+                  className={cx(
+                    "flex items-center rounded-control px-2 hover:bg-foreground/5",
+                    index === i && "bg-primary/10 text-primary",
+                  )}
                 >
-                  <Icon size={16} />
-                  {label(def.type)}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={favorites.includes(def.type)}
-                  aria-label={t("workflows.editor.favorites") + " " + label(def.type)}
-                  onClick={() => toggle(def.type)}
-                >
-                  <Star size={14} fill={favorites.includes(def.type) ? "currentColor" : "none"} />
-                </button>
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 cursor-grab items-center gap-2 py-2 text-left text-sm"
+                    draggable
+                    onDragStart={(event) => event.dataTransfer.setData(STEP_MIME, def.type)}
+                    onClick={() => onPick(def.type)}
+                  >
+                    <span className="rounded-control bg-primary/10 p-1.5 text-primary">
+                      <Icon size={16} />
+                    </span>
+                    <span className="truncate">{label(def.type)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={favorites.includes(def.type)}
+                    aria-label={t("workflows.editor.favorites") + " " + label(def.type)}
+                    onClick={() => toggle(def.type)}
+                  >
+                    <Star size={14} fill={favorites.includes(def.type) ? "currentColor" : "none"} />
+                  </button>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </nav>
   );

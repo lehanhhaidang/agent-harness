@@ -14,6 +14,9 @@ import {
   deleteWorkflowPinMutation,
   useApiErrorText,
 } from "@/shared/api";
+import { Maximize2, Minimize2, X, TriangleAlert } from "lucide-react";
+import { Payload } from "./payload";
+import { apiErrorCode } from "@/shared/api";
 import { Button, cx } from "@/shared/ui";
 import { outdated } from "./canvas-run";
 import type { Graph, GraphNode } from "./graph";
@@ -123,6 +126,7 @@ type Props = Selection & {
   disabled: boolean;
   revision: string;
   expanded: boolean;
+  onExpand?: (value: boolean) => void;
   close: () => void;
   children: ReactNode;
 };
@@ -131,14 +135,15 @@ export function Inspector(props: Props) {
   const [tab, setTab] = useState("parameters");
   const { expanded, children, node, close, runId } = props;
   const errorText = useApiErrorText();
-  const { data: run } = useRun(runId);
+  const { data: response, error: runError } = useRun(runId);
+  const run = response?.id === runId && !runError ? response : undefined;
   const result = run?.nodes.find((n) => n.key === node.key);
   const attempts = useQuery({
     ...listWorkflowAttemptsOptions({ path: { run_id: runId ?? "" } }),
     enabled: !!runId,
     refetchInterval: run && !run.finished_at ? 1500 : false,
   });
-  const choices = attempts.data?.filter((a) => a.key === node.key) ?? [];
+  const choices = !run ? [] : (attempts.data?.filter((a) => a.key === node.key) ?? []);
   const scope = JSON.stringify([runId, node.key]);
   const [selection, setSelection] = useState<{ scope: string; attempt?: number }>({ scope });
   if (selection.scope !== scope) setSelection({ scope });
@@ -146,6 +151,35 @@ export function Inspector(props: Props) {
   const setNumber = (attempt: number) => setSelection({ scope, attempt });
   const attempt = choices.find((a) => a.attempt === number) ?? choices.at(-1);
   const current = attempt ?? result;
+  const [jump, setJump] = useState<{
+    revision: number;
+    scope: string;
+    index: number;
+    field?: (string | number)[];
+  }>();
+  const attemptScope = scope + String(attempt?.attempt);
+  const snapshot = (run?.graph as Graph | undefined)?.nodes.find((n) => n.key === node.key);
+  const source = snapshot?.settings.source as
+    | { node_key?: string; port?: string; path?: (string | number)[] }
+    | undefined;
+  const failure = current?.error_message?.match(/^Item (\d+): (.*)$/);
+  const rules = Array.isArray(snapshot?.settings.rules) ? snapshot.settings.rules : [];
+  const field = rules.find(
+    (rule) =>
+      Array.isArray(rule?.path) &&
+      failure?.[2]?.startsWith(
+        "[" +
+          rule.path
+            .map((k: unknown) => (typeof k === "string" ? "'" + k + "'" : String(k)))
+            .join(", ") +
+          "]",
+      ),
+  )?.path;
+  const expired = [
+    apiErrorCode(runError),
+    apiErrorCode(attempts.error),
+    current?.error_code,
+  ].includes("payload_expired");
   const stale = run && outdated(props.graph, run.graph as Graph).has(node.key);
   const canPin =
     !!runId &&
@@ -165,7 +199,10 @@ export function Inspector(props: Props) {
           : "absolute inset-y-0 right-0 z-10 w-full md:relative md:w-96 md:shrink-0",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
+        <strong className="max-w-60 truncate text-sm">
+          {node.title || t(`workflows.nodes.${node.type}`)}
+        </strong>
         {(["node", "until"] as const).map((mode) => (
           <RunDialog
             key={mode}
@@ -202,22 +239,38 @@ export function Inspector(props: Props) {
             {t("workflows.editor.stale")}
           </span>
         ) : null}
-        {attempts.isError ? <span role="alert">{errorText(attempts.error)}</span> : null}
+        {expired ? (
+          <span role="alert">{t("workflows.editor.expired")}</span>
+        ) : attempts.isError || runError ? (
+          <span role="alert">{errorText(runError ?? attempts.error)}</span>
+        ) : null}
+        {props.onExpand ? (
+          <button
+            type="button"
+            className="ml-auto rounded-control p-2 hover:bg-foreground/5"
+            aria-label={t(expanded ? "workflows.editor.minimize" : "workflows.editor.expand")}
+            onClick={() => props.onExpand?.(!expanded)}
+          >
+            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+        ) : null}
         <button
           type="button"
-          className="ml-auto cursor-pointer px-2 text-lg"
+          className="cursor-pointer rounded-control p-2 hover:bg-foreground/5"
           aria-label={t("workflows.editor.close")}
           onClick={close}
         >
-          ×
+          <X size={16} />
         </button>
       </div>
-      <div className={cx("flex gap-3 p-2 text-sm", expanded && "lg:hidden")}>
+      <div
+        className={cx("flex gap-3 border-b border-border px-3 text-sm", expanded && "lg:hidden")}
+      >
         {(["input", "parameters", "output"] as const).map((key) => (
           <button
             type="button"
             aria-pressed={key === tab}
-            className="aria-pressed:text-primary"
+            className="border-b-2 border-transparent py-2 aria-pressed:border-primary aria-pressed:text-primary"
             key={key}
             onClick={() => setTab(key)}
           >
@@ -227,7 +280,7 @@ export function Inspector(props: Props) {
       </div>
       <div
         className={cx(
-          "grid min-h-0 flex-1 grid-rows-1",
+          "grid min-h-0 flex-1 grid-rows-1 bg-foreground/[0.025]",
           expanded && "lg:grid-cols-[1fr_minmax(24rem,32%)_1fr]",
         )}
       >
@@ -235,16 +288,31 @@ export function Inspector(props: Props) {
           <div
             key={part}
             className={cx(
-              "min-w-0 overflow-auto",
+              "min-w-0 overflow-auto border-r border-border last:border-r-0",
               tab !== part && "hidden",
               expanded && "lg:block",
             )}
           >
             {part === "parameters" ? (
               children
-            ) : expanded || tab === part ? (
+            ) : !expired ? (
               <DataPanel
-                key={scope + String(attempt?.attempt)}
+                key={attemptScope}
+                focus={part === "input" && jump?.scope === attemptScope ? jump : undefined}
+                binding={source}
+                onLocate={
+                  failure && source?.node_key
+                    ? () => {
+                        setTab("input");
+                        setJump((prev) => ({
+                          revision: (prev?.revision ?? 0) + 1,
+                          scope: attemptScope,
+                          index: Number(failure[1]) - 1,
+                          field,
+                        }));
+                      }
+                    : undefined
+                }
                 {...props}
                 run={run}
                 current={current}
@@ -264,8 +332,22 @@ type DataProps = Props & {
   run?: WorkflowRunResponse;
   current?: Attempt | WorkflowRunResponse["nodes"][number];
   canPin: boolean;
+  onLocate?: () => void;
+  focus?: { revision: number; index: number; field?: (string | number)[] };
+  binding?: { node_key?: string; port?: string; path?: (string | number)[] };
 };
-function DataPanel({ part, node, workflowId, runId, run, current, canPin }: DataProps) {
+function DataPanel({
+  part,
+  node,
+  workflowId,
+  runId,
+  run,
+  current,
+  canPin,
+  onLocate,
+  focus,
+  binding,
+}: DataProps) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const result = run?.nodes.find((n) => n.key === node.key);
@@ -283,8 +365,8 @@ function DataPanel({ part, node, workflowId, runId, run, current, canPin }: Data
     void pins.refetch();
   };
   return (
-    <section className="space-y-3 p-3 text-sm">
-      <h3 className="font-semibold">
+    <section className="space-y-4 p-4 text-sm">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
         {t(`workflows.editor.${part}`)} · {node.key}
       </h3>
       {error ? (
@@ -296,7 +378,17 @@ function DataPanel({ part, node, workflowId, runId, run, current, canPin }: Data
         <>
           {current?.error_code ? (
             <p role="alert" className="text-danger">
-              {current.error_code} {current.error_message}
+              <TriangleAlert size={16} className="inline" /> {current.error_code}{" "}
+              {current.error_message}
+              {onLocate ? (
+                <button
+                  type="button"
+                  className="mt-2 block rounded-control border border-danger/30 px-2 py-1 font-medium"
+                  onClick={onLocate}
+                >
+                  {t("workflows.editor.goTo")}
+                </button>
+              ) : null}
             </p>
           ) : null}
           {ports.length > 1 ? (
@@ -359,12 +451,20 @@ function DataPanel({ part, node, workflowId, runId, run, current, canPin }: Data
               const value =
                 upstream?.ports[edge.handle] ??
                 (upstream?.handle === edge.handle ? upstream.outputs : undefined);
+              const bound = binding?.node_key === edge.source && binding.port === edge.handle;
               return (
                 <div key={JSON.stringify(edge)}>
                   <h4 className="my-2 font-mono">
                     {edge.source} · {edge.handle}
                   </h4>
-                  <Payload value={value} source={edge.source} port={edge.handle} />
+                  <Payload
+                    key={bound ? focus?.revision : undefined}
+                    focus={bound ? focus : undefined}
+                    path={bound ? binding.path : undefined}
+                    value={value}
+                    source={edge.source}
+                    port={edge.handle}
+                  />
                 </div>
               );
             })}
@@ -372,139 +472,4 @@ function DataPanel({ part, node, workflowId, runId, run, current, canPin }: Data
       )}
     </section>
   );
-}
-
-function Payload({
-  value,
-  source,
-  port,
-}: {
-  value: Record<string, unknown> | undefined;
-  source: string;
-  port: string;
-}) {
-  const { t } = useTranslation();
-  const [view, setView] = useState("schema");
-  const [page, setPage] = useState(0);
-  if (!value) return <p className="text-xs text-muted">{t("workflows.editor.empty")}</p>;
-  const collection = Object.entries(value).find(([, val]) => Array.isArray(val));
-  const rows: unknown[] = collection ? (collection[1] as unknown[]) : [value];
-  const start = page * 50;
-  const items = rows.slice(start, start + 50);
-  const fields = Array.from(new Set(items.flatMap((row) => Object.keys(record(row)))));
-  const json = collection ? { ...value, [collection[0]]: items } : value;
-  function field(path: (string | number)[], val: unknown) {
-    return (
-      <span
-        draggable={!!source}
-        className="cursor-grab font-mono text-xs text-primary"
-        onDragStart={(event) => {
-          event.dataTransfer.setData(
-            "application/x-workflow-binding",
-            JSON.stringify({
-              node_key: source,
-              port,
-              path,
-              kind: Array.isArray(val) ? "array" : typeof val,
-            }),
-          );
-          if (path.every((key) => typeof key === "string" && /^\w+$/.test(key)))
-            event.dataTransfer.setData("text/plain", "{{" + [source, ...path].join(".") + "}}");
-        }}
-      >
-        {String(path.at(-1))}
-      </span>
-    );
-  }
-  function tree(obj: unknown, path: (string | number)[]): ReactNode {
-    return Object.entries(record(obj)).map(([name, val]) => {
-      const next = [...path, Array.isArray(obj) ? Number(name) : name];
-      return (
-        <div key={name} className="ml-2 border-l border-border pl-2 break-all">
-          {field(next, val)}{" "}
-          {val && typeof val === "object" ? (
-            Array.isArray(val) ? (
-              <>
-                [{val.length}]{val.length ? tree(val[0], [...next, 0]) : null}
-              </>
-            ) : (
-              tree(val, next)
-            )
-          ) : (
-            <span className="text-xs text-muted">{String(val)}</span>
-          )}
-        </div>
-      );
-    });
-  }
-  return (
-    <div className="space-y-2">
-      <div className="flex gap-3 text-xs">
-        {(["schema", "table", "json"] as const).map((key) => (
-          <button
-            type="button"
-            key={key}
-            className="cursor-pointer aria-pressed:border-b aria-pressed:text-primary"
-            aria-pressed={view === key}
-            onClick={() => setView(key)}
-          >
-            {t(`workflows.editor.${key}`)}
-          </button>
-        ))}
-      </div>
-      {view === "json" ? (
-        <pre className="overflow-auto text-xs">{JSON.stringify(json, null, 2)}</pre>
-      ) : view === "schema" ? (
-        tree(value, [])
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="text-left text-xs">
-            <thead>
-              <tr>
-                <th>#</th>
-                {fields.map((k) => (
-                  <th key={k} className="px-2">
-                    {k}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item, i) => (
-                <tr key={start + i} className="border-t border-border">
-                  <td>{start + i + 1}</td>
-                  {fields.map((k) => (
-                    <td key={k} className="max-w-56 truncate px-2 py-1">
-                      {field(collection ? [collection[0], start + i, k] : [k], record(item)[k])}{" "}
-                      {JSON.stringify(record(item)[k])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {rows.length > 50 && view !== "schema" ? (
-        <div className="flex justify-between text-xs">
-          <button type="button" disabled={!page} onClick={() => setPage(page - 1)}>
-            {t("workflows.editor.previous")}
-          </button>
-          {start + 1}–{start + items.length} / {rows.length}
-          <button
-            type="button"
-            disabled={start + items.length >= rows.length}
-            onClick={() => setPage(page + 1)}
-          >
-            {t("workflows.editor.next")}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object"
-    ? (value as Record<string, unknown>)
-    : { value };
 }

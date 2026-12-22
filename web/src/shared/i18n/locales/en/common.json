@@ -2095,7 +2095,27 @@
       "stale": "Results from an earlier configuration",
       "rows": "items",
       "searchLog": "Find a step",
-      "all": "All states"
+      "all": "All states",
+      "row": "Item",
+      "goTo": "Inspect failing item",
+      "expired": "payload_expired · This execution data has expired.",
+      "unavailable": "This item is unavailable in this snapshot.",
+      "fields": "Fields",
+      "array": "Collection",
+      "copyPath": "Copy field path",
+      "copied": "Copied",
+      "none": "No matching nodes",
+      "expand": "Expand inspector",
+      "minimize": "Back to canvas",
+      "keepSource": "Keep existing source",
+      "useNew": "Use inserted step",
+      "binding": "Still reads from",
+      "inputs": "Execution inputs",
+      "step": "Step",
+      "dragHint": "Drag a field into a setting or copy its path.",
+      "go": "Go",
+      "interpolate": "Copy expression",
+      "emptyList": "Empty collection"
     }
   },
   "connections": {

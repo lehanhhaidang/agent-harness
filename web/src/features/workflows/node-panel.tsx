@@ -1,17 +1,16 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { type FocusEvent, useState } from "react";
+import { type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, cx, Input } from "@/shared/ui";
+import { Button, Input } from "@/shared/ui";
 
 import type { Problem } from "./checks";
 import { type FieldIssue, LeaveSettingContext } from "./field-issues";
 import { type Graph, type GraphNode, upstreamOf, variablesFor } from "./graph";
 import { NodeSettings } from "./node-settings";
 import { useProblemText } from "./problem-text";
-import { LastRun } from "./run-panel";
 import { STRUCTURE_CODES } from "./use-workflow-problems";
 import { WebhookAddress } from "./webhook-address";
 
@@ -20,19 +19,17 @@ export type NodePanelProps = {
   graph: Graph;
   /** This step's problems that show now. */
   problems: Problem[];
-  runId: string | null;
   workflowId: string;
   onChange: (change: Partial<GraphNode>) => void;
   onLeave: (setting: string) => void;
   onDelete: () => void;
 };
 
-/** The selected step's title, settings, and last run (spec P4-06, items 3 and 6). */
+/** The selected step's title and settings. */
 export function NodePanel(props: NodePanelProps) {
   const { t } = useTranslation();
   const text = useProblemText();
   const { node } = props;
-  const [tab, setTab] = useState<"settings" | "run">("settings");
   const issueOf = (setting: string): FieldIssue => {
     const found = props.problems.find((problem) => problem.setting === setting);
     return { setting, message: found ? text.message(found) : null };
@@ -71,50 +68,29 @@ export function NodePanel(props: NodePanelProps) {
           )}
         </div>
       </div>
-      <div role="tablist" className="flex gap-2 border-b border-border">
-        {(["settings", "run"] as const).map((name) => (
-          <button
-            key={name}
-            role="tab"
-            type="button"
-            aria-selected={tab === name}
-            onClick={() => setTab(name)}
-            className={cx(
-              "cursor-pointer px-2 pb-1 text-sm",
-              tab === name ? "border-b-2 border-primary" : "text-muted hover:text-foreground",
-            )}
+      <LeaveSettingContext.Provider value={props.onLeave}>
+        {general.map((problem) => (
+          <p
+            key={`${problem.code}:${problem.setting}`}
+            role="alert"
+            className="text-xs text-danger"
           >
-            {t(`workflows.tabs.${name}`)}
-          </button>
+            {text.message(problem)}
+          </p>
         ))}
-      </div>
-      {tab === "settings" ? (
-        <LeaveSettingContext.Provider value={props.onLeave}>
-          {general.map((problem) => (
-            <p
-              key={`${problem.code}:${problem.setting}`}
-              role="alert"
-              className="text-xs text-danger"
-            >
-              {text.message(problem)}
-            </p>
-          ))}
-          <NodeSettings
-            key={node.key}
-            upstream={props.graph.nodes.filter((n) => upstreamOf(props.graph, node.key).has(n.key))}
-            node={node}
-            settings={node.settings}
-            variables={variablesFor(props.graph, node.key)}
-            issueOf={issueOf}
-            onChange={(settings) => props.onChange({ settings })}
-          />
-          {node.type === "start" && node.settings.webhook ? (
-            <WebhookAddress workflowId={props.workflowId} />
-          ) : null}
-        </LeaveSettingContext.Provider>
-      ) : (
-        <LastRun runId={props.runId} nodeKey={node.key} />
-      )}
+        <NodeSettings
+          key={node.key}
+          upstream={props.graph.nodes.filter((n) => upstreamOf(props.graph, node.key).has(n.key))}
+          node={node}
+          settings={node.settings}
+          variables={variablesFor(props.graph, node.key)}
+          issueOf={issueOf}
+          onChange={(settings) => props.onChange({ settings })}
+        />
+        {node.type === "start" && node.settings.webhook ? (
+          <WebhookAddress workflowId={props.workflowId} />
+        ) : null}
+      </LeaveSettingContext.Provider>
     </aside>
   );
 }

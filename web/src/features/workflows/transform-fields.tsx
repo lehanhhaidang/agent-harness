@@ -1,7 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { droppedPath, parsePath } from "./rule-settings";
+import { droppedPath, parsePath, relativePath } from "./rule-settings";
 import { handlesOf } from "./graph";
 import type { SettingsProps } from "./node-settings";
 import { list, record, schemaProblem, sampleProblem, draftSchema } from "./transform-config";
@@ -99,9 +99,7 @@ export function Field({ name, value, set, choices, kind, options, bind }: FieldP
                   bind({ node_key, port, path });
                   return;
                 }
-                const index = path.findIndex((k) => typeof k === "number");
-                const relative = path.slice(index + 1);
-                set(index >= 0 && relative[0] === "json" ? relative.slice(1) : relative);
+                set(relativePath(data));
               }
             : undefined
         }

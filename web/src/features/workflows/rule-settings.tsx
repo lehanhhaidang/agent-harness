@@ -138,13 +138,36 @@ export function droppedPath(raw: string) {
       Array.isArray(data.path) &&
       data.path.every((k: unknown) => typeof k === "string" || Number.isSafeInteger(k))
     )
-      return data as { node_key: string; port: string; path: Path; kind: string };
+      return data as {
+        node_key: string;
+        port: string;
+        path: Path;
+        kind: string;
+        linked?: boolean;
+        rowIndex?: number;
+      };
   } catch {
     return null;
   }
   return null;
 }
-function PathInput({ path, update, kind }: { path: Path; update: ChangeRule; kind: string }) {
+export function relativePath(data: NonNullable<ReturnType<typeof droppedPath>>) {
+  const row =
+    typeof data.rowIndex === "number" && typeof data.path[data.rowIndex] === "number"
+      ? data.rowIndex
+      : data.path.findIndex((k) => typeof k === "number");
+  if (row < 0) return data.path;
+  return data.path.slice(row + (data.linked && data.path[row + 1] === "json" ? 2 : 1));
+}
+export function PathInput({
+  path,
+  update,
+  kind,
+}: {
+  path: Path;
+  update: ChangeRule;
+  kind: string;
+}) {
   const { t } = useTranslation();
   const [invalid, setInvalid] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -162,9 +185,8 @@ function PathInput({ path, update, kind }: { path: Path; update: ChangeRule; kin
           const mismatch = kind !== "presence" && kind !== data.kind;
           setInvalid(mismatch);
           if (mismatch) return;
-          const row = data.path.findIndex((k) => typeof k === "number");
           setEditing(null);
-          update({ path: data.path.slice(row + 1) });
+          update({ path: relativePath(data) });
         }}
         onBlur={() => setEditing(null)}
         onChange={(event) => {

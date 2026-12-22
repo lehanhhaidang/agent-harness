@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -65,6 +65,7 @@ export function RunDialog({
   const start = useMutation(runWorkflowTestMutation());
   const preview = useMutation(planWorkflowTestMutation());
   const plan = preview.data;
+  const confirming = useRef(false);
   const failure = start.error ?? preview.error;
   const startNode = graph.nodes.find((node) => node.type === "start");
   const inputs = Object.entries(
@@ -94,18 +95,24 @@ export function RunDialog({
       error={bodyError ?? (failure ? (apiErrorCode(failure) ?? errorText(failure)) : null)}
       pending={start.isPending || preview.isPending}
       onOpen={() => {
+        confirming.current = false;
         start.reset();
         preview.reset();
         setBodyError(null);
       }}
       onSubmit={(form, close) => {
         if (plan && preview.variables) {
+          if (confirming.current) return;
+          confirming.current = true;
           start.mutate(
             {
               path: { workflow_id: workflowId },
               body: { ...preview.variables.body, confirm_actions: true, plan_id: plan.plan_id },
             },
             {
+              onError: () => {
+                confirming.current = false;
+              },
               onSuccess: (result) => {
                 onStarted(result.run_id);
                 close();
@@ -165,6 +172,7 @@ export function RunDialog({
           <Button
             type="button"
             variant="secondary"
+            disabled={start.isPending}
             onClick={() => {
               preview.reset();
               start.reset();
@@ -203,14 +211,6 @@ export function RunDialog({
 }
 
 /** A node's inputs, outputs, and error in a run (spec P4-06, item 6). */
-export function LastRun({ runId, nodeKey }: { runId: string | null; nodeKey: string }) {
-  const { t } = useTranslation();
-  const run = useRun(runId);
-  if (!runId) return <p className="text-sm text-muted">{t("workflows.noRun")}</p>;
-  if (!run.data) return null;
-  return <NodeRunDetails run={run.data} nodeKey={nodeKey} />;
-}
-
 export function NodeRunDetails({ run, nodeKey }: { run: WorkflowRunResponse; nodeKey: string }) {
   const { t } = useTranslation();
   const node = run.nodes.find((item) => item.key === nodeKey);

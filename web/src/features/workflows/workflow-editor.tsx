@@ -30,7 +30,6 @@ import {
   type GraphNode,
   newKey,
   type NodeKind,
-  handlesOf,
   withCatalog,
   STARTER_SETTINGS,
   toFlow,
@@ -38,6 +37,7 @@ import {
 import { EDGE_COLORS, EDGE_OPTIONS, useCanvasColorMode } from "./canvas-style";
 import { useCurrentAdmin } from "@/features/session";
 import { outdated } from "./canvas-run";
+import { insertStep, type Insertion } from "./insertion";
 import { NodePicker, STEP_MIME } from "./node-picker";
 import { Inspector, Timeline } from "./inspector";
 import { Button } from "@/shared/ui";
@@ -108,13 +108,23 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   const account = admin.workspace_id + "." + admin.account_id;
   const [recent, setRecent] = useNodePreferences(account + ".recent");
   const [favorites, setFavorites] = useNodePreferences(account + ".favorites");
-  const [picker, setPicker] = useState<{
+  const opener = useRef<HTMLElement | null>(null);
+  const [picker, showPicker] = useState<{
     at: { x: number; y: number };
     edge?: Edge;
     source?: string;
     port?: string;
   } | null>(null);
+  function setPicker(next: typeof picker) {
+    if (next && !picker)
+      opener.current =
+        document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+          ? document.activeElement
+          : trigger.current;
+    showPicker(next);
+  }
   const [undo, setUndo] = useState<{ before: Graph; after: string } | null>(null);
+  const [offer, setOffer] = useState<Insertion | null>(null);
   const [incompatible, setIncompatible] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -125,7 +135,8 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
   function close() {
     setPicker(null);
     setIncompatible(false);
-    trigger.current?.focus();
+    const origin = opener.current;
+    (origin?.isConnected ? origin : trigger.current)?.focus();
   }
   function undoInsertion() {
     if (!undo || undo.after !== JSON.stringify(draft)) return;
@@ -134,6 +145,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
     setEdges(old.edges);
     setSelected(null);
     setUndo(null);
+    setOffer(null);
   }
 
   const graph = useMemo(() => withCatalog(draft, workflow.catalog), [draft, workflow.catalog]);
@@ -203,10 +215,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
     const port = picker?.edge?.sourceHandle ?? picker?.port ?? "out";
     let nextEdges = edges;
     if (source && picker) {
-      if (
-        !def.input_ports.length ||
-        (picker?.edge && (!handlesOf(node).includes("out") || def.input_ports.length !== 1))
-      ) {
+      if (!def.input_ports.length) {
         setIncompatible(true);
         return;
       }
@@ -217,21 +226,23 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
           port,
           path: [upstream.definition.collection_fields[0]],
         };
-      nextEdges = addEdge(
-        { source, target: key, sourceHandle: port, targetHandle: def.input_ports[0] ?? "in" },
-        edges.filter((e) => e.id !== picker.edge?.id),
-      );
-      if (picker.edge)
+      if (picker.edge) {
+        const edge = draft.edges[edges.findIndex((e) => e.id === picker.edge?.id)];
+        const inserted = edge && insertStep(draft, edge, { ...node, definition: def });
+        if (!inserted) {
+          setIncompatible(true);
+          return;
+        }
+        nextEdges = toFlow(inserted.after).edges;
+        setOffer(inserted.target ? inserted : null);
+      } else {
+        setOffer(null);
         nextEdges = addEdge(
-          {
-            source: key,
-            sourceHandle: "out",
-            target: picker.edge.target,
-            targetHandle: picker.edge.targetHandle ?? "in",
-          },
-          nextEdges,
+          { source, target: key, sourceHandle: port, targetHandle: def.input_ports[0] ?? "in" },
+          edges,
         );
-    }
+      }
+    } else setOffer(null);
     const nextNodes = [...nodes, ...toFlow({ nodes: [node], edges: [] }).nodes];
     setUndo({
       before: draft,
@@ -316,7 +327,10 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
           />
         ) : null}
         {incompatible ? (
-          <div role="alert" className="absolute top-14 left-64 z-30 bg-surface p-2 text-danger">
+          <div
+            role="alert"
+            className="absolute top-14 left-2 z-30 md:left-80 bg-surface p-2 text-danger"
+          >
             {t("workflows.editor.incompatible")}
           </div>
         ) : null}
@@ -400,7 +414,10 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
               // Land the step centred under the pointer, not by its top-left corner.
               addNode(kind, { x: at.x - DROP_OFFSET.x, y: at.y - DROP_OFFSET.y });
             }}
-            onNodeClick={(_, item) => setSelected(item.id)}
+            onNodeClick={(_, item) => {
+              setSelected(item.id);
+              setInspect(false);
+            }}
             onPaneClick={() => {
               setSelected(null);
               setInspect(false);
@@ -448,6 +465,38 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
                   </Button>
                 ))}
             </Panel>
+            {offer && undo?.after === JSON.stringify(draft) ? (
+              <Panel
+                position="bottom-center"
+                className="flex flex-wrap items-center gap-2 rounded-panel border border-border bg-surface p-3 text-sm shadow-lg"
+              >
+                <span>
+                  <b>{offer.target}</b> {t("workflows.editor.binding")} <code>{offer.source}</code>
+                </span>
+                <Button variant="secondary" onClick={() => setOffer(null)}>
+                  {t("workflows.editor.keepSource")}
+                </Button>
+                {offer.redirect ? (
+                  <Button
+                    onClick={() => {
+                      const redirected = offer.redirect?.nodes.find((n) => n.key === offer.target);
+                      if (!redirected) return;
+                      const next = nodes.map((n) =>
+                        n.id === offer.target ? { ...n, data: { node: redirected } } : n,
+                      );
+                      setNodes(next);
+                      setUndo({
+                        ...undo,
+                        after: JSON.stringify({ ...draft, nodes: fromFlow(next, edges).nodes }),
+                      });
+                      setOffer(null);
+                    }}
+                  >
+                    {t("workflows.editor.useNew")}
+                  </Button>
+                ) : null}
+              </Panel>
+            ) : null}
             <ViewportPortal>
               {notes.map((note, i) => (
                 <div
@@ -487,6 +536,7 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
           <Inspector
             key={current.key}
             expanded={inspect}
+            onExpand={setInspect}
             close={() => {
               setSelected(null);
               setInspect(false);
@@ -504,7 +554,6 @@ function Editor({ workflow, onRestored }: { workflow: WorkflowResponse; onRestor
               node={current}
               graph={graph}
               problems={problems.shownFor(current.key)}
-              runId={runId}
               workflowId={workflow.id}
               onChange={(change) => updateNode(current.key, change)}
               onLeave={(setting) => problems.leave(current.key, setting)}
