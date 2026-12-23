@@ -90,11 +90,13 @@ export function MessageList({
     return () => observer.disconnect();
   }, [active]);
 
+  // `relative` keeps the messages' `sr-only` labels inside this scroll area. They are absolutely positioned,
+  // so without it they make the whole page as tall as the conversation.
   return (
     <div
       ref={listRef}
       onScroll={handleScroll}
-      className="min-h-0 flex-1 overflow-y-auto px-4 py-3"
+      className="relative min-h-0 flex-1 overflow-y-auto px-4 py-3"
       aria-live="polite"
     >
       {messages.length === 0 ? (
