@@ -115,6 +115,7 @@ from repositories.channels.connection_repository import (
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
+from repositories.embeddings.default_embedding_repository import SqlDefaultEmbeddingStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.evaluation.evaluation_repository import SqlEvaluationStore
 from repositories.evaluation.question_set_repository import SqlQuestionSetStore
@@ -381,6 +382,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         documents=SqlDocumentEmbeddingCache(session_factory),
         queries=RedisQueryEmbeddingCache(redis, settings.EMBEDDING_QUERY_CACHE_SECONDS),
         usage=SqlEmbeddingUsageLedger(session_factory),
+        defaults=SqlDefaultEmbeddingStore(session_factory),
     )
     files = FileService(
         store=LocalFileStore(Path(settings.STORAGE_FILES_ROOT)),

@@ -829,6 +829,22 @@ export const zEmbeddingCheckBody = z.object({
 });
 
 /**
+ * EmbeddingModelBody
+ */
+export const zEmbeddingModelBody = z.object({
+    model: z.string().min(1).max(200),
+    provider: z.string().min(1).max(64)
+});
+
+/**
+ * DefaultEmbeddingResponse
+ */
+export const zDefaultEmbeddingResponse = z.object({
+    automatic: z.boolean(),
+    embedding: zEmbeddingModelBody.nullable()
+});
+
+/**
  * EmbeddingProviderResponse
  */
 export const zEmbeddingProviderResponse = z.object({
@@ -2691,6 +2707,22 @@ export const zSegmentResponse = z.object({
 export const zSegmentPageResponse = z.object({
     items: z.array(zSegmentResponse),
     total: z.int()
+});
+
+/**
+ * SetDefaultEmbeddingBody
+ */
+export const zSetDefaultEmbeddingBody = z.object({
+    embedding: zEmbeddingModelBody.nullable()
+});
+
+/**
+ * SetDefaultEmbeddingResponse
+ */
+export const zSetDefaultEmbeddingResponse = z.object({
+    default: zDefaultEmbeddingResponse,
+    error_kind: zProviderErrorKind.nullable(),
+    ok: z.boolean()
 });
 
 /**
@@ -4657,6 +4689,18 @@ export const zVerifyDeploymentTokenResponse = zVerifyTokenResponse;
  * Successful Response
  */
 export const zListEmbeddingProvidersResponse = z.array(zEmbeddingProviderResponse);
+
+/**
+ * Successful Response
+ */
+export const zGetDefaultEmbeddingResponse = zDefaultEmbeddingResponse;
+
+export const zSetDefaultEmbeddingBody2 = zSetDefaultEmbeddingBody;
+
+/**
+ * Successful Response
+ */
+export const zSetDefaultEmbeddingResponse2 = zSetDefaultEmbeddingResponse;
 
 export const zCheckEmbeddingModelBody = zEmbeddingCheckBody;
 

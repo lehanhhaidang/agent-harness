@@ -15,7 +15,7 @@ Open **Knowledge** and click **Create knowledge base**. The wizard has three ste
      - **Parent-child:** small child chunks are searched, and their larger parent (a paragraph or the whole document) is given to the model, so it gets more context.
      - **Chunk preview** shows how a chosen file will be cut. Nothing is saved.
    - **Reader:** what extracts the text. **Built-in** reads all supported types, including PDFs with selectable text. **Docling** and **Unstructured** read scanned PDFs with OCR, if the operator installed them; a reader shows "not installed" or "not answering" otherwise. **Use the built-in reader when the chosen one fails** is off by default.
-   - **Embedding:** the provider and **Embedding model** (for example OpenAI `text-embedding-3-small`) used to search by meaning. The first provider you have set up is chosen for you. With **None (keywords only)**, only the exact words of the question are found: a question in other words, or in another language than the documents, finds little or nothing.
+   - **Embedding:** the provider and **Embedding model** (for example OpenAI `text-embedding-3-small`) used to search by meaning. It starts with the workspace's default embedding model (see [02-model-providers.md](02-model-providers.md)). With **None (keywords only)**, only the exact words of the question are found: a question in other words, or in another language than the documents, finds little or nothing.
 3. **Index:** documents are processed in the background. You can leave the page; a banner shows progress.
 
 You can also quickly create an empty knowledge base from an agent's **Knowledge** page and fill it later. It starts with the same embedding model.

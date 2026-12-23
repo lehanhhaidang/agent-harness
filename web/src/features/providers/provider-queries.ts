@@ -13,6 +13,8 @@ import {
   getContextWindowQueryKey,
   getCredentialsOptions,
   getCredentialsQueryKey,
+  getDefaultEmbeddingQueryKey,
+  listEmbeddingProvidersQueryKey,
   listCustomProvidersOptions,
   listCustomProvidersQueryKey,
   listProvidersOptions,
@@ -36,13 +38,15 @@ export function useCredentials(provider: string, enabled: boolean) {
   return useQuery({ ...getCredentialsOptions({ path: { provider } }), enabled });
 }
 
-/** Saving or deleting changes both the provider list (`configured`) and the stored values. */
+/** Saving or deleting changes the provider lists (`configured`), the stored values, and the default embedding. */
 function useInvalidateProvider() {
   const queryClient = useQueryClient();
   return (provider: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: listProvidersQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCredentialsQueryKey({ path: { provider } }) }),
+      queryClient.invalidateQueries({ queryKey: listEmbeddingProvidersQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: getDefaultEmbeddingQueryKey() }),
     ]);
 }
 

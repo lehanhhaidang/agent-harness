@@ -35,7 +35,7 @@ from models.knowledge import (
 )
 from models.managed_models import SystemCredential, WorkspaceManagedModel, WorkspaceModelUsage, WorkspaceQuota
 from models.mcp import McpServer, McpTool
-from models.providers import CustomProvider, ModelContextWindow, ProviderCredential
+from models.providers import CustomProvider, ModelContextWindow, ProviderCredential, WorkspaceDefaultEmbedding
 from models.sandbox import CodeSandboxSetting
 from models.system import SystemSetting
 from models.tool_policy import AppToolAttachment
@@ -105,5 +105,6 @@ __all__ = [
     "WorkflowVersion",
     "Workspace",
     "WorkspaceMember",
+    "WorkspaceDefaultEmbedding",
     "WorkspaceUploadLimits",
 ]

@@ -6,6 +6,9 @@ import {
   addDocumentsFromFilesMutation,
   cancelDocumentMutation,
   getAppKnowledgeOptions,
+  getDefaultEmbeddingOptions,
+  getDefaultEmbeddingQueryKey,
+  setDefaultEmbeddingMutation,
   getAppKnowledgeQueryKey,
   setAppKnowledgeMutation,
   testRetrievalMutation,
@@ -44,7 +47,6 @@ import {
   uploadKnowledgeFileMutation,
 } from "@/shared/api";
 
-import { defaultEmbedding } from "./default-embedding";
 import {
   FINISHED_DOCUMENT_STATUSES,
   INDEXING_POLL_MS,
@@ -77,12 +79,28 @@ export function useEmbeddingProviders() {
 }
 
 /**
- * What a new knowledge base starts with: the first configured provider that names a model, or keywords
- * only when there is none. `ready` is false until that is known.
+ * What a new knowledge base starts with: the workspace's default embedding model, or keywords only.
+ * `ready` is false until that is known.
  */
-export function useDefaultEmbedding(): { ready: boolean; embedding: Required<EmbeddingBody> } {
-  const providers = useEmbeddingProviders();
-  return { ready: !providers.isPending, embedding: defaultEmbedding(providers.data) };
+export function useNewBaseEmbedding(): { ready: boolean; embedding: Required<EmbeddingBody> } {
+  const query = useDefaultEmbedding();
+  return {
+    ready: !query.isPending,
+    embedding: query.data?.embedding ?? { provider: null, model: null },
+  };
+}
+
+export function useDefaultEmbedding() {
+  return useQuery(getDefaultEmbeddingOptions());
+}
+
+/** A failed test call is a normal answer (`ok: false`) that keeps the earlier default. */
+export function useSetDefaultEmbedding() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...setDefaultEmbeddingMutation(),
+    onSuccess: (result) => queryClient.setQueryData(getDefaultEmbeddingQueryKey(), result.default),
+  });
 }
 
 export function useRerankProviders() {

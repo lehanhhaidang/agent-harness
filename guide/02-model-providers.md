@@ -46,8 +46,19 @@ Enter a number yourself when the page says **Not detected**, which is always the
 
 You do not enter a separate key for embeddings. When a knowledge base uses OpenAI or OpenRouter for embeddings, it uses the key saved here. See [08-knowledge-bases.md](08-knowledge-bases.md).
 
+### Default embedding model
+
+New knowledge bases start with the model under **Default embedding model** on this page.
+
+- **Automatic** uses the first connected provider that has a suggested embedding model. It is not tested. Without one, new bases are searched by keywords only.
+- To choose one yourself, pick the provider and model and click **Test and save**. This sends one tiny request. If it fails, nothing is saved and the reason is shown.
+- If its key is deleted later, new bases go back to **Automatic** until the provider is connected again.
+
+Existing knowledge bases do not change; change theirs on their **Settings** page.
+
 ## Where a model is chosen
 
 - **Agent model:** on the agent's **Model** page.
+- **Embedding model:** on the knowledge base's **Settings** page.
 
 If a provider is not connected, the agent shows **Connect provider →**, which opens this page.

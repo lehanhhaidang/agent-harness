@@ -1,3 +1,4 @@
+export { DefaultEmbeddingPanel } from "./default-embedding-panel";
 export { KnowledgeWizard } from "./create/knowledge-wizard";
 export { ExternalConnectionsPage } from "./external-connections-page";
 export { KnowledgeListPage } from "./knowledge-list-page";

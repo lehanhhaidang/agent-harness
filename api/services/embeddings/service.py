@@ -24,12 +24,15 @@ from enums.providers import EmbeddingAvailability, EmbeddingPurpose, ManagedMode
 from libs.caller import AdminCaller, WorkspaceId
 from services.embeddings.contracts import (
     CancelCheck,
+    DefaultEmbedding,
+    DefaultEmbeddingStore,
     DocumentEmbeddingCache,
     EmbeddedTexts,
     EmbeddingCancelledError,
     EmbeddingCheck,
     EmbeddingCredentials,
     EmbeddingError,
+    EmbeddingModelChoice,
     EmbeddingPlugin,
     EmbeddingPluginCatalog,
     EmbeddingProviderSummary,
@@ -111,6 +114,7 @@ class EmbeddingService:
     jitter: Callable[[], float] = _default_jitter
     max_batch_retries: int = EMBEDDING_BATCH_MAX_RETRIES
     managed: ManagedModelNames | None = None
+    defaults: DefaultEmbeddingStore | None = None
 
     # ---------- admin ----------
 
@@ -128,6 +132,36 @@ class EmbeddingService:
             for p in self.plugins.all()
             if lent or p.manifest.name != MANAGED_PROVIDER
         ]
+
+    def default(self, caller: AdminCaller) -> DefaultEmbedding:
+        """The admin's choice while its provider offers it, else the first configured provider that names a model."""
+        providers = [p for p in self.list_providers(caller) if p.configured]
+        saved = self.defaults.get(caller.workspace_id) if self.defaults else None
+        if saved is not None and any(
+            p.name == saved.provider and (not p.models or saved.model in p.models) for p in providers
+        ):
+            return DefaultEmbedding(saved, automatic=False)
+        for provider in providers:
+            names = provider.models or provider.suggested_models
+            if names:
+                return DefaultEmbedding(EmbeddingModelChoice(provider.name, names[0]), automatic=True)
+        return DefaultEmbedding(None, automatic=True)
+
+    def set_default(self, caller: AdminCaller, choice: EmbeddingModelChoice | None) -> EmbeddingCheck:
+        """Save `choice` only after one test call with it worked; None goes back to automatic without a call.
+
+        Raises `ModelNotAvailableError` for a model the managed provider does not lend.
+        """
+        assert self.defaults is not None
+        if choice is None:
+            self.defaults.clear(caller.workspace_id)
+            return EmbeddingCheck(ok=True)
+        cleaned = EmbeddingModelChoice(choice.provider, choice.model.strip())
+        self.availability(caller.workspace_id, cleaned.provider, cleaned.model)
+        check = self.check(caller, cleaned.provider, cleaned.model)
+        if check.ok:
+            self.defaults.save(caller.workspace_id, cleaned)
+        return check
 
     def _suggested(self, workspace_id: WorkspaceId, plugin: EmbeddingPlugin, configured: set[str]) -> tuple[str, ...]:
         manifest = plugin.manifest

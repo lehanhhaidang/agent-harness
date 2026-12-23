@@ -78,6 +78,22 @@ class EmbeddingProviderSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class EmbeddingModelChoice:
+    provider: str
+    model: str
+
+
+@dataclass(frozen=True, slots=True)
+class DefaultEmbedding:
+    """What a new knowledge base starts with."""
+
+    choice: EmbeddingModelChoice | None
+    """None: keywords only."""
+    automatic: bool
+    """True when no admin chose it, or the chosen one cannot be used now."""
+
+
+@dataclass(frozen=True, slots=True)
 class EmbedDocumentsRequest:
     """Inputs for embedding a document's searchable chunks."""
 
@@ -178,6 +194,16 @@ class QueryEmbeddingCache(Protocol):
     def get(self, workspace_id: WorkspaceId, provider: str, model: str, text_hash: str) -> Vector | None: ...
 
     def put(self, workspace_id: WorkspaceId, provider: str, model: str, text_hash: str, vector: Vector) -> None: ...
+
+
+class DefaultEmbeddingStore(Protocol):
+    """The embedding model an admin chose for new knowledge bases, at most one per workspace."""
+
+    def get(self, workspace_id: WorkspaceId) -> EmbeddingModelChoice | None: ...
+
+    def save(self, workspace_id: WorkspaceId, choice: EmbeddingModelChoice) -> None: ...
+
+    def clear(self, workspace_id: WorkspaceId) -> None: ...
 
 
 class EmbeddingUsageLedger(Protocol):

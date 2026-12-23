@@ -29,6 +29,16 @@ class ProviderCredential(IdMixin, TimestampMixin, TypeBase):
     """Built-in suggested model IDs hidden by the workspace admin."""
 
 
+class WorkspaceDefaultEmbedding(IdMixin, TimestampMixin, TypeBase):
+    """The embedding model new knowledge bases of a workspace start with. Absent: chosen automatically."""
+
+    __tablename__ = "workspace_default_embeddings"
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), unique=True)
+    provider: Mapped[str] = mapped_column(String(PROVIDER_NAME_LENGTH))
+    model: Mapped[str] = mapped_column(String(MODEL_LENGTH))
+
+
 class CustomProvider(IdMixin, TimestampMixin, TypeBase):
     """A workspace-owned OpenAI-compatible model endpoint exposed as `custom:<slug>`.
 

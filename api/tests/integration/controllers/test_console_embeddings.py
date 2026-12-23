@@ -1,6 +1,13 @@
 """Embedding providers through the Admin API, and the offline check when a knowledge base picks one."""
 
+import pytest
 from fastapi.testclient import TestClient
+
+from enums.providers import ProviderErrorKind
+from providers.embedding.openai import OpenAIEmbeddingPlugin
+from services.embeddings.contracts import EmbeddingError, RawEmbeddings
+
+DEFAULT_URL = "/console/api/embedding-providers/default"
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
 
@@ -73,3 +80,56 @@ def test_check_reports_problems_without_raising(client: TestClient) -> None:
 
 def test_embedding_endpoints_need_a_session(client: TestClient) -> None:
     assert client.get("/console/api/embedding-providers").status_code == 401
+
+
+def test_default_embedding_is_automatic_until_one_is_chosen(client: TestClient) -> None:
+    csrf = signed_in(client)
+    assert client.get(DEFAULT_URL).json() == {"embedding": None, "automatic": True}
+
+    save_openai(client, csrf)
+    first = {"provider": "openai", "model": "text-embedding-3-small"}
+    assert client.get(DEFAULT_URL).json() == {"embedding": first, "automatic": True}
+
+
+def test_default_embedding_is_saved_only_when_the_test_call_works(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csrf = signed_in(client)
+    save_openai(client, csrf)
+    asked: list[str] = []
+
+    def embed(_plugin: object, _credentials: object, model: str, *_: object) -> RawEmbeddings:
+        asked.append(model)
+        if model == "refused":
+            raise EmbeddingError(ProviderErrorKind.AUTH, "refused")
+        return RawEmbeddings(vectors=[[1.0, 0.0]], input_tokens=1)
+
+    monkeypatch.setattr(OpenAIEmbeddingPlugin, "embed", embed)
+
+    def choose(model: str | None) -> dict:
+        embedding = {"provider": "openai", "model": model} if model else None
+        response = client.put(DEFAULT_URL, json={"embedding": embedding}, headers=csrf)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    large = {"embedding": {"provider": "openai", "model": "large"}, "automatic": False}
+    assert choose("large") == {"ok": True, "error_kind": None, "default": large}
+    assert choose("refused") == {"ok": False, "error_kind": "auth", "default": large}
+    assert client.get(DEFAULT_URL).json() == large
+
+    # Without the key it cannot be used; the choice is kept for when the key is back.
+    client.delete("/console/api/providers/openai/credentials", headers=csrf)
+    assert client.get(DEFAULT_URL).json() == {"embedding": None, "automatic": True}
+    save_openai(client, csrf)
+    assert client.get(DEFAULT_URL).json() == large
+
+    assert choose(None)["default"]["automatic"] is True
+    assert asked == ["large", "refused"]
+
+
+def test_default_embedding_needs_a_connected_provider(client: TestClient) -> None:
+    csrf = signed_in(client)
+    body = {"embedding": {"provider": "openai", "model": "text-embedding-3-small"}}
+    refused = client.put(DEFAULT_URL, json=body, headers=csrf).json()
+    assert (refused["ok"], refused["error_kind"]) == (False, "invalid_request")
+    assert client.get(DEFAULT_URL).json() == {"embedding": None, "automatic": True}
