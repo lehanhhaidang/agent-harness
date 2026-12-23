@@ -7,6 +7,7 @@ built container; nothing else constructs services or adapters.
 
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -129,6 +130,7 @@ from repositories.mcp.server_repository import SqlMcpServerStore
 from repositories.providers.context_window_repository import SqlContextWindowStore
 from repositories.providers.credential_repository import SqlCredentialStore
 from repositories.providers.custom_provider_repository import SqlCustomProviderStore
+from repositories.quotas.quota_repository import SqlQuotaStore
 from repositories.rate_limits.rate_limit_repository import SqlRateLimitSource
 from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
@@ -188,6 +190,8 @@ from services.mcp.run import McpToolService
 from services.mcp.service import McpServerService
 from services.providers.service import ProviderService
 from services.providers.windows import ContextWindowService
+from services.quotas.contracts import BYTES_PER_MB
+from services.quotas.service import QuotaService
 from services.rate_limits.service import RateLimitService
 from services.readiness.service import ReadinessService
 from services.retrieval.rerank import RerankService
@@ -195,6 +199,7 @@ from services.retrieval.service import RetrievalService
 from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
 from services.setup_agent.service import SetupAgentChatConfigs, SetupAgentService
+from services.system.contracts import SystemLimits
 from services.system.health import HealthService
 from services.system.models import ModelPlugins, SystemModelService
 from services.system.settings import SystemSettingsService
@@ -243,13 +248,6 @@ class ChatTransportSettings:
 
 
 @dataclass(frozen=True, slots=True)
-class ApiTransportSettings:
-    """Values the `/v1` transport needs; handlers never read settings directly."""
-
-    blocking_timeout_seconds: int
-
-
-@dataclass(frozen=True, slots=True)
 class Resources:
     """Process-wide connections, closed on shutdown."""
 
@@ -276,6 +274,7 @@ class ApplicationServices:
     system_settings: SystemSettingsService
     system_workspaces: SystemWorkspaceService
     system_models: SystemModelService
+    quotas: QuotaService
     registration: RegistrationService
     providers: ProviderService
     context_windows: ContextWindowService
@@ -312,7 +311,6 @@ class ApplicationServices:
     readiness: ReadinessService
     api_keys: ApiKeyService
     api_admission: ApiAdmissionService
-    api_transport: ApiTransportSettings
     usage: UsageService
     files: FileService
     embeddings: EmbeddingService
@@ -375,6 +373,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         build_reader_registry(_optional_readers(settings)),
         ContextWindowService(catalog, SqlContextWindowStore(session_factory), lent_models.upstream),
     )
+    limits = system_settings.limits
     embeddings = EmbeddingService(
         plugins=embedding_plugins,
         managed=lent_models,
@@ -386,7 +385,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
     files = FileService(
         store=LocalFileStore(Path(settings.STORAGE_FILES_ROOT)),
         limits=SqlUploadLimitsStore(session_factory),
-        ceiling_bytes=settings.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024,
+        read_ceiling=lambda: limits().max_file_mb * BYTES_PER_MB,
         new_id=new_id,
     )
     knowledge_store, app_knowledge_store = SqlKnowledgeStore(session_factory), SqlAppKnowledgeStore(session_factory)
@@ -414,13 +413,10 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         reranker=rerank,
         graph=graphs,
     )
-    rate_limit_ceilings = RateLimitCeilings(
-        messages_per_end_user_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_END_USER_PER_MINUTE,
-        messages_per_deployment_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_DEPLOYMENT_PER_MINUTE,
-        max_active_runs=settings.RATE_LIMIT_CEILING_MAX_ACTIVE_RUNS,
-        session_starts_per_ip_per_minute=settings.RATE_LIMIT_CEILING_SESSION_STARTS_PER_IP_PER_MINUTE,
-        messages_per_api_key_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_API_KEY_PER_MINUTE,
-    )
+
+    def rate_limit_ceilings() -> RateLimitCeilings:
+        return RateLimitCeilings(**limits().rates.model_dump())
+
     rate_limits = RateLimitService(
         source=SqlRateLimitSource(session_factory),
         limiter=RedisSlidingWindowLimiter(redis),
@@ -453,7 +449,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         cipher=AesGcmCredentialCipher(derive_key(master_key, "mcp-connections")),
         now=time.time,
         limits=McpLimits(
-            max_servers=settings.MCP_MAX_SERVERS_PER_WORKSPACE,
+            max_servers=lambda: limits().mcp_servers_per_workspace,
             max_tools=settings.MCP_MAX_TOOLS_PER_SERVER,
             default_timeout_seconds=settings.MCP_TIMEOUT_SECONDS,
             max_timeout_seconds=settings.MCP_MAX_TIMEOUT_SECONDS,
@@ -589,7 +585,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         pauses=approvals,
     )
     connections, channel_lifecycle, channel_chat = _channel_slice(
-        settings, session_factory, redis, outbound, master_key, chat_service, approvals, run_events
+        settings, limits, session_factory, redis, outbound, master_key, chat_service, approvals, run_events
     )
     workflow = _workflow_slice(
         settings,
@@ -608,6 +604,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             audit=audit_log,
             connections=connections,
             http_credential_key=derive_key(master_key, "http-credentials"),
+            limits=limits,
         ),
         run_ended,
     )
@@ -622,7 +619,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         embeddings=embeddings,
         managed=lent_models,
     )
-    evaluation = _evaluation_slice(settings, session_factory, redis, chat_runs, chat_store, scoring)
+    evaluation = _evaluation_slice(settings, limits, session_factory, redis, chat_runs, chat_store, scoring)
     services = ApplicationServices(
         setup_agent=setup_agent,
         workflows=workflow.workflows,
@@ -656,6 +653,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         profile=ProfileService(accounts),
         system_settings=system_settings,
         system_workspaces=SystemWorkspaceService(SqlWorkspaceDirectory(session_factory), utcnow),
+        quotas=QuotaService(SqlQuotaStore(session_factory)),
         system_models=SystemModelService(
             plugins=ModelPlugins(catalog, embedding_plugins, rerank_plugins),
             store=SqlSystemModelStore(session_factory),
@@ -716,7 +714,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
             widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
             rate_limit_ceilings=rate_limit_ceilings,
-            max_per_app=settings.DEPLOYMENT_MAX_PER_APP,
+            max_per_app=lambda: limits().deployments_per_agent,
             admin_tools=admin_db,
             channel_hooks=channel_lifecycle,
         ),
@@ -739,7 +737,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             idle_timeout_seconds=settings.CHAT_SSE_IDLE_TIMEOUT_SECONDS,
         ),
         readiness=ReadinessService(source=SqlReadinessSource(session_factory), tools=AppToolStates(tool_policies)),
-        api_keys=ApiKeyService(store=api_key_store, max_keys=settings.API_MAX_KEYS_PER_DEPLOYMENT),
+        api_keys=ApiKeyService(store=api_key_store, max_keys=lambda: limits().api_keys_per_deployment),
         api_admission=ApiAdmissionService(
             store=api_key_store,
             directory=public_apps,
@@ -747,7 +745,6 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             host_tokens=host_tokens,
             clock=utcnow,
         ),
-        api_transport=ApiTransportSettings(blocking_timeout_seconds=settings.API_BLOCKING_TIMEOUT_SECONDS),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,
         embeddings=embeddings,
@@ -805,6 +802,7 @@ class _EvaluationSlice:
 
 def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the evaluation slice
     settings: HarnessSettings,
+    limits: Callable[[], SystemLimits],
     session_factory: sessionmaker[Session],
     redis: Redis,
     chat_runs: ChatRunService,
@@ -815,7 +813,7 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
     queue = CeleryEvaluationQueue(settings.REDIS_URL)
     return _EvaluationSlice(
         scoring=scoring,
-        question_sets=QuestionSetService(question_sets, Spreadsheets(), settings.EVALUATION_MAX_ROWS),
+        question_sets=QuestionSetService(question_sets, Spreadsheets(), lambda: limits().questions_per_set),
         runs=EvaluationRunService(
             store=store,
             question_sets=question_sets,
@@ -824,7 +822,7 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             credentials=chat_runs.credentials,
             queue=queue,
             workbooks=Spreadsheets(),
-            max_active=settings.EVALUATION_MAX_ACTIVE_RUNS,
+            max_active=lambda: limits().evaluations_at_once,
         ),
         worker=EvaluationWorker(
             store=store,
@@ -865,6 +863,7 @@ def _knowledge_graphs(  # noqa: PLR0913 - composition root helper wiring the kno
 
 def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channels slice
     settings: HarnessSettings,
+    limits: Callable[[], SystemLimits],
     session_factory: sessionmaker[Session],
     redis: Redis,
     outbound: GuardedOutboundHttp,
@@ -888,7 +887,7 @@ def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channe
         cipher=AesGcmCredentialCipher(derive_key(master_key, "channel-connections")),
         usages=SqlConnectionUsages(session_factory),
         new_id=lambda: ConnectionId(new_id()),
-        max_per_workspace=settings.CHANNEL_MAX_PER_WORKSPACE,
+        max_per_workspace=lambda: limits().channels_per_workspace,
         seen_chats=seen_chats,
         on_credentials_changed=on_credentials_changed,
     )
@@ -983,7 +982,7 @@ def _optional_readers(settings: HarnessSettings) -> OptionalReaders:
     )
 
 
-def _run_limits(settings: HarnessSettings) -> RunLimits:
+def _run_limits(settings: HarnessSettings, limits: Callable[[], SystemLimits]) -> RunLimits:
     return RunLimits(
         max_items=settings.WORKFLOW_MAX_FOR_EACH_ITEMS,
         max_working_seconds=settings.WORKFLOW_RUN_MAX_SECONDS,
@@ -993,7 +992,7 @@ def _run_limits(settings: HarnessSettings) -> RunLimits:
         retry_max_seconds=settings.WORKFLOW_RETRY_MAX_SECONDS,
         send_retry_seconds=settings.WORKFLOW_SEND_RETRY_SECONDS,
         requeue_after_seconds=settings.WORKFLOW_REQUEUE_SECONDS,
-        retention_days=settings.WORKFLOW_RUN_RETENTION_DAYS,
+        retention_days=lambda: limits().workflow_run_days,
         webhook_calls_per_minute=settings.WORKFLOW_WEBHOOK_CALLS_PER_MINUTE,
     )
 
@@ -1015,6 +1014,7 @@ class WorkflowParts:
     audit: SqlAuditLog
     connections: ConnectionService
     http_credential_key: bytes
+    limits: Callable[[], SystemLimits]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1057,14 +1057,14 @@ def _workflow_slice(
         store=SqlHttpCredentialStore(session_factory),
         cipher=AesGcmCredentialCipher(parts.http_credential_key),
         new_id=lambda: HttpCredentialId(new_id()),
-        max_per_workspace=settings.HTTP_CREDENTIAL_MAX_PER_WORKSPACE,
+        max_per_workspace=lambda: parts.limits().http_credentials_per_workspace,
     )
     resources = WorkflowResources(
         SqlResourceStore(session_factory),
         parts.files.store,
         GuardedResourceHttp(parts.outbound, parts.outbound, settings.TOOL_DOWNLOAD_MAX_BYTES),
-        _run_limits(settings),
-        parts.files.ceiling_bytes,
+        _run_limits(settings, parts.limits),
+        lambda: parts.files.ceiling_bytes,
         Spreadsheets(),
         BuiltinReader(),
         http_credentials,
@@ -1074,7 +1074,7 @@ def _workflow_slice(
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
         tools=ServiceWorkflowTools(parts.tools, parts.audit),
         knowledge=RetrievalWorkflowKnowledge(parts.retrieval),
-        limits=_run_limits(settings),
+        limits=_run_limits(settings, parts.limits),
         agents=agents,
         requests=requests,
         clock=utcnow,

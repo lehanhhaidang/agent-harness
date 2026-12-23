@@ -60,7 +60,7 @@ def new_secret() -> str:
 @dataclass(frozen=True, slots=True)
 class ApiKeyService:
     store: ApiKeyStore
-    max_keys: int
+    max_keys: Callable[[], int]
     make_secret: Callable[[], str] = new_secret
 
     def create(
@@ -86,7 +86,7 @@ class ApiKeyService:
                 key_prefix=secret[:DISPLAY_PREFIX_LENGTH],
                 key_hash=digest(secret),
             ),
-            max_keys=self.max_keys,
+            max_keys=self.max_keys(),
         )
         return CreatedApiKey(record=record, secret=secret)
 

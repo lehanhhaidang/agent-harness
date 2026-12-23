@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import App, PromptVersion
+from repositories.quotas.quota_repository import require_room
 from services.apps.contracts import (
     AppId,
     AppNameTakenError,
@@ -44,6 +45,7 @@ class SqlAppStore:
     ) -> AppRecord:
         try:
             with self._sessions.begin() as session:
+                require_room(session, workspace_id, agents=1)
                 app = App(
                     workspace_id=workspace_id,
                     name=settings.name,

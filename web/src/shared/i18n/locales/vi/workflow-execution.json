@@ -43,6 +43,7 @@
         "file_missing": "File này không còn nữa.",
         "file_required": "Bước này cần một file.",
         "file_too_large": "File quá lớn.",
+        "storage_quota_reached": "Workspace không còn đủ dung lượng cho file này.",
         "forbidden": "Bạn không có quyền làm việc này.",
         "graphql_errors": "Dịch vụ GraphQL trả về lỗi.",
         "http_status": "Dịch vụ từ chối yêu cầu.",

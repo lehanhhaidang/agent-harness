@@ -149,7 +149,7 @@ def _archive(step: Step, resources: WorkflowResources, config: Compression, rows
     for row in rows:
         entry = read_file(step, resources, row["json"])
         total += len(entry[1])
-        if total > resources.ceiling:
+        if total > resources.ceiling():
             raise NodeFailedError("archive_limit_exceeded")
         inputs.append(entry)
     return compress(inputs, config, resources)

@@ -24,6 +24,7 @@ from models import (
     WorkflowTableRow,
     WorkflowVersion,
 )
+from repositories.quotas.quota_repository import require_room
 from services.workflows.resources import ClaimInfo, FileRef, TableInfo
 from services.workflows.run_contracts import NodeFailedError, WorkflowRunId
 
@@ -120,6 +121,7 @@ class SqlResourceStore:
 
     def add_file(self, ws: WorkspaceId, run: WorkflowRunId | None, ref: FileRef) -> None:
         with self.sessions.begin() as session:
+            require_room(session, ws, storage_bytes=ref.size)
             row = WorkflowFile(
                 workspace_id=ws, run_id=run, filename=ref.name, mime=ref.mime, size=ref.size, expires_at=ref.expires_at
             )

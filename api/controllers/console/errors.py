@@ -140,6 +140,13 @@ from services.providers.contracts import (
     ProvidersError,
     UnknownProviderError,
 )
+from services.quotas.contracts import (
+    AgentQuotaReachedError,
+    DocumentQuotaReachedError,
+    KnowledgeBaseQuotaReachedError,
+    QuotaReachedError,
+    StorageQuotaReachedError,
+)
 from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
 from services.setup_agent.contracts import ProviderNotConfiguredError, SetupAgentError
 from services.system.contracts import (
@@ -222,6 +229,7 @@ ConsoleError = (
     | WorkflowsError
     | EvaluationsError
     | InvalidEvaluationRequestError
+    | QuotaReachedError
 )
 _CONSOLE_ERRORS = (
     SetupAgentError,
@@ -239,6 +247,7 @@ _CONSOLE_ERRORS = (
     WorkflowsError,
     EvaluationsError,
     InvalidEvaluationRequestError,
+    QuotaReachedError,
 )
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
@@ -269,6 +278,10 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ManagedModelNotFoundError: (status.HTTP_404_NOT_FOUND, "managed_model_not_found"),
     ManagedModelInUseError: (status.HTTP_409_CONFLICT, "managed_model_in_use"),
     ManagedNameReservedError: (status.HTTP_409_CONFLICT, "managed_name_reserved"),
+    AgentQuotaReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "agent_quota_reached"),
+    KnowledgeBaseQuotaReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "knowledge_base_quota_reached"),
+    DocumentQuotaReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "document_quota_reached"),
+    StorageQuotaReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "storage_quota_reached"),
     NameTakenError: (status.HTTP_409_CONFLICT, "name_taken"),
     UnsupportedModelKindError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unsupported_model_kind"),
     ProviderManagedError: (status.HTTP_403_FORBIDDEN, "provider_managed"),

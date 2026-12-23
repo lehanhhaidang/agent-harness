@@ -21,9 +21,7 @@ def files_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(integration_settings: HarnessSettings, files_root: Path) -> Iterator[TestClient]:
-    settings = integration_settings.model_copy(
-        update={"STORAGE_FILES_ROOT": str(files_root), "UPLOAD_MAX_FILE_SIZE_MB": 20}
-    )
+    settings = integration_settings.model_copy(update={"STORAGE_FILES_ROOT": str(files_root)})
     with TestClient(create_app(settings)) as test_client:
         yield test_client
 
@@ -31,7 +29,9 @@ def client(integration_settings: HarnessSettings, files_root: Path) -> Iterator[
 def signed_in(client: TestClient) -> dict[str, str]:
     client.post("/console/api/setup", json=OWNER)
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
-    return {"X-CSRF-Token": client.cookies["csrf_token"]}
+    csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
+    client.put("/console/api/system/limits", json={"max_file_mb": 20}, headers=csrf)
+    return csrf
 
 
 def create_kb(client: TestClient, csrf: dict[str, str], name: str = "HR") -> dict:

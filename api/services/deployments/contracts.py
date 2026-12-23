@@ -32,7 +32,7 @@ class RateLimitValues:
 
 @dataclass(frozen=True, slots=True)
 class RateLimitCeilings:
-    """Operator ceilings from the environment. 0: no ceiling."""
+    """The system admin's ceilings. 0: no ceiling."""
 
     messages_per_end_user_per_minute: int = 0
     messages_per_deployment_per_minute: int = 0

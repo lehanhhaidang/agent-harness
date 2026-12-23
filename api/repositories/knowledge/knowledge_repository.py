@@ -29,6 +29,7 @@ from models import (
 )
 from repositories.files.file_rows import delete_file_rows
 from repositories.knowledge.property_json import fields_json, fields_of
+from repositories.quotas.quota_repository import require_room
 from services.external_knowledge.contracts import ExternalApiId, ExternalApiNotFoundError
 from services.files.contracts import FileKey, StoredFile
 from services.knowledge.contracts import (
@@ -181,6 +182,7 @@ class SqlKnowledgeStore:
         try:
             with self._sessions.begin() as session:
                 _check_external(session, workspace_id, settings)
+                require_room(session, workspace_id, knowledge_bases=1)
                 kb = KnowledgeBase(workspace_id=workspace_id, **_columns(settings))
                 session.add(kb)
                 session.flush()
@@ -268,8 +270,10 @@ class SqlKnowledgeStore:
 
     def add_document(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, document: NewDocument) -> DocumentRecord:
         with self._sessions.begin() as session:
-            _load_kb(session, workspace_id, kb_id, lock=True)
+            kb = _load_kb(session, workspace_id, kb_id, lock=True)
             stored = document.file
+            if kb.managed is None:
+                require_room(session, workspace_id, documents=1, storage_bytes=stored.size_bytes)
             file = UploadedFile(
                 workspace_id=workspace_id,
                 storage_key=stored.key,
@@ -302,6 +306,7 @@ class SqlKnowledgeStore:
 
     def add_pending_file(self, workspace_id: WorkspaceId, file: StoredFile, created_by: AccountId) -> PendingFile:
         with self._sessions.begin() as session:
+            require_room(session, workspace_id, storage_bytes=file.size_bytes)
             row = _file_row(workspace_id, file, created_by)
             session.add(row)
             session.flush()
@@ -323,6 +328,7 @@ class SqlKnowledgeStore:
     ) -> list[DocumentRecord]:
         with self._sessions.begin() as session:
             _load_kb(session, workspace_id, kb_id, lock=True)
+            require_room(session, workspace_id, documents=len(file_ids))
             files = [_load_pending(session, workspace_id, file_id, lock=True) for file_id in file_ids]
             last = session.scalar(
                 select(func.max(Document.position)).where(

@@ -1,7 +1,7 @@
 """Workspace-owned workflow data and files. Storage paths never come from graph inputs."""
 
 import mimetypes
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -16,6 +16,7 @@ from libs.ids import new_id
 from services.files.contracts import FileKey, FileStore, StoredFileMissingError
 from services.http_credentials.contracts import HttpAuth, HttpCredentialReader
 from services.ingestion.contracts import DocumentReader
+from services.quotas.contracts import StorageQuotaReachedError
 from services.workflows.run_contracts import NodeFailedError, RunLimits, WorkflowRunId
 
 
@@ -101,7 +102,7 @@ class WorkflowResources:
     files: FileStore
     http: ResourceHttp
     limits: RunLimits
-    ceiling: int
+    ceiling: Callable[[], int]
     sheets: WorkbookCodec
     reader: DocumentReader
     credentials: HttpCredentialReader
@@ -114,7 +115,7 @@ class WorkflowResources:
 
         Delete bytes first so a storage failure leaves the record available for retry."""
         now = utcnow()
-        self.store.renew_used_files(now + timedelta(days=self.limits.retention_days))
+        self.store.renew_used_files(now + timedelta(days=self.limits.retention_days()))
         expired = self.store.expired_files(now)
         for ws, key in expired:
             self.files.delete(_key(ws, key))
@@ -124,14 +125,14 @@ class WorkflowResources:
     def save(self, ws: WorkspaceId, run: WorkflowRunId | None, name: str, data: bytes) -> FileRef:
         """Persist bounded bytes under a fresh ID. A failed insert removes its unreferenced bytes."""
         check_name(name)
-        if len(data) > self.ceiling:
+        if len(data) > self.ceiling():
             raise NodeFailedError("file_too_large")
         ref = FileRef(
             file_id=new_id(),
             name=name,
             mime=mimetypes.guess_type(name)[0] or "application/octet-stream",
             size=len(data),
-            expires_at=utcnow() + timedelta(days=self.limits.retention_days),
+            expires_at=utcnow() + timedelta(days=self.limits.retention_days()),
         )
         key = _key(ws, ref.file_id)
         self.files.save(key, data)
@@ -139,6 +140,8 @@ class WorkflowResources:
         try:
             self.store.add_file(ws, run, ref)
             recorded = True
+        except StorageQuotaReachedError as error:
+            raise NodeFailedError("storage_quota_reached") from error
         finally:
             if not recorded:
                 self.files.delete(key)
@@ -149,7 +152,7 @@ class WorkflowResources:
         ref = self.store.file(ws, key)
         if ref.expires_at <= utcnow():
             raise NodeFailedError("file_expired")
-        if ref.size > self.ceiling:
+        if ref.size > self.ceiling():
             raise NodeFailedError("file_too_large")
         try:
             return ref, self.files.load(_key(ws, key))

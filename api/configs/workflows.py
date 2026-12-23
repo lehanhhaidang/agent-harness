@@ -26,5 +26,4 @@ class WorkflowSettings(BaseSettings):
         default=300, ge=60, description="A run still waiting to start after this long is sent to the queue again."
     )
     WORKFLOW_MIN_SCHEDULE_MINUTES: int = Field(default=5, gt=0, description="Shortest time between scheduled runs.")
-    WORKFLOW_RUN_RETENTION_DAYS: int = Field(default=30, gt=0, description="Runs are deleted this long after they end.")
     WORKFLOW_WEBHOOK_CALLS_PER_MINUTE: int = Field(default=30, gt=0, description="Webhook calls one workflow accepts.")

@@ -172,8 +172,6 @@ class SystemModelStore(ManagedModelStore, Protocol):
 
     def usage(self, workspace_id: WorkspaceId, month: date) -> list[ModelTokens]: ...
 
-    def set_token_limit(self, workspace_id: WorkspaceId, monthly_tokens: int | None) -> None: ...
-
 
 def require_lent(
     names: ManagedModelNames | None,

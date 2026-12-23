@@ -40,7 +40,7 @@ def build(
     source = FakeRateLimitSource(limits=limits, active_runs=active_runs)
     limiter = InMemoryRateLimiter(now_ms=lambda: clock.ms)
     service = RateLimitService(
-        source=source, limiter=limiter, ceilings=ceilings or RateLimitCeilings(), clock=lambda: NOW
+        source=source, limiter=limiter, ceilings=lambda: ceilings or RateLimitCeilings(), clock=lambda: NOW
     )
     return service, source, limiter, clock
 

@@ -12,7 +12,6 @@ class McpSettings(BaseSettings):
             "Used for the OAuth redirect of MCP servers; never taken from a request."
         ),
     )
-    MCP_MAX_SERVERS_PER_WORKSPACE: int = Field(default=20, ge=0, description="MCP servers one workspace may add.")
     MCP_MAX_TOOLS_PER_SERVER: int = Field(default=100, gt=0, description="A server that lists more tools is refused.")
     MCP_TIMEOUT_SECONDS: int = Field(default=30, gt=0, description="Suggested timeout of one MCP call.")
     MCP_MAX_TIMEOUT_SECONDS: int = Field(default=300, gt=0, description="Longest timeout an admin may set per server.")

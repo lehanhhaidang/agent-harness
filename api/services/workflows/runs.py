@@ -180,7 +180,7 @@ class WorkflowRunService:
 
     def pins(self, caller: AdminCaller, workflow_id: WorkflowId) -> list[Pin]:
         self.workflows.get(caller.workspace_id, workflow_id)
-        cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days)
+        cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days())
         return [p for p in self.runs.pins(self._owner(caller, workflow_id)) if p.updated_at >= cutoff]
 
     def pin(self, caller: AdminCaller, workflow_id: WorkflowId, pin: Pin) -> None:
@@ -482,7 +482,7 @@ class WorkflowRunService:
         )
 
     def forget_old_runs(self) -> int:
-        cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days)
+        cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days())
         return self.runs.forget_before(cutoff)
 
     def _published(self, target: TriggerTarget) -> Graph:

@@ -7,7 +7,7 @@ Invariants:
   only ever returned masked. A token is sent only to the server it was issued for.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -129,7 +129,7 @@ class McpApproval:
 
 @dataclass(frozen=True, slots=True)
 class McpLimits:
-    max_servers: int = 20
+    max_servers: Callable[[], int] = lambda: 20
     max_tools: int = 100
     default_timeout_seconds: int = 30
     max_timeout_seconds: int = 300

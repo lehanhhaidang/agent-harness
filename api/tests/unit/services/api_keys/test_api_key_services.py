@@ -139,7 +139,7 @@ ADMIN = AdminCaller(workspace_id=WORKSPACE, account_id=AccountId(uuid4()), role=
 
 def test_created_key_returns_the_secret_once_and_stores_prefix_and_digest() -> None:
     store = Store()
-    created = ApiKeyService(store=store, max_keys=10, make_secret=lambda: SECRET).create(
+    created = ApiKeyService(store=store, max_keys=lambda: 10, make_secret=lambda: SECRET).create(
         ADMIN, DEPLOYMENT, name=" Telegram ", identity_mode=ApiKeyIdentityMode.SERVER_KEY
     )
 
@@ -157,7 +157,7 @@ def test_created_key_returns_the_secret_once_and_stores_prefix_and_digest() -> N
 @pytest.mark.parametrize("name", ["", "  ", "x" * 129])
 def test_invalid_key_names_are_refused(name: str) -> None:
     with pytest.raises(InvalidApiKeySettingsError):
-        ApiKeyService(store=Store(), max_keys=10).create(
+        ApiKeyService(store=Store(), max_keys=lambda: 10).create(
             ADMIN, DEPLOYMENT, name=name, identity_mode=ApiKeyIdentityMode.SERVER_KEY
         )
 

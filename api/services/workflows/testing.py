@@ -225,7 +225,7 @@ class Planner:
         node = self.graph.by_key[pin.key]
         if pin.signature != signature(self.graph, node):
             raise TestProblemError("pin_schema_mismatch")
-        if pin.updated_at < self.now - timedelta(days=self.limits.retention_days):
+        if pin.updated_at < self.now - timedelta(days=self.limits.retention_days()):
             raise TestProblemError("test_data_expired")
         return fixture(node, pin.handle, pin.outputs, self.limits)
 

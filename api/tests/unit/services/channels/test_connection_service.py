@@ -47,7 +47,7 @@ def service(
         cipher=AesGcmCredentialCipher(b"c" * 32),
         usages=usages or FixedUsages(),
         new_id=lambda: ConnectionId(uuid4()),
-        max_per_workspace=limit,
+        max_per_workspace=lambda: limit,
     )
 
 

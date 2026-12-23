@@ -16,7 +16,6 @@ from services.system.models import SystemCredentialView, WorkspaceModelsView
 
 router = APIRouter(prefix="/console/api/system", tags=["system"])
 
-MAX_TOKENS = 10**15
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -67,10 +66,6 @@ class ModelUpstreamRequest(BaseModel):
 class AddWorkspaceModelRequest(ModelUpstreamRequest):
     alias: ModelName = Field(description="The name the workspace sees. It cannot be changed later.")
     kind: ManagedModelKind
-
-
-class TokenLimitRequest(BaseModel):
-    monthly_tokens: Annotated[int, Field(ge=0, le=MAX_TOKENS)] | None = Field(description="Empty: no limit.")
 
 
 class WorkspaceModelResponse(BaseModel):
@@ -221,11 +216,3 @@ def remove_workspace_model(
 ) -> None:
     """Refused with `managed_model_in_use` (and what uses it in `used_by`) unless `force`."""
     services.system_models.remove_model(WorkspaceId(workspace_id), ManagedModelId(model_id), force=force)
-
-
-@router.put("/workspaces/{workspace_id}/monthly-tokens", response_model=WorkspaceModelsResponse)
-def set_workspace_monthly_tokens(
-    workspace_id: UUID, body: TokenLimitRequest, caller: SystemAdminDep, services: ServicesDep
-) -> WorkspaceModelsResponse:
-    view = services.system_models.set_token_limit(caller, WorkspaceId(workspace_id), body.monthly_tokens)
-    return _workspace_models(view)

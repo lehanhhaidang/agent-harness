@@ -14,7 +14,12 @@ import {
   listSystemCredentialsQueryKey,
   listSystemProviderTypesOptions,
   removeWorkspaceModelMutation,
-  setWorkspaceMonthlyTokensMutation,
+  getSystemLimitsOptions,
+  getSystemLimitsQueryKey,
+  getWorkspaceQuotasOptions,
+  getWorkspaceQuotasQueryKey,
+  saveSystemLimitsMutation,
+  saveWorkspaceQuotasMutation,
   updateSystemCredentialMutation,
   type WorkspaceModelsResponse,
   getSetupStatusQueryKey,
@@ -111,11 +116,6 @@ export function useChangeWorkspaceModel(workspaceId: string) {
   return useMutation({ ...changeWorkspaceModelMutation(), onSuccess });
 }
 
-export function useSetMonthlyTokens(workspaceId: string) {
-  const onSuccess = useShowWorkspaceModels(workspaceId);
-  return useMutation({ ...setWorkspaceMonthlyTokensMutation(), onSuccess });
-}
-
 export function useRemoveWorkspaceModel(workspaceId: string) {
   const queryClient = useQueryClient();
   const refreshCredentials = useRefreshCredentials();
@@ -125,5 +125,40 @@ export function useRemoveWorkspaceModel(workspaceId: string) {
       const key = getWorkspaceModelsQueryKey({ path: { workspace_id: workspaceId } });
       await Promise.all([queryClient.invalidateQueries({ queryKey: key }), refreshCredentials()]);
     },
+  });
+}
+
+export function useSystemLimits() {
+  return useQuery(getSystemLimitsOptions());
+}
+
+export function useSaveSystemLimits() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...saveSystemLimitsMutation(),
+    onSuccess: (limits) => {
+      queryClient.setQueryData(getSystemLimitsQueryKey(), limits);
+      // Ceilings and quotas show on many pages of this workspace too.
+      return queryClient.invalidateQueries();
+    },
+  });
+}
+
+export function useWorkspaceQuotas(workspaceId: string) {
+  return useQuery({
+    ...getWorkspaceQuotasOptions({ path: { workspace_id: workspaceId } }),
+    refetchOnMount: "always",
+  });
+}
+
+export function useSaveWorkspaceQuotas(workspaceId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...saveWorkspaceQuotasMutation(),
+    onSuccess: (quotas) =>
+      queryClient.setQueryData(
+        getWorkspaceQuotasQueryKey({ path: { workspace_id: workspaceId } }),
+        quotas,
+      ),
   });
 }

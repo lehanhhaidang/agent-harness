@@ -24,8 +24,8 @@ from models import (
     Workspace,
     WorkspaceManagedModel,
     WorkspaceModelUsage,
-    WorkspaceQuota,
 )
+from repositories.quotas.quota_repository import quotas_in_force
 from services.managed_models.contracts import (
     ManagedCall,
     ManagedModelId,
@@ -85,9 +85,9 @@ class SqlSystemModelStore:
         used = select(
             func.coalesce(func.sum(WorkspaceModelUsage.input_tokens + WorkspaceModelUsage.output_tokens), 0)
         ).where(WorkspaceModelUsage.workspace_id == workspace_id, WorkspaceModelUsage.month == month)
-        limit = select(WorkspaceQuota.monthly_tokens).where(WorkspaceQuota.workspace_id == workspace_id)
         with self._sessions() as session:
-            return MonthlyTokens(used=int(session.scalar(used) or 0), limit=session.scalar(limit))
+            limit = quotas_in_force(session, workspace_id).monthly_tokens
+            return MonthlyTokens(used=int(session.scalar(used) or 0), limit=limit or None)
 
     def add_tokens(self, call: ManagedCall, month: date, input_tokens: int, output_tokens: int) -> None:
         """Added in the database, so calls that end together all count."""
@@ -212,18 +212,6 @@ class SqlSystemModelStore:
                 ModelTokens(row.alias, row.provider, row.upstream_model, row.input_tokens, row.output_tokens)
                 for row in session.scalars(statement)
             ]
-
-    def set_token_limit(self, workspace_id: WorkspaceId, monthly_tokens: int | None) -> None:
-        now = utcnow()
-        row = WorkspaceQuota(workspace_id=workspace_id, monthly_tokens=monthly_tokens)
-        statement = insert(WorkspaceQuota).values(
-            id=row.id, workspace_id=workspace_id, monthly_tokens=monthly_tokens, created_at=now, updated_at=now
-        )
-        statement = statement.on_conflict_do_update(
-            index_elements=[WorkspaceQuota.workspace_id], set_={"monthly_tokens": monthly_tokens, "updated_at": now}
-        )
-        with self._sessions.begin() as session:
-            session.execute(statement)
 
 
 def _with_counts() -> Select[SystemCredential, int]:

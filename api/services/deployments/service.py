@@ -81,9 +81,9 @@ class DeploymentService:
     clock: Callable[[], datetime]
     max_signing_keys: int
     widget_token_ttl: int
-    rate_limit_ceilings: RateLimitCeilings
+    rate_limit_ceilings: Callable[[], RateLimitCeilings]
     new_token: Callable[[int], str] = secrets.token_urlsafe
-    max_per_app: int = 20
+    max_per_app: Callable[[], int] = lambda: 20
     admin_tools: AdminToolUse | None = None
     """Keeps apps with admin tools in the Admin UI; None checks nothing (no admin tools exist)."""
     channel_hooks: ChannelDeploymentHooks | None = None
@@ -123,7 +123,7 @@ class DeploymentService:
             NewDeployment(
                 kind=kind, name=_check_name(name), code=self.new_token(CONSOLE_CODE_BYTES), site_key=site_key
             ),
-            max_per_app=self.max_per_app,
+            max_per_app=self.max_per_app(),
         )
 
     def create_channel(
@@ -151,7 +151,7 @@ class DeploymentService:
                 connection_id=connection_id,
                 channel_settings=settings,
             ),
-            max_per_app=self.max_per_app,
+            max_per_app=self.max_per_app(),
         )
         return self.channel_hooks.sync_live(caller.workspace_id, created, previous_enabled=False, previous_mode=None)
 
@@ -422,13 +422,14 @@ class DeploymentService:
         self, caller: AdminCaller, deployment_id: DeploymentId, values: RateLimitValues
     ) -> RateLimitReport:
         """Raises `InvalidRateLimitsError`, `LimitAboveCeilingError`, or `DeploymentNotFoundError`."""
+        ceilings = self.rate_limit_ceilings()
         for name in RATE_LIMIT_FIELDS:
             value = getattr(values, name)
             if value is None:
                 continue
             if not 0 <= value <= MAX_RATE_LIMIT_VALUE:
                 raise InvalidRateLimitsError
-            ceiling = getattr(self.rate_limit_ceilings, name)
+            ceiling = getattr(ceilings, name)
             if ceiling and value > ceiling:
                 raise LimitAboveCeilingError(
                     f"{name.replace('_', ' ').capitalize()} may be at most {ceiling} on this install."
@@ -437,11 +438,8 @@ class DeploymentService:
         return self._rate_limit_report(saved)
 
     def _rate_limit_report(self, values: RateLimitValues) -> RateLimitReport:
-        return RateLimitReport(
-            values=values,
-            ceilings=self.rate_limit_ceilings,
-            effective=effective_rate_limits(values, self.rate_limit_ceilings),
-        )
+        ceilings = self.rate_limit_ceilings()
+        return RateLimitReport(values=values, ceilings=ceilings, effective=effective_rate_limits(values, ceilings))
 
     def _require_jwt_deployment(self, caller: AdminCaller, deployment_id: DeploymentId) -> DeploymentRecord:
         deployment = self.store.get_deployment(caller.workspace_id, deployment_id)

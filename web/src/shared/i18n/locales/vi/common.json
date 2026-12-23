@@ -175,7 +175,11 @@
     "unsupported_model_kind": "Nhà cung cấp này không có model loại đó.",
     "provider_managed": "Nhà cung cấp này do người vận hành máy chủ quản lý.",
     "model_not_available": "Workspace này không còn model đó. Hãy chọn model khác.",
-    "managed_name_reserved": "Vẫn còn knowledge base dùng model embedding tên này. Hãy đặt tên khác, hoặc đổi model cho knowledge base đó trước."
+    "managed_name_reserved": "Vẫn còn knowledge base dùng model embedding tên này. Hãy đặt tên khác, hoặc đổi model cho knowledge base đó trước.",
+    "agent_quota_reached": "Workspace này đã đủ số agent cho phép. Hãy xóa bớt, hoặc xin người vận hành máy chủ tăng thêm.",
+    "knowledge_base_quota_reached": "Workspace này đã đủ số knowledge base cho phép. Hãy xóa bớt, hoặc xin người vận hành máy chủ tăng thêm.",
+    "document_quota_reached": "Workspace này đã đủ số tài liệu cho phép. Hãy xóa bớt, hoặc xin người vận hành máy chủ tăng thêm.",
+    "storage_quota_reached": "Workspace này không còn đủ dung lượng cho file này. Hãy xóa bớt tài liệu, hoặc xin người vận hành máy chủ tăng thêm."
   },
   "nav": {
     "label": "Chính",
@@ -2734,6 +2738,19 @@
       "description": "Cỡ và loại tài liệu mà workspace này nhận.",
       "maxFile": "Cỡ file lớn nhất (MB)",
       "types": "Loại file"
+    },
+    "usage": {
+      "title": "Mức dùng",
+      "description": "Workspace này đang chứa bao nhiêu và được chứa tối đa bao nhiêu. Người vận hành máy chủ đặt các hạn mức này.",
+      "unlimited": "{{used}}, không giới hạn",
+      "of": "{{used}} trên {{limit}}",
+      "items": {
+        "agents": "Agent",
+        "knowledge_bases": "Knowledge base",
+        "documents": "Tài liệu",
+        "storage_bytes": "Dung lượng",
+        "monthly_tokens": "Token của model được cấp trong tháng này"
+      }
     }
   },
   "system": {
@@ -2777,8 +2794,8 @@
       "deleteDescription": "Key bị xóa khỏi máy chủ này. Ở phía nhà cung cấp key vẫn còn hiệu lực."
     },
     "models": {
-      "open": "Model",
-      "title": "Model của {{workspace}}",
+      "open": "Model và hạn mức",
+      "title": "Model và hạn mức của {{workspace}}",
       "description": "Workspace có một nhà cung cấp tên Agent Harness với đúng các model này. Họ chỉ chọn được trong số đó.",
       "list": "Model",
       "none": "Chưa cấp model nào cho workspace này.",
@@ -2806,11 +2823,49 @@
       "removeAnyway": "Vẫn gỡ",
       "tokens": "Token tháng này",
       "tokensHint": "Tổng token vào và ra của mọi model được cấp, tính theo tháng dương lịch (UTC). Model rerank không báo số token nên không được tính.",
-      "used": "Đã dùng {{used}}",
-      "usedOf": "Đã dùng {{used}} trên {{limit}}",
-      "limit": "Hạn mức mỗi tháng",
-      "limitHint": "Để trống là không giới hạn. Lần gọi đang chạy vẫn chạy cho xong nên tổng có thể vượt hạn mức một chút.",
       "row": "{{alias}} ({{model}}): vào {{input}}, ra {{output}}"
+    },
+    "limits": {
+      "title": "Hạn mức",
+      "description": "Thay đổi có hiệu lực ngay. Hạ hạn mức không xóa gì, chỉ chặn việc thêm mới.",
+      "quotas": "Một workspace được chứa bao nhiêu",
+      "quotasHint": "Áp dụng cho mọi workspace chưa có hạn mức riêng. 0 là không giới hạn. Muốn đặt riêng cho một workspace, mở trang của nó trong mục Workspace.",
+      "quota": {
+        "agents": "Agent",
+        "knowledge_bases": "Knowledge base",
+        "documents": "Tài liệu",
+        "storage_mb": "Dung lượng (MB)",
+        "monthly_tokens": "Token của model được cấp mỗi tháng"
+      },
+      "rates": "Trần tốc độ",
+      "ratesHint": "Mức cao nhất một workspace được đặt cho một deployment. 0 là không có trần.",
+      "rate": {
+        "messages_per_end_user_per_minute": "Tin nhắn mỗi người mỗi phút",
+        "messages_per_deployment_per_minute": "Tin nhắn mỗi deployment mỗi phút",
+        "messages_per_api_key_per_minute": "Tin nhắn mỗi API key mỗi phút",
+        "session_starts_per_ip_per_minute": "Phiên mới mỗi địa chỉ mỗi phút",
+        "max_active_runs": "Số câu trả lời cùng lúc"
+      },
+      "others": "Giới hạn khác",
+      "othersHint": "Giống nhau cho mọi workspace.",
+      "other": {
+        "max_file_mb": "File lớn nhất (MB)",
+        "deployments_per_agent": "Deployment mỗi agent",
+        "api_keys_per_deployment": "API key mỗi deployment",
+        "channels_per_workspace": "Kết nối kênh chat mỗi workspace",
+        "mcp_servers_per_workspace": "MCP server mỗi workspace",
+        "http_credentials_per_workspace": "Thông tin đăng nhập HTTP mỗi workspace",
+        "questions_per_set": "Câu hỏi mỗi bộ đánh giá",
+        "evaluations_at_once": "Số lượt đánh giá cùng lúc mỗi workspace",
+        "workflow_run_days": "Số ngày giữ lượt chạy và file của workflow",
+        "blocking_timeout_seconds": "Thời gian chờ tối đa của API blocking (giây)"
+      }
+    },
+    "quotas": {
+      "title": "Mức dùng và hạn mức",
+      "description": "Để trống thì theo mức mặc định. 0 là không giới hạn. Lần gọi đang chạy vẫn chạy cho xong nên token có thể vượt hạn mức một chút.",
+      "default": "Để trống: theo mặc định, {{value}}.",
+      "defaultNone": "Để trống: theo mặc định, không giới hạn."
     }
   }
 }
