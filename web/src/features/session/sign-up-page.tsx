@@ -18,6 +18,7 @@ import {
 } from "@/shared/ui";
 
 import { AuthCard } from "./auth-card";
+import { NewPasswordField } from "./new-password-field";
 import { safeNextPath } from "./safe-next-path";
 import { useSetupStatus, useSignUp } from "./session-queries";
 
@@ -69,16 +70,7 @@ export function SignUpPage() {
           <Field label={t("fields.email")}>
             <FieldControl name="email" type="email" autoComplete="email" required />
           </Field>
-          <Field label={t("fields.password")} description={t("fields.passwordHint")}>
-            <FieldControl
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              maxLength={128}
-            />
-          </Field>
+          <NewPasswordField label={t("fields.password")} />
           <FormError>{signUp.isError ? errorText(signUp.error) : null}</FormError>
           <Button type="submit" disabled={signUp.isPending}>
             {t("signUp.submit")}

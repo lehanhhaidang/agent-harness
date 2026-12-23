@@ -1866,6 +1866,7 @@
             "type": "string"
           },
           "new_password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "New Password",
@@ -7119,6 +7120,7 @@
             "type": "string"
           },
           "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "Password",
@@ -8752,6 +8754,22 @@
         "title": "RerankProviderResponse",
         "type": "object"
       },
+      "ResetMemberPasswordRequest": {
+        "properties": {
+          "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "ResetMemberPasswordRequest",
+        "type": "object"
+      },
       "Resolution": {
         "enum": [
           "confirmed",
@@ -9896,6 +9914,7 @@
             "type": "string"
           },
           "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "Password",
@@ -9990,6 +10009,7 @@
             "type": "string"
           },
           "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "Password",
@@ -19457,6 +19477,53 @@
           }
         },
         "summary": "Remove Member",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/console/api/members/{account_id}/password": {
+      "post": {
+        "description": "Give a member who forgot their password a new one. They are signed out on every device.",
+        "operationId": "reset_member_password",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetMemberPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Member Password",
         "tags": [
           "members"
         ]

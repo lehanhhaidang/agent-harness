@@ -5,8 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, status
 from pydantic import BaseModel, EmailStr, Field
 
+from controllers.console.passwords import NewPassword
 from extensions.dependencies import ServicesDep
-from services.accounts.contracts import PASSWORD_MAX, PASSWORD_MIN
 from services.accounts.setup import SetupInput
 
 router = APIRouter(prefix="/console/api/setup", tags=["setup"])
@@ -22,7 +22,7 @@ class SetupRequest(BaseModel):
     workspace_name: str = Field(min_length=1, max_length=255)
     email: EmailStr
     name: str = Field(min_length=1, max_length=255)
-    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    password: NewPassword
     init_password: str | None = Field(default=None, description="Required when the server sets INIT_PASSWORD.")
 
 

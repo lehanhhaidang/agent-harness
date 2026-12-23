@@ -20,7 +20,7 @@ from services.tools.contracts import ToolContext
 from tests.fakes.chat import scripted_model
 from tests.integration.controllers.test_widget_chat import ready_app, sse, use_scripted_model, widget_token
 
-OWNER = {"email": "owner@example.com", "password": "owner-password"}
+OWNER = {"email": "owner@example.com", "password": "Owner-password1"}
 
 
 def signed_in(client: TestClient) -> dict[str, str]:

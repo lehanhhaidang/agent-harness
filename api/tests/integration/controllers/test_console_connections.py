@@ -8,8 +8,8 @@ from extensions.application_services import ApplicationServices
 from services.providers.credentials import mask_secret
 from tests.fakes.channels import FakeChannelCatalog, FakeChannelPlugin
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
-MEMBER = {"email": "member@example.com", "name": "Member", "password": "member-password", "role": "member"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
+MEMBER = {"email": "member@example.com", "name": "Member", "password": "Member-password1", "role": "member"}
 GOOD = "good-shop-0123456789"
 BASE = "/console/api/connections"
 

@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 
 
 def run_setup(client: TestClient) -> None:
@@ -52,7 +52,7 @@ def test_wrong_password_and_missing_session_are_rejected(client: TestClient) -> 
 def test_unsafe_requests_need_a_matching_csrf_token(client: TestClient) -> None:
     run_setup(client)
     csrf = sign_in(client)
-    new_admin = {"email": "admin@example.com", "name": "Admin", "password": "admin-password"}
+    new_admin = {"email": "admin@example.com", "name": "Admin", "password": "Admin-password1"}
 
     assert client.post("/console/api/members", json=new_admin).status_code == 403
     forged = client.post("/console/api/members", json=new_admin, headers={"X-CSRF-Token": "forged.token"})
@@ -79,12 +79,12 @@ def test_refresh_rotates_and_rejects_reuse(client: TestClient) -> None:
 def test_admin_cannot_manage_members_and_logout_ends_the_session(client: TestClient) -> None:
     run_setup(client)
     owner_csrf = sign_in(client)
-    admin = {"email": "admin@example.com", "name": "Admin", "password": "admin-password"}
+    admin = {"email": "admin@example.com", "name": "Admin", "password": "Admin-password1"}
     client.post("/console/api/members", json=admin, headers={"X-CSRF-Token": owner_csrf})
     client.cookies.clear()
 
     admin_csrf = sign_in(client, admin["email"], admin["password"])
-    other = {"email": "x@example.com", "name": "X", "password": "x-password"}
+    other = {"email": "x@example.com", "name": "X", "password": "X-password1"}
     denied = client.post("/console/api/members", json=other, headers={"X-CSRF-Token": admin_csrf})
     assert (denied.status_code, denied.json()["code"]) == (403, "forbidden")
 
@@ -106,7 +106,7 @@ def test_account_and_workspace_can_be_renamed(client: TestClient) -> None:
 
 def test_a_member_cannot_rename_the_workspace(client: TestClient) -> None:
     run_setup(client)
-    member = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
+    member = {"email": "staff@example.com", "name": "Staff", "password": "Staff-password1", "role": "member"}
     client.post("/console/api/members", json=member, headers={"X-CSRF-Token": sign_in(client)})
     headers = {"X-CSRF-Token": sign_in(client, member["email"], member["password"])}
 
@@ -119,7 +119,7 @@ def test_changing_the_password_ends_the_other_sessions(client: TestClient) -> No
     other = TestClient(client.app)
     sign_in(other)
     headers = {"X-CSRF-Token": sign_in(client)}
-    body = {"current_password": OWNER["password"], "new_password": "a-new-password"}
+    body = {"current_password": OWNER["password"], "new_password": "A-new-password1"}
 
     wrong = client.post("/console/api/me/password", json=body | {"current_password": "nope"}, headers=headers)
     assert (wrong.status_code, wrong.json()["code"]) == (422, "wrong_password")
@@ -131,4 +131,16 @@ def test_changing_the_password_ends_the_other_sessions(client: TestClient) -> No
     assert other.post("/console/api/refresh").status_code == 401
     old = client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     assert old.status_code == 401
-    sign_in(other, password="a-new-password")
+    sign_in(other, password="A-new-password1")
+
+
+def test_every_place_that_sets_a_password_refuses_a_weak_one(client: TestClient) -> None:
+    weak = "owner-password"
+    assert client.post("/console/api/setup", json=OWNER | {"password": weak}).status_code == 422
+
+    run_setup(client)
+    headers = {"X-CSRF-Token": sign_in(client)}
+    member = {"email": "staff@example.com", "name": "Staff", "password": weak, "role": "member"}
+    assert client.post("/console/api/members", json=member, headers=headers).status_code == 422
+    change = {"current_password": OWNER["password"], "new_password": weak}
+    assert client.post("/console/api/me/password", json=change, headers=headers).status_code == 422

@@ -6,7 +6,7 @@ No call leaves the machine: connection checks only target internal addresses, wh
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 API_KEY = "tvly-test-0123456789abcdef"
 
 

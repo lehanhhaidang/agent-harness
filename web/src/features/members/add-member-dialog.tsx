@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 
+import { NewPasswordField } from "@/features/session";
 import { useApiErrorText } from "@/shared/api";
 import { Field, FieldControl, FormDialog, formText, SelectField } from "@/shared/ui";
 
@@ -56,16 +57,7 @@ export function AddMemberDialog({ canAddAdmins }: { canAddAdmins: boolean }) {
         options={roles}
         required
       />
-      <Field label={t("fields.password")} description={t("fields.passwordHint")}>
-        <FieldControl
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          maxLength={128}
-        />
-      </Field>
+      <NewPasswordField label={t("fields.password")} />
     </FormDialog>
   );
 }

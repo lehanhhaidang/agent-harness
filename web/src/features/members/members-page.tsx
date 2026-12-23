@@ -9,6 +9,7 @@ import { ConfirmButton, FormError, ListCard, PageHeader, TableSkeleton } from "@
 
 import { AddMemberDialog } from "./add-member-dialog";
 import { useMembers, useRemoveMember } from "./members-queries";
+import { ResetPasswordDialog } from "./reset-password-dialog";
 
 const OWNER = "owner";
 const ADMIN = "admin";
@@ -20,7 +21,7 @@ export function MembersPage() {
   const members = useMembers();
   const isOwner = admin.role === OWNER;
   /** The owner manages admins and members; admins manage members (spec P2-07). */
-  const canRemove = (member: MemberResponse) =>
+  const canManage = (member: MemberResponse) =>
     member.role !== OWNER && (isOwner || member.role !== ADMIN);
 
   return (
@@ -58,7 +59,7 @@ export function MembersPage() {
                   <MemberRow
                     key={member.account_id}
                     member={member}
-                    canRemove={canRemove(member)}
+                    canManage={canManage(member)}
                   />
                 ))}
               </tbody>
@@ -70,7 +71,7 @@ export function MembersPage() {
   );
 }
 
-function MemberRow({ member, canRemove }: { member: MemberResponse; canRemove: boolean }) {
+function MemberRow({ member, canManage }: { member: MemberResponse; canManage: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const errorText = useApiErrorText();
@@ -91,17 +92,20 @@ function MemberRow({ member, canRemove }: { member: MemberResponse; canRemove: b
         {format.dateTime(member.joined_at)}
       </td>
       <td className="px-4 py-3 text-right whitespace-nowrap">
-        {canRemove ? (
-          <ConfirmButton
-            title={t("members.removeTitle", { name: member.name })}
-            description={t("members.removeDescription")}
-            confirmLabel={t("common.remove")}
-            cancelLabel={t("common.cancel")}
-            disabled={remove.isPending}
-            onConfirm={() => remove.mutate({ path: { account_id: member.account_id } })}
-          >
-            {t("common.remove")}
-          </ConfirmButton>
+        {canManage ? (
+          <div className="flex justify-end gap-2">
+            <ResetPasswordDialog member={member} />
+            <ConfirmButton
+              title={t("members.removeTitle", { name: member.name })}
+              description={t("members.removeDescription")}
+              confirmLabel={t("common.remove")}
+              cancelLabel={t("common.cancel")}
+              disabled={remove.isPending}
+              onConfirm={() => remove.mutate({ path: { account_id: member.account_id } })}
+            >
+              {t("common.remove")}
+            </ConfirmButton>
+          </div>
         ) : null}
         <FormError>{remove.isError ? errorText(remove.error) : null}</FormError>
       </td>

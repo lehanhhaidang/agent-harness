@@ -150,6 +150,7 @@ from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
 from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
+from services.accounts.password_reset import PasswordResetService
 from services.accounts.profile import ProfileService
 from services.accounts.registration import RegistrationService
 from services.accounts.sessions import SessionService
@@ -271,6 +272,7 @@ class ApplicationServices:
     setup: SetupService
     sessions: SessionService
     members: MemberService
+    password_reset: PasswordResetService
     profile: ProfileService
     system_settings: SystemSettingsService
     system_workspaces: SystemWorkspaceService
@@ -341,6 +343,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
     async_redis = build_async_redis(settings.REDIS_URL)
 
     hasher = Argon2PasswordHasher()
+    login_limiter = RedisLoginLimiter(redis, settings.LOGIN_MAX_FAILURES, settings.LOGIN_LOCKOUT_SECONDS)
     outbound = GuardedOutboundHttp(build_outbound_policy(settings), build_resolver(settings))
     lent_models = ManagedModelService(
         store=SqlSystemModelStore(session_factory),
@@ -645,13 +648,14 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
                 derive_key(master_key, "admin-session"), settings.ACCESS_TOKEN_TTL_SECONDS, utcnow
             ),
             refresh_tokens=RedisRefreshTokenStore(redis, settings.REFRESH_TOKEN_TTL_SECONDS),
-            limiter=RedisLoginLimiter(redis, settings.LOGIN_MAX_FAILURES, settings.LOGIN_LOCKOUT_SECONDS),
+            limiter=login_limiter,
             clock=utcnow,
             access_ttl=settings.ACCESS_TOKEN_TTL_SECONDS,
             refresh_ttl=settings.REFRESH_TOKEN_TTL_SECONDS,
             timing_dummy_hash=hasher.hash(secrets.token_urlsafe(16)),
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
+        password_reset=PasswordResetService(accounts=accounts, hasher=hasher, limiter=login_limiter),
         profile=ProfileService(accounts),
         system_settings=system_settings,
         system_workspaces=SystemWorkspaceService(SqlWorkspaceDirectory(session_factory), utcnow),

@@ -31,7 +31,7 @@ To read scanned PDFs, the operator can also start an OCR reader (`--profile unst
 
 The first time you open the Admin UI, it shows **Set up Agent Harness**:
 
-1. Enter the **Workspace name**, your **Name**, **Email**, and **Password** (at least 8 characters).
+1. Enter the **Workspace name**, your **Name**, **Email**, and **Password**. A password needs at least 8 characters, with an upper-case letter, a lower-case letter, and a number; this applies to every account.
 2. If the server set `INIT_PASSWORD`, also enter it as the **Setup password**.
 3. Click **Create owner**, then sign in.
 
@@ -78,6 +78,19 @@ Open **Settings > Members** and click **Add member** to give someone an account.
 | **Member** | Chat only, on the workspace's private chat pages. Members never see the Admin UI. See [06-chat-pages-and-members.md](06-chat-pages-and-members.md). |
 
 Workspace roles (owner, admin, member) are about who may use Agent Harness itself. End users of your chatbots have no role: everyone who can chat with an agent gets the same prompt, knowledge, and tools.
+
+### Forgotten passwords
+
+- **A member or admin:** open **Settings > Members** and click **Reset password** next to them. Enter a new password and share it through a safe channel. They are signed out on every device. The owner can do this for admins and members, an admin only for members.
+- **The owner:** whoever runs the server resets it there. Run this in `docker/`, with the owner's email, and type the new password when asked:
+
+  ```bash
+  docker compose exec api python -m scripts.reset_password owner@example.com
+  ```
+
+  It works for any account, and also ends a lockout after too many failed sign-ins.
+
+If you know your password and only want another one, change it under **Settings > My account**.
 
 ## Running a server for several workspaces
 

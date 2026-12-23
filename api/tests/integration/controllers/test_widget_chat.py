@@ -16,7 +16,7 @@ from tests.fakes.chat import ScriptedRunner, scripted_model
 
 HOST_ORIGIN = "https://host.example"
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 
 
 @dataclass

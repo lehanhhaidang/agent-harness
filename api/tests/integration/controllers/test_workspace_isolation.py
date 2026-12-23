@@ -46,8 +46,13 @@ from services.mcp.contracts import McpConnection, McpOAuth, McpServerId
 from tests.integration.controllers.test_console_tool_imports import import_body, shop
 
 API = "/console/api"
-OWNER = {"workspace_name": "First", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
-VISITOR = {"workspace_name": "Second", "email": "visitor@example.com", "name": "Visitor", "password": "visitor-pass"}
+OWNER = {"workspace_name": "First", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
+VISITOR = {
+    "workspace_name": "Second",
+    "email": "visitor@example.com",
+    "name": "Visitor",
+    "password": "Visitor-password1",
+}
 HTTP_TOOL = {"name": "stock", "description": "Stock", "url": "https://api.shop.example.com/stock"}
 EXTERNAL = {"name": "Wiki", "endpoint": "https://wiki.example.com", "api_key": "wiki-key-0123456789"}
 LLM_URL = "https://llm.example.com/v1"
@@ -172,6 +177,7 @@ BODIES: dict[str, Any] = {
     "POST /apps/{app_id}/tools": {"tool": "calculate"},
     "PUT /apps/{app_id}/tools/limits": {"max_tool_calls": 1},
     "PATCH /connections/{connection_id}": {"name": "Taken over"},
+    "POST /members/{account_id}/password": {"password": "Taken-over1"},
     "PATCH /deployments/{deployment_id}": {"name": "Taken over"},
     "POST /deployments/{deployment_id}/api-keys": {"name": "Mine", "identity_mode": "server_key"},
     "POST /deployments/{deployment_id}/signing-keys": {"label": "Mine", "public_jwk": JWK},
@@ -260,7 +266,7 @@ class Seeder:
         api = self.post(f"/apps/{app}/deployments", {"kind": "api", "name": "Server"})["id"]
         key = self.post(f"/deployments/{api}/api-keys", {"name": "Key", "identity_mode": "server_key"})
         self.post(f"/apps/{app}/tools", {"tool": "calculate"})
-        member = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
+        member = {"email": "staff@example.com", "name": "Staff", "password": "Staff-password1", "role": "member"}
         return {
             **self.lent_model(),
             "app_id": app,

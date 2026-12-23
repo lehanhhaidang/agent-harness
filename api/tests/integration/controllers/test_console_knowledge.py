@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app import create_app
 from configs import HarnessSettings
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 PDF = b"%PDF-1.7\nhello"
 
 

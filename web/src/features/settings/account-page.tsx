@@ -1,9 +1,9 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useCurrentAdmin } from "@/features/session";
+import { NewPasswordField, useCurrentAdmin } from "@/features/session";
 import { useApiErrorText } from "@/shared/api";
 import { supportedLanguages, useLanguagePreference } from "@/shared/i18n";
 import { useThemePreference } from "@/shared/theme";
@@ -58,6 +58,8 @@ function PasswordPanel() {
   const errorText = useApiErrorText();
   const toast = useToast();
   const change = useChangePassword();
+  /** Counts successful changes: a new key empties the field and its ticked rules. */
+  const [changes, setChanges] = useState(0);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,6 +75,7 @@ function PasswordPanel() {
       {
         onSuccess: () => {
           form.reset();
+          setChanges((count) => count + 1);
           toast.add({ title: t("settings.account.passwordChanged") });
         },
       },
@@ -93,16 +96,11 @@ function PasswordPanel() {
             required
           />
         </Field>
-        <Field label={t("settings.account.newPassword")} description={t("fields.passwordHint")}>
-          <FieldControl
-            name="new_password"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={128}
-          />
-        </Field>
+        <NewPasswordField
+          key={changes}
+          name="new_password"
+          label={t("settings.account.newPassword")}
+        />
         <FormError>{change.isError ? errorText(change.error) : null}</FormError>
         <div className="flex justify-end">
           <Button type="submit" disabled={change.isPending}>
