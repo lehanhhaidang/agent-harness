@@ -11,7 +11,8 @@ from domain.prompts.citations import replace_markers, split_unfinished
         ("a [src:3f9a2c, src:000001]", [["3f9a2c", "000001"]]),
         ("a [SRC: 3F9A2C; 000001]", [["3f9a2c", "000001"]]),
         ("a 【src:3f9a2c】", [["3f9a2c"]]),
-        ("a[1] = [src] [src:xyz] src:3f9a2c", []),
+        ("a [src:xyz] [src:3f9a2] [src:3f9a2c1]", [[], [], []]),
+        ("a[1] = [src] src:3f9a2c [src/app.ts]", []),
     ],
 )
 def test_markers_are_read_in_the_forms_models_write(text: str, ids: list[list[str]]) -> None:

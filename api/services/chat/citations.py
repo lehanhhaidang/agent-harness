@@ -4,7 +4,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from operator import itemgetter
 
-from domain.prompts.citations import replace_markers, source_ref, split_unfinished
+from domain.prompts.citations import replace_markers, source_ref, split_unfinished, without_unfinished_marker
 from domain.prompts.knowledge import RelationFact
 from services.chat.contracts import MessageSource
 from services.chat.events import EXCERPT_CHARS, RetrievedSource
@@ -15,7 +15,7 @@ class CitedAnswer:
     """Turns the model's `[src:ID]` markers into `[1]`, `[2]`, … in the order the answer first uses the sources.
 
     Text may arrive cut anywhere: the start of a marker is held back until the rest is there. An id the run never
-    gave the model is removed, and so is every marker when `visible` is false.
+    gave the model is removed, also a miscopied one, and so is every marker when `visible` is false.
     """
 
     def __init__(self, text: str, sources: Sequence[MessageSource], *, visible: bool) -> None:
@@ -37,9 +37,9 @@ class CitedAnswer:
         return self._append(ready)
 
     def flush(self) -> str:
-        """The rest, when the model stopped writing."""
+        """The rest, when the model stopped writing. A marker it left unfinished is removed."""
         held, self._held = self._held, ""
-        return self._append(held)
+        return self._append(without_unfinished_marker(held))
 
     def newly_cited(self) -> list[RetrievedSource]:
         """All sources cited so far when there is one more than at the last call, else nothing."""
