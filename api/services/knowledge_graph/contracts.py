@@ -240,3 +240,7 @@ class GraphQueue(Protocol):
 
 class GraphModels(Protocol):
     def configured_providers(self, workspace_id: WorkspaceId) -> set[str]: ...
+
+    def require_model(self, workspace_id: WorkspaceId, provider: str | None, model: str | None) -> None:
+        """Raises `ModelNotAvailableError` for a model of the managed provider that is not lent."""
+        ...

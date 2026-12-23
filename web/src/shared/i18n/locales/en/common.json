@@ -166,7 +166,16 @@
     "wrong_password": "The current password is wrong.",
     "workspace_locked": "This workspace is locked. Contact whoever runs this server.",
     "workspace_not_found": "This workspace no longer exists.",
-    "own_workspace": "You cannot lock the workspace you are signed in to."
+    "own_workspace": "You cannot lock the workspace you are signed in to.",
+    "system_credential_not_found": "This key no longer exists.",
+    "system_credential_in_use": "A workspace still uses this key. Remove its models first.",
+    "managed_model_not_found": "This model no longer exists in the workspace.",
+    "managed_model_in_use": "This model is still in use.",
+    "name_taken": "This name is already used.",
+    "unsupported_model_kind": "This provider has no models of this kind.",
+    "provider_managed": "Whoever runs this server manages this provider.",
+    "model_not_available": "This model is no longer available in this workspace. Choose another one.",
+    "managed_name_reserved": "A knowledge base still uses an embedding model with this name. Choose another name, or give the knowledge base another model first."
   },
   "nav": {
     "label": "Main",
@@ -276,6 +285,13 @@
       "unavailable": "The provider could not be reached.",
       "context_too_long": "The text is longer than the model accepts.",
       "blocked_address": "This address is not allowed: it points to a private or internal network."
+    },
+    "managed": {
+      "badge": "Provided",
+      "description": "Models from whoever runs this server. They need no key, and the list cannot be changed here.",
+      "chat": "Chat:",
+      "embedding": "Embedding:",
+      "rerank": "Rerank:"
     }
   },
   "model": {
@@ -2751,6 +2767,56 @@
       "lockDescription": "Its people are signed out and cannot sign in. Its agents, API keys, channels, and workflows stop. Nothing is deleted.",
       "unlockTitle": "Unlock {{name}}?",
       "unlockDescription": "Its people can sign in again, and its agents and workflows start working."
+    },
+    "providers": {
+      "title": "Provider keys",
+      "description": "Keys of this server. Lend models from them to a workspace on its page under Workspaces. A workspace never sees a key or which provider is behind a model.",
+      "none": "No key yet. Add one, then lend its models to a workspace.",
+      "add": "Add key",
+      "addTitle": "Add a provider key",
+      "name": "Name",
+      "nameHint": "Only you see it.",
+      "provider": "Provider",
+      "usedBy_one": "Used by {{count}} workspace model",
+      "usedBy_other": "Used by {{count}} workspace models",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteDescription": "The key is deleted from this server. It stays valid at the provider."
+    },
+    "models": {
+      "open": "Models",
+      "title": "Models for {{workspace}}",
+      "description": "The workspace gets a provider named Agent Harness with exactly these models. It can choose them, and nothing else.",
+      "list": "Models",
+      "none": "No model is lent to this workspace.",
+      "add": "Add model",
+      "addTitle": "Lend a model",
+      "alias": "Name in the workspace",
+      "aliasHint": "Agents store this name, so it cannot be changed later. The model behind it can.",
+      "kind": "Used for",
+      "kinds": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "rerank": "Rerank"
+      },
+      "credential": "Key",
+      "upstream": "Model at the provider",
+      "test": "Test",
+      "needKey": "Add a provider key first.",
+      "edit": "Change",
+      "editTitle": "Change what is behind {{name}}",
+      "editDescription": "Everything that uses {{name}} runs on the new model from its next call.",
+      "remove": "Remove",
+      "removeTitle": "Remove {{name}}?",
+      "removeDescription": "The workspace can no longer choose this model.",
+      "inUse": "{{name}} is used by: {{uses}}. They stop working until they get another model.",
+      "removeAnyway": "Remove anyway",
+      "tokens": "Tokens this month",
+      "tokensHint": "Input and output tokens of all lent models together, counted per calendar month (UTC). Rerank models do not report tokens and are not counted.",
+      "used": "{{used}} used",
+      "usedOf": "{{used}} of {{limit}} used",
+      "limit": "Monthly limit",
+      "limitHint": "Leave empty for no limit. A call that is already running finishes, so the total can pass the limit a little.",
+      "row": "{{alias}} ({{model}}): {{input}} in, {{output}} out"
     }
   }
 }

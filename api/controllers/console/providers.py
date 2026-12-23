@@ -43,6 +43,9 @@ class ProviderResponse(BaseModel):
     suggested_models: list[str] = Field(default_factory=list)
     is_custom: bool = False
     custom_id: UUID | None = None
+    is_managed: bool = Field(default=False, description="Lent by the system admin; nothing here can be changed.")
+    embedding_models: list[str] = Field(default_factory=list)
+    rerank_models: list[str] = Field(default_factory=list)
     credential_schema: list[FormFieldResponse]
     parameter_schema: list[FormFieldResponse]
 
@@ -151,6 +154,9 @@ def _provider(summary: ProviderSummary) -> ProviderResponse:
         suggested_models=list(manifest.suggested_models),
         is_custom=summary.is_custom,
         custom_id=summary.custom_id,
+        is_managed=summary.is_managed,
+        embedding_models=list(summary.embedding_models),
+        rerank_models=list(summary.rerank_models),
         credential_schema=[field_response(f) for f in manifest.credential_schema],
         parameter_schema=[field_response(f) for f in manifest.parameter_schema],
     )

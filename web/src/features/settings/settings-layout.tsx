@@ -31,6 +31,7 @@ const SYSTEM_GROUP = {
   label: "settings.groups.system",
   items: [
     { href: ROUTES.systemWorkspaces, label: "system.workspaces.title" },
+    { href: ROUTES.systemProviders, label: "system.providers.title" },
     { href: ROUTES.systemSignUp, label: "system.signUp.title" },
   ],
 } as const;
@@ -55,7 +56,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
             </p>
             <nav aria-label={t(group.label)} className="flex flex-wrap gap-0.5 md:flex-col">
               {group.items.map((item) => {
-                const active = pathname === item.href;
+                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.href}

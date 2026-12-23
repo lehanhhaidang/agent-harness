@@ -33,6 +33,7 @@ from models.knowledge import (
     UploadedFile,
     WorkspaceUploadLimits,
 )
+from models.managed_models import SystemCredential, WorkspaceManagedModel, WorkspaceModelUsage, WorkspaceQuota
 from models.mcp import McpServer, McpTool
 from models.providers import CustomProvider, ModelContextWindow, ProviderCredential
 from models.sandbox import CodeSandboxSetting
@@ -43,6 +44,10 @@ from models.workflow_resources import WorkflowClaim, WorkflowFile, WorkflowTable
 from models.workflows import Workflow, WorkflowNodeRun, WorkflowRequest, WorkflowRun, WorkflowVersion
 
 __all__ = [
+    "SystemCredential",
+    "WorkspaceManagedModel",
+    "WorkspaceModelUsage",
+    "WorkspaceQuota",
     "SystemSetting",
     "Account",
     "App",

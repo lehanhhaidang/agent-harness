@@ -34,6 +34,8 @@ export { FormError, TextareaField, type TextareaFieldProps } from "./native-fiel
 export { Pager, type PagerProps } from "./pager";
 export { CardGrid, GRID_CARD_CLASS, GRID_PANEL_CLASS, ListCard, Panel, PageHeader } from "./page";
 export {
+  modelForProvider,
+  modelOptions,
   PairedModelFields,
   type PairedModelFieldsProps,
   type PairedModelValue,

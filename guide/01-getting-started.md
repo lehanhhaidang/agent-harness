@@ -61,7 +61,7 @@ The sidebar on the left is grouped by what the workspace holds:
     - **Uploads:** the largest file and the file types the workspace accepts.
     - **Code sandbox:** where Python written by a model runs. See [11-tools.md](11-tools.md).
 
-    - **Workspaces** and **Sign-up**: only for the person who ran the first-time setup. See [Running a server for several workspaces](#running-a-server-for-several-workspaces).
+    - **Workspaces**, **Provider keys**, and **Sign-up**: only for the person who ran the first-time setup. See [Running a server for several workspaces](#running-a-server-for-several-workspaces).
 
 At the bottom, your name opens **My account**, next to **Sign out**. Widgets on the same site follow the language you choose.
 
@@ -85,7 +85,7 @@ Whoever ran the first-time setup is the *system admin*. They see a **System** gr
 
 **Sign-up.** By default only an admin adds accounts. Switch on **Anyone may create an account** and the sign-in page links to **Create an account**. The change works at once, without a restart.
 
-- Everyone who signs up becomes the owner of a new, empty workspace. They cannot see or change anything in another workspace, and each workspace needs its own AI provider key.
+- Everyone who signs up becomes the owner of a new, empty workspace. They cannot see or change anything in another workspace, and each workspace needs its own AI provider key unless you lend it models (below).
 - One address may create 5 accounts per hour unless you change it (`0` means no limit).
 - An email address belongs to one account. Email addresses are not verified.
 - There is no limit yet on how much one workspace may store.
@@ -95,6 +95,19 @@ Before you open sign-up to strangers, read [Workspaces and sign-up](09-access-an
 **Workspaces.** A list of every workspace with its owner, how many members, agents, and documents it has, and how much its files take. You do not see its documents, conversations, or keys.
 
 **Lock** signs everyone in that workspace out and stops them from signing in again. Its chat pages, widgets, API keys, channels, schedules, and webhooks stop answering. Work already running finishes. Nothing is deleted, and **Unlock** brings it all back. You cannot lock the workspace you are signed in to.
+
+**Provider keys and lent models.** A workspace can use models you pay for without ever getting your key.
+
+1. In **Settings > Provider keys**, click **Add key**, choose the provider, and paste the key. It is encrypted like every other key.
+2. In **Settings > Workspaces**, open a workspace and click **Add model**. Give the model the name the workspace will see (for example `Fast`), what it is used for (chat, embedding, or rerank), the key, and the model's name at the provider. **Test** makes one small call.
+3. Set a **Monthly limit** in tokens if you want one. It counts input and output tokens of all lent models together, per calendar month (UTC).
+
+The workspace now has a provider named **Agent Harness** with exactly those models. Its people choose them like any other model. They cannot add, rename, or remove one, and they do not see the key, the provider, or the real model behind a name.
+
+- **Change** swaps the key or the model behind a name. Everything that uses the name runs on the new model from its next call. An embedding model cannot be swapped while a knowledge base uses it, because its vectors would no longer match.
+- **Remove** first tells you what still uses the model. If you remove it anyway, those agents, knowledge bases, and workflows stop working until they get another model. An embedding name that a knowledge base still uses cannot be lent again until the knowledge base has another model.
+- When the monthly limit is reached, calls to lent models fail until the next month or until you raise it. A call that is already running finishes, so the total can pass the limit a little. Models the workspace uses with its own key are not limited.
+- Rerank models do not report tokens, so they are not counted.
 
 ## What Agent Harness does not do yet
 

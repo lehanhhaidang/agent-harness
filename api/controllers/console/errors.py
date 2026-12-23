@@ -135,15 +135,24 @@ from services.providers.contracts import (
     CustomProviderNotFoundError,
     CustomProviderSlugTakenError,
     InvalidCredentialsInputError,
+    ModelNotAvailableError,
+    ProviderManagedError,
     ProvidersError,
     UnknownProviderError,
 )
 from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
 from services.setup_agent.contracts import ProviderNotConfiguredError, SetupAgentError
 from services.system.contracts import (
+    ManagedModelInUseError,
+    ManagedModelNotFoundError,
+    ManagedNameReservedError,
+    NameTakenError,
     OwnWorkspaceError,
     SystemAdminError,
     SystemAreaHiddenError,
+    SystemCredentialInUseError,
+    SystemCredentialNotFoundError,
+    UnsupportedModelKindError,
     WorkspaceNotFoundError,
 )
 from services.tool_policy.contracts import (
@@ -255,6 +264,15 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     WorkspaceLockedError: (status.HTTP_403_FORBIDDEN, "workspace_locked"),
     SystemAreaHiddenError: (status.HTTP_404_NOT_FOUND, "not_found"),
     WorkspaceNotFoundError: (status.HTTP_404_NOT_FOUND, "workspace_not_found"),
+    SystemCredentialNotFoundError: (status.HTTP_404_NOT_FOUND, "system_credential_not_found"),
+    SystemCredentialInUseError: (status.HTTP_409_CONFLICT, "system_credential_in_use"),
+    ManagedModelNotFoundError: (status.HTTP_404_NOT_FOUND, "managed_model_not_found"),
+    ManagedModelInUseError: (status.HTTP_409_CONFLICT, "managed_model_in_use"),
+    ManagedNameReservedError: (status.HTTP_409_CONFLICT, "managed_name_reserved"),
+    NameTakenError: (status.HTTP_409_CONFLICT, "name_taken"),
+    UnsupportedModelKindError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unsupported_model_kind"),
+    ProviderManagedError: (status.HTTP_403_FORBIDDEN, "provider_managed"),
+    ModelNotAvailableError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "model_not_available"),
     OwnWorkspaceError: (status.HTTP_409_CONFLICT, "own_workspace"),
     WrongPasswordError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_password"),
     LoginLockedError: (status.HTTP_429_TOO_MANY_REQUESTS, "login_locked"),
@@ -404,7 +422,7 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
             status_code = status.HTTP_409_CONFLICT
     if isinstance(error, InvalidGraphError):
         content["reason"] = error.reason
-    if isinstance(error, ConnectionInUseError | AppInUseError):
+    if isinstance(error, ConnectionInUseError | AppInUseError | ManagedModelInUseError):
         content["used_by"] = [{"kind": u.kind, "id": str(u.id), "name": u.name} for u in error.used_by]
     if isinstance(error, PropertyFieldInUseError):
         content["field"] = error.field_name

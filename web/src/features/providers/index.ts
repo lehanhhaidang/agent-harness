@@ -1,4 +1,4 @@
-export { ConnectionResult } from "./connection-test";
+export { checkResultText, ConnectionResult } from "./connection-test";
 export { CredentialField, readCredentialValues } from "./credential-field";
 export {
   defaultModelChoice,

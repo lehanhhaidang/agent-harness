@@ -437,8 +437,11 @@ class KnowledgeStore(Protocol):
 
 
 class EmbeddingProviders(Protocol):
-    def availability(self, workspace_id: WorkspaceId, provider: str) -> EmbeddingAvailability:
-        """Decided without calling the provider: a plugin exists and the workspace saved credentials."""
+    def availability(self, workspace_id: WorkspaceId, provider: str, model: str | None = None) -> EmbeddingAvailability:
+        """Decided without calling the provider: a plugin exists and the workspace saved credentials.
+
+        Raises `ModelNotAvailableError` for a model of the managed provider that is not lent.
+        """
         ...
 
 

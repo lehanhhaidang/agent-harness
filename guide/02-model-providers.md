@@ -20,6 +20,10 @@ Keys are encrypted before they are stored and are always shown masked afterwards
 
 Deleting a provider's credentials makes every agent and knowledge base that uses it stop working until new credentials are saved.
 
+## Models provided to you
+
+If whoever runs the server lends models to your workspace, a provider named **Agent Harness** appears at the top of the list, marked **Provided**. It needs no key. Choose its models wherever a model is chosen; the list itself cannot be changed. If such a model stops answering, the workspace may have used up its tokens for the month: ask the person who runs the server.
+
 ## What the test results mean
 
 | Result | What to do |

@@ -3,6 +3,20 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  addWorkspaceModelMutation,
+  changeWorkspaceModelMutation,
+  checkSystemCredentialMutation,
+  createSystemCredentialMutation,
+  deleteSystemCredentialMutation,
+  getWorkspaceModelsOptions,
+  getWorkspaceModelsQueryKey,
+  listSystemCredentialsOptions,
+  listSystemCredentialsQueryKey,
+  listSystemProviderTypesOptions,
+  removeWorkspaceModelMutation,
+  setWorkspaceMonthlyTokensMutation,
+  updateSystemCredentialMutation,
+  type WorkspaceModelsResponse,
   getSetupStatusQueryKey,
   getSignUpSettingsOptions,
   getSignUpSettingsQueryKey,
@@ -41,5 +55,75 @@ export function useLockWorkspace() {
   return useMutation({
     ...lockWorkspaceMutation(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: listSystemWorkspacesQueryKey() }),
+  });
+}
+
+export function useSystemProviderTypes() {
+  return useQuery(listSystemProviderTypesOptions());
+}
+
+export function useSystemCredentials() {
+  return useQuery(listSystemCredentialsOptions());
+}
+
+function useRefreshCredentials() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: listSystemCredentialsQueryKey() });
+}
+
+export function useCreateSystemCredential() {
+  return useMutation({ ...createSystemCredentialMutation(), onSuccess: useRefreshCredentials() });
+}
+
+export function useUpdateSystemCredential() {
+  return useMutation({ ...updateSystemCredentialMutation(), onSuccess: useRefreshCredentials() });
+}
+
+export function useDeleteSystemCredential() {
+  return useMutation({ ...deleteSystemCredentialMutation(), onSuccess: useRefreshCredentials() });
+}
+
+export function useCheckSystemCredential() {
+  return useMutation(checkSystemCredentialMutation());
+}
+
+export function useWorkspaceModels(workspaceId: string) {
+  return useQuery(getWorkspaceModelsOptions({ path: { workspace_id: workspaceId } }));
+}
+
+function useShowWorkspaceModels(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const refreshCredentials = useRefreshCredentials();
+  return (models: WorkspaceModelsResponse) => {
+    const key = getWorkspaceModelsQueryKey({ path: { workspace_id: workspaceId } });
+    queryClient.setQueryData(key, models);
+    return refreshCredentials();
+  };
+}
+
+export function useAddWorkspaceModel(workspaceId: string) {
+  const onSuccess = useShowWorkspaceModels(workspaceId);
+  return useMutation({ ...addWorkspaceModelMutation(), onSuccess });
+}
+
+export function useChangeWorkspaceModel(workspaceId: string) {
+  const onSuccess = useShowWorkspaceModels(workspaceId);
+  return useMutation({ ...changeWorkspaceModelMutation(), onSuccess });
+}
+
+export function useSetMonthlyTokens(workspaceId: string) {
+  const onSuccess = useShowWorkspaceModels(workspaceId);
+  return useMutation({ ...setWorkspaceMonthlyTokensMutation(), onSuccess });
+}
+
+export function useRemoveWorkspaceModel(workspaceId: string) {
+  const queryClient = useQueryClient();
+  const refreshCredentials = useRefreshCredentials();
+  return useMutation({
+    ...removeWorkspaceModelMutation(),
+    onSuccess: async () => {
+      const key = getWorkspaceModelsQueryKey({ path: { workspace_id: workspaceId } });
+      await Promise.all([queryClient.invalidateQueries({ queryKey: key }), refreshCredentials()]);
+    },
   });
 }

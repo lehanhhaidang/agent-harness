@@ -42,3 +42,17 @@ class EmbeddingAvailability(StrEnum):
     """No embedding plugin by that name."""
     NOT_CONFIGURED = "not_configured"
     """The provider has no saved credentials in the workspace."""
+
+
+class ManagedModelKind(StrEnum):
+    """What a model lent by the system admin is for."""
+
+    CHAT = "chat"
+    EMBEDDING = "embedding"
+    RERANK = "rerank"
+
+
+class ManagedModelUseKind(StrEnum):
+    AGENT = "agent"
+    KNOWLEDGE_BASE = "knowledge_base"
+    WORKFLOW = "workflow"

@@ -168,6 +168,39 @@
         "title": "AddMcpServerRequest",
         "type": "object"
       },
+      "AddWorkspaceModelRequest": {
+        "properties": {
+          "alias": {
+            "description": "The name the workspace sees. It cannot be changed later.",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Alias",
+            "type": "string"
+          },
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ManagedModelKind"
+          },
+          "upstream_model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Upstream Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "upstream_model",
+          "alias",
+          "kind"
+        ],
+        "title": "AddWorkspaceModelRequest",
+        "type": "object"
+      },
       "AllowedChannelUserSchema": {
         "properties": {
           "id": {
@@ -2276,6 +2309,25 @@
         "title": "CheckSubjectResponse",
         "type": "object"
       },
+      "CheckSystemCredentialRequest": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ManagedModelKind"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "model"
+        ],
+        "title": "CheckSystemCredentialRequest",
+        "type": "object"
+      },
       "Choice": {
         "properties": {
           "channel": {
@@ -2941,6 +2993,34 @@
           "values"
         ],
         "title": "CreateHttpCredentialBody",
+        "type": "object"
+      },
+      "CreateSystemCredentialRequest": {
+        "properties": {
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "provider",
+          "label",
+          "values"
+        ],
+        "title": "CreateSystemCredentialRequest",
         "type": "object"
       },
       "CreatedApiKeyResponse": {
@@ -4407,6 +4487,14 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "models": {
+            "description": "The only choices when not empty.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -6178,6 +6266,16 @@
         "title": "LockWorkspaceRequest",
         "type": "object"
       },
+      "ManagedModelKind": {
+        "description": "What a model lent by the system admin is for.",
+        "enum": [
+          "chat",
+          "embedding",
+          "rerank"
+        ],
+        "title": "ManagedModelKind",
+        "type": "string"
+      },
       "MatchedChildResponse": {
         "properties": {
           "content": {
@@ -6847,6 +6945,60 @@
           }
         },
         "title": "ModelChoiceBody",
+        "type": "object"
+      },
+      "ModelTokensResponse": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "upstream_model": {
+            "title": "Upstream Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "provider",
+          "upstream_model",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "ModelTokensResponse",
+        "type": "object"
+      },
+      "ModelUpstreamRequest": {
+        "properties": {
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "upstream_model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Upstream Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id",
+          "upstream_model"
+        ],
+        "title": "ModelUpstreamRequest",
         "type": "object"
       },
       "NewDeploymentBody": {
@@ -7983,9 +8135,22 @@
             "title": "Description",
             "type": "string"
           },
+          "embedding_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Embedding Models",
+            "type": "array"
+          },
           "is_custom": {
             "default": false,
             "title": "Is Custom",
+            "type": "boolean"
+          },
+          "is_managed": {
+            "default": false,
+            "description": "Lent by the system admin; nothing here can be changed.",
+            "title": "Is Managed",
             "type": "boolean"
           },
           "label": {
@@ -8012,6 +8177,13 @@
               "$ref": "#/components/schemas/FormFieldResponse"
             },
             "title": "Parameter Schema",
+            "type": "array"
+          },
+          "rerank_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rerank Models",
             "type": "array"
           },
           "suggested_models": {
@@ -8388,6 +8560,14 @@
           "model_placeholder": {
             "title": "Model Placeholder",
             "type": "string"
+          },
+          "models": {
+            "description": "The only choices when not empty.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
           },
           "name": {
             "title": "Name",
@@ -10022,6 +10202,119 @@
         ],
         "title": "StreamedEvent"
       },
+      "SystemCredentialCheckResponse": {
+        "properties": {
+          "error_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "error_kind",
+          "message"
+        ],
+        "title": "SystemCredentialCheckResponse",
+        "type": "object"
+      },
+      "SystemCredentialResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "models": {
+            "description": "How many workspace models use this key.",
+            "title": "Models",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Secrets are masked.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "label",
+          "values",
+          "models"
+        ],
+        "title": "SystemCredentialResponse",
+        "type": "object"
+      },
+      "SystemProviderTypeResponse": {
+        "properties": {
+          "credential_schema": {
+            "items": {
+              "$ref": "#/components/schemas/FormFieldResponse"
+            },
+            "title": "Credential Schema",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Placeholder"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "model_placeholder",
+          "credential_schema"
+        ],
+        "title": "SystemProviderTypeResponse",
+        "type": "object"
+      },
       "SystemWorkspaceResponse": {
         "properties": {
           "agents": {
@@ -10275,6 +10568,29 @@
           "kid"
         ],
         "title": "TokenHeaderResponse",
+        "type": "object"
+      },
+      "TokenLimitRequest": {
+        "properties": {
+          "monthly_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: no limit.",
+            "title": "Monthly Tokens"
+          }
+        },
+        "required": [
+          "monthly_tokens"
+        ],
+        "title": "TokenLimitRequest",
         "type": "object"
       },
       "ToolApprover": {
@@ -11099,6 +11415,30 @@
           }
         },
         "title": "UpdateHttpCredentialBody",
+        "type": "object"
+      },
+      "UpdateSystemCredentialRequest": {
+        "properties": {
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A masked secret keeps the stored one.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "label",
+          "values"
+        ],
+        "title": "UpdateSystemCredentialRequest",
         "type": "object"
       },
       "UploadLimitsBody": {
@@ -12520,6 +12860,98 @@
           "last_run"
         ],
         "title": "WorkflowSummaryResponse",
+        "type": "object"
+      },
+      "WorkspaceModelResponse": {
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "credential_id": {
+            "format": "uuid",
+            "title": "Credential Id",
+            "type": "string"
+          },
+          "credential_label": {
+            "title": "Credential Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ManagedModelKind"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "upstream_model": {
+            "title": "Upstream Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "alias",
+          "kind",
+          "credential_id",
+          "credential_label",
+          "provider",
+          "upstream_model"
+        ],
+        "title": "WorkspaceModelResponse",
+        "type": "object"
+      },
+      "WorkspaceModelsResponse": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceModelResponse"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "monthly_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The limit per calendar month (UTC). Empty: no limit.",
+            "title": "Monthly Tokens"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelTokensResponse"
+            },
+            "title": "Usage",
+            "type": "array"
+          },
+          "used_tokens": {
+            "description": "Input and output tokens used this month.",
+            "title": "Used Tokens",
+            "type": "integer"
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_name",
+          "models",
+          "monthly_tokens",
+          "used_tokens",
+          "usage"
+        ],
+        "title": "WorkspaceModelsResponse",
         "type": "object"
       },
       "controllers__console__apps__DraftBody": {
@@ -19404,6 +19836,237 @@
         ]
       }
     },
+    "/console/api/system/credentials": {
+      "get": {
+        "operationId": "list_system_credentials",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SystemCredentialResponse"
+                  },
+                  "title": "Response List System Credentials",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List System Credentials",
+        "tags": [
+          "system"
+        ]
+      },
+      "post": {
+        "operationId": "create_system_credential",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSystemCredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemCredentialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create System Credential",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/credentials/{credential_id}": {
+      "delete": {
+        "description": "Refused with `system_credential_in_use` while a workspace model uses the key.",
+        "operationId": "delete_system_credential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete System Credential",
+        "tags": [
+          "system"
+        ]
+      },
+      "put": {
+        "operationId": "update_system_credential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSystemCredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemCredentialResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update System Credential",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/credentials/{credential_id}/check": {
+      "post": {
+        "description": "One small call to the model with the stored key.",
+        "operationId": "check_system_credential",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckSystemCredentialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemCredentialCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check System Credential",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/provider-types": {
+      "get": {
+        "operationId": "list_system_provider_types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SystemProviderTypeResponse"
+                  },
+                  "title": "Response List System Provider Types",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List System Provider Types",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/console/api/system/sign-up": {
       "get": {
         "operationId": "get_sign_up_settings",
@@ -19573,6 +20236,274 @@
           }
         },
         "summary": "Lock Workspace",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/workspaces/{workspace_id}/models": {
+      "get": {
+        "operationId": "get_workspace_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workspace Models",
+        "tags": [
+          "system"
+        ]
+      },
+      "post": {
+        "operationId": "add_workspace_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkspaceModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Workspace Model",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/workspaces/{workspace_id}/models/{model_id}": {
+      "delete": {
+        "description": "Refused with `managed_model_in_use` (and what uses it in `used_by`) unless `force`.",
+        "operationId": "remove_workspace_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Remove it although something uses it.",
+            "in": "query",
+            "name": "force",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Remove it although something uses it.",
+              "title": "Force",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Workspace Model",
+        "tags": [
+          "system"
+        ]
+      },
+      "put": {
+        "description": "Agents keep the name they chose and use the new model from their next call.",
+        "operationId": "change_workspace_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelUpstreamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Workspace Model",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/workspaces/{workspace_id}/monthly-tokens": {
+      "put": {
+        "operationId": "set_workspace_monthly_tokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenLimitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Workspace Monthly Tokens",
         "tags": [
           "system"
         ]

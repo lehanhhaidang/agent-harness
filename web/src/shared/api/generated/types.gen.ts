@@ -109,6 +109,27 @@ export type AddMcpServerRequest = {
 };
 
 /**
+ * AddWorkspaceModelRequest
+ */
+export type AddWorkspaceModelRequest = {
+    /**
+     * Alias
+     *
+     * The name the workspace sees. It cannot be changed later.
+     */
+    alias: string;
+    /**
+     * Credential Id
+     */
+    credential_id: string;
+    kind: ManagedModelKind;
+    /**
+     * Upstream Model
+     */
+    upstream_model: string;
+};
+
+/**
  * AllowedChannelUserSchema
  */
 export type AllowedChannelUserSchema = {
@@ -1349,6 +1370,17 @@ export type CheckSubjectResponse = {
 };
 
 /**
+ * CheckSystemCredentialRequest
+ */
+export type CheckSystemCredentialRequest = {
+    kind: ManagedModelKind;
+    /**
+     * Model
+     */
+    model: string;
+};
+
+/**
  * Choice
  */
 export type Choice = {
@@ -1761,6 +1793,26 @@ export type CreateHttpCredentialBody = {
      * `bearer`: token. `basic`: username, password. `header` and `query`: name, value.
      */
     values: Values;
+};
+
+/**
+ * CreateSystemCredentialRequest
+ */
+export type CreateSystemCredentialRequest = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Values
+     */
+    values: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -2519,6 +2571,12 @@ export type EmbeddingProviderResponse = {
      * Label
      */
     label: string;
+    /**
+     * Models
+     *
+     * The only choices when not empty.
+     */
+    models?: Array<string>;
     /**
      * Name
      */
@@ -3582,6 +3640,13 @@ export type LockWorkspaceRequest = {
 };
 
 /**
+ * ManagedModelKind
+ *
+ * What a model lent by the system admin is for.
+ */
+export type ManagedModelKind = 'chat' | 'embedding' | 'rerank';
+
+/**
  * MatchedChildResponse
  */
 export type MatchedChildResponse = {
@@ -4013,6 +4078,46 @@ export type ModelChoiceBody = {
      * Provider
      */
     provider?: string | null;
+};
+
+/**
+ * ModelTokensResponse
+ */
+export type ModelTokensResponse = {
+    /**
+     * Alias
+     */
+    alias: string;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Upstream Model
+     */
+    upstream_model: string;
+};
+
+/**
+ * ModelUpstreamRequest
+ */
+export type ModelUpstreamRequest = {
+    /**
+     * Credential Id
+     */
+    credential_id: string;
+    /**
+     * Upstream Model
+     */
+    upstream_model: string;
 };
 
 /**
@@ -4697,9 +4802,19 @@ export type ProviderResponse = {
      */
     description: string;
     /**
+     * Embedding Models
+     */
+    embedding_models?: Array<string>;
+    /**
      * Is Custom
      */
     is_custom?: boolean;
+    /**
+     * Is Managed
+     *
+     * Lent by the system admin; nothing here can be changed.
+     */
+    is_managed?: boolean;
     /**
      * Label
      */
@@ -4716,6 +4831,10 @@ export type ProviderResponse = {
      * Parameter Schema
      */
     parameter_schema: Array<FormFieldResponse>;
+    /**
+     * Rerank Models
+     */
+    rerank_models?: Array<string>;
     /**
      * Suggested Models
      */
@@ -4951,6 +5070,12 @@ export type RerankProviderResponse = {
      * Model Placeholder
      */
     model_placeholder: string;
+    /**
+     * Models
+     *
+     * The only choices when not empty.
+     */
+    models?: Array<string>;
     /**
      * Name
      */
@@ -5938,6 +6063,75 @@ export type StreamedEvent = ({
 } & Stopped);
 
 /**
+ * SystemCredentialCheckResponse
+ */
+export type SystemCredentialCheckResponse = {
+    error_kind: ProviderErrorKind | null;
+    /**
+     * Message
+     */
+    message: string | null;
+    /**
+     * Ok
+     */
+    ok: boolean;
+};
+
+/**
+ * SystemCredentialResponse
+ */
+export type SystemCredentialResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Models
+     *
+     * How many workspace models use this key.
+     */
+    models: number;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Values
+     *
+     * Secrets are masked.
+     */
+    values: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * SystemProviderTypeResponse
+ */
+export type SystemProviderTypeResponse = {
+    /**
+     * Credential Schema
+     */
+    credential_schema: Array<FormFieldResponse>;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Model Placeholder
+     */
+    model_placeholder: string | null;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * SystemWorkspaceResponse
  */
 export type SystemWorkspaceResponse = {
@@ -6098,6 +6292,18 @@ export type TokenHeaderResponse = {
      * Kid
      */
     kid: string | null;
+};
+
+/**
+ * TokenLimitRequest
+ */
+export type TokenLimitRequest = {
+    /**
+     * Monthly Tokens
+     *
+     * Empty: no limit.
+     */
+    monthly_tokens: number | null;
 };
 
 /**
@@ -6629,6 +6835,24 @@ export type UpdateHttpCredentialBody = {
      * A masked secret keeps the stored one.
      */
     values?: Values | null;
+};
+
+/**
+ * UpdateSystemCredentialRequest
+ */
+export type UpdateSystemCredentialRequest = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Values
+     *
+     * A masked secret keeps the stored one.
+     */
+    values: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -7473,6 +7697,67 @@ export type WorkflowSummaryResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * WorkspaceModelResponse
+ */
+export type WorkspaceModelResponse = {
+    /**
+     * Alias
+     */
+    alias: string;
+    /**
+     * Credential Id
+     */
+    credential_id: string;
+    /**
+     * Credential Label
+     */
+    credential_label: string;
+    /**
+     * Id
+     */
+    id: string;
+    kind: ManagedModelKind;
+    /**
+     * Provider
+     */
+    provider: string;
+    /**
+     * Upstream Model
+     */
+    upstream_model: string;
+};
+
+/**
+ * WorkspaceModelsResponse
+ */
+export type WorkspaceModelsResponse = {
+    /**
+     * Models
+     */
+    models: Array<WorkspaceModelResponse>;
+    /**
+     * Monthly Tokens
+     *
+     * The limit per calendar month (UTC). Empty: no limit.
+     */
+    monthly_tokens: number | null;
+    /**
+     * Usage
+     */
+    usage: Array<ModelTokensResponse>;
+    /**
+     * Used Tokens
+     *
+     * Input and output tokens used this month.
+     */
+    used_tokens: number;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
 };
 
 /**
@@ -11825,6 +12110,157 @@ export type SignUpResponses = {
 
 export type SignUpResponse = SignUpResponses[keyof SignUpResponses];
 
+export type ListSystemCredentialsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/credentials';
+};
+
+export type ListSystemCredentialsResponses = {
+    /**
+     * Response List System Credentials
+     *
+     * Successful Response
+     */
+    200: Array<SystemCredentialResponse>;
+};
+
+export type ListSystemCredentialsResponse = ListSystemCredentialsResponses[keyof ListSystemCredentialsResponses];
+
+export type CreateSystemCredentialData = {
+    body: CreateSystemCredentialRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/credentials';
+};
+
+export type CreateSystemCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateSystemCredentialError = CreateSystemCredentialErrors[keyof CreateSystemCredentialErrors];
+
+export type CreateSystemCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    201: SystemCredentialResponse;
+};
+
+export type CreateSystemCredentialResponse = CreateSystemCredentialResponses[keyof CreateSystemCredentialResponses];
+
+export type DeleteSystemCredentialData = {
+    body?: never;
+    path: {
+        /**
+         * Credential Id
+         */
+        credential_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/credentials/{credential_id}';
+};
+
+export type DeleteSystemCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteSystemCredentialError = DeleteSystemCredentialErrors[keyof DeleteSystemCredentialErrors];
+
+export type DeleteSystemCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteSystemCredentialResponse = DeleteSystemCredentialResponses[keyof DeleteSystemCredentialResponses];
+
+export type UpdateSystemCredentialData = {
+    body: UpdateSystemCredentialRequest;
+    path: {
+        /**
+         * Credential Id
+         */
+        credential_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/credentials/{credential_id}';
+};
+
+export type UpdateSystemCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateSystemCredentialError = UpdateSystemCredentialErrors[keyof UpdateSystemCredentialErrors];
+
+export type UpdateSystemCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemCredentialResponse;
+};
+
+export type UpdateSystemCredentialResponse = UpdateSystemCredentialResponses[keyof UpdateSystemCredentialResponses];
+
+export type CheckSystemCredentialData = {
+    body: CheckSystemCredentialRequest;
+    path: {
+        /**
+         * Credential Id
+         */
+        credential_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/credentials/{credential_id}/check';
+};
+
+export type CheckSystemCredentialErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckSystemCredentialError = CheckSystemCredentialErrors[keyof CheckSystemCredentialErrors];
+
+export type CheckSystemCredentialResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemCredentialCheckResponse;
+};
+
+export type CheckSystemCredentialResponse = CheckSystemCredentialResponses[keyof CheckSystemCredentialResponses];
+
+export type ListSystemProviderTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/provider-types';
+};
+
+export type ListSystemProviderTypesResponses = {
+    /**
+     * Response List System Provider Types
+     *
+     * Successful Response
+     */
+    200: Array<SystemProviderTypeResponse>;
+};
+
+export type ListSystemProviderTypesResponse = ListSystemProviderTypesResponses[keyof ListSystemProviderTypesResponses];
+
 export type GetSignUpSettingsData = {
     body?: never;
     path?: never;
@@ -11933,6 +12369,171 @@ export type LockWorkspaceResponses = {
 };
 
 export type LockWorkspaceResponse = LockWorkspaceResponses[keyof LockWorkspaceResponses];
+
+export type GetWorkspaceModelsData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/workspaces/{workspace_id}/models';
+};
+
+export type GetWorkspaceModelsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkspaceModelsError = GetWorkspaceModelsErrors[keyof GetWorkspaceModelsErrors];
+
+export type GetWorkspaceModelsResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceModelsResponse;
+};
+
+export type GetWorkspaceModelsResponse = GetWorkspaceModelsResponses[keyof GetWorkspaceModelsResponses];
+
+export type AddWorkspaceModelData = {
+    body: AddWorkspaceModelRequest;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/workspaces/{workspace_id}/models';
+};
+
+export type AddWorkspaceModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddWorkspaceModelError = AddWorkspaceModelErrors[keyof AddWorkspaceModelErrors];
+
+export type AddWorkspaceModelResponses = {
+    /**
+     * Successful Response
+     */
+    201: WorkspaceModelsResponse;
+};
+
+export type AddWorkspaceModelResponse = AddWorkspaceModelResponses[keyof AddWorkspaceModelResponses];
+
+export type RemoveWorkspaceModelData = {
+    body?: never;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+        /**
+         * Model Id
+         */
+        model_id: string;
+    };
+    query?: {
+        /**
+         * Force
+         *
+         * Remove it although something uses it.
+         */
+        force?: boolean;
+    };
+    url: '/console/api/system/workspaces/{workspace_id}/models/{model_id}';
+};
+
+export type RemoveWorkspaceModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveWorkspaceModelError = RemoveWorkspaceModelErrors[keyof RemoveWorkspaceModelErrors];
+
+export type RemoveWorkspaceModelResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveWorkspaceModelResponse = RemoveWorkspaceModelResponses[keyof RemoveWorkspaceModelResponses];
+
+export type ChangeWorkspaceModelData = {
+    body: ModelUpstreamRequest;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+        /**
+         * Model Id
+         */
+        model_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/workspaces/{workspace_id}/models/{model_id}';
+};
+
+export type ChangeWorkspaceModelErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeWorkspaceModelError = ChangeWorkspaceModelErrors[keyof ChangeWorkspaceModelErrors];
+
+export type ChangeWorkspaceModelResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceModelsResponse;
+};
+
+export type ChangeWorkspaceModelResponse = ChangeWorkspaceModelResponses[keyof ChangeWorkspaceModelResponses];
+
+export type SetWorkspaceMonthlyTokensData = {
+    body: TokenLimitRequest;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/workspaces/{workspace_id}/monthly-tokens';
+};
+
+export type SetWorkspaceMonthlyTokensErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetWorkspaceMonthlyTokensError = SetWorkspaceMonthlyTokensErrors[keyof SetWorkspaceMonthlyTokensErrors];
+
+export type SetWorkspaceMonthlyTokensResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceModelsResponse;
+};
+
+export type SetWorkspaceMonthlyTokensResponse = SetWorkspaceMonthlyTokensResponses[keyof SetWorkspaceMonthlyTokensResponses];
 
 export type ListToolImportsData = {
     body?: never;

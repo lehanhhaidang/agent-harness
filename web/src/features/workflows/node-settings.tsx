@@ -14,7 +14,7 @@ import {
   type ModelChoiceBody,
 } from "@/shared/api";
 import type { FormSchema } from "@/shared/schema-form";
-import { CheckboxField, Input, SearchSelect } from "@/shared/ui";
+import { CheckboxField, Input, SearchSelect, modelForProvider, modelOptions } from "@/shared/ui";
 
 import { TransformSettings, StructuredSettings } from "./transform-settings";
 import { ControlSettings, EngineSettings, ErrorTriggerSetting } from "./control-settings";
@@ -415,9 +415,9 @@ function KnowledgeSettings(props: SettingsProps) {
   const rerankEnabled = props.settings.rerank_enabled === true;
   const providerList = rerankProviders.data ?? [];
   const selectedProvider = (props.settings.rerank_provider as string | undefined) ?? "";
-  const placeholder =
-    providerList.find((item) => item.name === selectedProvider)?.model_placeholder ??
-    "cohere/rerank-v3.5";
+  const activeProvider = providerList.find((item) => item.name === selectedProvider);
+  const placeholder = activeProvider?.model_placeholder ?? "cohere/rerank-v3.5";
+  const rerankModel = (props.settings.rerank_model as string | undefined) ?? "";
   const rawThreshold = props.settings.score_threshold;
 
   return (
@@ -532,27 +532,35 @@ function KnowledgeSettings(props: SettingsProps) {
                 : t("model.notConfigured", { provider: item.label }),
             }))}
             onChange={(next) => {
-              const nextPlaceholder =
-                providerList.find((item) => item.name === next)?.model_placeholder ?? "";
-              const existingModel = (props.settings.rerank_model as string | undefined) ?? "";
+              const change = { from: selectedProvider, to: next, model: rerankModel };
               props.onChange({
                 ...props.settings,
                 rerank_provider: next,
-                rerank_model: existingModel || nextPlaceholder || null,
+                rerank_model: modelForProvider(providerList, change) || null,
               });
             }}
           />
-          <Row
-            label={t("knowledge.rerankModel")}
-            hint={t("knowledge.rerankHint")}
-            issue={props.issueOf("rerank_model")}
-          >
-            <Input
-              value={(props.settings.rerank_model as string | undefined) ?? ""}
-              placeholder={placeholder}
-              onChange={(event) => set("rerank_model", event.target.value)}
+          {activeProvider?.models?.length ? (
+            <ChoiceSetting
+              label={t("knowledge.rerankModel")}
+              issue={props.issueOf("rerank_model")}
+              value={rerankModel}
+              options={modelOptions(activeProvider.models, rerankModel)}
+              onChange={(value) => set("rerank_model", value)}
             />
-          </Row>
+          ) : (
+            <Row
+              label={t("knowledge.rerankModel")}
+              hint={t("knowledge.rerankHint")}
+              issue={props.issueOf("rerank_model")}
+            >
+              <Input
+                value={rerankModel}
+                placeholder={placeholder}
+                onChange={(event) => set("rerank_model", event.target.value)}
+              />
+            </Row>
+          )}
         </>
       ) : null}
     </>

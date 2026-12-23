@@ -4,7 +4,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { EmbeddingBody, ReaderKind, ReaderStatusResponse } from "@/shared/api";
-import { CheckboxField, Field, FieldControl, PairedModelFields, SelectField } from "@/shared/ui";
+import {
+  CheckboxField,
+  Field,
+  FieldControl,
+  PairedModelFields,
+  SelectField,
+  modelForProvider,
+  modelOptions,
+} from "@/shared/ui";
 
 import { useEmbeddingProviders, useReaderStatuses, useRerankProviders } from "./knowledge-queries";
 
@@ -109,6 +117,11 @@ export function EmbeddingFields({
       modelLabel={t("knowledge.embeddingModel")}
       modelDescription={t("knowledge.embeddingModelHint")}
       modelPlaceholder="text-embedding-3-small"
+      fixedModelsByProvider={Object.fromEntries(
+        (providers.data ?? [])
+          .filter((item) => item.models?.length)
+          .map((item) => [item.name, item.models ?? []]),
+      )}
       onCommit={onCommit}
       onChange={onChange}
     />
@@ -187,11 +200,13 @@ export function RerankFields({
             label={t("knowledge.rerankProvider")}
             value={selectedProvider}
             onValueChange={(next) => {
-              const nextPlaceholder =
-                list.find((item) => item.name === next)?.model_placeholder ?? "";
-              const nextModel = selectedModel || nextPlaceholder;
+              const nextModel = modelForProvider(list, {
+                from: selectedProvider,
+                to: next,
+                model: selectedModel,
+              });
               setSelectedProvider(next);
-              if (!selectedModel && nextPlaceholder) setSelectedModel(nextPlaceholder);
+              setSelectedModel(nextModel);
               commitNext(true, next, nextModel);
             }}
             options={list.map((item) => ({
@@ -201,15 +216,29 @@ export function RerankFields({
                 : t("model.notConfigured", { provider: item.label }),
             }))}
           />
-          <Field label={t("knowledge.rerankModel")} description={t("knowledge.rerankHint")}>
-            <FieldControl
+          {activeOption?.models?.length ? (
+            <SelectField
               name="rerank_model"
+              label={t("knowledge.rerankModel")}
+              description={t("knowledge.rerankHint")}
               value={selectedModel}
-              placeholder={placeholder}
-              onChange={(event) => setSelectedModel(event.target.value)}
-              onBlur={() => commitNext(true, selectedProvider, selectedModel)}
+              onValueChange={(next) => {
+                setSelectedModel(next);
+                commitNext(true, selectedProvider, next);
+              }}
+              options={modelOptions(activeOption.models, selectedModel)}
             />
-          </Field>
+          ) : (
+            <Field label={t("knowledge.rerankModel")} description={t("knowledge.rerankHint")}>
+              <FieldControl
+                name="rerank_model"
+                value={selectedModel}
+                placeholder={placeholder}
+                onChange={(event) => setSelectedModel(event.target.value)}
+                onBlur={() => commitNext(true, selectedProvider, selectedModel)}
+              />
+            </Field>
+          )}
         </div>
       ) : (
         <>

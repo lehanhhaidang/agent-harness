@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from enums.providers import EmbeddingAvailability, EmbeddingPurpose, ProviderErrorKind
+from enums.providers import EmbeddingAvailability, EmbeddingPurpose, ManagedModelKind, ProviderErrorKind
 from libs.caller import AdminCaller, WorkspaceId
 from services.embeddings.contracts import (
     CancelCheck,
@@ -41,6 +41,8 @@ from services.embeddings.contracts import (
     UsageEntry,
     Vector,
 )
+from services.managed_models.contracts import ManagedModelNames, require_lent
+from services.providers.contracts import MANAGED_PROVIDER
 
 logger = logging.getLogger(__name__)
 
@@ -108,20 +110,35 @@ class EmbeddingService:
     sleep: Callable[[float], None] = time.sleep
     jitter: Callable[[], float] = _default_jitter
     max_batch_retries: int = EMBEDDING_BATCH_MAX_RETRIES
+    managed: ManagedModelNames | None = None
 
     # ---------- admin ----------
 
     def list_providers(self, caller: AdminCaller) -> list[EmbeddingProviderSummary]:
         configured = self.credentials.configured(caller.workspace_id)
+        lent = self._lent(caller.workspace_id)
         return [
             EmbeddingProviderSummary(
-                name=p.manifest.name, label=p.manifest.label, configured=p.manifest.name in configured
+                name=p.manifest.name,
+                label=p.manifest.label,
+                configured=p.manifest.name in configured or p.manifest.name == MANAGED_PROVIDER,
+                models=lent if p.manifest.name == MANAGED_PROVIDER else (),
             )
             for p in self.plugins.all()
+            if lent or p.manifest.name != MANAGED_PROVIDER
         ]
 
-    def availability(self, workspace_id: WorkspaceId, provider: str) -> EmbeddingAvailability:
-        """Decided offline: is there a plugin, and does the workspace have credentials for it."""
+    def _lent(self, workspace_id: WorkspaceId) -> tuple[str, ...]:
+        return self.managed.names(workspace_id, ManagedModelKind.EMBEDDING) if self.managed else ()
+
+    def availability(self, workspace_id: WorkspaceId, provider: str, model: str | None = None) -> EmbeddingAvailability:
+        """Decided offline: is there a plugin, and does the workspace have credentials for it.
+
+        Raises `ModelNotAvailableError` for a `model` the managed provider does not lend.
+        """
+        if provider == MANAGED_PROVIDER:
+            require_lent(self.managed, workspace_id, ManagedModelKind.EMBEDDING, (provider, model))
+            return EmbeddingAvailability.READY
         if self.plugins.find(provider) is None:
             return EmbeddingAvailability.UNSUPPORTED
         if provider not in self.credentials.configured(workspace_id):
@@ -154,7 +171,8 @@ class EmbeddingService:
         a later batch fails, so retries resume without re-billing.
         """
         plugin, credentials = self._ready(request.workspace_id, request.provider)
-        hashes = [text_hash(t) for t in request.texts]
+        behind = self._behind(request.workspace_id, request.provider, request.model)
+        hashes = [text_hash(behind + t) for t in request.texts]
         hash_counts = Counter(hashes)
         found = self.documents.get_many(request.workspace_id, request.provider, request.model, sorted(hash_counts))
         missing = [i for i, h in enumerate(hashes) if h not in found]
@@ -230,7 +248,7 @@ class EmbeddingService:
     def embed_query(self, workspace_id: WorkspaceId, provider: str, model: str, text: str) -> EmbeddedTexts:
         """Raises `EmbeddingUnavailableError` or `EmbeddingError`."""
         plugin, credentials = self._ready(workspace_id, provider)
-        key = text_hash(text)
+        key = text_hash(self._behind(workspace_id, provider, model) + text)
         cached = self.queries.get(workspace_id, provider, model, key)
         if cached is not None:
             return EmbeddedTexts(vectors=[cached], billed_tokens=0, cached=1)
@@ -243,6 +261,12 @@ class EmbeddingService:
         return EmbeddedTexts(vectors=[vector], billed_tokens=raw.input_tokens, cached=0)
 
     # ---------- helpers ----------
+
+    def _behind(self, workspace_id: WorkspaceId, provider: str, model: str) -> str:
+        """Goes into the cache keys: the system admin can put another model behind a lent name, and vectors of
+        the old one must not be found again."""
+        behind = self.managed.upstream(workspace_id, model) if self.managed and provider == MANAGED_PROVIDER else None
+        return "\0".join((*behind, "")) if behind else ""
 
     def _ready(self, workspace_id: WorkspaceId, provider: str) -> tuple[EmbeddingPlugin, dict[str, str]]:
         plugin = self.plugins.find(provider)

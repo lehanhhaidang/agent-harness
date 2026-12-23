@@ -24,8 +24,8 @@ def kb_body(provider: str | None, model: str | None) -> dict:
 def test_providers_list_shows_which_are_configured(client: TestClient) -> None:
     csrf = signed_in(client)
     assert client.get("/console/api/embedding-providers").json() == [
-        {"name": "openai", "label": "OpenAI", "configured": False},
-        {"name": "openrouter", "label": "OpenRouter", "configured": False},
+        {"name": "openai", "label": "OpenAI", "configured": False, "models": []},
+        {"name": "openrouter", "label": "OpenRouter", "configured": False, "models": []},
     ]
 
     save_openai(client, csrf)

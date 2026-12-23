@@ -68,6 +68,8 @@ class EmbeddingProviderSummary:
     name: str
     label: str
     configured: bool
+    models: tuple[str, ...] = ()
+    """The only choices, for the managed provider; empty when any model id may be entered."""
 
 
 @dataclass(frozen=True, slots=True)
