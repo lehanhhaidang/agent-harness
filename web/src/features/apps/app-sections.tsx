@@ -11,6 +11,7 @@ import { useApps } from "./app-queries";
 import { ReadinessPanel } from "./app-readiness";
 import { WithApp } from "./app-shell";
 import { AppSettingsForm } from "./app-settings-form";
+import { DeleteAppPanel } from "./delete-app";
 
 /** The pages inside an app (spec P2-08 example 2). Each is one entry of the app navigation. */
 export function AppOverviewPage({ appId }: { appId: string }) {
@@ -49,5 +50,14 @@ export function AppUsagePage({ appId }: { appId: string }) {
 }
 
 export function AppSettingsPage({ appId }: { appId: string }) {
-  return <WithApp appId={appId}>{(app) => <AppSettingsForm app={app} parts={["name"]} />}</WithApp>;
+  return (
+    <WithApp appId={appId}>
+      {(app) => (
+        <>
+          <AppSettingsForm app={app} parts={["name"]} />
+          <DeleteAppPanel app={app} />
+        </>
+      )}
+    </WithApp>
+  );
 }

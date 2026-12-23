@@ -10,5 +10,6 @@ export const ERROR_CODES = {
   approvalRejected: "approval_rejected",
   approvalExpired: "approval_expired",
   signInRequired: "sign_in_required",
+  appInUse: "app_in_use",
   invalidWorkflow: "invalid_workflow",
 } as const;

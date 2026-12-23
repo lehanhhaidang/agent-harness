@@ -3,6 +3,7 @@
   "common": {
     "actions": "Thao tác",
     "cancel": "Hủy",
+    "close": "Đóng",
     "delete": "Xóa",
     "edit": "Sửa",
     "loading": "Đang tải…",
@@ -36,6 +37,7 @@
     "app_not_found": "Agent này không tồn tại.",
     "prompt_version_not_found": "Phiên bản prompt này không tồn tại.",
     "app_name_taken": "Đã có agent khác dùng tên này.",
+    "app_in_use": "Agent này đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
     "invalid_app_settings": "Một số cài đặt không hợp lệ. Kiểm tra origin và model.",
     "empty_prompt": "Hãy viết prompt trước khi xuất bản.",
     "prompt_conflict": "Có người khác vừa xuất bản cùng lúc. Tải lại rồi thử lại.",
@@ -324,7 +326,22 @@
     "memoryTokensHint": "Phần hội thoại trước đó mà agent đọc lại ở mỗi tin nhắn, gồm tin nhắn, câu trả lời và kết quả công cụ. Phần cũ nhất bị bỏ trước. Nhớ nhiều hơn thì tốn token hơn, và không bao giờ chiếm quá nửa sức chứa của model.",
     "summarizeHistory": "Tóm tắt tin nhắn cũ",
     "summarizeHistoryHint": "Khi hội thoại dài, model của agent viết một bản tóm tắt ngắn cho phần cũ, sau khi đã trả lời xong. Mỗi lần tốn thêm một lượt gọi model. Tắt thì các tin nhắn cũ nhất bị quên hẳn.",
-    "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán."
+    "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán.",
+    "deleteTitle": "Xoá agent",
+    "deleteHint": "Prompt, deployment và hội thoại của nó bị xoá theo. Không thể hoàn tác.",
+    "deleteConfirm": "Xoá {{name}}?",
+    "deleteChecking": "Đang kiểm tra nơi dùng agent này…",
+    "deleteBlockedTitle": "{{name}} đang được dùng",
+    "deleteBlockedHint": "Hãy gỡ nó ở những nơi này trước rồi xoá.",
+    "deleteChannels": "Những kênh này sẽ ngừng hoạt động:",
+    "deleteConversations_one": "{{count}} hội thoại sẽ bị xoá.",
+    "deleteConversations_other": "{{count}} hội thoại sẽ bị xoá.",
+    "deleted": "Đã xoá {{name}}.",
+    "deleteUses": {
+      "workflow": "Workflow",
+      "agent": "Agent gọi nó như công cụ",
+      "evaluation": "Lần đánh giá đang chạy"
+    }
   },
   "prompt": {
     "title": "Prompt",
@@ -1696,6 +1713,7 @@
       "input_declined": "Đã từ chối trả lời",
       "input_cancelled": "Hủy câu hỏi",
       "input_expired": "Hết hạn trả lời",
+      "agent_deleted": "Đã xoá agent",
       "workflow_published": "Xuất bản workflow",
       "workflow_turned_on": "Bật workflow",
       "workflow_turned_off": "Tắt workflow",

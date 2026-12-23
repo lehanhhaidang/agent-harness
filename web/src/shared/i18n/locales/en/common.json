@@ -3,6 +3,7 @@
   "common": {
     "actions": "Actions",
     "cancel": "Cancel",
+    "close": "Close",
     "delete": "Delete",
     "edit": "Edit",
     "loading": "Loading…",
@@ -36,6 +37,7 @@
     "app_not_found": "This agent does not exist.",
     "prompt_version_not_found": "This prompt version does not exist.",
     "app_name_taken": "Another agent already uses this name.",
+    "app_in_use": "This agent is still in use. Stop using it there first.",
     "invalid_app_settings": "Some settings are not valid. Check the origins and the model.",
     "empty_prompt": "Write a prompt before publishing.",
     "prompt_conflict": "Someone else published at the same time. Reload and try again.",
@@ -324,7 +326,22 @@
     "memoryTokensHint": "The most of the earlier conversation the agent reads with each message: messages, answers, and tool results. The oldest are left out first. More memory costs more tokens, and never takes more than half of what the model accepts.",
     "summarizeHistory": "Summarize older messages",
     "summarizeHistoryHint": "When a conversation gets long, the agent's own model writes a short summary of its older part after an answer. This costs one extra model request each time. Off: the oldest messages are simply forgotten.",
-    "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing."
+    "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing.",
+    "deleteTitle": "Delete agent",
+    "deleteHint": "Its prompts, deployments, and conversations are deleted with it. This cannot be undone.",
+    "deleteConfirm": "Delete {{name}}?",
+    "deleteChecking": "Checking what uses this agent…",
+    "deleteBlockedTitle": "{{name}} is still in use",
+    "deleteBlockedHint": "Stop using it here first, then delete it.",
+    "deleteChannels": "These will stop working:",
+    "deleteConversations_one": "{{count}} conversation will be deleted.",
+    "deleteConversations_other": "{{count}} conversations will be deleted.",
+    "deleted": "{{name}} deleted.",
+    "deleteUses": {
+      "workflow": "Workflow",
+      "agent": "Agent that uses it as a tool",
+      "evaluation": "Evaluation in progress"
+    }
   },
   "prompt": {
     "title": "Prompt",
@@ -1696,6 +1713,7 @@
       "input_declined": "Question declined",
       "input_cancelled": "Question cancelled",
       "input_expired": "Question expired",
+      "agent_deleted": "Agent deleted",
       "workflow_published": "Workflow published",
       "workflow_turned_on": "Workflow turned on",
       "workflow_turned_off": "Workflow turned off",

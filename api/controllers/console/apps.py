@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from domain.prompts.template import MAX_PROMPT_LENGTH
+from enums.apps import AppUseKind
+from enums.deployments import DeploymentKind
 from extensions.dependencies import ServicesDep
 from services.apps.contracts import (
     MAX_MEMORY_TOKENS,
@@ -20,6 +22,7 @@ from services.apps.contracts import (
     PromptState,
     PromptVersionRecord,
 )
+from services.apps.deletion import AppDeletionPreview
 from services.apps.service import AppSettingsInput
 from services.chat.usage import MAX_DAYS, DailyUsage
 
@@ -63,6 +66,26 @@ class AppResponse(BaseModel):
     memory_tokens: int
     summarize_history: bool
     created_at: datetime
+
+
+class AppUseResponse(BaseModel):
+    kind: AppUseKind
+    id: UUID
+    name: str
+
+
+class AppChannelResponse(BaseModel):
+    id: UUID
+    kind: DeploymentKind
+    channel: str | None = Field(description="The messaging platform of a `channel` deployment.")
+    name: str
+    enabled: bool
+
+
+class AppDeletionResponse(BaseModel):
+    used_by: list[AppUseResponse] = Field(description="Empty when the app can be deleted now.")
+    channels: list[AppChannelResponse] = Field(description="They stop working when the app is deleted.")
+    conversation_count: int
 
 
 class DraftBody(BaseModel):
@@ -118,6 +141,17 @@ def _app(record: AppRecord) -> AppResponse:
     )
 
 
+def _deletion(preview: AppDeletionPreview) -> AppDeletionResponse:
+    return AppDeletionResponse(
+        used_by=[AppUseResponse(kind=u.kind, id=u.id, name=u.name) for u in preview.used_by],
+        channels=[
+            AppChannelResponse(id=c.id, kind=c.kind, channel=c.channel, name=c.name, enabled=c.enabled)
+            for c in preview.channels
+        ],
+        conversation_count=preview.conversation_count,
+    )
+
+
 def _version(record: PromptVersionRecord) -> PromptVersionResponse:
     return PromptVersionResponse(
         version=record.version,
@@ -154,6 +188,21 @@ def get_app(app_id: UUID, caller: AdminDep, services: ServicesDep) -> AppRespons
 @router.put("/{app_id}", response_model=AppResponse)
 def update_app(app_id: UUID, body: AppSettingsBody, caller: AdminDep, services: ServicesDep) -> AppResponse:
     return _app(services.apps.update(caller, AppId(app_id), _settings(body)))
+
+
+@router.get("/{app_id}/deletion", response_model=AppDeletionResponse)
+def preview_app_deletion(app_id: UUID, caller: AdminDep, services: ServicesDep) -> AppDeletionResponse:
+    """What deleting the app would take away, and what keeps it from being deleted."""
+    return _deletion(services.app_deletion.preview(caller, AppId(app_id)))
+
+
+@router.delete("/{app_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_app(app_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
+    """Delete the app with its channels and conversations, for good.
+
+    Refused with `app_in_use` (and what uses it in `used_by`) while something else uses the app.
+    """
+    services.app_deletion.delete(caller, AppId(app_id))
 
 
 @router.get("/{app_id}/prompt", response_model=PromptStateResponse)

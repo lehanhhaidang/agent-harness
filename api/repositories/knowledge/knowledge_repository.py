@@ -27,6 +27,7 @@ from models import (
     Segment,
     UploadedFile,
 )
+from repositories.files.file_rows import delete_file_rows
 from repositories.knowledge.property_json import fields_json, fields_of
 from services.external_knowledge.contracts import ExternalApiId, ExternalApiNotFoundError
 from services.files.contracts import FileKey, StoredFile
@@ -261,7 +262,7 @@ class SqlKnowledgeStore:
             session.execute(
                 delete(KnowledgeBase).where(KnowledgeBase.workspace_id == workspace_id, KnowledgeBase.id == kb_id)
             )
-            return RemovedFiles(keys=_delete_files(session, workspace_id, file_ids))
+            return RemovedFiles(keys=delete_file_rows(session, workspace_id, file_ids))
 
     # ---------- documents ----------
 
@@ -416,7 +417,7 @@ class SqlKnowledgeStore:
             doc, file = _load_document(session, workspace_id, kb_id, doc_id)
             session.delete(doc)
             session.flush()
-            return RemovedFiles(keys=_delete_files(session, workspace_id, [file.id]))
+            return RemovedFiles(keys=delete_file_rows(session, workspace_id, [file.id]))
 
     # ---------- segments ----------
 
@@ -572,21 +573,3 @@ def _load_document(
         raise DocumentNotFoundError
     doc, file = row
     return doc, file
-
-
-def _delete_files(session: Session, workspace_id: WorkspaceId, file_ids: Sequence[Any]) -> tuple[FileKey, ...]:
-    """Delete file rows no document references any more, and return their storage keys."""
-    if not file_ids:
-        return ()
-    keys = tuple(
-        FileKey(k)
-        for k in session.scalars(
-            select(UploadedFile.storage_key).where(
-                UploadedFile.workspace_id == workspace_id, UploadedFile.id.in_(file_ids)
-            )
-        )
-    )
-    session.execute(
-        delete(UploadedFile).where(UploadedFile.workspace_id == workspace_id, UploadedFile.id.in_(file_ids))
-    )
-    return keys

@@ -264,6 +264,53 @@ export type ApiKeyResponse = {
 };
 
 /**
+ * AppChannelResponse
+ */
+export type AppChannelResponse = {
+    /**
+     * Channel
+     *
+     * The messaging platform of a `channel` deployment.
+     */
+    channel: string | null;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Id
+     */
+    id: string;
+    kind: DeploymentKind;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * AppDeletionResponse
+ */
+export type AppDeletionResponse = {
+    /**
+     * Channels
+     *
+     * They stop working when the app is deleted.
+     */
+    channels: Array<AppChannelResponse>;
+    /**
+     * Conversation Count
+     */
+    conversation_count: number;
+    /**
+     * Used By
+     *
+     * Empty when the app can be deleted now.
+     */
+    used_by: Array<AppUseResponse>;
+};
+
+/**
  * AppKnowledgeBody
  */
 export type AppKnowledgeBody = {
@@ -465,6 +512,28 @@ export type AppToolsResponse = {
      * Tools
      */
     tools: Array<AttachedToolResponse>;
+};
+
+/**
+ * AppUseKind
+ *
+ * What keeps an app from being deleted.
+ */
+export type AppUseKind = 'workflow' | 'agent' | 'evaluation';
+
+/**
+ * AppUseResponse
+ */
+export type AppUseResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    kind: AppUseKind;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -797,7 +866,7 @@ export type Attempt = {
 /**
  * AuditAction
  */
-export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'input.requested' | 'input.answered' | 'input.declined' | 'input.cancelled' | 'input.expired' | 'workflow.published' | 'workflow.turned_on' | 'workflow.turned_off' | 'workflow.run_started' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
+export type AuditAction = 'tool_call.allowed' | 'tool_call.refused' | 'tool_call.succeeded' | 'tool_call.failed' | 'tool_call.outcome_unknown' | 'tool_call.tested' | 'approval.requested' | 'approval.approved' | 'approval.rejected' | 'approval.expired' | 'approval.cancelled' | 'input.requested' | 'input.answered' | 'input.declined' | 'input.cancelled' | 'input.expired' | 'agent.deleted' | 'workflow.published' | 'workflow.turned_on' | 'workflow.turned_off' | 'workflow.run_started' | 'config.tool_attached' | 'config.tool_detached' | 'config.tool_policy_changed' | 'config.mcp_tools_approved';
 
 /**
  * AuditActor
@@ -7559,6 +7628,36 @@ export type CreateAppResponses = {
 
 export type CreateAppResponse = CreateAppResponses[keyof CreateAppResponses];
 
+export type DeleteAppData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}';
+};
+
+export type DeleteAppErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteAppError = DeleteAppErrors[keyof DeleteAppErrors];
+
+export type DeleteAppResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAppResponse = DeleteAppResponses[keyof DeleteAppResponses];
+
 export type GetAppData = {
     body?: never;
     path: {
@@ -7618,6 +7717,36 @@ export type UpdateAppResponses = {
 };
 
 export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
+
+export type PreviewAppDeletionData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/deletion';
+};
+
+export type PreviewAppDeletionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewAppDeletionError = PreviewAppDeletionErrors[keyof PreviewAppDeletionErrors];
+
+export type PreviewAppDeletionResponses = {
+    /**
+     * Successful Response
+     */
+    200: AppDeletionResponse;
+};
+
+export type PreviewAppDeletionResponse = PreviewAppDeletionResponses[keyof PreviewAppDeletionResponses];
 
 export type ListAppDeploymentsData = {
     body?: never;
