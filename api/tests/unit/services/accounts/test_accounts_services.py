@@ -15,6 +15,7 @@ from services.accounts.contracts import (
     LoginLockedError,
     MemberNotFoundError,
     SetupAlreadyDoneError,
+    WrongPasswordError,
 )
 from services.accounts.members import MemberService, NewMemberInput
 from services.accounts.sessions import SessionService
@@ -240,3 +241,13 @@ def test_members_manage_nobody(sessions, accounts, hasher) -> None:
         members.add(
             owner, NewMemberInput(email="y@example.com", name="Y", password="password1", role=WorkspaceRole.OWNER)
         )
+
+
+def test_guessing_the_current_password_locks_the_account(sessions: SessionService) -> None:
+    caller = sessions.admit(sessions.sign_in(OWNER_EMAIL, OWNER_PASSWORD).access_token)
+    for _ in range(3):
+        with pytest.raises(WrongPasswordError):
+            sessions.change_password(caller, "guess", "a-new-password")
+
+    with pytest.raises(LoginLockedError):
+        sessions.change_password(caller, OWNER_PASSWORD, "a-new-password")

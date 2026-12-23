@@ -157,7 +157,8 @@
     "embedding_required": "Hãy chọn model embedding cho các loại điểm này.",
     "embedding_not_ready": "Hãy thêm khoá truy cập cho nhà cung cấp embedding trước.",
     "sign_up_disabled": "Hệ thống này không cho tự đăng ký.",
-    "too_many_sign_ups": "Mạng của bạn đăng ký quá nhiều lần. Hãy thử lại sau."
+    "too_many_sign_ups": "Mạng của bạn đăng ký quá nhiều lần. Hãy thử lại sau.",
+    "wrong_password": "Mật khẩu hiện tại không đúng."
   },
   "nav": {
     "label": "Chính",
@@ -182,7 +183,8 @@
     },
     "workflows": "Workflow",
     "connections": "Kết nối",
-    "evaluation": "Đánh giá"
+    "evaluation": "Đánh giá",
+    "settings": "Cài đặt"
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -2677,5 +2679,39 @@
     "description": "Bạn sẽ có một workspace riêng.",
     "submit": "Tạo tài khoản",
     "haveAccount": "Đã có tài khoản?"
+  },
+  "settings": {
+    "groups": {
+      "account": "Tài khoản",
+      "workspace": "Workspace"
+    },
+    "nav": {
+      "account": "Tài khoản của tôi",
+      "general": "Chung",
+      "uploads": "Tải lên"
+    },
+    "general": {
+      "description": "Tên của workspace này và Setup Agent."
+    },
+    "account": {
+      "profile": "Hồ sơ",
+      "password": "Mật khẩu",
+      "passwordDescription": "Đổi mật khẩu sẽ đăng xuất bạn khỏi mọi thiết bị khác.",
+      "currentPassword": "Mật khẩu hiện tại",
+      "newPassword": "Mật khẩu mới",
+      "changePassword": "Đổi mật khẩu",
+      "passwordChanged": "Đã đổi mật khẩu",
+      "appearance": "Giao diện",
+      "appearanceDescription": "Chỉ lưu trong trình duyệt này.",
+      "languages": {
+        "en": "English",
+        "vi": "Tiếng Việt"
+      }
+    },
+    "uploads": {
+      "description": "Cỡ và loại tài liệu mà workspace này nhận.",
+      "maxFile": "Cỡ file lớn nhất (MB)",
+      "types": "Loại file"
+    }
   }
 }

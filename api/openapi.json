@@ -1824,6 +1824,28 @@
         "title": "CallerResponse",
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
       "ChannelAccessMode": {
         "enum": [
           "anyone",
@@ -6470,6 +6492,14 @@
             "title": "Account Id",
             "type": "string"
           },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "role": {
             "title": "Role",
             "type": "string"
@@ -6478,11 +6508,18 @@
             "format": "uuid",
             "title": "Workspace Id",
             "type": "string"
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
           }
         },
         "required": [
           "account_id",
+          "email",
+          "name",
           "workspace_id",
+          "workspace_name",
           "role"
         ],
         "title": "MeResponse",
@@ -8303,6 +8340,21 @@
           "checks"
         ],
         "title": "ReadinessResponse",
+        "type": "object"
+      },
+      "RenameRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "RenameRequest",
         "type": "object"
       },
       "RerankProviderResponse": {
@@ -18149,6 +18201,45 @@
         "tags": [
           "auth"
         ]
+      },
+      "patch": {
+        "operationId": "rename_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Me",
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/console/api/me/chat-pages": {
@@ -18174,6 +18265,48 @@
         "summary": "List My Chat Pages",
         "tags": [
           "deployments"
+        ]
+      }
+    },
+    "/console/api/me/password": {
+      "post": {
+        "description": "Ends every other session of the account; this one continues with new cookies.",
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/controllers__console__auth__SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -21714,6 +21847,47 @@
         "summary": "Rotate Workflow Webhook",
         "tags": [
           "workflows"
+        ]
+      }
+    },
+    "/console/api/workspace": {
+      "patch": {
+        "operationId": "rename_workspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Workspace",
+        "tags": [
+          "auth"
         ]
       }
     },

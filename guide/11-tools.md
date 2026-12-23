@@ -17,7 +17,7 @@ The **Tools** page has one tab per source.
   - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.
   - **Add HTTP call** describes a single request by hand: its URL, and the values the model fills in.
 - **Agents as tools:** another agent of the workspace that can be asked a question. It answers with its own prompt, knowledge, and tools.
-- **Code sandbox:** where the `run_code` tool runs Python written by the model, and its limits.
+- **Code sandbox** (under **Settings**): where the `run_code` tool runs Python written by the model, and its limits.
 
 Each entry shows how many agents use it. Deleting one names the agents that lose it.
 

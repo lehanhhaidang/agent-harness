@@ -13,6 +13,7 @@ import {
   formChecked,
   FormError,
   formText,
+  PageHeader,
   Panel,
   PanelSkeleton,
   SelectField,
@@ -28,9 +29,14 @@ export function CodeSandboxPage() {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const sandbox = useCodeSandbox();
-  if (sandbox.isError) return <FormError>{errorText(sandbox.error)}</FormError>;
-  if (!sandbox.data) return <PanelSkeleton label={t("common.loading")} />;
-  return <SandboxForm sandbox={sandbox.data} />;
+  return (
+    <>
+      <PageHeader title={t("tools.tabs.sandbox")} description={t("tools.sandbox.description")} />
+      <FormError>{sandbox.isError ? errorText(sandbox.error) : null}</FormError>
+      {!sandbox.data && !sandbox.isError ? <PanelSkeleton label={t("common.loading")} /> : null}
+      {sandbox.data ? <SandboxForm sandbox={sandbox.data} /> : null}
+    </>
+  );
 }
 
 function SandboxForm({ sandbox }: { sandbox: CodeSandboxResponse }) {
@@ -74,7 +80,7 @@ function SandboxForm({ sandbox }: { sandbox: CodeSandboxResponse }) {
   }
 
   return (
-    <Panel title={t("tools.tabs.sandbox")} description={t("tools.sandbox.description")}>
+    <Panel>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <SelectField
           label={t("tools.sandbox.provider")}

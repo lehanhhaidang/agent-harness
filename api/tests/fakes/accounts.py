@@ -1,6 +1,6 @@
 """In-memory fakes of the accounts ports. Honest, small implementations, not mocks."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import uuid4
 
@@ -43,6 +43,7 @@ class _StoredAccount:
     role: WorkspaceRole
     joined_at: datetime = FIXED_NOW
     last_login_at: datetime | None = None
+    session_version: int = 0
 
 
 @dataclass
@@ -51,6 +52,7 @@ class InMemoryAccounts:
 
     accounts: dict[AccountId, _StoredAccount] = field(default_factory=dict)
     setup_workspace: WorkspaceId | None = None
+    workspace_names: dict[WorkspaceId, str] = field(default_factory=dict)
 
     def is_setup_done(self) -> bool:
         return self.setup_workspace is not None
@@ -59,6 +61,7 @@ class InMemoryAccounts:
         if self.setup_workspace is not None:
             raise SetupAlreadyDoneError
         self.setup_workspace = WorkspaceId(uuid4())
+        self.workspace_names[self.setup_workspace] = workspace_name
         self._create(self.setup_workspace, owner, WorkspaceRole.OWNER)
         return self.setup_workspace
 
@@ -75,6 +78,18 @@ class InMemoryAccounts:
     def record_login(self, account_id: AccountId, at: datetime) -> None:
         self.accounts[account_id].last_login_at = at
 
+    def rename_account(self, account_id: AccountId, name: str) -> None:
+        self.accounts[account_id].record = replace(self.accounts[account_id].record, name=name)
+
+    def change_password(self, account_id: AccountId, password_hash: str) -> int:
+        stored = self.accounts[account_id]
+        stored.password_hash = password_hash
+        stored.session_version += 1
+        return stored.session_version
+
+    def rename_workspace(self, workspace_id: WorkspaceId, name: str) -> None:
+        self.workspace_names[workspace_id] = name
+
     def list_members(self, workspace_id: WorkspaceId) -> list[MemberRecord]:
         return [
             MemberRecord(account=a.record, role=a.role, joined_at=a.joined_at)
@@ -88,6 +103,7 @@ class InMemoryAccounts:
 
     def create_workspace(self, name: str, owner: NewAccount) -> WorkspaceId:
         workspace_id = WorkspaceId(uuid4())
+        self.workspace_names[workspace_id] = name
         self._create(workspace_id, owner, WorkspaceRole.OWNER)
         return workspace_id
 
@@ -115,13 +131,14 @@ class InMemoryAccounts:
         self.accounts[record.id] = stored
         return stored
 
-    @staticmethod
-    def _candidate(stored: _StoredAccount) -> LoginCandidate:
+    def _candidate(self, stored: _StoredAccount) -> LoginCandidate:
         return LoginCandidate(
             account=stored.record,
             password_hash=stored.password_hash,
             workspace_id=stored.workspace_id,
+            workspace_name=self.workspace_names.get(stored.workspace_id, ""),
             role=stored.role,
+            session_version=stored.session_version,
         )
 
 

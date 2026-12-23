@@ -32,6 +32,7 @@ class JwtAccessTokenCodec:
             "typ": TOKEN_TYPE,
             "sub": str(claims.account_id),
             "wid": str(claims.workspace_id),
+            "ver": claims.session_version,
             "iat": now,
             "exp": now + self._ttl,
         }
@@ -51,6 +52,7 @@ class JwtAccessTokenCodec:
             return AccessClaims(
                 account_id=AccountId(UUID(payload["sub"])),
                 workspace_id=WorkspaceId(UUID(payload["wid"])),
+                session_version=int(payload.get("ver", 0)),
             )
         except (jwt.PyJWTError, ValueError, KeyError) as error:
             raise InvalidSessionError from error

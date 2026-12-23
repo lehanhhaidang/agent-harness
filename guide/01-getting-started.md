@@ -54,19 +54,21 @@ The sidebar on the left is grouped by what the workspace holds:
   - **Approvals:** tool calls that wait for an admin. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
   - **Audit log:** every tool call and decision.
 - **Workspace**
-  - **Model providers:** the AI provider keys (OpenAI, OpenRouter), and the Setup Agent's settings.
-  - **Members:** the people who can sign in to this workspace.
+  - **Settings:** everything that is not about one agent, knowledge base, or workflow:
+    - **My account:** your name and password, and the language and dark mode of the Admin UI in this browser. Changing the password signs you out on every other device.
+    - **General:** the workspace's name, and the Setup Agent.
+    - **Model providers:** the AI provider keys (OpenAI, OpenRouter).
+    - **Members:** the people who can sign in to this workspace.
+    - **Uploads:** the largest file and the file types the workspace accepts.
+    - **Code sandbox:** where Python written by a model runs. See [11-tools.md](11-tools.md).
 
-Below the groups:
-
-- **Language:** switches the Admin UI between English and Vietnamese. Widgets on the same site follow the same language.
-- **Dark mode** and **Sign out**.
+At the bottom, your name opens **My account**, next to **Sign out**. Widgets on the same site follow the language you choose.
 
 Most settings save on their own when you leave a field or change a choice.
 
 ## Members of the workspace
 
-Open **Members** and click **Add member** to give someone an account. Enter their name, email, a first password (share it through a safe channel), and a role:
+Open **Settings > Members** and click **Add member** to give someone an account. Enter their name, email, a first password (share it through a safe channel), and a role:
 
 | Workspace role | What they can do |
 |---|---|

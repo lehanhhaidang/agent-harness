@@ -1,16 +1,17 @@
 """Admin sign-in, refresh, sign-out, and the current admin."""
 
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, StringConstraints
 
 from controllers.client_ip import ClientIpDep
-from controllers.console.admission import AccountDep
+from controllers.console.admission import AccountDep, AdminDep
 from controllers.console.cookies import REFRESH_COOKIE, clear_session_cookies, read_cookie, set_session_cookies
 from controllers.console.errors import console_error_response
 from extensions.dependencies import ServicesDep
-from services.accounts.contracts import PASSWORD_MAX, PASSWORD_MIN, InvalidSessionError, SessionTokens
+from services.accounts.contracts import PASSWORD_MAX, PASSWORD_MIN, InvalidSessionError, LoginCandidate, SessionTokens
 from services.accounts.registration import SignUpInput
 
 router = APIRouter(prefix="/console/api", tags=["auth"])
@@ -34,8 +35,31 @@ class SessionResponse(BaseModel):
 
 class MeResponse(BaseModel):
     account_id: UUID
+    email: str
+    name: str
     workspace_id: UUID
+    workspace_name: str
     role: str
+
+
+class RenameRequest(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
+    new_password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+
+
+def _me(member: LoginCandidate) -> MeResponse:
+    return MeResponse(
+        account_id=member.account.id,
+        email=member.account.email,
+        name=member.account.name,
+        workspace_id=member.workspace_id,
+        workspace_name=member.workspace_name,
+        role=member.role.value,
+    )
 
 
 def _session_response(response: Response, tokens: SessionTokens, services: ServicesDep) -> SessionResponse:
@@ -79,5 +103,24 @@ def sign_out(_: AccountDep, request: Request, response: Response, services: Serv
 
 
 @router.get("/me", response_model=MeResponse)
-def get_me(caller: AccountDep) -> MeResponse:
-    return MeResponse(account_id=caller.account_id, workspace_id=caller.workspace_id, role=caller.role.value)
+def get_me(caller: AccountDep, services: ServicesDep) -> MeResponse:
+    return _me(services.profile.get(caller))
+
+
+@router.patch("/me", response_model=MeResponse)
+def rename_me(body: RenameRequest, caller: AccountDep, services: ServicesDep) -> MeResponse:
+    return _me(services.profile.rename(caller, body.name))
+
+
+@router.post("/me/password", response_model=SessionResponse)
+def change_password(
+    body: ChangePasswordRequest, response: Response, caller: AccountDep, services: ServicesDep
+) -> SessionResponse:
+    """Ends every other session of the account; this one continues with new cookies."""
+    tokens = services.sessions.change_password(caller, body.current_password, body.new_password)
+    return _session_response(response, tokens, services)
+
+
+@router.patch("/workspace", response_model=MeResponse)
+def rename_workspace(body: RenameRequest, caller: AdminDep, services: ServicesDep) -> MeResponse:
+    return _me(services.profile.rename_workspace(caller, body.name))

@@ -29,7 +29,13 @@ class RedisRefreshTokenStore:
 
     def create(self, claims: AccessClaims) -> str:
         token = secrets.token_urlsafe(32)
-        value = json.dumps({"account_id": str(claims.account_id), "workspace_id": str(claims.workspace_id)})
+        value = json.dumps(
+            {
+                "account_id": str(claims.account_id),
+                "workspace_id": str(claims.workspace_id),
+                "session_version": claims.session_version,
+            }
+        )
         self._redis.set(redis_key(AUTH_REFRESH_PREFIX, _digest(token)), value, ex=self._ttl)
         return token
 
@@ -41,6 +47,7 @@ class RedisRefreshTokenStore:
         return AccessClaims(
             account_id=AccountId(UUID(data["account_id"])),
             workspace_id=WorkspaceId(UUID(data["workspace_id"])),
+            session_version=data.get("session_version", 0),
         )
 
     def revoke(self, token: str) -> None:

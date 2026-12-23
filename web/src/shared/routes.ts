@@ -33,10 +33,16 @@ export const ROUTES = {
   mcpServer: (serverId: string) => `/tools/mcp/${serverId}`,
 
   connections: "/connections",
-  providers: "/providers",
   approvals: "/approvals",
   auditLog: "/audit-log",
-  members: "/members",
+
+  settings: "/settings",
+  settingsAccount: "/settings/account",
+  settingsGeneral: "/settings/general",
+  settingsUploads: "/settings/uploads",
+  settingsSandbox: "/settings/sandbox",
+  providers: "/settings/providers",
+  members: "/settings/members",
 
   myChats: "/my-chats",
   standaloneChat: (code: string) => `/s/${code}`,

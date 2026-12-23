@@ -90,3 +90,45 @@ def test_admin_cannot_manage_members_and_logout_ends_the_session(client: TestCli
 
     assert client.post("/console/api/logout", headers={"X-CSRF-Token": admin_csrf}).status_code == 204
     assert client.post("/console/api/refresh").status_code == 401
+
+
+def test_account_and_workspace_can_be_renamed(client: TestClient) -> None:
+    run_setup(client)
+    headers = {"X-CSRF-Token": sign_in(client)}
+
+    client.patch("/console/api/me", json={"name": " An "}, headers=headers)
+    client.patch("/console/api/workspace", json={"name": "Acme"}, headers=headers)
+
+    me = client.get("/console/api/me").json()
+    assert (me["name"], me["workspace_name"], me["email"]) == ("An", "Acme", OWNER["email"])
+    assert client.patch("/console/api/workspace", json={"name": "  "}, headers=headers).status_code == 422
+
+
+def test_a_member_cannot_rename_the_workspace(client: TestClient) -> None:
+    run_setup(client)
+    member = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
+    client.post("/console/api/members", json=member, headers={"X-CSRF-Token": sign_in(client)})
+    headers = {"X-CSRF-Token": sign_in(client, member["email"], member["password"])}
+
+    assert client.patch("/console/api/workspace", json={"name": "Mine"}, headers=headers).status_code == 403
+    assert client.patch("/console/api/me", json={"name": "Me"}, headers=headers).json()["workspace_name"] == "Default"
+
+
+def test_changing_the_password_ends_the_other_sessions(client: TestClient) -> None:
+    run_setup(client)
+    other = TestClient(client.app)
+    sign_in(other)
+    headers = {"X-CSRF-Token": sign_in(client)}
+    body = {"current_password": OWNER["password"], "new_password": "a-new-password"}
+
+    wrong = client.post("/console/api/me/password", json=body | {"current_password": "nope"}, headers=headers)
+    assert (wrong.status_code, wrong.json()["code"]) == (422, "wrong_password")
+    assert client.post("/console/api/me/password", json=body, headers=headers).status_code == 200
+
+    assert client.get("/console/api/me").status_code == 200
+    assert client.post("/console/api/refresh").status_code == 200
+    assert other.get("/console/api/me").status_code == 401
+    assert other.post("/console/api/refresh").status_code == 401
+    old = client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
+    assert old.status_code == 401
+    sign_in(other, password="a-new-password")

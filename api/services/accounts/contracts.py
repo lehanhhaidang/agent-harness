@@ -28,7 +28,9 @@ class LoginCandidate:
     account: AccountRecord
     password_hash: str
     workspace_id: WorkspaceId
+    workspace_name: str
     role: WorkspaceRole
+    session_version: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +64,8 @@ class SessionTokens:
 class AccessClaims:
     account_id: AccountId
     workspace_id: WorkspaceId
+    session_version: int = 0
+    """The account's `session_version` when the session began."""
 
 
 # ---------- errors ----------
@@ -87,6 +91,10 @@ class InvalidCredentialsError(AccountsError):
 
 class LoginLockedError(AccountsError):
     message = "Too many failed sign-in attempts. Try again later."
+
+
+class WrongPasswordError(AccountsError):
+    message = "The current password is wrong."
 
 
 class InvalidSessionError(AccountsError):
@@ -142,6 +150,14 @@ class AccountStore(Protocol):
         ...
 
     def record_login(self, account_id: AccountId, at: datetime) -> None: ...
+
+    def rename_account(self, account_id: AccountId, name: str) -> None: ...
+
+    def change_password(self, account_id: AccountId, password_hash: str) -> int:
+        """Store the hash and raise `session_version` in one statement. Returns the new version."""
+        ...
+
+    def rename_workspace(self, workspace_id: WorkspaceId, name: str) -> None: ...
 
     def list_members(self, workspace_id: WorkspaceId) -> list[MemberRecord]: ...
 

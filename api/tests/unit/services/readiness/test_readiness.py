@@ -58,7 +58,7 @@ def test_missing_model_or_unconfigured_provider() -> None:
     assert ("model_missing", "missing", str(APP)) in failing(no_model)
     assert not evaluate(no_model).ready
     unconfigured_check = next(c for c in evaluate(unconfigured).checks if c.code == "model_missing")
-    assert (unconfigured_check.status, unconfigured_check.fix) == ("missing", "/providers")
+    assert (unconfigured_check.status, unconfigured_check.fix) == ("missing", "/settings/providers")
 
 
 def test_knowledge_warnings_do_not_block() -> None:

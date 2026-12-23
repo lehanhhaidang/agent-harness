@@ -157,7 +157,8 @@
     "embedding_required": "Choose an embedding model for these scores.",
     "embedding_not_ready": "Add credentials for the embedding provider first.",
     "sign_up_disabled": "This installation does not accept new sign-ups.",
-    "too_many_sign_ups": "Too many sign-ups from your network. Try again later."
+    "too_many_sign_ups": "Too many sign-ups from your network. Try again later.",
+    "wrong_password": "The current password is wrong."
   },
   "nav": {
     "label": "Main",
@@ -182,7 +183,8 @@
     },
     "workflows": "Workflows",
     "connections": "Connections",
-    "evaluation": "Evaluation"
+    "evaluation": "Evaluation",
+    "settings": "Settings"
   },
   "theme": {
     "darkMode": "Dark mode"
@@ -2683,5 +2685,39 @@
     "description": "You get a workspace of your own.",
     "submit": "Create an account",
     "haveAccount": "Already have an account?"
+  },
+  "settings": {
+    "groups": {
+      "account": "Account",
+      "workspace": "Workspace"
+    },
+    "nav": {
+      "account": "My account",
+      "general": "General",
+      "uploads": "Uploads"
+    },
+    "general": {
+      "description": "The name of this workspace and its Setup Agent."
+    },
+    "account": {
+      "profile": "Profile",
+      "password": "Password",
+      "passwordDescription": "Changing it signs you out on every other device.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "changePassword": "Change password",
+      "passwordChanged": "Password changed",
+      "appearance": "Appearance",
+      "appearanceDescription": "Kept in this browser only.",
+      "languages": {
+        "en": "English",
+        "vi": "Tiếng Việt"
+      }
+    },
+    "uploads": {
+      "description": "The size and types of documents this workspace accepts.",
+      "maxFile": "Largest file (MB)",
+      "types": "File types"
+    }
   }
 }
