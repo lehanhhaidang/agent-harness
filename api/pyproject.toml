@@ -43,6 +43,9 @@ dependencies = [
     "defusedxml>=0.7.1",
     "pydantic-ai-harness==0.78.0",
     "genai-prices>=0.2.5",
+    "lightrag-hku==1.5.8",
+    "asyncpg>=0.30",
+    "pgvector>=0.4",
 ]
 
 [dependency-groups]

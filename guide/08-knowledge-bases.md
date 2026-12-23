@@ -63,6 +63,20 @@ Good to know:
 - The type of a saved field cannot be changed: remove the field and add it again.
 - External knowledge bases have no properties.
 
+## Knowledge graph
+
+Search finds passages that look like the question. In contracts, terms, and policies the answer often sits in a passage that looks nothing like it: clause 5 is limited by clause 12, which points to an annex in another file. A knowledge graph records such links.
+
+It is off by default. To use it, open **Settings** of the knowledge base, choose a **Provider** and **Model** under **Knowledge graph**, and click **Turn on**. The base needs an embedding model.
+
+- **Cost:** the model reads every passage once, about one call per passage, plus a few calls to merge what it finds. The number is shown before you confirm. A small, cheap model is usually enough. Searching the graph makes no extra model calls.
+- **What to look for** tells the model which kinds of things matter in your documents, for example parties, clauses, and deadlines. Empty uses a general list.
+- **Progress:** documents are read one at a time in the background. New and re-indexed documents are read automatically while the graph is on, and passages that did not change are not paid for again. A document that failed waits until you click **Build again**.
+- **Changing the model or the instructions** leaves the documents already read as they are, marked outdated. Click **Build again** to read them with the new ones.
+- **Turning it off** stops reading and using the graph, but keeps it for when you turn it on again.
+
+Agents and workflows that use the base need no change: next to the usual excerpts the model gets the relations about the question and the passages that state them, at most as many as **Top K**. The **Retrieval test** tab marks what came from the graph.
+
 ## Who may read it
 
 A knowledge base is read by the agents it is attached to, and by everyone who can chat with those agents. Keep internal documents in their own knowledge base and attach it only to an agent that only staff can reach. See [09-access-and-security.md](09-access-and-security.md).

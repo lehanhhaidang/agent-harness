@@ -821,8 +821,11 @@
         "no_vectors": "Chưa có vector nên chỉ tìm theo từ khoá.",
         "no_keywords": "Câu hỏi không có từ khoá.",
         "external_failed": "Không kết nối được dịch vụ ngoài.",
-        "rerank_failed": "Rerank bị lỗi nên đang trả về thứ tự trước khi rerank."
-      }
+        "rerank_failed": "Rerank bị lỗi nên đang trả về thứ tự trước khi rerank.",
+        "graph_failed": "Không tìm được trong đồ thị tri thức nên chỉ dùng kết quả tìm thường."
+      },
+      "fromGraph": "Từ đồ thị tri thức",
+      "relations": "Quan hệ tìm được"
     },
     "properties": {
       "title": "Thuộc tính",
@@ -872,6 +875,32 @@
         "empty": "không có giá trị",
         "not_empty": "có giá trị"
       }
+    },
+    "graph": {
+      "title": "Đồ thị tri thức",
+      "hint": "Model đọc từng đoạn và ghi lại các thứ trong tài liệu liên quan với nhau thế nào, ví dụ điều khoản nào giới hạn điều khoản nào. Câu hỏi cần nhiều tài liệu sẽ tìm được các đoạn có liên kết. Khi tìm kiếm không tốn thêm lượt gọi model.",
+      "on": "Đang bật",
+      "off": "Đang tắt",
+      "noModel": "Chọn model",
+      "guidance": "Cần chú ý những gì (không bắt buộc)",
+      "guidanceHint": "Mỗi dòng một loại, viết theo cách của bạn. Để trống thì dùng danh sách chung, hợp với đa số tài liệu.",
+      "guidancePlaceholder": "- Bên: công ty hoặc người ký\n- Điều khoản: điều hoặc phụ lục có đánh số\n- Nghĩa vụ: việc một bên phải làm và thời hạn",
+      "needsEmbedding": "Hãy chọn model embedding ở phần trên trước.",
+      "turnOn": "Bật",
+      "turnOff": "Tắt",
+      "turnOnTitle": "Xây đồ thị tri thức?",
+      "rebuild": "Xây lại",
+      "rebuildTitle": "Xây lại các tài liệu này?",
+      "cost_other": "Thao tác này gửi {{count}} đoạn cho model, mỗi đoạn khoảng một lượt gọi, cộng vài lượt để gộp kết quả. Khi đồ thị đang bật, tài liệu mới hoặc có thay đổi được đọc tự động.",
+      "outdatedHint": "Tài liệu đã cũ được đọc bằng model hoặc hướng dẫn khác. Chúng vẫn dùng được; xây lại nếu muốn theo thiết lập mới.",
+      "counts": {
+        "ready": "Đã vào đồ thị: {{count}}",
+        "building": "Đang đọc: {{count}}",
+        "waiting": "Đang chờ: {{count}}",
+        "outdated": "Đã cũ: {{count}}",
+        "failed": "Lỗi: {{count}}"
+      },
+      "cost_one": "Thao tác này gửi {{count}} đoạn cho model, mỗi đoạn khoảng một lượt gọi, cộng vài lượt để gộp kết quả. Khi đồ thị đang bật, tài liệu mới hoặc có thay đổi được đọc tự động."
     }
   },
   "myChats": {

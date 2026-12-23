@@ -151,6 +151,27 @@ class RetrievedChunk:
     heading: str = ""
     """Path of the section, such as "Chapter 1 > Leave". Empty outside any section, for a parent that holds the
     whole document, and for external records."""
+    from_graph: bool = False
+    """Added because the knowledge graph relates it to the question; such a chunk has no search score."""
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeRelation:
+    """How two things named in the documents relate, as the knowledge graph has it."""
+
+    source: str
+    target: str
+    description: str
+    segment_ids: tuple[SegmentId, ...]
+    """The passages that state it, all among the result's chunks."""
+
+
+@dataclass(frozen=True, slots=True)
+class GraphContext:
+    """What one knowledge base's graph adds to a question."""
+
+    relations: tuple[KnowledgeRelation, ...] = ()
+    chunks: tuple[RetrievedChunk, ...] = ()
 
 
 class RetrievalWarning(StrEnum):
@@ -164,6 +185,8 @@ class RetrievalWarning(StrEnum):
     """An external knowledge service could not be reached or answered outside the contract."""
     RERANK_FAILED = "rerank_failed"
     """The rerank provider failed or timed out; results fell back to pre-rerank ordering."""
+    GRAPH_FAILED = "graph_failed"
+    """The knowledge graph could not be searched; the other results are complete."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +196,7 @@ class RetrievalResult:
     """The method actually used, which falls back to full text when vectors are unavailable;
     None for an external knowledge base, whose service decides."""
     warnings: tuple[RetrievalWarning, ...] = ()
+    relations: tuple[KnowledgeRelation, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +206,7 @@ class AppRetrievalResult:
     show_sources: bool = True
     searched: bool = False
     """False when the app has no knowledge bases, so nothing was searched."""
+    relations: tuple[KnowledgeRelation, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,6 +261,20 @@ class ExternalSearch(Protocol):
     ) -> list[ExternalRecord]:
         """Ask the external service. Raises `ExternalCallError` or `ExternalApiNotFoundError`."""
         ...
+
+
+class GraphSearch(Protocol):
+    def search(self, scope: SearchScope, kb: KnowledgeBaseRecord, query: str, limit: int) -> GraphContext:
+        """What the base's graph knows about the question, with at most `limit` passages. Empty without a graph.
+
+        Nothing comes from a document outside `scope`.
+
+        Raises `GraphSearchError`."""
+        ...
+
+
+class GraphSearchError(Exception):
+    """The graph could not be searched; callers go on without it."""
 
 
 class SearchIndex(Protocol):

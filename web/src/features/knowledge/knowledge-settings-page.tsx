@@ -25,6 +25,7 @@ import {
 
 import { ExternalSourceFields } from "./external-source-fields";
 import { InlineIndexingBanner } from "./inline-indexing-banner";
+import { KnowledgeGraphPanel } from "./knowledge-graph-panel";
 import {
   useDeleteKnowledgeBase,
   useKnowledgeBase,
@@ -77,6 +78,12 @@ export function KnowledgeSettingsPage({ kbId }: { kbId: string }) {
         otherPanels={
           <>
             {kb.data.external ? null : <PropertyFieldsPanel kb={kb.data} />}
+            {kb.data.external ? null : (
+              <KnowledgeGraphPanel
+                kbId={kb.data.id}
+                hasEmbedding={Boolean(kb.data.embedding?.provider)}
+              />
+            )}
             <DeletePanel kb={kb.data} />
           </>
         }

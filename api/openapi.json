@@ -5274,6 +5274,159 @@
         "title": "KnowledgeBaseResponse",
         "type": "object"
       },
+      "KnowledgeGraphBody": {
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "guidance": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Guidance",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "title": "KnowledgeGraphBody",
+        "type": "object"
+      },
+      "KnowledgeGraphResponse": {
+        "properties": {
+          "building": {
+            "title": "Building",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "integer"
+          },
+          "passages": {
+            "title": "Passages",
+            "type": "integer"
+          },
+          "passages_to_build": {
+            "title": "Passages To Build",
+            "type": "integer"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "provider",
+          "model",
+          "guidance",
+          "ready",
+          "building",
+          "failed",
+          "waiting",
+          "outdated",
+          "passages",
+          "passages_to_build",
+          "error"
+        ],
+        "title": "KnowledgeGraphResponse",
+        "type": "object"
+      },
+      "KnowledgeRelationResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "description"
+        ],
+        "title": "KnowledgeRelationResponse",
+        "type": "object"
+      },
       "LastRunResponse": {
         "properties": {
           "created_at": {
@@ -7331,6 +7484,13 @@
               }
             ]
           },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeRelationResponse"
+            },
+            "title": "Relations",
+            "type": "array"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/RetrievalWarning"
@@ -7342,7 +7502,8 @@
         "required": [
           "method",
           "warnings",
-          "chunks"
+          "chunks",
+          "relations"
         ],
         "title": "RetrievalTestResponse",
         "type": "object"
@@ -7353,7 +7514,8 @@
           "no_vectors",
           "no_keywords",
           "external_failed",
-          "rerank_failed"
+          "rerank_failed",
+          "graph_failed"
         ],
         "title": "RetrievalWarning",
         "type": "string"
@@ -7386,6 +7548,10 @@
           "document_name": {
             "title": "Document Name",
             "type": "string"
+          },
+          "from_graph": {
+            "title": "From Graph",
+            "type": "boolean"
           },
           "heading": {
             "title": "Heading",
@@ -7456,7 +7622,8 @@
           "vector_score",
           "keyword_score",
           "children",
-          "heading"
+          "heading",
+          "from_graph"
         ],
         "title": "RetrievedChunkResponse",
         "type": "object"
@@ -14975,6 +15142,145 @@
           }
         },
         "summary": "Set Segment Enabled",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/graph": {
+      "get": {
+        "operationId": "get_knowledge_graph",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Knowledge Graph",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "put": {
+        "description": "Turning it on sends every passage of the documents not in the graph yet to the chosen model.",
+        "operationId": "save_knowledge_graph",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeGraphBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Knowledge Graph",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/graph/rebuild": {
+      "post": {
+        "description": "Build failed and outdated documents again.",
+        "operationId": "rebuild_knowledge_graph",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeGraphResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rebuild Knowledge Graph",
         "tags": [
           "knowledge"
         ]

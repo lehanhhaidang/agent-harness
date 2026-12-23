@@ -152,11 +152,33 @@ def test_retrieval_test_checks_its_question(client: TestClient) -> None:
 
     found = client.post(url, json={"query": "nghỉ phép"}, headers=csrf)
     assert found.status_code == 200
-    assert found.json() == {"method": "full_text", "warnings": [], "chunks": []}
+    assert found.json() == {"method": "full_text", "warnings": [], "chunks": [], "relations": []}
 
     assert client.post(url, json={"query": ""}, headers=csrf).status_code == 422
     missing = f"/console/api/knowledge-bases/{uuid4()}/retrieval-test"
     assert client.post(missing, json={"query": "x"}, headers=csrf).status_code == 404
+
+
+def test_a_knowledge_graph_is_off_and_needs_models_to_turn_on(client: TestClient) -> None:
+    csrf = signed_in(client)
+    kb = create_kb(client, csrf)
+    url = f"/console/api/knowledge-bases/{kb['id']}/graph"
+
+    state = client.get(url).json()
+    assert (state["enabled"], state["provider"], state["passages"]) == (False, None, 0)
+
+    turned_on = {"enabled": True, "provider": "openai", "model": "small"}
+    refused = client.put(url, json=turned_on, headers=csrf)
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_graph_settings")
+    assert "embedding" in refused.json()["message"]
+    assert client.post(f"{url}/rebuild", headers=csrf).status_code == 422
+
+    draft = client.put(url, json={**turned_on, "enabled": False, "guidance": " - Party "}, headers=csrf).json()
+    assert (draft["enabled"], draft["model"], draft["guidance"]) == (False, "small", "- Party")
+
+    missing = f"/console/api/knowledge-bases/{uuid4()}/graph"
+    assert client.get(missing).status_code == 404
+    assert client.put(url, json=turned_on).status_code == 403
 
 
 WIZARD_TEXT = "\n\n".join(f"Đoạn {i}. Nhân viên được nghỉ phép theo quy định số {i}." for i in range(30))

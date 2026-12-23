@@ -1025,6 +1025,43 @@ export const zAnsweredQuestionResponse = z.object({
 export const zKeySource = z.enum(['signing_key', 'jwks_url']);
 
 /**
+ * KnowledgeGraphBody
+ */
+export const zKnowledgeGraphBody = z.object({
+    enabled: z.boolean().optional().default(false),
+    guidance: z.string().max(4000).optional().default(''),
+    model: z.string().max(200).nullish(),
+    provider: z.string().max(64).nullish()
+});
+
+/**
+ * KnowledgeGraphResponse
+ */
+export const zKnowledgeGraphResponse = z.object({
+    building: z.int(),
+    enabled: z.boolean(),
+    error: z.string().nullable(),
+    failed: z.int(),
+    guidance: z.string(),
+    model: z.string().nullable(),
+    outdated: z.int(),
+    passages: z.int(),
+    passages_to_build: z.int(),
+    provider: z.string().nullable(),
+    ready: z.int(),
+    waiting: z.int()
+});
+
+/**
+ * KnowledgeRelationResponse
+ */
+export const zKnowledgeRelationResponse = z.object({
+    description: z.string(),
+    source: z.string(),
+    target: z.string()
+});
+
+/**
  * MatchedChildResponse
  */
 export const zMatchedChildResponse = z.object({
@@ -1924,7 +1961,8 @@ export const zRetrievalWarning = z.enum([
     'no_vectors',
     'no_keywords',
     'external_failed',
-    'rerank_failed'
+    'rerank_failed',
+    'graph_failed'
 ]);
 
 /**
@@ -1935,6 +1973,7 @@ export const zRetrievedChunkResponse = z.object({
     content: z.string(),
     document_id: z.uuid().nullable(),
     document_name: z.string(),
+    from_graph: z.boolean(),
     heading: z.string(),
     keyword_score: z.number().nullable(),
     page: z.int().nullable(),
@@ -1950,6 +1989,7 @@ export const zRetrievedChunkResponse = z.object({
 export const zRetrievalTestResponse = z.object({
     chunks: z.array(zRetrievedChunkResponse),
     method: zRetrievalMethod.nullable(),
+    relations: z.array(zKnowledgeRelationResponse),
     warnings: z.array(zRetrievalWarning)
 });
 
@@ -4146,6 +4186,35 @@ export const zSetSegmentEnabledPath = z.object({
  * Successful Response
  */
 export const zSetSegmentEnabledResponse = zSegmentResponse;
+
+export const zGetKnowledgeGraphPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetKnowledgeGraphResponse = zKnowledgeGraphResponse;
+
+export const zSaveKnowledgeGraphBody = zKnowledgeGraphBody;
+
+export const zSaveKnowledgeGraphPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveKnowledgeGraphResponse = zKnowledgeGraphResponse;
+
+export const zRebuildKnowledgeGraphPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRebuildKnowledgeGraphResponse = zKnowledgeGraphResponse;
 
 export const zSetPropertyFieldsBody = zPropertyFieldsBody;
 

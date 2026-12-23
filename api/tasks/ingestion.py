@@ -49,6 +49,8 @@ def index_document(
         logger.exception("indexing document %s failed unexpectedly", document_id)
         services.indexing.fail_unexpectedly(*ids)
         raise
+    if outcome is IndexOutcome.INDEXED:
+        services.knowledge_graphs.document_indexed(ids[0], ids[1])
     if outcome is IndexOutcome.BUSY:
         raise self.retry(countdown=BUSY_RETRY_SECONDS)
     if outcome is IndexOutcome.RETRY:

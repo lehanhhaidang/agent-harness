@@ -14,14 +14,14 @@ from typing import Any, Literal
 from uuid import UUID
 
 from domain.ingestion.text import normalize_text
-from domain.prompts.knowledge import Passage, knowledge_block, with_knowledge
+from domain.prompts.knowledge import Passage, RelationFact, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
 from enums.chat import ChatErrorCode, MessageStatus
 from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.caller import AppId, ChatCaller, EndUserCaller
-from services.chat.citations import CitedAnswer, ref_of
+from services.chat.citations import CitedAnswer, ref_of, relation_facts
 from services.chat.compaction import ConversationMemory
 from services.chat.contracts import (
     ERROR_MAP,
@@ -367,7 +367,7 @@ class ChatRunService:
         config = self.configs.resolve(run.owner)
         credentials = self.credentials.get(run.owner.workspace_id, config.provider)
         summary, history = self.memory.recall(run, config) if self.memory else ("", self.runs.history(run, MAX_TURNS))
-        sources, show_sources = self._retrieve(run, config, credentials, history)
+        sources, facts, show_sources = self._retrieve(run, config, credentials, history)
         block = knowledge_block(
             [
                 Passage(
@@ -380,7 +380,8 @@ class ChatRunService:
                     section=s.heading,
                 )
                 for s in sources
-            ]
+            ],
+            facts,
         )
         template, extra = with_knowledge(config.prompt_template, block)
         window = self._window(run, config.provider, config.model)
@@ -533,13 +534,14 @@ class ChatRunService:
 
     def _retrieve(
         self, run: RunRecord, config: ChatConfig, credentials: Mapping[str, str], history: Sequence[Turn]
-    ) -> tuple[tuple[MessageSource, ...], bool]:
+    ) -> tuple[tuple[MessageSource, ...], tuple[RelationFact, ...], bool]:
         """Search the app's knowledge bases when automatic retrieval is active; skip in agent-driven mode.
 
-        Returns the sources and whether the app shows them to the end user."""
+        Returns the sources, what the knowledge graph says about them, and whether the app shows them to the end
+        user."""
         policy = self.knowledge.retrieval_policy(run.owner.workspace_id, run.owner.app_id)
         if not policy.has_knowledge or policy.retrieval_mode is RetrievalMode.AGENT_DRIVEN:
-            return (), policy.show_sources
+            return (), (), policy.show_sources
         search_query = (
             rewrite_query(self.model, config, credentials, history, run.query)
             if policy.query_rewrite_enabled and history
@@ -563,7 +565,7 @@ class ChatRunService:
             )
             for position, chunk in enumerate(result.chunks, start=1)
         )
-        return sources, result.show_sources
+        return sources, relation_facts(result.relations, sources), result.show_sources
 
     def _fail(  # noqa: PLR0913 - the failure's code, status, and message, plus what the run produced before it
         self,

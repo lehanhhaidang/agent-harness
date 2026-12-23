@@ -63,8 +63,11 @@ from services.retrieval.contracts import (
     DocumentContextRequest,
     ExternalSearch,
     FilterableField,
+    GraphSearch,
+    GraphSearchError,
     KnowledgeBases,
     KnowledgeBaseSummary,
+    KnowledgeRelation,
     MatchedChild,
     MultiRetrievalRequest,
     QueryEmbedder,
@@ -120,6 +123,7 @@ class RetrievalService:
     reranker: Reranker | None = None
     clock: Callable[[], datetime] = utcnow
     """Decides what `today` means in conditions: the date in UTC."""
+    graph: GraphSearch | None = None
 
     def test(
         self,
@@ -140,7 +144,8 @@ class RetrievalService:
             conditions = check_conditions(kb.property_fields, filters)
         except InvalidPropertyError as error:
             raise InvalidKnowledgeSettingsError(error.message) from error
-        return self._search(kb, _Request(caller.workspace_id, Requester(), query, checked, conditions=conditions))
+        request = _Request(caller.workspace_id, Requester(), query, checked, conditions=conditions)
+        return self._with_graph(self._search(kb, request), [(kb, conditions)], request)
 
     def retrieve(
         self,
@@ -155,7 +160,8 @@ class RetrievalService:
         Raises `KnowledgeBaseNotFoundError`. An empty question finds nothing.
         """
         kb = self.knowledge_bases.get_knowledge_base(workspace_id, kb_id)
-        return self._search(kb, _Request(workspace_id, requester, query, settings or RetrievalSettings()))
+        request = _Request(workspace_id, requester, query, settings or RetrievalSettings())
+        return self._with_graph(self._search(kb, request), [(kb, ())], request)
 
     def retrieve_many(self, request: MultiRetrievalRequest) -> RetrievalResult:
         """Chunks across `request.knowledge_base_ids`, merged and optionally reranked once.
@@ -185,6 +191,7 @@ class RetrievalService:
         chunks: list[RetrievedChunk] = []
         warnings: list[RetrievalWarning] = []
         parent_child_kbs: set[KnowledgeBaseId] = set()
+        searched: list[tuple[KnowledgeBaseRecord, tuple[PropertyCondition, ...]]] = []
         for kb_id in request.knowledge_base_ids:
             try:
                 kb = self.knowledge_bases.get_knowledge_base(request.workspace_id, kb_id)
@@ -192,9 +199,11 @@ class RetrievalService:
                 if request.skip_missing:
                     continue
                 raise
+            conditions = tuple(request.filters.get(kb_id, ()))
+            searched.append((kb, conditions))
             if kb.settings.external is None and kb.settings.chunking.mode is ChunkMode.PARENT_CHILD:
                 parent_child_kbs.add(kb.id)
-            result = self._search(kb, replace(sub_req, conditions=tuple(request.filters.get(kb_id, ()))))
+            result = self._search(kb, replace(sub_req, conditions=conditions))
             chunks.extend(result.chunks)
             warnings.extend(result.warnings)
         chunks.sort(key=lambda c: (-c.score, order[c.knowledge_base_id], str(c.document_id), c.position))
@@ -216,11 +225,12 @@ class RetrievalService:
         chunks = chunks[: settings.top_k]
         if parent_child_kbs and chunks:
             chunks = self._expand_parents_many(request.workspace_id, parent_child_kbs, chunks, order)
-        return RetrievalResult(
+        result = RetrievalResult(
             chunks=tuple(chunks),
             method=settings.method,
             warnings=tuple(dict.fromkeys(warnings)),
         )
+        return self._with_graph(result, searched, replace(sub_req, settings=settings))
 
     def retrieval_policy(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRetrievalPolicy:
         """How chat should retrieve for `app_id` before calling the model."""
@@ -276,6 +286,7 @@ class RetrievalService:
             warnings=result.warnings,
             show_sources=settings.show_sources,
             searched=True,
+            relations=result.relations,
         )
 
     def _narrowed(
@@ -385,6 +396,43 @@ class RetrievalService:
         )
         chunks = self.index.read_context(window)
         return _cap_context_chars(chunks, MAX_CONTEXT_READ_CHARS)
+
+    def _with_graph(
+        self,
+        result: RetrievalResult,
+        searched: Sequence[tuple[KnowledgeBaseRecord, tuple[PropertyCondition, ...]]],
+        request: "_Request",
+    ) -> RetrievalResult:
+        """Add what the bases' knowledge graphs know: relations, and the passages that state them.
+
+        `searched` pairs each base with its conditions, which hold for the graph as for the search."""
+        text = normalize_text(request.query)[:MAX_QUERY_CHARS]
+        if self.graph is None or not text:
+            return result
+        room = request.settings.top_k
+        chunks = {c.segment_id: c for c in result.chunks if c.segment_id is not None}
+        added: list[RetrievedChunk] = []
+        relations: list[KnowledgeRelation] = []
+        warnings = list(result.warnings)
+        for kb, conditions in searched:
+            scope = SearchScope(request.workspace_id, kb.id, self._resolved(kb, conditions))
+            try:
+                context = self.graph.search(scope, kb, text, room)
+            except GraphSearchError as error:
+                logger.warning("graph search failed for knowledge base %s: %s", kb.id, error)
+                warnings.append(RetrievalWarning.GRAPH_FAILED)
+                continue
+            for chunk in context.chunks:
+                if chunk.segment_id is not None and chunk.segment_id not in chunks and len(added) < room:
+                    chunks[chunk.segment_id] = chunk
+                    added.append(chunk)
+            relations.extend(r for r in context.relations if any(s in chunks for s in r.segment_ids))
+        return replace(
+            result,
+            chunks=(*result.chunks, *added),
+            warnings=tuple(dict.fromkeys(warnings)),
+            relations=tuple(relations),
+        )
 
     def _search(self, kb: KnowledgeBaseRecord, request: "_Request") -> RetrievalResult:
         settings = request.settings

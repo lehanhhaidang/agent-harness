@@ -33,7 +33,10 @@ from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore
+from adapters.knowledge_graph.lightrag_engine import DatabaseAddress, LightRagEngine
+from adapters.knowledge_graph.passage_reader import ChatPassageReader
 from adapters.locks.redis_document_lock import RedisDocumentLock
+from adapters.locks.redis_graph_lock import RedisGraphLock
 from adapters.locks.redis_run_lock import RedisRunLock
 from adapters.mcp.addresses import McpAddressChecker
 from adapters.mcp.connector import SdkMcpConnector
@@ -46,6 +49,7 @@ from adapters.provider_credentials import (
     ProviderJudgeCredentials,
     ProviderServiceCredentials,
 )
+from adapters.queue.celery_graph_queue import CeleryGraphQueue
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
 from adapters.queue.celery_workflow_queue import CeleryWorkflowQueue
@@ -113,6 +117,7 @@ from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
+from repositories.knowledge_graph.graph_repository import SqlGraphStore
 from repositories.mcp.server_repository import SqlMcpServerStore
 from repositories.providers.context_window_repository import SqlContextWindowStore
 from repositories.providers.credential_repository import SqlCredentialStore
@@ -157,6 +162,7 @@ from services.ingestion.indexing import IndexingService
 from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.preview import ChunkPreviewService
 from services.knowledge.service import KnowledgeService
+from services.knowledge_graph.service import KnowledgeGraphService
 from services.mcp.connections import McpConnections
 from services.mcp.contracts import McpLimits
 from services.mcp.oauth import McpOAuthService
@@ -284,6 +290,7 @@ class ApplicationServices:
     embeddings: EmbeddingService
     evaluation: EvaluationService
     knowledge: KnowledgeService
+    knowledge_graphs: KnowledgeGraphService
     chunk_preview: ChunkPreviewService
     retrieval: RetrievalService
     rerank: RerankService
@@ -294,7 +301,9 @@ class ApplicationServices:
     console: ConsoleTransportSettings
 
 
-def build_application_services(settings: HarnessSettings) -> ApplicationServices:
+def build_application_services(  # noqa: PLR0915 - the composition root wires every slice in one place
+    settings: HarnessSettings,
+) -> ApplicationServices:
     master_key = resolve_secret_key(settings)
     engine = build_engine(settings.SQLALCHEMY_DATABASE_URI)
     session_factory = build_session_factory(engine)
@@ -344,6 +353,15 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         cipher=AesGcmCredentialCipher(derive_key(master_key, "external-knowledge")),
     )
     rerank = RerankService(plugins=build_rerank_registry(outbound), credentials=ProviderEmbeddingCredentials(providers))
+    graphs = _knowledge_graphs(
+        settings,
+        session_factory,
+        redis,
+        knowledge_store,
+        embeddings,
+        providers,
+        PydanticAIChatRunner(catalog.build_model, outbound),
+    )
     retrieval = RetrievalService(
         knowledge_bases=knowledge_store,
         apps=app_knowledge_store,
@@ -351,6 +369,7 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         embedder=embeddings,
         external=external_knowledge,
         reranker=rerank,
+        graph=graphs,
     )
     rate_limit_ceilings = RateLimitCeilings(
         messages_per_end_user_per_minute=settings.RATE_LIMIT_CEILING_MESSAGES_PER_END_USER_PER_MINUTE,
@@ -665,7 +684,9 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
             readers=readers,
             progress=RedisIndexingProgressStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
             cancels=RedisIndexingCancelStore(redis, ttl_seconds=INDEXING_LOCK_SECONDS),
+            graphs=graphs.queue,
         ),
+        knowledge_graphs=graphs,
         retrieval=retrieval,
         rerank=rerank,
         external_knowledge=external_knowledge,
@@ -693,6 +714,32 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         ),
     )
     return _with_admin_tools(services, admin_tools, admin_db, settings.PUBLIC_URL)
+
+
+def _knowledge_graphs(  # noqa: PLR0913 - composition root helper wiring the knowledge graph slice
+    settings: HarnessSettings,
+    session_factory: sessionmaker[Session],
+    redis: Redis,
+    knowledge_store: SqlKnowledgeStore,
+    embeddings: EmbeddingService,
+    providers: ProviderService,
+    reader: PydanticAIChatRunner,
+) -> KnowledgeGraphService:
+    database = DatabaseAddress(
+        settings.DB_HOST,
+        settings.DB_PORT,
+        settings.DB_USERNAME,
+        settings.DB_PASSWORD.get_secret_value(),
+        settings.DB_DATABASE,
+    )
+    return KnowledgeGraphService(
+        knowledge_bases=knowledge_store,
+        store=SqlGraphStore(session_factory),
+        engine=LightRagEngine(database, session_factory, ChatPassageReader(reader, providers), embeddings),
+        lock=RedisGraphLock(redis),
+        queue=CeleryGraphQueue(settings.REDIS_URL),
+        models=providers,
+    )
 
 
 def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channels slice

@@ -821,7 +821,36 @@
         "no_vectors": "No vectors are stored yet, so only keywords were searched.",
         "no_keywords": "The question has no keywords.",
         "external_failed": "The external service could not be reached.",
-        "rerank_failed": "Reranking failed, so pre-rerank results were returned."
+        "rerank_failed": "Reranking failed, so pre-rerank results were returned.",
+        "graph_failed": "The knowledge graph could not be searched, so only the ordinary results were used."
+      },
+      "fromGraph": "From the knowledge graph",
+      "relations": "Relations found"
+    },
+    "graph": {
+      "title": "Knowledge graph",
+      "hint": "A model reads every passage and notes how things in the documents relate, such as which clause limits another. Questions that span several documents then find the linked passages. Searching costs no extra model calls.",
+      "on": "On",
+      "off": "Off",
+      "noModel": "Choose a model",
+      "guidance": "What to look for (optional)",
+      "guidanceHint": "One kind of thing per line, in your own words. Empty uses a general list that suits most documents.",
+      "guidancePlaceholder": "- Party: a company or person who signs\n- Clause: a numbered clause or annex\n- Obligation: what a party must do, and by when",
+      "needsEmbedding": "Choose an embedding model above first.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "turnOnTitle": "Build the knowledge graph?",
+      "rebuild": "Build again",
+      "rebuildTitle": "Build these documents again?",
+      "cost_one": "This sends {{count}} passage to the model, about one call each, plus a few to merge what it finds. New and changed documents are read automatically while the graph is on.",
+      "cost_other": "This sends {{count}} passages to the model, about one call each, plus a few to merge what it finds. New and changed documents are read automatically while the graph is on.",
+      "outdatedHint": "Outdated documents were read with another model or other instructions. They still work; build them again to use the new ones.",
+      "counts": {
+        "ready": "In the graph: {{count}}",
+        "building": "Reading: {{count}}",
+        "waiting": "Waiting: {{count}}",
+        "outdated": "Outdated: {{count}}",
+        "failed": "Failed: {{count}}"
       }
     },
     "properties": {

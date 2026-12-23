@@ -13,6 +13,7 @@ type Saved = { body: KnowledgeBaseBody };
 const saved = vi.hoisted(() => ({ bodies: [] as unknown[] }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+vi.mock("./knowledge-graph-panel", () => ({ KnowledgeGraphPanel: () => null }));
 vi.mock("./knowledge-queries", () => {
   const idle = () => ({ mutate: () => {}, reset: () => {}, isPending: false, isError: false });
   const empty = () => ({ data: [], isError: false });
