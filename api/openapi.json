@@ -3394,6 +3394,32 @@
         "title": "DecisionResponse",
         "type": "object"
       },
+      "DefaultEmbeddingResponse": {
+        "properties": {
+          "automatic": {
+            "description": "No admin chose it, or the chosen one cannot be used now.",
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbeddingModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a new base starts with. Empty: keywords only."
+          }
+        },
+        "required": [
+          "embedding",
+          "automatic"
+        ],
+        "title": "DefaultEmbeddingResponse",
+        "type": "object"
+      },
       "DeploymentAppearanceSchema": {
         "properties": {
           "accent_color": {
@@ -4476,6 +4502,28 @@
           "message"
         ],
         "title": "EmbeddingCheckResponse",
+        "type": "object"
+      },
+      "EmbeddingModelBody": {
+        "properties": {
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "EmbeddingModelBody",
         "type": "object"
       },
       "EmbeddingProviderResponse": {
@@ -9704,6 +9752,55 @@
           "heading"
         ],
         "title": "SegmentResponse",
+        "type": "object"
+      },
+      "SetDefaultEmbeddingBody": {
+        "properties": {
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmbeddingModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: choose automatically."
+          }
+        },
+        "required": [
+          "embedding"
+        ],
+        "title": "SetDefaultEmbeddingBody",
+        "type": "object"
+      },
+      "SetDefaultEmbeddingResponse": {
+        "properties": {
+          "default": {
+            "$ref": "#/components/schemas/DefaultEmbeddingResponse"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ok": {
+            "description": "False: the test call failed and nothing was saved.",
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "error_kind",
+          "default"
+        ],
+        "title": "SetDefaultEmbeddingResponse",
         "type": "object"
       },
       "SetupAgentBody": {
@@ -16328,6 +16425,67 @@
           }
         },
         "summary": "List Embedding Providers",
+        "tags": [
+          "embeddings"
+        ]
+      }
+    },
+    "/console/api/embedding-providers/default": {
+      "get": {
+        "operationId": "get_default_embedding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultEmbeddingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Default Embedding",
+        "tags": [
+          "embeddings"
+        ]
+      },
+      "put": {
+        "description": "Embeds one short text first and saves only when that works. Existing knowledge bases do not change.",
+        "operationId": "set_default_embedding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDefaultEmbeddingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetDefaultEmbeddingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default Embedding",
         "tags": [
           "embeddings"
         ]

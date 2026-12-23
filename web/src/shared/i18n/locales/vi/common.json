@@ -644,6 +644,17 @@
     "embeddingHint": "Không chọn thì chỉ tìm theo từ khoá.",
     "noEmbedding": "Không (chỉ từ khoá)",
     "keywordsOnlyNote": "Chỉ tìm theo từ khoá thì phải trùng đúng từ trong câu hỏi. Hỏi bằng cách nói khác, hoặc khác ngôn ngữ với tài liệu, sẽ tìm được rất ít hoặc không thấy gì; hãy chọn model embedding để tìm theo nghĩa.",
+    "defaultEmbedding": {
+      "title": "Model embedding mặc định",
+      "description": "Knowledge base mới dùng model này. Khi lưu, hệ thống gửi thử một yêu cầu rất nhỏ để biết key có dùng được không. Knowledge base đã có không thay đổi.",
+      "automatic": "Tự động (nhà cung cấp đầu tiên đã kết nối)",
+      "automaticNow": "Knowledge base mới hiện dùng {{model}}. Model này chưa được thử.",
+      "automaticNone": "Chưa có nhà cung cấp nào kèm model embedding, nên knowledge base mới chỉ tìm theo từ khoá.",
+      "save": "Thử và lưu",
+      "testing": "Đang thử…",
+      "saved": "Đã lưu model embedding mặc định.",
+      "notSaved": "Chưa lưu."
+    },
     "embeddingModel": "Model embedding",
     "embeddingModelHint": "Tên model của nhà cung cấp.",
     "retrieval": "Truy xuất",

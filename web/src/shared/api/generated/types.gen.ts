@@ -2047,6 +2047,22 @@ export type DecisionResponse = {
 };
 
 /**
+ * DefaultEmbeddingResponse
+ */
+export type DefaultEmbeddingResponse = {
+    /**
+     * Automatic
+     *
+     * No admin chose it, or the chosen one cannot be used now.
+     */
+    automatic: boolean;
+    /**
+     * What a new base starts with. Empty: keywords only.
+     */
+    embedding: EmbeddingModelBody | null;
+};
+
+/**
  * DeploymentAppearanceSchema
  */
 export type DeploymentAppearanceSchema = {
@@ -2557,6 +2573,20 @@ export type EmbeddingCheckResponse = {
      * Ok
      */
     ok: boolean;
+};
+
+/**
+ * EmbeddingModelBody
+ */
+export type EmbeddingModelBody = {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Provider
+     */
+    provider: string;
 };
 
 /**
@@ -5758,6 +5788,30 @@ export type SegmentResponse = {
      * Position
      */
     position: number;
+};
+
+/**
+ * SetDefaultEmbeddingBody
+ */
+export type SetDefaultEmbeddingBody = {
+    /**
+     * Empty: choose automatically.
+     */
+    embedding: EmbeddingModelBody | null;
+};
+
+/**
+ * SetDefaultEmbeddingResponse
+ */
+export type SetDefaultEmbeddingResponse = {
+    default: DefaultEmbeddingResponse;
+    error_kind: ProviderErrorKind | null;
+    /**
+     * Ok
+     *
+     * False: the test call failed and nothing was saved.
+     */
+    ok: boolean;
 };
 
 /**
@@ -9806,6 +9860,47 @@ export type ListEmbeddingProvidersResponses = {
 };
 
 export type ListEmbeddingProvidersResponse = ListEmbeddingProvidersResponses[keyof ListEmbeddingProvidersResponses];
+
+export type GetDefaultEmbeddingData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/embedding-providers/default';
+};
+
+export type GetDefaultEmbeddingResponses = {
+    /**
+     * Successful Response
+     */
+    200: DefaultEmbeddingResponse;
+};
+
+export type GetDefaultEmbeddingResponse = GetDefaultEmbeddingResponses[keyof GetDefaultEmbeddingResponses];
+
+export type SetDefaultEmbeddingData = {
+    body: SetDefaultEmbeddingBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/embedding-providers/default';
+};
+
+export type SetDefaultEmbeddingErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDefaultEmbeddingError = SetDefaultEmbeddingErrors[keyof SetDefaultEmbeddingErrors];
+
+export type SetDefaultEmbeddingResponses = {
+    /**
+     * Successful Response
+     */
+    200: SetDefaultEmbeddingResponse;
+};
+
+export type SetDefaultEmbeddingResponse2 = SetDefaultEmbeddingResponses[keyof SetDefaultEmbeddingResponses];
 
 export type CheckEmbeddingModelData = {
     body: EmbeddingCheckBody;

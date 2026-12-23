@@ -644,6 +644,17 @@
     "embeddingHint": "Without one, the base is searched by keywords only.",
     "noEmbedding": "None (keywords only)",
     "keywordsOnlyNote": "Keywords only finds the exact words of the question. A question asked in other words or in another language than the documents finds little or nothing; choose an embedding model to search by meaning.",
+    "defaultEmbedding": {
+      "title": "Default embedding model",
+      "description": "New knowledge bases start with this model. Saving sends it one tiny request to check that the key can use it. Existing knowledge bases do not change.",
+      "automatic": "Automatic (first connected provider)",
+      "automaticNow": "New knowledge bases now start with {{model}}. It has not been tested.",
+      "automaticNone": "No connected provider names an embedding model, so new knowledge bases are searched by keywords only.",
+      "save": "Test and save",
+      "testing": "Testing…",
+      "saved": "Default embedding model saved.",
+      "notSaved": "Not saved."
+    },
     "embeddingModel": "Embedding model",
     "embeddingModelHint": "The provider's model name.",
     "retrieval": "Retrieval",

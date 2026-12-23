@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
 import { Field, FieldControl, FormDialog, formText, TextareaField } from "@/shared/ui";
 
-import { useCreateKnowledgeBase, useDefaultEmbedding } from "./knowledge-queries";
+import { useCreateKnowledgeBase, useNewBaseEmbedding } from "./knowledge-queries";
 
 /**
  * Quick create: only a name and description. The embedding is the one the wizard starts with; chunking
@@ -19,7 +19,7 @@ export function CreateKnowledgeBaseDialog({
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const create = useCreateKnowledgeBase();
-  const { ready, embedding } = useDefaultEmbedding();
+  const { ready, embedding } = useNewBaseEmbedding();
 
   return (
     <FormDialog

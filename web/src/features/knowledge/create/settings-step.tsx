@@ -12,7 +12,7 @@ import {
   NameFields,
   readKnowledgeSettings,
 } from "../knowledge-settings-fields";
-import { useDefaultEmbedding } from "../knowledge-queries";
+import { useNewBaseEmbedding } from "../knowledge-queries";
 import { ChunkPreviewPanel } from "./chunk-preview-panel";
 import { EmbeddingFields, ReaderFields } from "../source-fields";
 
@@ -33,7 +33,7 @@ export function SettingsStep({
   const { t } = useTranslation();
   const form = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<ChunkMode>("general");
-  const { ready, embedding } = useDefaultEmbedding();
+  const { ready, embedding } = useNewBaseEmbedding();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

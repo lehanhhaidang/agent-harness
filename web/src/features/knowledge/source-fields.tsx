@@ -92,11 +92,14 @@ export function KeywordsOnlyNote() {
 export function EmbeddingFields({
   provider,
   model,
+  emptyLabel,
   onCommit,
   onChange,
 }: {
   provider?: string | null;
   model?: string | null;
+  /** What leaving it empty means here; by default the base is searched by keywords only. */
+  emptyLabel?: string;
   onCommit?: (embedding: Required<EmbeddingBody>) => void;
   onChange?: (embedding: Required<EmbeddingBody>) => void;
 }) {
@@ -119,7 +122,7 @@ export function EmbeddingFields({
         provider={provider}
         model={model}
         loading={loading}
-        emptyLabel={t("knowledge.noEmbedding")}
+        emptyLabel={emptyLabel ?? t("knowledge.noEmbedding")}
         options={list.map((option) => ({
           value: option.name,
           label: option.configured
@@ -127,7 +130,7 @@ export function EmbeddingFields({
             : t("model.notConfigured", { provider: option.label }),
         }))}
         providerLabel={t("knowledge.embeddingProvider")}
-        providerDescription={t("knowledge.embeddingHint")}
+        providerDescription={emptyLabel ? undefined : t("knowledge.embeddingHint")}
         modelLabel={t("knowledge.embeddingModel")}
         modelDescription={t("knowledge.embeddingModelHint")}
         modelPlaceholder="text-embedding-3-small"
@@ -145,7 +148,7 @@ export function EmbeddingFields({
           onChange?.(next);
         }}
       />
-      {chosen || loading ? null : <KeywordsOnlyNote />}
+      {chosen || loading || emptyLabel ? null : <KeywordsOnlyNote />}
     </>
   );
 }
