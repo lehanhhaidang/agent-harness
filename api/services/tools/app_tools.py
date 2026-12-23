@@ -20,6 +20,7 @@ from enums.chat import MessageStatus
 from enums.tools import ToolErrorCode, ToolSource
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserId, WorkspaceId
 from services.admin_tools.contracts import AdminToolUse
+from services.chat.citations import without_citations
 from services.chat.contracts import (
     NestedAnswer,
     NestedRun,
@@ -201,6 +202,7 @@ class AppToolService:
             parameters=PARAMETERS,
             invoke=invoke,
             timeout_seconds=self.limits.timeout_seconds,
+            label=record.label,
         )
 
     def _call(self, record: AppToolRecord, context: ToolContext, call: ToolCall) -> ToolOutcome:
@@ -244,11 +246,12 @@ def _outcome(record: AppToolRecord, answer: NestedAnswer) -> ToolOutcome:
     if answer.status is not MessageStatus.SUCCEEDED:
         reason = answer.error_code or answer.status.value
         return ToolOutcome.error(ToolErrorCode.APP_TOOL_FAILED, f"{record.app_name} could not answer ({reason}).")
-    if not answer.sources:
-        return ToolOutcome.ok(answer.answer)
-    titles = list(dict.fromkeys(_title(s.document_name, s.page) for s in answer.sources))
+    text = without_citations(answer.answer, answer.sources)
+    titles = list(dict.fromkeys(_title(s.document_name, s.page) for s in answer.sources if s.cited is not None))
+    if not titles:
+        return ToolOutcome.ok(text)
     listed = "\n".join(f"{n}. {title}" for n, title in enumerate(titles, start=1))
-    return ToolOutcome.ok(f"{answer.answer}\n\nSources:\n{listed}")
+    return ToolOutcome.ok(f"{text}\n\nSources:\n{listed}")
 
 
 def _title(document: str, page: int | None) -> str:

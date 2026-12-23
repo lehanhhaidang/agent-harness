@@ -635,6 +635,7 @@ export const zChannelDeploymentSettingsResponse = z.object({
     discord_scope: zDiscordReplyScope,
     mention_everyone: z.boolean(),
     receive_mode: zChannelReceiveMode,
+    show_sources: z.boolean(),
     welcome_message: z.string().nullable()
 });
 
@@ -1868,7 +1869,7 @@ export const zRetrievalTestResponse = z.object({
 /**
  * RetrievedSource
  *
- * A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).
+ * A knowledge chunk the answer cites, as shown to the end user (the chunk itself is stored on the message).
  */
 export const zRetrievedSource = z.object({
     document_id: z.uuid().nullable(),
@@ -1884,8 +1885,8 @@ export const zRetrievedSource = z.object({
 /**
  * Retrieval
  *
- * Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
- * caller may read matched, or when the app hides sources.
+ * Sent before the text that cites a source for the first time. `sources` are all sources cited so far, so a client
+ * replaces the list it shows. Never sent when the answer cites nothing or the app hides sources.
  */
 export const zRetrieval = z.object({
     conversation_id: z.uuid(),
@@ -2312,6 +2313,7 @@ export const zDeploymentPatchBody = z.object({
     mention_everyone: z.boolean().nullish(),
     name: z.string().min(1).max(128).nullish(),
     receive_mode: zChannelReceiveMode.nullish(),
+    show_sources: z.boolean().nullish(),
     welcome_message: z.string().max(1000).nullish()
 });
 

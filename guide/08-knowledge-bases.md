@@ -56,7 +56,9 @@ Open the agent and choose **Knowledge**:
 
 1. Add the knowledge bases the agent should search.
 2. Set **Top K** (how many excerpts the model gets per question, 1 to 20, default 4) and an optional **Score threshold**.
-3. **Show the sources under answers in the widget** is on by default.
+3. **Show the sources under answers in the widget** is on by default. A number such as [1] after a statement opens the excerpt it comes from, and one line under the answer lists the documents. Only sources the answer cites are shown, so a greeting shows none. How well an answer is cited depends on the model.
+
+Telegram and Discord show no sources unless you turn on **Show the cited sources** in the settings of that deployment.
 
 Every question searches each attached base; each base uses its own search method, and the agent keeps the best results overall.
 

@@ -16,6 +16,7 @@ from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from app import create_app
 from configs import HarnessSettings
 from extensions.application_services import ApplicationServices
+from tests.fakes.chat import CITE_ALL
 from tests.integration.controllers.test_widget_chat import (
     OWNER,
     InlineQueue,
@@ -67,7 +68,7 @@ def test_an_external_base_is_searched_for_readers_only_and_cited_in_chat(
     client: TestClient, fake_service: MockOutbound
 ) -> None:
     app = ready_app(client)
-    use_scripted_model(client, ["Mười hai ngày."])
+    use_scripted_model(client, [f"Mười hai ngày {CITE_ALL}."])
     csrf = sign_in(client)
 
     created = client.post("/console/api/external-knowledge-apis", json=connection_body(), headers=csrf)

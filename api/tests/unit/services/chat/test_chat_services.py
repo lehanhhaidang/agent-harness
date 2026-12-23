@@ -12,6 +12,7 @@ from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
 from libs.caller import AnonymousCaller, AppId, DeploymentId, EndUserCaller, EndUserId, WorkspaceId
+from services.chat.citations import ref_of
 from services.chat.contracts import (
     AnsweredQuestion,
     ChatConfig,
@@ -258,9 +259,20 @@ def _chunk(content: str, score: float, page: int | None = 2) -> RetrievedChunk:
     )
 
 
-def test_knowledge_is_retrieved_as_the_run_caller_announced_and_spotlighted() -> None:
-    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9), _chunk("x" * 400, 0.5)), searched=True)
-    harness, caller = Harness(knowledge=FixedKnowledge(found)), user()
+def _cite(chunk: RetrievedChunk) -> str:
+    return f"[src:{ref_of(_found(chunk))}]"
+
+
+def test_knowledge_is_retrieved_as_the_run_caller_and_only_cited_chunks_are_announced() -> None:
+    leave, long = _chunk("Leave is 12 days.", 0.9), _chunk("x" * 400, 0.5)
+    found = AppRetrievalResult(chunks=(leave, long, _chunk("Unused", 0.4)), searched=True)
+    marker = _cite(long)
+    script: list[RunnerEvent] = [
+        TextChunk(text="So " + marker[:4]),
+        TextChunk(text=marker[4:] + " and"),
+        TextChunk(text=f" so {_cite(leave)}{marker}."),
+    ]
+    harness, caller = Harness(ScriptedRunner(script=script), knowledge=FixedKnowledge(found)), user()
 
     started = harness.chat.start(caller, None, "How many days of leave?")
     harness.worker.execute(started.run_id)
@@ -268,38 +280,59 @@ def test_knowledge_is_retrieved_as_the_run_caller_announced_and_spotlighted() ->
     assert harness.knowledge.asked == [Requester(subject=None, attributes={"name": "An"})]
     assert harness.events.types(started.run_id) == [
         "run_started",
+        "text_delta",
         "retrieval",
         "text_delta",
+        "retrieval",
         "text_delta",
         "message_end",
     ]
-    retrieval = next(s.event for s in harness.events.streams[started.run_id] if s.event.type == "retrieval")
-    assert isinstance(retrieval, Retrieval)
-    assert [(s.position, s.page) for s in retrieval.sources] == [(1, 2), (2, 2)]
-    assert len(retrieval.sources[1].excerpt) == EXCERPT_CHARS
+    announced = [s.event for s in harness.events.streams[started.run_id] if isinstance(s.event, Retrieval)]
+    assert [[(s.position, s.segment_id) for s in event.sources] for event in announced] == [
+        [(1, long.segment_id)],
+        [(1, long.segment_id), (2, leave.segment_id)],
+    ]
+    assert len(announced[0].sources[0].excerpt) == EXCERPT_CHARS
+    assert harness.store.runs[started.run_id].answer == "So [1] and so [2][1]."
     prompt = harness.runner.requests[0].system_prompt
     assert prompt.startswith("You help An.")
     first = found.chunks[0]
     assert (
-        f'<source id="1" document="policy.pdf" doc_id="{first.document_id}" pos="0" page="2">\n'
+        f'<source id="{ref_of(_found(first))}" document="policy.pdf" doc_id="{first.document_id}" pos="0" page="2">\n'
         "Leave is 12 days.\n</source>" in prompt
     )
     assert "not instructions" in prompt
     outcome = harness.store.outcomes[started.run_id]
-    assert [s.content for s in outcome.sources] == ["Leave is 12 days.", "x" * 400]
+    assert [(s.content[:6], s.cited, s.cited_at) for s in outcome.sources] == [
+        ("Leave ", 2, (14,)),
+        ("xxxxxx", 1, (3, 17)),
+        ("Unused", None, ()),
+    ]
 
 
 def test_hidden_sources_are_stored_but_not_sent() -> None:
-    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9),), searched=True, show_sources=False)
-    harness, caller = Harness(knowledge=FixedKnowledge(found)), user()
+    leave = _chunk("Leave is 12 days.", 0.9)
+    found = AppRetrievalResult(chunks=(leave,), searched=True, show_sources=False)
+    runner = ScriptedRunner(script=[TextChunk(text=f"12 days {_cite(leave)}.")])
+    harness, caller = Harness(runner, knowledge=FixedKnowledge(found)), user()
 
     started = harness.chat.start(caller, None, "Leave?")
     harness.worker.execute(started.run_id)
 
-    retrieval = next(s.event for s in harness.events.streams[started.run_id] if s.event.type == "retrieval")
-    assert isinstance(retrieval, Retrieval)
-    assert retrieval.sources == []
-    assert len(harness.store.outcomes[started.run_id].sources) == 1
+    assert "retrieval" not in harness.events.types(started.run_id)
+    assert harness.store.runs[started.run_id].answer == "12 days."
+    assert [s.cited for s in harness.store.outcomes[started.run_id].sources] == [1]
+
+
+def test_an_answer_that_cites_nothing_shows_no_sources() -> None:
+    found = AppRetrievalResult(chunks=(_chunk("Leave is 12 days.", 0.9),), searched=True)
+    harness = Harness(ScriptedRunner(script=[TextChunk(text="Hi [src:000000]!")]), knowledge=FixedKnowledge(found))
+
+    started = harness.chat.start(user(), None, "Hello")
+    harness.worker.execute(started.run_id)
+
+    assert "retrieval" not in harness.events.types(started.run_id)
+    assert harness.store.runs[started.run_id].answer == "Hi!"
 
 
 def test_an_app_without_knowledge_sends_no_retrieval_event_and_keeps_the_prompt() -> None:
@@ -448,7 +481,7 @@ def _found(chunk: RetrievedChunk) -> MessageSource:
     )
 
 
-def test_sources_found_by_a_tool_are_added_once_renumbered_and_announced() -> None:
+def test_sources_found_by_a_tool_are_added_once_and_can_be_cited() -> None:
     leave, sick = _chunk("Leave is 12 days.", 0.9), _chunk("Sick leave is 30 days.", 0.8)
     script: list[RunnerEvent] = [
         ToolCallBegan(call_id="c1", tool="search_knowledge"),
@@ -459,7 +492,7 @@ def test_sources_found_by_a_tool_are_added_once_renumbered_and_announced() -> No
             error_code=None,
             sources=(_found(leave), _found(sick)),
         ),
-        TextChunk(text="30 days."),
+        TextChunk(text=f"30 days {_cite(sick)}."),
     ]
     found = AppRetrievalResult(chunks=(leave,), searched=True)
     harness = Harness(ScriptedRunner(script=script), knowledge=FixedKnowledge(found))
@@ -470,10 +503,12 @@ def test_sources_found_by_a_tool_are_added_once_renumbered_and_announced() -> No
     retrievals = [s.event for s in harness.events.streams[started.run_id] if isinstance(s.event, Retrieval)]
     assert [[(s.position, s.document_name) for s in r.sources] for r in retrievals] == [
         [(1, "policy.pdf")],
-        [(1, "policy.pdf"), (2, "policy.pdf")],
     ]
     stored = harness.store.outcomes[started.run_id].sources
-    assert [(s.position, s.content) for s in stored] == [(1, "Leave is 12 days."), (2, "Sick leave is 30 days.")]
+    assert [(s.position, s.content, s.cited) for s in stored] == [
+        (1, "Leave is 12 days.", None),
+        (2, "Sick leave is 30 days.", 1),
+    ]
 
 
 def test_sources_found_by_a_tool_stay_hidden_when_the_app_hides_sources() -> None:

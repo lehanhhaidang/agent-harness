@@ -2,11 +2,16 @@
 
 import type { Components } from "react-markdown";
 import Markdown from "react-markdown";
+import { useMemo } from "react";
 import remarkGfm from "remark-gfm";
 
+import type { RetrievedSource } from "@/shared/api";
 import { cx } from "@/shared/ui";
 
-const PLUGINS = [remarkGfm];
+import { citationPlugin } from "./citations";
+import { CitationMark } from "./message-sources";
+
+const NO_SOURCES: RetrievedSource[] = [];
 
 const MARKDOWN_COMPONENTS: Components = {
   p: ({ children }) => <p className="leading-relaxed">{children}</p>,
@@ -70,11 +75,34 @@ const MARKDOWN_COMPONENTS: Components = {
   hr: () => <hr className="my-1 border-border" />,
 };
 
-/** Safe GitHub-Flavored Markdown renderer for assistant replies (no raw HTML execution). */
-export function ChatMarkdown({ content }: { content: string }) {
+/**
+ * Safe GitHub-Flavored Markdown renderer for assistant replies (no raw HTML execution). `[1]` becomes a button for
+ * the source with that number; other numbers in brackets stay text.
+ */
+export function ChatMarkdown({
+  content,
+  sources = NO_SOURCES,
+}: {
+  content: string;
+  sources?: RetrievedSource[];
+}) {
+  const plugins = useMemo(
+    () => [remarkGfm, citationPlugin(new Set(sources.map((source) => source.position)))],
+    [sources],
+  );
+  const components = useMemo<Components>(
+    () => ({
+      ...MARKDOWN_COMPONENTS,
+      cite: ({ children }) => {
+        const source = sources.find(({ position }) => String(position) === String(children));
+        return source ? <CitationMark source={source} /> : <>{children}</>;
+      },
+    }),
+    [sources],
+  );
   return (
     <div className="flex flex-col gap-2 leading-relaxed break-words">
-      <Markdown remarkPlugins={PLUGINS} components={MARKDOWN_COMPONENTS}>
+      <Markdown remarkPlugins={plugins} components={components}>
         {content}
       </Markdown>
     </div>

@@ -17,10 +17,12 @@ from uuid import UUID
 
 from pydantic import Field
 
+from domain.prompts.citations import CITATION_GUIDANCE
 from domain.prompts.knowledge import Passage, source_blocks
 from libs.caller import AppId, WorkspaceId
 from providers.tool.base import NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.apps.contracts import AppNotFoundError
+from services.chat.citations import ref_of
 from services.chat.contracts import MessageSource, ToolOutcome
 from services.knowledge.contracts import DocumentId
 from services.retrieval.contracts import (
@@ -42,7 +44,7 @@ ALL_PASSAGES_ALREADY_SHOWN = (
 )
 GENERAL_DESCRIPTION = (
     "Search this app's knowledge base. Use it when the knowledge given with the question "
-    "is missing or not enough, for example for a follow-up or a different wording. Returns numbered sources. "
+    "is missing or not enough, for example for a follow-up or a different wording. Returns sources to cite. "
     "Run 1-2 focused searches. Stop and answer once the question is covered. Avoid unrelated subtopics. "
     "Use read_document_context for excerpts that cut off mid-passage."
 )
@@ -248,10 +250,12 @@ def _chunks_outcome(chunks: Sequence[RetrievedChunk], omitted: int = 0) -> ToolO
                 s.content,
                 document_id=str(s.document_id) if s.document_id is not None else None,
                 position=s.segment_position,
+                ref=ref_of(s),
             )
             for s in sources
         ]
     )
+    text = f"{CITATION_GUIDANCE}\n\n{text}"
     if omitted:
         text += f"\n({omitted} matching passage(s) already returned earlier in this turn were omitted.)"
     return ToolOutcome.ok(text, sources=sources)

@@ -1011,6 +1011,10 @@ export type ChannelDeploymentSettingsResponse = {
     mention_everyone: boolean;
     receive_mode: ChannelReceiveMode;
     /**
+     * Show Sources
+     */
+    show_sources: boolean;
+    /**
      * Welcome Message
      */
     welcome_message: string | null;
@@ -1951,6 +1955,12 @@ export type DeploymentPatchBody = {
      */
     name?: string | null;
     receive_mode?: ChannelReceiveMode | null;
+    /**
+     * Show Sources
+     *
+     * Channels: end an answer with the documents it cites, if the agent shows sources.
+     */
+    show_sources?: boolean | null;
     /**
      * Welcome Message
      */
@@ -4088,8 +4098,8 @@ export type ResolutionBody = {
 /**
  * Retrieval
  *
- * Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the
- * caller may read matched, or when the app hides sources.
+ * Sent before the text that cites a source for the first time. `sources` are all sources cited so far, so a client
+ * replaces the list it shows. Never sent when the answer cites nothing or the app hides sources.
  */
 export type Retrieval = {
     /**
@@ -4231,7 +4241,7 @@ export type RetrievedChunkResponse = {
 /**
  * RetrievedSource
  *
- * A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).
+ * A knowledge chunk the answer cites, as shown to the end user (the chunk itself is stored on the message).
  */
 export type RetrievedSource = {
     /**

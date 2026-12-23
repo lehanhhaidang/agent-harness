@@ -42,9 +42,10 @@ from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
 from services.api_keys.service import MAX_EXTERNAL_USER_ID_LENGTH, ApiCaller
+from services.chat.citations import shown_sources
 from services.chat.contracts import ConversationId, RunId
 from services.chat.events import InputRequest, InputRequired, MessageEnd, RetrievedSource, RunError, Usage
-from services.chat.service import LATEST_CONVERSATION, MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH, shown_source
+from services.chat.service import LATEST_CONVERSATION, MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
 
 router = APIRouter(prefix="/v1", tags=["v1"])
 bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`harness_sk_…`).")
@@ -143,7 +144,7 @@ async def _blocking_answer(
         conversation_id=run.conversation_id,
         status=run.status,
         answer=run.answer,
-        sources=[shown_source(source) for source in run.sources],
+        sources=shown_sources(run.sources),
         usage=end.usage if isinstance(end, MessageEnd) else None,
         latency_ms=end.latency_ms if isinstance(end, MessageEnd) else None,
         input_required=end.requests if isinstance(end, InputRequired) else [],
@@ -275,7 +276,7 @@ def v1_get_conversation_messages(
                 answer=msg.answer,
                 status=msg.status,
                 error_code=msg.error_code,
-                sources=[shown_source(source) for source in msg.sources],
+                sources=shown_sources(msg.sources),
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
                 created_at=msg.created_at,

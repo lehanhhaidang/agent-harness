@@ -16,6 +16,7 @@ from enums.chat import TERMINAL_STATUSES, MessageStatus
 from enums.tool_policy import ToolApprover, ToolMode
 from libs.caller import AppId, WorkspaceId
 from services.apps.contracts import PromptStore
+from services.chat.citations import without_citations
 from services.chat.contracts import NestedRunStore, NewRun, Owner, RunId, RunQueue, RunStore
 from services.tool_policy.contracts import AttachedTool, AttachmentId, ToolPolicyStore
 from services.tools.contracts import ToolDefinition
@@ -119,8 +120,8 @@ class WorkflowAgentService:
             return AgentState(finished=True, error_code=run.error_code or f"agent_{run.status.value}")
         return AgentState(
             finished=True,
-            answer=run.answer,
-            sources=tuple(dict.fromkeys(source.document_name for source in run.sources)),
+            answer=without_citations(run.answer, run.sources),
+            sources=tuple(dict.fromkeys(s.document_name for s in run.sources if s.cited is not None)),
             input_tokens=run.usage.input_tokens,
             output_tokens=run.usage.output_tokens,
         )

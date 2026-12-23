@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock, Loader2, X } from "lucide-react";
+import { Check, ChevronRight, Clock, Loader2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { cx } from "@/shared/ui";
@@ -17,6 +17,7 @@ const NATIVE = {
   wikipedia_search: "wikipedia",
   wikipedia_read: "wikipedia",
   search_knowledge: "search_knowledge",
+  read_document_context: "read_document",
   calculate: "calculate",
   run_code: "run_code",
   send_email: "send_email",
@@ -56,18 +57,51 @@ export function useToolTexts() {
   };
 }
 
-/** One compact line per tool call, at the point of the answer where it was made. */
+/** Its call shows as a question card, so a line about it would only repeat that. */
+const QUESTION_TOOL = "ask_user";
+const ROW = "flex items-center gap-2 text-xs text-muted";
+
+/**
+ * The tool calls made at one point of the answer, in one row: the call that runs now, then what was done. Several
+ * different calls fold into "3 steps", which opens to the list.
+ */
 export function ToolActivity({ lines }: { lines: ToolLine[] }) {
+  const { t } = useTranslation();
   const texts = useToolTexts();
+  const rows = lines
+    .filter((line) => line.tool !== QUESTION_TOOL)
+    .map((line) => ({ id: line.id, status: line.status, text: texts.line(line) }));
+  const running = rows.findLast((row) => row.status === "running");
+  const shown = running ?? rows.at(-1);
+  if (!shown) return null;
+  if (running || rows.every((row) => row.text === shown.text)) {
+    return (
+      <div className={ROW}>
+        <StatusIcon status={shown.status} />
+        <span>{shown.text}</span>
+      </div>
+    );
+  }
   return (
-    <ul className="flex flex-col gap-1">
-      {lines.map((line) => (
-        <li key={line.id} className="flex items-center gap-2 text-xs text-muted">
-          <StatusIcon status={line.status} />
-          <span>{texts.line(line)}</span>
-        </li>
-      ))}
-    </ul>
+    <details className="group text-xs text-muted">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-control hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+        <StatusIcon status="succeeded" />
+        {t("widget.tools.steps", { count: rows.length })}
+        <ChevronRight
+          size={12}
+          aria-hidden="true"
+          className="-ml-1 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        />
+      </summary>
+      <ul className="mt-1 flex flex-col gap-1 pl-5">
+        {rows.map((row) => (
+          <li key={row.id} className={ROW}>
+            <StatusIcon status={row.status} />
+            <span>{row.text}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

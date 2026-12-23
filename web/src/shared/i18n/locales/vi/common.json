@@ -392,10 +392,10 @@
       "invalid_host_token": "Phiên đăng nhập đã hết hạn. Hãy tải lại trang.",
       "host_auth_not_configured": "Khung chat này chưa cài đặt cho người dùng đã đăng nhập."
     },
-    "sources": "Nguồn",
+    "sourceCount_one": "{{count}} nguồn",
+    "sourceCount_other": "{{count}} nguồn",
+    "openSource": "Nguồn {{number}}: {{name}}",
     "untitledSource": "Nguồn không tên",
-    "excerpts_one": "{{count}} đoạn trích",
-    "excerpts_other": "{{count}} đoạn trích",
     "page": "trang {{page}}",
     "openReadiness": "Mở mức sẵn sàng của agent →",
     "tools": {
@@ -406,9 +406,9 @@
         "failed": "Một công cụ không chạy được"
       },
       "labelled": {
-        "running": "{{label}}…",
-        "done": "{{label}}",
-        "failed": "Không chạy được: {{label}}"
+        "running": "Đang dùng {{label}}…",
+        "done": "Đã dùng {{label}}",
+        "failed": "{{label}} không chạy được"
       },
       "rejected": "Không được duyệt",
       "expired": "Đã quá hạn duyệt",
@@ -466,8 +466,16 @@
           "running": "Đang xem ngày giờ…",
           "done": "Đã xem ngày giờ",
           "failed": "Không xem được ngày giờ"
+        },
+        "read_document": {
+          "name": "Đọc tài liệu",
+          "running": "Đang đọc tài liệu…",
+          "done": "Đã đọc tài liệu",
+          "failed": "Không đọc được tài liệu"
         }
-      }
+      },
+      "steps_one": "{{count}} bước",
+      "steps_other": "{{count}} bước"
     },
     "approval": {
       "waitingForAdmin": "Đang chờ duyệt: {{tool}}",
@@ -988,7 +996,9 @@
       "userIdPlaceholder": "vd. 123456789",
       "userLabel": "Tên hiển thị (không bắt buộc)",
       "userLabelPlaceholder": "vd. Minh",
-      "addOne": "Thêm"
+      "addOne": "Thêm",
+      "showSources": "Hiện nguồn được trích dẫn",
+      "showSourcesHint": "Cuối câu trả lời có thêm tên các tài liệu được trích dẫn, và giữ dấu [1] trong câu. Khi tắt thì không hiện cả hai."
     },
     "kindHints": {
       "widget": "nhúng chat vào website",

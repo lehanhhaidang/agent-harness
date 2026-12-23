@@ -49,7 +49,7 @@ export type ChatMessage = {
   runId?: string;
   /** Stable code of a failed answer (`error` events, or a client-side code such as `network`). */
   errorCode?: string;
-  /** Knowledge the answer drew on, from the `retrieval` event (or the run state after a lost stream). */
+  /** Knowledge the answer cites, from the `retrieval` event (or the run state after a lost stream). */
   sources?: RetrievedSource[];
   tools?: ToolLine[];
   waiting?: Waiting;

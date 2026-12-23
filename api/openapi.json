@@ -1702,6 +1702,10 @@
           "receive_mode": {
             "$ref": "#/components/schemas/ChannelReceiveMode"
           },
+          "show_sources": {
+            "title": "Show Sources",
+            "type": "boolean"
+          },
           "welcome_message": {
             "anyOf": [
               {
@@ -1721,6 +1725,7 @@
           "welcome_message",
           "discord_scope",
           "mention_everyone",
+          "show_sources",
           "connection_state",
           "connection_error"
         ],
@@ -3394,6 +3399,18 @@
                 "type": "null"
               }
             ]
+          },
+          "show_sources": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Channels: end an answer with the documents it cites, if the agent shows sources.",
+            "title": "Show Sources"
           },
           "welcome_message": {
             "anyOf": [
@@ -6944,7 +6961,7 @@
         "type": "object"
       },
       "Retrieval": {
-        "description": "Sent before the answer when the app has knowledge bases. `sources` is empty when nothing the\ncaller may read matched, or when the app hides sources.",
+        "description": "Sent before the text that cites a source for the first time. `sources` are all sources cited so far, so a client\nreplaces the list it shows. Never sent when the answer cites nothing or the app hides sources.",
         "properties": {
           "conversation_id": {
             "format": "uuid",
@@ -7226,7 +7243,7 @@
         "type": "object"
       },
       "RetrievedSource": {
-        "description": "A knowledge chunk given to the model, as shown to the end user (the chunk itself is stored on the message).",
+        "description": "A knowledge chunk the answer cites, as shown to the end user (the chunk itself is stored on the message).",
         "properties": {
           "document_id": {
             "anyOf": [

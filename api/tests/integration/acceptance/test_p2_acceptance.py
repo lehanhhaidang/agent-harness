@@ -24,7 +24,7 @@ from app import create_app
 from configs import HarnessSettings
 from controllers.v1.chat import ChatMessageRequest
 from extensions.application_services import ApplicationServices
-from tests.fakes.chat import ScriptedRunner
+from tests.fakes.chat import CITE_ALL, ScriptedRunner
 from tests.fakes.host_identity import AUDIENCE, ISSUER, KEY_ID, HostIdentity, running_host
 from tests.integration.acceptance.test_p1_acceptance import OWNER, Console
 from tests.integration.controllers.test_widget_chat import InlineQueue, sse
@@ -53,7 +53,7 @@ def client(integration_settings: HarnessSettings, tmp_path: Path) -> Iterator[Te
 
 @pytest.fixture
 def model(client: TestClient) -> ScriptedRunner:
-    runner = ScriptedRunner(chunks=["Đây là câu trả lời."])
+    runner = ScriptedRunner(chunks=[f"Đây là câu trả lời {CITE_ALL}."])
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     worker = replace(services.chat_runs, model=runner)
     client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
@@ -134,7 +134,10 @@ def widget_chat(client: TestClient, token: str, query: str = QUESTION) -> dict:
     assert response.status_code == 200, response.text
     events = {event: data for _, event, data in sse(response.text)}
     assert "message_end" in events, events
-    return {"documents": sorted(s["document_name"] for s in events["retrieval"]["sources"]), "token": token}
+    return {
+        "documents": sorted(s["document_name"] for s in events.get("retrieval", {"sources": []})["sources"]),
+        "token": token,
+    }
 
 
 def callers(world: World, host: HostIdentity) -> dict[str, dict]:

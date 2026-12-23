@@ -254,6 +254,7 @@ def _make_harness(
     settings: ChannelDeploymentSettings | None = None,
     events: list[list[StoredEvent]] | None = None,
     public_url: str | None = "https://bot.example.com",
+    show_sources: bool = False,
 ):
     plugin = FakeChannelPlugin()
     object.__setattr__(plugin, "_channel_name", channel)
@@ -298,6 +299,7 @@ def _make_harness(
     default_settings = settings or ChannelDeploymentSettings(
         receive_mode=ChannelReceiveMode.GATEWAY if channel == "discord" else ChannelReceiveMode.WEBHOOK,
         webhook_secret="sec_123" if channel == "telegram" else None,
+        show_sources=show_sources,
     )
     target = ChannelDeploymentTarget(
         workspace_id=WS,
@@ -335,7 +337,10 @@ def _stored(event: RunEvent, eid: str = "1-0") -> StoredEvent:
     return StoredEvent(event_id=eid, event=event)
 
 
-def test_telegram_normal_reply_sends_typing_answer_and_sources() -> None:
+@pytest.mark.parametrize(
+    ("shown", "text"), [(False, "Hello!"), (True, "Hello [1]!\n\n[1] Policy.pdf")], ids=["hidden", "shown"]
+)
+def test_telegram_normal_reply_sends_typing_and_answer(shown: bool, text: str) -> None:
     events = [
         [
             _stored(
@@ -358,14 +363,14 @@ def test_telegram_normal_reply_sends_typing_answer_and_sources() -> None:
                 ),
                 "1-0",
             ),
-            _stored(TextDelta(run_id=RUN_ID, conversation_id=CONV_ID, created_at=FIXED_NOW, text="Hello!"), "2-0"),
+            _stored(TextDelta(run_id=RUN_ID, conversation_id=CONV_ID, created_at=FIXED_NOW, text="Hello [1]!"), "2-0"),
             _stored(
                 MessageEnd(run_id=RUN_ID, conversation_id=CONV_ID, created_at=FIXED_NOW, usage=Usage(), latency_ms=10),
                 "3-0",
             ),
         ]
     ]
-    service, _, plugin, _, _, seen, chat, _ = _make_harness(events=events)
+    service, _, plugin, _, _, seen, chat, _ = _make_harness(events=events, show_sources=shown)
     msg = InboundMessage("u1", "42", "private", "Dang", "42", "Dang", "dang", "Hi bot")
 
     service.handle_message(DEP, msg)
@@ -373,7 +378,7 @@ def test_telegram_normal_reply_sends_typing_answer_and_sources() -> None:
 
     assert len(chat.started) == 1
     assert plugin.typings == ["42"]
-    assert plugin.sent == [("42", "md:Hello!\n\nSources: Policy.pdf")]
+    assert plugin.sent == [("42", f"md:{text}")]
     assert len(seen.recorded) == 1
 
 

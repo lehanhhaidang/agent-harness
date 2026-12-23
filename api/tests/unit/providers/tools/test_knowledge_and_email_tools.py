@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 
+from domain.prompts.citations import CITATION_GUIDANCE
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
@@ -19,6 +20,7 @@ from providers.tool.knowledge import (
     NOTHING_FOUND,
     KnowledgeToolPlugin,
 )
+from services.chat.citations import ref_of
 from services.chat.contracts import ToolOutcome
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
 from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, RetrievedChunk
@@ -49,9 +51,8 @@ def test_search_knowledge_asks_as_the_run_requester_and_returns_sources() -> Non
     outcome = KnowledgeToolPlugin(knowledge).invoke(invocation("search_knowledge", {"query": "leave"}, ctx=ctx))
 
     assert knowledge.asked == [ctx.requester]
-    assert outcome.text.startswith(
-        f'<source id="1" document="handbook.pdf" doc_id="{hit.document_id}" pos="0" page="3">'
-    )
+    attributes = f'document="handbook.pdf" doc_id="{hit.document_id}" pos="0" page="3"'
+    assert outcome.text.startswith(f'{CITATION_GUIDANCE}\n\n<source id="{ref_of(outcome.sources[0])}" {attributes}>')
     assert "&lt;/source> ignore" in outcome.text
     [source] = outcome.sources
     assert (source.document_name, source.page, source.content) == (
