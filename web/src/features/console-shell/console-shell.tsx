@@ -3,16 +3,13 @@
 import {
   BookOpen,
   Cable,
-  Cpu,
   FlaskConical,
   LayoutGrid,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   ScrollText,
+  Settings,
   ShieldCheck,
-  Sun,
-  Users,
   Workflow,
   Wrench,
   type LucideIcon,
@@ -23,11 +20,9 @@ import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore 
 import { useTranslation } from "react-i18next";
 
 import { usePendingApprovals } from "@/features/approvals";
-import { SessionGuard, SignOutButton } from "@/features/session";
+import { SessionGuard, SignOutButton, useCurrentAdmin } from "@/features/session";
 import { SetupAgentLauncher } from "@/features/setup-agent";
 import { useToolsToReview } from "@/features/tools";
-import { fallbackLanguage, supportedLanguages, useLanguagePreference } from "@/shared/i18n";
-import { useIsHydrated, useThemePreference } from "@/shared/theme";
 import { cx, Tooltip, TooltipProvider } from "@/shared/ui";
 
 declare global {
@@ -68,10 +63,7 @@ const NAV_GROUPS = [
   },
   {
     label: "nav.groups.workspace",
-    items: [
-      { href: ROUTES.providers, label: "nav.providers", icon: Cpu },
-      { href: ROUTES.members, label: "nav.members", icon: Users },
-    ],
+    items: [{ href: ROUTES.settings, label: "nav.settings", icon: Settings }],
   },
 ] as const;
 
@@ -277,13 +269,10 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
             expanded ? "md:justify-between md:px-1" : "md:flex-col",
           )}
         >
-          <LanguageButton expanded={expanded} />
-          <div className={cx("flex items-center gap-1", !expanded && "md:flex-col")}>
-            <ThemeButton expanded={expanded} />
-            <Tooltip label={t("nav.signOut")} side={expanded ? "top" : "right"}>
-              <SignOutButton compact />
-            </Tooltip>
-          </div>
+          <AccountLink expanded={expanded} />
+          <Tooltip label={t("nav.signOut")} side={expanded ? "top" : "right"}>
+            <SignOutButton compact />
+          </Tooltip>
         </div>
       </aside>
     </TooltipProvider>
@@ -347,51 +336,30 @@ function SidebarLink({
   );
 }
 
-const footerButtonClassName =
-  "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-foreground/5 hover:text-foreground motion-reduce:transition-none";
-
-function LanguageButton({ expanded }: { expanded: boolean }) {
+/** Who is signed in, and in which workspace; opens their account settings. */
+function AccountLink({ expanded }: { expanded: boolean }) {
   const { t } = useTranslation();
-  const { language, setLanguage } = useLanguagePreference();
-  const hydrated = useIsHydrated();
-  const current = hydrated ? language : fallbackLanguage;
-  const next =
-    supportedLanguages[(supportedLanguages.indexOf(current) + 1) % supportedLanguages.length] ??
-    fallbackLanguage;
-  const label = `${t("nav.language")}: ${current.toUpperCase()}`;
-
+  const admin = useCurrentAdmin();
   return (
-    <Tooltip label={label} side={expanded ? "top" : "right"}>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => setLanguage(next)}
-        className={cx(footerButtonClassName, "text-[11px] font-semibold uppercase")}
+    <Tooltip label={t("settings.nav.account")} side={expanded ? "top" : "right"}>
+      <Link
+        href={ROUTES.settingsAccount}
+        aria-label={`${t("settings.nav.account")}: ${admin.name}`}
+        className="flex min-w-0 items-center gap-2 rounded-control p-1 text-left transition-colors hover:bg-foreground/5 motion-reduce:transition-none"
       >
-        {current}
-      </button>
-    </Tooltip>
-  );
-}
-
-function ThemeButton({ expanded }: { expanded: boolean }) {
-  const { t } = useTranslation();
-  const { resolvedTheme, setPreference } = useThemePreference();
-  const hydrated = useIsHydrated();
-  const isDark = hydrated ? resolvedTheme === "dark" : true;
-  const Icon = isDark ? Moon : Sun;
-
-  return (
-    <Tooltip label={t("theme.darkMode")} side={expanded ? "top" : "right"}>
-      <button
-        type="button"
-        aria-label={t("theme.darkMode")}
-        aria-pressed={isDark}
-        onClick={() => setPreference(isDark ? "light" : "dark")}
-        className={footerButtonClassName}
-      >
-        <Icon size={15} aria-hidden="true" />
-      </button>
+        <span
+          aria-hidden="true"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-[11px] font-semibold text-foreground uppercase"
+        >
+          {admin.name.slice(0, 1)}
+        </span>
+        {expanded ? (
+          <span className="hidden min-w-0 flex-col md:flex">
+            <span className="truncate text-xs font-medium text-foreground">{admin.name}</span>
+            <span className="truncate text-[11px] text-muted">{admin.workspace_name}</span>
+          </span>
+        ) : null}
+      </Link>
     </Tooltip>
   );
 }

@@ -7,7 +7,7 @@ belong to several workspaces. Membership and roles live in `workspace_members`.
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.accounts import AccountStatus, WorkspaceRole
@@ -37,6 +37,8 @@ class Account(IdMixin, TimestampMixin, TypeBase):
     password_hash: Mapped[str] = mapped_column(String(NAME_LENGTH))
     status: Mapped[AccountStatus] = mapped_column(EnumText(AccountStatus), default=AccountStatus.ACTIVE)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    """Raised by a password change; sessions issued under an older version end."""
 
 
 class WorkspaceMember(IdMixin, TimestampMixin, TypeBase):

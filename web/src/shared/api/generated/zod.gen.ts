@@ -290,6 +290,14 @@ export const zCallerResponse = z.object({
 });
 
 /**
+ * ChangePasswordRequest
+ */
+export const zChangePasswordRequest = z.object({
+    current_password: z.string().min(1).max(128),
+    new_password: z.string().min(8).max(128)
+});
+
+/**
  * ChannelAccessMode
  */
 export const zChannelAccessMode = z.enum(['anyone', 'allowlist']);
@@ -1323,8 +1331,11 @@ export const zMcpServerResponse = z.object({
  */
 export const zMeResponse = z.object({
     account_id: z.uuid(),
+    email: z.string(),
+    name: z.string(),
     role: z.string(),
-    workspace_id: z.uuid()
+    workspace_id: z.uuid(),
+    workspace_name: z.string()
 });
 
 /**
@@ -2131,6 +2142,13 @@ export const zReadinessCheckResponse = z.object({
 export const zReadinessResponse = z.object({
     checks: z.array(zReadinessCheckResponse),
     ready: z.boolean()
+});
+
+/**
+ * RenameRequest
+ */
+export const zRenameRequest = z.object({
+    name: z.string().min(1).max(255)
 });
 
 /**
@@ -4949,12 +4967,26 @@ export const zGetMcpClientMetadataResponse = z.record(z.string(), z.unknown());
  */
 export const zGetMeResponse = zMeResponse;
 
+export const zRenameMeBody = zRenameRequest;
+
+/**
+ * Successful Response
+ */
+export const zRenameMeResponse = zMeResponse;
+
 /**
  * Response List My Chat Pages
  *
  * Successful Response
  */
 export const zListMyChatPagesResponse = z.array(zChatPageResponse);
+
+export const zChangePasswordBody = zChangePasswordRequest;
+
+/**
+ * Successful Response
+ */
+export const zChangePasswordResponse = zControllersConsoleAuthSessionResponse;
 
 /**
  * Response List Members
@@ -5713,6 +5745,13 @@ export const zRotateWorkflowWebhookPath = z.object({
  * Successful Response
  */
 export const zRotateWorkflowWebhookResponse = zWebhookResponse;
+
+export const zRenameWorkspaceBody = zRenameRequest;
+
+/**
+ * Successful Response
+ */
+export const zRenameWorkspaceResponse = zMeResponse;
 
 /**
  * Successful Response

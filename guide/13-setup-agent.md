@@ -64,7 +64,7 @@ Ask it how something works, for example "How do I let visitors chat without sign
 
 ## Turning it off and choosing its model
 
-On **Model providers**, the **Setup Agent** section has:
+On **Settings > General**, the **Setup Agent** section has:
 
 - **Show the Setup Agent:** turn it off to hide it from the Admin UI.
 - **Provider** and **Model:** the model it thinks with. Leave the model empty to use the first provider that has a key, with that provider's suggested model. A stronger model follows multi-step setups better.

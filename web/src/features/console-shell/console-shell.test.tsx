@@ -14,14 +14,11 @@ vi.mock("next/navigation", () => ({ usePathname: () => route.path }));
 vi.mock("@/features/session", () => ({
   SessionGuard: ({ children }: { children: ReactNode }) => children,
   SignOutButton: () => null,
+  useCurrentAdmin: () => ({ name: "An", workspace_name: "Acme" }),
 }));
 vi.mock("@/features/setup-agent", () => ({ SetupAgentLauncher: () => null }));
 vi.mock("@/features/approvals", () => ({ usePendingApprovals: () => 0 }));
 vi.mock("@/features/tools", () => ({ useToolsToReview: () => 0 }));
-vi.mock("@/shared/theme", () => ({
-  useIsHydrated: () => true,
-  useThemePreference: () => ({ resolvedTheme: "light", setPreference: () => undefined }),
-}));
 
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);

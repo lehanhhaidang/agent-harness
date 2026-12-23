@@ -145,6 +145,7 @@ from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
 from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
+from services.accounts.profile import ProfileService
 from services.accounts.registration import RegistrationService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
@@ -264,6 +265,7 @@ class ApplicationServices:
     setup: SetupService
     sessions: SessionService
     members: MemberService
+    profile: ProfileService
     registration: RegistrationService
     providers: ProviderService
     context_windows: ContextWindowService
@@ -628,6 +630,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             timing_dummy_hash=hasher.hash(secrets.token_urlsafe(16)),
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
+        profile=ProfileService(accounts),
         registration=RegistrationService(
             accounts=accounts,
             setup=SqlSetupStore(session_factory),

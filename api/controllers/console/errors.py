@@ -15,6 +15,7 @@ from services.accounts.contracts import (
     SetupAlreadyDoneError,
     SignUpDisabledError,
     TooManySignUpsError,
+    WrongPasswordError,
 )
 from services.apps.contracts import (
     AppNameTakenError,
@@ -242,6 +243,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
     InitPasswordRequiredError: (status.HTTP_403_FORBIDDEN, "init_password_required"),
     InvalidCredentialsError: (status.HTTP_401_UNAUTHORIZED, "invalid_credentials"),
+    WrongPasswordError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_password"),
     LoginLockedError: (status.HTTP_429_TOO_MANY_REQUESTS, "login_locked"),
     InvalidSessionError: (status.HTTP_401_UNAUTHORIZED, "invalid_session"),
     ForbiddenError: (status.HTTP_403_FORBIDDEN, "forbidden"),

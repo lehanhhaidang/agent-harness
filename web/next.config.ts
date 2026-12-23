@@ -23,6 +23,10 @@ const nextConfig: NextConfig = {
       { source: "/apps", destination: "/agents", permanent: true },
       { source: "/apps/:path*", destination: "/agents/:path*", permanent: true },
       { source: "/tools/apps", destination: "/tools/agents", permanent: true },
+      // Workspace settings moved behind one page (spec P6-10).
+      { source: "/providers", destination: "/settings/providers", permanent: true },
+      { source: "/members", destination: "/settings/members", permanent: true },
+      { source: "/tools/sandbox", destination: "/settings/sandbox", permanent: true },
       { source: "/agents/:appId/roles", destination: "/agents/:appId/prompt", permanent: true },
       {
         source: "/agents/:appId/roles/:path*",

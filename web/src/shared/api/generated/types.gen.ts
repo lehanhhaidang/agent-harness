@@ -1093,6 +1093,20 @@ export type CallerResponse = {
 };
 
 /**
+ * ChangePasswordRequest
+ */
+export type ChangePasswordRequest = {
+    /**
+     * Current Password
+     */
+    current_password: string;
+    /**
+     * New Password
+     */
+    new_password: string;
+};
+
+/**
  * ChannelAccessMode
  */
 export type ChannelAccessMode = 'anyone' | 'allowlist';
@@ -3773,6 +3787,14 @@ export type MeResponse = {
      */
     account_id: string;
     /**
+     * Email
+     */
+    email: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
      * Role
      */
     role: string;
@@ -3780,6 +3802,10 @@ export type MeResponse = {
      * Workspace Id
      */
     workspace_id: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
 };
 
 /**
@@ -4883,6 +4909,16 @@ export type ReadinessResponse = {
      * False when any check is `missing` or `blocked`.
      */
     ready: boolean;
+};
+
+/**
+ * RenameRequest
+ */
+export type RenameRequest = {
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -10985,6 +11021,31 @@ export type GetMeResponses = {
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
 
+export type RenameMeData = {
+    body: RenameRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/me';
+};
+
+export type RenameMeErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenameMeError = RenameMeErrors[keyof RenameMeErrors];
+
+export type RenameMeResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeResponse;
+};
+
+export type RenameMeResponse = RenameMeResponses[keyof RenameMeResponses];
+
 export type ListMyChatPagesData = {
     body?: never;
     path?: never;
@@ -11002,6 +11063,31 @@ export type ListMyChatPagesResponses = {
 };
 
 export type ListMyChatPagesResponse = ListMyChatPagesResponses[keyof ListMyChatPagesResponses];
+
+export type ChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/me/password';
+};
+
+export type ChangePasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
+
+export type ChangePasswordResponses = {
+    /**
+     * Successful Response
+     */
+    200: ControllersConsoleAuthSessionResponse;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
 export type ListMembersData = {
     body?: never;
@@ -13294,6 +13380,31 @@ export type RotateWorkflowWebhookResponses = {
 };
 
 export type RotateWorkflowWebhookResponse = RotateWorkflowWebhookResponses[keyof RotateWorkflowWebhookResponses];
+
+export type RenameWorkspaceData = {
+    body: RenameRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/workspace';
+};
+
+export type RenameWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenameWorkspaceError = RenameWorkspaceErrors[keyof RenameWorkspaceErrors];
+
+export type RenameWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: MeResponse;
+};
+
+export type RenameWorkspaceResponse = RenameWorkspaceResponses[keyof RenameWorkspaceResponses];
 
 export type GetUploadLimitsData = {
     body?: never;

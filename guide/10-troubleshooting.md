@@ -23,7 +23,7 @@ When a chat does not work, open the agent's **Overview** first: its readiness ch
 |---|---|
 | This chat page does not exist or is turned off. | The page address is wrong, or the standalone deployment is turned off. |
 | The Setup Agent shows a key form instead of a chat. | No provider key is saved, or the provider of its model lost its key. Enter a key in the form, or save one on **Model providers**. |
-| The Setup Agent does not appear. | It was turned off. Turn it on under **Setup Agent** on **Model providers**. |
+| The Setup Agent does not appear. | It was turned off. Turn it on under **Setup Agent** on **Settings > General**. |
 | The Setup Agent says it cannot do something. | Deleting, members, tools, keys, and limits are left to you on purpose. Open the page it names. |
 | A member's **Your chats** is empty. | No private standalone page is turned on yet. |
 

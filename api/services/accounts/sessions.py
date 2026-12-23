@@ -18,6 +18,7 @@ from services.accounts.contracts import (
     PasswordHasher,
     RefreshTokenStore,
     SessionTokens,
+    WrongPasswordError,
     normalize_email,
 )
 
@@ -29,6 +30,7 @@ class SessionService:
     Invariants:
     - A refresh token is single-use: refreshing consumes it and issues a new one.
     - A disabled or removed account cannot sign in, refresh, or be admitted, even with a valid token.
+    - Changing the password ends every other session of the account at once.
     - Failed sign-ins per email are limited; a locked email gets `LoginLockedError` without checking the password.
     """
 
@@ -56,7 +58,9 @@ class SessionService:
             raise InvalidCredentialsError
         self.limiter.reset(normalized)
         self.accounts.record_login(candidate.account.id, self.clock())
-        return self._issue(AccessClaims(account_id=candidate.account.id, workspace_id=candidate.workspace_id))
+        return self._issue(
+            AccessClaims(candidate.account.id, candidate.workspace_id, session_version=candidate.session_version)
+        )
 
     def refresh(self, refresh_token: str) -> SessionTokens:
         """Rotate the refresh token. Raises `InvalidSessionError` if it is unknown, used, or its account is gone."""
@@ -77,6 +81,25 @@ class SessionService:
             raise InvalidSessionError
         return AdminCaller(account_id=member.account.id, workspace_id=member.workspace_id, role=member.role)
 
+    def change_password(self, caller: AdminCaller, current: str, new: str) -> SessionTokens:
+        """End every session of the account and return a new one for the caller.
+
+        Raises `WrongPasswordError`, or `LoginLockedError` after too many wrong ones: a stolen session must not
+        become a way to guess the password.
+        """
+        candidate = self.accounts.find_membership(caller.account_id, caller.workspace_id)
+        if candidate is None:
+            raise InvalidSessionError
+        email = candidate.account.email
+        if self.limiter.is_locked(email):
+            raise LoginLockedError
+        if not self._password_ok(candidate, current):
+            self.limiter.record_failure(email)
+            raise WrongPasswordError
+        self.limiter.reset(email)
+        version = self.accounts.change_password(caller.account_id, self.hasher.hash(new))
+        return self._issue(AccessClaims(caller.account_id, caller.workspace_id, session_version=version))
+
     def _password_ok(self, candidate: LoginCandidate, password: str) -> bool:
         if candidate.account.status is not AccountStatus.ACTIVE:
             return False
@@ -86,7 +109,7 @@ class SessionService:
         member = self.accounts.find_membership(claims.account_id, claims.workspace_id)
         if member is None or member.account.status is not AccountStatus.ACTIVE:
             return None
-        return member
+        return member if member.session_version == claims.session_version else None
 
     def _issue(self, claims: AccessClaims) -> SessionTokens:
         return SessionTokens(

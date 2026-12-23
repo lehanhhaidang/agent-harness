@@ -37,7 +37,7 @@ docker compose up -d --build
 Then open <http://localhost:3000>:
 
 1. Create the owner account (first-run setup).
-2. Add a provider key under **Model providers**.
+2. Add a provider key under **Settings > Model providers**.
 3. Create an agent, write and publish its prompt, and choose a model.
 4. Optionally create a knowledge base under **Knowledge** and attach it to the agent.
 5. Embed the widget (below), or try it on the dev host page: `docker compose --profile dev up -d`, then open <http://localhost:8080>.

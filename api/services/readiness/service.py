@@ -79,7 +79,7 @@ def evaluate(state: AppState, tools: Sequence[ReadinessCheck] = ()) -> Readiness
     if has_model:
         checks.append(ReadinessCheck(ReadinessCheckCode.MODEL_MISSING, "done", app, f"{base}/model"))
     else:
-        fix = "/providers" if state.model_provider else f"{base}/model"
+        fix = "/settings/providers" if state.model_provider else f"{base}/model"
         checks.append(ReadinessCheck(ReadinessCheckCode.MODEL_MISSING, "missing", app, fix))
     in_use = any(d.enabled for d in state.deployments)
     prompt_status = "done" if state.prompt_published else "blocked" if in_use else "warning"

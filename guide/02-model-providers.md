@@ -10,7 +10,7 @@ A chatbot needs an AI provider to answer, and a knowledge base needs one to unde
 
 ## Connecting a provider
 
-1. Open **Model providers** in the sidebar.
+1. Open **Settings > Model providers**.
 2. Click **Configure** on the provider.
 3. Enter the **API key**. For OpenAI you can also set a base URL to use an OpenAI-compatible server; leave it empty for OpenAI itself.
 4. In **Model for the connection test**, enter a model name the key can use, for example `gpt-4o-mini`, and click **Test connection**. This sends one tiny request. You can test before saving.

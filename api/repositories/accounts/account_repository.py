@@ -29,12 +29,14 @@ def _account_record(account: Account) -> AccountRecord:
     return AccountRecord(id=AccountId(account.id), email=account.email, name=account.name, status=account.status)
 
 
-def _candidate(account: Account, member: WorkspaceMember) -> LoginCandidate:
+def _candidate(account: Account, member: WorkspaceMember, workspace: Workspace) -> LoginCandidate:
     return LoginCandidate(
         account=_account_record(account),
         password_hash=account.password_hash,
         workspace_id=WorkspaceId(member.workspace_id),
+        workspace_name=workspace.name,
         role=member.role,
+        session_version=account.session_version,
     )
 
 
@@ -44,8 +46,9 @@ class SqlAccountStore:
 
     def find_login_candidate(self, email: str) -> LoginCandidate | None:
         statement = (
-            select(Account, WorkspaceMember)
+            select(Account, WorkspaceMember, Workspace)
             .join(WorkspaceMember, WorkspaceMember.account_id == Account.id)
+            .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
             .where(Account.email == email)
             .order_by(WorkspaceMember.created_at)
             .limit(1)
@@ -56,8 +59,9 @@ class SqlAccountStore:
 
     def find_membership(self, account_id: AccountId, workspace_id: WorkspaceId) -> LoginCandidate | None:
         statement = (
-            select(Account, WorkspaceMember)
+            select(Account, WorkspaceMember, Workspace)
             .join(WorkspaceMember, WorkspaceMember.account_id == Account.id)
+            .join(Workspace, Workspace.id == WorkspaceMember.workspace_id)
             .where(Account.id == account_id, WorkspaceMember.workspace_id == workspace_id)
         )
         with self._sessions() as session:
@@ -67,6 +71,24 @@ class SqlAccountStore:
     def record_login(self, account_id: AccountId, at: datetime) -> None:
         with self._sessions.begin() as session:
             session.execute(update(Account).where(Account.id == account_id).values(last_login_at=at))
+
+    def rename_account(self, account_id: AccountId, name: str) -> None:
+        with self._sessions.begin() as session:
+            session.execute(update(Account).where(Account.id == account_id).values(name=name))
+
+    def change_password(self, account_id: AccountId, password_hash: str) -> int:
+        statement = (
+            update(Account)
+            .where(Account.id == account_id)
+            .values(password_hash=password_hash, session_version=Account.session_version + 1)
+            .returning(Account.session_version)
+        )
+        with self._sessions.begin() as session:
+            return session.execute(statement).scalar_one()
+
+    def rename_workspace(self, workspace_id: WorkspaceId, name: str) -> None:
+        with self._sessions.begin() as session:
+            session.execute(update(Workspace).where(Workspace.id == workspace_id).values(name=name))
 
     def list_members(self, workspace_id: WorkspaceId) -> list[MemberRecord]:
         statement = (

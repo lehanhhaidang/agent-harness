@@ -13,7 +13,6 @@ const TABS = [
   { href: "/tools/mcp", label: "tools.tabs.mcp" },
   { href: "/tools/apis", label: "tools.tabs.apis" },
   { href: "/tools/agents", label: "tools.tabs.apps" },
-  { href: "/tools/sandbox", label: "tools.tabs.sandbox" },
 ] as const;
 
 /** Frame of the workspace's Tools pages: one tab per source, each with its own address (spec P3-09). */
