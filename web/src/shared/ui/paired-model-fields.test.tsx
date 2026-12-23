@@ -33,7 +33,7 @@ function show() {
 
 it("does not add the chosen model back after it is removed from the list", () => {
   const { added, input } = show();
-  fireEvent.focus(input);
+  fireEvent.mouseDown(input);
   fireEvent.mouseDown(screen.getByLabelText("Remove m1"));
   fireEvent.blur(input);
   expect(added).toEqual([]);

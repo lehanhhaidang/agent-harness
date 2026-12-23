@@ -68,10 +68,7 @@ export function SelectContent({ className, children, ...props }: SelectContentPr
           className={cx(
             "max-h-(--available-height) min-w-(--anchor-width) max-w-(--available-width)",
             "overflow-y-auto rounded-control border border-border bg-surface p-1 shadow-md outline-hidden",
-            "origin-(--transform-origin) transition-[transform,scale,opacity] duration-120 ease-out",
-            "data-starting-style:scale-95 data-starting-style:opacity-0",
-            "data-ending-style:scale-95 data-ending-style:opacity-0",
-            "data-instant:transition-none motion-reduce:transition-none",
+            "popup-fade",
             className,
           )}
           {...props}
