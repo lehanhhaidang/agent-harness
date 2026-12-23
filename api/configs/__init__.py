@@ -7,7 +7,6 @@ database and edited in the Admin UI.
 
 from pydantic_settings import SettingsConfigDict
 
-from configs.api import ApiSettings
 from configs.auth import AuthSettings
 from configs.chat import ChatSettings
 from configs.database import DatabaseSettings, DatabaseType
@@ -15,7 +14,6 @@ from configs.deployment import DeploymentEnvironment, DeploymentSettings
 from configs.evaluation import EvaluationSettings
 from configs.mcp import McpSettings
 from configs.outbound import OutboundSettings
-from configs.rate_limits import RateLimitSettings
 from configs.readers import ReaderSettings
 from configs.redis import RedisSettings
 from configs.sandbox import SandboxSettings
@@ -34,8 +32,6 @@ class HarnessSettings(
     McpSettings,
     SandboxSettings,
     EvaluationSettings,
-    ApiSettings,
-    RateLimitSettings,
     OutboundSettings,
     StorageSettings,
     ReaderSettings,

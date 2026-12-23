@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from enums.providers import EmbeddingPurpose, ManagedModelKind, ManagedModelUseKind, ProviderErrorKind
-from libs.caller import AdminCaller, WorkspaceId
+from libs.caller import WorkspaceId
 from services.embeddings.contracts import EmbeddingError, EmbeddingPluginCatalog
 from services.managed_models.contracts import (
     ManagedModelId,
@@ -182,15 +182,6 @@ class SystemModelService:
         if uses and not force:
             raise ManagedModelInUseError(uses)
         self.store.remove_model(workspace_id, model_id)
-
-    def set_token_limit(
-        self, caller: AdminCaller, workspace_id: WorkspaceId, monthly_tokens: int | None
-    ) -> WorkspaceModelsView:
-        """`None` removes the limit."""
-        self._require_workspace(workspace_id)
-        self.store.set_token_limit(workspace_id, monthly_tokens)
-        logger.info("Monthly tokens of workspace %s set to %s by %s", workspace_id, monthly_tokens, caller.account_id)
-        return self.workspace(workspace_id)
 
     # ---------- helpers ----------
 

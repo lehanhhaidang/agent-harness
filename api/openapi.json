@@ -8309,6 +8309,119 @@
         "title": "QuestionSetResponse",
         "type": "object"
       },
+      "QuotaDefaults": {
+        "description": "For every workspace without a value of its own. 0: no limit.",
+        "properties": {
+          "agents": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Agents",
+            "type": "integer"
+          },
+          "documents": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Documents",
+            "type": "integer"
+          },
+          "knowledge_bases": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Knowledge Bases",
+            "type": "integer"
+          },
+          "monthly_tokens": {
+            "default": 0,
+            "description": "Input and output tokens of lent models per calendar month.",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Monthly Tokens",
+            "type": "integer"
+          },
+          "storage_mb": {
+            "default": 0,
+            "description": "Uploaded files and workflow files together.",
+            "maximum": 100000000.0,
+            "minimum": 0.0,
+            "title": "Storage Mb",
+            "type": "integer"
+          }
+        },
+        "title": "QuotaDefaults",
+        "type": "object"
+      },
+      "QuotaUse": {
+        "properties": {
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty: no limit.",
+            "title": "Limit"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used",
+          "limit"
+        ],
+        "title": "QuotaUse",
+        "type": "object"
+      },
+      "RateCeilings": {
+        "description": "The most a workspace may set per deployment. 0: no ceiling.",
+        "properties": {
+          "max_active_runs": {
+            "default": 0,
+            "description": "Answers a deployment may generate at once.",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Max Active Runs",
+            "type": "integer"
+          },
+          "messages_per_api_key_per_minute": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Messages Per Api Key Per Minute",
+            "type": "integer"
+          },
+          "messages_per_deployment_per_minute": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Messages Per Deployment Per Minute",
+            "type": "integer"
+          },
+          "messages_per_end_user_per_minute": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Messages Per End User Per Minute",
+            "type": "integer"
+          },
+          "session_starts_per_ip_per_minute": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Session Starts Per Ip Per Minute",
+            "type": "integer"
+          }
+        },
+        "title": "RateCeilings",
+        "type": "object"
+      },
       "RateLimitFields": {
         "properties": {
           "max_active_runs": {
@@ -10277,6 +10390,109 @@
         "title": "SystemCredentialResponse",
         "type": "object"
       },
+      "SystemLimits": {
+        "description": "Suggested defaults; the system admin decides. They hold for every workspace.",
+        "properties": {
+          "api_keys_per_deployment": {
+            "default": 10,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Api Keys Per Deployment",
+            "type": "integer"
+          },
+          "blocking_timeout_seconds": {
+            "default": 120,
+            "description": "How long a blocking /v1 request waits for the answer. The Admin UI cuts requests soon after.",
+            "maximum": 140.0,
+            "minimum": 1.0,
+            "title": "Blocking Timeout Seconds",
+            "type": "integer"
+          },
+          "channels_per_workspace": {
+            "default": 20,
+            "description": "Bots of messaging channels.",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Channels Per Workspace",
+            "type": "integer"
+          },
+          "deployments_per_agent": {
+            "default": 20,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Deployments Per Agent",
+            "type": "integer"
+          },
+          "evaluations_at_once": {
+            "default": 3,
+            "description": "Running evaluations of one workspace.",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Evaluations At Once",
+            "type": "integer"
+          },
+          "http_credentials_per_workspace": {
+            "default": 50,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Http Credentials Per Workspace",
+            "type": "integer"
+          },
+          "max_file_mb": {
+            "default": 100,
+            "description": "The largest file a workspace may allow. The Admin UI passes on no request much larger than this.",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max File Mb",
+            "type": "integer"
+          },
+          "mcp_servers_per_workspace": {
+            "default": 20,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Mcp Servers Per Workspace",
+            "type": "integer"
+          },
+          "questions_per_set": {
+            "default": 500,
+            "description": "Questions of one evaluation set.",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Questions Per Set",
+            "type": "integer"
+          },
+          "quotas": {
+            "$ref": "#/components/schemas/QuotaDefaults",
+            "default": {
+              "agents": 0,
+              "documents": 0,
+              "knowledge_bases": 0,
+              "monthly_tokens": 0,
+              "storage_mb": 0
+            }
+          },
+          "rates": {
+            "$ref": "#/components/schemas/RateCeilings",
+            "default": {
+              "max_active_runs": 0,
+              "messages_per_api_key_per_minute": 0,
+              "messages_per_deployment_per_minute": 0,
+              "messages_per_end_user_per_minute": 0,
+              "session_starts_per_ip_per_minute": 0
+            }
+          },
+          "workflow_run_days": {
+            "default": 30,
+            "description": "Workflow runs are deleted this long after.",
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Workflow Run Days",
+            "type": "integer"
+          }
+        },
+        "title": "SystemLimits",
+        "type": "object"
+      },
       "SystemProviderTypeResponse": {
         "properties": {
           "credential_schema": {
@@ -10568,29 +10784,6 @@
           "kid"
         ],
         "title": "TokenHeaderResponse",
-        "type": "object"
-      },
-      "TokenLimitRequest": {
-        "properties": {
-          "monthly_tokens": {
-            "anyOf": [
-              {
-                "maximum": 1000000000000000.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Empty: no limit.",
-            "title": "Monthly Tokens"
-          }
-        },
-        "required": [
-          "monthly_tokens"
-        ],
-        "title": "TokenLimitRequest",
         "type": "object"
       },
       "ToolApprover": {
@@ -12952,6 +13145,128 @@
           "usage"
         ],
         "title": "WorkspaceModelsResponse",
+        "type": "object"
+      },
+      "WorkspaceQuotas": {
+        "description": "One workspace's own values. Empty: the default. 0: no limit.",
+        "properties": {
+          "agents": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agents"
+          },
+          "documents": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents"
+          },
+          "knowledge_bases": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Bases"
+          },
+          "monthly_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Tokens"
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb"
+          }
+        },
+        "title": "WorkspaceQuotas",
+        "type": "object"
+      },
+      "WorkspaceQuotasResponse": {
+        "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/QuotaDefaults"
+          },
+          "own": {
+            "$ref": "#/components/schemas/WorkspaceQuotas",
+            "description": "Empty values follow the defaults; 0 means no limit."
+          },
+          "usage": {
+            "$ref": "#/components/schemas/WorkspaceUsageResponse"
+          }
+        },
+        "required": [
+          "usage",
+          "own",
+          "defaults"
+        ],
+        "title": "WorkspaceQuotasResponse",
+        "type": "object"
+      },
+      "WorkspaceUsageResponse": {
+        "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/QuotaUse"
+          },
+          "documents": {
+            "$ref": "#/components/schemas/QuotaUse"
+          },
+          "knowledge_bases": {
+            "$ref": "#/components/schemas/QuotaUse"
+          },
+          "monthly_tokens": {
+            "$ref": "#/components/schemas/QuotaUse",
+            "description": "Of lent models only, in this calendar month (UTC)."
+          },
+          "storage_bytes": {
+            "$ref": "#/components/schemas/QuotaUse"
+          }
+        },
+        "required": [
+          "agents",
+          "knowledge_bases",
+          "documents",
+          "storage_bytes",
+          "monthly_tokens"
+        ],
+        "title": "WorkspaceUsageResponse",
         "type": "object"
       },
       "controllers__console__apps__DraftBody": {
@@ -20042,6 +20357,67 @@
         ]
       }
     },
+    "/console/api/system/limits": {
+      "get": {
+        "operationId": "get_system_limits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get System Limits",
+        "tags": [
+          "system"
+        ]
+      },
+      "put": {
+        "description": "Takes effect at once, also in the workers.",
+        "operationId": "save_system_limits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemLimits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemLimits"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save System Limits",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/console/api/system/provider-types": {
       "get": {
         "operationId": "list_system_provider_types",
@@ -20456,9 +20832,9 @@
         ]
       }
     },
-    "/console/api/system/workspaces/{workspace_id}/monthly-tokens": {
-      "put": {
-        "operationId": "set_workspace_monthly_tokens",
+    "/console/api/system/workspaces/{workspace_id}/quotas": {
+      "get": {
+        "operationId": "get_workspace_quotas",
         "parameters": [
           {
             "in": "path",
@@ -20471,22 +20847,12 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TokenLimitRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkspaceModelsResponse"
+                  "$ref": "#/components/schemas/WorkspaceQuotasResponse"
                 }
               }
             },
@@ -20503,9 +20869,61 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Set Workspace Monthly Tokens",
+        "summary": "Get Workspace Quotas",
         "tags": [
-          "system"
+          "quotas"
+        ]
+      },
+      "put": {
+        "description": "A lower limit removes nothing; it only stops additions.",
+        "operationId": "save_workspace_quotas",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceQuotas"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceQuotasResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Workspace Quotas",
+        "tags": [
+          "quotas"
         ]
       }
     },
@@ -23193,6 +23611,27 @@
         "summary": "Set Upload Limits",
         "tags": [
           "knowledge"
+        ]
+      }
+    },
+    "/console/api/workspace/usage": {
+      "get": {
+        "operationId": "get_workspace_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Workspace Usage",
+        "tags": [
+          "quotas"
         ]
       }
     },

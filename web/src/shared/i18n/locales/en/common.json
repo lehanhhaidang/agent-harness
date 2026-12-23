@@ -175,7 +175,11 @@
     "unsupported_model_kind": "This provider has no models of this kind.",
     "provider_managed": "Whoever runs this server manages this provider.",
     "model_not_available": "This model is no longer available in this workspace. Choose another one.",
-    "managed_name_reserved": "A knowledge base still uses an embedding model with this name. Choose another name, or give the knowledge base another model first."
+    "managed_name_reserved": "A knowledge base still uses an embedding model with this name. Choose another name, or give the knowledge base another model first.",
+    "agent_quota_reached": "This workspace has reached its limit of agents. Delete one, or ask whoever runs this server for more.",
+    "knowledge_base_quota_reached": "This workspace has reached its limit of knowledge bases. Delete one, or ask whoever runs this server for more.",
+    "document_quota_reached": "This workspace has reached its limit of documents. Delete some, or ask whoever runs this server for more.",
+    "storage_quota_reached": "This workspace has no storage left for this file. Delete some documents, or ask whoever runs this server for more."
   },
   "nav": {
     "label": "Main",
@@ -2740,6 +2744,19 @@
       "description": "The size and types of documents this workspace accepts.",
       "maxFile": "Largest file (MB)",
       "types": "File types"
+    },
+    "usage": {
+      "title": "Usage",
+      "description": "What this workspace holds and how much it may hold. Whoever runs this server sets the limits.",
+      "unlimited": "{{used}}, no limit",
+      "of": "{{used}} of {{limit}}",
+      "items": {
+        "agents": "Agents",
+        "knowledge_bases": "Knowledge bases",
+        "documents": "Documents",
+        "storage_bytes": "Storage",
+        "monthly_tokens": "Tokens of lent models this month"
+      }
     }
   },
   "system": {
@@ -2783,8 +2800,8 @@
       "deleteDescription": "The key is deleted from this server. It stays valid at the provider."
     },
     "models": {
-      "open": "Models",
-      "title": "Models for {{workspace}}",
+      "open": "Models and limits",
+      "title": "Models and limits of {{workspace}}",
       "description": "The workspace gets a provider named Agent Harness with exactly these models. It can choose them, and nothing else.",
       "list": "Models",
       "none": "No model is lent to this workspace.",
@@ -2812,11 +2829,49 @@
       "removeAnyway": "Remove anyway",
       "tokens": "Tokens this month",
       "tokensHint": "Input and output tokens of all lent models together, counted per calendar month (UTC). Rerank models do not report tokens and are not counted.",
-      "used": "{{used}} used",
-      "usedOf": "{{used}} of {{limit}} used",
-      "limit": "Monthly limit",
-      "limitHint": "Leave empty for no limit. A call that is already running finishes, so the total can pass the limit a little.",
       "row": "{{alias}} ({{model}}): {{input}} in, {{output}} out"
+    },
+    "limits": {
+      "title": "Limits",
+      "description": "Changes apply at once. A lower limit deletes nothing; it only stops additions.",
+      "quotas": "What a workspace may hold",
+      "quotasHint": "For every workspace without a limit of its own. 0 means no limit. Give one workspace other values on its page under Workspaces.",
+      "quota": {
+        "agents": "Agents",
+        "knowledge_bases": "Knowledge bases",
+        "documents": "Documents",
+        "storage_mb": "Storage (MB)",
+        "monthly_tokens": "Tokens of lent models per month"
+      },
+      "rates": "Highest rate limits",
+      "ratesHint": "The most a workspace may set for one deployment. 0 means no ceiling.",
+      "rate": {
+        "messages_per_end_user_per_minute": "Messages per person per minute",
+        "messages_per_deployment_per_minute": "Messages per deployment per minute",
+        "messages_per_api_key_per_minute": "Messages per API key per minute",
+        "session_starts_per_ip_per_minute": "New sessions per address per minute",
+        "max_active_runs": "Answers at the same time"
+      },
+      "others": "Other limits",
+      "othersHint": "The same for every workspace.",
+      "other": {
+        "max_file_mb": "Largest file (MB)",
+        "deployments_per_agent": "Deployments per agent",
+        "api_keys_per_deployment": "API keys per deployment",
+        "channels_per_workspace": "Channel connections per workspace",
+        "mcp_servers_per_workspace": "MCP servers per workspace",
+        "http_credentials_per_workspace": "Saved HTTP credentials per workspace",
+        "questions_per_set": "Questions per evaluation set",
+        "evaluations_at_once": "Evaluations at the same time per workspace",
+        "workflow_run_days": "Days to keep workflow runs and files",
+        "blocking_timeout_seconds": "Longest wait for a blocking API answer (seconds)"
+      }
+    },
+    "quotas": {
+      "title": "Usage and limits",
+      "description": "Leave a limit empty to follow the default. 0 means no limit. A call that is already running finishes, so tokens can pass their limit a little.",
+      "default": "Empty: the default, {{value}}.",
+      "defaultNone": "Empty: the default, no limit."
     }
   }
 }

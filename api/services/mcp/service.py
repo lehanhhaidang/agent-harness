@@ -142,7 +142,7 @@ class McpServerService:
             status=status,
             tools=after_listing((), definitions),
         )
-        limit = self.connections.limits.max_servers
+        limit = self.connections.limits.max_servers()
         return self._view(self.connections.store.create(caller.workspace_id, new, limit))
 
     def edit(self, caller: AdminCaller, server_id: McpServerId, data: EditMcpServer) -> McpServerView:

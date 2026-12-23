@@ -120,7 +120,7 @@ class MemoryLimits:
 
 def service(tmp_path: Path, ceiling: int = 10**9) -> FileService:
     return FileService(
-        store=LocalFileStore(tmp_path), limits=MemoryLimits(), ceiling_bytes=ceiling, new_id=lambda: FILE_ID
+        store=LocalFileStore(tmp_path), limits=MemoryLimits(), read_ceiling=lambda: ceiling, new_id=lambda: FILE_ID
     )
 
 
@@ -150,7 +150,9 @@ def test_saved_limits_apply_per_workspace_and_are_validated(tmp_path: Path) -> N
 def test_a_lowered_ceiling_clips_saved_limits(tmp_path: Path) -> None:
     limits = MemoryLimits()
     limits.save(WORKSPACE, UploadLimits(max_file_bytes=10**9, allowed_extensions=frozenset({"pdf"})))
-    files = FileService(store=LocalFileStore(tmp_path), limits=limits, ceiling_bytes=2048, new_id=lambda: FILE_ID)
+    files = FileService(
+        store=LocalFileStore(tmp_path), limits=limits, read_ceiling=lambda: 2048, new_id=lambda: FILE_ID
+    )
 
     assert files.limits_for(admin()).max_file_bytes == 2048
 
@@ -196,7 +198,7 @@ def test_save_load_stream_and_idempotent_delete(tmp_path: Path) -> None:
 
 def test_uploads_are_stored_under_a_generated_key_in_the_workspace(tmp_path: Path) -> None:
     store = LocalFileStore(tmp_path)
-    files = FileService(store=store, limits=MemoryLimits(), ceiling_bytes=10**9, new_id=lambda: FILE_ID)
+    files = FileService(store=store, limits=MemoryLimits(), read_ceiling=lambda: 10**9, new_id=lambda: FILE_ID)
 
     stored = files.store_upload(admin(), Upload(filename="../../Báo cáo.PDF", data=b"%PDF-1.7 body"))
 

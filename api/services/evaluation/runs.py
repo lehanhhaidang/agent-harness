@@ -1,6 +1,7 @@
 """Question sets and evaluations as admins use them (spec P7-02)."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -44,7 +45,7 @@ MAX_CELL_LENGTH = 32_767
 class QuestionSetService:
     store: QuestionSetStore
     workbooks: Workbooks
-    max_rows: int
+    max_rows: Callable[[], int]
 
     def template(self) -> bytes:
         return template(self.workbooks)
@@ -64,7 +65,7 @@ class QuestionSetService:
         clean = name.strip()
         if not clean or len(clean) > MAX_NAME_LENGTH:
             raise InvalidEvaluationError(f"Give the question set a name of at most {MAX_NAME_LENGTH} characters.")
-        questions, ignored = read_questions(filename, data, self.workbooks, self.max_rows)
+        questions, ignored = read_questions(filename, data, self.workbooks, self.max_rows())
         return self.store.create(caller.workspace_id, clean, questions), ignored
 
     def delete(self, caller: AdminCaller, set_id: QuestionSetId) -> None:
@@ -80,7 +81,7 @@ class EvaluationRunService:
     credentials: ModelCredentials
     queue: EvaluationQueue
     workbooks: Workbooks
-    max_active: int
+    max_active: Callable[[], int]
 
     def start(self, caller: AdminCaller, wanted: EvaluationInput) -> Evaluation:
         """Everything that can be wrong is checked first, so a refused evaluation costs nothing.
@@ -120,7 +121,7 @@ class EvaluationRunService:
             embedding=wanted.embedding if any(METRICS[m].needs_embedding for m in metrics) else None,
             use_tools=wanted.use_tools,
         )
-        evaluation_id = self.store.create(workspace_id, new, max_active=self.max_active)
+        evaluation_id = self.store.create(workspace_id, new, max_active=self.max_active())
         self.queue.enqueue(workspace_id, evaluation_id)
         return self.store.get(workspace_id, evaluation_id)
 
@@ -145,7 +146,7 @@ class EvaluationRunService:
 
     def resume(self, caller: AdminCaller, evaluation_id: EvaluationId) -> Evaluation:
         """Answer what is missing or failed; finished answers are kept."""
-        if self.store.resume(caller.workspace_id, evaluation_id, max_active=self.max_active):
+        if self.store.resume(caller.workspace_id, evaluation_id, max_active=self.max_active()):
             self.queue.enqueue(caller.workspace_id, evaluation_id)
         return self.store.get(caller.workspace_id, evaluation_id)
 

@@ -212,7 +212,7 @@ def _build_fixture() -> tuple[DeploymentService, ec.EllipticCurvePrivateKey, str
         clock=lambda: NOW,
         max_signing_keys=5,
         widget_token_ttl=3600,
-        rate_limit_ceilings=RateLimitCeilings(),
+        rate_limit_ceilings=lambda: RateLimitCeilings(),
     )
     return service, priv, validated.kid
 
@@ -364,7 +364,7 @@ def _admin() -> AdminCaller:
 
 def test_rate_limits_report_saved_values_ceilings_and_effective_limits() -> None:
     service, *_ = _build_fixture()
-    service = replace(service, rate_limit_ceilings=RateLimitCeilings(messages_per_end_user_per_minute=60))
+    service = replace(service, rate_limit_ceilings=lambda: RateLimitCeilings(messages_per_end_user_per_minute=60))
     deployment_id = DeploymentId(uuid4())
 
     unsaved = service.get_rate_limits(_admin(), deployment_id)
@@ -400,7 +400,7 @@ def test_rate_limits_report_saved_values_ceilings_and_effective_limits() -> None
 )
 def test_rate_limits_outside_bounds_are_refused(values: RateLimitValues, error: type[Exception]) -> None:
     service, *_ = _build_fixture()
-    service = replace(service, rate_limit_ceilings=RateLimitCeilings(messages_per_end_user_per_minute=60))
+    service = replace(service, rate_limit_ceilings=lambda: RateLimitCeilings(messages_per_end_user_per_minute=60))
 
     with pytest.raises(error):
         service.set_rate_limits(_admin(), DeploymentId(uuid4()), values)

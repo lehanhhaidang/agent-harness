@@ -39,7 +39,7 @@ Each deployment's **Limits** tab controls how fast people may chat. Leave a fiel
 
 When someone goes over a limit, the widget says "You're sending messages too fast. Try again in N seconds." and keeps their question in the box. The API answers `429` with a `Retry-After` header.
 
-*For the operator:* the `RATE_LIMIT_CEILING_*` variables in `docker/.env` cap what any deployment may set. The per-IP limit is only reliable when Agent Harness sits behind a reverse proxy (the usual HTTPS setup) and its API port is not published to the internet directly.
+*For the operator:* **Highest rate limits** in **Settings > Limits** cap what any deployment may set. The per-IP limit is only reliable when Agent Harness sits behind a reverse proxy (the usual HTTPS setup) and its API port is not published to the internet directly.
 
 ## Instructions hidden in documents
 

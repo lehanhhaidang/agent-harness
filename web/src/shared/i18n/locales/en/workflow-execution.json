@@ -43,6 +43,7 @@
         "file_missing": "The file no longer exists.",
         "file_required": "This step needs a file.",
         "file_too_large": "The file is too large.",
+        "storage_quota_reached": "The workspace has no storage left for this file.",
         "forbidden": "You may not do this.",
         "graphql_errors": "The GraphQL service answered with errors.",
         "http_status": "The service refused the request.",

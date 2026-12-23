@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { checkResultText } from "@/features/providers";
@@ -29,7 +29,6 @@ import {
   Panel,
   PanelSkeleton,
   SelectField,
-  useToast,
 } from "@/shared/ui";
 
 import {
@@ -37,14 +36,14 @@ import {
   useChangeWorkspaceModel,
   useCheckSystemCredential,
   useRemoveWorkspaceModel,
-  useSetMonthlyTokens,
   useSystemCredentials,
   useWorkspaceModels,
 } from "./system-queries";
+import { WorkspaceQuotasPanel } from "./workspace-quotas-panel";
 
 const KINDS = ["chat", "embedding", "rerank"] as const satisfies readonly ManagedModelKind[];
 
-/** The models lent to one workspace, and how many tokens it may use in a month. */
+/** The models lent to one workspace, and how much it may hold. */
 export function WorkspaceModelsPage({ workspaceId }: { workspaceId: string }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
@@ -80,7 +79,8 @@ export function WorkspaceModelsPage({ workspaceId }: { workspaceId: string }) {
             models={view.data.models}
             credentials={credentials.data}
           />
-          <TokensPanel workspaceId={workspaceId} view={view.data} />
+          <TokensPanel view={view.data} />
+          <WorkspaceQuotasPanel workspaceId={workspaceId} />
         </>
       ) : null}
     </>
@@ -321,69 +321,24 @@ function UpstreamFields({
   );
 }
 
-function TokensPanel({
-  workspaceId,
-  view,
-}: {
-  workspaceId: string;
-  view: WorkspaceModelsResponse;
-}) {
+function TokensPanel({ view }: { view: WorkspaceModelsResponse }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const errorText = useApiErrorText();
-  const toast = useToast();
-  const save = useSetMonthlyTokens(workspaceId);
-  const used = format.number(view.used_tokens);
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const raw = formText(new FormData(event.currentTarget), "monthly_tokens").trim();
-    save.mutate(
-      {
-        path: { workspace_id: workspaceId },
-        body: { monthly_tokens: raw === "" ? null : Number(raw) },
-      },
-      { onSuccess: () => toast.add({ title: t("common.saved") }) },
-    );
-  }
-
+  if (view.usage.length === 0) return null;
   return (
     <Panel title={t("system.models.tokens")} description={t("system.models.tokensHint")}>
-      <p className="text-sm font-medium">
-        {view.monthly_tokens === null
-          ? t("system.models.used", { used })
-          : t("system.models.usedOf", { used, limit: format.number(view.monthly_tokens) })}
-      </p>
-      {view.usage.length > 0 ? (
-        <ul className="flex flex-col gap-1 text-xs text-muted">
-          {view.usage.map((row) => (
-            <li key={`${row.alias}:${row.provider}:${row.upstream_model}`}>
-              {t("system.models.row", {
-                alias: row.alias,
-                model: row.upstream_model,
-                input: format.number(row.input_tokens),
-                output: format.number(row.output_tokens),
-              })}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field label={t("system.models.limit")} description={t("system.models.limitHint")}>
-          <FieldControl
-            name="monthly_tokens"
-            type="number"
-            min={0}
-            defaultValue={view.monthly_tokens ?? ""}
-          />
-        </Field>
-        <FormError>{save.isError ? errorText(save.error) : null}</FormError>
-        <div className="flex justify-end">
-          <Button type="submit" disabled={save.isPending}>
-            {t("common.save")}
-          </Button>
-        </div>
-      </form>
+      <ul className="flex flex-col gap-1 text-sm text-muted">
+        {view.usage.map((row) => (
+          <li key={`${row.alias}:${row.provider}:${row.upstream_model}`}>
+            {t("system.models.row", {
+              alias: row.alias,
+              model: row.upstream_model,
+              input: format.number(row.input_tokens),
+              output: format.number(row.output_tokens),
+            })}
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }

@@ -77,7 +77,7 @@ class Operator:
 
     def limit(self, tokens: int | None) -> None:
         body = {"monthly_tokens": tokens}
-        assert self.client.put(f"{self.workspace}/monthly-tokens", json=body, headers=csrf(self.client)).is_success
+        assert self.client.put(f"{self.workspace}/quotas", json=body, headers=csrf(self.client)).is_success
 
     def view(self) -> dict:
         return self.client.get(f"{self.workspace}/models").json()

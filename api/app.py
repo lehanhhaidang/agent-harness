@@ -35,6 +35,7 @@ from controllers.console.mcp_servers import public_router as mcp_public_router
 from controllers.console.mcp_servers import router as console_mcp_servers_router
 from controllers.console.members import router as console_members_router
 from controllers.console.providers import router as console_providers_router
+from controllers.console.quotas import router as console_quotas_router
 from controllers.console.retrieval import router as console_retrieval_router
 from controllers.console.setup import router as console_setup_router
 from controllers.console.setup_agent import hide_setup_agent
@@ -109,6 +110,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_members_router,
         console_system_router,
         console_system_models_router,
+        console_quotas_router,
         console_providers_router,
         console_connections_router,
         console_http_credentials_router,

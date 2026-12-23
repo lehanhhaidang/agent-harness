@@ -181,7 +181,7 @@ class RunLimits:
     retry_max_seconds: int = 300
     send_retry_seconds: tuple[int, ...] = (10, 60, 300)
     """Waits before each retry of a message its platform may accept later."""
-    retention_days: int = 30
+    retention_days: Callable[[], int] = lambda: 30
     webhook_calls_per_minute: int = 30
     max_body_bytes: int = 256 * 1024
     reuse_runs: int = 20

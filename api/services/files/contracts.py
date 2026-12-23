@@ -19,7 +19,7 @@ SUPPORTED_EXTENSIONS = frozenset({"txt", "md", "pdf", "docx", "html", "csv", "xl
 """What the built-in reader can read; a workspace may narrow it, never widen it."""
 
 DEFAULT_MAX_FILE_BYTES = 100 * 1024 * 1024
-"""Suggested per-file limit for a workspace that has not set its own (clipped to UPLOAD_MAX_FILE_SIZE_MB)."""
+"""Suggested per-file limit for a workspace that has not set its own (clipped to the system admin's ceiling)."""
 
 
 # ---------- records ----------

@@ -63,7 +63,7 @@ class HttpCredentialService:
     store: HttpCredentialStore
     cipher: CredentialCipher
     new_id: Callable[[], HttpCredentialId]
-    max_per_workspace: int = DEFAULT_MAX_PER_WORKSPACE
+    max_per_workspace: Callable[[], int] = lambda: DEFAULT_MAX_PER_WORKSPACE
 
     def all(self, caller: AdminCaller) -> list[HttpCredentialView]:
         uses = self.store.uses(caller.workspace_id)
@@ -88,7 +88,7 @@ class HttpCredentialService:
             allowed_hosts=_hosts(hosts),
             encrypted_values=self._encrypt(caller.workspace_id, credential_id, values),
         )
-        record = self.store.create(caller.workspace_id, new, max_per_workspace=self.max_per_workspace)
+        record = self.store.create(caller.workspace_id, new, max_per_workspace=self.max_per_workspace())
         return self._view(caller.workspace_id, record, ())
 
     def update(

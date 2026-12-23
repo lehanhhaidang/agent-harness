@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import SystemAdminDep
 from extensions.dependencies import ServicesDep
 from libs.caller import WorkspaceId
-from services.system.contracts import SignUpSettings, WorkspaceSummary
+from services.system.contracts import SignUpSettings, SystemLimits, WorkspaceSummary
 
 router = APIRouter(prefix="/console/api/system", tags=["system"])
 
@@ -69,6 +69,17 @@ def get_sign_up_settings(_: SystemAdminDep, services: ServicesDep) -> SignUpSett
 @router.put("/sign-up", response_model=SignUpSettings)
 def save_sign_up_settings(body: SignUpSettings, caller: SystemAdminDep, services: ServicesDep) -> SignUpSettings:
     return services.system_settings.save_sign_up(caller, body)
+
+
+@router.get("/limits", response_model=SystemLimits)
+def get_system_limits(_: SystemAdminDep, services: ServicesDep) -> SystemLimits:
+    return services.system_settings.limits()
+
+
+@router.put("/limits", response_model=SystemLimits)
+def save_system_limits(body: SystemLimits, caller: SystemAdminDep, services: ServicesDep) -> SystemLimits:
+    """Takes effect at once, also in the workers."""
+    return services.system_settings.save_limits(caller, body)
 
 
 @router.get("/workspaces", response_model=SystemWorkspacesResponse)

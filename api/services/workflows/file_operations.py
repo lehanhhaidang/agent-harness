@@ -63,7 +63,7 @@ def _archive(data: bytes, resources: WorkflowResources, *, sheet: bool = False) 
         entries = [f for f in archive.infolist() if not f.is_dir()]
         if (not sheet and len(entries) > resources.limits.max_items) or sum(
             f.file_size for f in entries
-        ) > resources.ceiling:
+        ) > resources.ceiling():
             raise NodeFailedError("archive_limit_exceeded")
         if len({f.filename.casefold() for f in entries}) != len(entries):
             raise NodeFailedError("archive_conflict")

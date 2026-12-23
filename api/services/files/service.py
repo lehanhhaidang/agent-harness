@@ -28,13 +28,17 @@ from services.files.contracts import (
 
 class FileService:
     def __init__(
-        self, store: FileStore, limits: UploadLimitsStore, ceiling_bytes: int, new_id: Callable[[], UUID]
+        self, store: FileStore, limits: UploadLimitsStore, read_ceiling: Callable[[], int], new_id: Callable[[], UUID]
     ) -> None:
-        """`ceiling_bytes` is the operator's maximum file size; no workspace may exceed it."""
+        """`read_ceiling` gives the system admin's maximum file size in bytes; no workspace may exceed it."""
         self.store = store
         self.limits = limits
-        self.ceiling_bytes = ceiling_bytes
+        self.read_ceiling = read_ceiling
         self.new_id = new_id
+
+    @property
+    def ceiling_bytes(self) -> int:
+        return self.read_ceiling()
 
     @property
     def default_limits(self) -> UploadLimits:
@@ -48,8 +52,9 @@ class FileService:
     def set_limits(self, caller: AdminCaller, limits: UploadLimits) -> UploadLimits:
         """Raises `InvalidUploadLimitsError` when the size is not in 1 byte..ceiling or a type is unsupported."""
         extensions = frozenset(e.strip().lower().removeprefix(".") for e in limits.allowed_extensions)
-        if not 0 < limits.max_file_bytes <= self.ceiling_bytes:
-            ceiling_mb = self.ceiling_bytes // (1024 * 1024)
+        ceiling = self.ceiling_bytes
+        if not 0 < limits.max_file_bytes <= ceiling:
+            ceiling_mb = ceiling // (1024 * 1024)
             raise InvalidUploadLimitsError(f"The file size limit must be between 1 byte and {ceiling_mb} MB.")
         if not extensions:
             raise InvalidUploadLimitsError("Allow at least one file type.")

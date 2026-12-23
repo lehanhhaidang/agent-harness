@@ -2093,6 +2093,40 @@ export const zQuestionSetResponse = z.object({
 });
 
 /**
+ * QuotaDefaults
+ *
+ * For every workspace without a value of its own. 0: no limit.
+ */
+export const zQuotaDefaults = z.object({
+    agents: z.int().gte(0).lte(1000000).optional().default(0),
+    documents: z.int().gte(0).lte(1000000).optional().default(0),
+    knowledge_bases: z.int().gte(0).lte(1000000).optional().default(0),
+    monthly_tokens: z.int().gte(0).lte(1000000000000000).optional().default(0),
+    storage_mb: z.int().gte(0).lte(100000000).optional().default(0)
+});
+
+/**
+ * QuotaUse
+ */
+export const zQuotaUse = z.object({
+    limit: z.int().nullable(),
+    used: z.int()
+});
+
+/**
+ * RateCeilings
+ *
+ * The most a workspace may set per deployment. 0: no ceiling.
+ */
+export const zRateCeilings = z.object({
+    max_active_runs: z.int().gte(0).lte(100000).optional().default(0),
+    messages_per_api_key_per_minute: z.int().gte(0).lte(100000).optional().default(0),
+    messages_per_deployment_per_minute: z.int().gte(0).lte(100000).optional().default(0),
+    messages_per_end_user_per_minute: z.int().gte(0).lte(100000).optional().default(0),
+    session_starts_per_ip_per_minute: z.int().gte(0).lte(100000).optional().default(0)
+});
+
+/**
  * RateLimitFields
  */
 export const zRateLimitFields = z.object({
@@ -2928,6 +2962,38 @@ export const zSystemCredentialResponse = z.object({
 });
 
 /**
+ * SystemLimits
+ *
+ * Suggested defaults; the system admin decides. They hold for every workspace.
+ */
+export const zSystemLimits = z.object({
+    api_keys_per_deployment: z.int().gte(1).lte(1000).optional().default(10),
+    blocking_timeout_seconds: z.int().gte(1).lte(140).optional().default(120),
+    channels_per_workspace: z.int().gte(1).lte(1000).optional().default(20),
+    deployments_per_agent: z.int().gte(1).lte(1000).optional().default(20),
+    evaluations_at_once: z.int().gte(1).lte(100).optional().default(3),
+    http_credentials_per_workspace: z.int().gte(1).lte(1000).optional().default(50),
+    max_file_mb: z.int().gte(1).lte(100).optional().default(100),
+    mcp_servers_per_workspace: z.int().gte(0).lte(1000).optional().default(20),
+    questions_per_set: z.int().gte(1).lte(10000).optional().default(500),
+    quotas: zQuotaDefaults.optional().default({
+        agents: 0,
+        documents: 0,
+        knowledge_bases: 0,
+        monthly_tokens: 0,
+        storage_mb: 0
+    }),
+    rates: zRateCeilings.optional().default({
+        max_active_runs: 0,
+        messages_per_api_key_per_minute: 0,
+        messages_per_deployment_per_minute: 0,
+        messages_per_end_user_per_minute: 0,
+        session_starts_per_ip_per_minute: 0
+    }),
+    workflow_run_days: z.int().gte(1).lte(3650).optional().default(30)
+});
+
+/**
  * SystemProviderTypeResponse
  */
 export const zSystemProviderTypeResponse = z.object({
@@ -3017,13 +3083,6 @@ export const zTokenFailureReason = z.enum([
 export const zTokenHeaderResponse = z.object({
     alg: z.string().nullable(),
     kid: z.string().nullable()
-});
-
-/**
- * TokenLimitRequest
- */
-export const zTokenLimitRequest = z.object({
-    monthly_tokens: z.int().gte(0).lte(1000000000000000).nullable()
 });
 
 /**
@@ -3940,6 +3999,39 @@ export const zWorkspaceModelsResponse = z.object({
     usage: z.array(zModelTokensResponse),
     used_tokens: z.int(),
     workspace_name: z.string()
+});
+
+/**
+ * WorkspaceQuotas
+ *
+ * One workspace's own values. Empty: the default. 0: no limit.
+ */
+export const zWorkspaceQuotas = z.object({
+    agents: z.int().gte(0).lte(1000000).nullish(),
+    documents: z.int().gte(0).lte(1000000).nullish(),
+    knowledge_bases: z.int().gte(0).lte(1000000).nullish(),
+    monthly_tokens: z.int().gte(0).lte(1000000000000000).nullish(),
+    storage_mb: z.int().gte(0).lte(100000000).nullish()
+});
+
+/**
+ * WorkspaceUsageResponse
+ */
+export const zWorkspaceUsageResponse = z.object({
+    agents: zQuotaUse,
+    documents: zQuotaUse,
+    knowledge_bases: zQuotaUse,
+    monthly_tokens: zQuotaUse,
+    storage_bytes: zQuotaUse
+});
+
+/**
+ * WorkspaceQuotasResponse
+ */
+export const zWorkspaceQuotasResponse = z.object({
+    defaults: zQuotaDefaults,
+    own: zWorkspaceQuotas,
+    usage: zWorkspaceUsageResponse
 });
 
 /**
@@ -5419,6 +5511,18 @@ export const zCheckSystemCredentialPath = z.object({
 export const zCheckSystemCredentialResponse = zSystemCredentialCheckResponse;
 
 /**
+ * Successful Response
+ */
+export const zGetSystemLimitsResponse = zSystemLimits;
+
+export const zSaveSystemLimitsBody = zSystemLimits;
+
+/**
+ * Successful Response
+ */
+export const zSaveSystemLimitsResponse = zSystemLimits;
+
+/**
  * Response List System Provider Types
  *
  * Successful Response
@@ -5505,16 +5609,25 @@ export const zChangeWorkspaceModelPath = z.object({
  */
 export const zChangeWorkspaceModelResponse = zWorkspaceModelsResponse;
 
-export const zSetWorkspaceMonthlyTokensBody = zTokenLimitRequest;
-
-export const zSetWorkspaceMonthlyTokensPath = z.object({
+export const zGetWorkspaceQuotasPath = z.object({
     workspace_id: z.uuid()
 });
 
 /**
  * Successful Response
  */
-export const zSetWorkspaceMonthlyTokensResponse = zWorkspaceModelsResponse;
+export const zGetWorkspaceQuotasResponse = zWorkspaceQuotasResponse;
+
+export const zSaveWorkspaceQuotasBody = zWorkspaceQuotas;
+
+export const zSaveWorkspaceQuotasPath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSaveWorkspaceQuotasResponse = zWorkspaceQuotasResponse;
 
 /**
  * Response List Tool Imports
@@ -6082,6 +6195,11 @@ export const zSetUploadLimitsBody = zUploadLimitsBody;
  * Successful Response
  */
 export const zSetUploadLimitsResponse = zUploadLimitsResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetWorkspaceUsageResponse = zWorkspaceUsageResponse;
 
 /**
  * Successful Response

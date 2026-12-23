@@ -34,14 +34,14 @@ STALE_RUN_SECONDS = 10 * 60
 class RateLimitService:
     source: RateLimitSource
     limiter: RateLimiter
-    ceilings: RateLimitCeilings
+    ceilings: Callable[[], RateLimitCeilings]
     clock: Callable[[], datetime]
     stale_run_seconds: int = STALE_RUN_SECONDS
 
     def check_message(self, owner: Owner, *, api_key_id: UUID | None = None) -> None:
         """Raises `TooManyActiveRunsError` or `RateLimitedError`; records the message when allowed."""
         limits = effective_rate_limits(
-            self.source.deployment_limits(owner.workspace_id, owner.deployment_id), self.ceilings
+            self.source.deployment_limits(owner.workspace_id, owner.deployment_id), self.ceilings()
         )
         if limits.max_active_runs != UNLIMITED:
             since = self.clock() - timedelta(seconds=self.stale_run_seconds)
@@ -79,7 +79,7 @@ class RateLimitService:
 
     def check_session_start(self, workspace_id: WorkspaceId, deployment_id: DeploymentId, client_ip: str) -> None:
         """Raises `RateLimitedError`; records the session start when allowed."""
-        limits = effective_rate_limits(self.source.deployment_limits(workspace_id, deployment_id), self.ceilings)
+        limits = effective_rate_limits(self.source.deployment_limits(workspace_id, deployment_id), self.ceilings())
         if limits.session_starts_per_ip_per_minute == UNLIMITED:
             return
         digest = hashlib.sha256(client_ip.encode()).hexdigest()

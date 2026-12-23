@@ -49,7 +49,7 @@ class ConnectionService:
     cipher: CredentialCipher
     usages: ConnectionUsages
     new_id: Callable[[], ConnectionId]
-    max_per_workspace: int = DEFAULT_MAX_PER_WORKSPACE
+    max_per_workspace: Callable[[], int] = lambda: DEFAULT_MAX_PER_WORKSPACE
     seen_chats: ChannelSeenChatStore | None = None
     on_credentials_changed: Callable[[WorkspaceId, ConnectionId], None] | None = None
 
@@ -78,7 +78,7 @@ class ConnectionService:
         connection_id = self.new_id()
         encrypted = self._encrypt(caller.workspace_id, connection_id, values)
         connection = NewConnection(connection_id, channel, clean, account, encrypted)
-        record = self.store.create(caller.workspace_id, connection, max_per_workspace=self.max_per_workspace)
+        record = self.store.create(caller.workspace_id, connection, max_per_workspace=self.max_per_workspace())
         return self._view(caller.workspace_id, record, ())
 
     def update(

@@ -60,10 +60,14 @@ class WorkspaceModelUsage(IdMixin, TimestampMixin, TypeBase):
 
 
 class WorkspaceQuota(IdMixin, TimestampMixin, TypeBase):
-    """Limits the system admin set for one workspace. No row, or an empty column: no limit."""
+    """Limits the system admin set for one workspace. No row, or an empty column: the default. 0: no limit."""
 
     __tablename__ = "workspace_quotas"
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"), unique=True)
     monthly_tokens: Mapped[int | None] = mapped_column(BigInteger, default=None)
     """Input and output tokens of lent models together."""
+    agents: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    knowledge_bases: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    documents: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    storage_mb: Mapped[int | None] = mapped_column(BigInteger, default=None)

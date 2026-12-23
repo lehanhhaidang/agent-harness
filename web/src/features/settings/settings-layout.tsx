@@ -22,6 +22,7 @@ const GROUPS = [
       { href: ROUTES.members, label: "nav.members" },
       { href: ROUTES.settingsUploads, label: "settings.nav.uploads" },
       { href: ROUTES.settingsSandbox, label: "tools.tabs.sandbox" },
+      { href: ROUTES.settingsUsage, label: "settings.usage.title" },
     ],
   },
 ] as const;
@@ -32,6 +33,7 @@ const SYSTEM_GROUP = {
   items: [
     { href: ROUTES.systemWorkspaces, label: "system.workspaces.title" },
     { href: ROUTES.systemProviders, label: "system.providers.title" },
+    { href: ROUTES.systemLimits, label: "system.limits.title" },
     { href: ROUTES.systemSignUp, label: "system.signUp.title" },
   ],
 } as const;

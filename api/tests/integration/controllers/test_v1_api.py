@@ -212,9 +212,10 @@ def test_blocking_times_out_with_504_and_the_run_id(client: TestClient, server_k
     _, _, key = server_key
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     never_runs = replace(services.chat, queue=type("Queue", (), {"enqueue": lambda self, run_id: None})())
-    client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
-        services, chat=never_runs, api_transport=replace(services.api_transport, blocking_timeout_seconds=1)
-    )
+    client.app.state.services = replace(services, chat=never_runs)  # pyrefly: ignore[missing-attribute]
+    limits = {"blocking_timeout_seconds": 1}
+    assert client.put("/console/api/system/limits", json=limits, headers=sign_in(client)).status_code == 200
+    client.cookies.clear()
 
     response = client.post("/v1/chat/messages", json={"query": "Hi"}, headers=bearer(key))
 

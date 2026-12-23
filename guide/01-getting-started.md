@@ -88,7 +88,7 @@ Whoever ran the first-time setup is the *system admin*. They see a **System** gr
 - Everyone who signs up becomes the owner of a new, empty workspace. They cannot see or change anything in another workspace, and each workspace needs its own AI provider key unless you lend it models (below).
 - One address may create 5 accounts per hour unless you change it (`0` means no limit).
 - An email address belongs to one account. Email addresses are not verified.
-- There is no limit yet on how much one workspace may store.
+- A new workspace may hold as much as it likes until you set limits (below).
 
 Before you open sign-up to strangers, read [Workspaces and sign-up](09-access-and-security.md#workspaces-and-sign-up).
 
@@ -100,7 +100,7 @@ Before you open sign-up to strangers, read [Workspaces and sign-up](09-access-an
 
 1. In **Settings > Provider keys**, click **Add key**, choose the provider, and paste the key. It is encrypted like every other key.
 2. In **Settings > Workspaces**, open a workspace and click **Add model**. Give the model the name the workspace will see (for example `Fast`), what it is used for (chat, embedding, or rerank), the key, and the model's name at the provider. **Test** makes one small call.
-3. Set a **Monthly limit** in tokens if you want one. It counts input and output tokens of all lent models together, per calendar month (UTC).
+3. Set **Tokens of lent models per month** on the same page if you want a limit. It counts input and output tokens of all lent models together, per calendar month (UTC).
 
 The workspace now has a provider named **Agent Harness** with exactly those models. Its people choose them like any other model. They cannot add, rename, or remove one, and they do not see the key, the provider, or the real model behind a name.
 
@@ -108,6 +108,16 @@ The workspace now has a provider named **Agent Harness** with exactly those mode
 - **Remove** first tells you what still uses the model. If you remove it anyway, those agents, knowledge bases, and workflows stop working until they get another model. An embedding name that a knowledge base still uses cannot be lent again until the knowledge base has another model.
 - When the monthly limit is reached, calls to lent models fail until the next month or until you raise it. A call that is already running finishes, so the total can pass the limit a little. Models the workspace uses with its own key are not limited.
 - Rerank models do not report tokens, so they are not counted.
+
+**Limits.** **Settings > Limits** holds what every workspace may have. Changes apply at once, without a restart.
+
+- **What a workspace may hold**: agents, knowledge bases, documents, storage, and tokens of lent models per month. `0` means no limit, which is the default. To give one workspace other values, open it in **Settings > Workspaces**: an empty field follows the default, and `0` lifts the limit.
+- **Highest rate limits**: the most a workspace may set on a deployment's **Limits** tab.
+- **Other limits**: the largest file, how many deployments, API keys, channel connections, and MCP servers there may be, how long workflow runs are kept, and so on.
+
+A lower limit deletes nothing. It stops additions, and values a workspace saved earlier are cut to it. Storage counts uploaded documents and workflow files; what the Setup Agent installs for itself does not count. Owners and admins see their own numbers in **Settings > Usage**.
+
+These limits were variables in `docker/.env` before. Those variables no longer do anything, so set the values here once.
 
 ## What Agent Harness does not do yet
 

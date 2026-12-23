@@ -4912,6 +4912,84 @@ export type QuestionSetResponse = {
 };
 
 /**
+ * QuotaDefaults
+ *
+ * For every workspace without a value of its own. 0: no limit.
+ */
+export type QuotaDefaults = {
+    /**
+     * Agents
+     */
+    agents?: number;
+    /**
+     * Documents
+     */
+    documents?: number;
+    /**
+     * Knowledge Bases
+     */
+    knowledge_bases?: number;
+    /**
+     * Monthly Tokens
+     *
+     * Input and output tokens of lent models per calendar month.
+     */
+    monthly_tokens?: number;
+    /**
+     * Storage Mb
+     *
+     * Uploaded files and workflow files together.
+     */
+    storage_mb?: number;
+};
+
+/**
+ * QuotaUse
+ */
+export type QuotaUse = {
+    /**
+     * Limit
+     *
+     * Empty: no limit.
+     */
+    limit: number | null;
+    /**
+     * Used
+     */
+    used: number;
+};
+
+/**
+ * RateCeilings
+ *
+ * The most a workspace may set per deployment. 0: no ceiling.
+ */
+export type RateCeilings = {
+    /**
+     * Max Active Runs
+     *
+     * Answers a deployment may generate at once.
+     */
+    max_active_runs?: number;
+    /**
+     * Messages Per Api Key Per Minute
+     */
+    messages_per_api_key_per_minute?: number;
+    /**
+     * Messages Per Deployment Per Minute
+     */
+    messages_per_deployment_per_minute?: number;
+    /**
+     * Messages Per End User Per Minute
+     */
+    messages_per_end_user_per_minute?: number;
+    /**
+     * Session Starts Per Ip Per Minute
+     */
+    session_starts_per_ip_per_minute?: number;
+};
+
+/**
  * RateLimitFields
  */
 export type RateLimitFields = {
@@ -6110,6 +6188,68 @@ export type SystemCredentialResponse = {
 };
 
 /**
+ * SystemLimits
+ *
+ * Suggested defaults; the system admin decides. They hold for every workspace.
+ */
+export type SystemLimits = {
+    /**
+     * Api Keys Per Deployment
+     */
+    api_keys_per_deployment?: number;
+    /**
+     * Blocking Timeout Seconds
+     *
+     * How long a blocking /v1 request waits for the answer. The Admin UI cuts requests soon after.
+     */
+    blocking_timeout_seconds?: number;
+    /**
+     * Channels Per Workspace
+     *
+     * Bots of messaging channels.
+     */
+    channels_per_workspace?: number;
+    /**
+     * Deployments Per Agent
+     */
+    deployments_per_agent?: number;
+    /**
+     * Evaluations At Once
+     *
+     * Running evaluations of one workspace.
+     */
+    evaluations_at_once?: number;
+    /**
+     * Http Credentials Per Workspace
+     */
+    http_credentials_per_workspace?: number;
+    /**
+     * Max File Mb
+     *
+     * The largest file a workspace may allow. The Admin UI passes on no request much larger than this.
+     */
+    max_file_mb?: number;
+    /**
+     * Mcp Servers Per Workspace
+     */
+    mcp_servers_per_workspace?: number;
+    /**
+     * Questions Per Set
+     *
+     * Questions of one evaluation set.
+     */
+    questions_per_set?: number;
+    quotas?: QuotaDefaults;
+    rates?: RateCeilings;
+    /**
+     * Workflow Run Days
+     *
+     * Workflow runs are deleted this long after.
+     */
+    workflow_run_days?: number;
+};
+
+/**
  * SystemProviderTypeResponse
  */
 export type SystemProviderTypeResponse = {
@@ -6292,18 +6432,6 @@ export type TokenHeaderResponse = {
      * Kid
      */
     kid: string | null;
-};
-
-/**
- * TokenLimitRequest
- */
-export type TokenLimitRequest = {
-    /**
-     * Monthly Tokens
-     *
-     * Empty: no limit.
-     */
-    monthly_tokens: number | null;
 };
 
 /**
@@ -7758,6 +7886,60 @@ export type WorkspaceModelsResponse = {
      * Workspace Name
      */
     workspace_name: string;
+};
+
+/**
+ * WorkspaceQuotas
+ *
+ * One workspace's own values. Empty: the default. 0: no limit.
+ */
+export type WorkspaceQuotas = {
+    /**
+     * Agents
+     */
+    agents?: number | null;
+    /**
+     * Documents
+     */
+    documents?: number | null;
+    /**
+     * Knowledge Bases
+     */
+    knowledge_bases?: number | null;
+    /**
+     * Monthly Tokens
+     */
+    monthly_tokens?: number | null;
+    /**
+     * Storage Mb
+     */
+    storage_mb?: number | null;
+};
+
+/**
+ * WorkspaceQuotasResponse
+ */
+export type WorkspaceQuotasResponse = {
+    defaults: QuotaDefaults;
+    /**
+     * Empty values follow the defaults; 0 means no limit.
+     */
+    own: WorkspaceQuotas;
+    usage: WorkspaceUsageResponse;
+};
+
+/**
+ * WorkspaceUsageResponse
+ */
+export type WorkspaceUsageResponse = {
+    agents: QuotaUse;
+    documents: QuotaUse;
+    knowledge_bases: QuotaUse;
+    /**
+     * Of lent models only, in this calendar month (UTC).
+     */
+    monthly_tokens: QuotaUse;
+    storage_bytes: QuotaUse;
 };
 
 /**
@@ -12243,6 +12425,47 @@ export type CheckSystemCredentialResponses = {
 
 export type CheckSystemCredentialResponse = CheckSystemCredentialResponses[keyof CheckSystemCredentialResponses];
 
+export type GetSystemLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/limits';
+};
+
+export type GetSystemLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemLimits;
+};
+
+export type GetSystemLimitsResponse = GetSystemLimitsResponses[keyof GetSystemLimitsResponses];
+
+export type SaveSystemLimitsData = {
+    body: SystemLimits;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/limits';
+};
+
+export type SaveSystemLimitsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveSystemLimitsError = SaveSystemLimitsErrors[keyof SaveSystemLimitsErrors];
+
+export type SaveSystemLimitsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemLimits;
+};
+
+export type SaveSystemLimitsResponse = SaveSystemLimitsResponses[keyof SaveSystemLimitsResponses];
+
 export type ListSystemProviderTypesData = {
     body?: never;
     path?: never;
@@ -12505,8 +12728,8 @@ export type ChangeWorkspaceModelResponses = {
 
 export type ChangeWorkspaceModelResponse = ChangeWorkspaceModelResponses[keyof ChangeWorkspaceModelResponses];
 
-export type SetWorkspaceMonthlyTokensData = {
-    body: TokenLimitRequest;
+export type GetWorkspaceQuotasData = {
+    body?: never;
     path: {
         /**
          * Workspace Id
@@ -12514,26 +12737,56 @@ export type SetWorkspaceMonthlyTokensData = {
         workspace_id: string;
     };
     query?: never;
-    url: '/console/api/system/workspaces/{workspace_id}/monthly-tokens';
+    url: '/console/api/system/workspaces/{workspace_id}/quotas';
 };
 
-export type SetWorkspaceMonthlyTokensErrors = {
+export type GetWorkspaceQuotasErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
 
-export type SetWorkspaceMonthlyTokensError = SetWorkspaceMonthlyTokensErrors[keyof SetWorkspaceMonthlyTokensErrors];
+export type GetWorkspaceQuotasError = GetWorkspaceQuotasErrors[keyof GetWorkspaceQuotasErrors];
 
-export type SetWorkspaceMonthlyTokensResponses = {
+export type GetWorkspaceQuotasResponses = {
     /**
      * Successful Response
      */
-    200: WorkspaceModelsResponse;
+    200: WorkspaceQuotasResponse;
 };
 
-export type SetWorkspaceMonthlyTokensResponse = SetWorkspaceMonthlyTokensResponses[keyof SetWorkspaceMonthlyTokensResponses];
+export type GetWorkspaceQuotasResponse = GetWorkspaceQuotasResponses[keyof GetWorkspaceQuotasResponses];
+
+export type SaveWorkspaceQuotasData = {
+    body: WorkspaceQuotas;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/workspaces/{workspace_id}/quotas';
+};
+
+export type SaveWorkspaceQuotasErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveWorkspaceQuotasError = SaveWorkspaceQuotasErrors[keyof SaveWorkspaceQuotasErrors];
+
+export type SaveWorkspaceQuotasResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceQuotasResponse;
+};
+
+export type SaveWorkspaceQuotasResponse = SaveWorkspaceQuotasResponses[keyof SaveWorkspaceQuotasResponses];
 
 export type ListToolImportsData = {
     body?: never;
@@ -14260,6 +14513,22 @@ export type SetUploadLimitsResponses = {
 };
 
 export type SetUploadLimitsResponse = SetUploadLimitsResponses[keyof SetUploadLimitsResponses];
+
+export type GetWorkspaceUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/workspace/usage';
+};
+
+export type GetWorkspaceUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkspaceUsageResponse;
+};
+
+export type GetWorkspaceUsageResponse = GetWorkspaceUsageResponses[keyof GetWorkspaceUsageResponses];
 
 export type GetHealthData = {
     body?: never;

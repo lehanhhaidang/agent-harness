@@ -88,4 +88,4 @@ How it behaves:
 - There is no **Check** button: every service has its own rules. Run the step to see whether the service accepts the credential.
 - A credential that a workflow uses, in its draft or its published version, cannot be deleted.
 - An imported workflow asks which of your credentials to use.
-- A workspace can have up to 50 credentials. The operator can change this with `HTTP_CREDENTIAL_MAX_PER_WORKSPACE`.
+- A workspace can have up to 50 credentials. The system admin can change this in **Settings > Limits**.

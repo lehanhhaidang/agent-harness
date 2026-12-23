@@ -7,6 +7,7 @@ import {
   getMeQueryKey,
   getUploadLimitsOptions,
   getUploadLimitsQueryKey,
+  getWorkspaceUsageOptions,
   renameMeMutation,
   renameWorkspaceMutation,
   setUploadLimitsMutation,
@@ -42,4 +43,9 @@ export function useSetUploadLimits() {
     ...setUploadLimitsMutation(),
     onSuccess: (limits) => queryClient.setQueryData(getUploadLimitsQueryKey(), limits),
   });
+}
+
+/** Always read again on opening: agents and files are added elsewhere. */
+export function useWorkspaceUsage() {
+  return useQuery({ ...getWorkspaceUsageOptions(), refetchOnMount: "always" });
 }

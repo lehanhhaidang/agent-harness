@@ -144,7 +144,7 @@ def test_file_retention_removes_expired_bytes_and_metadata(client: TestClient, m
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     storage = services.workflow_resources
     now = utcnow()
-    monkeypatch.setattr(resources, "utcnow", lambda: now - timedelta(days=storage.limits.retention_days + 1))
+    monkeypatch.setattr(resources, "utcnow", lambda: now - timedelta(days=storage.limits.retention_days() + 1))
     old = client.post(f"{RES}/files", headers=csrf, files={"file": ("old.csv", b"id", "text/csv")}).json()
     monkeypatch.setattr(resources, "utcnow", lambda: now)
     active = client.post(f"{RES}/files", headers=csrf, files={"file": ("active.csv", b"id", "text/csv")}).json()

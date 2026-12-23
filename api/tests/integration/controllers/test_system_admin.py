@@ -19,8 +19,7 @@ def sign_in(client: TestClient, person: dict[str, str]) -> tuple[int, str]:
     return answer.status_code, answer.json().get("code", "")
 
 
-@pytest.fixture
-def visitor(client: TestClient) -> TestClient:
+def sign_up_visitor(client: TestClient) -> TestClient:
     """Someone who signed up; `client` is the operator."""
     client.post(f"{API}/setup", json=OWNER)
     sign_in(client, OWNER)
@@ -28,6 +27,11 @@ def visitor(client: TestClient) -> TestClient:
     other = TestClient(client.app)
     assert other.post(f"{API}/sign-up", json=VISITOR).status_code == 201
     return other
+
+
+@pytest.fixture
+def visitor(client: TestClient) -> TestClient:
+    return sign_up_visitor(client)
 
 
 def workspace(client: TestClient, search: str) -> dict:

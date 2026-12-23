@@ -25,6 +25,7 @@ from services.knowledge.contracts import EmbeddingChoice, KnowledgeBaseId, Knowl
 from services.knowledge.service import KnowledgeService
 from services.providers.contracts import ProvidersError
 from services.providers.service import ProviderService
+from services.quotas.contracts import QuotaReachedError
 from services.readiness.service import ReadinessService
 from services.tools.contracts import ToolContext
 
@@ -285,7 +286,7 @@ def _refusals() -> Generator[None]:
     """The use cases' errors, with the message the Admin UI shows."""
     try:
         yield
-    except (AppsError, ProvidersError, KnowledgeError, DeploymentsError) as error:
+    except (AppsError, ProvidersError, KnowledgeError, DeploymentsError, QuotaReachedError) as error:
         raise AdminToolRefusedError(ToolErrorCode.ADMIN_TOOL_FAILED, error.message) from error
 
 
