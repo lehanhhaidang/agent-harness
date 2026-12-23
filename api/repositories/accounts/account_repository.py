@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from enums.accounts import WorkspaceRole
 from libs.caller import AccountId, WorkspaceId
-from models import Account, WorkspaceMember
+from models import Account, Workspace, WorkspaceMember
 from services.accounts.contracts import (
     AccountRecord,
     EmailTakenError,
@@ -94,6 +94,19 @@ class SqlAccountStore:
         except IntegrityError as error:
             raise EmailTakenError from error
         return record
+
+    def create_workspace(self, name: str, owner: NewAccount) -> WorkspaceId:
+        try:
+            with self._sessions.begin() as session:
+                workspace = Workspace(name=name)
+                account = Account(email=owner.email, name=owner.name, password_hash=owner.password_hash)
+                session.add_all([workspace, account])
+                session.flush()
+                session.add(WorkspaceMember(workspace_id=workspace.id, account_id=account.id, role=WorkspaceRole.OWNER))
+                workspace_id = WorkspaceId(workspace.id)
+        except IntegrityError as error:
+            raise EmailTakenError from error
+        return workspace_id
 
     def remove_member(self, workspace_id: WorkspaceId, account_id: AccountId) -> None:
         """Deletes the account only when it is a non-owner member of this workspace (checked in the same statement)."""

@@ -15,6 +15,7 @@ router = APIRouter(prefix="/console/api/setup", tags=["setup"])
 class SetupStatusResponse(BaseModel):
     done: bool
     init_password_required: bool
+    sign_up_allowed: bool = Field(description="Whether anyone may create an account with its own workspace.")
 
 
 class SetupRequest(BaseModel):
@@ -32,7 +33,11 @@ class SetupResponse(BaseModel):
 @router.get("", response_model=SetupStatusResponse)
 def get_setup_status(services: ServicesDep) -> SetupStatusResponse:
     result = services.setup.status()
-    return SetupStatusResponse(done=result.done, init_password_required=result.init_password_required)
+    return SetupStatusResponse(
+        done=result.done,
+        init_password_required=result.init_password_required,
+        sign_up_allowed=services.registration.is_open(),
+    )
 
 
 @router.post("", response_model=SetupResponse, status_code=status.HTTP_201_CREATED)

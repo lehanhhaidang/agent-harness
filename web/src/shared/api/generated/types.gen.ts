@@ -5520,6 +5520,12 @@ export type SetupStatusResponse = {
      * Init Password Required
      */
     init_password_required: boolean;
+    /**
+     * Sign Up Allowed
+     *
+     * Whether anyone may create an account with its own workspace.
+     */
+    sign_up_allowed: boolean;
 };
 
 /**
@@ -5534,6 +5540,28 @@ export type SignInRequest = {
      * Password
      */
     password: string;
+};
+
+/**
+ * SignUpRequest
+ */
+export type SignUpRequest = {
+    /**
+     * Email
+     */
+    email: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Workspace Name
+     */
+    workspace_name: string;
 };
 
 /**
@@ -11452,6 +11480,31 @@ export type UpdateSetupAgentResponses = {
 };
 
 export type UpdateSetupAgentResponse = UpdateSetupAgentResponses[keyof UpdateSetupAgentResponses];
+
+export type SignUpData = {
+    body: SignUpRequest;
+    path?: never;
+    query?: never;
+    url: '/console/api/sign-up';
+};
+
+export type SignUpErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SignUpError = SignUpErrors[keyof SignUpErrors];
+
+export type SignUpResponses = {
+    /**
+     * Successful Response
+     */
+    201: ControllersConsoleAuthSessionResponse;
+};
+
+export type SignUpResponse = SignUpResponses[keyof SignUpResponses];
 
 export type ListToolImportsData = {
     body?: never;

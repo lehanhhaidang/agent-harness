@@ -10,6 +10,7 @@ import {
   runSetupMutation,
   signInMutation,
   signOutMutation,
+  signUpMutation,
 } from "@/shared/api";
 
 export function useSetupStatus() {
@@ -29,12 +30,24 @@ export function useRunSetup() {
   });
 }
 
-export function useSignIn() {
+/**
+ * The next account may own another workspace, and the last one may have left without signing out (an expired
+ * session), so nothing it loaded stays in the cache.
+ */
+function useStartSession() {
   const queryClient = useQueryClient();
-  return useMutation({
-    ...signInMutation(),
-    onSuccess: () => queryClient.resetQueries({ queryKey: getMeQueryKey() }),
-  });
+  return () => {
+    queryClient.removeQueries({ type: "inactive" });
+    return queryClient.resetQueries({ queryKey: getMeQueryKey() });
+  };
+}
+
+export function useSignIn() {
+  return useMutation({ ...signInMutation(), onSuccess: useStartSession() });
+}
+
+export function useSignUp() {
+  return useMutation({ ...signUpMutation(), onSuccess: useStartSession() });
 }
 
 /** Signing out drops every cached response: none of it belongs to the next admin. */

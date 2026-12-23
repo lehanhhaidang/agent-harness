@@ -2,7 +2,7 @@
 
 from starlette.requests import Request
 
-from controllers.widget.client_ip import client_ip
+from controllers.client_ip import client_ip
 
 
 def test_client_ip_is_the_connection_address_and_ignores_the_header() -> None:

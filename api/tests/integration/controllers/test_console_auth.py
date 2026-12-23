@@ -16,7 +16,11 @@ def sign_in(client: TestClient, email: str = OWNER["email"], password: str = OWN
 
 
 def test_setup_status_and_single_setup(client: TestClient) -> None:
-    assert client.get("/console/api/setup").json() == {"done": False, "init_password_required": False}
+    assert client.get("/console/api/setup").json() == {
+        "done": False,
+        "init_password_required": False,
+        "sign_up_allowed": False,
+    }
 
     run_setup(client)
 

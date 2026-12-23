@@ -153,7 +153,9 @@
     "evaluation_active": "The evaluation is still running. Stop it first.",
     "judge_not_configured": "Add credentials for the judge's provider first.",
     "embedding_required": "Choose an embedding model for these scores.",
-    "embedding_not_ready": "Add credentials for the embedding provider first."
+    "embedding_not_ready": "Add credentials for the embedding provider first.",
+    "sign_up_disabled": "This installation does not accept new sign-ups.",
+    "too_many_sign_ups": "Too many sign-ups from your network. Try again later."
   },
   "nav": {
     "label": "Main",
@@ -194,7 +196,8 @@
   "signIn": {
     "title": "Sign in",
     "description": "Sign in to the admin console.",
-    "submit": "Sign in"
+    "submit": "Sign in",
+    "noAccount": "No account yet?"
   },
   "members": {
     "title": "Members",
@@ -2656,5 +2659,11 @@
       "previous": "Previous",
       "next": "Next"
     }
+  },
+  "signUp": {
+    "title": "Create your account",
+    "description": "You get a workspace of your own.",
+    "submit": "Create an account",
+    "haveAccount": "Already have an account?"
   }
 }

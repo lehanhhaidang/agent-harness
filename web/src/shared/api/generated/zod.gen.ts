@@ -2570,7 +2570,8 @@ export const zSetupResponse = z.object({
  */
 export const zSetupStatusResponse = z.object({
     done: z.boolean(),
-    init_password_required: z.boolean()
+    init_password_required: z.boolean(),
+    sign_up_allowed: z.boolean()
 });
 
 /**
@@ -2579,6 +2580,16 @@ export const zSetupStatusResponse = z.object({
 export const zSignInRequest = z.object({
     email: z.email(),
     password: z.string().min(1).max(128)
+});
+
+/**
+ * SignUpRequest
+ */
+export const zSignUpRequest = z.object({
+    email: z.email(),
+    name: z.string().min(1).max(255),
+    password: z.string().min(8).max(128),
+    workspace_name: z.string().min(1).max(255)
 });
 
 /**
@@ -5088,6 +5099,13 @@ export const zUpdateSetupAgentBody = zSetupAgentBody;
  * Successful Response
  */
 export const zUpdateSetupAgentResponse = zSetupAgentResponse;
+
+export const zSignUpBody = zSignUpRequest;
+
+/**
+ * Successful Response
+ */
+export const zSignUpResponse = zControllersConsoleAuthSessionResponse;
 
 /**
  * Response List Tool Imports

@@ -153,7 +153,9 @@
     "evaluation_active": "Lần đánh giá đang chạy. Hãy dừng trước.",
     "judge_not_configured": "Hãy thêm khoá truy cập cho nhà cung cấp của model chấm trước.",
     "embedding_required": "Hãy chọn model embedding cho các loại điểm này.",
-    "embedding_not_ready": "Hãy thêm khoá truy cập cho nhà cung cấp embedding trước."
+    "embedding_not_ready": "Hãy thêm khoá truy cập cho nhà cung cấp embedding trước.",
+    "sign_up_disabled": "Hệ thống này không cho tự đăng ký.",
+    "too_many_sign_ups": "Mạng của bạn đăng ký quá nhiều lần. Hãy thử lại sau."
   },
   "nav": {
     "label": "Chính",
@@ -194,7 +196,8 @@
   "signIn": {
     "title": "Đăng nhập",
     "description": "Đăng nhập vào trang quản trị.",
-    "submit": "Đăng nhập"
+    "submit": "Đăng nhập",
+    "noAccount": "Chưa có tài khoản?"
   },
   "members": {
     "title": "Thành viên",
@@ -2650,5 +2653,11 @@
       "previous": "Trước",
       "next": "Sau"
     }
+  },
+  "signUp": {
+    "title": "Tạo tài khoản",
+    "description": "Bạn sẽ có một workspace riêng.",
+    "submit": "Tạo tài khoản",
+    "haveAccount": "Đã có tài khoản?"
   }
 }

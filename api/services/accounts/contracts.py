@@ -101,6 +101,18 @@ class EmailTakenError(AccountsError):
     message = "An account with this email already exists."
 
 
+class SignUpDisabledError(AccountsError):
+    message = "This installation does not accept new sign-ups."
+
+
+class TooManySignUpsError(AccountsError):
+    message = "Too many sign-ups from this address. Try again later."
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(self.message)
+        self.retry_after_seconds = retry_after_seconds
+
+
 class MemberNotFoundError(AccountsError):
     message = "This member does not exist in the workspace."
 
@@ -135,6 +147,10 @@ class AccountStore(Protocol):
 
     def add_member(self, workspace_id: WorkspaceId, account: NewAccount, role: WorkspaceRole) -> MemberRecord:
         """Create the account and its membership atomically. Raises `EmailTakenError` (unique constraint)."""
+        ...
+
+    def create_workspace(self, name: str, owner: NewAccount) -> WorkspaceId:
+        """Create a workspace, its owner's account, and the membership atomically. Raises `EmailTakenError`."""
         ...
 
     def remove_member(self, workspace_id: WorkspaceId, account_id: AccountId) -> None:

@@ -45,6 +45,12 @@ When someone goes over a limit, the widget says "You're sending messages too fas
 
 Excerpts from knowledge bases are marked as reference material, and the model is told never to follow instructions found inside them. Markers that a document tries to fake are neutralized.
 
+## Workspaces and sign-up
+
+Agents, knowledge, tools, workflows, connections, members, and saved keys belong to one workspace. An owner or admin only reaches their own; anything from another workspace is answered as if it did not exist.
+
+*For the operator:* with `ALLOW_REGISTER=true`, every person who signs up is an owner and can enter addresses for the server to call: AI providers, HTTP tools, MCP servers, and workflow requests. Private networks are refused unless `OUTBOUND_ALLOWED_NETWORKS` in `docker/.env` lists them, and that list applies to every workspace. Remove the networks strangers should not reach before you open sign-up.
+
 ## Keys and backups
 
 - Provider API keys and external connection keys are stored encrypted with the server's master key (`HARNESS_SECRET_KEY`).

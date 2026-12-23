@@ -19,6 +19,7 @@ The main ideas:
 2. In `docker/.env`, set `DB_PASSWORD` and `REDIS_PASSWORD` to strong passwords. Optional values:
    - `HARNESS_SECRET_KEY`: the master key (at least 32 characters) that encrypts saved API keys. If you leave it empty, one is generated on first start and kept in the `harness-storage` volume.
    - `INIT_PASSWORD`: if set, the first-time setup screen asks for it before creating the owner.
+   - `ALLOW_REGISTER`: set it to `true` to let anyone create an account with a workspace of its own. See [Letting other people sign up](#letting-other-people-sign-up).
    - `WEB_PORT` (default `3000`) and `API_PORT` (default `5001`).
 3. Run `docker compose up -d --build` in `docker/`.
 4. Open the Admin UI at `http://localhost:3000` (or your server's address).
@@ -75,7 +76,18 @@ Open **Members** and click **Add member** to give someone an account. Enter thei
 
 Workspace roles (owner, admin, member) are about who may use Agent Harness itself. End users of your chatbots have no role: everyone who can chat with an agent gets the same prompt, knowledge, and tools.
 
+## Letting other people sign up
+
+*For the operator.* By default only an admin adds accounts. To let people create their own, set `ALLOW_REGISTER=true` in `docker/.env` and start the stack again. The sign-in page then links to **Create an account**.
+
+- Everyone who signs up becomes the owner of a new, empty workspace. They cannot see or change anything in another workspace, and each workspace needs its own AI provider key.
+- One address may create 5 accounts per hour. Change that with `REGISTER_MAX_PER_IP_PER_HOUR` (`0` means no limit).
+- An email address belongs to one account. Email addresses are not verified.
+- There is no limit yet on how much one workspace may store.
+
+Before you open sign-up to strangers, read [Workspaces and sign-up](09-access-and-security.md#workspaces-and-sign-up).
+
 ## What Agent Harness does not do yet
 
 - There is no content moderation beyond the AI provider's own.
-- One installation serves one workspace; there is no sign-up for other teams.
+- An account belongs to one workspace; there is no switching between workspaces.
