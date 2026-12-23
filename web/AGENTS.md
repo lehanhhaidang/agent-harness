@@ -25,6 +25,7 @@
 - Preserve a visible focus indicator. Use semantic elements before ARIA.
 - Choose UI by viewport width with CSS; use JavaScript width checks only for behavior.
 - A scrollbar never shifts the layout. Make scroll areas only with `overflow-y-auto` and `overflow-x-scroll`; `globals.css` makes both hold the room for the bar, and a test rejects the other forms.
+- What opens over the page (dialog, menu, select, tooltip) only fades in, with `popup-fade`. Scaling or sliding it moves the text while it opens and once more when it ends; a test rejects both. Lists that open inside a dialog are portaled, so they never make the dialog scroll.
 
 ## Components and hooks
 

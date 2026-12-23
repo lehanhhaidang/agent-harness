@@ -108,6 +108,37 @@
   scrollbar-color: var(--color-muted) transparent;
 }
 
+/*
+ * How everything opens over the page: it only fades. Scaling or sliding moves the text while it opens.
+ * `will-change` keeps one rendering layer all along; without it, text drawn between pixels moves by one when
+ * the fade ends.
+ */
+@utility popup-fade {
+  will-change: opacity;
+  transition: opacity 120ms ease-out;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  &[data-instant] {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The middle of the screen, on whole pixels: half a pixel blurs text and borders. */
+@utility center-on-screen {
+  position: fixed;
+  top: round(50%, 1px);
+  left: round(50%, 1px);
+  translate: round(-50%, 1px) round(-50%, 1px);
+}
+
 @keyframes tab-panel-in {
   from {
     opacity: 0;

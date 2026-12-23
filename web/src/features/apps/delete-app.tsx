@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -13,7 +13,6 @@ import {
   type AppUseResponse,
   ERROR_CODES,
   previewAppDeletionOptions,
-  previewAppDeletionQueryKey,
   useApiErrorText,
 } from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
@@ -37,37 +36,59 @@ const USE_HREF: Record<AppUseResponse["kind"], (id: string) => string> = {
 const LIST_CLASS =
   "flex max-h-48 flex-col gap-1 overflow-y-auto rounded-control border border-border bg-background px-3 py-2 text-sm";
 
+type Checked = { preview?: AppDeletionResponse; error?: unknown };
+
 /** Deletes the agent for good, once nothing else uses it. */
 export function DeleteAppPanel({ app }: { app: AppResponse }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState<Checked>({});
+
+  /** Asks the server every time, since what uses the agent changes on other pages. The dialog opens with the
+   * answer, so it never grows in front of the user. */
+  async function check() {
+    setChecking(true);
+    const query = previewAppDeletionOptions({ path: { app_id: app.id } });
+    try {
+      setChecked({ preview: await queryClient.fetchQuery({ ...query, staleTime: 0 }) });
+    } catch (error) {
+      setChecked({ error });
+    }
+    setChecking(false);
+    setOpen(true);
+  }
+
+  const { preview } = checked;
   return (
     <Panel title={t("apps.deleteTitle")} description={t("apps.deleteHint")}>
       <div>
-        <Button variant="danger" onClick={() => setOpen(true)}>
+        <Button variant="danger" disabled={checking} onClick={() => void check()}>
           {t("common.delete")}
         </Button>
       </div>
-      <DeleteAppDialog app={app} open={open} onOpenChange={setOpen} />
+      {preview && preview.used_by.length === 0 ? (
+        <ConfirmDelete
+          app={app}
+          preview={preview}
+          open={open}
+          onOpenChange={setOpen}
+          onInUse={() => void check()}
+        />
+      ) : (
+        <CannotDelete app={app} checked={checked} open={open} onOpenChange={setOpen} />
+      )}
     </Panel>
   );
 }
 
 type DialogProps = { app: AppResponse; open: boolean; onOpenChange: (open: boolean) => void };
 
-/** Asks the server on every opening: what uses the agent changes on other pages. */
-function DeleteAppDialog({ app, open, onOpenChange }: DialogProps) {
+function CannotDelete({ app, checked, open, onOpenChange }: DialogProps & { checked: Checked }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const path = { app_id: app.id };
-  const preview = useQuery({ ...previewAppDeletionOptions({ path }), enabled: open, gcTime: 0 });
-
-  if (preview.data && !preview.isFetching && preview.data.used_by.length === 0) {
-    return (
-      <ConfirmDelete app={app} preview={preview.data} open={open} onOpenChange={onOpenChange} />
-    );
-  }
-  const usedBy = preview.isFetching ? [] : (preview.data?.used_by ?? []);
+  const usedBy = checked.preview?.used_by ?? [];
   const title = usedBy.length ? "apps.deleteBlockedTitle" : "apps.deleteConfirm";
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
@@ -76,14 +97,7 @@ function DeleteAppDialog({ app, open, onOpenChange }: DialogProps) {
         description={usedBy.length ? t("apps.deleteBlockedHint") : undefined}
       >
         <div className="flex flex-col gap-4">
-          {preview.isFetching ? (
-            <p role="status" className="text-sm text-muted">
-              {t("apps.deleteChecking")}
-            </p>
-          ) : null}
-          <FormError>
-            {preview.isError && !preview.isFetching ? errorText(preview.error) : null}
-          </FormError>
+          <FormError>{checked.error ? errorText(checked.error) : null}</FormError>
           {usedBy.length ? <Uses usedBy={usedBy} /> : null}
           <div className="flex justify-end">
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
@@ -117,18 +131,17 @@ function ConfirmDelete({
   preview,
   open,
   onOpenChange,
-}: DialogProps & { preview: AppDeletionResponse }) {
+  onInUse,
+}: DialogProps & { preview: AppDeletionResponse; onInUse: () => void }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const queryClient = useQueryClient();
   const router = useRouter();
   const toast = useToast();
   const remove = useDeleteApp();
-  const path = { app_id: app.id };
 
   function confirm() {
     remove.mutate(
-      { path },
+      { path: { app_id: app.id } },
       {
         onSuccess: () => {
           toast.add({ title: t("apps.deleted", { name: app.name }) });
@@ -136,8 +149,7 @@ function ConfirmDelete({
         },
         onError: (error) => {
           // Something started using the agent meanwhile: ask again, which shows where.
-          if (apiErrorCode(error) === ERROR_CODES.appInUse)
-            void queryClient.invalidateQueries({ queryKey: previewAppDeletionQueryKey({ path }) });
+          if (apiErrorCode(error) === ERROR_CODES.appInUse) onInUse();
         },
       },
     );

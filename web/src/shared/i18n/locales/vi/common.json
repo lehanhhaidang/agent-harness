@@ -360,7 +360,6 @@
     "deleteTitle": "Xoá agent",
     "deleteHint": "Prompt, deployment và hội thoại của nó bị xoá theo. Không thể hoàn tác.",
     "deleteConfirm": "Xoá {{name}}?",
-    "deleteChecking": "Đang kiểm tra nơi dùng agent này…",
     "deleteBlockedTitle": "{{name}} đang được dùng",
     "deleteBlockedHint": "Hãy gỡ nó ở những nơi này trước rồi xoá.",
     "deleteChannels": "Những kênh này sẽ ngừng hoạt động:",

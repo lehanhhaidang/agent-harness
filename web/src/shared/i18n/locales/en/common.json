@@ -360,7 +360,6 @@
     "deleteTitle": "Delete agent",
     "deleteHint": "Its prompts, deployments, and conversations are deleted with it. This cannot be undone.",
     "deleteConfirm": "Delete {{name}}?",
-    "deleteChecking": "Checking what uses this agent…",
     "deleteBlockedTitle": "{{name}} is still in use",
     "deleteBlockedHint": "Stop using it here first, then delete it.",
     "deleteChannels": "These will stop working:",
