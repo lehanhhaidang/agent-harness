@@ -26,6 +26,8 @@ class AdminCaller:
     account_id: AccountId
     workspace_id: WorkspaceId
     role: WorkspaceRole
+    is_system_admin: bool = False
+    """Manages the installation, whatever the role in this workspace."""
 
     @property
     def is_owner(self) -> bool:

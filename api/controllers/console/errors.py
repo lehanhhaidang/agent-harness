@@ -15,6 +15,7 @@ from services.accounts.contracts import (
     SetupAlreadyDoneError,
     SignUpDisabledError,
     TooManySignUpsError,
+    WorkspaceLockedError,
     WrongPasswordError,
 )
 from services.apps.contracts import (
@@ -139,6 +140,12 @@ from services.providers.contracts import (
 )
 from services.sandbox.contracts import InvalidSandboxSettingsError, UnknownSandboxProviderError
 from services.setup_agent.contracts import ProviderNotConfiguredError, SetupAgentError
+from services.system.contracts import (
+    OwnWorkspaceError,
+    SystemAdminError,
+    SystemAreaHiddenError,
+    WorkspaceNotFoundError,
+)
 from services.tool_policy.contracts import (
     AppToolLimitError,
     EndUserApprovalNeedsIdentityError,
@@ -195,6 +202,7 @@ ConsoleError = (
     | ChannelsError
     | HttpCredentialsError
     | AccountsError
+    | SystemAdminError
     | ProvidersError
     | ToolsError
     | AppsError
@@ -211,6 +219,7 @@ _CONSOLE_ERRORS = (
     ChannelsError,
     HttpCredentialsError,
     AccountsError,
+    SystemAdminError,
     ProvidersError,
     ToolsError,
     AppsError,
@@ -243,6 +252,10 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
     InitPasswordRequiredError: (status.HTTP_403_FORBIDDEN, "init_password_required"),
     InvalidCredentialsError: (status.HTTP_401_UNAUTHORIZED, "invalid_credentials"),
+    WorkspaceLockedError: (status.HTTP_403_FORBIDDEN, "workspace_locked"),
+    SystemAreaHiddenError: (status.HTTP_404_NOT_FOUND, "not_found"),
+    WorkspaceNotFoundError: (status.HTTP_404_NOT_FOUND, "workspace_not_found"),
+    OwnWorkspaceError: (status.HTTP_409_CONFLICT, "own_workspace"),
     WrongPasswordError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "wrong_password"),
     LoginLockedError: (status.HTTP_429_TOO_MANY_REQUESTS, "login_locked"),
     InvalidSessionError: (status.HTTP_401_UNAUTHORIZED, "invalid_session"),

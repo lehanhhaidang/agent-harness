@@ -133,6 +133,7 @@ from repositories.readiness.readiness_repository import SqlReadinessSource
 from repositories.retrieval.search_repository import SqlSearchIndex
 from repositories.sandbox.settings_repository import SqlSandboxSettingsStore
 from repositories.setup_agent.setup_agent_repository import SqlSetupAgentStore
+from repositories.system.system_repository import SqlSystemSettingStore, SqlWorkspaceDirectory
 from repositories.tool_calls.execution_repository import SqlExecutionStore
 from repositories.tool_policy.attachment_repository import SqlToolPolicyStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
@@ -192,6 +193,8 @@ from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
 from services.setup_agent.service import SetupAgentChatConfigs, SetupAgentService
 from services.system.health import HealthService
+from services.system.settings import SystemSettingsService
+from services.system.workspaces import SystemWorkspaceService
 from services.tool_calls.ledger import ToolLedger
 from services.tool_policy.contracts import PolicyLimits
 from services.tool_policy.run import RunToolsetService
@@ -266,6 +269,8 @@ class ApplicationServices:
     sessions: SessionService
     members: MemberService
     profile: ProfileService
+    system_settings: SystemSettingsService
+    system_workspaces: SystemWorkspaceService
     registration: RegistrationService
     providers: ProviderService
     context_windows: ContextWindowService
@@ -349,8 +354,9 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         custom=SqlCustomProviderStore(session_factory),
         model_overrides=SqlCredentialStore(session_factory),
     )
-    accounts, readers, context_windows = (
+    accounts, system_settings, readers, context_windows = (
         SqlAccountStore(session_factory),
+        SystemSettingsService(SqlSystemSettingStore(session_factory)),
         build_reader_registry(_optional_readers(settings)),
         ContextWindowService(catalog, SqlContextWindowStore(session_factory)),
     )
@@ -631,13 +637,14 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
         profile=ProfileService(accounts),
+        system_settings=system_settings,
+        system_workspaces=SystemWorkspaceService(SqlWorkspaceDirectory(session_factory), utcnow),
         registration=RegistrationService(
             accounts=accounts,
             setup=SqlSetupStore(session_factory),
             hasher=hasher,
             limiter=RedisSlidingWindowLimiter(redis),
-            allowed=settings.ALLOW_REGISTER,
-            max_per_ip_per_hour=settings.REGISTER_MAX_PER_IP_PER_HOUR,
+            settings=system_settings.sign_up,
             after_sign_up=setup_agent.ensure,
         ),
         providers=providers,

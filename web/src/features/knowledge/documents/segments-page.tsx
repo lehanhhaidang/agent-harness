@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type SegmentResponse, useApiErrorText } from "@/shared/api";
-import { BackButton, Button, CheckboxField, cx, FormError, Panel, Skeleton } from "@/shared/ui";
+import { BackButton, CheckboxField, cx, FormError, Pager, Panel, Skeleton } from "@/shared/ui";
 
 import { ChunkHeading } from "../chunk-heading";
 import { DocumentStatusBadge } from "../document-status-badge";
@@ -56,7 +56,7 @@ export function SegmentsPage({ kbId, docId }: { kbId: string; docId: string }) {
           ))}
         </ol>
       ) : null}
-      <Pager offset={offset} total={total} onOffsetChange={setOffset} />
+      <Pager pageSize={PAGE_SIZE} offset={offset} total={total} onOffsetChange={setOffset} />
     </Panel>
   );
 }
@@ -74,45 +74,6 @@ function SegmentsSkeleton({ label }: { label: string }) {
           <Skeleton className="h-4 w-4/5" />
         </div>
       ))}
-    </div>
-  );
-}
-
-/** Previous and next buttons around "21–40 of 75"; nothing when everything fits on one page. */
-function Pager({
-  offset,
-  total,
-  onOffsetChange,
-}: {
-  offset: number;
-  total: number;
-  onOffsetChange: (offset: number) => void;
-}) {
-  const { t } = useTranslation();
-  if (total <= PAGE_SIZE) return null;
-  return (
-    <div className="flex items-center justify-between text-sm">
-      <Button
-        variant="secondary"
-        disabled={offset === 0}
-        onClick={() => onOffsetChange(Math.max(0, offset - PAGE_SIZE))}
-      >
-        {t("knowledge.segments.previous")}
-      </Button>
-      <span className="text-muted">
-        {t("knowledge.segments.range", {
-          from: offset + 1,
-          to: Math.min(offset + PAGE_SIZE, total),
-          total,
-        })}
-      </span>
-      <Button
-        variant="secondary"
-        disabled={offset + PAGE_SIZE >= total}
-        onClick={() => onOffsetChange(offset + PAGE_SIZE)}
-      >
-        {t("knowledge.segments.next")}
-      </Button>
     </div>
   );
 }

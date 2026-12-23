@@ -18,6 +18,7 @@ from services.accounts.contracts import (
     PasswordHasher,
     RefreshTokenStore,
     SessionTokens,
+    WorkspaceLockedError,
     WrongPasswordError,
     normalize_email,
 )
@@ -57,6 +58,8 @@ class SessionService:
             self.limiter.record_failure(normalized)
             raise InvalidCredentialsError
         self.limiter.reset(normalized)
+        if candidate.workspace_locked:
+            raise WorkspaceLockedError
         self.accounts.record_login(candidate.account.id, self.clock())
         return self._issue(
             AccessClaims(candidate.account.id, candidate.workspace_id, session_version=candidate.session_version)
@@ -79,7 +82,12 @@ class SessionService:
         member = self._active_member(claims)
         if member is None:
             raise InvalidSessionError
-        return AdminCaller(account_id=member.account.id, workspace_id=member.workspace_id, role=member.role)
+        return AdminCaller(
+            account_id=member.account.id,
+            workspace_id=member.workspace_id,
+            role=member.role,
+            is_system_admin=member.is_system_admin,
+        )
 
     def change_password(self, caller: AdminCaller, current: str, new: str) -> SessionTokens:
         """End every session of the account and return a new one for the caller.
@@ -107,7 +115,7 @@ class SessionService:
 
     def _active_member(self, claims: AccessClaims) -> LoginCandidate | None:
         member = self.accounts.find_membership(claims.account_id, claims.workspace_id)
-        if member is None or member.account.status is not AccountStatus.ACTIVE:
+        if member is None or member.workspace_locked or member.account.status is not AccountStatus.ACTIVE:
             return None
         return member if member.session_version == claims.session_version else None
 

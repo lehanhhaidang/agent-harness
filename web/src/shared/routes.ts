@@ -41,6 +41,8 @@ export const ROUTES = {
   settingsGeneral: "/settings/general",
   settingsUploads: "/settings/uploads",
   settingsSandbox: "/settings/sandbox",
+  systemSignUp: "/settings/system/sign-up",
+  systemWorkspaces: "/settings/system/workspaces",
   providers: "/settings/providers",
   members: "/settings/members",
 

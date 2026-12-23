@@ -39,6 +39,7 @@ from controllers.console.retrieval import router as console_retrieval_router
 from controllers.console.setup import router as console_setup_router
 from controllers.console.setup_agent import hide_setup_agent
 from controllers.console.setup_agent import router as console_setup_agent_router
+from controllers.console.system import router as console_system_router
 from controllers.console.tool_imports import router as console_tool_imports_router
 from controllers.console.tool_policies import router as console_tool_policies_router
 from controllers.console.tools import router as console_tools_router
@@ -105,6 +106,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_setup_router,
         console_auth_router,
         console_members_router,
+        console_system_router,
         console_providers_router,
         console_connections_router,
         console_http_credentials_router,

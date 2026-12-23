@@ -31,6 +31,8 @@ class LoginCandidate:
     workspace_name: str
     role: WorkspaceRole
     session_version: int
+    is_system_admin: bool
+    workspace_locked: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +97,12 @@ class LoginLockedError(AccountsError):
 
 class WrongPasswordError(AccountsError):
     message = "The current password is wrong."
+
+
+class WorkspaceLockedError(AccountsError):
+    """Only told to someone who knew the password."""
+
+    message = "This workspace is locked."
 
 
 class InvalidSessionError(AccountsError):

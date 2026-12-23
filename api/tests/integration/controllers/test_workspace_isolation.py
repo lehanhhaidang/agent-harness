@@ -88,6 +88,14 @@ def test_lists_show_only_the_callers_workspace(two: "Two") -> None:
     assert not leaked, "\n".join(leaked)
 
 
+def test_only_the_operator_reaches_the_system_area(two: "Two") -> None:
+    system = [(m, path) for m, path in two.all_routes() if path.startswith(f"{API}/system/")]
+    assert system
+    for method, path in system:
+        response = two.second.request(method, two.filled(path), headers=two.second_csrf, json={})
+        assert (response.status_code, response.json()["code"]) == (404, "not_found"), path
+
+
 @dataclass
 class Two:
     first: TestClient
@@ -141,6 +149,7 @@ GRAPH = {
 CHUNKING = {"chunking": {"mode": "general"}}
 NIL = "00000000-0000-0000-0000-000000000000"
 BODIES: dict[str, Any] = {
+    "PUT /system/workspaces/{workspace_id}/lock": {"locked": True},
     "PUT /app-tools/{tool_id}": {"app_id": NIL, "name": "taken_over", "description": "x"},
     "POST /approvals/{request_id}/decision": {"decision": "approve"},
     "PUT /apps/{app_id}": {"name": "Taken over"},
@@ -243,6 +252,7 @@ class Seeder:
         self.post(f"/apps/{app}/tools", {"tool": "calculate"})
         member = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
         return {
+            "workspaces/workspace_id": self.call("GET", "/me")["workspace_id"],
             "app_id": app,
             "tool": "calculate",
             "code": page["code"],
@@ -421,13 +431,12 @@ class Seeder:
 
 @pytest.fixture
 def two(integration_settings: HarnessSettings, session_factory: sessionmaker[Session]) -> Iterator[Two]:
-    app = create_app(
-        integration_settings.model_copy(update={"ALLOW_REGISTER": True, "PUBLIC_URL": "https://chat.example.com"})
-    )
+    app = create_app(integration_settings.model_copy(update={"PUBLIC_URL": "https://chat.example.com"}))
     with TestClient(app) as first:
         first.post(f"{API}/setup", json=OWNER)
         first.post(f"{API}/login", json={"email": OWNER["email"], "password": OWNER["password"]})
         first_csrf = {"X-CSRF-Token": first.cookies["csrf_token"]}
+        first.put(f"{API}/system/sign-up", json={"enabled": True}, headers=first_csrf)
         second = TestClient(app)
         assert second.post(f"{API}/sign-up", json=VISITOR).status_code == 201
         seeder = Seeder(first, first_csrf, session_factory)

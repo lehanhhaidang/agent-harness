@@ -16,6 +16,7 @@ from enums.workflows import NodeType
 from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
 from models import ChannelConnection, ChannelSeenChat, Deployment, EndUser, Workflow, WorkflowVersion
+from repositories.workspace_access import workspace_open
 from services.channels.contracts import (
     ChannelAccount,
     ChatInfo,
@@ -250,7 +251,11 @@ class SqlChannelDeploymentStore:
         stmt = (
             select(Deployment, ChannelConnection.channel)
             .join(ChannelConnection, ChannelConnection.id == Deployment.connection_id)
-            .where(Deployment.id == deployment_id, Deployment.kind == DeploymentKind.CHANNEL)
+            .where(
+                Deployment.id == deployment_id,
+                Deployment.kind == DeploymentKind.CHANNEL,
+                workspace_open(Deployment.workspace_id),
+            )
         )
         with self._sessions() as session:
             row = session.execute(stmt).first()
@@ -276,7 +281,11 @@ class SqlChannelDeploymentStore:
         stmt = (
             select(Deployment, ChannelConnection.channel)
             .join(ChannelConnection, ChannelConnection.id == Deployment.connection_id)
-            .where(Deployment.kind == DeploymentKind.CHANNEL, Deployment.enabled.is_(True))
+            .where(
+                Deployment.kind == DeploymentKind.CHANNEL,
+                Deployment.enabled.is_(True),
+                workspace_open(Deployment.workspace_id),
+            )
         )
         runner_modes = {ChannelReceiveMode.POLLING, ChannelReceiveMode.GATEWAY}
         with self._sessions() as session:

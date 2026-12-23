@@ -12,7 +12,12 @@
     "save": "Lưu",
     "saved": "Đã lưu",
     "saving": "Đang lưu…",
-    "confirmType": "Nhập \"{{name}}\" để xác nhận"
+    "confirmType": "Nhập \"{{name}}\" để xác nhận",
+    "pager": {
+      "previous": "Trước",
+      "range": "{{from}}–{{to}} / {{total}}",
+      "next": "Sau"
+    }
   },
   "fields": {
     "email": "Email",
@@ -158,7 +163,10 @@
     "embedding_not_ready": "Hãy thêm khoá truy cập cho nhà cung cấp embedding trước.",
     "sign_up_disabled": "Hệ thống này không cho tự đăng ký.",
     "too_many_sign_ups": "Mạng của bạn đăng ký quá nhiều lần. Hãy thử lại sau.",
-    "wrong_password": "Mật khẩu hiện tại không đúng."
+    "wrong_password": "Mật khẩu hiện tại không đúng.",
+    "workspace_locked": "Workspace này đang bị khóa. Hãy liên hệ người vận hành server.",
+    "workspace_not_found": "Workspace này không còn nữa.",
+    "own_workspace": "Bạn không thể khóa workspace mình đang đăng nhập."
   },
   "nav": {
     "label": "Chính",
@@ -811,9 +819,6 @@
       "summary": "{{total}} đoạn",
       "back": "Về danh sách tài liệu",
       "empty": "Chưa có đoạn: tài liệu chưa được lập chỉ mục.",
-      "previous": "Trước",
-      "next": "Sau",
-      "range": "{{from}}–{{to}} / {{total}}",
       "child": "đoạn con",
       "chunk": "đoạn",
       "chars_one": "{{count}} ký tự",
@@ -2683,7 +2688,8 @@
   "settings": {
     "groups": {
       "account": "Tài khoản",
-      "workspace": "Workspace"
+      "workspace": "Workspace",
+      "system": "Hệ thống"
     },
     "nav": {
       "account": "Tài khoản của tôi",
@@ -2712,6 +2718,33 @@
       "description": "Cỡ và loại tài liệu mà workspace này nhận.",
       "maxFile": "Cỡ file lớn nhất (MB)",
       "types": "Loại file"
+    }
+  },
+  "system": {
+    "signUp": {
+      "title": "Đăng ký",
+      "description": "Cho mọi người tự tạo tài khoản. Mỗi người có một workspace mới, trống.",
+      "enabled": "Ai cũng tạo được tài khoản",
+      "warning": "Mỗi người đăng ký đều nhập được địa chỉ để server này gọi tới. Trước khi bật, hãy bỏ các mạng nội bộ họ không được chạm tới khỏi OUTBOUND_ALLOWED_NETWORKS.",
+      "limit": "Số lần đăng ký mỗi địa chỉ mạng trong một giờ",
+      "limitHint": "0 nghĩa là không giới hạn."
+    },
+    "workspaces": {
+      "title": "Các workspace",
+      "description": "Mọi workspace trên server này. Bạn thấy ai là chủ và workspace chứa bao nhiêu, không thấy tài liệu, đoạn chat hay key.",
+      "search": "Tìm theo workspace, tên hoặc email",
+      "none": "Không có workspace nào khớp.",
+      "locked": "Đã khóa",
+      "yours": "Workspace của bạn",
+      "holds": "Thành viên: {{members}} · Agent: {{agents}} · Tài liệu: {{documents}} · {{size}}",
+      "lastSignIn": "Chủ đăng nhập lần cuối {{at}}",
+      "created": "Tạo lúc {{at}}",
+      "lock": "Khóa",
+      "unlock": "Mở khóa",
+      "lockTitle": "Khóa {{name}}?",
+      "lockDescription": "Mọi người trong đó bị đăng xuất và không đăng nhập được. Agent, API key, kênh chat và workflow ngừng chạy. Không có gì bị xóa.",
+      "unlockTitle": "Mở khóa {{name}}?",
+      "unlockDescription": "Mọi người đăng nhập lại được, agent và workflow chạy trở lại."
     }
   }
 }

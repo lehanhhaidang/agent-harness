@@ -40,6 +40,7 @@ class MeResponse(BaseModel):
     workspace_id: UUID
     workspace_name: str
     role: str
+    is_system_admin: bool
 
 
 class RenameRequest(BaseModel):
@@ -59,6 +60,7 @@ def _me(member: LoginCandidate) -> MeResponse:
         workspace_id=member.workspace_id,
         workspace_name=member.workspace_name,
         role=member.role.value,
+        is_system_admin=member.is_system_admin,
     )
 
 

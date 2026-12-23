@@ -49,7 +49,7 @@ Excerpts from knowledge bases are marked as reference material, and the model is
 
 Agents, knowledge, tools, workflows, connections, members, and saved keys belong to one workspace. An owner or admin only reaches their own; anything from another workspace is answered as if it did not exist.
 
-*For the operator:* with `ALLOW_REGISTER=true`, every person who signs up is an owner and can enter addresses for the server to call: AI providers, HTTP tools, MCP servers, and workflow requests. Private networks are refused unless `OUTBOUND_ALLOWED_NETWORKS` in `docker/.env` lists them, and that list applies to every workspace. Remove the networks strangers should not reach before you open sign-up.
+*For the operator:* with **Settings > Sign-up** switched on, every person who signs up is an owner and can enter addresses for the server to call: AI providers, HTTP tools, MCP servers, and workflow requests. Private networks are refused unless `OUTBOUND_ALLOWED_NETWORKS` in `docker/.env` lists them, and that list applies to every workspace. Remove the networks strangers should not reach before you open sign-up.
 
 ## Keys and backups
 

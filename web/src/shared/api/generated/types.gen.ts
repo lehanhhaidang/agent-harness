@@ -3572,6 +3572,16 @@ export type LastRunResponse = {
 };
 
 /**
+ * LockWorkspaceRequest
+ */
+export type LockWorkspaceRequest = {
+    /**
+     * Locked
+     */
+    locked: boolean;
+};
+
+/**
  * MatchedChildResponse
  */
 export type MatchedChildResponse = {
@@ -3790,6 +3800,10 @@ export type MeResponse = {
      * Email
      */
     email: string;
+    /**
+     * Is System Admin
+     */
+    is_system_admin: boolean;
     /**
      * Name
      */
@@ -5670,6 +5684,26 @@ export type SignUpRequest = {
 };
 
 /**
+ * SignUpSettings
+ *
+ * Suggested defaults; the system admin decides.
+ */
+export type SignUpSettings = {
+    /**
+     * Enabled
+     *
+     * Let anyone create an account with its own workspace.
+     */
+    enabled?: boolean;
+    /**
+     * Max Per Ip Per Hour
+     *
+     * Sign-ups one IP address may make per hour (0: no limit).
+     */
+    max_per_ip_per_hour?: number;
+};
+
+/**
  * SigningKeyResponse
  */
 export type SigningKeyResponse = {
@@ -5902,6 +5936,76 @@ export type StreamedEvent = ({
 } & RunError) | ({
     type: 'stopped';
 } & Stopped);
+
+/**
+ * SystemWorkspaceResponse
+ */
+export type SystemWorkspaceResponse = {
+    /**
+     * Agents
+     */
+    agents: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Documents
+     */
+    documents: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Knowledge Bases
+     */
+    knowledge_bases: number;
+    /**
+     * Last Sign In At
+     *
+     * When the owner last signed in.
+     */
+    last_sign_in_at: string | null;
+    /**
+     * Locked
+     */
+    locked: boolean;
+    /**
+     * Members
+     */
+    members: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Owner Email
+     */
+    owner_email: string;
+    /**
+     * Owner Name
+     */
+    owner_name: string;
+    /**
+     * Stored Bytes
+     */
+    stored_bytes: number;
+};
+
+/**
+ * SystemWorkspacesResponse
+ */
+export type SystemWorkspacesResponse = {
+    /**
+     * Items
+     */
+    items: Array<SystemWorkspaceResponse>;
+    /**
+     * Total
+     */
+    total: number;
+};
 
 /**
  * TableInfo
@@ -11720,6 +11824,115 @@ export type SignUpResponses = {
 };
 
 export type SignUpResponse = SignUpResponses[keyof SignUpResponses];
+
+export type GetSignUpSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/sign-up';
+};
+
+export type GetSignUpSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignUpSettings;
+};
+
+export type GetSignUpSettingsResponse = GetSignUpSettingsResponses[keyof GetSignUpSettingsResponses];
+
+export type SaveSignUpSettingsData = {
+    body: SignUpSettings;
+    path?: never;
+    query?: never;
+    url: '/console/api/system/sign-up';
+};
+
+export type SaveSignUpSettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveSignUpSettingsError = SaveSignUpSettingsErrors[keyof SaveSignUpSettingsErrors];
+
+export type SaveSignUpSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignUpSettings;
+};
+
+export type SaveSignUpSettingsResponse = SaveSignUpSettingsResponses[keyof SaveSignUpSettingsResponses];
+
+export type ListSystemWorkspacesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Search
+         */
+        search?: string;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/console/api/system/workspaces';
+};
+
+export type ListSystemWorkspacesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSystemWorkspacesError = ListSystemWorkspacesErrors[keyof ListSystemWorkspacesErrors];
+
+export type ListSystemWorkspacesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemWorkspacesResponse;
+};
+
+export type ListSystemWorkspacesResponse = ListSystemWorkspacesResponses[keyof ListSystemWorkspacesResponses];
+
+export type LockWorkspaceData = {
+    body: LockWorkspaceRequest;
+    path: {
+        /**
+         * Workspace Id
+         */
+        workspace_id: string;
+    };
+    query?: never;
+    url: '/console/api/system/workspaces/{workspace_id}/lock';
+};
+
+export type LockWorkspaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LockWorkspaceError = LockWorkspaceErrors[keyof LockWorkspaceErrors];
+
+export type LockWorkspaceResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type LockWorkspaceResponse = LockWorkspaceResponses[keyof LockWorkspaceResponses];
 
 export type ListToolImportsData = {
     body?: never;

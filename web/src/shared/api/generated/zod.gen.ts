@@ -1189,6 +1189,13 @@ export const zKnowledgeRelationResponse = z.object({
 });
 
 /**
+ * LockWorkspaceRequest
+ */
+export const zLockWorkspaceRequest = z.object({
+    locked: z.boolean()
+});
+
+/**
  * MatchedChildResponse
  */
 export const zMatchedChildResponse = z.object({
@@ -1332,6 +1339,7 @@ export const zMcpServerResponse = z.object({
 export const zMeResponse = z.object({
     account_id: z.uuid(),
     email: z.string(),
+    is_system_admin: z.boolean(),
     name: z.string(),
     role: z.string(),
     workspace_id: z.uuid(),
@@ -2652,6 +2660,16 @@ export const zSignUpRequest = z.object({
 });
 
 /**
+ * SignUpSettings
+ *
+ * Suggested defaults; the system admin decides.
+ */
+export const zSignUpSettings = z.object({
+    enabled: z.boolean().optional().default(false),
+    max_per_ip_per_hour: z.int().gte(0).lte(10000).optional().default(5)
+});
+
+/**
  * SigningKeyResponse
  */
 export const zSigningKeyResponse = z.object({
@@ -2825,6 +2843,32 @@ export const zStopped = z.object({
     created_at: z.iso.datetime(),
     run_id: z.uuid(),
     type: z.literal('stopped').optional().default('stopped')
+});
+
+/**
+ * SystemWorkspaceResponse
+ */
+export const zSystemWorkspaceResponse = z.object({
+    agents: z.int(),
+    created_at: z.iso.datetime(),
+    documents: z.int(),
+    id: z.uuid(),
+    knowledge_bases: z.int(),
+    last_sign_in_at: z.iso.datetime().nullable(),
+    locked: z.boolean(),
+    members: z.int(),
+    name: z.string(),
+    owner_email: z.string(),
+    owner_name: z.string(),
+    stored_bytes: z.int()
+});
+
+/**
+ * SystemWorkspacesResponse
+ */
+export const zSystemWorkspacesResponse = z.object({
+    items: z.array(zSystemWorkspaceResponse),
+    total: z.int()
 });
 
 /**
@@ -5197,6 +5241,40 @@ export const zSignUpBody = zSignUpRequest;
  * Successful Response
  */
 export const zSignUpResponse = zControllersConsoleAuthSessionResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetSignUpSettingsResponse = zSignUpSettings;
+
+export const zSaveSignUpSettingsBody = zSignUpSettings;
+
+/**
+ * Successful Response
+ */
+export const zSaveSignUpSettingsResponse = zSignUpSettings;
+
+export const zListSystemWorkspacesQuery = z.object({
+    search: z.string().max(255).optional().default(''),
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    offset: z.int().gte(0).optional().default(0)
+});
+
+/**
+ * Successful Response
+ */
+export const zListSystemWorkspacesResponse = zSystemWorkspacesResponse;
+
+export const zLockWorkspaceBody = zLockWorkspaceRequest;
+
+export const zLockWorkspacePath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zLockWorkspaceResponse = z.void();
 
 /**
  * Response List Tool Imports

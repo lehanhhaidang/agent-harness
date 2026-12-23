@@ -6,8 +6,13 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from sqlalchemy import update
+from sqlalchemy.orm import Session, sessionmaker
 
 from extensions.application_services import ApplicationServices
+from libs.clock import utcnow
+from models import Workflow, Workspace
+from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.workflows.run_contracts import WorkflowRunId
 from tests.integration.controllers.test_console_auth import run_setup, sign_in
 
@@ -152,3 +157,15 @@ def test_old_runs_are_deleted_after_the_retention_time(client: TestClient) -> No
     later = replace(services.workflow_runs, clock=lambda: datetime.now(UTC) + timedelta(days=31))
     assert later.forget_old_runs() == 1
     assert client.get(f"{BASE}/runs/{run_id}").status_code == 404
+
+
+def test_a_locked_workspace_starts_no_run(client: TestClient, session_factory: sessionmaker[Session]) -> None:
+    csrf, _ = setup(client)
+    workflow_id = published(client, csrf, {"webhook": True})
+    path = client.get(f"{BASE}/{workflow_id}/webhook").json()["path"]
+    with session_factory.begin() as session:
+        session.execute(update(Workspace).values(locked_at=utcnow()))
+        session.execute(update(Workflow).values(next_run_at=utcnow() - timedelta(minutes=1)))
+
+    assert client.post(path, json={"title": "Hello"}).status_code == 404
+    assert SqlWorkflowStore(session_factory).due(utcnow(), 10) == []

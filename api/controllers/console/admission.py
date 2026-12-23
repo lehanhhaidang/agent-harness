@@ -13,6 +13,7 @@ from controllers.console.cookies import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER,
 from extensions.dependencies import ServicesDep
 from libs.caller import AdminCaller
 from services.accounts.contracts import ForbiddenError, InvalidSessionError
+from services.system.contracts import SystemAreaHiddenError
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -40,6 +41,13 @@ def admit_admin(request: Request, services: ServicesDep) -> AdminCaller:
     return caller
 
 
+def admit_system_admin(caller: Annotated[AdminCaller, Depends(admit_admin)]) -> AdminCaller:
+    """Raises as `admit_admin`, and `SystemAreaHiddenError` for everyone but the system admin."""
+    if not caller.is_system_admin:
+        raise SystemAreaHiddenError
+    return caller
+
+
 def _check_csrf(request: Request, services: ServicesDep, caller: AdminCaller) -> None:
     header = request.headers.get(CSRF_HEADER, "")
     cookie = read_cookie(request, CSRF_COOKIE, services.console) or ""
@@ -49,3 +57,4 @@ def _check_csrf(request: Request, services: ServicesDep, caller: AdminCaller) ->
 
 AccountDep = Annotated[AdminCaller, Depends(admit_account)]
 AdminDep = Annotated[AdminCaller, Depends(admit_admin)]
+SystemAdminDep = Annotated[AdminCaller, Depends(admit_system_admin)]

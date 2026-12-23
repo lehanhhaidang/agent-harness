@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useCurrentAdmin } from "@/features/session";
 import { ROUTES } from "@/shared/routes";
 import { cx } from "@/shared/ui";
 
@@ -25,15 +26,26 @@ const GROUPS = [
   },
 ] as const;
 
+/** Only for whoever runs the server; the API answers 404 to everyone else. */
+const SYSTEM_GROUP = {
+  label: "settings.groups.system",
+  items: [
+    { href: ROUTES.systemWorkspaces, label: "system.workspaces.title" },
+    { href: ROUTES.systemSignUp, label: "system.signUp.title" },
+  ],
+} as const;
+
 /** Every setting that is not about one agent, knowledge base, or workflow, behind one menu (spec P6-10). */
 export function SettingsLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const pathname = usePathname();
+  const admin = useCurrentAdmin();
+  const groups = admin.is_system_admin ? [...GROUPS, SYSTEM_GROUP] : GROUPS;
 
   return (
     <div className="flex flex-col gap-6 md:flex-row md:gap-8">
       <aside className="flex shrink-0 flex-col gap-4 md:sticky md:top-7 md:w-44 md:self-start">
-        {GROUPS.map((group) => (
+        {groups.map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
             <p
               aria-hidden="true"

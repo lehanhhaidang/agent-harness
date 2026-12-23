@@ -26,7 +26,9 @@ class SqlSetupStore:
         try:
             with self._sessions.begin() as session:
                 workspace = Workspace(name=workspace_name)
-                account = Account(email=owner.email, name=owner.name, password_hash=owner.password_hash)
+                account = Account(
+                    email=owner.email, name=owner.name, password_hash=owner.password_hash, is_system_admin=True
+                )
                 session.add_all([workspace, account])
                 session.flush()
                 session.add_all(

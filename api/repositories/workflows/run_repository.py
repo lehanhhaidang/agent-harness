@@ -21,6 +21,7 @@ from models import WorkflowClaim, WorkflowNodeRun, WorkflowRun
 from models.workflows import Workflow
 from models.workflows import WorkflowNodeAttempt as History
 from models.workflows import WorkflowPin as Fixture
+from repositories.workspace_access import workspace_open
 from services.workflows.contracts import WorkflowId
 from services.workflows.run_contracts import (
     SILENT,
@@ -202,6 +203,7 @@ class SqlWorkflowRunStore:
                     WorkflowNodeRun.wake_at <= now,
                     WorkflowNodeRun.status == NodeRunStatus.WAITING,
                     WorkflowRun.status == WorkflowRunStatus.WAITING,
+                    workspace_open(WorkflowRun.workspace_id),
                 )
                 .order_by(WorkflowNodeRun.wake_at)
                 .limit(limit)
