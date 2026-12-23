@@ -133,6 +133,13 @@
             "title": "Name",
             "type": "string"
           },
+          "scope": {
+            "default": "",
+            "description": "For `oauth`: scopes, space separated; empty asks for the suggested ones.",
+            "maxLength": 4000,
+            "title": "Scope",
+            "type": "string"
+          },
           "timeout_seconds": {
             "anyOf": [
               {
@@ -4042,6 +4049,19 @@
             ],
             "title": "Name"
           },
+          "scope": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Asked for at the next sign-in.",
+            "title": "Scope"
+          },
           "timeout_seconds": {
             "anyOf": [
               {
@@ -5608,6 +5628,92 @@
         "title": "MatchedChildResponse",
         "type": "object"
       },
+      "McpAppId": {
+        "description": "Well-known apps offered as a list; stable, since the Admin UI's texts are named after them.",
+        "enum": [
+          "atlassian",
+          "github",
+          "gmail",
+          "google_calendar",
+          "google_drive",
+          "linear",
+          "notion"
+        ],
+        "title": "McpAppId",
+        "type": "string"
+      },
+      "McpAppResponse": {
+        "properties": {
+          "auth": {
+            "$ref": "#/components/schemas/McpAuthKind",
+            "description": "`headers`: a token sent as `Authorization: Bearer`."
+          },
+          "docs_url": {
+            "title": "Docs Url",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/McpAppId"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_client": {
+            "description": "The admin must create an OAuth client at the vendor first.",
+            "title": "Needs Client",
+            "type": "boolean"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "auth",
+          "needs_client",
+          "scope",
+          "docs_url"
+        ],
+        "title": "McpAppResponse",
+        "type": "object"
+      },
+      "McpAppsResponse": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/McpAppResponse"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
+          "callback_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The redirect URI for a client made by hand; null while the operator has not set PUBLIC_URL.",
+            "title": "Callback Url"
+          }
+        },
+        "required": [
+          "callback_url",
+          "apps"
+        ],
+        "title": "McpAppsResponse",
+        "type": "object"
+      },
       "McpAuthKind": {
         "enum": [
           "none",
@@ -5677,6 +5783,11 @@
             "title": "Name",
             "type": "string"
           },
+          "scope": {
+            "description": "Scopes asked for at sign-in; empty means the ones the server suggests.",
+            "title": "Scope",
+            "type": "string"
+          },
           "status": {
             "$ref": "#/components/schemas/McpServerStatus"
           },
@@ -5706,6 +5817,7 @@
           "grant",
           "headers",
           "client_id",
+          "scope",
           "timeout_seconds",
           "status",
           "tools"
@@ -15970,6 +16082,28 @@
           }
         },
         "summary": "Add Mcp Server",
+        "tags": [
+          "mcp-servers"
+        ]
+      }
+    },
+    "/console/api/mcp-servers/apps": {
+      "get": {
+        "description": "Well-known apps and how to add each as a server. Nothing is added or approved by listing them.",
+        "operationId": "list_mcp_apps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpAppsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Mcp Apps",
         "tags": [
           "mcp-servers"
         ]

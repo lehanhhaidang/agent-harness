@@ -47,6 +47,8 @@ class AddMcpServer:
     grant: McpGrant = McpGrant.AUTHORIZATION_CODE
     client_id: str = ""
     client_secret: str = ""
+    scope: str = ""
+    """Space separated; empty asks for the scopes the server suggests."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +61,8 @@ class EditMcpServer:
     timeout_seconds: int | None = None
     client_id: str | None = None
     client_secret: str | None = None
+    scope: str | None = None
+    """Asked for at the next sign-in."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +74,8 @@ class McpServerView:
     headers: Mapping[str, str]
     client_id: str
     """The client id the admin entered, if any."""
+    scope: str
+    """The scopes asked for at sign-in; empty means the ones the server suggests."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +117,11 @@ class McpServerService:
         connection = McpConnection(
             url=url,
             headers=_checked_headers(data.auth, data.headers),
-            oauth=McpOAuth(admin_client_id=data.client_id.strip(), admin_client_secret=data.client_secret),
+            oauth=McpOAuth(
+                admin_client_id=data.client_id.strip(),
+                admin_client_secret=data.client_secret,
+                wanted_scope=_scopes(data.scope),
+            ),
         )
         status, definitions = McpServerStatus.NEEDS_AUTH, ()
         if data.auth is not McpAuthKind.OAUTH or data.grant is McpGrant.CLIENT_CREDENTIALS:
@@ -232,7 +242,7 @@ class McpServerService:
             token_endpoint=found.token_endpoint,
             token_auth_method=secret_method(found.token_auth_methods),
             resource=found.resource,
-            scope=found.scope,
+            scope=oauth.wanted_scope or found.scope,
         )
         tokens = self.connections.gateway.client_credentials(oauth)
         return replace(connection, oauth=with_tokens(oauth, tokens))
@@ -264,6 +274,7 @@ class McpServerService:
             url=_masked_query(connection.url),
             headers={name: mask_secret(value) for name, value in connection.headers.items()},
             client_id=connection.oauth.admin_client_id,
+            scope=connection.oauth.wanted_scope,
         )
 
 
@@ -276,8 +287,12 @@ def _edited_client(record: McpServerRecord, stored: McpOAuth, data: EditMcpServe
         if secret is None and stored.admin_client_secret:
             raise InvalidMcpServerError("Enter the client secret again for the new address.")
         return McpOAuth(
-            admin_client_id=(data.client_id or stored.admin_client_id).strip(), admin_client_secret=secret or ""
+            admin_client_id=(data.client_id or stored.admin_client_id).strip(),
+            admin_client_secret=secret or "",
+            wanted_scope=_scopes(data.scope or ""),
         )
+    if data.scope is not None:
+        stored = replace(stored, wanted_scope=_scopes(data.scope))
     if data.client_id is None and secret is None:
         return stored
     client_id = stored.admin_client_id if data.client_id is None else data.client_id.strip()
@@ -286,6 +301,10 @@ def _edited_client(record: McpServerRecord, stored: McpOAuth, data: EditMcpServe
     if record.grant is McpGrant.CLIENT_CREDENTIALS:
         edited = replace(edited, client_id=client_id, client_secret=entered, access_token="", expires_at=None)
     return edited
+
+
+def _scopes(text: str) -> str:
+    return " ".join(text.split())
 
 
 def admin_error(error: McpConnectionError) -> ToolsError:

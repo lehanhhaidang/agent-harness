@@ -1394,7 +1394,27 @@
       "saved_other": "{{count}} tools approved.",
       "approvedVersion": "Approved version",
       "newVersion": "New version",
-      "changedLine": "Changed:"
+      "changedLine": "Changed:",
+      "addApp": "Add app",
+      "addAppSignIn": "Add and sign in",
+      "addAppTitle": "Add a well-known app",
+      "addAppDescription": "The app is added as an MCP server. No tool can be used until you approve it.",
+      "app": "App",
+      "appDocs": "Vendor's guide",
+      "token": "Token",
+      "tokenHint": "Stored encrypted and sent only to this app.",
+      "callbackUrl": "Redirect URI to enter for your client",
+      "scope": "Scopes",
+      "scopeHint": "Separated by spaces. Leave empty to ask for the ones the server suggests. A change applies at the next sign-in.",
+      "apps": {
+        "atlassian": "Jira and Confluence. An organization admin must first allow this site's domain for the Atlassian MCP server.",
+        "github": "Repositories, issues, and pull requests. Create a personal access token on GitHub with only the access agents need. An organization may have to allow MCP servers first.",
+        "gmail": "Search mail and write drafts. In Google Cloud, enable the Gmail API and its MCP service, then create a Web application client with \"Use this client for an AI-powered agent\" selected.",
+        "google_calendar": "Read and change calendar events. In Google Cloud, enable the Calendar API and its MCP service, then create a Web application client with \"Use this client for an AI-powered agent\" selected.",
+        "google_drive": "Search and read files, and create new ones. In Google Cloud, enable the Drive API and its MCP service, then create a Web application client with \"Use this client for an AI-powered agent\" selected.",
+        "linear": "Issues, projects, and comments. Sign in with a Linear account; agents see what that account sees.",
+        "notion": "Pages and databases. Sign in with a Notion account; agents see what that account sees."
+      }
     },
     "apisDescription": "Turn your own APIs into tools: import an OpenAPI document, or describe a single HTTP call.",
     "apisEmpty": "No APIs yet.",

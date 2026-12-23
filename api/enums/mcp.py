@@ -43,3 +43,15 @@ class McpFailure(StrEnum):
     INSUFFICIENT_SCOPE = "insufficient_scope"
     HANDSHAKE = "handshake"
     TOO_MANY_TOOLS = "too_many_tools"
+
+
+class McpAppId(StrEnum):
+    """Well-known apps offered as a list; stable, since the Admin UI's texts are named after them."""
+
+    ATLASSIAN = "atlassian"
+    GITHUB = "github"
+    GMAIL = "gmail"
+    GOOGLE_CALENDAR = "google_calendar"
+    GOOGLE_DRIVE = "google_drive"
+    LINEAR = "linear"
+    NOTION = "notion"

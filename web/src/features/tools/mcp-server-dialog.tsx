@@ -22,6 +22,7 @@ export function AddMcpServerDialog() {
   return (
     <FormDialog
       label={t("tools.mcp.add")}
+      variant="secondary"
       title={t("tools.mcp.addTitle")}
       description={t("tools.mcp.addDescription")}
       cancelLabel={t("common.cancel")}
@@ -44,6 +45,7 @@ export function AddMcpServerDialog() {
               headers,
               client_id: formText(form, "client_id").trim(),
               client_secret: formText(form, "client_secret"),
+              scope: formText(form, "scope"),
             },
           },
           {
@@ -100,7 +102,7 @@ export function HeadersField({ headers }: { headers?: Record<string, string> }) 
   );
 }
 
-function OAuthClientFields({ clientId = "" }: { clientId?: string }) {
+function OAuthClientFields({ clientId = "", scope = "" }: { clientId?: string; scope?: string }) {
   const { t } = useTranslation();
   return (
     <>
@@ -109,6 +111,9 @@ function OAuthClientFields({ clientId = "" }: { clientId?: string }) {
       </Field>
       <Field label={t("tools.mcp.clientSecret")}>
         <FieldControl name="client_secret" type="password" autoComplete="off" />
+      </Field>
+      <Field label={t("tools.mcp.scope")} description={t("tools.mcp.scopeHint")}>
+        <FieldControl name="scope" defaultValue={scope} maxLength={4000} autoComplete="off" />
       </Field>
     </>
   );
@@ -149,7 +154,9 @@ export function EditMcpServerDialog({ server }: { server: McpServerResponse }) {
               timeout_seconds: Number(formText(form, "timeout")),
               ...(url === server.url ? {} : { url }),
               ...(server.auth === "headers" ? { headers } : {}),
-              ...(oauth ? { client_id: formText(form, "client_id").trim() } : {}),
+              ...(oauth
+                ? { client_id: formText(form, "client_id").trim(), scope: formText(form, "scope") }
+                : {}),
               ...(oauth && secret ? { client_secret: secret } : {}),
             },
           },
@@ -173,7 +180,9 @@ export function EditMcpServerDialog({ server }: { server: McpServerResponse }) {
         />
       </Field>
       {server.auth === "headers" ? <HeadersField headers={server.headers} /> : null}
-      {server.auth === "oauth" ? <OAuthClientFields clientId={server.client_id} /> : null}
+      {server.auth === "oauth" ? (
+        <OAuthClientFields clientId={server.client_id} scope={server.scope} />
+      ) : null}
     </FormDialog>
   );
 }

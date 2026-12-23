@@ -17,6 +17,7 @@ import {
   type BadgeTone,
 } from "@/shared/ui";
 
+import { AddMcpAppDialog } from "./mcp-app-dialog";
 import { AddMcpServerDialog, EditMcpServerDialog } from "./mcp-server-dialog";
 import {
   toReview,
@@ -49,7 +50,12 @@ export function McpServersPage() {
     <Panel
       title={t("tools.tabs.mcp")}
       description={t("tools.mcp.description")}
-      actions={<AddMcpServerDialog />}
+      actions={
+        <span className="flex flex-wrap gap-2">
+          <AddMcpAppDialog />
+          <AddMcpServerDialog />
+        </span>
+      }
     >
       <FormError>
         {signInError

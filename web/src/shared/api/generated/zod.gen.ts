@@ -850,6 +850,7 @@ export const zEditMcpServerRequest = z.object({
     client_secret: z.string().max(4000).nullish(),
     headers: zHeaderMap.nullish(),
     name: z.string().min(1).max(100).nullish(),
+    scope: z.string().max(4000).nullish(),
     timeout_seconds: z.int().gte(1).nullish(),
     url: z.string().min(1).max(2000).nullish()
 });
@@ -1108,6 +1109,21 @@ export const zMatchedChildResponse = z.object({
 });
 
 /**
+ * McpAppId
+ *
+ * Well-known apps offered as a list; stable, since the Admin UI's texts are named after them.
+ */
+export const zMcpAppId = z.enum([
+    'atlassian',
+    'github',
+    'gmail',
+    'google_calendar',
+    'google_drive',
+    'linear',
+    'notion'
+]);
+
+/**
  * McpAuthKind
  */
 export const zMcpAuthKind = z.enum([
@@ -1115,6 +1131,27 @@ export const zMcpAuthKind = z.enum([
     'headers',
     'oauth'
 ]);
+
+/**
+ * McpAppResponse
+ */
+export const zMcpAppResponse = z.object({
+    auth: zMcpAuthKind,
+    docs_url: z.string(),
+    id: zMcpAppId,
+    name: z.string(),
+    needs_client: z.boolean(),
+    scope: z.string(),
+    url: z.string()
+});
+
+/**
+ * McpAppsResponse
+ */
+export const zMcpAppsResponse = z.object({
+    apps: z.array(zMcpAppResponse),
+    callback_url: z.string().nullable()
+});
 
 /**
  * McpGrant
@@ -1133,6 +1170,7 @@ export const zAddMcpServerRequest = z.object({
     grant: zMcpGrant.optional().default('authorization_code'),
     headers: zHeaderMap.optional(),
     name: z.string().min(1).max(100),
+    scope: z.string().max(4000).optional().default(''),
     timeout_seconds: z.int().gte(1).nullish(),
     url: z.string().min(1).max(2000)
 });
@@ -1191,6 +1229,7 @@ export const zMcpServerResponse = z.object({
     id: z.uuid(),
     identifier: z.string(),
     name: z.string(),
+    scope: z.string(),
     status: zMcpServerStatus,
     timeout_seconds: z.int(),
     tools: z.array(zMcpToolResponse),
@@ -4383,6 +4422,11 @@ export const zAddMcpServerBody = zAddMcpServerRequest;
  * Successful Response
  */
 export const zAddMcpServerResponse = zMcpServerResponse;
+
+/**
+ * Successful Response
+ */
+export const zListMcpAppsResponse = zMcpAppsResponse;
 
 export const zFinishMcpSignInQuery = z.object({
     state: z.string().optional().default(''),

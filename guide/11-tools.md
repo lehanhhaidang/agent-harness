@@ -21,9 +21,27 @@ The **Tools** page has one tab per source.
 
 Each entry shows how many agents use it. Deleting one names the agents that lose it.
 
+## Adding a well-known app
+
+On **Tools**, open **MCP servers** and click **Add app**. The app becomes an MCP server like any other: no tool works until you approve it.
+
+| App | What you need |
+|---|---|
+| Notion, Linear | An account to sign in with |
+| Atlassian (Jira, Confluence) | An account. An organization admin must first allow your site's domain: Atlassian Administration, **Connectors**, **Atlassian MCP server**, **Add domain** |
+| GitHub | A personal access token with only the access agents need. An organization may have to allow MCP servers first |
+| Gmail, Google Drive, Google Calendar | Your own Google Cloud OAuth client: type **Web application**, with **Use this client for an AI-powered agent** selected and the redirect URI shown in the dialog. Enable the product's API and its MCP service in the same project |
+
+- Agents act as the account that signed in, or as the owner of the token. Prefer an account that sees only what agents should see.
+- Signing in needs `PUBLIC_URL` to be set by the operator.
+- Some Google actions ask for a confirmation that Agent Harness cannot show. The app uses Google's address for such clients, which leaves those tools out.
+- **Slack** is not in the list: its documentation does not confirm that it supports the sign-in Agent Harness requires. To try it, use **Add server** with `https://mcp.slack.com/mcp`, OAuth, and the client ID, secret, and scopes of your internal Slack app.
+
+For any other app, use **Add server**. **Scopes** there is optional; fill it in when the vendor lists the scopes to ask for.
+
 ## Reviewing the tools of an MCP server
 
-1. On **Tools**, open **MCP servers** and click **Add server**. Enter its URL and how to sign in.
+1. On **Tools**, open **MCP servers** and click **Add server**. Enter its URL and how to sign in. For well-known apps, **Add app** does this for you.
 2. If it uses OAuth, click **Sign in** and finish in the browser.
 3. On the server's page, read every tool's description. The model follows these texts, so treat them like instructions from a stranger.
 4. Check the tools you trust and click **Approve selected**.

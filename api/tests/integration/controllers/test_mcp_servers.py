@@ -158,7 +158,34 @@ def test_signing_in_through_redis_returns_to_our_own_address(client: TestClient)
     assert client.get("/console/api/mcp/oauth/client-metadata.json").json()["redirect_uris"] == [f"{public}{callback}"]
 
 
+def test_a_listed_app_becomes_a_server_with_nothing_approved(client: TestClient) -> None:
+    csrf = signed_in(client)
+    services = services_of(client)
+    public = "https://harness.example.com"
+    connections = replace(services.mcp_servers.connections, connector=FakeConnector(), gateway=FakeGateway())
+    client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
+        services,
+        mcp_servers=replace(services.mcp_servers, connections=connections),
+        mcp_oauth=replace(services.mcp_oauth, connections=connections, public_url=public),
+    )
+    listed = client.get("/console/api/mcp-servers/apps").json()
+    assert listed["callback_url"] == f"{public}/console/api/mcp-servers/oauth/callback"
+
+    for app in listed["apps"]:
+        body = {"name": app["name"], "url": app["url"], "auth": app["auth"], "scope": app["scope"]}
+        if app["auth"] == "headers":
+            body["headers"] = {"Authorization": "Bearer example-token-0123456789"}
+        added = client.post("/console/api/mcp-servers", json=body, headers=csrf)
+        assert added.status_code == 201, added.text
+        server = added.json()
+        assert server["scope"] == app["scope"]
+        assert server["status"] == ("pending_review" if app["auth"] == "headers" else "needs_auth")
+        assert {t["status"] for t in server["tools"]} <= {"pending"}
+        assert "example-token-0123456789" not in added.text
+
+
 def test_mcp_endpoints_need_a_session(client: TestClient) -> None:
+    assert client.get("/console/api/mcp-servers/apps").status_code == 401
     assert client.get("/console/api/mcp-servers").status_code == 401
     assert client.get("/console/api/mcp-servers/oauth/callback?state=x&code=y").status_code == 401
     assert client.get("/console/api/mcp/oauth/client-metadata.json").status_code == 404

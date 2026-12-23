@@ -10,8 +10,9 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.mcp import McpAuthKind, McpGrant, McpServerStatus, McpToolStatus
+from enums.mcp import McpAppId, McpAuthKind, McpGrant, McpServerStatus, McpToolStatus
 from extensions.dependencies import ServicesDep
+from services.mcp.apps import MCP_APPS
 from services.mcp.contracts import (
     McpApproval,
     McpIssuerMismatchError,
@@ -44,6 +45,11 @@ class AddMcpServerRequest(BaseModel):
     grant: McpGrant = Field(default=McpGrant.AUTHORIZATION_CODE, description="For `oauth`.")
     client_id: str = Field(default="", max_length=2000, description="For `oauth`: a client registered by hand.")
     client_secret: str = Field(default="", max_length=4000)
+    scope: str = Field(
+        default="",
+        max_length=4000,
+        description="For `oauth`: scopes, space separated; empty asks for the suggested ones.",
+    )
 
 
 class EditMcpServerRequest(BaseModel):
@@ -57,6 +63,7 @@ class EditMcpServerRequest(BaseModel):
     timeout_seconds: int | None = Field(default=None, ge=1)
     client_id: str | None = Field(default=None, max_length=2000)
     client_secret: str | None = Field(default=None, max_length=4000)
+    scope: str | None = Field(default=None, max_length=4000, description="Asked for at the next sign-in.")
 
 
 class ApprovedToolRequest(BaseModel):
@@ -93,9 +100,27 @@ class McpServerResponse(BaseModel):
     grant: McpGrant
     headers: dict[str, str] = Field(description="Masked.")
     client_id: str
+    scope: str = Field(description="Scopes asked for at sign-in; empty means the ones the server suggests.")
     timeout_seconds: int
     status: McpServerStatus
     tools: list[McpToolResponse]
+
+
+class McpAppResponse(BaseModel):
+    id: McpAppId
+    name: str
+    url: str
+    auth: McpAuthKind = Field(description="`headers`: a token sent as `Authorization: Bearer`.")
+    needs_client: bool = Field(description="The admin must create an OAuth client at the vendor first.")
+    scope: str
+    docs_url: str
+
+
+class McpAppsResponse(BaseModel):
+    callback_url: str | None = Field(
+        description="The redirect URI for a client made by hand; null while the operator has not set PUBLIC_URL."
+    )
+    apps: list[McpAppResponse]
 
 
 class StartSignInResponse(BaseModel):
@@ -126,6 +151,7 @@ def _server(view: McpServerView) -> McpServerResponse:
         grant=record.grant,
         headers=dict(view.headers),
         client_id=view.client_id,
+        scope=view.scope,
         timeout_seconds=record.timeout_seconds,
         status=record.status,
         tools=[_tool(t) for t in record.tools],
@@ -161,6 +187,24 @@ def finish_mcp_sign_in(  # noqa: PLR0913 - the parameters are the OAuth redirect
         query = urlencode({"sign_in_error": _sign_in_code(failure), "message": failure.message})
         return _to_admin_page(services, f"{ADMIN_PAGE}?{query}")
     return _to_admin_page(services, f"{ADMIN_PAGE}/{server_id}?signed_in=1")
+
+
+@router.get("/apps", response_model=McpAppsResponse)
+def list_mcp_apps(_: AdminDep, services: ServicesDep) -> McpAppsResponse:
+    """Well-known apps and how to add each as a server. Nothing is added or approved by listing them."""
+    apps = [
+        McpAppResponse(
+            id=app.id,
+            name=app.name,
+            url=app.url,
+            auth=app.auth,
+            needs_client=app.needs_client,
+            scope=app.scope,
+            docs_url=app.docs_url,
+        )
+        for app in MCP_APPS
+    ]
+    return McpAppsResponse(callback_url=services.mcp_oauth.callback_url, apps=apps)
 
 
 @router.get("/{server_id}", response_model=McpServerResponse)

@@ -77,11 +77,13 @@ class McpOAuthService:
         found = self.connections.gateway.discover(stored.url, record.timeout_seconds)
         if not found.supports_pkce:
             raise McpOAuthDiscoveryError("The authorization server does not support PKCE with S256.")
+        found = replace(found, scope=stored.oauth.wanted_scope or found.scope)
         client = self._client(stored.oauth, found)
-        scope = stored.oauth.wanted_scope or found.scope
         oauth = replace(
             McpOAuth(
-                admin_client_id=stored.oauth.admin_client_id, admin_client_secret=stored.oauth.admin_client_secret
+                admin_client_id=stored.oauth.admin_client_id,
+                admin_client_secret=stored.oauth.admin_client_secret,
+                wanted_scope=stored.oauth.wanted_scope,
             ),
             client_id=client.client_id,
             client_secret=client.client_secret,
@@ -89,7 +91,7 @@ class McpOAuthService:
             issuer=found.issuer,
             token_endpoint=found.token_endpoint,
             resource=found.resource,
-            scope=scope,
+            scope=found.scope,
         )
         verifier, state = self.new_secret(), self.new_secret()
         sealed = self.connections.seal(caller.workspace_id, server_id, replace(stored, oauth=oauth))
@@ -140,6 +142,11 @@ class McpOAuthService:
             raise McpOAuthError("Signed in, but the server's tools could not be listed. Refresh the server.") from error
         self.connections.store.apply_listing(caller.workspace_id, record.id, definitions)
         return record.id
+
+    @property
+    def callback_url(self) -> str | None:
+        """What an admin enters as the redirect URI of a client made by hand; None without `PUBLIC_URL`."""
+        return self._redirect_uri() if self.public_url else None
 
     def client_metadata(self) -> dict[str, Any] | None:
         """The public Client ID Metadata Document, or None while `PUBLIC_URL` is not an HTTPS address."""
@@ -203,6 +210,9 @@ def _authorization_url(found: McpAuthorization, oauth: McpOAuth, redirect_uri: s
     }
     if oauth.scope:
         query["scope"] = oauth.scope
+    if "offline_access" in oauth.scope.split():
+        # OpenID Connect Core, section 11: without consent a repeated sign-in may bring no refresh token.
+        query["prompt"] = "consent"
     parts = urlsplit(found.authorization_endpoint)
     return urlunsplit(parts._replace(query=urlencode([*parse_qsl(parts.query), *query.items()]), fragment=""))
 
