@@ -204,8 +204,8 @@ function ParentChildSizeFields({
   const { t } = useTranslation();
   return (
     <div className="@container">
-      <div className="grid items-end gap-4 @xs:grid-cols-2 @2xl:grid-cols-3">
-        <div className="@xs:col-span-2 @2xl:col-span-1">
+      <div className="grid items-end gap-4 @sm:grid-cols-2 @2xl:grid-cols-3">
+        <div className="@sm:col-span-2 @2xl:col-span-1">
           <SelectField
             name="parent_mode"
             label={t("knowledge.parentMode")}
