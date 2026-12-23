@@ -25,6 +25,10 @@ export const ROUTES = {
   workflowRuns: (workflowId: string, runId?: string) =>
     runId ? `/workflows/${workflowId}/runs?run=${runId}` : `/workflows/${workflowId}/runs`,
 
+  evaluations: "/evaluation",
+  evaluationNew: "/evaluation/new",
+  evaluation: (evaluationId: string) => `/evaluation/${evaluationId}`,
+
   tools: "/tools",
   mcpServer: (serverId: string) => `/tools/mcp/${serverId}`,
 

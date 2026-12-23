@@ -23,6 +23,7 @@ TASK_MODULES = [
     "tasks.chat",
     "tasks.ingestion",
     "tasks.knowledge_graph",
+    "tasks.evaluation",
     "tasks.approvals",
     "tasks.workflows",
     "tasks.channels",

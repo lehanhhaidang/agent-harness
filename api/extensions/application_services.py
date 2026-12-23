@@ -36,6 +36,7 @@ from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisInd
 from adapters.knowledge_graph.lightrag_engine import DatabaseAddress, LightRagEngine
 from adapters.knowledge_graph.passage_reader import ChatPassageReader
 from adapters.locks.redis_document_lock import RedisDocumentLock
+from adapters.locks.redis_evaluation_lock import RedisEvaluationLock
 from adapters.locks.redis_graph_lock import RedisGraphLock
 from adapters.locks.redis_run_lock import RedisRunLock
 from adapters.mcp.addresses import McpAddressChecker
@@ -49,6 +50,7 @@ from adapters.provider_credentials import (
     ProviderJudgeCredentials,
     ProviderServiceCredentials,
 )
+from adapters.queue.celery_evaluation_queue import CeleryEvaluationQueue
 from adapters.queue.celery_graph_queue import CeleryGraphQueue
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
@@ -112,6 +114,8 @@ from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore,
 from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
+from repositories.evaluation.evaluation_repository import SqlEvaluationStore
+from repositories.evaluation.question_set_repository import SqlQuestionSetStore
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.http_credentials.credential_repository import SqlHttpCredentialStore
@@ -156,7 +160,10 @@ from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
+from services.evaluation.agent_answers import AgentAnswers
+from services.evaluation.runs import EvaluationRunService, QuestionSetService
 from services.evaluation.service import EvaluationService
+from services.evaluation.worker import EvaluationWorker
 from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
 from services.http_credentials.contracts import HttpCredentialId
@@ -293,6 +300,9 @@ class ApplicationServices:
     files: FileService
     embeddings: EmbeddingService
     evaluation: EvaluationService
+    question_sets: QuestionSetService
+    evaluation_runs: EvaluationRunService
+    evaluation_worker: EvaluationWorker
     knowledge: KnowledgeService
     knowledge_graphs: KnowledgeGraphService
     chunk_preview: ChunkPreviewService
@@ -572,6 +582,17 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         run_ended,
     )
+    scoring = EvaluationService(
+        scorer=RagasScorer(
+            catalog.build_model,
+            outbound,
+            max_concurrency=settings.EVALUATION_MAX_CONCURRENCY,
+            policy=RetryPolicy(timeout_seconds=settings.EVALUATION_METRIC_TIMEOUT_SECONDS),
+        ),
+        credentials=ProviderJudgeCredentials(providers),
+        embeddings=embeddings,
+    )
+    evaluation = _evaluation_slice(settings, session_factory, redis, chat_runs, chat_store, scoring)
     services = ApplicationServices(
         setup_agent=setup_agent,
         workflows=workflow.workflows,
@@ -672,16 +693,10 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         files=files,
         embeddings=embeddings,
-        evaluation=EvaluationService(
-            scorer=RagasScorer(
-                catalog.build_model,
-                outbound,
-                max_concurrency=settings.EVALUATION_MAX_CONCURRENCY,
-                policy=RetryPolicy(timeout_seconds=settings.EVALUATION_METRIC_TIMEOUT_SECONDS),
-            ),
-            credentials=ProviderJudgeCredentials(providers),
-            embeddings=embeddings,
-        ),
+        evaluation=evaluation.scoring,
+        question_sets=evaluation.question_sets,
+        evaluation_runs=evaluation.runs,
+        evaluation_worker=evaluation.worker,
         knowledge=KnowledgeService(
             store=knowledge_store,
             files=files,
@@ -720,6 +735,48 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
     )
     return _with_admin_tools(services, admin_tools, admin_db, settings.PUBLIC_URL)
+
+
+@dataclass(frozen=True, slots=True)
+class _EvaluationSlice:
+    scoring: EvaluationService
+    question_sets: QuestionSetService
+    runs: EvaluationRunService
+    worker: EvaluationWorker
+
+
+def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the evaluation slice
+    settings: HarnessSettings,
+    session_factory: sessionmaker[Session],
+    redis: Redis,
+    chat_runs: ChatRunService,
+    conversations: SqlChatStore,
+    scoring: EvaluationService,
+) -> _EvaluationSlice:
+    question_sets, store = SqlQuestionSetStore(session_factory), SqlEvaluationStore(session_factory)
+    queue = CeleryEvaluationQueue(settings.REDIS_URL)
+    return _EvaluationSlice(
+        scoring=scoring,
+        question_sets=QuestionSetService(question_sets, Spreadsheets(), settings.EVALUATION_MAX_ROWS),
+        runs=EvaluationRunService(
+            store=store,
+            question_sets=question_sets,
+            scoring=scoring,
+            agents=SqlChatConfigSource(session_factory),
+            credentials=chat_runs.credentials,
+            queue=queue,
+            workbooks=Spreadsheets(),
+            max_active=settings.EVALUATION_MAX_ACTIVE_RUNS,
+        ),
+        worker=EvaluationWorker(
+            store=store,
+            agents=AgentAnswers(chat_runs, conversations),
+            scoring=scoring,
+            lock=RedisEvaluationLock(redis),
+            queue=queue,
+            parallel=settings.EVALUATION_PARALLEL_ROWS,
+        ),
+    )
 
 
 def _knowledge_graphs(  # noqa: PLR0913 - composition root helper wiring the knowledge graph slice

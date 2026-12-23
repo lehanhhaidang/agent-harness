@@ -141,7 +141,19 @@
     "channel_refused": "Nền tảng từ chối yêu cầu.",
     "channel_connection_in_use": "Bot này đã được gắn với một deployment khác.",
     "public_https_required": "Chế độ webhook cần PUBLIC_URL là một địa chỉ HTTPS công khai.",
-    "channel_connect_failed": "Không thể kết nối bot trên nền tảng. Kiểm tra lại kết nối rồi thử lại."
+    "channel_connect_failed": "Không thể kết nối bot trên nền tảng. Kiểm tra lại kết nối rồi thử lại.",
+    "question_set_not_found": "Bộ câu hỏi này không còn nữa.",
+    "question_set_name_taken": "Đã có bộ câu hỏi trùng tên.",
+    "invalid_question_file": "Không đọc được danh sách câu hỏi trong file.",
+    "evaluation_not_found": "Lần đánh giá này không còn nữa.",
+    "agent_not_ready": "Hãy xuất bản prompt và chọn model cho agent trước.",
+    "invalid_evaluation": "Kiểm tra lại các phương án: phải khác nhau và nhà cung cấp phải có khoá truy cập.",
+    "missing_expected_answers": "Loại điểm đã chọn cần đáp án mong đợi, nhưng bộ câu hỏi này không có.",
+    "too_many_evaluations": "Đang có quá nhiều lần đánh giá. Hãy đợi một lần xong hoặc dừng bớt.",
+    "evaluation_active": "Lần đánh giá đang chạy. Hãy dừng trước.",
+    "judge_not_configured": "Hãy thêm khoá truy cập cho nhà cung cấp của model chấm trước.",
+    "embedding_required": "Hãy chọn model embedding cho các loại điểm này.",
+    "embedding_not_ready": "Hãy thêm khoá truy cập cho nhà cung cấp embedding trước."
   },
   "nav": {
     "label": "Chính",
@@ -165,7 +177,8 @@
       "workspace": "Workspace"
     },
     "workflows": "Workflow",
-    "connections": "Kết nối"
+    "connections": "Kết nối",
+    "evaluation": "Đánh giá"
   },
   "theme": {
     "darkMode": "Chế độ tối"
@@ -1021,7 +1034,8 @@
       "app_tool": "Được gọi như công cụ",
       "playground": "Playground",
       "workflow": "Workflow",
-      "channel": "Kênh nhắn tin"
+      "channel": "Kênh nhắn tin",
+      "evaluation": "Đánh giá"
     },
     "channelNames": {
       "telegram": "Telegram",
@@ -2458,6 +2472,183 @@
           "Một kết nối Telegram."
         ]
       }
+    }
+  },
+  "evaluation": {
+    "title": "Đánh giá",
+    "description": "Hỏi agent một danh sách câu hỏi rồi chấm điểm câu trả lời, hoặc so sánh hai prompt hay hai model.",
+    "runs": "Các lần đánh giá",
+    "empty": "Chưa có lần đánh giá nào. Tải lên một bộ câu hỏi rồi bắt đầu.",
+    "variant": "Phương án {{name}}",
+    "progress": "{{done}}/{{total}} câu trả lời",
+    "failed_one": "{{count}} lỗi",
+    "failed_other": "{{count}} lỗi",
+    "judgeUse": "Model chấm {{model}}: {{calls}} lượt gọi, {{tokens}} token",
+    "stop": "Dừng",
+    "resume": "Chạy tiếp",
+    "download": "Tải kết quả",
+    "deleteTitle": "Xoá lần đánh giá này?",
+    "deleteHint": "Câu trả lời và điểm số cũng bị xoá. Không thể hoàn tác.",
+    "answerFailed": "Không có câu trả lời ({{code}}).",
+    "status": {
+      "pending": "Đang chờ",
+      "running": "Đang chạy",
+      "completed": "Xong",
+      "failed": "Lỗi",
+      "cancelled": "Đã dừng"
+    },
+    "answerStatus": {
+      "pending": "Đang chờ",
+      "running": "Đang trả lời…",
+      "done": "Không có điểm",
+      "failed": "Lỗi"
+    },
+    "failures": {
+      "judge_not_configured": "Nhà cung cấp của model chấm không còn khoá truy cập. Thêm lại rồi bấm Chạy tiếp.",
+      "embedding_not_ready": "Nhà cung cấp embedding không còn khoá truy cập. Thêm lại rồi bấm Chạy tiếp.",
+      "agent_deleted": "Agent đã bị xoá nên không hỏi tiếp được.",
+      "internal_error": "Lần đánh giá dừng vì lỗi ngoài dự kiến. Có thể bấm Chạy tiếp."
+    },
+    "answerErrors": {
+      "not_configured": "Nhà cung cấp của model này chưa có khoá truy cập.",
+      "rate_limited": "Nhà cung cấp model từ chối vì quá nhiều lượt gọi cùng lúc.",
+      "model_quota_exceeded": "Đã hết hạn mức của nhà cung cấp model.",
+      "model_unavailable": "Không gọi được model hoặc model từ chối yêu cầu.",
+      "context_too_long": "Prompt và tài liệu quá dài với model này.",
+      "tool_limit_reached": "Agent gọi công cụ quá nhiều lần.",
+      "scoring_failed": "Không chấm được câu trả lời vì lỗi ngoài dự kiến.",
+      "interrupted": "Worker bị dừng hai lần khi đang trả lời.",
+      "internal_error": "Có lỗi khi đang trả lời."
+    },
+    "problems": {
+      "missing_contexts": "agent không dùng tài liệu nào",
+      "missing_expected_answer": "không có đáp án mong đợi",
+      "judge_failed": "model chấm bị lỗi",
+      "embedding_failed": "model embedding bị lỗi",
+      "no_score": "model chấm không cho điểm"
+    },
+    "groups": {
+      "answer": "Câu trả lời",
+      "retrieval": "Tài liệu tìm được"
+    },
+    "metrics": {
+      "faithfulness": {
+        "name": "Bám tài liệu",
+        "hint": "Mọi ý trong câu trả lời có dựa trên tài liệu tìm được không?"
+      },
+      "answer_relevancy": {
+        "name": "Đúng câu hỏi",
+        "hint": "Câu trả lời có đúng vào câu hỏi không?"
+      },
+      "answer_correctness": {
+        "name": "Độ chính xác",
+        "hint": "Có nêu đúng các ý trong đáp án mong đợi không?"
+      },
+      "semantic_similarity": {
+        "name": "Độ giống",
+        "hint": "Ý nghĩa có gần với đáp án mong đợi không? Chỉ dùng model embedding."
+      },
+      "context_precision": {
+        "name": "Đoạn đúng xếp trên",
+        "hint": "Các đoạn hữu ích có được xếp trên các đoạn khác không?"
+      },
+      "context_recall": {
+        "name": "Đủ tài liệu",
+        "hint": "Tài liệu tìm được có đủ ý của đáp án mong đợi không?"
+      },
+      "context_relevance": {
+        "name": "Đoạn đúng chủ đề",
+        "hint": "Tài liệu tìm được có liên quan đến câu hỏi không?"
+      }
+    },
+    "sets": {
+      "title": "Bộ câu hỏi",
+      "description": "File Excel hoặc CSV có cột “question” và cột “expected_answer” nếu có đáp án.",
+      "empty": "Chưa có bộ câu hỏi nào. Tải file mẫu về để bắt đầu.",
+      "template": "Tải file mẫu",
+      "upload": "Tải câu hỏi lên",
+      "uploadHint": "Dòng đầu là tên cột. Các cột khác được bỏ qua.",
+      "chooseFile": "Chọn file",
+      "view": "Xem",
+      "size_one": "{{count}} câu hỏi",
+      "size_other": "{{count}} câu hỏi",
+      "withExpected": "{{count}} câu có đáp án",
+      "noExpected": "Không có đáp án mong đợi",
+      "ignoredColumns": "Đã tải lên. Các cột bị bỏ qua: {{columns}}",
+      "deleteTitle": "Xoá “{{name}}”?",
+      "deleteHint": "Các lần đánh giá đã dùng bộ này vẫn giữ bản riêng.",
+      "problems": {
+        "unsupported_type": "Hãy tải lên file .xlsx hoặc .csv.",
+        "too_large": "File quá lớn. Tối đa 5 MB.",
+        "unreadable": "File bị hỏng hoặc không đúng với phần mở rộng.",
+        "not_utf8": "Hãy lưu file CSV theo mã hoá UTF-8, hoặc tải lên file Excel.",
+        "no_question_column": "Dòng đầu phải có cột tên “question”.",
+        "row_without_question": "Dòng {{row}} không có câu hỏi.",
+        "row_too_long": "Dòng {{row}} quá dài.",
+        "too_many_questions": "File có quá nhiều câu hỏi. Hãy chia thành nhiều bộ nhỏ hơn.",
+        "no_questions": "File không có câu hỏi nào."
+      }
+    },
+    "new": {
+      "title": "Đánh giá mới",
+      "description": "Mỗi câu được hỏi trong một hội thoại mới, không nhớ câu trước.",
+      "subject": "Kiểm tra gì",
+      "subjectHint": "Agent trả lời bằng kho tri thức của nó.",
+      "agent": "Agent",
+      "chooseAgent": "Chọn agent",
+      "questions": "Bộ câu hỏi",
+      "chooseQuestions": "Chọn bộ câu hỏi",
+      "noSets": "Hãy tải lên một bộ câu hỏi trước.",
+      "useTools": "Cho agent dùng công cụ",
+      "useToolsHint": "Công cụ chạy thật với từng câu hỏi cần đến: công cụ gửi tin sẽ gửi tin thật. Lệnh cần duyệt bị từ chối. Khi tắt, agent chỉ đọc kho tri thức.",
+      "answersWith": "Trả lời bằng",
+      "prompt": "Prompt",
+      "publishedPrompt": "Prompt đang chạy",
+      "customPrompt": "Prompt khác",
+      "customPromptHint": "Lấy sẵn từ bản nháp của agent. Bản thân agent không bị thay đổi.",
+      "agentModel": "Model của agent",
+      "compare": "So sánh với prompt hoặc model khác",
+      "scoring": "Chấm thế nào",
+      "scoringHint": "Điểm từ 0 đến 1, càng cao càng tốt.",
+      "needsExpected": "Bộ câu hỏi này không có đáp án mong đợi.",
+      "judge": "Model chấm điểm",
+      "judgeHint": "Model mạnh chấm chuẩn hơn, nhất là với tiếng Việt và các ngôn ngữ khác tiếng Anh.",
+      "embedding": "Model embedding",
+      "embeddingHint": "Đo mức độ gần nghĩa của hai đoạn văn.",
+      "chooseModel": "Chọn nhà cung cấp",
+      "start": "Bắt đầu",
+      "cost": "Agent trả lời {{answers}} lượt. Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
+      "gaps": {
+        "agent": "Hãy chọn agent.",
+        "questions": "Hãy chọn bộ câu hỏi.",
+        "prompt": "Hãy viết prompt muốn thử.",
+        "sameVariants": "Hai phương án đang giống nhau. Hãy đổi prompt hoặc model của một bên.",
+        "metrics": "Hãy chọn ít nhất một loại điểm.",
+        "judge": "Hãy chọn model chấm điểm.",
+        "embedding": "Hãy chọn model embedding."
+      }
+    },
+    "result": {
+      "metric": "Điểm trung bình",
+      "difference": "B so với A",
+      "byQuestion": "Theo từng câu",
+      "counts": "{{better}} tốt hơn, {{worse}} kém hơn, {{same}} bằng",
+      "scored_one": "{{count}} câu",
+      "scored_other": "{{count}} câu",
+      "tokens": "Token trả lời",
+      "latency": "Thời gian trung bình",
+      "seconds": "{{value}} giây",
+      "prompts": "Prompt đã dùng",
+      "withoutTools": "Chạy không dùng công cụ, trừ việc đọc kho tri thức.",
+      "questions": "Từng câu hỏi",
+      "expected": "Đáp án mong đợi",
+      "answer": "Câu trả lời",
+      "tools": "Công cụ đã dùng: {{tools}}",
+      "contexts_one": "{{count}} đoạn tài liệu",
+      "contexts_other": "{{count}} đoạn tài liệu",
+      "page": "Trang {{page}}/{{total}}",
+      "previous": "Trước",
+      "next": "Sau"
     }
   }
 }

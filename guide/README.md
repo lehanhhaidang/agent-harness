@@ -20,3 +20,4 @@ These pages are also the knowledge base of the Setup Agent, the assistant built 
 | [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md) | Who must approve a tool call, the inbox, questions in the chat, and the audit log |
 | [13-setup-agent.md](13-setup-agent.md) | The Setup Agent: entering a provider key, setting up a chatbot by chat, what it asks first, and its settings |
 | [14-connections.md](14-connections.md) | Saving Telegram bots once for the workspace, sending messages from workflows, where bots are used, and the credentials that HTTP requests send |
+| [15-evaluation.md](15-evaluation.md) | Scoring an agent on a list of questions, comparing two prompts or models, and what the scores mean |

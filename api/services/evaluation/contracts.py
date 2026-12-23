@@ -41,6 +41,9 @@ class MetricInfo:
     needs_expected_answer: bool
     needs_judge: bool
     needs_embedding: bool
+    judge_calls: int = 0
+    """About how many judge calls one answer takes, for the estimate before a run. Counted in the scoring library's
+    code; precision asks once per passage, taken as 5."""
 
 
 METRICS: Mapping[MetricName, MetricInfo] = {
@@ -54,6 +57,7 @@ METRICS: Mapping[MetricName, MetricInfo] = {
             needs_expected_answer=False,
             needs_judge=True,
             needs_embedding=False,
+            judge_calls=2,
         ),
         MetricInfo(
             MetricName.ANSWER_RELEVANCY,
@@ -63,6 +67,7 @@ METRICS: Mapping[MetricName, MetricInfo] = {
             needs_expected_answer=False,
             needs_judge=True,
             needs_embedding=True,
+            judge_calls=3,
         ),
         MetricInfo(
             MetricName.ANSWER_CORRECTNESS,
@@ -72,6 +77,7 @@ METRICS: Mapping[MetricName, MetricInfo] = {
             needs_expected_answer=True,
             needs_judge=True,
             needs_embedding=True,
+            judge_calls=3,
         ),
         MetricInfo(
             MetricName.SEMANTIC_SIMILARITY,
@@ -90,6 +96,7 @@ METRICS: Mapping[MetricName, MetricInfo] = {
             needs_expected_answer=True,
             needs_judge=True,
             needs_embedding=False,
+            judge_calls=5,
         ),
         MetricInfo(
             MetricName.CONTEXT_RECALL,
@@ -99,6 +106,7 @@ METRICS: Mapping[MetricName, MetricInfo] = {
             needs_expected_answer=True,
             needs_judge=True,
             needs_embedding=False,
+            judge_calls=1,
         ),
         MetricInfo(
             MetricName.CONTEXT_RELEVANCE,
@@ -108,6 +116,7 @@ METRICS: Mapping[MetricName, MetricInfo] = {
             needs_expected_answer=False,
             needs_judge=True,
             needs_embedding=False,
+            judge_calls=2,
         ),
     )
 }

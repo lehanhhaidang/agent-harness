@@ -151,6 +151,11 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * AnswerStatus
+ */
+export type AnswerStatus = 'pending' | 'running' | 'done' | 'failed';
+
+/**
  * AnsweredQuestionResponse
  *
  * A question the run asked and the answer it got; secret values read `provided`.
@@ -968,6 +973,20 @@ export type BodyUploadKnowledgeFile = {
      * File
      */
     file: Blob | File;
+};
+
+/**
+ * Body_upload_question_set
+ */
+export type BodyUploadQuestionSet = {
+    /**
+     * File
+     */
+    file: Blob | File;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -1941,7 +1960,7 @@ export type DeploymentAppearanceSchema = {
 /**
  * DeploymentKind
  */
-export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'channel' | 'app_tool' | 'playground' | 'workflow';
+export type DeploymentKind = 'widget' | 'console' | 'standalone' | 'api' | 'channel' | 'app_tool' | 'playground' | 'workflow' | 'evaluation';
 
 /**
  * DeploymentPatchBody
@@ -2432,6 +2451,225 @@ export type EnabledBody = {
      */
     enabled: boolean;
 };
+
+/**
+ * EvaluationAnswerResponse
+ */
+export type EvaluationAnswerResponse = {
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Contexts
+     */
+    contexts: Array<string>;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Latency Ms
+     */
+    latency_ms: number;
+    /**
+     * Problems
+     */
+    problems: Array<MetricProblemResponse>;
+    /**
+     * Scores
+     */
+    scores: {
+        [key in MetricName]?: number;
+    };
+    status: AnswerStatus;
+    /**
+     * Tools
+     */
+    tools: Array<string>;
+};
+
+/**
+ * EvaluationDetailResponse
+ */
+export type EvaluationDetailResponse = {
+    /**
+     * Answers
+     */
+    answers: number;
+    /**
+     * App Id
+     */
+    app_id: string | null;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Comparison
+     */
+    comparison: Array<MetricComparisonResponse>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Done
+     */
+    done: number;
+    embedding: EvaluationModelBody | null;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    judge: EvaluationModelBody | null;
+    /**
+     * Judge Input Tokens
+     */
+    judge_input_tokens: number;
+    /**
+     * Judge Output Tokens
+     */
+    judge_output_tokens: number;
+    /**
+     * Judge Requests
+     */
+    judge_requests: number;
+    /**
+     * Metrics
+     */
+    metrics: Array<MetricName>;
+    /**
+     * Models
+     */
+    models: Array<string>;
+    /**
+     * Question Set Name
+     */
+    question_set_name: string;
+    status: EvaluationStatus;
+    /**
+     * Use Tools
+     */
+    use_tools: boolean;
+    /**
+     * Variants
+     */
+    variants: Array<VariantSummaryResponse>;
+};
+
+/**
+ * EvaluationModelBody
+ */
+export type EvaluationModelBody = {
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Provider
+     */
+    provider: string;
+};
+
+/**
+ * EvaluationResponse
+ */
+export type EvaluationResponse = {
+    /**
+     * Answers
+     */
+    answers: number;
+    /**
+     * App Id
+     */
+    app_id: string | null;
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Done
+     */
+    done: number;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Metrics
+     */
+    metrics: Array<MetricName>;
+    /**
+     * Models
+     */
+    models: Array<string>;
+    /**
+     * Question Set Name
+     */
+    question_set_name: string;
+    status: EvaluationStatus;
+};
+
+/**
+ * EvaluationRowResponse
+ */
+export type EvaluationRowResponse = {
+    /**
+     * Answers
+     *
+     * One per variant, in order.
+     */
+    answers: Array<EvaluationAnswerResponse>;
+    /**
+     * Expected Answer
+     */
+    expected_answer: string | null;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
+ * EvaluationStatus
+ *
+ * pending → running → completed | failed | cancelled. A run that ended can be continued, which sets it back to
+ * pending.
+ */
+export type EvaluationStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 /**
  * ExternalApiBody
@@ -3544,6 +3782,98 @@ export type MessageEnd = {
 export type MessageStatus = 'pending' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'stopped';
 
 /**
+ * MetricComparisonResponse
+ *
+ * The second variant against the first, over questions where both have the score.
+ */
+export type MetricComparisonResponse = {
+    /**
+     * Better
+     */
+    better: number;
+    /**
+     * Compared
+     */
+    compared: number;
+    /**
+     * Difference
+     */
+    difference: number | null;
+    metric: MetricName;
+    /**
+     * Same
+     */
+    same: number;
+    /**
+     * Worse
+     */
+    worse: number;
+};
+
+/**
+ * MetricGroup
+ */
+export type MetricGroup = 'answer' | 'retrieval';
+
+/**
+ * MetricMeanResponse
+ */
+export type MetricMeanResponse = {
+    /**
+     * Mean
+     */
+    mean: number | null;
+    metric: MetricName;
+    /**
+     * Scored
+     */
+    scored: number;
+};
+
+/**
+ * MetricName
+ */
+export type MetricName = 'faithfulness' | 'answer_relevancy' | 'answer_correctness' | 'semantic_similarity' | 'context_precision' | 'context_recall' | 'context_relevance';
+
+/**
+ * MetricProblemResponse
+ */
+export type MetricProblemResponse = {
+    metric: MetricName;
+    problem: ScoreProblem;
+};
+
+/**
+ * MetricResponse
+ */
+export type MetricResponse = {
+    group: MetricGroup;
+    /**
+     * Judge Calls
+     *
+     * About how many judge calls one answer takes.
+     */
+    judge_calls: number;
+    name: MetricName;
+    /**
+     * Needs Contexts
+     */
+    needs_contexts: boolean;
+    /**
+     * Needs Embedding
+     */
+    needs_embedding: boolean;
+    /**
+     * Needs Expected Answer
+     */
+    needs_expected_answer: boolean;
+    /**
+     * Needs Judge
+     */
+    needs_judge: boolean;
+};
+
+/**
  * Mode
  */
 export type Mode = 'node' | 'until' | 'workflow';
@@ -4284,6 +4614,76 @@ export type ProviderResponse = {
 };
 
 /**
+ * QuestionResponse
+ */
+export type QuestionResponse = {
+    /**
+     * Expected Answer
+     */
+    expected_answer: string | null;
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
+ * QuestionSetDetailResponse
+ */
+export type QuestionSetDetailResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Items
+     */
+    items: Array<QuestionResponse>;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Questions
+     */
+    questions: number;
+    /**
+     * With Expected Answer
+     */
+    with_expected_answer: number;
+};
+
+/**
+ * QuestionSetResponse
+ */
+export type QuestionSetResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Questions
+     */
+    questions: number;
+    /**
+     * With Expected Answer
+     */
+    with_expected_answer: number;
+};
+
+/**
  * RateLimitFields
  */
 export type RateLimitFields = {
@@ -4966,6 +5366,13 @@ export type SaveImportRequest = {
 };
 
 /**
+ * ScoreProblem
+ *
+ * Why one metric of one row has no value. The row's other metrics are unaffected.
+ */
+export type ScoreProblem = 'missing_contexts' | 'missing_expected_answer' | 'judge_failed' | 'embedding_failed' | 'no_score';
+
+/**
  * SearchMode
  *
  * How a knowledge base can be searched: by an external service, or locally depending on whether
@@ -5235,6 +5642,36 @@ export type StandaloneSettingsResponse = {
      * History Enabled
      */
     history_enabled: boolean;
+};
+
+/**
+ * StartEvaluationBody
+ */
+export type StartEvaluationBody = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    embedding?: EvaluationModelBody | null;
+    judge?: EvaluationModelBody | null;
+    /**
+     * Metrics
+     */
+    metrics: Array<MetricName>;
+    /**
+     * Question Set Id
+     */
+    question_set_id: string;
+    /**
+     * Use Tools
+     *
+     * Tools really run. False keeps only reading the knowledge.
+     */
+    use_tools?: boolean;
+    /**
+     * Variants
+     */
+    variants: Array<VariantBody>;
 };
 
 /**
@@ -5994,6 +6431,36 @@ export type UploadLimitsResponse = {
 };
 
 /**
+ * UploadedQuestionSetResponse
+ */
+export type UploadedQuestionSetResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ignored Columns
+     */
+    ignored_columns: Array<string>;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Questions
+     */
+    questions: number;
+    /**
+     * With Expected Answer
+     */
+    with_expected_answer: number;
+};
+
+/**
  * Usage
  */
 export type Usage = {
@@ -6063,6 +6530,57 @@ export type ValidationError = {
 
 export type Values = {
     [key: string]: string;
+};
+
+/**
+ * VariantBody
+ */
+export type VariantBody = {
+    /**
+     * None uses the agent's model.
+     */
+    model?: EvaluationModelBody | null;
+    /**
+     * Prompt
+     *
+     * None uses the agent's published prompt.
+     */
+    prompt?: string | null;
+};
+
+/**
+ * VariantSummaryResponse
+ */
+export type VariantSummaryResponse = {
+    /**
+     * Answered
+     */
+    answered: number;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Mean Latency Ms
+     */
+    mean_latency_ms: number | null;
+    /**
+     * Means
+     */
+    means: Array<MetricMeanResponse>;
+    model: EvaluationModelBody;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Prompt
+     */
+    prompt: string;
 };
 
 /**
@@ -8548,6 +9066,373 @@ export type CheckEmbeddingModelResponses = {
 };
 
 export type CheckEmbeddingModelResponse = CheckEmbeddingModelResponses[keyof CheckEmbeddingModelResponses];
+
+export type ListEvaluationMetricsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/metrics';
+};
+
+export type ListEvaluationMetricsResponses = {
+    /**
+     * Response List Evaluation Metrics
+     *
+     * Successful Response
+     */
+    200: Array<MetricResponse>;
+};
+
+export type ListEvaluationMetricsResponse = ListEvaluationMetricsResponses[keyof ListEvaluationMetricsResponses];
+
+export type ListQuestionSetsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/question-sets';
+};
+
+export type ListQuestionSetsResponses = {
+    /**
+     * Response List Question Sets
+     *
+     * Successful Response
+     */
+    200: Array<QuestionSetResponse>;
+};
+
+export type ListQuestionSetsResponse = ListQuestionSetsResponses[keyof ListQuestionSetsResponses];
+
+export type UploadQuestionSetData = {
+    body: BodyUploadQuestionSet;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/question-sets';
+};
+
+export type UploadQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadQuestionSetError = UploadQuestionSetErrors[keyof UploadQuestionSetErrors];
+
+export type UploadQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    201: UploadedQuestionSetResponse;
+};
+
+export type UploadQuestionSetResponse = UploadQuestionSetResponses[keyof UploadQuestionSetResponses];
+
+export type DeleteQuestionSetData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}';
+};
+
+export type DeleteQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteQuestionSetError = DeleteQuestionSetErrors[keyof DeleteQuestionSetErrors];
+
+export type DeleteQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteQuestionSetResponse = DeleteQuestionSetResponses[keyof DeleteQuestionSetResponses];
+
+export type GetQuestionSetData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}';
+};
+
+export type GetQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetQuestionSetError = GetQuestionSetErrors[keyof GetQuestionSetErrors];
+
+export type GetQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuestionSetDetailResponse;
+};
+
+export type GetQuestionSetResponse = GetQuestionSetResponses[keyof GetQuestionSetResponses];
+
+export type ListEvaluationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/runs';
+};
+
+export type ListEvaluationsResponses = {
+    /**
+     * Response List Evaluations
+     *
+     * Successful Response
+     */
+    200: Array<EvaluationResponse>;
+};
+
+export type ListEvaluationsResponse = ListEvaluationsResponses[keyof ListEvaluationsResponses];
+
+export type StartEvaluationData = {
+    body: StartEvaluationBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/runs';
+};
+
+export type StartEvaluationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartEvaluationError = StartEvaluationErrors[keyof StartEvaluationErrors];
+
+export type StartEvaluationResponses = {
+    /**
+     * Successful Response
+     */
+    201: EvaluationResponse;
+};
+
+export type StartEvaluationResponse = StartEvaluationResponses[keyof StartEvaluationResponses];
+
+export type DeleteEvaluationData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}';
+};
+
+export type DeleteEvaluationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteEvaluationError = DeleteEvaluationErrors[keyof DeleteEvaluationErrors];
+
+export type DeleteEvaluationResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteEvaluationResponse = DeleteEvaluationResponses[keyof DeleteEvaluationResponses];
+
+export type GetEvaluationData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}';
+};
+
+export type GetEvaluationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEvaluationError = GetEvaluationErrors[keyof GetEvaluationErrors];
+
+export type GetEvaluationResponses = {
+    /**
+     * Successful Response
+     */
+    200: EvaluationDetailResponse;
+};
+
+export type GetEvaluationResponse = GetEvaluationResponses[keyof GetEvaluationResponses];
+
+export type CancelEvaluationData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/cancel';
+};
+
+export type CancelEvaluationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CancelEvaluationError = CancelEvaluationErrors[keyof CancelEvaluationErrors];
+
+export type CancelEvaluationResponses = {
+    /**
+     * Successful Response
+     */
+    200: EvaluationResponse;
+};
+
+export type CancelEvaluationResponse = CancelEvaluationResponses[keyof CancelEvaluationResponses];
+
+export type DownloadEvaluationResultData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/result';
+};
+
+export type DownloadEvaluationResultErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadEvaluationResultError = DownloadEvaluationResultErrors[keyof DownloadEvaluationResultErrors];
+
+export type DownloadEvaluationResultResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ResumeEvaluationData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/resume';
+};
+
+export type ResumeEvaluationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResumeEvaluationError = ResumeEvaluationErrors[keyof ResumeEvaluationErrors];
+
+export type ResumeEvaluationResponses = {
+    /**
+     * Successful Response
+     */
+    200: EvaluationResponse;
+};
+
+export type ResumeEvaluationResponse = ResumeEvaluationResponses[keyof ResumeEvaluationResponses];
+
+export type ListEvaluationRowsData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: {
+        /**
+         * Offset
+         */
+        offset?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/console/api/evaluation/runs/{evaluation_id}/rows';
+};
+
+export type ListEvaluationRowsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListEvaluationRowsError = ListEvaluationRowsErrors[keyof ListEvaluationRowsErrors];
+
+export type ListEvaluationRowsResponses = {
+    /**
+     * Response List Evaluation Rows
+     *
+     * Successful Response
+     */
+    200: Array<EvaluationRowResponse>;
+};
+
+export type ListEvaluationRowsResponse = ListEvaluationRowsResponses[keyof ListEvaluationRowsResponses];
+
+export type DownloadQuestionSetTemplateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/template';
+};
+
+export type DownloadQuestionSetTemplateResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type ListExternalApisData = {
     body?: never;

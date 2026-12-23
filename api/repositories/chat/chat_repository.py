@@ -519,6 +519,12 @@ class SqlUsageStore:
                 Message.app_id == app_id,
                 Message.created_at >= since,
                 Message.status.in_(TERMINAL_STATUSES),
+                # An evaluation reports its own tokens; this is what the agent's users cost.
+                Message.deployment_id.not_in(
+                    select(Deployment.id).where(
+                        Deployment.app_id == app_id, Deployment.kind == DeploymentKind.EVALUATION
+                    )
+                ),
             )
             .group_by(day)
             .order_by(day)

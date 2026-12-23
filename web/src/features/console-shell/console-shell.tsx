@@ -4,6 +4,7 @@ import {
   BookOpen,
   Cable,
   Cpu,
+  FlaskConical,
   LayoutGrid,
   Moon,
   PanelLeftClose,
@@ -60,6 +61,7 @@ const NAV_GROUPS = [
   {
     label: "nav.groups.operate",
     items: [
+      { href: ROUTES.evaluations, label: "nav.evaluation", icon: FlaskConical },
       { href: ROUTES.approvals, label: "nav.approvals", icon: ShieldCheck },
       { href: ROUTES.auditLog, label: "nav.auditLog", icon: ScrollText },
     ],

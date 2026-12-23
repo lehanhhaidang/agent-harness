@@ -107,13 +107,13 @@ class RunToolsetService:
             if tool.admin is not None and not admin_channel:
                 notices.append(ToolNotice(ADMIN_CONSOLE_ONLY, attached.tool))
                 continue
-            if tool.asks is not None and self._workflow_channel(run):
-                continue  # nobody is chatting; a workflow asks people with an Ask-a-person node (spec P4-05)
+            if tool.asks is not None and self._nobody_chats(run):
+                continue  # a workflow asks people with an Ask-a-person node (spec P4-05)
             tools.append(self._governed(tool, attached, policy, run))
         return tools
 
-    def _workflow_channel(self, run: RunRecord) -> bool:
-        return self._deployment_kind(run) is DeploymentKind.WORKFLOW
+    def _nobody_chats(self, run: RunRecord) -> bool:
+        return self._deployment_kind(run) in (DeploymentKind.WORKFLOW, DeploymentKind.EVALUATION)
 
     def _no_end_user_approval(self, run: RunRecord) -> bool:
         """Workflows and external messaging channels never ask end users to approve tool calls (specs P4-05, P4-08)."""

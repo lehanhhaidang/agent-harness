@@ -27,3 +27,38 @@ class ScoreProblem(StrEnum):
     EMBEDDING_FAILED = "embedding_failed"
     NO_SCORE = "no_score"
     """The library returned no finite score, for example when no statements were found."""
+
+
+class EvaluationStatus(StrEnum):
+    """pending → running → completed | failed | cancelled. A run that ended can be continued, which sets it back to
+    pending."""
+
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+ACTIVE_EVALUATIONS = (EvaluationStatus.PENDING, EvaluationStatus.RUNNING)
+
+
+class AnswerStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class QuestionFileProblem(StrEnum):
+    """Why an uploaded file is not a list of questions."""
+
+    UNSUPPORTED_TYPE = "unsupported_type"
+    TOO_LARGE = "too_large"
+    UNREADABLE = "unreadable"
+    NOT_UTF8 = "not_utf8"
+    NO_QUESTION_COLUMN = "no_question_column"
+    ROW_WITHOUT_QUESTION = "row_without_question"
+    ROW_TOO_LONG = "row_too_long"
+    TOO_MANY_QUESTIONS = "too_many_questions"
+    NO_QUESTIONS = "no_questions"

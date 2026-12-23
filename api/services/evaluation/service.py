@@ -44,27 +44,41 @@ class EvaluationService:
         """Every supported metric with its group and needs, in display order."""
         return list(METRICS.values())
 
-    def score(
+    def check(
         self,
         workspace_id: WorkspaceId,
-        rows: Sequence[EvaluationRow],
         *,
         metrics: Sequence[str],
-        judge: ModelChoice,
+        judge: ModelChoice | None,
         embedding: ModelChoice | None = None,
-    ) -> ScoringResult:
-        """Raises `InvalidEvaluationRequestError` before any provider call; per-metric failures are on the rows."""
+    ) -> "tuple[list[MetricName], JudgeModel | None, WorkspaceEmbedder | None]":
+        """The metrics and the models they need. Raises `InvalidEvaluationRequestError`; calls no provider."""
         names = _metric_names(metrics)
         infos = [METRICS[name] for name in names]
         judge_model = self._judge(workspace_id, judge) if any(i.needs_judge for i in infos) else None
         embedder = None
         if any(i.needs_embedding for i in infos):
             embedder = self._embedder(workspace_id, embedding, [i for i in infos if i.needs_embedding])
+        return names, judge_model, embedder
+
+    def score(
+        self,
+        workspace_id: WorkspaceId,
+        rows: Sequence[EvaluationRow],
+        *,
+        metrics: Sequence[str],
+        judge: ModelChoice | None,
+        embedding: ModelChoice | None = None,
+    ) -> ScoringResult:
+        """Raises `InvalidEvaluationRequestError` before any provider call; per-metric failures are on the rows."""
+        names, judge_model, embedder = self.check(workspace_id, metrics=metrics, judge=judge, embedding=embedding)
         if not rows:
             return ScoringResult(rows=[])
         return self.scorer.score(rows, names, judge_model, embedder)
 
-    def _judge(self, workspace_id: WorkspaceId, choice: ModelChoice) -> JudgeModel:
+    def _judge(self, workspace_id: WorkspaceId, choice: ModelChoice | None) -> JudgeModel:
+        if choice is None:
+            raise InvalidEvaluationRequestError("judge_not_configured", "Choose a judge model for these metrics.")
         credentials = self.credentials.get(workspace_id, choice.provider)
         if credentials is None or not choice.model.strip():
             raise InvalidEvaluationRequestError(
