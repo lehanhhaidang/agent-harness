@@ -422,6 +422,78 @@
         "title": "ApiKeyResponse",
         "type": "object"
       },
+      "AppChannelResponse": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The messaging platform of a `channel` deployment.",
+            "title": "Channel"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DeploymentKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "channel",
+          "name",
+          "enabled"
+        ],
+        "title": "AppChannelResponse",
+        "type": "object"
+      },
+      "AppDeletionResponse": {
+        "properties": {
+          "channels": {
+            "description": "They stop working when the app is deleted.",
+            "items": {
+              "$ref": "#/components/schemas/AppChannelResponse"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "conversation_count": {
+            "title": "Conversation Count",
+            "type": "integer"
+          },
+          "used_by": {
+            "description": "Empty when the app can be deleted now.",
+            "items": {
+              "$ref": "#/components/schemas/AppUseResponse"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "used_by",
+          "channels",
+          "conversation_count"
+        ],
+        "title": "AppDeletionResponse",
+        "type": "object"
+      },
       "AppKnowledgeBody": {
         "properties": {
           "filters": {
@@ -729,6 +801,39 @@
           "limits"
         ],
         "title": "AppToolsResponse",
+        "type": "object"
+      },
+      "AppUseKind": {
+        "description": "What keeps an app from being deleted.",
+        "enum": [
+          "workflow",
+          "agent",
+          "evaluation"
+        ],
+        "title": "AppUseKind",
+        "type": "string"
+      },
+      "AppUseResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AppUseKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "AppUseResponse",
         "type": "object"
       },
       "ApprovalDecision": {
@@ -1317,6 +1422,7 @@
           "input.declined",
           "input.cancelled",
           "input.expired",
+          "agent.deleted",
           "workflow.published",
           "workflow.turned_on",
           "workflow.turned_off",
@@ -12689,6 +12795,41 @@
       }
     },
     "/console/api/apps/{app_id}": {
+      "delete": {
+        "description": "Delete the app with its channels and conversations, for good.\n\nRefused with `app_in_use` (and what uses it in `used_by`) while something else uses the app.",
+        "operationId": "delete_app",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete App",
+        "tags": [
+          "apps"
+        ]
+      },
       "get": {
         "operationId": "get_app",
         "parameters": [
@@ -12777,6 +12918,50 @@
           }
         },
         "summary": "Update App",
+        "tags": [
+          "apps"
+        ]
+      }
+    },
+    "/console/api/apps/{app_id}/deletion": {
+      "get": {
+        "description": "What deleting the app would take away, and what keeps it from being deleted.",
+        "operationId": "preview_app_deletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "App Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppDeletionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview App Deletion",
         "tags": [
           "apps"
         ]

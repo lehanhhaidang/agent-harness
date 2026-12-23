@@ -25,6 +25,7 @@ from services.apps.contracts import (
     PromptConflictError,
     PromptVersionNotFoundError,
 )
+from services.apps.deletion import AppInUseError
 from services.channels.contracts import (
     ChannelRefusedError,
     ChannelsError,
@@ -315,6 +316,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     WebhookBodyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_body"),
     InvalidInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_inputs"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),
+    AppInUseError: (status.HTTP_409_CONFLICT, "app_in_use"),
     AppNameTakenError: (status.HTTP_409_CONFLICT, "app_name_taken"),
     InvalidAppSettingsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_app_settings"),
     EmptyPromptError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "empty_prompt"),
@@ -387,7 +389,7 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
             status_code = status.HTTP_409_CONFLICT
     if isinstance(error, InvalidGraphError):
         content["reason"] = error.reason
-    if isinstance(error, ConnectionInUseError):
+    if isinstance(error, ConnectionInUseError | AppInUseError):
         content["used_by"] = [{"kind": u.kind, "id": str(u.id), "name": u.name} for u in error.used_by]
     if isinstance(error, PropertyFieldInUseError):
         content["field"] = error.field_name

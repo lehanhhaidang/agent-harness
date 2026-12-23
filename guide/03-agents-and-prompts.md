@@ -84,3 +84,13 @@ Everyone who can chat with an agent gets the same prompt, knowledge, and tools. 
 ## Usage
 
 The agent's **Usage** page shows, per day in UTC, over the last 7, 30, or 90 days: messages, failed messages, input tokens, output tokens, and cached tokens.
+
+## Deleting an agent
+
+Open the agent's **Settings** page, select **Delete**, and type the agent's name to confirm. Its prompts, deployments, and conversations are deleted with it, and this cannot be undone. The audit log keeps its events.
+
+An agent that something else still uses cannot be deleted. The dialog lists what to change first, with links:
+
+- workflows whose draft or published version uses it, even when the workflow is turned off
+- other agents that call it as a tool
+- evaluations that are still running

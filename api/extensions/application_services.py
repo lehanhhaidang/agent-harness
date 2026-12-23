@@ -102,6 +102,7 @@ from repositories.admin_tools.admin_repository import SqlAdminTools
 from repositories.api_keys.api_key_repository import SqlApiKeyStore
 from repositories.approvals.approval_repository import SqlApprovalStore
 from repositories.apps.app_repository import SqlAppStore
+from repositories.apps.deletion_repository import SqlAppDeletionStore
 from repositories.apps.prompt_repository import SqlPromptStore
 from repositories.audit.audit_repository import SqlAuditLog
 from repositories.channels.connection_repository import (
@@ -150,6 +151,7 @@ from services.accounts.setup import SetupService
 from services.admin_tools.service import AdminToolService, LateAdminTools, ProviderKeyHandler
 from services.api_keys.service import ApiAdmissionService, ApiKeyService
 from services.approvals.service import ApprovalService
+from services.apps.deletion import AppDeletionService
 from services.apps.service import AppService, PromptService
 from services.audit.service import AuditService
 from services.channels.chat import ChannelChatService, ChannelDeploymentLifecycle
@@ -279,6 +281,7 @@ class ApplicationServices:
     mcp_oauth: McpOAuthService
     mcp_tools: McpToolService
     apps: AppService
+    app_deletion: AppDeletionService
     deployments: DeploymentService
     prompts: PromptService
     widget: WidgetAdmissionService
@@ -659,6 +662,16 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         mcp_tools=mcp_tools,
         apps=AppService(apps=app_store, catalog=catalog, providers=providers),
+        app_deletion=AppDeletionService(
+            store=SqlAppDeletionStore(session_factory),
+            deployments=SqlDeploymentStore(session_factory),
+            channels=channel_lifecycle,
+            files=files,
+            stop_flags=stop_flags,
+            events=run_events,
+            run_ended=run_ended,
+            clock=utcnow,
+        ),
         deployments=DeploymentService(
             store=SqlDeploymentStore(session_factory),
             accounts=accounts,

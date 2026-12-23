@@ -5,12 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type AppResponse,
   createAppMutation,
+  deleteAppMutation,
   getActiveConsoleDeploymentOptions,
   getAppOptions,
   getAppQueryKey,
   listAppDeploymentsOptions,
   listAppsOptions,
   listAppsQueryKey,
+  listAppToolsQueryKey,
+  listConnectionsQueryKey,
   updateAppMutation,
 } from "@/shared/api";
 
@@ -57,4 +60,18 @@ export function useCreateApp() {
 export function useUpdateApp() {
   const storeApp = useStoreApp();
   return useMutation({ ...updateAppMutation(), onSuccess: storeApp });
+}
+
+/** Its tools go with the agent, and its channel connections are free again. */
+export function useDeleteApp() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...deleteAppMutation(),
+    onSuccess: () =>
+      Promise.all(
+        [listAppsQueryKey(), listAppToolsQueryKey(), listConnectionsQueryKey()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
 }

@@ -30,6 +30,7 @@ class AuditAction(StrEnum):
     INPUT_DECLINED = "input.declined"
     INPUT_CANCELLED = "input.cancelled"
     INPUT_EXPIRED = "input.expired"
+    AGENT_DELETED = "agent.deleted"
     WORKFLOW_PUBLISHED = "workflow.published"
     WORKFLOW_TURNED_ON = "workflow.turned_on"
     WORKFLOW_TURNED_OFF = "workflow.turned_off"

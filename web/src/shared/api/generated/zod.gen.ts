@@ -134,6 +134,26 @@ export const zAppToolResponse = z.object({
 });
 
 /**
+ * AppUseKind
+ *
+ * What keeps an app from being deleted.
+ */
+export const zAppUseKind = z.enum([
+    'workflow',
+    'agent',
+    'evaluation'
+]);
+
+/**
+ * AppUseResponse
+ */
+export const zAppUseResponse = z.object({
+    id: z.uuid(),
+    kind: zAppUseKind,
+    name: z.string()
+});
+
+/**
  * ApprovalDecision
  */
 export const zApprovalDecision = z.enum(['approve', 'reject']);
@@ -189,6 +209,7 @@ export const zAuditAction = z.enum([
     'input.declined',
     'input.cancelled',
     'input.expired',
+    'agent.deleted',
     'workflow.published',
     'workflow.turned_on',
     'workflow.turned_off',
@@ -637,6 +658,26 @@ export const zDeploymentKind = z.enum([
     'workflow',
     'evaluation'
 ]);
+
+/**
+ * AppChannelResponse
+ */
+export const zAppChannelResponse = z.object({
+    channel: z.string().nullable(),
+    enabled: z.boolean(),
+    id: z.uuid(),
+    kind: zDeploymentKind,
+    name: z.string()
+});
+
+/**
+ * AppDeletionResponse
+ */
+export const zAppDeletionResponse = z.object({
+    channels: z.array(zAppChannelResponse),
+    conversation_count: z.int(),
+    used_by: z.array(zAppUseResponse)
+});
 
 /**
  * DiscordReplyScope
@@ -3817,6 +3858,15 @@ export const zCreateAppBody2 = zCreateAppBody;
  */
 export const zCreateAppResponse = zAppResponse;
 
+export const zDeleteAppPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteAppResponse = z.void();
+
 export const zGetAppPath = z.object({
     app_id: z.uuid()
 });
@@ -3836,6 +3886,15 @@ export const zUpdateAppPath = z.object({
  * Successful Response
  */
 export const zUpdateAppResponse = zAppResponse;
+
+export const zPreviewAppDeletionPath = z.object({
+    app_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zPreviewAppDeletionResponse = zAppDeletionResponse;
 
 export const zListAppDeploymentsPath = z.object({
     app_id: z.uuid()
