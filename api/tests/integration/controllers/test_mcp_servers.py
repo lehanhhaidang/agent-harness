@@ -17,7 +17,7 @@ from services.mcp.contracts import McpTokens
 from services.mcp.run import McpToolService
 from tests.fakes.mcp import FOUND, FakeConnector, FakeGateway, LiveMcpServer, live_mcp_server, loopback_outbound
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 SECRET = "crm-key-0123456789"
 
 

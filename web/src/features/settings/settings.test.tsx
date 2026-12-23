@@ -12,7 +12,8 @@ import { UploadsPage } from "./uploads-page";
 
 const route = vi.hoisted(() => ({ path: "/settings/general" }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.path }));
-vi.mock("@/features/session", () => ({
+vi.mock("@/features/session", async () => ({
+  ...(await import("@/features/session/new-password-field")),
   useCurrentAdmin: () => ({ name: "An", email: "an@example.com", workspace_name: "Acme" }),
 }));
 
@@ -59,11 +60,11 @@ it("changes the password with the current one", () => {
   show(<AccountPage />);
 
   fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old-one" } });
-  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new-password" } });
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "New-password1" } });
   submitWith("Change password");
 
   expect(calls.password.mock.calls[0]?.[0]).toEqual({
-    body: { current_password: "old-one", new_password: "new-password" },
+    body: { current_password: "old-one", new_password: "New-password1" },
   });
 });
 

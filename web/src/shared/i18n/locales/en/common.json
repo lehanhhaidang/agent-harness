@@ -23,7 +23,14 @@
     "email": "Email",
     "name": "Name",
     "password": "Password",
-    "passwordHint": "At least 8 characters."
+    "passwordHint": "At least 8 characters, with an upper-case letter, a lower-case letter, and a number.",
+    "passwordRules": {
+      "length": "At least 8 characters",
+      "upper": "An upper-case letter",
+      "lower": "A lower-case letter",
+      "digit": "A number",
+      "met": "(met)"
+    }
   },
   "errors": {
     "unknown": "Something went wrong. Check your connection and try again.",

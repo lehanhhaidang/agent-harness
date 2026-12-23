@@ -27,7 +27,7 @@ from tests.fakes.chat import CITE_ALL, ScriptedRunner
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 from tests.integration.controllers.test_widget_chat import InlineQueue, sse
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 HR_TEXT = "Nhân viên chính thức được nghỉ phép 15 ngày mỗi năm. 正式员工每年有十五天年假。"
 SALES_TEXT = "Hoa hồng bán hàng quý này là 7 phần trăm doanh thu. 本季度销售佣金为收入的百分之七。"
 

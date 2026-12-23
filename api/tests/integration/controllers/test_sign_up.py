@@ -3,8 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
-VISITOR = {"workspace_name": "Mine", "email": "Visitor@example.com", "name": "Visitor", "password": "visitor-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
+VISITOR = {"workspace_name": "Mine", "email": "Visitor@example.com", "name": "Visitor", "password": "Visitor-password1"}
 MAX_PER_HOUR = 3
 
 

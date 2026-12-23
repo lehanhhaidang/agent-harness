@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 
 
 def signed_in(client: TestClient) -> dict[str, str]:

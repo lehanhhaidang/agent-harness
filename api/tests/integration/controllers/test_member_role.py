@@ -2,9 +2,9 @@
 
 from fastapi.testclient import TestClient
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
-ADMIN = {"email": "admin@example.com", "name": "Admin", "password": "admin-password", "role": "admin"}
-STAFF = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
+ADMIN = {"email": "admin@example.com", "name": "Admin", "password": "Admin-password1", "role": "admin"}
+STAFF = {"email": "staff@example.com", "name": "Staff", "password": "Staff-password1", "role": "member"}
 
 
 def sign_in(client: TestClient, email: str, password: str) -> dict[str, str]:

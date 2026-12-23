@@ -31,7 +31,7 @@ To read scanned PDFs, the operator can also start an OCR reader (`--profile unst
 
 The first time you open the Admin UI, it shows **Set up Agent Harness**:
 
-1. Enter the **Workspace name**, your **Name**, **Email**, and **Password** (at least 8 characters).
+1. Enter the **Workspace name**, your **Name**, **Email**, and **Password**. A password needs at least 8 characters, with an upper-case letter, a lower-case letter, and a number; this applies to every account.
 2. If the server set `INIT_PASSWORD`, also enter it as the **Setup password**.
 3. Click **Create owner**, then sign in.
 

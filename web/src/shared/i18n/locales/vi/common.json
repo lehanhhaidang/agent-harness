@@ -23,7 +23,14 @@
     "email": "Email",
     "name": "Tên",
     "password": "Mật khẩu",
-    "passwordHint": "Ít nhất 8 ký tự."
+    "passwordHint": "Ít nhất 8 ký tự, có chữ hoa, chữ thường và số.",
+    "passwordRules": {
+      "length": "Ít nhất 8 ký tự",
+      "upper": "Có chữ hoa",
+      "lower": "Có chữ thường",
+      "digit": "Có số",
+      "met": "(đạt)"
+    }
   },
   "errors": {
     "unknown": "Đã có lỗi. Kiểm tra kết nối rồi thử lại.",

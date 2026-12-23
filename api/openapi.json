@@ -1866,6 +1866,7 @@
             "type": "string"
           },
           "new_password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "New Password",
@@ -7119,6 +7120,7 @@
             "type": "string"
           },
           "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "Password",
@@ -9896,6 +9898,7 @@
             "type": "string"
           },
           "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "Password",
@@ -9990,6 +9993,7 @@
             "type": "string"
           },
           "password": {
+            "description": "With at least one upper-case letter, one lower-case letter, and one digit.",
             "maxLength": 128,
             "minLength": 8,
             "title": "Password",

@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 API = "/console/api"
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
-VISITOR = {"workspace_name": "Mine", "email": "visitor@example.com", "name": "Visitor", "password": "visitor-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
+VISITOR = {"workspace_name": "Mine", "email": "visitor@example.com", "name": "Visitor", "password": "Visitor-password1"}
 
 
 def csrf(client: TestClient) -> dict[str, str]:

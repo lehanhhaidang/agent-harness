@@ -14,7 +14,7 @@ from services.chat.contracts import ConversationId, NewRun, Owner
 from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
 from tests.integration.controllers.test_widget_chat import add_widget
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 HOST_ORIGIN = "https://host.example"
 
 
@@ -135,7 +135,7 @@ def test_standalone_public_and_private_modes_end_to_end(client: TestClient) -> N
     app = client.post("/console/api/apps", json={"name": "Docs Bot"}, headers=csrf).json()
     client.post(
         "/console/api/members",
-        json={"email": "admin2@example.com", "name": "Admin Two", "password": "admin2-password"},
+        json={"email": "admin2@example.com", "name": "Admin Two", "password": "Admin2-password1"},
         headers=csrf,
     )
 
@@ -204,7 +204,7 @@ def test_standalone_public_and_private_modes_end_to_end(client: TestClient) -> N
     assert client.post(f"/console/api/deployments/standalone/{code}/session").status_code == 401
 
     # Another member of the workspace opens it too.
-    client.post("/console/api/login", json={"email": "admin2@example.com", "password": "admin2-password"})
+    client.post("/console/api/login", json={"email": "admin2@example.com", "password": "Admin2-password1"})
     admin_csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}
     other = client.post(f"/console/api/deployments/standalone/{code}/session", headers=admin_csrf)
     assert other.json()["caller"]["attributes"]["email"] == "admin2@example.com"

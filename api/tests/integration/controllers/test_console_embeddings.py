@@ -9,7 +9,7 @@ from services.embeddings.contracts import EmbeddingError, RawEmbeddings
 
 DEFAULT_URL = "/console/api/embedding-providers/default"
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 
 
 def signed_in(client: TestClient) -> dict[str, str]:

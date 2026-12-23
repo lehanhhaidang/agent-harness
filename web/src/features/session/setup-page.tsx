@@ -17,6 +17,7 @@ import {
 } from "@/shared/ui";
 
 import { AuthCard } from "./auth-card";
+import { NewPasswordField } from "./new-password-field";
 import { useRunSetup, useSetupStatus } from "./session-queries";
 
 /** First-run form that creates the workspace and its owner. */
@@ -77,16 +78,7 @@ function SetupForm({ initPasswordRequired }: { initPasswordRequired: boolean }) 
       <Field label={t("fields.email")}>
         <FieldControl name="email" type="email" autoComplete="email" required />
       </Field>
-      <Field label={t("fields.password")} description={t("fields.passwordHint")}>
-        <FieldControl
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          maxLength={128}
-        />
-      </Field>
+      <NewPasswordField label={t("fields.password")} />
       {initPasswordRequired ? (
         <Field label={t("setup.initPassword")} description={t("setup.initPasswordHint")}>
           <FieldControl name="init_password" type="password" required />

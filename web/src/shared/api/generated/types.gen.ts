@@ -1123,6 +1123,8 @@ export type ChangePasswordRequest = {
     current_password: string;
     /**
      * New Password
+     *
+     * With at least one upper-case letter, one lower-case letter, and one digit.
      */
     new_password: string;
 };
@@ -4189,6 +4191,8 @@ export type NewMemberRequest = {
     name: string;
     /**
      * Password
+     *
+     * With at least one upper-case letter, one lower-case letter, and one digit.
      */
     password: string;
     /**
@@ -5872,6 +5876,8 @@ export type SetupRequest = {
     name: string;
     /**
      * Password
+     *
+     * With at least one upper-case letter, one lower-case letter, and one digit.
      */
     password: string;
     /**
@@ -5938,6 +5944,8 @@ export type SignUpRequest = {
     name: string;
     /**
      * Password
+     *
+     * With at least one upper-case letter, one lower-case letter, and one digit.
      */
     password: string;
     /**

@@ -33,7 +33,7 @@ STAFF_TEXT = "Nhân viên chính thức được nghỉ phép 15 ngày mỗi nă
 GUEST_TEXT = "Cửa hàng mở cửa từ 8 giờ sáng đến 9 giờ tối mỗi ngày."
 QUESTION = "nghỉ phép bao nhiêu ngày và cửa hàng mở cửa lúc mấy giờ"
 HOST_ORIGIN = "https://intranet.example"
-MEMBER = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
+MEMBER = {"email": "staff@example.com", "name": "Staff", "password": "Staff-password1", "role": "member"}
 SESSION_ID = "visitor-5f0e2c7a-4b1d-4e8a-9c3f-2d6b8a1e"
 WORKFLOW = Path(__file__).resolve().parents[4] / "docs" / "examples" / "n8n-telegram" / "workflow.json"
 

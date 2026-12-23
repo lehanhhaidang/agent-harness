@@ -10,8 +10,9 @@ from controllers.client_ip import ClientIpDep
 from controllers.console.admission import AccountDep, AdminDep
 from controllers.console.cookies import REFRESH_COOKIE, clear_session_cookies, read_cookie, set_session_cookies
 from controllers.console.errors import console_error_response
+from controllers.console.passwords import NewPassword
 from extensions.dependencies import ServicesDep
-from services.accounts.contracts import PASSWORD_MAX, PASSWORD_MIN, InvalidSessionError, LoginCandidate, SessionTokens
+from services.accounts.contracts import PASSWORD_MAX, InvalidSessionError, LoginCandidate, SessionTokens
 from services.accounts.registration import SignUpInput
 
 router = APIRouter(prefix="/console/api", tags=["auth"])
@@ -26,7 +27,7 @@ class SignUpRequest(BaseModel):
     workspace_name: str = Field(min_length=1, max_length=255)
     name: str = Field(min_length=1, max_length=255)
     email: EmailStr
-    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    password: NewPassword
 
 
 class SessionResponse(BaseModel):
@@ -49,7 +50,7 @@ class RenameRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=PASSWORD_MAX)
-    new_password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    new_password: NewPassword
 
 
 def _me(member: LoginCandidate) -> MeResponse:

@@ -46,8 +46,13 @@ from services.mcp.contracts import McpConnection, McpOAuth, McpServerId
 from tests.integration.controllers.test_console_tool_imports import import_body, shop
 
 API = "/console/api"
-OWNER = {"workspace_name": "First", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
-VISITOR = {"workspace_name": "Second", "email": "visitor@example.com", "name": "Visitor", "password": "visitor-pass"}
+OWNER = {"workspace_name": "First", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
+VISITOR = {
+    "workspace_name": "Second",
+    "email": "visitor@example.com",
+    "name": "Visitor",
+    "password": "Visitor-password1",
+}
 HTTP_TOOL = {"name": "stock", "description": "Stock", "url": "https://api.shop.example.com/stock"}
 EXTERNAL = {"name": "Wiki", "endpoint": "https://wiki.example.com", "api_key": "wiki-key-0123456789"}
 LLM_URL = "https://llm.example.com/v1"
@@ -260,7 +265,7 @@ class Seeder:
         api = self.post(f"/apps/{app}/deployments", {"kind": "api", "name": "Server"})["id"]
         key = self.post(f"/deployments/{api}/api-keys", {"name": "Key", "identity_mode": "server_key"})
         self.post(f"/apps/{app}/tools", {"tool": "calculate"})
-        member = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
+        member = {"email": "staff@example.com", "name": "Staff", "password": "Staff-password1", "role": "member"}
         return {
             **self.lent_model(),
             "app_id": app,

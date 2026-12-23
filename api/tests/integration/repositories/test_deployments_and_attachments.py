@@ -17,7 +17,7 @@ from services.chat.contracts import NewRun, Owner, RunNotFoundError
 from services.files.contracts import FileId
 from tests.integration.controllers.test_widget_chat import add_widget
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 
 
 def _seed_workspace_and_app(session_factory: sessionmaker[Session]) -> tuple[WorkspaceId, AppId]:

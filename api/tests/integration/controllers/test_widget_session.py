@@ -10,7 +10,7 @@ from tests.integration.controllers.test_widget_chat import add_widget
 
 HOST_ORIGIN = "https://host.example"
 
-OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "owner-password"}
+OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
 
 
 @pytest.fixture(scope="module")

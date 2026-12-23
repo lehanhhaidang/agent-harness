@@ -8,10 +8,11 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, EmailStr, Field
 
 from controllers.console.admission import AdminDep
+from controllers.console.passwords import NewPassword
 from enums.accounts import WorkspaceRole
 from extensions.dependencies import ServicesDep
 from libs.caller import AccountId
-from services.accounts.contracts import PASSWORD_MAX, PASSWORD_MIN, MemberRecord
+from services.accounts.contracts import MemberRecord
 from services.accounts.members import NewMemberInput
 
 router = APIRouter(prefix="/console/api/members", tags=["members"])
@@ -29,7 +30,7 @@ class MemberResponse(BaseModel):
 class NewMemberRequest(BaseModel):
     email: EmailStr
     name: str = Field(min_length=1, max_length=255)
-    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    password: NewPassword
     role: Literal["admin", "member"] = Field(
         default="admin", description="`member` may only chat on private standalone pages."
     )
