@@ -3,10 +3,11 @@
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictStr
 
 from controllers.console.admission import AdminDep
-from enums.knowledge import FusionMode, RetrievalMethod, RetrievalMode
+from domain.knowledge.properties import MAX_CONDITIONS, PropertyCondition
+from enums.knowledge import FusionMode, PropertyOperator, RetrievalMethod, RetrievalMode
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
@@ -22,6 +23,28 @@ from services.retrieval.contracts import (
 router = APIRouter(prefix="/console/api", tags=["retrieval"])
 
 
+class PropertyConditionBody(BaseModel):
+    """One condition on a document property. A document without a value matches only `empty` or with `or_empty`."""
+
+    field: str = Field(max_length=40)
+    operator: PropertyOperator
+    value: StrictStr | StrictFloat | list[StrictStr] | None = None
+    """A list for `in`, nothing for `empty` and `not_empty`; dates are `YYYY-MM-DD` or `today` (in UTC)."""
+    or_empty: bool = False
+
+
+def _condition(body: PropertyConditionBody) -> PropertyCondition:
+    value = tuple(body.value) if isinstance(body.value, list) else body.value
+    return PropertyCondition(body.field, body.operator, value, or_empty=body.or_empty)
+
+
+def _condition_body(condition: PropertyCondition) -> PropertyConditionBody:
+    value = list(condition.value) if isinstance(condition.value, tuple) else condition.value
+    return PropertyConditionBody(
+        field=condition.field, operator=condition.operator, value=value, or_empty=condition.or_empty
+    )
+
+
 class RetrievalTestBody(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
     method: RetrievalMethod = RetrievalMethod.HYBRID
@@ -32,6 +55,8 @@ class RetrievalTestBody(BaseModel):
     rerank_enabled: bool = False
     rerank_provider: str | None = Field(default=None, max_length=64)
     rerank_model: str | None = Field(default=None, max_length=200)
+    filters: list[PropertyConditionBody] = Field(default_factory=list, max_length=MAX_CONDITIONS)
+    """Search only documents that match every condition."""
 
 
 class MatchedChildResponse(BaseModel):
@@ -102,6 +127,7 @@ def test_retrieval(
             rerank_provider=body.rerank_provider,
             rerank_model=body.rerank_model,
         ),
+        [_condition(c) for c in body.filters],
     )
     return _result(result)
 
@@ -148,9 +174,16 @@ class AppRetrievalBody(BaseModel):
     query_rewrite_enabled: bool = True
 
 
+class AppKnowledgeFilterBody(BaseModel):
+    knowledge_base_id: UUID
+    conditions: list[PropertyConditionBody] = Field(max_length=MAX_CONDITIONS)
+
+
 class AppKnowledgeBody(BaseModel):
     knowledge_base_ids: list[UUID] = Field(default_factory=list, max_length=MAX_KNOWLEDGE_BASES_PER_APP)
     retrieval: AppRetrievalBody = Field(default_factory=AppRetrievalBody)
+    filters: list[AppKnowledgeFilterBody] = Field(default_factory=list, max_length=MAX_KNOWLEDGE_BASES_PER_APP)
+    """Conditions on document properties, per linked base, applied to every search of the app."""
 
 
 @router.get("/apps/{app_id}/knowledge", response_model=AppKnowledgeBody)
@@ -166,6 +199,9 @@ def set_app_knowledge(
     knowledge = AppKnowledge(
         knowledge_base_ids=tuple(KnowledgeBaseId(i) for i in body.knowledge_base_ids),
         retrieval=AppRetrievalSettings(**body.retrieval.model_dump()),
+        filters={
+            KnowledgeBaseId(f.knowledge_base_id): tuple(_condition(c) for c in f.conditions) for f in body.filters
+        },
     )
     return _knowledge(services.app_knowledge.set(caller, AppId(app_id), knowledge))
 
@@ -187,4 +223,8 @@ def _knowledge(knowledge: AppKnowledge) -> AppKnowledgeBody:
             retrieval_mode=r.retrieval_mode,
             query_rewrite_enabled=r.query_rewrite_enabled,
         ),
+        filters=[
+            AppKnowledgeFilterBody(knowledge_base_id=kb_id, conditions=[_condition_body(c) for c in conditions])
+            for kb_id, conditions in knowledge.filters.items()
+        ],
     )

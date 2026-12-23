@@ -4,12 +4,13 @@ Every caller of an app reads all of the app's knowledge bases; per-user access c
 Access module (spec AC-01).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, NewType, Protocol
 from uuid import UUID
 
+from domain.knowledge.properties import PropertyCondition, PropertyField, PropertyValue
 from enums.knowledge import (
     ChunkMode,
     DocumentStatus,
@@ -134,6 +135,9 @@ class AppKnowledge:
     knowledge_base_ids: tuple[KnowledgeBaseId, ...] = ()
     """In the order the admin listed them; empty means the app answers without knowledge."""
     retrieval: AppRetrievalSettings = field(default_factory=AppRetrievalSettings)
+    filters: Mapping[KnowledgeBaseId, tuple[PropertyCondition, ...]] = field(default_factory=dict)
+    """Conditions on document properties, per linked base, that every search of the app applies. Bases without
+    conditions are left out."""
 
 
 # ---------- records ----------
@@ -147,6 +151,8 @@ class KnowledgeBaseRecord:
     """None until the first document is embedded with the current model."""
     document_count: int
     created_at: datetime
+    property_fields: tuple[PropertyField, ...] = ()
+    """The properties its documents may have, in the admin's order; always empty for an external base."""
 
     @property
     def search_mode(self) -> SearchMode:
@@ -181,6 +187,8 @@ class DocumentRecord:
     """From the last indexing: a legacy font (`legacy_vietnamese_font`), no embedding model (`no_embedding_model`)."""
     progress: IndexingProgress | None = None
     """Present while `status` is `embedding` and live progress is available; None otherwise."""
+    properties: Mapping[str, PropertyValue] = field(default_factory=dict)
+    """Values of the base's property fields; a field without a value is absent."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,6 +221,18 @@ class NewDocument:
     """None for documents the harness adds itself (the Setup Agent's guide)."""
     status: DocumentStatus = DocumentStatus.QUEUED
     """`PENDING` when uploaded without starting indexing immediately."""
+
+
+@dataclass(frozen=True, slots=True)
+class PropertyChange:
+    """New property values for documents of one base, checked against `fields`."""
+
+    workspace_id: WorkspaceId
+    knowledge_base_id: KnowledgeBaseId
+    document_ids: tuple[DocumentId, ...]
+    fields: tuple[PropertyField, ...]
+    values: Mapping[str, PropertyValue | None]
+    """None removes the value; fields left out keep theirs."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,6 +288,23 @@ class InvalidKnowledgeSettingsError(KnowledgeError):
     message = "Some knowledge base settings are invalid."
 
 
+class PropertyFieldInUseError(KnowledgeError):
+    """`used_by` names the apps whose conditions use the field."""
+
+    def __init__(self, field_name: str, used_by: tuple[str, ...]) -> None:
+        super().__init__(f'The field "{field_name}" is used in the conditions of: {", ".join(used_by)}.')
+        self.field_name = field_name
+        self.used_by = used_by
+
+
+class PropertyFieldHasValuesError(KnowledgeError):
+    message = "The type of a field cannot change while documents have values for it."
+
+
+class PropertyFieldsChangedError(KnowledgeError):
+    message = "The fields of a knowledge base changed meanwhile. Reload and try again."
+
+
 class PendingFileNotFoundError(KnowledgeError):
     message = "This uploaded file does not exist or is already part of a knowledge base."
 
@@ -312,6 +349,16 @@ class KnowledgeStore(Protocol):
         """Raises `KnowledgeBaseNameTakenError`. See the embedding invariant above."""
         ...
 
+    def set_property_fields(
+        self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, fields: Sequence[PropertyField]
+    ) -> KnowledgeBaseRecord:
+        """Replace the base's property fields. Documents lose their values of removed fields.
+
+        Raises `PropertyFieldInUseError` when a removed or retyped field is in an app's conditions, and
+        `PropertyFieldHasValuesError` when a retyped field has values.
+        """
+        ...
+
     def delete_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> RemovedFiles:
         """Deletes its documents, segments, and file rows."""
         ...
@@ -348,6 +395,14 @@ class KnowledgeStore(Protocol):
     def set_document_enabled(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId, enabled: bool
     ) -> DocumentRecord: ...
+
+    def change_document_properties(self, change: PropertyChange) -> list[DocumentRecord]:
+        """Apply the change to every document named, or to none, and return them in the given order.
+
+        Never queues indexing. Raises `DocumentNotFoundError`, or `PropertyFieldsChangedError` when the base's
+        fields are no longer `change.fields`.
+        """
+        ...
 
     def delete_document(
         self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId
@@ -419,6 +474,12 @@ class IndexingCancelStore(Protocol):
         ...
 
 
+class KnowledgeBaseSource(Protocol):
+    def get_knowledge_base(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId) -> KnowledgeBaseRecord:
+        """Raises `KnowledgeBaseNotFoundError`."""
+        ...
+
+
 class AppKnowledgeStore(Protocol):
     def get_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
         """Raises `AppNotFoundError`. Defaults when the app has never been configured."""
@@ -427,7 +488,8 @@ class AppKnowledgeStore(Protocol):
     def set_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId, knowledge: AppKnowledge) -> AppKnowledge:
         """Replace the app's knowledge bases and settings in one transaction.
 
-        Raises `AppNotFoundError`, or `KnowledgeBaseNotFoundError` when a knowledge base is not in the workspace.
+        Raises `AppNotFoundError`, `KnowledgeBaseNotFoundError` when a knowledge base is not in the workspace, or
+        `PropertyFieldsChangedError` when a condition is on a field its base no longer has.
         """
         ...
 

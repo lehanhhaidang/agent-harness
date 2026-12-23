@@ -92,6 +92,10 @@ class RecordingToolPlugin:
             return self.describe(context)
         return next(s.model_description for s in self.spec.tools if s.name == tool)
 
+    def model_parameters(self, tool: str, context: ToolContext) -> Mapping[str, Any]:
+        del context
+        return next(s.parameters for s in self.spec.tools if s.name == tool)
+
     def check_connection(self, credentials: CredentialValues) -> ConnectionCheck:
         self.checked.append(dict(credentials))
         if self.spec.credential_schema and credentials.get("api_key") != VALID_KEY:

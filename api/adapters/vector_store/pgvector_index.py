@@ -27,6 +27,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from adapters.vector_store.property_filter import property_sql
+from domain.knowledge.properties import PropertyCondition
+
 HNSW_VECTOR_MAX_DIMENSIONS = 2000
 HNSW_HALFVEC_MAX_DIMENSIONS = 4000
 MIN_HNSW_EF_SEARCH = 100
@@ -181,6 +184,8 @@ class SearchFilter:
 
     workspace_id: UUID
     knowledge_base_id: UUID
+    conditions: tuple[PropertyCondition, ...] = ()
+    """On the documents' properties, with `today` already resolved."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,9 +210,10 @@ _ACCESS = """
       AND d.workspace_id = :workspace_id
       AND d.knowledge_base_id = :knowledge_base_id
       AND s.enabled AND d.enabled AND (p.id IS NULL OR p.enabled)
+      AND {properties}
 """
-"""The pre-filter shared by every search: the workspace, the knowledge base, and enabled documents,
-segments, and parents."""
+"""The pre-filter shared by every search: the workspace, the knowledge base, enabled documents, segments, and
+parents, and the conditions on document properties."""
 
 _COLUMNS = "i.segment_id, d.id, d.name, s.content, s.position, s.page, s.parent_id, s.heading"
 
@@ -221,18 +227,18 @@ def vector_search(session: Session, where: SearchFilter, query_vector: Sequence[
     dimension = embedding_dimension(session, where.knowledge_base_id)
     if dimension is None or dimension != len(query_vector):
         return []
-    table = table_name(where.knowledge_base_id)
+    access, params = _access(where)
     distance = _distance(dimension)
     ef_search = max(MIN_HNSW_EF_SEARCH, limit * 2)
     session.execute(text("SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)"))
     session.execute(text("SELECT set_config('hnsw.ef_search', :ef_search, true)"), {"ef_search": str(ef_search)})
     rows = session.execute(
         text(
-            f"SELECT * FROM (SELECT {_COLUMNS}, {distance} AS distance {_ACCESS.format(table=table)}"
+            f"SELECT * FROM (SELECT {_COLUMNS}, {distance} AS distance {access}"
             f" AND i.embedding IS NOT NULL ORDER BY {distance} LIMIT :limit) found"
             " ORDER BY distance, segment_id"
         ),
-        _params_for(where) | {"query_vector": _vector_literal(query_vector), "limit": limit},
+        params | {"query_vector": _vector_literal(query_vector), "limit": limit},
     ).all()
     return [_hit(row, 1.0 - float(row.distance)) for row in rows]
 
@@ -251,12 +257,12 @@ def keyword_search(
     """
     if not query_tokens or not _table_exists(session, where.knowledge_base_id):
         return []
-    table = table_name(where.knowledge_base_id)
+    access, params = _access(where)
     dimension = embedding_dimension(session, where.knowledge_base_id)
     with_vector = query_vector is not None and dimension == len(query_vector)
     vector_column = f"1 - {_distance(dimension or 0)}" if with_vector else "NULL"
     phrase_query = to_adjacent_tsquery_literal(query_tokens)
-    params: dict[str, object] = _params_for(where) | {"query": to_tsquery_literal(query_tokens), "limit": limit}
+    params |= {"query": to_tsquery_literal(query_tokens), "limit": limit}
     if with_vector:
         params["query_vector"] = _vector_literal(query_vector or ())
     if phrase_query is not None:
@@ -271,7 +277,7 @@ def keyword_search(
     rows = session.execute(
         text(
             f"SELECT {_COLUMNS}, {vector_column} AS vector_score, {rank_expr} AS rank"
-            f" {_ACCESS.format(table=table)} AND i.tokens @@ CAST(:query AS tsquery)"
+            f" {access} AND i.tokens @@ CAST(:query AS tsquery)"
             " ORDER BY rank DESC, i.segment_id LIMIT :limit"
         ),
         params,
@@ -310,8 +316,10 @@ def _table_exists(session: Session, knowledge_base_id: UUID) -> bool:
     )
 
 
-def _params_for(where: SearchFilter) -> dict[str, object]:
-    return {
+def _access(where: SearchFilter) -> tuple[str, dict[str, object]]:
+    """`_ACCESS` for this search, and its parameters."""
+    properties, params = property_sql(where.conditions)
+    return _ACCESS.format(table=table_name(where.knowledge_base_id), properties=properties), params | {
         "workspace_id": where.workspace_id,
         "knowledge_base_id": where.knowledge_base_id,
     }

@@ -257,10 +257,28 @@ export type ApiKeyResponse = {
  */
 export type AppKnowledgeBody = {
     /**
+     * Filters
+     */
+    filters?: Array<AppKnowledgeFilterBody>;
+    /**
      * Knowledge Base Ids
      */
     knowledge_base_ids?: Array<string>;
     retrieval?: AppRetrievalBody;
+};
+
+/**
+ * AppKnowledgeFilterBody
+ */
+export type AppKnowledgeFilterBody = {
+    /**
+     * Conditions
+     */
+    conditions: Array<PropertyConditionBody>;
+    /**
+     * Knowledge Base Id
+     */
+    knowledge_base_id: string;
 };
 
 /**
@@ -2060,6 +2078,22 @@ export type DocumentProgressResponse = {
 };
 
 /**
+ * DocumentPropertiesBody
+ */
+export type DocumentPropertiesBody = {
+    /**
+     * Document Ids
+     */
+    document_ids: Array<string>;
+    /**
+     * Values
+     */
+    values: {
+        [key: string]: string | number | null;
+    };
+};
+
+/**
  * DocumentRequest
  */
 export type DocumentRequest = {
@@ -2114,6 +2148,12 @@ export type DocumentResponse = {
      */
     name: string;
     progress?: DocumentProgressResponse | null;
+    /**
+     * Properties
+     */
+    properties: {
+        [key: string]: string | number;
+    };
     /**
      * Segment Count
      */
@@ -2994,6 +3034,10 @@ export type KnowledgeBaseResponse = {
      * Name
      */
     name: string;
+    /**
+     * Property Fields
+     */
+    property_fields: Array<PropertyFieldBody>;
     reader?: ReaderKind;
     /**
      * Reader Fallback
@@ -3860,6 +3904,62 @@ export type PromptVersionResponse = {
 };
 
 /**
+ * PropertyConditionBody
+ *
+ * One condition on a document property. A document without a value matches only `empty` or with `or_empty`.
+ */
+export type PropertyConditionBody = {
+    /**
+     * Field
+     */
+    field: string;
+    operator: PropertyOperator;
+    /**
+     * Or Empty
+     */
+    or_empty?: boolean;
+    /**
+     * Value
+     */
+    value?: string | number | Array<string> | null;
+};
+
+/**
+ * PropertyFieldBody
+ */
+export type PropertyFieldBody = {
+    /**
+     * Name
+     */
+    name: string;
+    type: PropertyType;
+};
+
+/**
+ * PropertyFieldsBody
+ */
+export type PropertyFieldsBody = {
+    /**
+     * Fields
+     */
+    fields: Array<PropertyFieldBody>;
+};
+
+/**
+ * PropertyOperator
+ *
+ * How a condition compares a document's property. Which ones fit depends on the property's type.
+ */
+export type PropertyOperator = 'is' | 'is_not' | 'in' | 'lt' | 'lte' | 'gt' | 'gte' | 'empty' | 'not_empty';
+
+/**
+ * PropertyType
+ *
+ * The type of a document property's values.
+ */
+export type PropertyType = 'text' | 'number' | 'date';
+
+/**
  * ProviderErrorKind
  *
  * Categories every plugin maps provider failures to. Fallback and load balancing rely on them.
@@ -4148,6 +4248,10 @@ export type RetrievalMode = 'automatic' | 'agent_driven';
  * RetrievalTestBody
  */
 export type RetrievalTestBody = {
+    /**
+     * Filters
+     */
+    filters?: Array<PropertyConditionBody>;
     fusion_mode?: FusionMode;
     method?: RetrievalMethod;
     /**
@@ -8486,6 +8590,38 @@ export type UpdateKnowledgeBaseResponses = {
 
 export type UpdateKnowledgeBaseResponse = UpdateKnowledgeBaseResponses[keyof UpdateKnowledgeBaseResponses];
 
+export type SetDocumentPropertiesData = {
+    body: DocumentPropertiesBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/document-properties';
+};
+
+export type SetDocumentPropertiesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDocumentPropertiesError = SetDocumentPropertiesErrors[keyof SetDocumentPropertiesErrors];
+
+export type SetDocumentPropertiesResponses = {
+    /**
+     * Response Set Document Properties
+     *
+     * Successful Response
+     */
+    200: Array<DocumentResponse>;
+};
+
+export type SetDocumentPropertiesResponse = SetDocumentPropertiesResponses[keyof SetDocumentPropertiesResponses];
+
 export type ListDocumentsData = {
     body?: never;
     path: {
@@ -8835,6 +8971,36 @@ export type SetSegmentEnabledResponses = {
 };
 
 export type SetSegmentEnabledResponse = SetSegmentEnabledResponses[keyof SetSegmentEnabledResponses];
+
+export type SetPropertyFieldsData = {
+    body: PropertyFieldsBody;
+    path: {
+        /**
+         * Kb Id
+         */
+        kb_id: string;
+    };
+    query?: never;
+    url: '/console/api/knowledge-bases/{kb_id}/property-fields';
+};
+
+export type SetPropertyFieldsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetPropertyFieldsError = SetPropertyFieldsErrors[keyof SetPropertyFieldsErrors];
+
+export type SetPropertyFieldsResponses = {
+    /**
+     * Successful Response
+     */
+    200: KnowledgeBaseResponse;
+};
+
+export type SetPropertyFieldsResponse = SetPropertyFieldsResponses[keyof SetPropertyFieldsResponses];
 
 export type TestRetrievalData = {
     body: RetrievalTestBody;

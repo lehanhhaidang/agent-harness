@@ -5,9 +5,11 @@ from uuid import uuid4
 
 import pytest
 
-from enums.knowledge import FusionMode, RetrievalMethod
+from domain.knowledge.properties import InvalidPropertyError, PropertyCondition, PropertyField
+from enums.accounts import WorkspaceRole
+from enums.knowledge import FusionMode, PropertyOperator, PropertyType, RetrievalMethod
 from enums.providers import ProviderErrorKind
-from libs.caller import AppId, WorkspaceId
+from libs.caller import AccountId, AdminCaller, AppId, WorkspaceId
 from services.embeddings.contracts import EmbeddedTexts, EmbeddingError
 from services.external_knowledge.contracts import ExternalApiId, ExternalCallError, ExternalQuery, ExternalRecord
 from services.knowledge.contracts import (
@@ -16,6 +18,7 @@ from services.knowledge.contracts import (
     DocumentId,
     EmbeddingChoice,
     ExternalSource,
+    InvalidKnowledgeSettingsError,
     KnowledgeBaseId,
     KnowledgeBaseNotFoundError,
     KnowledgeBaseRecord,
@@ -77,6 +80,8 @@ class FakeIndex:
     context_rows: list[RetrievedChunk] = field(default_factory=list)
     context_windows: list[ContextWindow] = field(default_factory=list)
     calls: list[str] = field(default_factory=list)
+    scopes: list[SearchScope] = field(default_factory=list)
+    values: dict[str, list[str]] = field(default_factory=dict)
 
     def vector_search(self, scope: SearchScope, query_vector: Sequence[float], limit: int) -> list[Candidate]:
         self.calls.append("vector")
@@ -85,11 +90,16 @@ class FakeIndex:
     def keyword_search(
         self, scope: SearchScope, query_tokens: Sequence[str], query_vector: Sequence[float] | None, limit: int
     ) -> list[Candidate]:
+        self.scopes.append(scope)
         self.calls.append("keyword" if query_vector is None else "keyword+vector")
         return list(self.keyword_hits)
 
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
         return [p for p in self.parent_rows if p.segment_id in parent_ids]
+
+    def values_in_use(self, scope: SearchScope, names: Sequence[str], limit: int) -> dict[str, list[str]]:
+        self.scopes.append(scope)
+        return {name: self.values[name][:limit] for name in names if name in self.values}
 
     def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
         self.context_windows.append(window)
@@ -362,6 +372,10 @@ class IndexPerBase:
     def parents(self, scope: SearchScope, parent_ids: Sequence[SegmentId]) -> list[ParentSegment]:
         return []
 
+    def values_in_use(self, scope: SearchScope, names: Sequence[str], limit: int) -> dict[str, list[str]]:
+        del scope, names, limit
+        return {}
+
     def read_context(self, window: ContextWindow) -> list[RetrievedChunk]:
         del window
         return []
@@ -603,3 +617,90 @@ def test_retrieve_many_reranks_children_before_expanding_parents() -> None:
     assert reranker.seen_contents == [["child-a", "child-b"]]
     assert [c.content for c in result.chunks] == ["full parent B", "full parent A"]
     assert all(c.parent_id is None for c in result.chunks)
+
+
+# ---------- document properties ----------
+
+NOW = datetime(2026, 12, 23, 9, tzinfo=UTC)
+STATUS = PropertyField("status", PropertyType.TEXT)
+UNTIL = PropertyField("effective_to", PropertyType.DATE)
+ACTIVE = PropertyCondition("status", PropertyOperator.IS, "active")
+
+
+def with_fields(kb_id: KnowledgeBaseId, *fields: PropertyField) -> KnowledgeBaseRecord:
+    return replace(named_base(kb_id, "Base"), property_fields=fields)
+
+
+def app_service(index: FakeIndex, knowledge: AppKnowledge, *records: KnowledgeBaseRecord) -> RetrievalService:
+    bases = ManyBases({r.id: r for r in records})
+    return RetrievalService(bases, FakeApps(knowledge), index, FakeEmbedder(), FakeExternal(), clock=lambda: NOW)
+
+
+def test_the_admins_conditions_apply_to_every_search_and_today_is_the_day_of_the_search() -> None:
+    until = PropertyCondition("effective_to", PropertyOperator.GTE, "today", or_empty=True)
+    index = FakeIndex()
+    svc = app_service(index, AppKnowledge((KB,), filters={KB: (ACTIVE, until)}), with_fields(KB, STATUS, UNTIL))
+
+    svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "leave")
+    svc.read_document_context(DocumentContextRequest(WORKSPACE, AppId(uuid4()), Requester(), DOC, 2))
+
+    resolved = (ACTIVE, replace(until, value="2026-12-23"))
+    assert index.scopes
+    assert all(scope.conditions == resolved for scope in index.scopes)
+    assert index.context_windows[0].filters == {KB: resolved}
+
+
+def test_the_models_filters_are_added_to_the_admins_conditions() -> None:
+    expired = replace(ACTIVE, value="expired")
+    index = FakeIndex()
+    svc = app_service(index, AppKnowledge((KB,), filters={KB: (ACTIVE,)}), with_fields(KB, STATUS))
+
+    svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "leave", [expired])
+
+    assert {scope.conditions for scope in index.scopes} == {(ACTIVE, expired)}
+
+
+def test_a_filter_leaves_out_bases_without_its_field_unless_it_accepts_no_value() -> None:
+    with_status, without = KnowledgeBaseId(uuid4()), KnowledgeBaseId(uuid4())
+    knowledge = AppKnowledge((without, with_status))
+
+    def searched(condition: PropertyCondition) -> set[KnowledgeBaseId]:
+        index = FakeIndex()
+        svc = app_service(index, knowledge, with_fields(with_status, STATUS), with_fields(without, UNTIL))
+        assert svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "leave", [condition]).searched
+        return {scope.knowledge_base_id for scope in index.scopes}
+
+    assert searched(ACTIVE) == {with_status}
+    assert searched(replace(ACTIVE, or_empty=True)) == {with_status, without}
+
+
+def test_a_filter_that_fits_no_base_is_refused_with_the_fields() -> None:
+    svc = app_service(FakeIndex(), AppKnowledge((KB,)), with_fields(KB, STATUS, UNTIL))
+
+    def search(condition: PropertyCondition) -> None:
+        svc.retrieve_for_app(WORKSPACE, AppId(uuid4()), Requester(), "leave", [condition])
+
+    with pytest.raises(InvalidPropertyError, match=r'no field "team".*status \(text\), effective_to \(date\)'):
+        search(PropertyCondition("team", PropertyOperator.IS, "HR"))
+    with pytest.raises(InvalidPropertyError, match=r"YYYY-MM-DD.*status \(text\)"):
+        search(PropertyCondition("effective_to", PropertyOperator.GTE, "soon"))
+
+
+def test_listed_values_come_from_documents_the_admins_conditions_let_through() -> None:
+    index = FakeIndex(values={"status": [f"v{i:02}" for i in range(30)]})
+    svc = app_service(index, AppKnowledge((KB,), filters={KB: (ACTIVE,)}), with_fields(KB, STATUS, UNTIL))
+
+    [listed] = svc.readable_knowledge_bases(WORKSPACE, AppId(uuid4()), Requester())
+
+    status, until = listed.fields
+    assert (len(status.values), status.more_values) == (20, True)
+    assert (until.values, until.more_values) == ((), False)
+    assert index.scopes[0].conditions == (ACTIVE,)
+
+
+def test_the_retrieval_test_checks_its_conditions() -> None:
+    svc = app_service(FakeIndex(), AppKnowledge(), with_fields(KB, STATUS))
+    caller = AdminCaller(account_id=AccountId(uuid4()), workspace_id=WORKSPACE, role=WorkspaceRole.ADMIN)
+
+    with pytest.raises(InvalidKnowledgeSettingsError):
+        svc.test(caller, KB, "leave", filters=[replace(ACTIVE, operator=PropertyOperator.LT)])

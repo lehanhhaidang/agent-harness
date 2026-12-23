@@ -648,6 +648,17 @@ export const zDocumentProgressResponse = z.object({
 });
 
 /**
+ * DocumentPropertiesBody
+ */
+export const zDocumentPropertiesBody = z.object({
+    document_ids: z.array(z.uuid()).min(1).max(1000),
+    values: z.record(z.string(), z.union([
+        z.string(),
+        z.number()
+    ]).nullable())
+});
+
+/**
  * DocumentRequest
  */
 export const zDocumentRequest = z.object({
@@ -684,6 +695,10 @@ export const zDocumentResponse = z.object({
     knowledge_base_id: z.uuid(),
     name: z.string(),
     progress: zDocumentProgressResponse.nullish(),
+    properties: z.record(z.string(), z.union([
+        z.string(),
+        z.number()
+    ])),
     segment_count: z.int(),
     size_bytes: z.int(),
     status: zDocumentStatus,
@@ -1578,6 +1593,73 @@ export const zPromptStateResponse = z.object({
 });
 
 /**
+ * PropertyOperator
+ *
+ * How a condition compares a document's property. Which ones fit depends on the property's type.
+ */
+export const zPropertyOperator = z.enum([
+    'is',
+    'is_not',
+    'in',
+    'lt',
+    'lte',
+    'gt',
+    'gte',
+    'empty',
+    'not_empty'
+]);
+
+/**
+ * PropertyConditionBody
+ *
+ * One condition on a document property. A document without a value matches only `empty` or with `or_empty`.
+ */
+export const zPropertyConditionBody = z.object({
+    field: z.string().max(40),
+    operator: zPropertyOperator,
+    or_empty: z.boolean().optional().default(false),
+    value: z.union([
+        z.string(),
+        z.number(),
+        z.array(z.string())
+    ]).nullish()
+});
+
+/**
+ * AppKnowledgeFilterBody
+ */
+export const zAppKnowledgeFilterBody = z.object({
+    conditions: z.array(zPropertyConditionBody).max(20),
+    knowledge_base_id: z.uuid()
+});
+
+/**
+ * PropertyType
+ *
+ * The type of a document property's values.
+ */
+export const zPropertyType = z.enum([
+    'text',
+    'number',
+    'date'
+]);
+
+/**
+ * PropertyFieldBody
+ */
+export const zPropertyFieldBody = z.object({
+    name: z.string().max(40),
+    type: zPropertyType
+});
+
+/**
+ * PropertyFieldsBody
+ */
+export const zPropertyFieldsBody = z.object({
+    fields: z.array(zPropertyFieldBody).max(20)
+});
+
+/**
  * ProviderErrorKind
  *
  * Categories every plugin maps provider failures to. Fallback and load balancing rely on them.
@@ -1813,6 +1895,7 @@ export const zAppRetrievalBody = z.object({
  * AppKnowledgeBody
  */
 export const zAppKnowledgeBody = z.object({
+    filters: z.array(zAppKnowledgeFilterBody).max(50).optional(),
     knowledge_base_ids: z.array(z.uuid()).max(50).optional(),
     retrieval: zAppRetrievalBody.optional()
 });
@@ -1821,6 +1904,7 @@ export const zAppKnowledgeBody = z.object({
  * RetrievalTestBody
  */
 export const zRetrievalTestBody = z.object({
+    filters: z.array(zPropertyConditionBody).max(20).optional(),
     fusion_mode: zFusionMode.optional().default('rrf'),
     method: zRetrievalMethod.optional().default('hybrid'),
     query: z.string().min(1).max(2000),
@@ -2112,6 +2196,7 @@ export const zKnowledgeBaseResponse = z.object({
     external: zExternalSourceBody.nullish(),
     id: z.uuid(),
     name: z.string().min(1).max(255),
+    property_fields: z.array(zPropertyFieldBody),
     reader: zReaderKind.optional().default('builtin'),
     reader_fallback: z.boolean().optional().default(false),
     search_mode: zSearchMode
@@ -3930,6 +4015,19 @@ export const zUpdateKnowledgeBasePath = z.object({
  */
 export const zUpdateKnowledgeBaseResponse = zKnowledgeBaseResponse;
 
+export const zSetDocumentPropertiesBody = zDocumentPropertiesBody;
+
+export const zSetDocumentPropertiesPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Response Set Document Properties
+ *
+ * Successful Response
+ */
+export const zSetDocumentPropertiesResponse = z.array(zDocumentResponse);
+
 export const zListDocumentsPath = z.object({
     kb_id: z.uuid()
 });
@@ -4048,6 +4146,17 @@ export const zSetSegmentEnabledPath = z.object({
  * Successful Response
  */
 export const zSetSegmentEnabledResponse = zSegmentResponse;
+
+export const zSetPropertyFieldsBody = zPropertyFieldsBody;
+
+export const zSetPropertyFieldsPath = z.object({
+    kb_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetPropertyFieldsResponse = zKnowledgeBaseResponse;
 
 export const zTestRetrievalBody = zRetrievalTestBody;
 

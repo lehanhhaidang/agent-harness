@@ -670,7 +670,10 @@ def build_application_services(settings: HarnessSettings) -> ApplicationServices
         rerank=rerank,
         external_knowledge=external_knowledge,
         app_knowledge=AppKnowledgeService(
-            store=app_knowledge_store, max_per_app=settings.APP_MAX_KNOWLEDGE_BASES, rerankers=rerank
+            store=app_knowledge_store,
+            knowledge_bases=knowledge_store,
+            max_per_app=settings.APP_MAX_KNOWLEDGE_BASES,
+            rerankers=rerank,
         ),
         chunk_preview=ChunkPreviewService(store=knowledge_store, files=files.store, readers=readers),
         indexing=IndexingService(

@@ -13,12 +13,14 @@ from enums.knowledge import FusionMode, RetrievalMethod, RetrievalMode
 from libs.caller import AppId, WorkspaceId
 from models import App, AppKnowledgeBase, KnowledgeBase
 from models import AppRetrievalSettings as AppRetrievalSettingsRow
+from repositories.knowledge.property_json import conditions_json, conditions_of
 from services.apps.contracts import AppNotFoundError
 from services.knowledge.contracts import (
     AppKnowledge,
     AppRetrievalSettings,
     KnowledgeBaseId,
     KnowledgeBaseNotFoundError,
+    PropertyFieldsChangedError,
 )
 
 
@@ -34,16 +36,22 @@ class SqlAppKnowledgeStore:
     def set_app_knowledge(self, workspace_id: WorkspaceId, app_id: AppId, knowledge: AppKnowledge) -> AppKnowledge:
         with self._sessions.begin() as session:
             _check_app(session, workspace_id, app_id, lock=True)
-            found = set(
-                session.scalars(
-                    select(KnowledgeBase.id).where(
-                        KnowledgeBase.workspace_id == workspace_id,
-                        KnowledgeBase.id.in_(knowledge.knowledge_base_ids),
-                    )
+            # Shared locks: a field cannot be removed between this check and the commit.
+            rows = session.execute(
+                select(KnowledgeBase.id, KnowledgeBase.property_fields)
+                .where(
+                    KnowledgeBase.workspace_id == workspace_id,
+                    KnowledgeBase.id.in_(knowledge.knowledge_base_ids),
                 )
+                .order_by(KnowledgeBase.id)
+                .with_for_update(read=True)
             )
-            if found != set(knowledge.knowledge_base_ids):
+            fields = {kb_id: {f["name"] for f in declared} for kb_id, declared in rows}
+            if set(fields) != set(knowledge.knowledge_base_ids):
                 raise KnowledgeBaseNotFoundError
+            for kb_id, conditions in knowledge.filters.items():
+                if not {c.field for c in conditions} <= fields[kb_id]:
+                    raise PropertyFieldsChangedError
             session.execute(
                 delete(AppKnowledgeBase).where(
                     AppKnowledgeBase.workspace_id == workspace_id, AppKnowledgeBase.app_id == app_id
@@ -51,7 +59,14 @@ class SqlAppKnowledgeStore:
             )
             session.flush()
             for kb_id in knowledge.knowledge_base_ids:
-                session.add(AppKnowledgeBase(workspace_id=workspace_id, app_id=app_id, knowledge_base_id=kb_id))
+                session.add(
+                    AppKnowledgeBase(
+                        workspace_id=workspace_id,
+                        app_id=app_id,
+                        knowledge_base_id=kb_id,
+                        filters=conditions_json(knowledge.filters.get(kb_id, ())),
+                    )
+                )
             row = session.scalar(
                 select(AppRetrievalSettingsRow).where(
                     AppRetrievalSettingsRow.workspace_id == workspace_id, AppRetrievalSettingsRow.app_id == app_id
@@ -72,8 +87,8 @@ def _check_app(session: Session, workspace_id: WorkspaceId, app_id: AppId, *, lo
 
 
 def _load(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> AppKnowledge:
-    ids = session.scalars(
-        select(AppKnowledgeBase.knowledge_base_id)
+    links = session.execute(
+        select(AppKnowledgeBase.knowledge_base_id, AppKnowledgeBase.filters)
         .where(AppKnowledgeBase.workspace_id == workspace_id, AppKnowledgeBase.app_id == app_id)
         .order_by(AppKnowledgeBase.created_at, AppKnowledgeBase.id)
     ).all()
@@ -82,7 +97,11 @@ def _load(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> AppKnow
             AppRetrievalSettingsRow.workspace_id == workspace_id, AppRetrievalSettingsRow.app_id == app_id
         )
     )
-    return AppKnowledge(knowledge_base_ids=tuple(KnowledgeBaseId(i) for i in ids), retrieval=_settings(settings or {}))
+    return AppKnowledge(
+        knowledge_base_ids=tuple(KnowledgeBaseId(kb_id) for kb_id, _ in links),
+        retrieval=_settings(settings or {}),
+        filters={KnowledgeBaseId(kb_id): conditions_of(filters) for kb_id, filters in links if filters},
+    )
 
 
 def _settings_json(settings: AppRetrievalSettings) -> dict[str, Any]:

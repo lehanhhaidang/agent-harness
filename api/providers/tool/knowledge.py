@@ -6,19 +6,28 @@ returns become message sources, so citations work as for automatic retrieval. Th
 description for a run names the app's bases.
 """
 
+import json
 from collections import OrderedDict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from hashlib import sha256
 from threading import Lock
-from typing import Protocol
+from typing import Any, Protocol
 from unicodedata import normalize
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, StrictFloat, StrictStr
 
+from domain.knowledge.properties import (
+    MAX_CONDITIONS,
+    InvalidPropertyError,
+    PropertyCondition,
+    PropertyField,
+)
 from domain.prompts.citations import CITATION_GUIDANCE
 from domain.prompts.knowledge import Passage, source_blocks
+from enums.knowledge import PropertyOperator
+from enums.tools import ToolErrorCode
 from libs.caller import AppId, WorkspaceId
 from providers.tool.base import NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.apps.contracts import AppNotFoundError
@@ -28,6 +37,7 @@ from services.knowledge.contracts import DocumentId
 from services.retrieval.contracts import (
     AppRetrievalResult,
     DocumentContextRequest,
+    FilterableField,
     KnowledgeBaseSummary,
     Requester,
     RetrievedChunk,
@@ -56,13 +66,30 @@ MAX_CONTEXT_NEIGHBORS = 5
 LISTED_BASES_MAX = 20
 """Bases named in the description; the tool still searches every base (spec P3-02, item 10)."""
 BASE_DESCRIPTION_MAX_CHARS = 200
+FILTERS_DESCRIPTION = (
+    "Documents have the fields listed under each knowledge base. When the question names one of them (a department, "
+    "a status, a period), pass `filters` to search only the documents that match all of them; use the values exactly "
+    "as listed. If a filtered search finds nothing, try again without filters."
+)
 
 
 class AppKnowledgeSearch(Protocol):
     def retrieve_for_app(
-        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        requester: Requester,
+        query: str,
+        filters: Sequence[PropertyCondition] = (),
     ) -> AppRetrievalResult:
-        """Chunks from the app's knowledge bases, best first."""
+        """Chunks from the app's knowledge bases, best first. `filters` narrow the admin's conditions further.
+
+        Raises `InvalidPropertyError` when `filters` fit none of the bases.
+        """
+        ...
+
+    def filterable_fields(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[PropertyField, ...]:
+        """Every document property field of the app's bases."""
         ...
 
     def readable_knowledge_bases(
@@ -78,6 +105,38 @@ class AppKnowledgeSearch(Protocol):
 
 class SearchKnowledgeArgs(ToolArguments):
     query: str = Field(min_length=1, max_length=1_000, description="What to look for, as a short question.")
+
+
+class SearchFilterArgs(ToolArguments):
+    field: str = Field(description="One of the listed fields.")
+    operator: PropertyOperator = Field(
+        description="Text fields: is, is_not, in. Number and date fields: is, is_not, lt, lte, gt, gte. "
+        "Any field: empty, not_empty."
+    )
+    value: StrictStr | StrictFloat | list[StrictStr] | None = Field(
+        default=None,
+        description="A text, a number, a date as YYYY-MM-DD or `today`, or a list of texts for `in`. "
+        "Leave out for empty and not_empty.",
+    )
+    or_empty: bool = Field(default=False, description="Also accept documents without a value for the field.")
+
+
+class FilteredSearchArgs(SearchKnowledgeArgs):
+    """The arguments when a base of the app has fields; the manifest shows the plain ones."""
+
+    filters: list[SearchFilterArgs] = Field(
+        default_factory=list,
+        max_length=MAX_CONDITIONS,
+        description="Search only documents whose fields match every one of these.",
+    )
+
+    def conditions(self) -> tuple[PropertyCondition, ...]:
+        return tuple(
+            PropertyCondition(
+                f.field, f.operator, tuple(f.value) if isinstance(f.value, list) else f.value, or_empty=f.or_empty
+            )
+            for f in self.filters
+        )
 
 
 class ReadDocumentContextArgs(ToolArguments):
@@ -125,7 +184,8 @@ MANIFEST = ToolPluginManifest(
 
 @dataclass
 class _Seen:
-    queries: set[str] = field(default_factory=set)
+    queries: set[tuple[object, ...]] = field(default_factory=set)
+    """The words and filters of each search."""
     passages: set[tuple[object, ...]] = field(default_factory=set)
 
 
@@ -168,12 +228,24 @@ class KnowledgeToolPlugin(NativeToolPlugin):
             return GENERAL_DESCRIPTION
         return describe_search(bases)
 
+    def model_parameters(self, tool: str, context: ToolContext) -> Mapping[str, Any]:
+        """`search_knowledge` takes `filters` only when a base of the app has fields to filter by."""
+        manifest = super().model_parameters(tool, context)
+        if tool != "search_knowledge":
+            return manifest
+        try:
+            fields = self._knowledge.filterable_fields(context.workspace_id, context.app_id)
+        except AppNotFoundError:
+            return manifest
+        return schema_of(FilteredSearchArgs) if fields else manifest
+
     def _search(self, invocation: ToolInvocation) -> ToolOutcome:
-        args = parse_arguments(SearchKnowledgeArgs, invocation.call.arguments)
+        args = parse_arguments(FilteredSearchArgs, invocation.call.arguments)
         if isinstance(args, ToolOutcome):
             return args
         context = invocation.context
-        query = " ".join(normalize("NFC", args.query).lower().split())
+        conditions = args.conditions()
+        query = (" ".join(normalize("NFC", args.query).lower().split()), conditions)
         with self._lock:
             seen = self._seen(context.run_id)
             if query in seen.queries:
@@ -182,17 +254,17 @@ class KnowledgeToolPlugin(NativeToolPlugin):
         succeeded = False
         try:
             result = self._knowledge.retrieve_for_app(
-                context.workspace_id, context.app_id, context.requester, args.query
+                context.workspace_id, context.app_id, context.requester, args.query, conditions
             )
             succeeded = True
+        except InvalidPropertyError as error:
+            return ToolOutcome.error(ToolErrorCode.INVALID_ARGUMENTS, f"Invalid filters: {error.message}")
         finally:
             if not succeeded:
                 with self._lock:
                     seen.queries.discard(query)
-        if not result.searched:
-            return ToolOutcome.ok(NO_KNOWLEDGE)
         if not result.chunks:
-            return ToolOutcome.ok(NOTHING_FOUND)
+            return ToolOutcome.ok(NOTHING_FOUND if result.searched else NO_KNOWLEDGE)
         fresh = []
         with self._lock:
             for chunk in result.chunks:
@@ -268,16 +340,29 @@ def describe_search(bases: Sequence[KnowledgeBaseSummary]) -> str:
 
     At most `LISTED_BASES_MAX` are named, each with its description cut at
     `BASE_DESCRIPTION_MAX_CHARS` (a base without one is named alone); the text then says how many
-    more there are. No base keeps the general description.
+    more there are. No base keeps the general description. The fields of a named base are listed under it.
     """
     if not bases:
         return GENERAL_DESCRIPTION
-    lines = [f"- {_listed(base)}" for base in bases[:LISTED_BASES_MAX]]
+    lines: list[str] = []
+    for base in bases[:LISTED_BASES_MAX]:
+        lines += [f"- {_listed(base)}", *(f"  - field {_listed_field(f)}" for f in base.fields)]
     hidden = len(bases) - LISTED_BASES_MAX
     if hidden > 0:
         more = "1 more knowledge base is" if hidden == 1 else f"{hidden} more knowledge bases are"
         lines.append(f"{more} not listed here; the tool searches them too.")
+    if any(base.fields for base in bases):
+        lines += ["", FILTERS_DESCRIPTION]
     return "\n".join([GENERAL_DESCRIPTION, "", "It searches these knowledge bases together:", *lines])
+
+
+def _listed_field(listed: FilterableField) -> str:
+    """`status (text): "active", "expired"`: the values quoted, so a comma inside one stays readable."""
+    text = f"{listed.field.name} ({listed.field.type.value})"
+    if not listed.values:
+        return text
+    values = ", ".join(json.dumps(value, ensure_ascii=False) for value in listed.values)
+    return f"{text}: {values}{', …' if listed.more_values else ''}"
 
 
 def _listed(base: KnowledgeBaseSummary) -> str:

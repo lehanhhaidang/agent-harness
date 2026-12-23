@@ -89,3 +89,26 @@ class IdentityMode(StrEnum):
     """The host's user id (none for anonymous visitors)."""
     FULL = "full"
     """Also the other verified claims, such as name and email."""
+
+
+class PropertyType(StrEnum):
+    """The type of a document property's values."""
+
+    TEXT = "text"
+    NUMBER = "number"
+    DATE = "date"
+    """A calendar day, stored as `YYYY-MM-DD`."""
+
+
+class PropertyOperator(StrEnum):
+    """How a condition compares a document's property. Which ones fit depends on the property's type."""
+
+    IS = "is"
+    IS_NOT = "is_not"
+    IN = "in"
+    LT = "lt"
+    LTE = "lte"
+    GT = "gt"
+    GTE = "gte"
+    EMPTY = "empty"
+    NOT_EMPTY = "not_empty"

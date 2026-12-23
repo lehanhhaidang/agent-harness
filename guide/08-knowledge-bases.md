@@ -46,6 +46,23 @@ On **Settings** you can rename the base, change who may read it, and change the 
 
 Changing the embedding model or the chunking settings indexes every document again. Agent Harness asks you to confirm first.
 
+## Document properties
+
+Properties let an agent search only some of the documents, for example the policies that are still valid.
+
+1. On **Settings**, under **Document properties**, add fields. Each has a name (lower-case letters, digits, and underscores, such as `effective_to`) and a type: **Text**, **Number**, or **Date**. A base has at most 20.
+2. On **Documents**, click **Properties** on a document to fill in its values, or select several documents to change them together. Nothing is indexed again.
+3. In the agent's **Knowledge** page, click **Conditions** next to the base. Every search of this agent then finds only documents that match all conditions. For example: `status` **is** `active`, and `effective_to` **is at least / on or after** the day of the search.
+
+Good to know:
+
+- A document without a value does not match a condition, also not **is not**, unless you tick **Also accept documents without a value**.
+- Text is compared exactly, including upper and lower case. The day of the search is the date in UTC.
+- An agent with the `search_knowledge` tool sees the fields and up to 20 values in use for each text field, and can narrow a search itself. It can never widen the conditions you set.
+- Removing a field deletes its values from the documents. A field that an agent has a condition on cannot be removed.
+- The type of a saved field cannot be changed: remove the field and add it again.
+- External knowledge bases have no properties.
+
 ## Who may read it
 
 A knowledge base is read by the agents it is attached to, and by everyone who can chat with those agents. Keep internal documents in their own knowledge base and attach it only to an agent that only staff can reach. See [09-access-and-security.md](09-access-and-security.md).
@@ -69,7 +86,7 @@ The **Retrieval test** tab searches a knowledge base the way an end user would:
 1. Enter a **Question** in any supported language (English, Vietnamese, Chinese, or Japanese).
 2. Click **Search**. Each result shows its score, its vector and keyword scores, the document, and the page.
 
-Use it to tune the search settings before trying the chat.
+Add **Conditions** to try them before setting them on an agent. Use it to tune the search settings before trying the chat.
 
 ## External knowledge
 

@@ -10,6 +10,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, DeltaToolCalls, FunctionModel
 
+from domain.knowledge.properties import InvalidPropertyError, PropertyCondition, PropertyField
 from enums.chat import MessageStatus
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, WorkspaceId
@@ -310,6 +311,8 @@ class FixedKnowledge:
         self.asked: list[Requester] = []
         self.queries: list[str] = []
         self.listed_for: list[Requester] = []
+        self.filters: list[tuple[PropertyCondition, ...]] = []
+        self.refuse_filters: str | None = None
         self.context_requests: list[DocumentContextRequest] = []
 
     def retrieval_policy(self, workspace_id: WorkspaceId, app_id: AppId) -> AppRetrievalPolicy:
@@ -324,14 +327,28 @@ class FixedKnowledge:
             raise AppNotFoundError
         return list(self.bases)
 
+    def filterable_fields(self, workspace_id: WorkspaceId, app_id: AppId) -> tuple[PropertyField, ...]:
+        del workspace_id, app_id
+        if self.app_missing:
+            raise AppNotFoundError
+        return tuple(f.field for base in self.bases for f in base.fields)
+
     def read_document_context(self, request: DocumentContextRequest) -> list[RetrievedChunk]:
         self.context_requests.append(request)
         return list(self.context_chunks)
 
     def retrieve_for_app(
-        self, workspace_id: WorkspaceId, app_id: AppId, requester: Requester, query: str
+        self,
+        workspace_id: WorkspaceId,
+        app_id: AppId,
+        requester: Requester,
+        query: str,
+        filters: Sequence[PropertyCondition] = (),
     ) -> AppRetrievalResult:
         del workspace_id, app_id
+        if self.refuse_filters is not None:
+            raise InvalidPropertyError(self.refuse_filters)
+        self.filters.append(tuple(filters))
         self.asked.append(requester)
         self.queries.append(query)
         return self.result

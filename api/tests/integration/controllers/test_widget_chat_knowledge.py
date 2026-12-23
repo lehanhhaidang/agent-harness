@@ -101,6 +101,7 @@ def test_app_knowledge_refuses_bases_and_apps_it_cannot_see(client: TestClient) 
             "retrieval_mode": "automatic",
             "query_rewrite_enabled": True,
         },
+        "filters": [],
     }
     missing = client.put(url, json={"knowledge_base_ids": [str(UUID(int=1))]}, headers=csrf)
     assert missing.status_code == 404

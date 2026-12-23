@@ -407,6 +407,14 @@
       },
       "AppKnowledgeBody": {
         "properties": {
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/AppKnowledgeFilterBody"
+            },
+            "maxItems": 50,
+            "title": "Filters",
+            "type": "array"
+          },
           "knowledge_base_ids": {
             "items": {
               "format": "uuid",
@@ -421,6 +429,29 @@
           }
         },
         "title": "AppKnowledgeBody",
+        "type": "object"
+      },
+      "AppKnowledgeFilterBody": {
+        "properties": {
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/PropertyConditionBody"
+            },
+            "maxItems": 20,
+            "title": "Conditions",
+            "type": "array"
+          },
+          "knowledge_base_id": {
+            "format": "uuid",
+            "title": "Knowledge Base Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "knowledge_base_id",
+          "conditions"
+        ],
+        "title": "AppKnowledgeFilterBody",
         "type": "object"
       },
       "AppResponse": {
@@ -3610,6 +3641,43 @@
         "title": "DocumentProgressResponse",
         "type": "object"
       },
+      "DocumentPropertiesBody": {
+        "properties": {
+          "document_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Document Ids",
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "document_ids",
+          "values"
+        ],
+        "title": "DocumentPropertiesBody",
+        "type": "object"
+      },
       "DocumentRequest": {
         "properties": {
           "document": {
@@ -3696,6 +3764,20 @@
               }
             ]
           },
+          "properties": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Properties",
+            "type": "object"
+          },
           "segment_count": {
             "title": "Segment Count",
             "type": "integer"
@@ -3727,6 +3809,7 @@
           "char_count",
           "segment_count",
           "warnings",
+          "properties",
           "created_at"
         ],
         "title": "DocumentResponse",
@@ -5159,6 +5242,13 @@
             "title": "Name",
             "type": "string"
           },
+          "property_fields": {
+            "items": {
+              "$ref": "#/components/schemas/PropertyFieldBody"
+            },
+            "title": "Property Fields",
+            "type": "array"
+          },
           "reader": {
             "$ref": "#/components/schemas/ReaderKind",
             "default": "builtin"
@@ -5178,6 +5268,7 @@
           "search_mode",
           "embedding_dimension",
           "document_count",
+          "property_fields",
           "created_at"
         ],
         "title": "KnowledgeBaseResponse",
@@ -6568,6 +6659,111 @@
         "title": "PromptVersionResponse",
         "type": "object"
       },
+      "PropertyConditionBody": {
+        "description": "One condition on a document property. A document without a value matches only `empty` or with `or_empty`.",
+        "properties": {
+          "field": {
+            "maxLength": 40,
+            "title": "Field",
+            "type": "string"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/PropertyOperator"
+          },
+          "or_empty": {
+            "default": false,
+            "title": "Or Empty",
+            "type": "boolean"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field",
+          "operator"
+        ],
+        "title": "PropertyConditionBody",
+        "type": "object"
+      },
+      "PropertyFieldBody": {
+        "properties": {
+          "name": {
+            "maxLength": 40,
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PropertyType"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "PropertyFieldBody",
+        "type": "object"
+      },
+      "PropertyFieldsBody": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/PropertyFieldBody"
+            },
+            "maxItems": 20,
+            "title": "Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "title": "PropertyFieldsBody",
+        "type": "object"
+      },
+      "PropertyOperator": {
+        "description": "How a condition compares a document's property. Which ones fit depends on the property's type.",
+        "enum": [
+          "is",
+          "is_not",
+          "in",
+          "lt",
+          "lte",
+          "gt",
+          "gte",
+          "empty",
+          "not_empty"
+        ],
+        "title": "PropertyOperator",
+        "type": "string"
+      },
+      "PropertyType": {
+        "description": "The type of a document property's values.",
+        "enum": [
+          "text",
+          "number",
+          "date"
+        ],
+        "title": "PropertyType",
+        "type": "string"
+      },
       "ProviderErrorKind": {
         "description": "Categories every plugin maps provider failures to. Fallback and load balancing rely on them.",
         "enum": [
@@ -7031,6 +7227,14 @@
       },
       "RetrievalTestBody": {
         "properties": {
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/PropertyConditionBody"
+            },
+            "maxItems": 20,
+            "title": "Filters",
+            "type": "array"
+          },
           "fusion_mode": {
             "$ref": "#/components/schemas/FusionMode",
             "default": "rrf"
@@ -14134,6 +14338,64 @@
         ]
       }
     },
+    "/console/api/knowledge-bases/{kb_id}/document-properties": {
+      "put": {
+        "description": "Change property values on one or more documents, all or none. Nothing is indexed again.",
+        "operationId": "set_document_properties",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentPropertiesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponse"
+                  },
+                  "title": "Response Set Document Properties",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Document Properties",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/console/api/knowledge-bases/{kb_id}/documents": {
       "get": {
         "operationId": "list_documents",
@@ -14713,6 +14975,60 @@
           }
         },
         "summary": "Set Segment Enabled",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/console/api/knowledge-bases/{kb_id}/property-fields": {
+      "put": {
+        "description": "Replace the fields. Documents lose their values of removed fields; nothing is indexed again.\n\nRefused with `property_field_in_use` (and the agents' names in `used_by`) while an agent filters on a removed\nfield.",
+        "operationId": "set_property_fields",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kb_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Kb Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PropertyFieldsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeBaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Property Fields",
         "tags": [
           "knowledge"
         ]

@@ -7,13 +7,17 @@ from uuid import uuid4
 
 import pytest
 
+from domain.knowledge.properties import PropertyCondition, PropertyField
 from domain.prompts.citations import CITATION_GUIDANCE
+from enums.knowledge import PropertyOperator, PropertyType
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
 from providers.tool.email import EmailToolPlugin, Security, SmtpServer, guarded_connect
 from providers.tool.knowledge import (
     DOCUMENT_UNAVAILABLE,
+    DUPLICATE_QUERY_NOTICE,
+    FILTERS_DESCRIPTION,
     GENERAL_DESCRIPTION,
     MANIFEST,
     NO_KNOWLEDGE,
@@ -23,7 +27,7 @@ from providers.tool.knowledge import (
 from services.chat.citations import ref_of
 from services.chat.contracts import ToolOutcome
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId, SegmentId
-from services.retrieval.contracts import AppRetrievalResult, KnowledgeBaseSummary, RetrievedChunk
+from services.retrieval.contracts import AppRetrievalResult, FilterableField, KnowledgeBaseSummary, RetrievedChunk
 from tests.fakes.chat import FixedKnowledge
 from tests.fakes.tools import context, invocation
 
@@ -348,3 +352,65 @@ def test_run_scoped_search_deduplication() -> None:
         len(plugin.invoke(invocation("search_knowledge", {"query": "new"}, ctx=replace(ctx, run_id=uuid4()))).sources)
         == 2
     )
+
+
+# ---------- filters ----------
+
+DEPARTMENT = FilterableField(PropertyField("department", PropertyType.TEXT), ("HR", 'Sales, "EU"'), more_values=True)
+UNTIL = FilterableField(PropertyField("effective_to", PropertyType.DATE))
+HR = {"field": "department", "operator": "is", "value": "HR"}
+
+
+def filtered_base() -> KnowledgeBaseSummary:
+    return KnowledgeBaseSummary(KnowledgeBaseId(uuid4()), "Policies", "", (DEPARTMENT, UNTIL))
+
+
+def test_filters_are_offered_only_when_a_base_has_fields() -> None:
+    plain = KnowledgeToolPlugin(FixedKnowledge(bases=[summary("Pricing")]))
+    filtered = KnowledgeToolPlugin(FixedKnowledge(bases=[summary("Pricing"), filtered_base()]))
+
+    assert list(plain.model_parameters("search_knowledge", context())["properties"]) == ["query"]
+    assert list(filtered.model_parameters("search_knowledge", context())["properties"]) == ["query", "filters"]
+    assert "filters" not in plain.model_description("search_knowledge", context())
+    assert "document_id" in filtered.model_parameters("read_document_context", context())["properties"]
+    gone = KnowledgeToolPlugin(FixedKnowledge(app_missing=True))
+    assert list(gone.model_parameters("search_knowledge", context())["properties"]) == ["query"]
+
+
+def test_the_description_lists_fields_with_values_in_use() -> None:
+    text, _ = describe(filtered_base(), summary("Pricing"))
+
+    assert listed_lines(text)[:4] == [
+        "- Policies",
+        '  - field department (text): "HR", "Sales, \\"EU\\"", …',
+        "  - field effective_to (date)",
+        "- Pricing",
+    ]
+    assert text.endswith(FILTERS_DESCRIPTION)
+
+
+def test_filters_reach_the_search_and_make_a_repeated_question_a_new_one() -> None:
+    knowledge = FixedKnowledge(AppRetrievalResult(searched=True), bases=[filtered_base()])
+    plugin, ctx = KnowledgeToolPlugin(knowledge), context()
+
+    def search(**filters: object) -> str:
+        return plugin.invoke(invocation("search_knowledge", {"query": "leave", **filters}, ctx=ctx)).text
+
+    assert search() == NOTHING_FOUND
+    assert search(filters=[HR]) == NOTHING_FOUND
+    assert search(filters=[HR]) == DUPLICATE_QUERY_NOTICE
+    assert knowledge.filters == [(), (PropertyCondition("department", PropertyOperator.IS, "HR"),)]
+
+
+def test_filters_that_do_not_fit_are_invalid_arguments() -> None:
+    knowledge = FixedKnowledge(bases=[filtered_base()])
+    knowledge.refuse_filters = 'There is no field "team". Fields: department (text).'
+    plugin = KnowledgeToolPlugin(knowledge)
+
+    def search(value: object) -> ToolOutcome:
+        return plugin.invoke(invocation("search_knowledge", {"query": "x", "filters": [{**HR, "value": value}]}))
+
+    refused, wrong_shape = search("HR"), search({"a": 1})
+
+    assert refused.error_code == wrong_shape.error_code == ToolErrorCode.INVALID_ARGUMENTS
+    assert "Fields: department (text)" in refused.text
