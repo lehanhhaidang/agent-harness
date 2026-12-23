@@ -144,7 +144,7 @@ class KnowledgeService:
         provider = checked.embedding.provider
         if provider is None:
             return checked
-        availability = self.embeddings.availability(caller.workspace_id, provider)
+        availability = self.embeddings.availability(caller.workspace_id, provider, checked.embedding.model)
         if availability is EmbeddingAvailability.UNSUPPORTED:
             raise InvalidKnowledgeSettingsError(f"{provider} cannot create embeddings.")
         if availability is EmbeddingAvailability.NOT_CONFIGURED:

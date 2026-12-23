@@ -26,6 +26,8 @@ export type PairedModelFieldsProps = {
   modelSuggestions?: readonly string[];
   modelSuggestionsByProvider?: Readonly<Record<string, readonly string[]>>;
   modelPlaceholdersByProvider?: Readonly<Record<string, string | undefined>>;
+  /** Providers whose models cannot be typed, added, or removed: only these can be chosen. */
+  fixedModelsByProvider?: Readonly<Record<string, readonly string[]>>;
   onAddModel?: (provider: string, model: string) => void;
   onRemoveModel?: (provider: string, model: string) => void;
   onCommit?: (next: PairedModelValue) => void;
@@ -49,6 +51,7 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
     modelSuggestions,
     modelSuggestionsByProvider,
     modelPlaceholdersByProvider,
+    fixedModelsByProvider,
     onAddModel,
     onRemoveModel,
   } = props;
@@ -68,6 +71,7 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
     ? (modelSuggestionsByProvider[selectedProvider] ?? [])
     : (modelSuggestions ?? []);
   const activePlaceholder = modelPlaceholdersByProvider?.[selectedProvider] ?? modelPlaceholder;
+  const fixedModels = fixedModelsByProvider?.[selectedProvider];
   const hasSuggestions = Boolean(
     modelSuggestionsByProvider ? selectedProvider !== "" : activeSuggestions.length > 0,
   );
@@ -75,6 +79,7 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
 
   function maybeAddModel(targetProvider: string, targetModel: string) {
     if (!onAddModel || !targetProvider || !targetModel) return;
+    if (fixedModelsByProvider?.[targetProvider]) return;
     if (!activeSuggestions.includes(targetModel)) {
       onAddModel(targetProvider, targetModel);
     }
@@ -111,6 +116,21 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
       setModelText("");
       notifyChange("", "");
       commitIfComplete("", "");
+      return;
+    }
+    const fixed = fixedModelsByProvider?.[next];
+    if (fixed) {
+      const chosen = fixed.includes(modelText) ? modelText : (fixed[0] ?? "");
+      setModelText(chosen);
+      notifyChange(next, chosen);
+      commitIfComplete(next, chosen);
+      return;
+    }
+    if (fixedModels) {
+      // A name lent by one provider means nothing to another.
+      setModelText("");
+      notifyChange(next, "");
+      requestAnimationFrame(() => modelRef.current?.focus());
       return;
     }
     notifyChange(next, modelText);
@@ -160,42 +180,76 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
           options={[{ value: "", label: emptyLabel }, ...options]}
         />
       )}
-      <Field label={modelLabel} description={modelDescription}>
-        {hasSuggestions ? (
-          <ComboboxInput
-            ref={modelRef}
-            name="model"
-            maxLength={200}
-            value={modelText}
-            options={activeSuggestions}
-            disabled={modelDisabled}
-            placeholder={activePlaceholder}
-            onValueChange={(next) => {
-              setModelText(next);
-              notifyChange(selectedProvider, next);
-            }}
-            onSelectOption={(item) => commitIfComplete(selectedProvider, item)}
-            onRemoveOption={
-              onRemoveModel ? (item) => onRemoveModel(selectedProvider, item) : undefined
-            }
-            onCommit={onCommit ? (val) => commitIfComplete(selectedProvider, val) : undefined}
-          />
-        ) : (
-          <FieldControl
-            ref={modelRef}
-            name="model"
-            maxLength={200}
-            value={modelText}
-            onChange={(event) => {
-              setModelText(event.target.value);
-              notifyChange(selectedProvider, event.target.value);
-            }}
-            disabled={modelDisabled}
-            placeholder={activePlaceholder}
-            onKeyDown={handleKeyDown}
-          />
-        )}
-      </Field>
+      {fixedModels ? (
+        <SelectField
+          name="model"
+          label={modelLabel}
+          description={modelDescription}
+          value={modelText}
+          onValueChange={(next) => {
+            setModelText(next);
+            notifyChange(selectedProvider, next);
+            commitIfComplete(selectedProvider, next);
+          }}
+          options={modelOptions(fixedModels, modelText)}
+        />
+      ) : (
+        <Field label={modelLabel} description={modelDescription}>
+          {hasSuggestions ? (
+            <ComboboxInput
+              ref={modelRef}
+              name="model"
+              maxLength={200}
+              value={modelText}
+              options={activeSuggestions}
+              disabled={modelDisabled}
+              placeholder={activePlaceholder}
+              onValueChange={(next) => {
+                setModelText(next);
+                notifyChange(selectedProvider, next);
+              }}
+              onSelectOption={(item) => commitIfComplete(selectedProvider, item)}
+              onRemoveOption={
+                onRemoveModel ? (item) => onRemoveModel(selectedProvider, item) : undefined
+              }
+              onCommit={onCommit ? (val) => commitIfComplete(selectedProvider, val) : undefined}
+            />
+          ) : (
+            <FieldControl
+              ref={modelRef}
+              name="model"
+              maxLength={200}
+              value={modelText}
+              onChange={(event) => {
+                setModelText(event.target.value);
+                notifyChange(selectedProvider, event.target.value);
+              }}
+              disabled={modelDisabled}
+              placeholder={activePlaceholder}
+              onKeyDown={handleKeyDown}
+            />
+          )}
+        </Field>
+      )}
     </div>
   );
+}
+
+/** The choices of a fixed list. A chosen model that is no longer in it stays visible. */
+export function modelOptions(models: readonly string[], chosen: string): SelectOption[] {
+  const all = chosen && !models.includes(chosen) ? [...models, chosen] : models;
+  return all.map((model) => ({ value: model, label: model }));
+}
+
+/** The model that goes with a newly chosen provider, when some providers offer a fixed list. */
+export function modelForProvider(
+  providers: readonly { name: string; model_placeholder?: string; models?: readonly string[] }[],
+  change: { from: string; to: string; model: string },
+): string {
+  const next = providers.find((item) => item.name === change.to);
+  if (next?.models?.length) {
+    return next.models.includes(change.model) ? change.model : (next.models[0] ?? "");
+  }
+  const leavesFixedList = providers.find((item) => item.name === change.from)?.models?.length;
+  return (leavesFixedList ? "" : change.model) || next?.model_placeholder || "";
 }

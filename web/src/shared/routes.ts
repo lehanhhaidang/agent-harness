@@ -42,7 +42,10 @@ export const ROUTES = {
   settingsUploads: "/settings/uploads",
   settingsSandbox: "/settings/sandbox",
   systemSignUp: "/settings/system/sign-up",
+  systemProviders: "/settings/system/providers",
   systemWorkspaces: "/settings/system/workspaces",
+  systemWorkspace: (workspaceId: string) =>
+    `/settings/system/workspaces/${encodeURIComponent(workspaceId)}`,
   providers: "/settings/providers",
   members: "/settings/members",
 

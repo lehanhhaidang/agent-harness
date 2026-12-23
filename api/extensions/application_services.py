@@ -124,6 +124,7 @@ from repositories.ingestion.index_repository import SqlIndexStore
 from repositories.knowledge.app_knowledge_repository import SqlAppKnowledgeStore
 from repositories.knowledge.knowledge_repository import SqlKnowledgeStore
 from repositories.knowledge_graph.graph_repository import SqlGraphStore
+from repositories.managed_models.managed_model_repository import SqlSystemModelStore
 from repositories.mcp.server_repository import SqlMcpServerStore
 from repositories.providers.context_window_repository import SqlContextWindowStore
 from repositories.providers.credential_repository import SqlCredentialStore
@@ -178,6 +179,8 @@ from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.preview import ChunkPreviewService
 from services.knowledge.service import KnowledgeService
 from services.knowledge_graph.service import KnowledgeGraphService
+from services.managed_models.contracts import SystemCredentialId
+from services.managed_models.service import ManagedModelService
 from services.mcp.connections import McpConnections
 from services.mcp.contracts import McpLimits
 from services.mcp.oauth import McpOAuthService
@@ -193,6 +196,7 @@ from services.sandbox.contracts import SandboxLimits
 from services.sandbox.service import CodeSandboxService
 from services.setup_agent.service import SetupAgentChatConfigs, SetupAgentService
 from services.system.health import HealthService
+from services.system.models import ModelPlugins, SystemModelService
 from services.system.settings import SystemSettingsService
 from services.system.workspaces import SystemWorkspaceService
 from services.tool_calls.ledger import ToolLedger
@@ -271,6 +275,7 @@ class ApplicationServices:
     profile: ProfileService
     system_settings: SystemSettingsService
     system_workspaces: SystemWorkspaceService
+    system_models: SystemModelService
     registration: RegistrationService
     providers: ProviderService
     context_windows: ContextWindowService
@@ -338,7 +343,16 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
 
     hasher = Argon2PasswordHasher()
     outbound = GuardedOutboundHttp(build_outbound_policy(settings), build_resolver(settings))
-    catalog = build_plugin_catalog(outbound)
+    lent_models = ManagedModelService(
+        store=SqlSystemModelStore(session_factory),
+        cipher=AesGcmCredentialCipher(derive_key(master_key, "system-credentials")),
+        clock=utcnow,
+    )
+    catalog, embedding_plugins, rerank_plugins = (
+        build_plugin_catalog(outbound, lent_models),
+        build_embedding_registry(outbound, lent_models),
+        build_rerank_registry(outbound, lent_models),
+    )
     app_store = SqlAppStore(session_factory)
     host_tokens = CompositeHostTokenVerifier()
     widget_tokens = JwtWidgetTokenCodec(
@@ -353,15 +367,17 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         cipher=AesGcmCredentialCipher(derive_key(master_key, "provider-credentials")),
         custom=SqlCustomProviderStore(session_factory),
         model_overrides=SqlCredentialStore(session_factory),
+        managed=lent_models,
     )
     accounts, system_settings, readers, context_windows = (
         SqlAccountStore(session_factory),
         SystemSettingsService(SqlSystemSettingStore(session_factory)),
         build_reader_registry(_optional_readers(settings)),
-        ContextWindowService(catalog, SqlContextWindowStore(session_factory)),
+        ContextWindowService(catalog, SqlContextWindowStore(session_factory), lent_models.upstream),
     )
     embeddings = EmbeddingService(
-        plugins=build_embedding_registry(outbound),
+        plugins=embedding_plugins,
+        managed=lent_models,
         credentials=ProviderEmbeddingCredentials(providers),
         documents=SqlDocumentEmbeddingCache(session_factory),
         queries=RedisQueryEmbeddingCache(redis, settings.EMBEDDING_QUERY_CACHE_SECONDS),
@@ -379,7 +395,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         gateway=HttpExternalGateway(outbound),
         cipher=AesGcmCredentialCipher(derive_key(master_key, "external-knowledge")),
     )
-    rerank = RerankService(plugins=build_rerank_registry(outbound), credentials=ProviderEmbeddingCredentials(providers))
+    rerank = RerankService(rerank_plugins, ProviderEmbeddingCredentials(providers), lent_models)
     graphs = _knowledge_graphs(
         settings,
         session_factory,
@@ -604,6 +620,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         credentials=ProviderJudgeCredentials(providers),
         embeddings=embeddings,
+        managed=lent_models,
     )
     evaluation = _evaluation_slice(settings, session_factory, redis, chat_runs, chat_store, scoring)
     services = ApplicationServices(
@@ -639,6 +656,13 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         profile=ProfileService(accounts),
         system_settings=system_settings,
         system_workspaces=SystemWorkspaceService(SqlWorkspaceDirectory(session_factory), utcnow),
+        system_models=SystemModelService(
+            plugins=ModelPlugins(catalog, embedding_plugins, rerank_plugins),
+            store=SqlSystemModelStore(session_factory),
+            cipher=lent_models.cipher,
+            clock=utcnow,
+            new_id=lambda: SystemCredentialId(new_id()),
+        ),
         registration=RegistrationService(
             accounts=accounts,
             setup=SqlSetupStore(session_factory),

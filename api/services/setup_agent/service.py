@@ -157,6 +157,8 @@ class SetupAgentService:
         workspace_id = caller.workspace_id
         if model is not None and model.provider and not self._ready(workspace_id, model):
             raise ProviderNotConfiguredError
+        if model is not None:
+            self.models.require_model(workspace_id, model.provider, model.model)
         chosen = model if model is not None and model.provider else self._default_model(workspace_id)
         state = self._state(workspace_id)
         self.store.set_model(workspace_id, chosen)
@@ -199,7 +201,7 @@ class SetupAgentService:
         configured = self.models.configured_providers(workspace_id)
         for provider in self.models.installed():
             if provider in configured:
-                return ModelChoice(provider=provider, model=self.models.suggested_model(provider))
+                return ModelChoice(provider=provider, model=self.models.suggested_model(workspace_id, provider))
         return ModelChoice()
 
     def _ready(self, workspace_id: WorkspaceId, model: ModelChoice) -> bool:

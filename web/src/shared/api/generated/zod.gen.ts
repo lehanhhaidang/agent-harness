@@ -527,6 +527,15 @@ export const zCreateConnectionBody = z.object({
 });
 
 /**
+ * CreateSystemCredentialRequest
+ */
+export const zCreateSystemCredentialRequest = z.object({
+    label: z.string().min(1).max(120),
+    provider: z.string(),
+    values: z.record(z.string(), z.string())
+});
+
+/**
  * CreatedApiKeyResponse
  */
 export const zCreatedApiKeyResponse = z.object({
@@ -825,6 +834,7 @@ export const zEmbeddingCheckBody = z.object({
 export const zEmbeddingProviderResponse = z.object({
     configured: z.boolean(),
     label: z.string(),
+    models: z.array(z.string()).optional(),
     name: z.string()
 });
 
@@ -1196,6 +1206,35 @@ export const zLockWorkspaceRequest = z.object({
 });
 
 /**
+ * ManagedModelKind
+ *
+ * What a model lent by the system admin is for.
+ */
+export const zManagedModelKind = z.enum([
+    'chat',
+    'embedding',
+    'rerank'
+]);
+
+/**
+ * AddWorkspaceModelRequest
+ */
+export const zAddWorkspaceModelRequest = z.object({
+    alias: z.string().min(1).max(200),
+    credential_id: z.uuid(),
+    kind: zManagedModelKind,
+    upstream_model: z.string().min(1).max(200)
+});
+
+/**
+ * CheckSystemCredentialRequest
+ */
+export const zCheckSystemCredentialRequest = z.object({
+    kind: zManagedModelKind,
+    model: z.string().min(1).max(200)
+});
+
+/**
  * MatchedChildResponse
  */
 export const zMatchedChildResponse = z.object({
@@ -1525,6 +1564,25 @@ export const zCreateAppBody = z.object({
     show_tool_activity: z.boolean().optional().default(true),
     starter_prompt: z.string().nullish(),
     summarize_history: z.boolean().optional().default(true)
+});
+
+/**
+ * ModelTokensResponse
+ */
+export const zModelTokensResponse = z.object({
+    alias: z.string(),
+    input_tokens: z.int(),
+    output_tokens: z.int(),
+    provider: z.string(),
+    upstream_model: z.string()
+});
+
+/**
+ * ModelUpstreamRequest
+ */
+export const zModelUpstreamRequest = z.object({
+    credential_id: z.uuid(),
+    upstream_model: z.string().min(1).max(200)
 });
 
 /**
@@ -1992,11 +2050,14 @@ export const zProviderResponse = z.object({
     credential_schema: z.array(zFormFieldResponse),
     custom_id: z.uuid().nullish(),
     description: z.string(),
+    embedding_models: z.array(z.string()).optional(),
     is_custom: z.boolean().optional().default(false),
+    is_managed: z.boolean().optional().default(false),
     label: z.string(),
     model_placeholder: z.string().nullable(),
     name: z.string(),
     parameter_schema: z.array(zFormFieldResponse),
+    rerank_models: z.array(z.string()).optional(),
     suggested_models: z.array(z.string()).optional()
 });
 
@@ -2166,6 +2227,7 @@ export const zRerankProviderResponse = z.object({
     configured: z.boolean(),
     label: z.string(),
     model_placeholder: z.string(),
+    models: z.array(z.string()).optional(),
     name: z.string()
 });
 
@@ -2846,6 +2908,36 @@ export const zStopped = z.object({
 });
 
 /**
+ * SystemCredentialCheckResponse
+ */
+export const zSystemCredentialCheckResponse = z.object({
+    error_kind: zProviderErrorKind.nullable(),
+    message: z.string().nullable(),
+    ok: z.boolean()
+});
+
+/**
+ * SystemCredentialResponse
+ */
+export const zSystemCredentialResponse = z.object({
+    id: z.uuid(),
+    label: z.string(),
+    models: z.int(),
+    provider: z.string(),
+    values: z.record(z.string(), z.string())
+});
+
+/**
+ * SystemProviderTypeResponse
+ */
+export const zSystemProviderTypeResponse = z.object({
+    credential_schema: z.array(zFormFieldResponse),
+    label: z.string(),
+    model_placeholder: z.string().nullable(),
+    name: z.string()
+});
+
+/**
  * SystemWorkspaceResponse
  */
 export const zSystemWorkspaceResponse = z.object({
@@ -2925,6 +3017,13 @@ export const zTokenFailureReason = z.enum([
 export const zTokenHeaderResponse = z.object({
     alg: z.string().nullable(),
     kid: z.string().nullable()
+});
+
+/**
+ * TokenLimitRequest
+ */
+export const zTokenLimitRequest = z.object({
+    monthly_tokens: z.int().gte(0).lte(1000000000000000).nullable()
 });
 
 /**
@@ -3336,6 +3435,14 @@ export const zUnknownAction = z.object({
 export const zUpdateConnectionBody = z.object({
     credentials: z.record(z.string(), z.string()).nullish(),
     name: z.string().min(1).max(100).nullish()
+});
+
+/**
+ * UpdateSystemCredentialRequest
+ */
+export const zUpdateSystemCredentialRequest = z.object({
+    label: z.string().min(1).max(120),
+    values: z.record(z.string(), z.string())
 });
 
 /**
@@ -3809,6 +3916,30 @@ export const zWorkflowSummaryResponse = z.object({
     published_version: z.int().nullable(),
     triggers: z.array(zRunTrigger),
     updated_at: z.iso.datetime()
+});
+
+/**
+ * WorkspaceModelResponse
+ */
+export const zWorkspaceModelResponse = z.object({
+    alias: z.string(),
+    credential_id: z.uuid(),
+    credential_label: z.string(),
+    id: z.uuid(),
+    kind: zManagedModelKind,
+    provider: z.string(),
+    upstream_model: z.string()
+});
+
+/**
+ * WorkspaceModelsResponse
+ */
+export const zWorkspaceModelsResponse = z.object({
+    models: z.array(zWorkspaceModelResponse),
+    monthly_tokens: z.int().nullable(),
+    usage: z.array(zModelTokensResponse),
+    used_tokens: z.int(),
+    workspace_name: z.string()
 });
 
 /**
@@ -5243,6 +5374,58 @@ export const zSignUpBody = zSignUpRequest;
 export const zSignUpResponse = zControllersConsoleAuthSessionResponse;
 
 /**
+ * Response List System Credentials
+ *
+ * Successful Response
+ */
+export const zListSystemCredentialsResponse = z.array(zSystemCredentialResponse);
+
+export const zCreateSystemCredentialBody = zCreateSystemCredentialRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateSystemCredentialResponse = zSystemCredentialResponse;
+
+export const zDeleteSystemCredentialPath = z.object({
+    credential_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteSystemCredentialResponse = z.void();
+
+export const zUpdateSystemCredentialBody = zUpdateSystemCredentialRequest;
+
+export const zUpdateSystemCredentialPath = z.object({
+    credential_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateSystemCredentialResponse = zSystemCredentialResponse;
+
+export const zCheckSystemCredentialBody = zCheckSystemCredentialRequest;
+
+export const zCheckSystemCredentialPath = z.object({
+    credential_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCheckSystemCredentialResponse = zSystemCredentialCheckResponse;
+
+/**
+ * Response List System Provider Types
+ *
+ * Successful Response
+ */
+export const zListSystemProviderTypesResponse = z.array(zSystemProviderTypeResponse);
+
+/**
  * Successful Response
  */
 export const zGetSignUpSettingsResponse = zSignUpSettings;
@@ -5275,6 +5458,63 @@ export const zLockWorkspacePath = z.object({
  * Successful Response
  */
 export const zLockWorkspaceResponse = z.void();
+
+export const zGetWorkspaceModelsPath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkspaceModelsResponse = zWorkspaceModelsResponse;
+
+export const zAddWorkspaceModelBody = zAddWorkspaceModelRequest;
+
+export const zAddWorkspaceModelPath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddWorkspaceModelResponse = zWorkspaceModelsResponse;
+
+export const zRemoveWorkspaceModelPath = z.object({
+    workspace_id: z.uuid(),
+    model_id: z.uuid()
+});
+
+export const zRemoveWorkspaceModelQuery = z.object({
+    force: z.boolean().optional().default(false)
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveWorkspaceModelResponse = z.void();
+
+export const zChangeWorkspaceModelBody = zModelUpstreamRequest;
+
+export const zChangeWorkspaceModelPath = z.object({
+    workspace_id: z.uuid(),
+    model_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChangeWorkspaceModelResponse = zWorkspaceModelsResponse;
+
+export const zSetWorkspaceMonthlyTokensBody = zTokenLimitRequest;
+
+export const zSetWorkspaceMonthlyTokensPath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetWorkspaceMonthlyTokensResponse = zWorkspaceModelsResponse;
 
 /**
  * Response List Tool Imports

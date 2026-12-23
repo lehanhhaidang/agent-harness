@@ -166,7 +166,16 @@
     "wrong_password": "Mật khẩu hiện tại không đúng.",
     "workspace_locked": "Workspace này đang bị khóa. Hãy liên hệ người vận hành server.",
     "workspace_not_found": "Workspace này không còn nữa.",
-    "own_workspace": "Bạn không thể khóa workspace mình đang đăng nhập."
+    "own_workspace": "Bạn không thể khóa workspace mình đang đăng nhập.",
+    "system_credential_not_found": "Key này không còn nữa.",
+    "system_credential_in_use": "Vẫn còn workspace dùng key này. Hãy gỡ các model của nó trước.",
+    "managed_model_not_found": "Model này không còn trong workspace.",
+    "managed_model_in_use": "Model này vẫn đang được dùng.",
+    "name_taken": "Tên này đã được dùng.",
+    "unsupported_model_kind": "Nhà cung cấp này không có model loại đó.",
+    "provider_managed": "Nhà cung cấp này do người vận hành máy chủ quản lý.",
+    "model_not_available": "Workspace này không còn model đó. Hãy chọn model khác.",
+    "managed_name_reserved": "Vẫn còn knowledge base dùng model embedding tên này. Hãy đặt tên khác, hoặc đổi model cho knowledge base đó trước."
   },
   "nav": {
     "label": "Chính",
@@ -276,6 +285,13 @@
       "unavailable": "Không kết nối được tới nhà cung cấp.",
       "context_too_long": "Nội dung dài hơn mức model nhận được.",
       "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng nội bộ hoặc mạng riêng."
+    },
+    "managed": {
+      "badge": "Được cấp",
+      "description": "Model do người vận hành máy chủ này cấp. Không cần key và không đổi được danh sách ở đây.",
+      "chat": "Chat:",
+      "embedding": "Embedding:",
+      "rerank": "Rerank:"
     }
   },
   "model": {
@@ -2745,6 +2761,56 @@
       "lockDescription": "Mọi người trong đó bị đăng xuất và không đăng nhập được. Agent, API key, kênh chat và workflow ngừng chạy. Không có gì bị xóa.",
       "unlockTitle": "Mở khóa {{name}}?",
       "unlockDescription": "Mọi người đăng nhập lại được, agent và workflow chạy trở lại."
+    },
+    "providers": {
+      "title": "Key nhà cung cấp",
+      "description": "Các key của máy chủ này. Vào trang của từng workspace trong mục Workspace để cấp model từ các key này. Workspace không bao giờ thấy key hay nhà cung cấp đứng sau model.",
+      "none": "Chưa có key nào. Thêm một key rồi cấp model của nó cho workspace.",
+      "add": "Thêm key",
+      "addTitle": "Thêm key nhà cung cấp",
+      "name": "Tên",
+      "nameHint": "Chỉ bạn thấy tên này.",
+      "provider": "Nhà cung cấp",
+      "usedBy_one": "{{count}} model của workspace đang dùng",
+      "usedBy_other": "{{count}} model của workspace đang dùng",
+      "deleteTitle": "Xóa {{name}}?",
+      "deleteDescription": "Key bị xóa khỏi máy chủ này. Ở phía nhà cung cấp key vẫn còn hiệu lực."
+    },
+    "models": {
+      "open": "Model",
+      "title": "Model của {{workspace}}",
+      "description": "Workspace có một nhà cung cấp tên Agent Harness với đúng các model này. Họ chỉ chọn được trong số đó.",
+      "list": "Model",
+      "none": "Chưa cấp model nào cho workspace này.",
+      "add": "Thêm model",
+      "addTitle": "Cấp một model",
+      "alias": "Tên trong workspace",
+      "aliasHint": "Agent lưu tên này nên về sau không đổi được. Model đứng sau thì đổi được.",
+      "kind": "Dùng để",
+      "kinds": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "rerank": "Rerank"
+      },
+      "credential": "Key",
+      "upstream": "Model ở nhà cung cấp",
+      "test": "Thử",
+      "needKey": "Hãy thêm key nhà cung cấp trước.",
+      "edit": "Đổi",
+      "editTitle": "Đổi model đứng sau {{name}}",
+      "editDescription": "Mọi thứ đang dùng {{name}} sẽ chạy model mới từ lần gọi kế tiếp.",
+      "remove": "Gỡ",
+      "removeTitle": "Gỡ {{name}}?",
+      "removeDescription": "Workspace không chọn được model này nữa.",
+      "inUse": "{{name}} đang được dùng bởi: {{uses}}. Chúng sẽ ngừng chạy cho tới khi được chọn model khác.",
+      "removeAnyway": "Vẫn gỡ",
+      "tokens": "Token tháng này",
+      "tokensHint": "Tổng token vào và ra của mọi model được cấp, tính theo tháng dương lịch (UTC). Model rerank không báo số token nên không được tính.",
+      "used": "Đã dùng {{used}}",
+      "usedOf": "Đã dùng {{used}} trên {{limit}}",
+      "limit": "Hạn mức mỗi tháng",
+      "limitHint": "Để trống là không giới hạn. Lần gọi đang chạy vẫn chạy cho xong nên tổng có thể vượt hạn mức một chút.",
+      "row": "{{alias}} ({{model}}): vào {{input}}, ra {{output}}"
     }
   }
 }

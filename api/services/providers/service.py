@@ -7,10 +7,14 @@ from dataclasses import dataclass, replace
 from urllib.parse import urlparse
 from uuid import uuid4
 
+from enums.providers import ManagedModelKind
 from libs.caller import AdminCaller, WorkspaceId
+from services.managed_models.contracts import ManagedModelNames, require_lent
 from services.providers.contracts import (
     CUSTOM_PROVIDER_NO_KEY,
     CUSTOM_PROVIDER_PREFIX,
+    MANAGED_PROVIDER,
+    WORKSPACE_REFERENCE,
     ConnectionCheck,
     CredentialCipher,
     CredentialsNotConfiguredError,
@@ -26,6 +30,7 @@ from services.providers.contracts import (
     MaskedCredentials,
     ModelPluginCatalog,
     ModelPluginManifest,
+    ProviderManagedError,
     ProviderModelOverrides,
     ProviderModelOverrideStore,
     ProviderSummary,
@@ -47,6 +52,7 @@ class ProviderService:
     Invariants:
     - Credentials are stored encrypted, bound to their workspace and provider, and never returned unmasked.
     - Stored values always satisfy the plugin's credential schema.
+    - The managed provider lists what the system admin lends and cannot be changed here.
     - Custom providers are exposed as `custom:<slug>` and scoped strictly to `workspace_id`.
     """
 
@@ -55,12 +61,17 @@ class ProviderService:
     cipher: CredentialCipher
     custom: CustomProviderStore | None = None
     model_overrides: ProviderModelOverrideStore | None = None
+    managed: ManagedModelNames | None = None
 
     def list(self, caller: AdminCaller) -> list[ProviderSummary]:
         configured = self.store.configured_providers(caller.workspace_id)
         summaries: list[ProviderSummary] = []
         for plugin in self.catalog.all():
             manifest = plugin.manifest
+            if manifest.name == MANAGED_PROVIDER:
+                if lent := self._lent(caller.workspace_id, manifest):
+                    summaries.insert(0, lent)
+                continue
             is_configured = manifest.name in configured
             if is_configured and self.model_overrides is not None:
                 overrides = self.model_overrides.get_model_overrides(caller.workspace_id, manifest.name)
@@ -73,6 +84,7 @@ class ProviderService:
 
     def add_model(self, caller: AdminCaller, provider: str, model: str) -> tuple[str, ...]:
         """Save `model` into the workspace's model list for a built-in or custom provider."""
+        _refuse_managed(provider)
         cleaned = _clean_model_id(model)
         if provider.startswith(CUSTOM_PROVIDER_PREFIX):
             store = self._require_custom()
@@ -106,6 +118,7 @@ class ProviderService:
 
     def remove_model(self, caller: AdminCaller, provider: str, model: str) -> tuple[str, ...]:
         """Remove `model` from the workspace's model list for a built-in or custom provider."""
+        _refuse_managed(provider)
         cleaned = model.strip()
         if provider.startswith(CUSTOM_PROVIDER_PREFIX):
             store = self._require_custom()
@@ -138,7 +151,8 @@ class ProviderService:
         return _merge_models(plugin.manifest.suggested_models, updated)
 
     def get_credentials(self, caller: AdminCaller, provider: str) -> MaskedCredentials:
-        """Raises `UnknownProviderError` or `CredentialsNotConfiguredError`."""
+        """Raises `UnknownProviderError`, `ProviderManagedError`, or `CredentialsNotConfiguredError`."""
+        _refuse_managed(provider)
         plugin = self.catalog.get(provider)
         values = self._load(caller.workspace_id, provider)
         if values is None:
@@ -148,8 +162,9 @@ class ProviderService:
     def save_credentials(self, caller: AdminCaller, provider: str, submitted: Mapping[str, str]) -> MaskedCredentials:
         """Validate, keep stored secrets that were echoed masked, encrypt, store.
 
-        Raises `InvalidCredentialsInputError`.
+        Raises `InvalidCredentialsInputError` or `ProviderManagedError`.
         """
+        _refuse_managed(provider)
         schema = self.catalog.get(provider).manifest.credential_schema
         values = merge_and_validate(schema, submitted, self._load(caller.workspace_id, provider))
         encrypted = self.cipher.encrypt(json.dumps(values), _context(caller.workspace_id, provider))
@@ -157,6 +172,7 @@ class ProviderService:
         return MaskedCredentials(provider=provider, values=mask_values(schema, values))
 
     def delete_credentials(self, caller: AdminCaller, provider: str) -> None:
+        _refuse_managed(provider)
         self.catalog.get(provider)
         self.store.delete(caller.workspace_id, provider)
 
@@ -168,7 +184,9 @@ class ProviderService:
             item = self._get_custom_by_name(caller.workspace_id, provider)
             return self._check_custom_record(item, model)
         plugin = self.catalog.get(provider)
-        existing = self._load(caller.workspace_id, provider)
+        if submitted is not None:
+            _refuse_managed(provider)
+        existing = self.decrypted_credentials(caller.workspace_id, provider)
         if submitted is not None:
             values = merge_and_validate(plugin.manifest.credential_schema, submitted, existing)
         elif existing is not None:
@@ -178,11 +196,17 @@ class ProviderService:
         return plugin.check_connection(values, model.strip())
 
     def configured_providers(self, workspace_id: WorkspaceId) -> set[str]:
-        """Names of providers with saved credentials (including custom providers) in the workspace."""
+        """Names of providers a chat model can run on: with saved credentials, custom, or lent."""
         configured = set(self.store.configured_providers(workspace_id))
         if self.custom is not None:
             configured.update(item.provider_name for item in self.custom.list(workspace_id))
+        if self.managed is not None and self.managed.names(workspace_id, ManagedModelKind.CHAT):
+            configured.add(MANAGED_PROVIDER)
         return configured
+
+    def require_model(self, workspace_id: WorkspaceId, provider: str | None, model: str | None) -> None:
+        """Raises `ModelNotAvailableError` for a chat model of the managed provider that is not lent."""
+        require_lent(self.managed, workspace_id, ManagedModelKind.CHAT, (provider, model))
 
     def decrypted_credentials(self, workspace_id: WorkspaceId, provider: str) -> CredentialValues | None:
         """For other slices running a model on behalf of the workspace; never expose the result to a client."""
@@ -191,7 +215,23 @@ class ProviderService:
             if item is None:
                 return None
             return self._custom_credentials(item)
+        if provider == MANAGED_PROVIDER:
+            return {WORKSPACE_REFERENCE: str(workspace_id)}
         return self._load(workspace_id, provider)
+
+    def _lent(self, workspace_id: WorkspaceId, manifest: ModelPluginManifest) -> ProviderSummary | None:
+        if self.managed is None:
+            return None
+        chat, embedding, rerank = (
+            self.managed.names(workspace_id, kind)
+            for kind in (ManagedModelKind.CHAT, ManagedModelKind.EMBEDDING, ManagedModelKind.RERANK)
+        )
+        if not (chat or embedding or rerank):
+            return None
+        manifest = replace(manifest, suggested_models=chat, model_placeholder=chat[0] if chat else None)
+        return ProviderSummary(
+            manifest, configured=bool(chat), is_managed=True, embedding_models=embedding, rerank_models=rerank
+        )
 
     # ---------- custom providers ----------
 
@@ -319,6 +359,11 @@ class ProviderService:
             return None
         decoded = json.loads(self.cipher.decrypt(encrypted, _context(workspace_id, provider)))
         return {str(k): str(v) for k, v in decoded.items()}
+
+
+def _refuse_managed(provider: str) -> None:
+    if provider == MANAGED_PROVIDER:
+        raise ProviderManagedError
 
 
 def _context(workspace_id: WorkspaceId, provider: str) -> str:

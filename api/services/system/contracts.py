@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from libs.caller import AccountId, WorkspaceId
+from services.managed_models.contracts import ManagedModelUse
 
 
 class SignUpSettings(BaseModel):
@@ -61,6 +62,37 @@ class SystemAreaHiddenError(SystemAdminError):
 
 class WorkspaceNotFoundError(SystemAdminError):
     message = "The workspace does not exist."
+
+
+class SystemCredentialNotFoundError(SystemAdminError):
+    message = "This key does not exist."
+
+
+class SystemCredentialInUseError(SystemAdminError):
+    message = "A workspace still uses this key. Remove its models first."
+
+
+class ManagedModelNotFoundError(SystemAdminError):
+    message = "This model does not exist in the workspace."
+
+
+class NameTakenError(SystemAdminError):
+    message = "This name is already used."
+
+
+class ManagedNameReservedError(SystemAdminError):
+    message = "A knowledge base still uses an embedding model with this name."
+
+
+class UnsupportedModelKindError(SystemAdminError):
+    message = "This provider has no models of this kind."
+
+
+class ManagedModelInUseError(SystemAdminError):
+    def __init__(self, used_by: tuple[ManagedModelUse, ...]) -> None:
+        self.used_by = used_by
+        self.message = f"This model is used by: {', '.join(use.name for use in used_by)}."
+        super().__init__(self.message)
 
 
 class OwnWorkspaceError(SystemAdminError):

@@ -244,6 +244,11 @@ function ScoringPanel({
             providerLabel={t("model.provider")}
             modelLabel={t("model.model")}
             modelPlaceholder="text-embedding-3-small"
+            fixedModelsByProvider={Object.fromEntries(
+              (embeddings.data ?? [])
+                .filter((item) => item.models?.length)
+                .map((item) => [item.name, item.models ?? []]),
+            )}
             onCommit={({ provider, model }) =>
               onChange({ embedding: provider && model ? { provider, model } : null })
             }

@@ -17,8 +17,10 @@ from models import (
     Document,
     KnowledgeBase,
     ProviderCredential,
+    WorkspaceManagedModel,
 )
 from services.apps.contracts import AppNotFoundError
+from services.providers.contracts import MANAGED_PROVIDER
 from services.readiness.contracts import AppState, DeploymentState, KnowledgeState
 
 
@@ -36,6 +38,8 @@ class SqlReadinessSource:
                     select(ProviderCredential.provider).where(ProviderCredential.workspace_id == workspace_id)
                 )
             )
+            if app.model_provider == MANAGED_PROVIDER and _lent(session, workspace_id, app.model_name):
+                providers |= {MANAGED_PROVIDER}
             knowledge = _knowledge(session, workspace_id, app_id)
             retrieval_settings = session.scalar(
                 select(AppRetrievalSettings.settings).where(
@@ -56,6 +60,11 @@ class SqlReadinessSource:
                 deployments=_deployments(session, workspace_id, app_id),
                 agent_driven_retrieval=agent_driven,
             )
+
+
+def _lent(session: Session, workspace_id: WorkspaceId, model: str | None) -> bool:
+    lent = exists().where(WorkspaceManagedModel.workspace_id == workspace_id, WorkspaceManagedModel.alias == model)
+    return bool(session.scalar(select(lent)))
 
 
 def _knowledge(session: Session, workspace_id: WorkspaceId, app_id: AppId) -> tuple[KnowledgeState, ...]:

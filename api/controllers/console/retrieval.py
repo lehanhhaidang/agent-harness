@@ -103,6 +103,7 @@ class RerankProviderResponse(BaseModel):
     label: str
     configured: bool
     model_placeholder: str
+    models: list[str] = Field(default_factory=list, description="The only choices when not empty.")
 
 
 @router.get("/rerank-providers", response_model=list[RerankProviderResponse])
@@ -113,6 +114,7 @@ def list_rerank_providers(caller: AdminDep, services: ServicesDep) -> list[Reran
             label=p.label,
             configured=p.configured,
             model_placeholder=p.model_placeholder,
+            models=list(p.models),
         )
         for p in services.rerank.list_providers(caller)
     ]

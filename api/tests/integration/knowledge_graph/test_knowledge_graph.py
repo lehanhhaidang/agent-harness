@@ -76,6 +76,9 @@ class Providers:
     def configured_providers(self, workspace_id: WorkspaceId) -> set[str]:
         return {"fake"}
 
+    def require_model(self, workspace_id: WorkspaceId, provider: str | None, model: str | None) -> None:
+        pass
+
 
 @dataclass
 class Graphs:

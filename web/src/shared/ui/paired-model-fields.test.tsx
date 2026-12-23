@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
-import { PairedModelFields } from "./paired-model-fields";
+import { modelForProvider, PairedModelFields } from "./paired-model-fields";
 
 afterEach(cleanup);
 
@@ -45,4 +45,42 @@ it("adds a newly typed model to the list", () => {
   fireEvent.change(input, { target: { value: "m3" } });
   fireEvent.blur(input);
   expect(added).toEqual(["m3"]);
+});
+
+it("offers only the models of a provider with a fixed list", () => {
+  const commit = vi.fn<(choice: unknown) => void>();
+  render(
+    <PairedModelFields
+      provider="lent"
+      model="Gone"
+      loading={false}
+      emptyLabel="None"
+      options={[{ value: "lent", label: "Agent Harness" }]}
+      providerLabel="Provider"
+      modelLabel="Model"
+      fixedModelsByProvider={{ lent: ["Fast", "Smart"] }}
+      onCommit={commit}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
+
+  // No text to type in, and the model that was taken away stays readable.
+  expect(document.querySelector('input[type="text"][name="model"]')).toBeNull();
+  expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual([
+    "Fast",
+    "Smart",
+    "Gone",
+  ]);
+});
+
+it("takes a model the new provider knows", () => {
+  const providers = [
+    { name: "own", model_placeholder: "rerank-v3" },
+    { name: "lent", model_placeholder: "Best", models: ["Best", "Cheap"] },
+  ];
+
+  expect(modelForProvider(providers, { from: "own", to: "lent", model: "mine" })).toBe("Best");
+  expect(modelForProvider(providers, { from: "lent", to: "own", model: "Best" })).toBe("rerank-v3");
+  expect(modelForProvider(providers, { from: "", to: "own", model: "mine" })).toBe("mine");
 });

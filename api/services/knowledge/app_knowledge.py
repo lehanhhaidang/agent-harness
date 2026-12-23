@@ -41,7 +41,7 @@ class AppKnowledgeService:
             raise InvalidKnowledgeSettingsError(f"An app can use at most {self.max_per_app} knowledge bases.")
         retrieval = check_app_retrieval(knowledge.retrieval)
         if retrieval.rerank_enabled and retrieval.rerank_provider and self.rerankers is not None:
-            avail = self.rerankers.availability(caller.workspace_id, retrieval.rerank_provider)
+            avail = self.rerankers.availability(caller.workspace_id, retrieval.rerank_provider, retrieval.rerank_model)
             if avail is EmbeddingAvailability.UNSUPPORTED:
                 raise InvalidKnowledgeSettingsError(f"{retrieval.rerank_provider} does not support reranking.")
             if avail is EmbeddingAvailability.NOT_CONFIGURED:

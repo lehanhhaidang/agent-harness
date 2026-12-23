@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from enums.evaluation import MetricName
-from enums.providers import EmbeddingAvailability, ProviderErrorKind
+from enums.providers import EmbeddingAvailability, ManagedModelKind, ProviderErrorKind
 from libs.caller import WorkspaceId
 from services.embeddings.contracts import EmbeddingError, EmbeddingUnavailableError
 from services.embeddings.service import EmbeddingService
@@ -30,6 +30,7 @@ from services.evaluation.contracts import (
     ScoringResult,
     Vector,
 )
+from services.managed_models.contracts import ManagedModelNames, require_lent
 
 RETRYABLE_KINDS = frozenset({ProviderErrorKind.RATE_LIMIT, ProviderErrorKind.UNAVAILABLE})
 
@@ -39,6 +40,7 @@ class EvaluationService:
     scorer: Scorer
     credentials: JudgeCredentials
     embeddings: EmbeddingService
+    managed: ManagedModelNames | None = None
 
     def metrics(self) -> list[MetricInfo]:
         """Every supported metric with its group and needs, in display order."""
@@ -79,6 +81,7 @@ class EvaluationService:
     def _judge(self, workspace_id: WorkspaceId, choice: ModelChoice | None) -> JudgeModel:
         if choice is None:
             raise InvalidEvaluationRequestError("judge_not_configured", "Choose a judge model for these metrics.")
+        require_lent(self.managed, workspace_id, ManagedModelKind.CHAT, (choice.provider, choice.model.strip()))
         credentials = self.credentials.get(workspace_id, choice.provider)
         if credentials is None or not choice.model.strip():
             raise InvalidEvaluationRequestError(
@@ -92,7 +95,10 @@ class EvaluationService:
         if choice is None or not choice.model.strip():
             names = ", ".join(i.name for i in needing)
             raise InvalidEvaluationRequestError("embedding_required", f"Choose an embedding model for: {names}.")
-        if self.embeddings.availability(workspace_id, choice.provider) is not EmbeddingAvailability.READY:
+        if (
+            self.embeddings.availability(workspace_id, choice.provider, choice.model.strip())
+            is not EmbeddingAvailability.READY
+        ):
             raise InvalidEvaluationRequestError(
                 "embedding_not_ready", f"{choice.provider} cannot embed for this workspace. Configure it first."
             )

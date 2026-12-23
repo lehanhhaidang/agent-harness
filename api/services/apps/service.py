@@ -40,6 +40,10 @@ class WorkspaceProviders(Protocol):
         """Providers the workspace set up, its custom ones included."""
         ...
 
+    def require_model(self, workspace_id: WorkspaceId, provider: str | None, model: str | None) -> None:
+        """Raises `ModelNotAvailableError` for a model of the managed provider that is not lent."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class AppService:
@@ -80,9 +84,11 @@ class AppService:
             raise InvalidAppSettingsError(
                 f"Conversation memory must be between {MIN_MEMORY_TOKENS} and {MAX_MEMORY_TOKENS} tokens."
             )
+        model = check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id))
+        self.providers.require_model(caller.workspace_id, model.provider, model.model)
         return AppSettings(
             name=name,
-            model=check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id)),
+            model=model,
             show_tool_activity=data.show_tool_activity,
             memory_tokens=data.memory_tokens,
             summarize_history=data.summarize_history,

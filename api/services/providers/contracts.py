@@ -19,6 +19,12 @@ CUSTOM_PROVIDER_PREFIX = "custom:"
 CUSTOM_PROVIDER_NO_KEY = "not-needed"
 """Placeholder passed to the OpenAI SDK when a local endpoint requires no API key."""
 
+MANAGED_PROVIDER = "harness"
+"""Models the system admin lends to a workspace. Nothing in the workspace can change this provider."""
+MANAGED_PROVIDER_LABEL = "Agent Harness"
+WORKSPACE_REFERENCE = "workspace_id"
+"""The only credential of the managed provider: it names the workspace and holds no key."""
+
 CustomProviderId = NewType("CustomProviderId", UUID)
 
 # ---------- manifests ----------
@@ -71,6 +77,11 @@ class ProviderSummary:
     configured: bool
     is_custom: bool = False
     custom_id: CustomProviderId | None = None
+    is_managed: bool = False
+    """Lent by the system admin: read-only for the workspace."""
+    embedding_models: tuple[str, ...] = ()
+    rerank_models: tuple[str, ...] = ()
+    """Aliases of the managed provider. Its chat models are the manifest's `suggested_models`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +156,14 @@ class ProvidersError(Exception):
 
 class UnknownProviderError(ProvidersError):
     message = "This provider is not installed."
+
+
+class ProviderManagedError(ProvidersError):
+    message = "This provider is managed by whoever runs this server."
+
+
+class ModelNotAvailableError(ProvidersError):
+    message = "This model is not available in this workspace."
 
 
 class CredentialsNotConfiguredError(ProvidersError):

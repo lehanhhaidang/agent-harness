@@ -4,8 +4,10 @@ from dataclasses import dataclass, replace
 from urllib.parse import urlparse
 
 from domain.ingestion.headings import with_heading
-from enums.providers import EmbeddingAvailability
+from enums.providers import EmbeddingAvailability, ManagedModelKind
 from libs.caller import AdminCaller, WorkspaceId
+from services.managed_models.contracts import ManagedModelNames, require_lent
+from services.providers.contracts import MANAGED_PROVIDER
 from services.retrieval.contracts import (
     RerankCredentials,
     RerankError,
@@ -24,20 +26,34 @@ STOCK_OPENAI_HOSTS = frozenset({"api.openai.com"})
 class RerankService:
     plugins: RerankPluginCatalog
     credentials: RerankCredentials
+    managed: ManagedModelNames | None = None
 
     def list_providers(self, caller: AdminCaller) -> list[RerankProviderSummary]:
         configured = self.credentials.configured(caller.workspace_id)
+        lent = self._lent(caller.workspace_id)
         return [
             RerankProviderSummary(
                 name=plugin.manifest.name,
                 label=plugin.manifest.label,
-                configured=self._is_configured(caller.workspace_id, plugin, configured),
-                model_placeholder=plugin.manifest.model_placeholder,
+                configured=plugin.manifest.name == MANAGED_PROVIDER
+                or self._is_configured(caller.workspace_id, plugin, configured),
+                model_placeholder=lent[0]
+                if plugin.manifest.name == MANAGED_PROVIDER
+                else plugin.manifest.model_placeholder,
+                models=lent if plugin.manifest.name == MANAGED_PROVIDER else (),
             )
             for plugin in self.plugins.all()
+            if lent or plugin.manifest.name != MANAGED_PROVIDER
         ]
 
-    def availability(self, workspace_id: WorkspaceId, provider: str) -> EmbeddingAvailability:
+    def _lent(self, workspace_id: WorkspaceId) -> tuple[str, ...]:
+        return self.managed.names(workspace_id, ManagedModelKind.RERANK) if self.managed else ()
+
+    def availability(self, workspace_id: WorkspaceId, provider: str, model: str | None = None) -> EmbeddingAvailability:
+        """Raises `ModelNotAvailableError` for a `model` the managed provider does not lend."""
+        if provider == MANAGED_PROVIDER:
+            require_lent(self.managed, workspace_id, ManagedModelKind.RERANK, (provider, model))
+            return EmbeddingAvailability.READY
         plugin = self.plugins.find(provider)
         if plugin is None:
             return EmbeddingAvailability.UNSUPPORTED

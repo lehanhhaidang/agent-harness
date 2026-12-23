@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import type { ModelChoiceBody, ProviderResponse } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import { formOptionalText, PairedModelFields } from "@/shared/ui";
 
 import { useAddProviderModel, useProviders, useRemoveProviderModel } from "./provider-queries";
@@ -27,8 +28,12 @@ export function ModelChoiceFields({
   const addModel = useAddProviderModel();
   const removeModel = useRemoveProviderModel();
   const current = value.provider ?? "";
+  // A provider that lends no chat model has nothing to choose here.
+  const offered = providers.data?.filter(
+    (item) => !item.is_managed || item.configured || item.name === current,
+  );
   const options =
-    providers.data?.map((item) => ({
+    offered?.map((item) => ({
       value: item.name,
       label: item.configured ? item.label : t("model.notConfigured", { provider: item.label }),
     })) ?? (current ? [{ value: current, label: current }] : []);
@@ -39,6 +44,11 @@ export function ModelChoiceFields({
   );
   const placeholdersByProvider = Object.fromEntries(
     (providers.data ?? []).map((item) => [item.name, item.model_placeholder ?? undefined]),
+  );
+  const fixedModels = Object.fromEntries(
+    (providers.data ?? [])
+      .filter((item) => item.is_managed)
+      .map((item) => [item.name, item.suggested_models ?? []]),
   );
   return (
     <div className="flex flex-col gap-1">
@@ -54,6 +64,7 @@ export function ModelChoiceFields({
         modelDescription={t("model.modelHint")}
         modelSuggestionsByProvider={suggestionsByProvider}
         modelPlaceholdersByProvider={placeholdersByProvider}
+        fixedModelsByProvider={fixedModels}
         onAddModel={(providerName, modelId) => {
           const target = providers.data?.find((item) => item.name === providerName);
           if (target?.configured) {
@@ -71,7 +82,7 @@ export function ModelChoiceFields({
       {chosen && !chosen.configured ? (
         <p role="status" className="text-xs text-warning">
           {t("model.providerMissing", { provider: chosen.label })}{" "}
-          <Link href="/providers" className="font-medium text-primary hover:underline">
+          <Link href={ROUTES.providers} className="font-medium text-primary hover:underline">
             {t("model.connectProvider")}
           </Link>
         </p>

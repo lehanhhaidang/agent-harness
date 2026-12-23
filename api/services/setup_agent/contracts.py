@@ -132,10 +132,14 @@ class ModelOptions(Protocol):
     def configured_providers(self, workspace_id: WorkspaceId) -> set[str]: ...
 
     def installed(self) -> Sequence[str]:
-        """Installed model providers, in the catalog's order."""
+        """Installed model providers, in the order a default is taken from."""
         ...
 
-    def suggested_model(self, provider: str) -> str | None: ...
+    def suggested_model(self, workspace_id: WorkspaceId, provider: str) -> str | None: ...
+
+    def require_model(self, workspace_id: WorkspaceId, provider: str | None, model: str | None) -> None:
+        """Raises `ModelNotAvailableError` for a model of the managed provider that is not lent."""
+        ...
 
 
 class SetupAgentError(Exception):

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { type ProviderResponse, useApiErrorText } from "@/shared/api";
 import {
+  Badge,
   Button,
   ConfirmButton,
   cx,
@@ -42,13 +43,51 @@ export function ProvidersPage() {
       ) : null}
       {builtIn.length ? (
         <ListCard>
-          {builtIn.map((provider) => (
-            <ProviderRow key={provider.name} provider={provider} />
-          ))}
+          {builtIn.map((provider) =>
+            provider.is_managed ? (
+              <ManagedProviderRow key={provider.name} provider={provider} />
+            ) : (
+              <ProviderRow key={provider.name} provider={provider} />
+            ),
+          )}
         </ListCard>
       ) : null}
       <CustomProvidersSection providers={customProviders.data ?? []} />
     </>
+  );
+}
+
+/** Models whoever runs the server lends to this workspace: there is no key to enter and nothing to change. */
+function ManagedProviderRow({ provider }: { provider: ProviderResponse }) {
+  const { t } = useTranslation();
+  const kinds = [
+    { kind: "chat", models: provider.suggested_models ?? [] },
+    { kind: "embedding", models: provider.embedding_models ?? [] },
+    { kind: "rerank", models: provider.rerank_models ?? [] },
+  ] as const;
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3.5">
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+        <h2 className="text-sm font-medium">{provider.label}</h2>
+        <Badge>{t("providers.managed.badge")}</Badge>
+      </div>
+      <p className="pl-4.5 text-xs text-muted">{t("providers.managed.description")}</p>
+      <dl className="flex flex-col gap-1.5 pl-4.5 text-xs">
+        {kinds
+          .filter(({ models }) => models.length > 0)
+          .map(({ kind, models }) => (
+            <div key={kind} className="flex flex-wrap items-center gap-1.5">
+              <dt className="text-muted">{t(`providers.managed.${kind}`)}</dt>
+              {models.map((model) => (
+                <dd key={model} className="rounded bg-foreground/6 px-1.5 py-0.5">
+                  {model}
+                </dd>
+              ))}
+            </div>
+          ))}
+      </dl>
+    </div>
   );
 }
 

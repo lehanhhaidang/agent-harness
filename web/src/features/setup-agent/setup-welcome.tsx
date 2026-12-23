@@ -29,7 +29,9 @@ const KEY_PAGES: Record<string, string> = {
 export function SetupWelcome() {
   const { t } = useTranslation();
   const providers = useProviders();
-  const options = (providers.data ?? []).map((p) => ({ value: p.name, label: p.label }));
+  const options = (providers.data ?? [])
+    .filter((p) => !p.is_managed)
+    .map((p) => ({ value: p.name, label: p.label }));
   const [provider, setProvider] = useState<string | null>(null);
   const chosen = provider ?? options[0]?.value ?? "";
   const suggestion = providers.data?.find((p) => p.name === chosen)?.model_placeholder ?? "";

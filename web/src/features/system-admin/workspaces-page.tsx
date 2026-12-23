@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useCurrentAdmin } from "@/features/session";
 import { type SystemWorkspaceResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
+import { ROUTES } from "@/shared/routes";
 import {
   ConfirmButton,
   FormError,
@@ -86,7 +88,12 @@ function WorkspaceRow({ workspace }: { workspace: SystemWorkspaceResponse }) {
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-medium">{workspace.name}</span>
+          <Link
+            href={ROUTES.systemWorkspace(workspace.id)}
+            className="truncate font-medium hover:underline"
+          >
+            {workspace.name}
+          </Link>
           {workspace.locked ? (
             <span className="rounded bg-danger/10 px-2 py-0.5 text-xs text-danger">
               {t("system.workspaces.locked")}
@@ -110,6 +117,12 @@ function WorkspaceRow({ workspace }: { workspace: SystemWorkspaceResponse }) {
             : t("system.workspaces.created", { at: format.dateTime(workspace.created_at) })}
         </span>
       </div>
+      <Link
+        href={ROUTES.systemWorkspace(workspace.id)}
+        className="text-xs font-medium text-primary hover:underline"
+      >
+        {t("system.models.open")}
+      </Link>
       {workspace.id === admin.workspace_id ? (
         <span className="text-xs text-muted">{t("system.workspaces.yours")}</span>
       ) : (

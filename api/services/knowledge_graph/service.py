@@ -89,6 +89,7 @@ class KnowledgeGraphService:
                 raise InvalidGraphSettingsError("Choose the model that reads the documents.")
             if provider not in self.models.configured_providers(caller.workspace_id):
                 raise InvalidGraphSettingsError(f"Save the {provider} credentials before using it here.")
+            self.models.require_model(caller.workspace_id, provider, model)
         return GraphSettings(settings.enabled, provider or None, model or None, guidance)
 
     # ---------- building ----------

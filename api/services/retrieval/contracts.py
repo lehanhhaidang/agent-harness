@@ -333,6 +333,8 @@ class RerankProviderSummary:
     label: str
     configured: bool
     model_placeholder: str = "cohere/rerank-v3.5"
+    models: tuple[str, ...] = ()
+    """The only choices, for the managed provider; empty when any model id may be entered."""
 
 
 class RerankPlugin(Protocol):

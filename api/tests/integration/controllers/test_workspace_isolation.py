@@ -150,6 +150,16 @@ CHUNKING = {"chunking": {"mode": "general"}}
 NIL = "00000000-0000-0000-0000-000000000000"
 BODIES: dict[str, Any] = {
     "PUT /system/workspaces/{workspace_id}/lock": {"locked": True},
+    "PUT /system/workspaces/{workspace_id}/monthly-tokens": {"monthly_tokens": 0},
+    "POST /system/workspaces/{workspace_id}/models": {
+        "alias": "Taken over",
+        "kind": "chat",
+        "credential_id": NIL,
+        "upstream_model": "m",
+    },
+    "PUT /system/workspaces/{workspace_id}/models/{model_id}": {"credential_id": NIL, "upstream_model": "m"},
+    "PUT /system/credentials/{credential_id}": {"label": "Taken over", "values": {}},
+    "POST /system/credentials/{credential_id}/check": {"kind": "chat", "model": "m"},
     "PUT /app-tools/{tool_id}": {"app_id": NIL, "name": "taken_over", "description": "x"},
     "POST /approvals/{request_id}/decision": {"decision": "approve"},
     "PUT /apps/{app_id}": {"name": "Taken over"},
@@ -252,7 +262,7 @@ class Seeder:
         self.post(f"/apps/{app}/tools", {"tool": "calculate"})
         member = {"email": "staff@example.com", "name": "Staff", "password": "staff-password", "role": "member"}
         return {
-            "workspaces/workspace_id": self.call("GET", "/me")["workspace_id"],
+            **self.lent_model(),
             "app_id": app,
             "tool": "calculate",
             "code": page["code"],
@@ -295,6 +305,18 @@ class Seeder:
                 expires_at=now + timedelta(days=1),
             )
         )
+
+    def lent_model(self) -> dict[str, str]:
+        workspace = self.call("GET", "/me")["workspace_id"]
+        key = {"provider": "openai", "label": "Operator", "values": {"api_key": "sk-test-1"}}
+        credential = self.post("/system/credentials", key)["id"]
+        model = {"alias": "Lent", "kind": "chat", "credential_id": credential, "upstream_model": "gpt-test"}
+        added = self.post(f"/system/workspaces/{workspace}/models", model)["models"]
+        return {
+            "workspaces/workspace_id": workspace,
+            "credentials/credential_id": credential,
+            "models/model_id": added[0]["id"],
+        }
 
     def knowledge(self) -> dict[str, str]:
         kb = self.post("/knowledge-bases", {"name": "Policies"})["id"]

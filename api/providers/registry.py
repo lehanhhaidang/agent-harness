@@ -18,6 +18,7 @@ from providers.channel.discord import DiscordChannelPlugin
 from providers.channel.telegram import TelegramChannelPlugin
 from providers.embedding.openai import OpenAIEmbeddingPlugin
 from providers.embedding.openrouter import OpenRouterEmbeddingPlugin
+from providers.managed import ManagedEmbeddingPlugin, ManagedModelPlugin, ManagedRerankPlugin
 from providers.model.anthropic import AnthropicModelPlugin
 from providers.model.base import PydanticAIModelPlugin
 from providers.model.openai import OpenAIModelPlugin
@@ -38,6 +39,7 @@ from providers.tool.wikipedia import WikipediaToolPlugin
 from services.admin_tools.service import AdminToolService
 from services.channels.contracts import ChannelPlugin, UnknownChannelError
 from services.embeddings.contracts import EmbeddingPlugin
+from services.managed_models.contracts import ManagedModelGate
 from services.providers.contracts import CUSTOM_PROVIDER_PREFIX, ModelPlugin, UnknownProviderError
 from services.retrieval.contracts import RerankPlugin
 from services.sandbox.contracts import CodeSandbox, UnknownSandboxProviderError
@@ -115,8 +117,10 @@ def installed_model_plugins() -> list[ModelPlugin]:
     return [factory() for factory in factories]
 
 
-def build_plugin_catalog(outbound: OutboundHttp) -> PluginCatalog:
-    return PluginCatalog([*builtin_model_plugins(outbound), *installed_model_plugins()])
+def build_plugin_catalog(outbound: OutboundHttp, gate: ManagedModelGate) -> PluginCatalog:
+    plugins = [*builtin_model_plugins(outbound), *installed_model_plugins()]
+    real = {p.manifest.name: p for p in plugins if isinstance(p, PydanticAIModelPlugin)}
+    return PluginCatalog([*plugins, ManagedModelPlugin(outbound, real, gate)])
 
 
 class EmbeddingPluginRegistry:
@@ -141,11 +145,12 @@ def builtin_embedding_plugins(outbound: OutboundHttp) -> list[EmbeddingPlugin]:
     return [OpenAIEmbeddingPlugin(outbound), OpenRouterEmbeddingPlugin(outbound)]
 
 
-def build_embedding_registry(outbound: OutboundHttp) -> EmbeddingPluginRegistry:
+def build_embedding_registry(outbound: OutboundHttp, gate: ManagedModelGate) -> EmbeddingPluginRegistry:
     factories: list[Callable[[], EmbeddingPlugin]] = [
         ep.load() for ep in entry_points(group=EMBEDDING_ENTRY_POINT_GROUP)
     ]
-    return EmbeddingPluginRegistry([*builtin_embedding_plugins(outbound), *(f() for f in factories)])
+    plugins = [*builtin_embedding_plugins(outbound), *(f() for f in factories)]
+    return EmbeddingPluginRegistry([*plugins, ManagedEmbeddingPlugin(EmbeddingPluginRegistry(plugins), gate)])
 
 
 class RerankPluginRegistry:
@@ -170,9 +175,10 @@ def builtin_rerank_plugins(outbound: OutboundHttp) -> list[RerankPlugin]:
     return [openrouter_rerank_plugin(outbound), openai_compatible_rerank_plugin(outbound)]
 
 
-def build_rerank_registry(outbound: OutboundHttp) -> RerankPluginRegistry:
+def build_rerank_registry(outbound: OutboundHttp, gate: ManagedModelGate) -> RerankPluginRegistry:
     factories: list[Callable[[], RerankPlugin]] = [ep.load() for ep in entry_points(group=RERANK_ENTRY_POINT_GROUP)]
-    return RerankPluginRegistry([*builtin_rerank_plugins(outbound), *(f() for f in factories)])
+    plugins = [*builtin_rerank_plugins(outbound), *(f() for f in factories)]
+    return RerankPluginRegistry([*plugins, ManagedRerankPlugin(RerankPluginRegistry(plugins), gate)])
 
 
 class ToolCatalog:

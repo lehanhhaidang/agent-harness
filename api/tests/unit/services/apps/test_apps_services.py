@@ -38,6 +38,9 @@ class OneCustomProvider:
     def configured_providers(self, workspace_id: WorkspaceId) -> set[str]:
         return {"custom:local-ollama"} if workspace_id == HOME else set()
 
+    def require_model(self, workspace_id: WorkspaceId, provider: str | None, model: str | None) -> None:
+        pass
+
 
 @pytest.fixture
 def apps(store: InMemoryApps) -> AppService:
