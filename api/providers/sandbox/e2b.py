@@ -43,6 +43,7 @@ MANIFEST = SandboxManifest(
         FormField(name="api_key", label="API key", type=FieldType.SECRET, required=True, placeholder="e2b_…"),
     ),
     supports_internet=True,
+    model_note="It is full Python with common data packages such as pandas and numpy.",
     limits_memory=False,
 )
 

@@ -24,6 +24,7 @@ from services.sandbox.contracts import (
     SandboxRun,
     SandboxSettings,
     SandboxSettingsStore,
+    UnknownSandboxProviderError,
 )
 
 MAX_CODE_CHARS = 100_000
@@ -108,6 +109,13 @@ class CodeSandboxService:
         if sandbox.manifest.credential_schema and credentials is None:
             return RunResult(error_code=SandboxErrorCode.UNAVAILABLE)
         return sandbox.run(SandboxRun(code, settings.limits, credentials or {}, settings.internet_access))
+
+    def model_note(self, workspace_id: WorkspaceId) -> str:
+        """What a model must know to write code for the workspace's sandbox; empty when it is not installed."""
+        try:
+            return self.catalog.get(self._settings(workspace_id).provider).manifest.model_note
+        except UnknownSandboxProviderError:
+            return ""
 
     # ---------- helpers ----------
 
