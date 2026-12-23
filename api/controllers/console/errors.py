@@ -55,6 +55,20 @@ from services.deployments.contracts import (
     SigningKeyLimitReachedError,
     SigningKeyNotFoundError,
 )
+from services.evaluation.contracts import InvalidEvaluationRequestError
+from services.evaluation.run_contracts import (
+    EvaluationActiveError,
+    EvaluationAgentNotFoundError,
+    EvaluationAgentNotReadyError,
+    EvaluationNotFoundError,
+    EvaluationsError,
+    InvalidEvaluationError,
+    InvalidQuestionFileError,
+    MissingExpectedAnswersError,
+    QuestionSetNameTakenError,
+    QuestionSetNotFoundError,
+    TooManyEvaluationsError,
+)
 from services.external_knowledge.contracts import (
     ExternalApiInUseError,
     ExternalApiNameTakenError,
@@ -185,6 +199,8 @@ ConsoleError = (
     | FilesError
     | ExternalKnowledgeError
     | WorkflowsError
+    | EvaluationsError
+    | InvalidEvaluationRequestError
 )
 _CONSOLE_ERRORS = (
     SetupAgentError,
@@ -199,6 +215,8 @@ _CONSOLE_ERRORS = (
     FilesError,
     ExternalKnowledgeError,
     WorkflowsError,
+    EvaluationsError,
+    InvalidEvaluationRequestError,
 )
 
 _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
@@ -336,6 +354,16 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ExternalApiNameTakenError: (status.HTTP_409_CONFLICT, "external_api_name_taken"),
     InvalidExternalApiError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_external_api"),
     ExternalApiInUseError: (status.HTTP_409_CONFLICT, "external_api_in_use"),
+    QuestionSetNotFoundError: (status.HTTP_404_NOT_FOUND, "question_set_not_found"),
+    QuestionSetNameTakenError: (status.HTTP_409_CONFLICT, "question_set_name_taken"),
+    InvalidQuestionFileError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_question_file"),
+    EvaluationNotFoundError: (status.HTTP_404_NOT_FOUND, "evaluation_not_found"),
+    EvaluationAgentNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
+    EvaluationAgentNotReadyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "agent_not_ready"),
+    InvalidEvaluationError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_evaluation"),
+    MissingExpectedAnswersError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "missing_expected_answers"),
+    TooManyEvaluationsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_evaluations"),
+    EvaluationActiveError: (status.HTTP_409_CONFLICT, "evaluation_active"),
     ExternalCallError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "external_call_failed"),
 }
 
@@ -343,6 +371,10 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
 def console_error_response(error: ConsoleError) -> JSONResponse:
     status_code, code = _STATUS_AND_CODE.get(type(error), (status.HTTP_400_BAD_REQUEST, "bad_request"))
     content: dict[str, object] = {"code": code, "message": error.message}
+    if isinstance(error, InvalidQuestionFileError):
+        content |= {"reason": error.reason, "row": error.row}
+    if isinstance(error, InvalidEvaluationRequestError):
+        status_code, content["code"] = status.HTTP_422_UNPROCESSABLE_CONTENT, error.code
     if isinstance(error, InvalidWorkflowError):
         content["problems"] = [{"code": p.code, "node": p.node, "setting": p.setting} for p in error.problems]
     if isinstance(error, TestProblemError):

@@ -19,6 +19,7 @@ from models.channels import ChannelConnection, ChannelSeenChat
 from models.chat import Conversation, ConversationSummary, Message, MessageAttachment
 from models.embeddings import EmbeddingCacheEntry, EmbeddingUsage
 from models.end_users import EndUser
+from models.evaluation import EvaluationAnswer, EvaluationDataset, EvaluationDatasetRow, EvaluationRun
 from models.http_credentials import HttpCredential
 from models.knowledge import (
     AppKnowledgeBase,
@@ -58,6 +59,10 @@ __all__ = [
     "Deployment",
     "DeploymentApiKey",
     "DeploymentSigningKey",
+    "EvaluationAnswer",
+    "EvaluationDataset",
+    "EvaluationDatasetRow",
+    "EvaluationRun",
     "Document",
     "DocumentGraph",
     "EmbeddingCacheEntry",

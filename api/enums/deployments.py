@@ -17,9 +17,16 @@ class DeploymentKind(StrEnum):
     WORKFLOW = "workflow"
     """Hidden channel through which workflows run the agent (spec P4-05, item 5); one per app, never listed or edited.
     Nobody chats there, so approvals go to admins."""
+    EVALUATION = "evaluation"
+    """Hidden channel through which evaluations ask the agent (spec P7-02); one per app, never listed or edited."""
 
 
-HIDDEN_DEPLOYMENT_KINDS = (DeploymentKind.APP_TOOL, DeploymentKind.PLAYGROUND, DeploymentKind.WORKFLOW)
+HIDDEN_DEPLOYMENT_KINDS = (
+    DeploymentKind.APP_TOOL,
+    DeploymentKind.PLAYGROUND,
+    DeploymentKind.WORKFLOW,
+    DeploymentKind.EVALUATION,
+)
 """Deployments the platform makes for itself; admins never see or edit them."""
 
 

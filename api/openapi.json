@@ -238,6 +238,16 @@
         "title": "AnonymousSessionRequest",
         "type": "object"
       },
+      "AnswerStatus": {
+        "enum": [
+          "pending",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "AnswerStatus",
+        "type": "string"
+      },
       "AnsweredQuestionResponse": {
         "description": "A question the run asked and the answer it got; secret values read `provided`.",
         "properties": {
@@ -1638,6 +1648,27 @@
           "file"
         ],
         "title": "Body_upload_knowledge_file",
+        "type": "object"
+      },
+      "Body_upload_question_set": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "name"
+        ],
+        "title": "Body_upload_question_set",
         "type": "object"
       },
       "Body_upload_workflow_file": {
@@ -3276,7 +3307,8 @@
           "channel",
           "app_tool",
           "playground",
-          "workflow"
+          "workflow",
+          "evaluation"
         ],
         "title": "DeploymentKind",
         "type": "string"
@@ -4273,6 +4305,412 @@
         ],
         "title": "EnabledBody",
         "type": "object"
+      },
+      "EvaluationAnswerResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "contexts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contexts",
+            "type": "array"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/MetricProblemResponse"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/MetricName"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnswerStatus"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "answer",
+          "contexts",
+          "tools",
+          "scores",
+          "problems",
+          "error_code",
+          "latency_ms"
+        ],
+        "title": "EvaluationAnswerResponse",
+        "type": "object"
+      },
+      "EvaluationDetailResponse": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "app_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "comparison": {
+            "items": {
+              "$ref": "#/components/schemas/MetricComparisonResponse"
+            },
+            "title": "Comparison",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "judge_input_tokens": {
+            "title": "Judge Input Tokens",
+            "type": "integer"
+          },
+          "judge_output_tokens": {
+            "title": "Judge Output Tokens",
+            "type": "integer"
+          },
+          "judge_requests": {
+            "title": "Judge Requests",
+            "type": "integer"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricName"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "question_set_name": {
+            "title": "Question Set Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvaluationStatus"
+          },
+          "use_tools": {
+            "title": "Use Tools",
+            "type": "boolean"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/VariantSummaryResponse"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "question_set_name",
+          "app_id",
+          "app_name",
+          "models",
+          "metrics",
+          "status",
+          "error_code",
+          "answers",
+          "done",
+          "failed",
+          "created_at",
+          "finished_at",
+          "variants",
+          "comparison",
+          "judge",
+          "embedding",
+          "use_tools",
+          "judge_requests",
+          "judge_input_tokens",
+          "judge_output_tokens"
+        ],
+        "title": "EvaluationDetailResponse",
+        "type": "object"
+      },
+      "EvaluationModelBody": {
+        "properties": {
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "EvaluationModelBody",
+        "type": "object"
+      },
+      "EvaluationResponse": {
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "app_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Id"
+          },
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricName"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "question_set_name": {
+            "title": "Question Set Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/EvaluationStatus"
+          }
+        },
+        "required": [
+          "id",
+          "question_set_name",
+          "app_id",
+          "app_name",
+          "models",
+          "metrics",
+          "status",
+          "error_code",
+          "answers",
+          "done",
+          "failed",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "EvaluationResponse",
+        "type": "object"
+      },
+      "EvaluationRowResponse": {
+        "properties": {
+          "answers": {
+            "description": "One per variant, in order.",
+            "items": {
+              "$ref": "#/components/schemas/EvaluationAnswerResponse"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "expected_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Answer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "question",
+          "expected_answer",
+          "answers"
+        ],
+        "title": "EvaluationRowResponse",
+        "type": "object"
+      },
+      "EvaluationStatus": {
+        "description": "pending → running → completed | failed | cancelled. A run that ended can be continued, which sets it back to\npending.",
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "EvaluationStatus",
+        "type": "string"
       },
       "ExternalApiBody": {
         "properties": {
@@ -6038,6 +6476,159 @@
         "title": "MessageStatus",
         "type": "string"
       },
+      "MetricComparisonResponse": {
+        "description": "The second variant against the first, over questions where both have the score.",
+        "properties": {
+          "better": {
+            "title": "Better",
+            "type": "integer"
+          },
+          "compared": {
+            "title": "Compared",
+            "type": "integer"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "worse": {
+            "title": "Worse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "compared",
+          "difference",
+          "better",
+          "worse",
+          "same"
+        ],
+        "title": "MetricComparisonResponse",
+        "type": "object"
+      },
+      "MetricGroup": {
+        "enum": [
+          "answer",
+          "retrieval"
+        ],
+        "title": "MetricGroup",
+        "type": "string"
+      },
+      "MetricMeanResponse": {
+        "properties": {
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "scored": {
+            "title": "Scored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "mean",
+          "scored"
+        ],
+        "title": "MetricMeanResponse",
+        "type": "object"
+      },
+      "MetricName": {
+        "enum": [
+          "faithfulness",
+          "answer_relevancy",
+          "answer_correctness",
+          "semantic_similarity",
+          "context_precision",
+          "context_recall",
+          "context_relevance"
+        ],
+        "title": "MetricName",
+        "type": "string"
+      },
+      "MetricProblemResponse": {
+        "properties": {
+          "metric": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "problem": {
+            "$ref": "#/components/schemas/ScoreProblem"
+          }
+        },
+        "required": [
+          "metric",
+          "problem"
+        ],
+        "title": "MetricProblemResponse",
+        "type": "object"
+      },
+      "MetricResponse": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/MetricGroup"
+          },
+          "judge_calls": {
+            "description": "About how many judge calls one answer takes.",
+            "title": "Judge Calls",
+            "type": "integer"
+          },
+          "name": {
+            "$ref": "#/components/schemas/MetricName"
+          },
+          "needs_contexts": {
+            "title": "Needs Contexts",
+            "type": "boolean"
+          },
+          "needs_embedding": {
+            "title": "Needs Embedding",
+            "type": "boolean"
+          },
+          "needs_expected_answer": {
+            "title": "Needs Expected Answer",
+            "type": "boolean"
+          },
+          "needs_judge": {
+            "title": "Needs Judge",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "group",
+          "needs_contexts",
+          "needs_expected_answer",
+          "needs_judge",
+          "needs_embedding",
+          "judge_calls"
+        ],
+        "title": "MetricResponse",
+        "type": "object"
+      },
       "Mode": {
         "enum": [
           "node",
@@ -7282,6 +7873,109 @@
         "title": "ProviderResponse",
         "type": "object"
       },
+      "QuestionResponse": {
+        "properties": {
+          "expected_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Answer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "expected_answer"
+        ],
+        "title": "QuestionResponse",
+        "type": "object"
+      },
+      "QuestionSetDetailResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "with_expected_answer": {
+            "title": "With Expected Answer",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "questions",
+          "with_expected_answer",
+          "created_at",
+          "items"
+        ],
+        "title": "QuestionSetDetailResponse",
+        "type": "object"
+      },
+      "QuestionSetResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "with_expected_answer": {
+            "title": "With Expected Answer",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "questions",
+          "with_expected_answer",
+          "created_at"
+        ],
+        "title": "QuestionSetResponse",
+        "type": "object"
+      },
       "RateLimitFields": {
         "properties": {
           "max_active_runs": {
@@ -8434,6 +9128,18 @@
         "title": "SaveImportRequest",
         "type": "object"
       },
+      "ScoreProblem": {
+        "description": "Why one metric of one row has no value. The row's other metrics are unaffected.",
+        "enum": [
+          "missing_contexts",
+          "missing_expected_answer",
+          "judge_failed",
+          "embedding_failed",
+          "no_score"
+        ],
+        "title": "ScoreProblem",
+        "type": "string"
+      },
       "SearchMode": {
         "description": "How a knowledge base can be searched: by an external service, or locally depending on whether\nit has an embedding model.",
         "enum": [
@@ -8852,6 +9558,71 @@
           "history_enabled"
         ],
         "title": "StandaloneSettingsResponse",
+        "type": "object"
+      },
+      "StartEvaluationBody": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "embedding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricName"
+            },
+            "minItems": 1,
+            "title": "Metrics",
+            "type": "array"
+          },
+          "question_set_id": {
+            "format": "uuid",
+            "title": "Question Set Id",
+            "type": "string"
+          },
+          "use_tools": {
+            "default": true,
+            "description": "Tools really run. False keeps only reading the knowledge.",
+            "title": "Use Tools",
+            "type": "boolean"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/VariantBody"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "question_set_id",
+          "app_id",
+          "variants",
+          "metrics"
+        ],
+        "title": "StartEvaluationBody",
         "type": "object"
       },
       "StartSignInResponse": {
@@ -10050,6 +10821,49 @@
         "title": "UploadLimitsResponse",
         "type": "object"
       },
+      "UploadedQuestionSetResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ignored_columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ignored Columns",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "questions": {
+            "title": "Questions",
+            "type": "integer"
+          },
+          "with_expected_answer": {
+            "title": "With Expected Answer",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "questions",
+          "with_expected_answer",
+          "created_at",
+          "ignored_columns"
+        ],
+        "title": "UploadedQuestionSetResponse",
+        "type": "object"
+      },
       "Usage": {
         "properties": {
           "cache_read_tokens": {
@@ -10150,6 +10964,93 @@
           "type": "string"
         },
         "maxProperties": 4,
+        "type": "object"
+      },
+      "VariantBody": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the agent's model."
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the agent's published prompt.",
+            "title": "Prompt"
+          }
+        },
+        "title": "VariantBody",
+        "type": "object"
+      },
+      "VariantSummaryResponse": {
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "mean_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Latency Ms"
+          },
+          "means": {
+            "items": {
+              "$ref": "#/components/schemas/MetricMeanResponse"
+            },
+            "title": "Means",
+            "type": "array"
+          },
+          "model": {
+            "$ref": "#/components/schemas/EvaluationModelBody"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
+            "type": "integer"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "model",
+          "means",
+          "answered",
+          "failed",
+          "input_tokens",
+          "output_tokens",
+          "mean_latency_ms"
+        ],
+        "title": "VariantSummaryResponse",
         "type": "object"
       },
       "VerifyTokenBody": {
@@ -14310,6 +15211,525 @@
         "summary": "Check Embedding Model",
         "tags": [
           "embeddings"
+        ]
+      }
+    },
+    "/console/api/evaluation/metrics": {
+      "get": {
+        "operationId": "list_evaluation_metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MetricResponse"
+                  },
+                  "title": "Response List Evaluation Metrics",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Evaluation Metrics",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/question-sets": {
+      "get": {
+        "operationId": "list_question_sets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuestionSetResponse"
+                  },
+                  "title": "Response List Question Sets",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Question Sets",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "post": {
+        "description": "An `.xlsx` or `.csv` file with a `question` column and an optional `expected_answer` column.",
+        "operationId": "upload_question_set",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_question_set"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedQuestionSetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Question Set",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/question-sets/{set_id}": {
+      "delete": {
+        "description": "Evaluations that used it keep their own copy of the questions.",
+        "operationId": "delete_question_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Set Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Question Set",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "get": {
+        "operationId": "get_question_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "set_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Set Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSetDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Question Set",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs": {
+      "get": {
+        "operationId": "list_evaluations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationResponse"
+                  },
+                  "title": "Response List Evaluations",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Evaluations",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "post": {
+        "description": "Asks the agent every question once per variant, and has the judge score each answer.",
+        "operationId": "start_evaluation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartEvaluationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}": {
+      "delete": {
+        "operationId": "delete_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "get": {
+        "operationId": "get_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/cancel": {
+      "post": {
+        "description": "Answers being made are finished; no new ones start.",
+        "operationId": "cancel_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/result": {
+      "get": {
+        "operationId": "download_evaluation_result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Evaluation Result",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/resume": {
+      "post": {
+        "description": "Answer what is missing or failed in an evaluation that ended; finished answers are kept.",
+        "operationId": "resume_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/rows": {
+      "get": {
+        "description": "Questions `offset + 1` to `offset + limit`, each with the answer of every variant.",
+        "operationId": "list_evaluation_rows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationRowResponse"
+                  },
+                  "title": "Response List Evaluation Rows",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Evaluation Rows",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/template": {
+      "get": {
+        "operationId": "download_question_set_template",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Download Question Set Template",
+        "tags": [
+          "evaluation"
         ]
       }
     },

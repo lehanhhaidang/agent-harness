@@ -55,6 +55,16 @@ export const zAnonymousSessionRequest = z.object({
 });
 
 /**
+ * AnswerStatus
+ */
+export const zAnswerStatus = z.enum([
+    'pending',
+    'running',
+    'done',
+    'failed'
+]);
+
+/**
  * ApiAuthType
  *
  * How a call to an imported API or HTTP tool authenticates (spec P3-04, item 6).
@@ -231,6 +241,14 @@ export const zBodyUploadDocument = z.object({
  */
 export const zBodyUploadKnowledgeFile = z.object({
     file: z.string()
+});
+
+/**
+ * Body_upload_question_set
+ */
+export const zBodyUploadQuestionSet = z.object({
+    file: z.string(),
+    name: z.string().min(1).max(200)
 });
 
 /**
@@ -616,7 +634,8 @@ export const zDeploymentKind = z.enum([
     'channel',
     'app_tool',
     'playground',
-    'workflow'
+    'workflow',
+    'evaluation'
 ]);
 
 /**
@@ -766,6 +785,28 @@ export const zEmbeddingProviderResponse = z.object({
 export const zEnabledBody = z.object({
     enabled: z.boolean()
 });
+
+/**
+ * EvaluationModelBody
+ */
+export const zEvaluationModelBody = z.object({
+    model: z.string().min(1).max(200),
+    provider: z.string().min(1).max(64)
+});
+
+/**
+ * EvaluationStatus
+ *
+ * pending → running → completed | failed | cancelled. A run that ended can be continued, which sets it back to
+ * pending.
+ */
+export const zEvaluationStatus = z.enum([
+    'pending',
+    'running',
+    'completed',
+    'failed',
+    'cancelled'
+]);
 
 /**
  * ExternalSourceBody
@@ -1274,6 +1315,79 @@ export const zMessageStatus = z.enum([
     'failed',
     'stopped'
 ]);
+
+/**
+ * MetricGroup
+ */
+export const zMetricGroup = z.enum(['answer', 'retrieval']);
+
+/**
+ * MetricName
+ */
+export const zMetricName = z.enum([
+    'faithfulness',
+    'answer_relevancy',
+    'answer_correctness',
+    'semantic_similarity',
+    'context_precision',
+    'context_recall',
+    'context_relevance'
+]);
+
+/**
+ * EvaluationResponse
+ */
+export const zEvaluationResponse = z.object({
+    answers: z.int(),
+    app_id: z.uuid().nullable(),
+    app_name: z.string(),
+    created_at: z.iso.datetime(),
+    done: z.int(),
+    error_code: z.string().nullable(),
+    failed: z.int(),
+    finished_at: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    metrics: z.array(zMetricName),
+    models: z.array(z.string()),
+    question_set_name: z.string(),
+    status: zEvaluationStatus
+});
+
+/**
+ * MetricComparisonResponse
+ *
+ * The second variant against the first, over questions where both have the score.
+ */
+export const zMetricComparisonResponse = z.object({
+    better: z.int(),
+    compared: z.int(),
+    difference: z.number().nullable(),
+    metric: zMetricName,
+    same: z.int(),
+    worse: z.int()
+});
+
+/**
+ * MetricMeanResponse
+ */
+export const zMetricMeanResponse = z.object({
+    mean: z.number().nullable(),
+    metric: zMetricName,
+    scored: z.int()
+});
+
+/**
+ * MetricResponse
+ */
+export const zMetricResponse = z.object({
+    group: zMetricGroup,
+    judge_calls: z.int(),
+    name: zMetricName,
+    needs_contexts: z.boolean(),
+    needs_embedding: z.boolean(),
+    needs_expected_answer: z.boolean(),
+    needs_judge: z.boolean()
+});
 
 /**
  * Mode
@@ -1827,6 +1941,37 @@ export const zProviderResponse = z.object({
 });
 
 /**
+ * QuestionResponse
+ */
+export const zQuestionResponse = z.object({
+    expected_answer: z.string().nullable(),
+    question: z.string()
+});
+
+/**
+ * QuestionSetDetailResponse
+ */
+export const zQuestionSetDetailResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    items: z.array(zQuestionResponse),
+    name: z.string(),
+    questions: z.int(),
+    with_expected_answer: z.int()
+});
+
+/**
+ * QuestionSetResponse
+ */
+export const zQuestionSetResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    name: z.string(),
+    questions: z.int(),
+    with_expected_answer: z.int()
+});
+
+/**
  * RateLimitFields
  */
 export const zRateLimitFields = z.object({
@@ -2281,6 +2426,51 @@ export const zSaveImportRequest = z.object({
     operations: z.array(z.string()).min(1),
     server_url: z.string().min(1).max(2000),
     url: z.string().max(2000).nullish()
+});
+
+/**
+ * ScoreProblem
+ *
+ * Why one metric of one row has no value. The row's other metrics are unaffected.
+ */
+export const zScoreProblem = z.enum([
+    'missing_contexts',
+    'missing_expected_answer',
+    'judge_failed',
+    'embedding_failed',
+    'no_score'
+]);
+
+/**
+ * MetricProblemResponse
+ */
+export const zMetricProblemResponse = z.object({
+    metric: zMetricName,
+    problem: zScoreProblem
+});
+
+/**
+ * EvaluationAnswerResponse
+ */
+export const zEvaluationAnswerResponse = z.object({
+    answer: z.string(),
+    contexts: z.array(z.string()),
+    error_code: z.string().nullable(),
+    latency_ms: z.int(),
+    problems: z.array(zMetricProblemResponse),
+    scores: z.record(z.string(), z.number()),
+    status: zAnswerStatus,
+    tools: z.array(z.string())
+});
+
+/**
+ * EvaluationRowResponse
+ */
+export const zEvaluationRowResponse = z.object({
+    answers: z.array(zEvaluationAnswerResponse),
+    expected_answer: z.string().nullable(),
+    position: z.int(),
+    question: z.string()
 });
 
 /**
@@ -3053,6 +3243,18 @@ export const zUploadLimitsResponse = z.object({
 });
 
 /**
+ * UploadedQuestionSetResponse
+ */
+export const zUploadedQuestionSetResponse = z.object({
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    ignored_columns: z.array(z.string()),
+    name: z.string(),
+    questions: z.int(),
+    with_expected_answer: z.int()
+});
+
+/**
  * Usage
  */
 export const zUsage = z.object({
@@ -3169,6 +3371,68 @@ export const zUpdateHttpCredentialBody = z.object({
     allowed_hosts: zHosts.nullish(),
     name: z.string().min(1).max(100).nullish(),
     values: zValues.nullish()
+});
+
+/**
+ * VariantBody
+ */
+export const zVariantBody = z.object({
+    model: zEvaluationModelBody.nullish(),
+    prompt: z.string().max(100000).nullish()
+});
+
+/**
+ * StartEvaluationBody
+ */
+export const zStartEvaluationBody = z.object({
+    app_id: z.uuid(),
+    embedding: zEvaluationModelBody.nullish(),
+    judge: zEvaluationModelBody.nullish(),
+    metrics: z.array(zMetricName).min(1),
+    question_set_id: z.uuid(),
+    use_tools: z.boolean().optional().default(true),
+    variants: z.array(zVariantBody).min(1).max(2)
+});
+
+/**
+ * VariantSummaryResponse
+ */
+export const zVariantSummaryResponse = z.object({
+    answered: z.int(),
+    failed: z.int(),
+    input_tokens: z.int(),
+    mean_latency_ms: z.int().nullable(),
+    means: z.array(zMetricMeanResponse),
+    model: zEvaluationModelBody,
+    output_tokens: z.int(),
+    prompt: z.string()
+});
+
+/**
+ * EvaluationDetailResponse
+ */
+export const zEvaluationDetailResponse = z.object({
+    answers: z.int(),
+    app_id: z.uuid().nullable(),
+    app_name: z.string(),
+    comparison: z.array(zMetricComparisonResponse),
+    created_at: z.iso.datetime(),
+    done: z.int(),
+    embedding: zEvaluationModelBody.nullable(),
+    error_code: z.string().nullable(),
+    failed: z.int(),
+    finished_at: z.iso.datetime().nullable(),
+    id: z.uuid(),
+    judge: zEvaluationModelBody.nullable(),
+    judge_input_tokens: z.int(),
+    judge_output_tokens: z.int(),
+    judge_requests: z.int(),
+    metrics: z.array(zMetricName),
+    models: z.array(z.string()),
+    question_set_name: z.string(),
+    status: zEvaluationStatus,
+    use_tools: z.boolean(),
+    variants: z.array(zVariantSummaryResponse)
 });
 
 /**
@@ -4048,6 +4312,115 @@ export const zCheckEmbeddingModelPath = z.object({
  * Successful Response
  */
 export const zCheckEmbeddingModelResponse = zEmbeddingCheckResponse;
+
+/**
+ * Response List Evaluation Metrics
+ *
+ * Successful Response
+ */
+export const zListEvaluationMetricsResponse = z.array(zMetricResponse);
+
+/**
+ * Response List Question Sets
+ *
+ * Successful Response
+ */
+export const zListQuestionSetsResponse = z.array(zQuestionSetResponse);
+
+export const zUploadQuestionSetBody = zBodyUploadQuestionSet;
+
+/**
+ * Successful Response
+ */
+export const zUploadQuestionSetResponse = zUploadedQuestionSetResponse;
+
+export const zDeleteQuestionSetPath = z.object({
+    set_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteQuestionSetResponse = z.void();
+
+export const zGetQuestionSetPath = z.object({
+    set_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetQuestionSetResponse = zQuestionSetDetailResponse;
+
+/**
+ * Response List Evaluations
+ *
+ * Successful Response
+ */
+export const zListEvaluationsResponse = z.array(zEvaluationResponse);
+
+export const zStartEvaluationBody2 = zStartEvaluationBody;
+
+/**
+ * Successful Response
+ */
+export const zStartEvaluationResponse = zEvaluationResponse;
+
+export const zDeleteEvaluationPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteEvaluationResponse = z.void();
+
+export const zGetEvaluationPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetEvaluationResponse = zEvaluationDetailResponse;
+
+export const zCancelEvaluationPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCancelEvaluationResponse = zEvaluationResponse;
+
+export const zDownloadEvaluationResultPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+export const zResumeEvaluationPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zResumeEvaluationResponse = zEvaluationResponse;
+
+export const zListEvaluationRowsPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+export const zListEvaluationRowsQuery = z.object({
+    offset: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * Response List Evaluation Rows
+ *
+ * Successful Response
+ */
+export const zListEvaluationRowsResponse = z.array(zEvaluationRowResponse);
 
 /**
  * Response List External Apis

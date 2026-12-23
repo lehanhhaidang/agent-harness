@@ -141,7 +141,19 @@
     "channel_refused": "The platform refused the request.",
     "channel_connection_in_use": "This bot is already connected to another deployment.",
     "public_https_required": "Webhook mode needs PUBLIC_URL to be set to a public HTTPS address.",
-    "channel_connect_failed": "Could not register the bot on the platform. Check the connection and try again."
+    "channel_connect_failed": "Could not register the bot on the platform. Check the connection and try again.",
+    "question_set_not_found": "This question set no longer exists.",
+    "question_set_name_taken": "A question set with this name already exists.",
+    "invalid_question_file": "The file cannot be read as a list of questions.",
+    "evaluation_not_found": "This evaluation no longer exists.",
+    "agent_not_ready": "Publish the agent's prompt and choose its model first.",
+    "invalid_evaluation": "Check the variants: they must differ, and their providers need credentials.",
+    "missing_expected_answers": "The chosen scores need expected answers, and this question set has none.",
+    "too_many_evaluations": "Too many evaluations are running. Wait for one to end or stop one.",
+    "evaluation_active": "The evaluation is still running. Stop it first.",
+    "judge_not_configured": "Add credentials for the judge's provider first.",
+    "embedding_required": "Choose an embedding model for these scores.",
+    "embedding_not_ready": "Add credentials for the embedding provider first."
   },
   "nav": {
     "label": "Main",
@@ -165,7 +177,8 @@
       "workspace": "Workspace"
     },
     "workflows": "Workflows",
-    "connections": "Connections"
+    "connections": "Connections",
+    "evaluation": "Evaluation"
   },
   "theme": {
     "darkMode": "Dark mode"
@@ -1021,7 +1034,8 @@
       "app_tool": "Called as a tool",
       "playground": "Playground",
       "workflow": "Workflows",
-      "channel": "Channel"
+      "channel": "Channel",
+      "evaluation": "Evaluation"
     },
     "channelNames": {
       "telegram": "Telegram",
@@ -2464,6 +2478,183 @@
           "A Telegram connection."
         ]
       }
+    }
+  },
+  "evaluation": {
+    "title": "Evaluation",
+    "description": "Ask an agent a list of questions and score its answers, or compare two prompts or models.",
+    "runs": "Evaluations",
+    "empty": "No evaluations yet. Upload a question set, then start one.",
+    "variant": "Variant {{name}}",
+    "progress": "{{done}} of {{total}} answers",
+    "failed_one": "{{count}} failed",
+    "failed_other": "{{count}} failed",
+    "judgeUse": "Judge {{model}}: {{calls}} calls, {{tokens}} tokens",
+    "stop": "Stop",
+    "resume": "Continue",
+    "download": "Download result",
+    "deleteTitle": "Delete this evaluation?",
+    "deleteHint": "Its answers and scores are deleted too. This cannot be undone.",
+    "answerFailed": "No answer ({{code}}).",
+    "status": {
+      "pending": "Waiting",
+      "running": "Running",
+      "completed": "Done",
+      "failed": "Failed",
+      "cancelled": "Stopped"
+    },
+    "answerStatus": {
+      "pending": "Waiting",
+      "running": "Answering…",
+      "done": "No score",
+      "failed": "Failed"
+    },
+    "failures": {
+      "judge_not_configured": "The judge's provider has no credentials any more. Add them, then continue.",
+      "embedding_not_ready": "The embedding provider has no credentials any more. Add them, then continue.",
+      "agent_deleted": "The agent was deleted, so its remaining questions cannot be asked.",
+      "internal_error": "The evaluation stopped because of an unexpected error. You can continue it."
+    },
+    "answerErrors": {
+      "not_configured": "The provider of this model has no credentials.",
+      "rate_limited": "The model provider refused the request: too many at once.",
+      "model_quota_exceeded": "The model provider's quota is used up.",
+      "model_unavailable": "The model could not be reached or refused the request.",
+      "context_too_long": "The prompt and knowledge are too long for this model.",
+      "tool_limit_reached": "The agent used too many tool calls.",
+      "scoring_failed": "The answer could not be scored because of an unexpected error.",
+      "interrupted": "The worker stopped twice while answering.",
+      "internal_error": "Something went wrong while answering."
+    },
+    "problems": {
+      "missing_contexts": "the agent used no knowledge",
+      "missing_expected_answer": "no expected answer",
+      "judge_failed": "the judge failed",
+      "embedding_failed": "the embedding model failed",
+      "no_score": "the judge gave no score"
+    },
+    "groups": {
+      "answer": "The answer",
+      "retrieval": "The knowledge it found"
+    },
+    "metrics": {
+      "faithfulness": {
+        "name": "Faithfulness",
+        "hint": "Is everything in the answer supported by the knowledge found?"
+      },
+      "answer_relevancy": {
+        "name": "Relevance",
+        "hint": "Does the answer address the question?"
+      },
+      "answer_correctness": {
+        "name": "Correctness",
+        "hint": "Does it state the same facts as the expected answer?"
+      },
+      "semantic_similarity": {
+        "name": "Similarity",
+        "hint": "Is its meaning close to the expected answer? Uses only the embedding model."
+      },
+      "context_precision": {
+        "name": "Useful passages first",
+        "hint": "Are the passages that matter ranked above the others?"
+      },
+      "context_recall": {
+        "name": "Nothing missing",
+        "hint": "Does the knowledge found cover the expected answer?"
+      },
+      "context_relevance": {
+        "name": "Passages on topic",
+        "hint": "Is the knowledge found about the question?"
+      }
+    },
+    "sets": {
+      "title": "Question sets",
+      "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer”.",
+      "empty": "No question sets yet. Download the template to start.",
+      "template": "Download template",
+      "upload": "Upload questions",
+      "uploadHint": "The first row names the columns. Other columns are ignored.",
+      "chooseFile": "Choose file",
+      "view": "View",
+      "size_one": "{{count}} question",
+      "size_other": "{{count}} questions",
+      "withExpected": "{{count}} with an expected answer",
+      "noExpected": "No expected answer",
+      "ignoredColumns": "Uploaded. Ignored columns: {{columns}}",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteHint": "Evaluations that used it keep their own copy.",
+      "problems": {
+        "unsupported_type": "Upload an .xlsx or .csv file.",
+        "too_large": "The file is too large. The limit is 5 MB.",
+        "unreadable": "The file is damaged or is not what its name says.",
+        "not_utf8": "Save the CSV file with UTF-8 encoding, or upload an Excel file.",
+        "no_question_column": "The first row must have a column named “question”.",
+        "row_without_question": "Row {{row}} has no question.",
+        "row_too_long": "Row {{row}} is too long.",
+        "too_many_questions": "The file has too many questions. Split it into smaller sets.",
+        "no_questions": "The file has no questions."
+      }
+    },
+    "new": {
+      "title": "New evaluation",
+      "description": "Every question is asked in a new conversation, without memory.",
+      "subject": "What to test",
+      "subjectHint": "The agent answers with its own knowledge.",
+      "agent": "Agent",
+      "chooseAgent": "Choose an agent",
+      "questions": "Question set",
+      "chooseQuestions": "Choose a question set",
+      "noSets": "Upload a question set first.",
+      "useTools": "Let the agent use its tools",
+      "useToolsHint": "Tools really run, once per question that needs them: a tool that sends messages sends them. Calls that need approval are refused. Turned off, the agent only reads its knowledge.",
+      "answersWith": "Answers with",
+      "prompt": "Prompt",
+      "publishedPrompt": "The published prompt",
+      "customPrompt": "Another prompt",
+      "customPromptHint": "Starts from the agent's draft. The agent itself does not change.",
+      "agentModel": "The agent's model",
+      "compare": "Compare with another prompt or model",
+      "scoring": "How to score",
+      "scoringHint": "Scores run from 0 to 1. Higher is better.",
+      "needsExpected": "This question set has no expected answers.",
+      "judge": "Judge model",
+      "judgeHint": "A strong model judges better, above all in languages other than English.",
+      "embedding": "Embedding model",
+      "embeddingHint": "Measures how close two texts are in meaning.",
+      "chooseModel": "Choose a provider",
+      "start": "Start",
+      "cost": "The agent gives {{answers}} answers. Scoring takes about {{calls}} judge calls.",
+      "gaps": {
+        "agent": "Choose an agent.",
+        "questions": "Choose a question set.",
+        "prompt": "Write the prompt to try.",
+        "sameVariants": "The two variants are the same. Change the prompt or the model of one.",
+        "metrics": "Choose at least one score.",
+        "judge": "Choose the judge model.",
+        "embedding": "Choose the embedding model."
+      }
+    },
+    "result": {
+      "metric": "Average score",
+      "difference": "B against A",
+      "byQuestion": "By question",
+      "counts": "{{better}} better, {{worse}} worse, {{same}} same",
+      "scored_one": "{{count}} scored",
+      "scored_other": "{{count}} scored",
+      "tokens": "Tokens of the answers",
+      "latency": "Average time",
+      "seconds": "{{value}} s",
+      "prompts": "Prompts used",
+      "withoutTools": "Ran without tools, except reading the knowledge.",
+      "questions": "Questions",
+      "expected": "Expected answer",
+      "answer": "Answer",
+      "tools": "Tools used: {{tools}}",
+      "contexts_one": "{{count}} passage found",
+      "contexts_other": "{{count}} passages found",
+      "page": "Page {{page}} of {{total}}",
+      "previous": "Previous",
+      "next": "Next"
     }
   }
 }

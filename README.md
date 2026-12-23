@@ -126,5 +126,5 @@ Contributor rules (branches, commits, specs, coding style) are in [AGENTS.md](AG
 | P4 | Agents everywhere: setup agent, scheduled agents, canvas workflows, channel connectors, Agent Harness as an MCP server | |
 | P5 | Model operations: fallbacks, key rotation, caching statistics | |
 | P6 | Multi-tenant hosting: one install as a hosted service, with sign-up, workspaces, and quotas | |
-| P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Step 1 done, paused |
+| P7 | Measurement: evaluation with Ragas, prompt and model comparison, Langfuse tracing | Evaluation and comparison done |
 | P8 | Content defense: moderation and prompt-injection checks | |

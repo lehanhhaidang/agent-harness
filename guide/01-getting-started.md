@@ -49,6 +49,7 @@ The sidebar on the left is grouped by what the workspace holds:
   - **Tools:** the tools agents can use. See [11-tools.md](11-tools.md).
   - **Connections:** bots on messaging platforms such as Telegram. See [14-connections.md](14-connections.md).
 - **Operate**
+  - **Evaluation:** scoring an agent on a list of questions, and comparing two prompts or models. See [15-evaluation.md](15-evaluation.md).
   - **Approvals:** tool calls that wait for an admin. See [12-approvals-and-audit-log.md](12-approvals-and-audit-log.md).
   - **Audit log:** every tool call and decision.
 - **Workspace**
@@ -76,6 +77,5 @@ Workspace roles (owner, admin, member) are about who may use Agent Harness itsel
 
 ## What Agent Harness does not do yet
 
-- There is no built-in evaluation screen yet for scoring a chatbot's answers.
 - There is no content moderation beyond the AI provider's own.
 - One installation serves one workspace; there is no sign-up for other teams.
