@@ -134,7 +134,8 @@ function Advanced({ props, names }: { props: SettingsProps; names: string[] }) {
 
 function Upload({ settings, onChange }: SettingsProps) {
   const { t } = useTranslation();
-  const upload = useMutation(uploadWorkflowFileMutation());
+  // The API checks the file; the request check is off because the generated one takes a file for text and refuses it.
+  const upload = useMutation(uploadWorkflowFileMutation({ requestValidator: undefined }));
   const fileId = typeof settings.file_id === "string" ? settings.file_id : null;
   return (
     <>

@@ -62,8 +62,12 @@ function useRefreshQuestionSets() {
   return () => queryClient.invalidateQueries({ queryKey: listQuestionSetsQueryKey() });
 }
 
+/** The API checks the file; the request check is off because the generated one takes a file for text and refuses it. */
 export function useUploadQuestionSet() {
-  return useMutation({ ...uploadQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
+  return useMutation({
+    ...uploadQuestionSetMutation({ requestValidator: undefined }),
+    onSuccess: useRefreshQuestionSets(),
+  });
 }
 
 export function useDeleteQuestionSet() {
