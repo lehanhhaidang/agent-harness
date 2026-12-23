@@ -24,7 +24,7 @@ import { LimitsPanel } from "./limits-panel";
 import { SigningKeys } from "./signing-keys";
 import { SiteKey } from "./site-key";
 
-/** One deployment's Manage page: the basics up front, the rest folded under Advanced (spec P2-08 example 8, UI-01). */
+/** One deployment's Manage page: the basics up front, the rest folded under Advanced, deleting last (spec P2-08 example 8, UI-01). */
 export function DeploymentManagePage({
   appId,
   deploymentId,
@@ -40,9 +40,6 @@ export function DeploymentManagePage({
   if (!deployments.data) return <DeploymentManageSkeleton label={t("common.loading")} />;
   const deployment = deployments.data.find((d) => d.id === deploymentId && d.kind !== "console");
   if (!deployment) return <FormError>{t("deployments.notFound")}</FormError>;
-  const firstWidget = deployments.data
-    .filter((d) => d.kind === "widget")
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   const kindLabel =
     deployment.kind === "channel" && deployment.channel
       ? t(`deployments.channelNames.${deployment.channel}`, {
@@ -53,11 +50,11 @@ export function DeploymentManagePage({
     <>
       <PageHeader title={deployment.name} description={kindLabel} />
       <BasicSections deployment={deployment} />
-      <AdvancedSections
-        appId={appId}
-        deployment={deployment}
-        deletable={firstWidget?.id !== deployment.id && deployment.kind !== "channel"}
-      />
+      <AdvancedSections appId={appId} deployment={deployment} />
+      {/* A channel is deleted by removing its bot, in its own settings. */}
+      {deployment.kind === "channel" ? null : (
+        <DeleteDeployment appId={appId} deployment={deployment} />
+      )}
     </>
   );
 }
@@ -85,7 +82,7 @@ function BasicSections({ deployment }: { deployment: DeploymentResponse }) {
 }
 
 /** Host sign-in, keys, limits, and tools for debugging; open by default once the admin uses them. */
-function AdvancedSections({ appId, deployment, deletable }: Props & { deletable: boolean }) {
+function AdvancedSections({ appId, deployment }: Props) {
   const { t } = useTranslation();
   const readiness = useAppReadiness(appId);
   const hostSignIn = deployment.kind === "widget" || deployment.kind === "api";
@@ -106,7 +103,6 @@ function AdvancedSections({ appId, deployment, deletable }: Props & { deletable:
       <LimitsPanel deployment={deployment} />
       <HistorySetting deployment={deployment} />
       {hostSignIn ? <CopyPromptPanel deployment={deployment} /> : null}
-      {deletable ? <DeleteDeployment appId={appId} deployment={deployment} /> : null}
     </Disclosure>
   );
 }

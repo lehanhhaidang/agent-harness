@@ -10,7 +10,7 @@ A **deployment** is one way people reach an agent. An agent can have several, ea
 | **Standalone page** | Give people a full-page chat at its own address (`/s/…`), public or for workspace accounts only. | [06-chat-pages-and-members.md](06-chat-pages-and-members.md) |
 | **API** | Let a server chat with the agent, for example an n8n workflow or a Telegram bot. | [07-server-api.md](07-server-api.md) |
 
-A new agent has no deployment: add one when people should reach it. An agent used only in workflows or as a tool for other agents needs none. A new deployment starts turned off. Any deployment can be deleted, and an agent can have up to 20.
+A new agent has no deployment: add one when people should reach it. An agent used only in workflows or as a tool for other agents needs none. A new deployment starts turned off. Any deployment can be deleted at the bottom of its **Manage** page (for a channel, remove its bot there), and an agent can have up to 20.
 
 The assistant inside the Admin UI is the Setup Agent, not one of your agents. See [13-setup-agent.md](13-setup-agent.md).
 
@@ -18,7 +18,7 @@ The assistant inside the Admin UI is the Setup Agent, not one of your agents. Se
 
 **Manage** opens these tabs. Some only appear for some kinds.
 
-- **Setup:** the name, **Turned on**, and **Allow users to view and reload past conversations**. A widget also has **Allowed origins** here. You can delete the deployment from this tab.
+- **Setup:** the name, **Turned on**, and **Allow users to view and reload past conversations**. A widget also has **Allowed origins** here.
 - **Identity:** who may chat.
   - Widget: anonymous visitors and sign-in from your website.
   - Standalone page: public or private.
