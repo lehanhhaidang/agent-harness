@@ -38,6 +38,8 @@ class SandboxManifest:
     credential_schema: tuple[FormField, ...] = ()
     supports_internet: bool = False
     """The admin may give runs internet access."""
+    model_note: str = ""
+    """What a model must know to write code for this provider, such as missing modules."""
     limits_memory: bool = True
     """False when the provider fixes the memory itself."""
 

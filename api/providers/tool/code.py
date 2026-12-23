@@ -9,7 +9,7 @@ from libs.caller import WorkspaceId
 from providers.tool.base import NativeToolPlugin, ToolArguments, parse_arguments, schema_of
 from services.chat.contracts import ToolOutcome
 from services.sandbox.contracts import RunResult
-from services.tools.contracts import ToolInvocation, ToolPluginManifest, ToolSpec
+from services.tools.contracts import ToolContext, ToolInvocation, ToolPluginManifest, ToolSpec
 
 EXPLANATIONS = {
     SandboxErrorCode.TIMEOUT: "The program ran past the time limit and was stopped.",
@@ -21,6 +21,10 @@ EXPLANATIONS = {
 
 class CodeRunner(Protocol):
     def run(self, workspace_id: WorkspaceId, code: str) -> RunResult: ...
+
+    def model_note(self, workspace_id: WorkspaceId) -> str:
+        """What a model must know to write code for the workspace's sandbox; may be empty."""
+        ...
 
 
 class RunCodeArgs(ToolArguments):
@@ -42,8 +46,7 @@ MANIFEST = ToolPluginManifest(
             description="Runs a Python program the model writes, isolated from your server.",
             model_description="Run a Python program and get its output. Use it for calculations, data processing, and "
             "checks that need more than simple arithmetic. Every call starts clean: define everything the program "
-            "needs in it. There are no files from the conversation, and network and extra packages may be missing; "
-            "prefer the standard library.",
+            "needs in it. There are no files from the conversation, and the network may be missing.",
             parameters=schema_of(RunCodeArgs),
         ),
     ),
@@ -54,6 +57,10 @@ class CodeToolPlugin(NativeToolPlugin):
     def __init__(self, runner: CodeRunner) -> None:
         super().__init__(MANIFEST, {"run_code": self._run_code})
         self._runner = runner
+
+    def model_description(self, tool: str, context: ToolContext) -> str:
+        """The manifest's text and what the workspace's sandbox can run (spec W-run-code-modules)."""
+        return f"{super().model_description(tool, context)} {self._runner.model_note(context.workspace_id)}".rstrip()
 
     def _run_code(self, invocation: ToolInvocation) -> ToolOutcome:
         args = parse_arguments(RunCodeArgs, invocation.call.arguments)

@@ -149,10 +149,14 @@ def test_a_lowered_ceiling_also_limits_saved_settings(service, builtin) -> None:
 class FixedRunner:
     result: RunResult
     asked: list[tuple[WorkspaceId, str]] = field(default_factory=list)
+    note: str = ""
 
     def run(self, workspace_id: WorkspaceId, code: str) -> RunResult:
         self.asked.append((workspace_id, code))
         return self.result
+
+    def model_note(self, workspace_id: WorkspaceId) -> str:
+        return self.note
 
 
 def test_run_code_labels_each_part_of_the_output() -> None:
@@ -180,3 +184,22 @@ def test_run_code_without_output_or_arguments() -> None:
 
     assert silent.invoke(invocation("run_code", {"code": "x = 1"})).text == "The program finished without output."
     assert silent.invoke(invocation("run_code", {})).error_code == "invalid_arguments"
+
+
+def test_the_model_reads_what_the_chosen_sandbox_can_run(service, builtin, cloud) -> None:
+    builtin.manifest = replace(builtin.manifest, model_note="Only math exists.")
+    cloud.manifest = replace(cloud.manifest, model_note="It is full Python.")
+    caller = admin()
+    ctx = replace(context(), workspace_id=caller.workspace_id)
+    tool = CodeToolPlugin(service)
+
+    assert tool.model_description("run_code", ctx).endswith("may be missing. Only math exists.")
+    service.save(caller, SandboxSettings("cloud"), {"api_key": KEY})
+    assert tool.model_description("run_code", ctx).endswith("may be missing. It is full Python.")
+
+
+def test_a_sandbox_that_is_gone_leaves_the_plain_description(service) -> None:
+    ctx = context()
+    service.store.save(ctx.workspace_id, SandboxSettings("removed"))
+
+    assert CodeToolPlugin(service).model_description("run_code", ctx).endswith("may be missing.")

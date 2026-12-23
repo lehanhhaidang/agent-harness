@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic_monty import Monty
 
+from providers.sandbox.monty import MANIFEST, MODULES
 from sandbox_service.app import create_app
 from sandbox_service.key import service_key
 from sandbox_service.runner import Finished, Limits, run, with_named_result
@@ -135,3 +136,30 @@ def test_a_missing_key_is_generated_once_into_the_shared_file(monkeypatch, tmp_p
     assert len(first) >= 32
     assert service_key() == first
     assert (tmp_path / "shared" / "key").read_text(encoding="utf-8") == first
+
+
+def test_the_modules_the_model_is_told_about_exist(pool) -> None:
+    """Spec W-run-code-modules, example 3: a library upgrade that drops one fails here."""
+    assert MODULES in MANIFEST.model_note
+    assert ran(pool, f"import {MODULES}\nprint('ok')").stdout == "ok\n"
+    assert "No module named 'secrets'" in ran(pool, "import secrets").stderr
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "def g():\n    yield 1",
+        "a = 1\ndel a",
+        "class A:\n    def f(self): return 1\nclass B(A):\n    def f(self): return super().f()\nB().f()",
+        "class A:\n    @property\n    def x(self): return 1\nA().x",
+        "class A:\n    @classmethod\n    def x(cls): return 1\nA.x()",
+        "class A:\n    @staticmethod\n    def x(): return 1\nA.x()",
+        "class E(Exception): pass",
+        "dir()",
+        "globals()",
+        "input()",
+    ],
+)
+def test_what_the_model_is_told_to_avoid_still_fails(pool, code) -> None:
+    """When one starts to work after an upgrade, drop it from Monty's `model_note`."""
+    assert ran(pool, code).error_code == "sandbox_error"

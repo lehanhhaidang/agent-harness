@@ -14,11 +14,19 @@ from enums.sandbox import SandboxErrorCode
 from services.providers.contracts import ConnectionCheck, CredentialValues
 from services.sandbox.contracts import RunResult, SandboxLimits, SandboxManifest, SandboxRun
 
+MODULES = (
+    "asyncio, base64, binascii, bisect, collections, colorsys, copy, csv, dataclasses, datetime, decimal, fnmatch, "
+    "functools, hashlib, itertools, json, math, random, re, statistics, sys, time, tomllib, typing, unicodedata"
+)
+"""Those useful without files; a test imports each one in the real interpreter."""
 MANIFEST = SandboxManifest(
     name="monty",
     label="Built-in Python (Monty)",
     description="A safe Python interpreter that comes with Agent Harness: a subset of Python with part of the standard "
     "library, no extra packages, no files, and no network.",
+    model_note=f"The interpreter runs a subset of Python. Only these modules exist: {MODULES}. Any other import fails, "
+    "including the rest of the standard library. Not supported: yield (generator expressions work), del, super(), "
+    "@property, @classmethod, @staticmethod, custom exception classes, dir(), globals(), and input().",
 )
 ANSWER_GRACE_SECONDS = 12
 """On top of the run's own time limit: waiting for a free interpreter and the answer's way back."""
