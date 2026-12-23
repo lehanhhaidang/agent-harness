@@ -31,6 +31,7 @@ export {
 } from "./menu";
 export { Input, inputClassName, type InputProps } from "./input";
 export { FormError, TextareaField, type TextareaFieldProps } from "./native-fields";
+export { Pager, type PagerProps } from "./pager";
 export { CardGrid, GRID_CARD_CLASS, GRID_PANEL_CLASS, ListCard, Panel, PageHeader } from "./page";
 export {
   PairedModelFields,

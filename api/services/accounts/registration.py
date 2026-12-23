@@ -15,6 +15,7 @@ from services.accounts.contracts import (
     TooManySignUpsError,
     normalize_email,
 )
+from services.system.contracts import SignUpSettings
 
 HOUR_SECONDS = 3600
 
@@ -29,20 +30,20 @@ class SignUpInput:
 
 @dataclass(frozen=True, slots=True)
 class RegistrationService:
-    """Invariants: nobody signs up unless the operator allows it, nor before first-run setup, whose owner is the
+    """Invariants: nobody signs up unless the system admin allows it, nor before first-run setup, whose owner is the
     operator; each sign-up gets its own workspace and never joins another."""
 
     accounts: AccountStore
     setup: SetupStore
     hasher: PasswordHasher
     limiter: RateLimiter
-    allowed: bool
-    max_per_ip_per_hour: int
+    settings: Callable[[], SignUpSettings]
+    """Read on every use: the system admin changes them while the server runs."""
     after_sign_up: Callable[[WorkspaceId], None]
     """Runs once the workspace exists: installs the Setup Agent (spec P4-03)."""
 
     def is_open(self) -> bool:
-        return self.allowed and self.setup.is_setup_done()
+        return self.settings().enabled and self.setup.is_setup_done()
 
     def sign_up(self, data: SignUpInput, client_ip: str) -> WorkspaceId:
         """Raises `SignUpDisabledError`, `TooManySignUpsError`, or `EmailTakenError`."""
@@ -60,11 +61,10 @@ class RegistrationService:
 
     def _check_rate(self, client_ip: str) -> None:
         """Counts refused emails too, so the form cannot be used to look up many addresses."""
-        if self.max_per_ip_per_hour == UNLIMITED:
+        maximum = self.settings().max_per_ip_per_hour
+        if maximum == UNLIMITED:
             return
         digest = hashlib.sha256(client_ip.encode()).hexdigest()
-        decision = self.limiter.hit(
-            [RateRule(rate_limit_key("install", "sign_up", digest), self.max_per_ip_per_hour, HOUR_SECONDS)]
-        )
+        decision = self.limiter.hit([RateRule(rate_limit_key("install", "sign_up", digest), maximum, HOUR_SECONDS)])
         if not decision.allowed:
             raise TooManySignUpsError(decision.retry_after_seconds)

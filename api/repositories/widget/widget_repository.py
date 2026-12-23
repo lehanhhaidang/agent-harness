@@ -15,6 +15,7 @@ from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
 from models import App, Deployment, DeploymentSigningKey
 from models.end_users import EndUser
+from repositories.workspace_access import workspace_open
 from services.widget.contracts import EmbedSettings, EndUserTarget, PublicApp, StandaloneInfo
 
 
@@ -30,6 +31,7 @@ class SqlPublicAppDirectory:
                 Deployment.code == app_code,
                 Deployment.kind == DeploymentKind.WIDGET,
                 Deployment.enabled.is_(True),
+                workspace_open(Deployment.workspace_id),
             )
         )
         with self._sessions() as session:
@@ -48,6 +50,7 @@ class SqlPublicAppDirectory:
                 Deployment.id == deployment_id,
                 Deployment.kind == DeploymentKind.API,
                 Deployment.enabled.is_(True),
+                workspace_open(Deployment.workspace_id),
             )
         )
         with self._sessions() as session:
@@ -62,6 +65,7 @@ class SqlPublicAppDirectory:
             Deployment.code == app_code,
             Deployment.kind.in_((DeploymentKind.WIDGET, DeploymentKind.CONSOLE, DeploymentKind.PLAYGROUND)),
             Deployment.enabled.is_(True),
+            workspace_open(Deployment.workspace_id),
         )
         with self._sessions() as session:
             deployment = session.scalar(statement)
@@ -105,6 +109,7 @@ class SqlPublicAppDirectory:
                 Deployment.code == code,
                 Deployment.kind == DeploymentKind.STANDALONE,
                 Deployment.enabled.is_(True),
+                workspace_open(Deployment.workspace_id),
             )
         )
         with self._sessions() as session:

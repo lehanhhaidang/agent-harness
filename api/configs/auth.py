@@ -20,13 +20,6 @@ class AuthSettings(BaseSettings):
     DEPLOYMENT_MAX_SIGNING_KEYS: int = Field(
         default=5, gt=0, description="Maximum active ES256 signing keys per deployment."
     )
-    ALLOW_REGISTER: bool = Field(
-        default=False,
-        description="Let anyone create an account with its own workspace. Off: only admins add accounts.",
-    )
-    REGISTER_MAX_PER_IP_PER_HOUR: int = Field(
-        default=5, ge=0, description="Sign-ups one IP address may make per hour (0: no limit)."
-    )
     COOKIE_SECURE: bool = Field(
         default=False,
         description="Serve session cookies with Secure and the __Host- prefix. Must be true behind HTTPS.",

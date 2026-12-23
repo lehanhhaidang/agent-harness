@@ -15,6 +15,7 @@ from enums.workflows import RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.clock import utcnow
 from models import Workflow, WorkflowRun, WorkflowVersion
+from repositories.workspace_access import workspace_open
 from services.workflows.contracts import (
     DraftConflictError,
     LastRun,
@@ -269,7 +270,7 @@ class SqlWorkflowStore:
     def by_token(self, use: TokenUse, token: str) -> TriggerTarget | None:
         column = Workflow.webhook_token if use == "webhook" else Workflow.form_token
         with self._sessions() as session:
-            row = session.scalar(select(Workflow).where(column == token))
+            row = session.scalar(select(Workflow).where(column == token, workspace_open(Workflow.workspace_id)))
             return None if row is None else _target(row)
 
     def error_handlers(self, workspace_id: WorkspaceId, source: WorkflowId) -> list[TriggerTarget]:
@@ -287,7 +288,7 @@ class SqlWorkflowStore:
         with self._sessions() as session:
             rows = session.scalars(
                 select(Workflow)
-                .where(Workflow.enabled.is_(True), Workflow.next_run_at <= now)
+                .where(Workflow.enabled.is_(True), Workflow.next_run_at <= now, workspace_open(Workflow.workspace_id))
                 .order_by(Workflow.next_run_at)
                 .limit(limit)
             ).all()

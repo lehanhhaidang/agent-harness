@@ -22,6 +22,7 @@ from models import (
     PromptVersion,
     RunState,
 )
+from repositories.workspace_access import workspace_open
 from services.chat.citations import without_citations
 from services.chat.contracts import (
     ChatConfig,
@@ -299,6 +300,7 @@ class SqlChatStore:
             Deployment.app_id == owner.app_id,
             Deployment.id == owner.deployment_id,
             Deployment.enabled.is_(True),
+            workspace_open(owner.workspace_id),
         )
         with self._sessions() as session:
             # Fail closed: a deleted or disabled deployment serves no history to tokens issued before.
@@ -470,7 +472,13 @@ class SqlChatConfigSource:
                     Deployment.id == owner.deployment_id,
                 )
             )
-            app = session.scalar(select(App).where(App.workspace_id == owner.workspace_id, App.id == owner.app_id))
+            app = session.scalar(
+                select(App).where(
+                    App.workspace_id == owner.workspace_id,
+                    App.id == owner.app_id,
+                    workspace_open(App.workspace_id),
+                )
+            )
             if app is None:
                 raise ChatNotConfiguredError
             if kind is DeploymentKind.PLAYGROUND:

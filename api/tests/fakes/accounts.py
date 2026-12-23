@@ -44,6 +44,8 @@ class _StoredAccount:
     joined_at: datetime = FIXED_NOW
     last_login_at: datetime | None = None
     session_version: int = 0
+    is_system_admin: bool = False
+    workspace_locked: bool = False
 
 
 @dataclass
@@ -139,6 +141,8 @@ class InMemoryAccounts:
             workspace_name=self.workspace_names.get(stored.workspace_id, ""),
             role=stored.role,
             session_version=stored.session_version,
+            is_system_admin=stored.is_system_admin,
+            workspace_locked=stored.workspace_locked,
         )
 
 

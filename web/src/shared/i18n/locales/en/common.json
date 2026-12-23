@@ -12,7 +12,12 @@
     "save": "Save",
     "saved": "Saved",
     "saving": "Saving…",
-    "confirmType": "Type \"{{name}}\" to confirm"
+    "confirmType": "Type \"{{name}}\" to confirm",
+    "pager": {
+      "previous": "Previous",
+      "range": "{{from}}–{{to}} of {{total}}",
+      "next": "Next"
+    }
   },
   "fields": {
     "email": "Email",
@@ -158,7 +163,10 @@
     "embedding_not_ready": "Add credentials for the embedding provider first.",
     "sign_up_disabled": "This installation does not accept new sign-ups.",
     "too_many_sign_ups": "Too many sign-ups from your network. Try again later.",
-    "wrong_password": "The current password is wrong."
+    "wrong_password": "The current password is wrong.",
+    "workspace_locked": "This workspace is locked. Contact whoever runs this server.",
+    "workspace_not_found": "This workspace no longer exists.",
+    "own_workspace": "You cannot lock the workspace you are signed in to."
   },
   "nav": {
     "label": "Main",
@@ -811,9 +819,6 @@
       "summary": "{{total}} chunks",
       "back": "Back to documents",
       "empty": "No chunks: the document is not indexed yet.",
-      "previous": "Previous",
-      "next": "Next",
-      "range": "{{from}}–{{to}} of {{total}}",
       "child": "child",
       "chunk": "chunk",
       "chars_one": "{{count}} character",
@@ -2689,7 +2694,8 @@
   "settings": {
     "groups": {
       "account": "Account",
-      "workspace": "Workspace"
+      "workspace": "Workspace",
+      "system": "System"
     },
     "nav": {
       "account": "My account",
@@ -2718,6 +2724,33 @@
       "description": "The size and types of documents this workspace accepts.",
       "maxFile": "Largest file (MB)",
       "types": "File types"
+    }
+  },
+  "system": {
+    "signUp": {
+      "title": "Sign-up",
+      "description": "Let people create their own account. Each one gets a new, empty workspace.",
+      "enabled": "Anyone may create an account",
+      "warning": "Everyone who signs up can enter addresses for this server to call. Before you switch this on, remove the internal networks they must not reach from OUTBOUND_ALLOWED_NETWORKS.",
+      "limit": "Sign-ups per address per hour",
+      "limitHint": "0 means no limit."
+    },
+    "workspaces": {
+      "title": "Workspaces",
+      "description": "Every workspace on this server. You see who owns it and how much it holds, never its documents, conversations, or keys.",
+      "search": "Search by workspace, name, or email",
+      "none": "No workspace matches.",
+      "locked": "Locked",
+      "yours": "Your workspace",
+      "holds": "Members: {{members}} · Agents: {{agents}} · Documents: {{documents}} · {{size}}",
+      "lastSignIn": "Owner last signed in {{at}}",
+      "created": "Created {{at}}",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "lockTitle": "Lock {{name}}?",
+      "lockDescription": "Its people are signed out and cannot sign in. Its agents, API keys, channels, and workflows stop. Nothing is deleted.",
+      "unlockTitle": "Unlock {{name}}?",
+      "unlockDescription": "Its people can sign in again, and its agents and workflows start working."
     }
   }
 }

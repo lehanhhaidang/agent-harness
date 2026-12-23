@@ -7,7 +7,7 @@ belong to several workspaces. Membership and roles live in `workspace_members`.
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.accounts import AccountStatus, WorkspaceRole
@@ -22,6 +22,8 @@ class Workspace(IdMixin, TimestampMixin, TypeBase):
     __tablename__ = "workspaces"
 
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    """Set by the system admin: nobody can sign in, and nothing runs for the workspace."""
 
 
 class Account(IdMixin, TimestampMixin, TypeBase):
@@ -39,6 +41,8 @@ class Account(IdMixin, TimestampMixin, TypeBase):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     """Raised by a password change; sessions issued under an older version end."""
+    is_system_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """Manages the installation. Set for whoever ran the first-time setup, never by signing up."""
 
 
 class WorkspaceMember(IdMixin, TimestampMixin, TypeBase):

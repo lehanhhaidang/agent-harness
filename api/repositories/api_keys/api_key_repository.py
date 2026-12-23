@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from enums.deployments import DeploymentKind
 from libs.caller import AppId, DeploymentId, WorkspaceId
 from models import Deployment, DeploymentApiKey
+from repositories.workspace_access import workspace_open
 from services.api_keys.contracts import (
     ApiKeyId,
     ApiKeyLimitReachedError,
@@ -84,6 +85,7 @@ class SqlApiKeyStore:
                 DeploymentApiKey.key_hash == key_hash,
                 Deployment.kind == DeploymentKind.API,
                 Deployment.enabled.is_(True),
+                workspace_open(Deployment.workspace_id),
             )
         )
         with self._sessions() as session:

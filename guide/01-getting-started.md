@@ -19,7 +19,6 @@ The main ideas:
 2. In `docker/.env`, set `DB_PASSWORD` and `REDIS_PASSWORD` to strong passwords. Optional values:
    - `HARNESS_SECRET_KEY`: the master key (at least 32 characters) that encrypts saved API keys. If you leave it empty, one is generated on first start and kept in the `harness-storage` volume.
    - `INIT_PASSWORD`: if set, the first-time setup screen asks for it before creating the owner.
-   - `ALLOW_REGISTER`: set it to `true` to let anyone create an account with a workspace of its own. See [Letting other people sign up](#letting-other-people-sign-up).
    - `WEB_PORT` (default `3000`) and `API_PORT` (default `5001`).
 3. Run `docker compose up -d --build` in `docker/`.
 4. Open the Admin UI at `http://localhost:3000` (or your server's address).
@@ -62,6 +61,8 @@ The sidebar on the left is grouped by what the workspace holds:
     - **Uploads:** the largest file and the file types the workspace accepts.
     - **Code sandbox:** where Python written by a model runs. See [11-tools.md](11-tools.md).
 
+    - **Workspaces** and **Sign-up**: only for the person who ran the first-time setup. See [Running a server for several workspaces](#running-a-server-for-several-workspaces).
+
 At the bottom, your name opens **My account**, next to **Sign out**. Widgets on the same site follow the language you choose.
 
 Most settings save on their own when you leave a field or change a choice.
@@ -78,16 +79,22 @@ Open **Settings > Members** and click **Add member** to give someone an account.
 
 Workspace roles (owner, admin, member) are about who may use Agent Harness itself. End users of your chatbots have no role: everyone who can chat with an agent gets the same prompt, knowledge, and tools.
 
-## Letting other people sign up
+## Running a server for several workspaces
 
-*For the operator.* By default only an admin adds accounts. To let people create their own, set `ALLOW_REGISTER=true` in `docker/.env` and start the stack again. The sign-in page then links to **Create an account**.
+Whoever ran the first-time setup is the *system admin*. They see a **System** group in **Settings** that nobody else sees.
+
+**Sign-up.** By default only an admin adds accounts. Switch on **Anyone may create an account** and the sign-in page links to **Create an account**. The change works at once, without a restart.
 
 - Everyone who signs up becomes the owner of a new, empty workspace. They cannot see or change anything in another workspace, and each workspace needs its own AI provider key.
-- One address may create 5 accounts per hour. Change that with `REGISTER_MAX_PER_IP_PER_HOUR` (`0` means no limit).
+- One address may create 5 accounts per hour unless you change it (`0` means no limit).
 - An email address belongs to one account. Email addresses are not verified.
 - There is no limit yet on how much one workspace may store.
 
 Before you open sign-up to strangers, read [Workspaces and sign-up](09-access-and-security.md#workspaces-and-sign-up).
+
+**Workspaces.** A list of every workspace with its owner, how many members, agents, and documents it has, and how much its files take. You do not see its documents, conversations, or keys.
+
+**Lock** signs everyone in that workspace out and stops them from signing in again. Its chat pages, widgets, API keys, channels, schedules, and webhooks stop answering. Work already running finishes. Nothing is deleted, and **Unlock** brings it all back. You cannot lock the workspace you are signed in to.
 
 ## What Agent Harness does not do yet
 

@@ -37,6 +37,8 @@ def _candidate(account: Account, member: WorkspaceMember, workspace: Workspace) 
         workspace_name=workspace.name,
         role=member.role,
         session_version=account.session_version,
+        is_system_admin=account.is_system_admin,
+        workspace_locked=workspace.locked_at is not None,
     )
 
 

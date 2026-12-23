@@ -6165,6 +6165,19 @@
         "title": "LastRunResponse",
         "type": "object"
       },
+      "LockWorkspaceRequest": {
+        "properties": {
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "locked"
+        ],
+        "title": "LockWorkspaceRequest",
+        "type": "object"
+      },
       "MatchedChildResponse": {
         "properties": {
           "content": {
@@ -6496,6 +6509,10 @@
             "title": "Email",
             "type": "string"
           },
+          "is_system_admin": {
+            "title": "Is System Admin",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6520,7 +6537,8 @@
           "name",
           "workspace_id",
           "workspace_name",
-          "role"
+          "role",
+          "is_system_admin"
         ],
         "title": "MeResponse",
         "type": "object"
@@ -9595,6 +9613,27 @@
         "title": "SignUpRequest",
         "type": "object"
       },
+      "SignUpSettings": {
+        "description": "Suggested defaults; the system admin decides.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Let anyone create an account with its own workspace.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_per_ip_per_hour": {
+            "default": 5,
+            "description": "Sign-ups one IP address may make per hour (0: no limit).",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Max Per Ip Per Hour",
+            "type": "integer"
+          }
+        },
+        "title": "SignUpSettings",
+        "type": "object"
+      },
       "SigningKeyResponse": {
         "properties": {
           "created_at": {
@@ -9982,6 +10021,106 @@
           }
         ],
         "title": "StreamedEvent"
+      },
+      "SystemWorkspaceResponse": {
+        "properties": {
+          "agents": {
+            "title": "Agents",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "documents": {
+            "title": "Documents",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "knowledge_bases": {
+            "title": "Knowledge Bases",
+            "type": "integer"
+          },
+          "last_sign_in_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the owner last signed in.",
+            "title": "Last Sign In At"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_email": {
+            "title": "Owner Email",
+            "type": "string"
+          },
+          "owner_name": {
+            "title": "Owner Name",
+            "type": "string"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner_name",
+          "owner_email",
+          "created_at",
+          "last_sign_in_at",
+          "locked",
+          "members",
+          "agents",
+          "knowledge_bases",
+          "documents",
+          "stored_bytes"
+        ],
+        "title": "SystemWorkspaceResponse",
+        "type": "object"
+      },
+      "SystemWorkspacesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SystemWorkspaceResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SystemWorkspacesResponse",
+        "type": "object"
       },
       "TableInfo": {
         "properties": {
@@ -19262,6 +19401,180 @@
         "summary": "Sign Up",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/console/api/system/sign-up": {
+      "get": {
+        "operationId": "get_sign_up_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Sign Up Settings",
+        "tags": [
+          "system"
+        ]
+      },
+      "put": {
+        "operationId": "save_sign_up_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Sign Up Settings",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/workspaces": {
+      "get": {
+        "operationId": "list_system_workspaces",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 255,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemWorkspacesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List System Workspaces",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/console/api/system/workspaces/{workspace_id}/lock": {
+      "put": {
+        "description": "A locked workspace keeps its data; nobody can sign in to it and its agents and workflows stop answering.",
+        "operationId": "lock_workspace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockWorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lock Workspace",
+        "tags": [
+          "system"
         ]
       }
     },
