@@ -35,7 +35,7 @@ class Service:
 def ready(service: Callable[[httpx.Request], httpx.Response]) -> Bench:
     b = bench()
     client = SimpleNamespace(client=lambda: httpx.Client(transport=httpx.MockTransport(service)))
-    cast(Any, b.service.steps.resources).http = GuardedResourceHttp(cast(Any, client), 1000)
+    cast(Any, b.service.steps.resources).http = GuardedResourceHttp(cast(Any, client), cast(Any, client), 1000)
     return b
 
 

@@ -1,7 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
+import { useHttpCredentials } from "@/features/http-credentials";
+import { ROUTES } from "@/shared/routes";
 import { Disclosure } from "@/shared/ui";
 
 import {
@@ -59,6 +62,11 @@ export function HttpSettings({ node, settings: s, variables, issueOf, onChange }
         inputKey={`${node.key}url`}
         label={t("workflows.resources.url")}
         variables={variables}
+      />
+      <CredentialSetting
+        value={s.credential_id}
+        issue={issueOf("credential_id")}
+        onChange={(credential_id) => set({ credential_id })}
       />
       <PairsSetting {...pairs("query")} />
       <PairsSetting {...pairs("headers")} names={HEADERS} hint={t("workflows.http.headersHint")} />
@@ -125,6 +133,45 @@ export function HttpSettings({ node, settings: s, variables, issueOf, onChange }
           ) : null}
         </div>
       </Disclosure>
+    </>
+  );
+}
+
+const NO_CREDENTIAL = "none";
+
+/** Which saved credential goes with the request. An imported step has "" until someone chooses, which blocks publishing. */
+function CredentialSetting({
+  value,
+  issue,
+  onChange,
+}: {
+  value: unknown;
+  issue: ReturnType<SettingsProps["issueOf"]>;
+  onChange: (id: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const credentials = useHttpCredentials();
+  return (
+    <>
+      <ChoiceSetting
+        label={t("workflows.http.credential")}
+        hint={t("workflows.http.credentialHint")}
+        value={value ?? NO_CREDENTIAL}
+        issue={issue}
+        options={[
+          { value: NO_CREDENTIAL, label: t("workflows.http.noCredential") },
+          ...(credentials.data ?? []).map((c) => ({ value: c.id, label: c.name })),
+        ]}
+        onChange={(id) => onChange(id === NO_CREDENTIAL ? null : id)}
+      />
+      {credentials.data?.length === 0 ? (
+        <p className="text-xs text-muted">
+          {t("workflows.http.noCredentials")}{" "}
+          <Link href={ROUTES.connections} className="text-primary hover:underline">
+            {t("nav.connections")}
+          </Link>
+        </p>
+      ) : null}
     </>
   );
 }

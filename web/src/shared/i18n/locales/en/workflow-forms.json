@@ -6,9 +6,13 @@
       "sourceOptional": "Input list (optional)"
     },
     "http": {
+      "credential": "Credential",
+      "noCredential": "None",
+      "credentialHint": "Added to each request as it is sent. The workflow and its runs keep only a reference, never the secret.",
+      "noCredentials": "No saved credential yet. Add one on",
       "query": "Query parameters",
       "headers": "Headers",
-      "headersHint": "Only Accept, Accept-Language, Content-Type and User-Agent are allowed.",
+      "headersHint": "Only Accept, Accept-Language, Content-Type and User-Agent are allowed. For a token or key, choose a credential.",
       "name": "Name",
       "value": "Value",
       "body": "Body (JSON)",

@@ -886,6 +886,42 @@ export const zHostSessionRequest = z.object({
     host_token: z.string().min(1).max(8192)
 });
 
+export const zHosts = z.array(z.string().max(253)).max(20);
+
+/**
+ * HttpCredentialKind
+ *
+ * Where a request carries the credential.
+ */
+export const zHttpCredentialKind = z.enum([
+    'bearer',
+    'basic',
+    'header',
+    'query'
+]);
+
+/**
+ * HttpCredentialUseResponse
+ */
+export const zHttpCredentialUseResponse = z.object({
+    id: z.uuid(),
+    name: z.string()
+});
+
+/**
+ * HttpCredentialResponse
+ */
+export const zHttpCredentialResponse = z.object({
+    allowed_hosts: z.array(z.string()),
+    created_at: z.iso.datetime(),
+    id: z.uuid(),
+    kind: zHttpCredentialKind,
+    name: z.string(),
+    updated_at: z.iso.datetime(),
+    used_by: z.array(zHttpCredentialUseResponse),
+    values: z.record(z.string(), z.string())
+});
+
 /**
  * HttpToolParameterRequest
  */
@@ -3073,6 +3109,29 @@ export const zHttpValidationError = z.object({
     detail: z.array(zValidationError).optional()
 });
 
+export const zValues = z.record(z.string(), z.string().max(8000));
+
+/**
+ * CreateHttpCredentialBody
+ */
+export const zCreateHttpCredentialBody = z.object({
+    allowed_hosts: zHosts,
+    kind: zHttpCredentialKind,
+    name: z.string().min(1).max(100),
+    values: zValues
+});
+
+/**
+ * UpdateHttpCredentialBody
+ *
+ * Only the sent fields change. Allowing another host needs the secret entered again.
+ */
+export const zUpdateHttpCredentialBody = z.object({
+    allowed_hosts: zHosts.nullish(),
+    name: z.string().min(1).max(100).nullish(),
+    values: zValues.nullish()
+});
+
 /**
  * VerifyTokenBody
  */
@@ -3993,6 +4052,40 @@ export const zUpdateExternalApiPath = z.object({
  * Successful Response
  */
 export const zUpdateExternalApiResponse = zExternalApiResponse;
+
+/**
+ * Response List Http Credentials
+ *
+ * Successful Response
+ */
+export const zListHttpCredentialsResponse = z.array(zHttpCredentialResponse);
+
+export const zCreateHttpCredentialBody2 = zCreateHttpCredentialBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateHttpCredentialResponse = zHttpCredentialResponse;
+
+export const zDeleteHttpCredentialPath = z.object({
+    credential_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteHttpCredentialResponse = z.void();
+
+export const zUpdateHttpCredentialBody2 = zUpdateHttpCredentialBody;
+
+export const zUpdateHttpCredentialPath = z.object({
+    credential_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateHttpCredentialResponse = zHttpCredentialResponse;
 
 export const zCreateHttpToolBody = zHttpToolRequest;
 

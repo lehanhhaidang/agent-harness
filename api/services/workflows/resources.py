@@ -14,6 +14,7 @@ from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from libs.ids import new_id
 from services.files.contracts import FileKey, FileStore, StoredFileMissingError
+from services.http_credentials.contracts import HttpAuth, HttpCredentialReader
 from services.ingestion.contracts import DocumentReader
 from services.workflows.run_contracts import NodeFailedError, RunLimits, WorkflowRunId
 
@@ -76,7 +77,13 @@ class WebResponse:
 class ResourceHttp(Protocol):
     """One guarded request. No redirects or ambient credentials. Refuse oversized results."""
 
-    def request(self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None) -> WebResponse: ...
+    def request(
+        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
+    ) -> WebResponse:
+        """`auth` is added only if its hosts allow this `url`, over https unless the operator trusts the network;
+        otherwise nothing is sent and `credential_host_not_allowed` or `credential_needs_https` is raised. The
+        response never repeats the secret."""
+        ...
 
 
 def _key(ws: WorkspaceId, key: UUID) -> FileKey:
@@ -97,6 +104,7 @@ class WorkflowResources:
     ceiling: int
     sheets: WorkbookCodec
     reader: DocumentReader
+    credentials: HttpCredentialReader
 
     def claim(self, ws: WorkspaceId, run: WorkflowRunId, node: str, key: str) -> bool:
         return self.store.claim(ws, run, node, key)

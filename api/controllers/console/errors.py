@@ -71,6 +71,15 @@ from services.files.contracts import (
     FileTypeNotAllowedError,
     InvalidUploadLimitsError,
 )
+from services.http_credentials.contracts import (
+    HttpCredentialInUseError,
+    HttpCredentialLimitError,
+    HttpCredentialNameTakenError,
+    HttpCredentialNotFoundError,
+    HttpCredentialSecretNeededError,
+    HttpCredentialsError,
+    InvalidHttpCredentialError,
+)
 from services.knowledge.contracts import (
     DocumentNotFoundError,
     ExternalKnowledgeBaseError,
@@ -166,6 +175,7 @@ from services.workflows.testing import TestProblemError
 ConsoleError = (
     SetupAgentError
     | ChannelsError
+    | HttpCredentialsError
     | AccountsError
     | ProvidersError
     | ToolsError
@@ -179,6 +189,7 @@ ConsoleError = (
 _CONSOLE_ERRORS = (
     SetupAgentError,
     ChannelsError,
+    HttpCredentialsError,
     AccountsError,
     ProvidersError,
     ToolsError,
@@ -201,6 +212,12 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ConnectionExistsError: (status.HTTP_409_CONFLICT, "connection_exists"),
     ConnectionInUseError: (status.HTTP_409_CONFLICT, "connection_in_use"),
     ConnectionLimitReachedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "connection_limit_reached"),
+    HttpCredentialNotFoundError: (status.HTTP_404_NOT_FOUND, "http_credential_not_found"),
+    HttpCredentialNameTakenError: (status.HTTP_409_CONFLICT, "http_credential_name_taken"),
+    HttpCredentialInUseError: (status.HTTP_409_CONFLICT, "http_credential_in_use"),
+    HttpCredentialLimitError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "http_credential_limit_reached"),
+    HttpCredentialSecretNeededError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "http_credential_secret_needed"),
+    InvalidHttpCredentialError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_http_credential"),
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
     InitPasswordRequiredError: (status.HTTP_403_FORBIDDEN, "init_password_required"),
     InvalidCredentialsError: (status.HTTP_401_UNAUTHORIZED, "invalid_credentials"),
@@ -339,6 +356,8 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
     if isinstance(error, PropertyFieldInUseError):
         content["field"] = error.field_name
         content["used_by"] = list(error.used_by)
+    if isinstance(error, HttpCredentialInUseError):
+        content["used_by"] = [{"kind": "workflow", "id": str(u.id), "name": u.name} for u in error.used_by]
     return JSONResponse(status_code=status_code, content=content)
 
 

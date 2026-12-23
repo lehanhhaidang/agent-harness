@@ -5,7 +5,9 @@ from typing import Any
 
 import httpx
 
-from libs.outbound_http import OutboundHttp, OutboundRefusedError
+from adapters.workflows.http_auth import check_target, with_auth, without_secret
+from libs.outbound_http import OutboundHttp, OutboundNetworkCheck, OutboundRefusedError
+from services.http_credentials.contracts import HttpAuth
 from services.workflows.resources import WebResponse
 from services.workflows.run_contracts import HttpFailedError, NodeFailedError
 
@@ -30,13 +32,19 @@ def _refused(response: httpx.Response) -> HttpFailedError:
 @dataclass(frozen=True)
 class GuardedResourceHttp:
     outbound: OutboundHttp
+    network: OutboundNetworkCheck
     max_bytes: int
 
-    def request(self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None) -> WebResponse:
+    def request(
+        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
+    ) -> WebResponse:
         try:
             target = httpx.URL(url)
             if target.userinfo or target.scheme not in ("https", "http") or not target.host:
                 raise NodeFailedError("invalid_url", retryable=False)
+            if auth is not None:
+                check_target(auth, target, self.network)
+                target, headers = with_auth(auth, target, headers)
             with (
                 self.outbound.client() as client,
                 client.stream(method, target, headers=headers, json=body, follow_redirects=False) as response,
@@ -53,7 +61,10 @@ class GuardedResourceHttp:
                     for k, v in response.headers.items()
                     if k in ("content-type", "content-length", "date", "last-modified")
                 }
-                return WebResponse(response.status_code, safe, bytes(data))
+                answer = bytes(data)
+                return WebResponse(
+                    response.status_code, safe, without_secret(auth, answer) if auth is not None else answer
+                )
         except NOT_REACHED as error:
             raise HttpFailedError("The service could not be reached.", may_have_acted=False, retryable=True) from error
         except (httpx.HTTPError, OSError) as error:

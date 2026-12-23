@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { HttpCredentialsSection } from "@/features/http-credentials";
 import { CredentialField, readCredentialValues } from "@/features/providers";
 import { type ChannelResponse, type ConnectionResponse, useApiErrorText } from "@/shared/api";
 import {
@@ -60,6 +61,7 @@ export function ConnectionsPage() {
           </ul>
         ) : null}
       </Panel>
+      <HttpCredentialsSection />
     </>
   );
 }

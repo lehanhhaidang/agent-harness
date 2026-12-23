@@ -5,7 +5,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from itertools import pairwise
 from threading import Barrier
-from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -121,7 +120,7 @@ def test_repeated_cursor_stops_before_downstream_steps(client: TestClient, monke
     calls = []
 
     def request(
-        _self: GuardedResourceHttp, _method: str, url: str, _headers: dict[str, str], _body: dict[str, Any] | None
+        _self: GuardedResourceHttp, _method: str, url: str, _headers: dict, _body: dict | None, _auth: None
     ) -> WebResponse:
         calls.append(url)
         return WebResponse(200, {}, b'{"next":"again"}')
@@ -239,7 +238,7 @@ def test_page_sync_and_export(
     url = "https://example.com/feed"
 
     def request(
-        _self: GuardedResourceHttp, _method: str, url: str, _headers: dict[str, str], _body: dict[str, Any] | None
+        _self: GuardedResourceHttp, _method: str, url: str, _headers: dict, _body: dict | None, _auth: None
     ) -> WebResponse:
         calls.append(url)
         if "?" in url:

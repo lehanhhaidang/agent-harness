@@ -78,6 +78,8 @@ class Feed(Settings):
 class Request(Settings):
     source: Binding | None = None
     url: str = Field(min_length=1)
+    credential_id: UUID | None = None
+    """A saved HTTP credential. Only the id is in the graph; the secret joins the request as it leaves."""
     method: Method = Method.GET
     read_only: bool = False
     """The builder vouches that this request changes nothing, such as a search by POST or a GraphQL query. It then
