@@ -1,5 +1,6 @@
 """The Ragas scorer end to end on real Ragas metrics with fake models. No network."""
 
+import asyncio
 import math
 import os
 
@@ -15,7 +16,7 @@ from adapters.evaluation.ragas.scorer import DO_NOT_TRACK, RagasScorer
 from enums.evaluation import MetricName, ScoreProblem
 from enums.providers import ProviderErrorKind
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
-from services.evaluation.contracts import EvaluationRow, JudgeModel, MetricProblem, Vector
+from services.evaluation.contracts import EvaluationRow, JudgeModel, MetricProblem, ScoringCallError, Vector
 
 JUDGE = JudgeModel("openai", "judge", {"api_key": "k"})
 ROW = EvaluationRow(
@@ -65,6 +66,36 @@ def test_semantic_similarity_uses_the_embedder_and_no_judge() -> None:
 
     assert math.isclose(result.rows[0].scores[MetricName.SEMANTIC_SIMILARITY], 1.0)
     assert result.judge_usage.requests == 0
+
+
+class LoopingEmbedder:
+    """Starts its own event loop for each call, as the workspace embedder does."""
+
+    def embed(self, text: str) -> Vector:
+        async def call() -> Vector:
+            return (1.0, 0.0) if text == ROW.answer else (0.6, 0.8)
+
+        return asyncio.run(call())
+
+
+def test_semantic_similarity_works_with_an_embedder_that_runs_its_own_loop() -> None:
+    result = scorer(TestModel()).score([ROW], [MetricName.SEMANTIC_SIMILARITY], None, LoopingEmbedder())
+
+    assert result.rows[0].problems == ()
+    assert math.isclose(result.rows[0].scores[MetricName.SEMANTIC_SIMILARITY], 0.6)
+
+
+class RefusedEmbedder:
+    def embed(self, text: str) -> Vector:
+        raise ScoringCallError("embedding", ProviderErrorKind.AUTH, retryable=False)
+
+
+def test_a_failing_embedder_is_reported_as_an_embedding_problem() -> None:
+    result = scorer(TestModel()).score([ROW], [MetricName.SEMANTIC_SIMILARITY], None, RefusedEmbedder())
+
+    assert result.rows[0].problems == (
+        MetricProblem(MetricName.SEMANTIC_SIMILARITY, ScoreProblem.EMBEDDING_FAILED, ProviderErrorKind.AUTH),
+    )
 
 
 def test_a_failing_judge_is_reported_per_metric() -> None:
