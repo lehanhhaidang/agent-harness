@@ -10,15 +10,15 @@ Open **Knowledge** and click **Create knowledge base**. The wizard has three ste
 
 1. **Upload:** drop files or click to choose them. Supported: PDF, DOCX, XLSX, CSV, TXT, Markdown, and HTML, up to 15 MB per file by default (the operator can raise it). You can also **Create an empty knowledge base** and upload later.
 2. **Settings:**
-   - **Chunking:** how documents are cut into pieces (chunks) for search. The mode cannot be changed later.
+   - **Chunking:** how documents are cut into pieces (chunks) for search. You can change it later on **Settings**, which indexes every document again.
      - **General:** each chunk is searched and returned as it is (default 500 characters, 50 overlapping). Good for most guides and FAQs.
      - **Parent-child:** small child chunks are searched, and their larger parent (a paragraph or the whole document) is given to the model, so it gets more context.
      - **Chunk preview** shows how a chosen file will be cut. Nothing is saved.
    - **Reader:** what extracts the text. **Built-in** reads all supported types, including PDFs with selectable text. **Docling** and **Unstructured** read scanned PDFs with OCR, if the operator installed them; a reader shows "not installed" or "not answering" otherwise. **Use the built-in reader when the chosen one fails** is off by default.
-   - **Embedding:** the provider and **Embedding model** (for example OpenAI `text-embedding-3-small`) used to search by meaning. With **None (keywords only)**, the base is searched by keywords only.
+   - **Embedding:** the provider and **Embedding model** (for example OpenAI `text-embedding-3-small`) used to search by meaning. The first provider you have set up is chosen for you. With **None (keywords only)**, only the exact words of the question are found: a question in other words, or in another language than the documents, finds little or nothing.
 3. **Index:** documents are processed in the background. You can leave the page; a banner shows progress.
 
-You can also quickly create an empty knowledge base from an agent's **Knowledge** page and fill it later.
+You can also quickly create an empty knowledge base from an agent's **Knowledge** page and fill it later. It starts with the same embedding model.
 
 ## Documents
 
@@ -26,10 +26,10 @@ Open a knowledge base to see its **Documents**, **Settings**, and **Retrieval te
 
 On **Documents**:
 
-- Each file shows its status, size, number of chunks, warnings, and **Who may read it**.
+- Each file shows its status, size, number of chunks, and warnings.
 - **Enabled** off hides a document from answers at once, without re-indexing. Single chunks can be turned off the same way: click a document to see its chunks.
 - **Re-index** processes a document again, for example after it failed.
-- **Upload files** adds more documents.
+- **Upload files** adds more documents. A file with the same name does not replace the old one: both are searched. To replace a document, delete the old one or turn off **Enabled** on it.
 
 Common warnings:
 
@@ -39,12 +39,9 @@ Common warnings:
 
 ## Settings
 
-On **Settings** you can rename the base, change who may read it, and change the embedding model and search settings:
+On **Settings** you can rename the base and change its chunking (including the mode), reader, and embedding model. How a base is searched is set on each agent (see "Using a knowledge base in an agent" below).
 
-- **Search method:** **Hybrid (vector and keywords)** (default), **Vector**, or **Keywords**.
-- **Vector weight (hybrid)**, **Top K**, and **Score threshold** (empty means no threshold). These apply when you test the base on its own; agents set their own top K and threshold.
-
-Changing the embedding model or the chunking settings indexes every document again. Agent Harness asks you to confirm first.
+Changing the chunking, reader, or embedding model indexes every document again. Agent Harness asks you to confirm first.
 
 ## Document properties
 
@@ -79,19 +76,20 @@ Agents and workflows that use the base need no change: next to the usual excerpt
 
 ## Who may read it
 
-A knowledge base is read by the agents it is attached to, and by everyone who can chat with those agents. Keep internal documents in their own knowledge base and attach it only to an agent that only staff can reach. See [09-access-and-security.md](09-access-and-security.md).
+A knowledge base is read by the agents it is attached to, and by everyone who can chat with those agents. Keep internal documents in their own knowledge base and attach it only to an agent that only staff can reach. There is no setting on the base itself for who may read it. See [09-access-and-security.md](09-access-and-security.md).
 
 ## Using a knowledge base in an agent
 
 Open the agent and choose **Knowledge**:
 
 1. Add the knowledge bases the agent should search.
-2. Set **Top K** (how many excerpts the model gets per question, 1 to 20, default 4) and an optional **Score threshold**.
-3. **Show the sources under answers in the widget** is on by default. A number such as [1] after a statement opens the excerpt it comes from, and one line under the answer lists the documents. Only sources the answer cites are shown, so a greeting shows none. How well an answer is cited depends on the model.
+2. Choose the **Search method**: **Hybrid (vector and keywords)** (default), **Vector**, or **Keywords**. A base without an embedding model is always searched by keywords.
+3. Set **Top K** (how many excerpts the model gets per question, 1 to 20, default 4) and an optional **Score threshold**.
+4. **Show the sources under answers in the widget** is on by default. A number such as [1] after a statement opens the excerpt it comes from, and one line under the answer lists the documents. Only sources the answer cites are shown, so a greeting shows none. How well an answer is cited depends on the model.
 
 Telegram and Discord show no sources unless you turn on **Show the cited sources** in the settings of that deployment.
 
-Every question searches each attached base; each base uses its own search method, and the agent keeps the best results overall.
+Every question searches each attached base, and the agent keeps the best results overall.
 
 ## Testing search
 
@@ -101,6 +99,10 @@ The **Retrieval test** tab searches a knowledge base the way an end user would:
 2. Click **Search**. Each result shows its score, its vector and keyword scores, the document, and the page.
 
 Add **Conditions** to try them before setting them on an agent. Use it to tune the search settings before trying the chat.
+
+## Using a knowledge base from your own server
+
+There is no separate API for a knowledge base. Attach the base to an agent, add an **API** deployment, and send the question to the agent: the reply holds the answer and, in `sources`, the documents it cites. See [07-server-api.md](07-server-api.md). Each question uses the agent's model once or more. Documents are uploaded in the Admin UI.
 
 ## External knowledge
 

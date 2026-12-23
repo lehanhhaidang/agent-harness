@@ -28,7 +28,7 @@ import { ChunkHeading } from "./chunk-heading";
 import { useKnowledgeBase, useRetrievalTest } from "./knowledge-queries";
 import { ConditionsEditor } from "./properties/conditions-editor";
 import { type ConditionDraft, toConditions } from "./properties/property-values";
-import { RerankFields } from "./source-fields";
+import { KeywordsOnlyNote, RerankFields } from "./source-fields";
 
 const DEFAULT_TEST_TOP_K = 4;
 const METHODS: RetrievalMethod[] = ["hybrid", "vector", "full_text"];
@@ -83,6 +83,7 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
   return (
     <div className="flex flex-col gap-6">
       <Panel title={t("knowledge.test.title")} description={t("knowledge.test.hint")}>
+        {kb.data && !isExternal && !kb.data.embedding?.provider ? <KeywordsOnlyNote /> : null}
         <form onSubmit={submit} className="@container flex flex-col gap-4">
           <TextareaField name="query" label={t("knowledge.test.query")} required maxLength={2000} />
           <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">

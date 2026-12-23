@@ -4499,6 +4499,14 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "suggested_models": {
+            "description": "Models to offer; the first is the suggested default. Others may be entered.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Models",
+            "type": "array"
           }
         },
         "required": [

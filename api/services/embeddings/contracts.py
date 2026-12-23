@@ -34,6 +34,8 @@ class EmbeddingPluginManifest:
     """Most texts in one request."""
     max_batch_chars: int
     """Most characters across one request; keeps requests under the provider's token cap."""
+    suggested_models: tuple[str, ...] = ()
+    """Models of the provider's own service, the best one to start with first. Any other id may still be entered."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +72,9 @@ class EmbeddingProviderSummary:
     configured: bool
     models: tuple[str, ...] = ()
     """The only choices, for the managed provider; empty when any model id may be entered."""
+    suggested_models: tuple[str, ...] = ()
+    """The first is what a new knowledge base starts with. Empty when the saved base URL points to another service,
+    whose models are unknown."""
 
 
 @dataclass(frozen=True, slots=True)

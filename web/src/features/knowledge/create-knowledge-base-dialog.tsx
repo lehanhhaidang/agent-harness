@@ -5,11 +5,11 @@ import { useTranslation } from "react-i18next";
 import { type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
 import { Field, FieldControl, FormDialog, formText, TextareaField } from "@/shared/ui";
 
-import { useCreateKnowledgeBase } from "./knowledge-queries";
+import { useCreateKnowledgeBase, useDefaultEmbedding } from "./knowledge-queries";
 
 /**
- * Quick create: only a name and description. Chunking, reader, embedding, and retrieval take the
- * backend's suggested defaults and can be changed on the base's settings page later.
+ * Quick create: only a name and description. The embedding is the one the wizard starts with; chunking
+ * and reader take the backend's suggested defaults. All can be changed on the base's settings page later.
  */
 export function CreateKnowledgeBaseDialog({
   onCreated,
@@ -19,6 +19,7 @@ export function CreateKnowledgeBaseDialog({
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const create = useCreateKnowledgeBase();
+  const { ready, embedding } = useDefaultEmbedding();
 
   return (
     <FormDialog
@@ -28,7 +29,7 @@ export function CreateKnowledgeBaseDialog({
       description={t("knowledge.quickCreate.hint")}
       cancelLabel={t("common.cancel")}
       error={create.isError ? errorText(create.error) : null}
-      pending={create.isPending}
+      pending={create.isPending || !ready}
       onOpen={create.reset}
       onSubmit={(form, close) =>
         create.mutate(
@@ -36,6 +37,7 @@ export function CreateKnowledgeBaseDialog({
             body: {
               name: formText(form, "name").trim(),
               description: formText(form, "description").trim(),
+              embedding,
             },
           },
           {

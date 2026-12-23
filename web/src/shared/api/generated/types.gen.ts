@@ -2581,6 +2581,12 @@ export type EmbeddingProviderResponse = {
      * Name
      */
     name: string;
+    /**
+     * Suggested Models
+     *
+     * Models to offer; the first is the suggested default. Others may be entered.
+     */
+    suggested_models?: Array<string>;
 };
 
 /**

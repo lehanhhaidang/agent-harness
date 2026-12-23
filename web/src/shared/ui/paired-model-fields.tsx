@@ -133,6 +133,15 @@ export function PairedModelFields(props: PairedModelFieldsProps) {
       requestAnimationFrame(() => modelRef.current?.focus());
       return;
     }
+    const suggested = modelSuggestionsByProvider?.[next];
+    if (activeSuggestions.includes(modelText) && suggested && !suggested.includes(modelText)) {
+      // The old provider's own model name; the new one spells its models differently.
+      const replacement = suggested[0] ?? "";
+      setModelText(replacement);
+      notifyChange(next, replacement);
+      if (!replacement) requestAnimationFrame(() => modelRef.current?.focus());
+      return;
+    }
     notifyChange(next, modelText);
     if (!modelText.trim()) requestAnimationFrame(() => modelRef.current?.focus());
   }

@@ -25,6 +25,7 @@ import {
   createKnowledgeBaseMutation,
   deleteExternalApiMutation,
   deleteKnowledgeBaseMutation,
+  type EmbeddingBody,
   discardKnowledgeFileMutation,
   getKnowledgeBaseOptions,
   getKnowledgeBaseQueryKey,
@@ -43,6 +44,7 @@ import {
   uploadKnowledgeFileMutation,
 } from "@/shared/api";
 
+import { defaultEmbedding } from "./default-embedding";
 import {
   FINISHED_DOCUMENT_STATUSES,
   INDEXING_POLL_MS,
@@ -72,6 +74,15 @@ export function useReaderStatuses() {
 
 export function useEmbeddingProviders() {
   return useQuery(listEmbeddingProvidersOptions());
+}
+
+/**
+ * What a new knowledge base starts with: the first configured provider that names a model, or keywords
+ * only when there is none. `ready` is false until that is known.
+ */
+export function useDefaultEmbedding(): { ready: boolean; embedding: Required<EmbeddingBody> } {
+  const providers = useEmbeddingProviders();
+  return { ready: !providers.isPending, embedding: defaultEmbedding(providers.data) };
 }
 
 export function useRerankProviders() {

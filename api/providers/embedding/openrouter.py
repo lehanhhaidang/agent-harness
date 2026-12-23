@@ -14,7 +14,13 @@ from pydantic_ai.providers.openrouter import OpenRouterProvider
 from providers.embedding.base import PydanticAIEmbeddingPlugin
 from services.embeddings.contracts import EmbeddingPluginManifest
 
-MANIFEST = EmbeddingPluginManifest(name="openrouter", label="OpenRouter", max_batch_inputs=256, max_batch_chars=100_000)
+MANIFEST = EmbeddingPluginManifest(
+    name="openrouter",
+    label="OpenRouter",
+    max_batch_inputs=256,
+    max_batch_chars=100_000,
+    suggested_models=("openai/text-embedding-3-small", "openai/text-embedding-3-large", "baai/bge-m3"),
+)
 
 
 class OpenRouterEmbeddingPlugin(PydanticAIEmbeddingPlugin):

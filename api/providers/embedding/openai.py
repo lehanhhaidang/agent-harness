@@ -15,7 +15,13 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from providers.embedding.base import PydanticAIEmbeddingPlugin
 from services.embeddings.contracts import EmbeddingPluginManifest
 
-MANIFEST = EmbeddingPluginManifest(name="openai", label="OpenAI", max_batch_inputs=256, max_batch_chars=100_000)
+MANIFEST = EmbeddingPluginManifest(
+    name="openai",
+    label="OpenAI",
+    max_batch_inputs=256,
+    max_batch_chars=100_000,
+    suggested_models=("text-embedding-3-small", "text-embedding-3-large"),
+)
 
 
 class OpenAIEmbeddingPlugin(PydanticAIEmbeddingPlugin):

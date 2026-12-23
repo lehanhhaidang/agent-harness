@@ -15,6 +15,9 @@ class EmbeddingProviderResponse(BaseModel):
     label: str
     configured: bool
     models: list[str] = Field(default_factory=list, description="The only choices when not empty.")
+    suggested_models: list[str] = Field(
+        default_factory=list, description="Models to offer; the first is the suggested default. Others may be entered."
+    )
     """Credentials are saved on the model provider of the same name."""
 
 
@@ -32,7 +35,13 @@ class EmbeddingCheckResponse(BaseModel):
 @router.get("", response_model=list[EmbeddingProviderResponse])
 def list_embedding_providers(caller: AdminDep, services: ServicesDep) -> list[EmbeddingProviderResponse]:
     return [
-        EmbeddingProviderResponse(name=p.name, label=p.label, configured=p.configured, models=list(p.models))
+        EmbeddingProviderResponse(
+            name=p.name,
+            label=p.label,
+            configured=p.configured,
+            models=list(p.models),
+            suggested_models=list(p.suggested_models),
+        )
         for p in services.embeddings.list_providers(caller)
     ]
 

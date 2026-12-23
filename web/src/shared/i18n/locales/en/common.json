@@ -604,7 +604,7 @@
   },
   "knowledge": {
     "title": "Knowledge",
-    "pageDescription": "Documents the chatbots answer from, and who may read them.",
+    "pageDescription": "Documents the chatbots answer from.",
     "create": "Create knowledge base",
     "createHint": "Upload files, choose how they are cut and searched, then index them.",
     "quickCreate": {
@@ -643,6 +643,7 @@
     "embeddingProvider": "Embedding provider",
     "embeddingHint": "Without one, the base is searched by keywords only.",
     "noEmbedding": "None (keywords only)",
+    "keywordsOnlyNote": "Keywords only finds the exact words of the question. A question asked in other words or in another language than the documents finds little or nothing; choose an embedding model to search by meaning.",
     "embeddingModel": "Embedding model",
     "embeddingModelHint": "The provider's model name.",
     "retrieval": "Retrieval",
@@ -1760,7 +1761,7 @@
       "openConsole": "Open console"
     },
     "hero": {
-      "badge": "Self-hosted · Docker Compose · Permission-aware RAG & Approvals",
+      "badge": "Self-hosted · Docker Compose · Scoped RAG & Approvals",
       "title": "Drop a production AI agent next to any app.",
       "subtitle": "Add one service to your docker-compose.yml and one script tag to your site. Manage agents and their prompts, scoped RAG, human tool approvals, and audit logs from a single self-hosted console.",
       "ctaPrimary": "Open Admin Console",
@@ -1769,7 +1770,7 @@
     "demo": {
       "tabs": {
         "approval": "Human Approval",
-        "rag": "Permission-aware RAG",
+        "rag": "Scoped RAG",
         "embed": "Embeddable Widget"
       },
       "approval": {
@@ -1805,10 +1806,10 @@
     "features": {
       "eyebrow": "Built for real production boundaries",
       "title": "Not another prompt wrapper. A governed agent runtime.",
-      "subtitle": "Policies are never hard-coded. Your host backend proves who the user is; Agent Harness enforces what they can read and which tools need human sign-off.",
+      "subtitle": "Policies are never hard-coded. Your host backend proves who the user is; Agent Harness keeps each agent to its own knowledge and pauses the tools that need human sign-off.",
       "identityTitle": "Verified end-user identity",
       "identityDesc": "Your backend signs a short-lived JWT verified via JWKS or browser-generated ES256 keys, with a dry-run token inspector.",
-      "ragTitle": "Permission-aware hybrid RAG",
+      "ragTitle": "Hybrid RAG scoped to each agent",
       "ragDesc": "Docling parsing, parent-child chunking, weighted vector + full-text search, and spotlighting, limited to the agent's own knowledge inside the database query itself.",
       "approvalTitle": "Human approval per tool call",
       "approvalDesc": "Powered by Pydantic AI with MCP over HTTP (pinned descriptions), OpenAPI, HTTP tools, and isolated code sandboxes. Side-effecting calls pause with idempotency until approved.",
