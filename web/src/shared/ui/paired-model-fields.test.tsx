@@ -84,3 +84,29 @@ it("takes a model the new provider knows", () => {
   expect(modelForProvider(providers, { from: "lent", to: "own", model: "Best" })).toBe("rerank-v3");
   expect(modelForProvider(providers, { from: "", to: "own", model: "mine" })).toBe("mine");
 });
+
+it("swaps a provider's suggested model for the new provider's own", async () => {
+  const change = vi.fn<(choice: unknown) => void>();
+  render(
+    <PairedModelFields
+      provider="a"
+      model="small"
+      loading={false}
+      emptyLabel="None"
+      options={[
+        { value: "a", label: "Vendor A" },
+        { value: "b", label: "Vendor B" },
+      ]}
+      providerLabel="Provider"
+      modelLabel="Model"
+      modelSuggestionsByProvider={{ a: ["small"], b: ["a/small"] }}
+      onChange={change}
+    />,
+  );
+  fireEvent.click(screen.getByRole("combobox", { name: "Provider" }));
+  const option = await screen.findByRole("option", { name: "Vendor B" });
+  fireEvent.pointerDown(option, { pointerType: "mouse" });
+  fireEvent.mouseMove(option);
+  fireEvent.click(option);
+  expect(change).toHaveBeenLastCalledWith({ provider: "b", model: "a/small" });
+});

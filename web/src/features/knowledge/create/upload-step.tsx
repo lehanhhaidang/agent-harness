@@ -1,6 +1,6 @@
 "use client";
 
-import { type DragEvent, useState } from "react";
+import { type Dispatch, type DragEvent, type SetStateAction, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type PendingFileResponse, useApiErrorText } from "@/shared/api";
@@ -21,7 +21,7 @@ export function UploadStep({
   onNext,
 }: {
   files: PendingFileResponse[];
-  onFilesChange: (files: PendingFileResponse[]) => void;
+  onFilesChange: Dispatch<SetStateAction<PendingFileResponse[]>>;
   onNext: () => void;
 }) {
   const { t } = useTranslation();
@@ -29,39 +29,42 @@ export function UploadStep({
   const upload = useUploadKnowledgeFile();
   const discard = useDiscardKnowledgeFile();
   const [failures, setFailures] = useState<string[]>([]);
+  // Files may be added while others still upload; the mutation only knows its latest call.
+  const [batches, setBatches] = useState(0);
+  const uploading = batches > 0;
 
   async function add(list: FileList | null) {
-    const added: PendingFileResponse[] = [];
-    const failed: string[] = [];
-    for (const file of Array.from(list ?? [])) {
+    const picked = Array.from(list ?? []);
+    if (!picked.length) return;
+    if (!uploading) setFailures([]);
+    setBatches((count) => count + 1);
+    for (const file of picked) {
       try {
-        added.push(await upload.mutateAsync({ body: { file } }));
+        const stored = await upload.mutateAsync({ body: { file } });
+        onFilesChange((current) => [...current, stored]);
       } catch (error) {
-        failed.push(`${file.name}: ${errorText(error)}`);
+        setFailures((current) => [...current, `${file.name}: ${errorText(error)}`]);
       }
     }
-    setFailures(failed);
-    onFilesChange([...files, ...added]);
+    setBatches((count) => count - 1);
   }
 
   function remove(file: PendingFileResponse) {
     discard.mutate({ path: { file_id: file.id } });
-    onFilesChange(files.filter((f) => f.id !== file.id));
+    onFilesChange((current) => current.filter((f) => f.id !== file.id));
   }
 
   return (
     <Panel title={t("knowledge.wizard.uploadTitle")} description={t("knowledge.wizard.uploadHint")}>
       <FileDropZone onFiles={(list) => void add(list)} />
-      {upload.isPending ? (
-        <p className="text-sm text-muted">{t("knowledge.wizard.uploading")}</p>
-      ) : null}
+      {uploading ? <p className="text-sm text-muted">{t("knowledge.wizard.uploading")}</p> : null}
       <FormError>{failures.length ? failures.join("\n") : null}</FormError>
       <PendingFileList files={files} onRemove={remove} />
       <div className="flex justify-end">
         <Button
           variant={files.length ? "primary" : "secondary"}
           onClick={onNext}
-          disabled={upload.isPending}
+          disabled={uploading}
         >
           {files.length ? t("knowledge.wizard.next") : t("knowledge.wizard.skipEmpty")}
         </Button>

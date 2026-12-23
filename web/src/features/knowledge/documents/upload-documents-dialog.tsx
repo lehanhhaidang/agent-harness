@@ -95,7 +95,7 @@ export function UploadDocumentsDialog({ kb }: { kb: KnowledgeBaseResponse }) {
         <div className="flex flex-col gap-5">
           <KnowledgeConfigStrip kb={kb} />
           <div className="flex flex-col gap-2.5">
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-control border border-dashed border-border bg-background/40 px-6 py-7 text-center transition-colors hover:border-primary/60 hover:bg-background/70">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-control border border-dashed border-border bg-background/40 px-6 py-7 text-center transition-colors hover:border-primary/60 hover:bg-background/70 has-disabled:pointer-events-none has-disabled:opacity-50">
               <span className="text-sm font-medium text-foreground">
                 {t("knowledge.uploadDialog.chooseFiles")}
               </span>
@@ -106,6 +106,7 @@ export function UploadDocumentsDialog({ kb }: { kb: KnowledgeBaseResponse }) {
                 multiple
                 className="sr-only"
                 accept={accepted}
+                disabled={uploading}
                 onChange={(event) => addFiles(event.target.files)}
               />
             </label>

@@ -835,7 +835,8 @@ export const zEmbeddingProviderResponse = z.object({
     configured: z.boolean(),
     label: z.string(),
     models: z.array(z.string()).optional(),
-    name: z.string()
+    name: z.string(),
+    suggested_models: z.array(z.string()).optional()
 });
 
 /**

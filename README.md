@@ -2,7 +2,7 @@
 
 A chatbot harness you can run yourself next to your own project, or (later) offer as a hosted service that many people and websites sign up for. You embed a chat widget with a script tag and configure everything else in an Admin UI: model providers, agents and their prompts, knowledge bases, and (as the roadmap progresses) tools with human approval and evaluation.
 
-> **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge and permissions) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](#roadmap).
+> **Status:** early and built for the author's own projects first. Today each install serves one workspace (self-hosted). Phases P0 (running skeleton) and P1 (knowledge) are done; P2 (measurement) is next. Hosting one install for many workspaces, with sign-up and quotas, is P8. See the [roadmap](#roadmap).
 
 ## Why
 

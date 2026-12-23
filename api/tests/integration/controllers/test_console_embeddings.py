@@ -23,15 +23,25 @@ def kb_body(provider: str | None, model: str | None) -> dict:
 
 def test_providers_list_shows_which_are_configured(client: TestClient) -> None:
     csrf = signed_in(client)
-    assert client.get("/console/api/embedding-providers").json() == [
-        {"name": "openai", "label": "OpenAI", "configured": False, "models": []},
-        {"name": "openrouter", "label": "OpenRouter", "configured": False, "models": []},
+    providers = client.get("/console/api/embedding-providers").json()
+    assert [(p["name"], p["label"], p["configured"], p["models"]) for p in providers] == [
+        ("openai", "OpenAI", False, []),
+        ("openrouter", "OpenRouter", False, []),
     ]
+    assert [p["suggested_models"][0] for p in providers] == ["text-embedding-3-small", "openai/text-embedding-3-small"]
 
     save_openai(client, csrf)
 
     configured = {p["name"]: p["configured"] for p in client.get("/console/api/embedding-providers").json()}
     assert configured == {"openai": True, "openrouter": False}
+
+
+def test_no_model_is_suggested_for_another_service_behind_the_base_url(client: TestClient) -> None:
+    csrf = signed_in(client)
+    save_openai(client, csrf, base_url="https://llm.example.com/v1")
+
+    openai = client.get("/console/api/embedding-providers").json()[0]
+    assert (openai["configured"], openai["suggested_models"]) == (True, [])
 
 
 def test_knowledge_base_embedding_is_checked_without_calling_the_provider(client: TestClient) -> None:

@@ -12,6 +12,7 @@ import {
   NameFields,
   readKnowledgeSettings,
 } from "../knowledge-settings-fields";
+import { useDefaultEmbedding } from "../knowledge-queries";
 import { ChunkPreviewPanel } from "./chunk-preview-panel";
 import { EmbeddingFields, ReaderFields } from "../source-fields";
 
@@ -32,6 +33,7 @@ export function SettingsStep({
   const { t } = useTranslation();
   const form = useRef<HTMLFormElement>(null);
   const [mode, setMode] = useState<ChunkMode>("general");
+  const { ready, embedding } = useDefaultEmbedding();
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,14 +51,14 @@ export function SettingsStep({
           <ReaderFields />
         </Panel>
         <Panel title={t("knowledge.embedding")}>
-          <EmbeddingFields />
+          <EmbeddingFields provider={embedding.provider} model={embedding.model} />
         </Panel>
         <FormError>{error}</FormError>
         <div className="flex justify-between">
           <Button variant="secondary" onClick={onBack} disabled={pending}>
             {t("knowledge.wizard.back")}
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !ready}>
             {files.length ? t("knowledge.wizard.createAndIndex") : t("knowledge.wizard.create")}
           </Button>
         </div>

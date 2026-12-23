@@ -2,7 +2,7 @@
 
 ## What Agent Harness is
 
-Agent Harness lets you build chatbots that answer from your own documents and put them on your website, on a standalone chat page, or behind an API. You set everything up in the Admin UI: which AI model answers, what the chatbot is told to do, which documents it may use, and who may read which documents.
+Agent Harness lets you build chatbots that answer from your own documents and put them on your website, on a standalone chat page, or behind an API. You set everything up in the Admin UI: which AI model answers, what the chatbot is told to do, and which documents it may use.
 
 The main ideas:
 

@@ -82,6 +82,12 @@ export function ReaderFields({
   );
 }
 
+/** What a base without an embedding model cannot do. */
+export function KeywordsOnlyNote() {
+  const { t } = useTranslation();
+  return <p className="text-sm text-warning">{t("knowledge.keywordsOnlyNote")}</p>;
+}
+
 /** Embedding provider and model. Both empty: the base is searched by keywords only. */
 export function EmbeddingFields({
   provider,
@@ -97,34 +103,50 @@ export function EmbeddingFields({
   const { t } = useTranslation();
   const providers = useEmbeddingProviders();
   const current = provider ?? "";
+  const [prevProvider, setPrevProvider] = useState(current);
+  const [chosen, setChosen] = useState(current);
+  if (prevProvider !== current) {
+    setPrevProvider(current);
+    setChosen(current);
+  }
+  const loading = !providers.data && !providers.isError;
   const list =
     providers.data ?? (current ? [{ name: current, label: current, configured: true }] : []);
 
   return (
-    <PairedModelFields
-      provider={provider}
-      model={model}
-      loading={!providers.data && !providers.isError}
-      emptyLabel={t("knowledge.noEmbedding")}
-      options={list.map((option) => ({
-        value: option.name,
-        label: option.configured
-          ? option.label
-          : t("model.notConfigured", { provider: option.label }),
-      }))}
-      providerLabel={t("knowledge.embeddingProvider")}
-      providerDescription={t("knowledge.embeddingHint")}
-      modelLabel={t("knowledge.embeddingModel")}
-      modelDescription={t("knowledge.embeddingModelHint")}
-      modelPlaceholder="text-embedding-3-small"
-      fixedModelsByProvider={Object.fromEntries(
-        (providers.data ?? [])
-          .filter((item) => item.models?.length)
-          .map((item) => [item.name, item.models ?? []]),
-      )}
-      onCommit={onCommit}
-      onChange={onChange}
-    />
+    <>
+      <PairedModelFields
+        provider={provider}
+        model={model}
+        loading={loading}
+        emptyLabel={t("knowledge.noEmbedding")}
+        options={list.map((option) => ({
+          value: option.name,
+          label: option.configured
+            ? option.label
+            : t("model.notConfigured", { provider: option.label }),
+        }))}
+        providerLabel={t("knowledge.embeddingProvider")}
+        providerDescription={t("knowledge.embeddingHint")}
+        modelLabel={t("knowledge.embeddingModel")}
+        modelDescription={t("knowledge.embeddingModelHint")}
+        modelPlaceholder="text-embedding-3-small"
+        fixedModelsByProvider={Object.fromEntries(
+          (providers.data ?? [])
+            .filter((item) => item.models?.length)
+            .map((item) => [item.name, item.models ?? []]),
+        )}
+        modelSuggestionsByProvider={Object.fromEntries(
+          (providers.data ?? []).map((item) => [item.name, item.suggested_models ?? []]),
+        )}
+        onCommit={onCommit}
+        onChange={(next) => {
+          setChosen(next.provider ?? "");
+          onChange?.(next);
+        }}
+      />
+      {chosen || loading ? null : <KeywordsOnlyNote />}
+    </>
   );
 }
 

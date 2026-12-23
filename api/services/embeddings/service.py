@@ -123,10 +123,19 @@ class EmbeddingService:
                 label=p.manifest.label,
                 configured=p.manifest.name in configured or p.manifest.name == MANAGED_PROVIDER,
                 models=lent if p.manifest.name == MANAGED_PROVIDER else (),
+                suggested_models=self._suggested(caller.workspace_id, p, configured),
             )
             for p in self.plugins.all()
             if lent or p.manifest.name != MANAGED_PROVIDER
         ]
+
+    def _suggested(self, workspace_id: WorkspaceId, plugin: EmbeddingPlugin, configured: set[str]) -> tuple[str, ...]:
+        manifest = plugin.manifest
+        if manifest.suggested_models and manifest.name in configured:
+            credentials = self.credentials.get(workspace_id, manifest.name)
+            if credentials and credentials.get("base_url"):
+                return ()
+        return manifest.suggested_models
 
     def _lent(self, workspace_id: WorkspaceId) -> tuple[str, ...]:
         return self.managed.names(workspace_id, ManagedModelKind.EMBEDDING) if self.managed else ()

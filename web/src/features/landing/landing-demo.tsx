@@ -16,7 +16,7 @@ const DECISION_STYLES: Record<Exclude<Decision, null>, string> = {
   rejected: "bg-danger/15 text-danger",
 };
 
-/** Interactive console window previewing Human Approval, Permission-aware RAG, and Web Widget. */
+/** Interactive console window previewing Human Approval, Scoped RAG, and Web Widget. */
 export function LandingDemo() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<DemoTab>("approval");

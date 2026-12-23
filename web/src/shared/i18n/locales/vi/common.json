@@ -604,7 +604,7 @@
   },
   "knowledge": {
     "title": "Kiến thức",
-    "pageDescription": "Tài liệu chatbot dùng để trả lời, và ai được đọc chúng.",
+    "pageDescription": "Tài liệu chatbot dùng để trả lời.",
     "create": "Tạo knowledge base",
     "createHint": "Tải file lên, chọn cách cắt và tìm kiếm, rồi lập chỉ mục.",
     "quickCreate": {
@@ -643,6 +643,7 @@
     "embeddingProvider": "Nhà cung cấp embedding",
     "embeddingHint": "Không chọn thì chỉ tìm theo từ khoá.",
     "noEmbedding": "Không (chỉ từ khoá)",
+    "keywordsOnlyNote": "Chỉ tìm theo từ khoá thì phải trùng đúng từ trong câu hỏi. Hỏi bằng cách nói khác, hoặc khác ngôn ngữ với tài liệu, sẽ tìm được rất ít hoặc không thấy gì; hãy chọn model embedding để tìm theo nghĩa.",
     "embeddingModel": "Model embedding",
     "embeddingModelHint": "Tên model của nhà cung cấp.",
     "retrieval": "Truy xuất",
@@ -1760,7 +1761,7 @@
       "openConsole": "Mở Console"
     },
     "hero": {
-      "badge": "Self-hosted · Docker Compose · RAG phân quyền & Duyệt công cụ",
+      "badge": "Self-hosted · Docker Compose · RAG theo từng agent & Duyệt công cụ",
       "title": "Gắn AI Agent chuẩn production cạnh mọi ứng dụng.",
       "subtitle": "Thêm một service vào docker-compose.yml và một thẻ script vào website. Quản lý agent và prompt, RAG theo phạm vi agent, phê duyệt công cụ và nhật ký kiểm toán ngay trong Admin UI.",
       "ctaPrimary": "Mở Admin Console",
@@ -1769,7 +1770,7 @@
     "demo": {
       "tabs": {
         "approval": "Phê duyệt công cụ",
-        "rag": "RAG phân quyền",
+        "rag": "RAG theo từng agent",
         "embed": "Nhúng Widget"
       },
       "approval": {
@@ -1805,10 +1806,10 @@
     "features": {
       "eyebrow": "Thiết kế cho ranh giới production thật",
       "title": "Không chỉ là bọc prompt. Một runtime có kiểm soát.",
-      "subtitle": "Chính sách không bao giờ bị hard-code. Backend của bạn chứng thực người dùng; Agent Harness thực thi quyền đọc tài liệu và bước duyệt trước khi gọi công cụ.",
+      "subtitle": "Chính sách không bao giờ bị hard-code. Backend của bạn chứng thực người dùng; Agent Harness giữ mỗi agent trong phạm vi tài liệu của nó và dừng chờ duyệt trước khi gọi công cụ cần duyệt.",
       "identityTitle": "Xác thực danh tính người dùng",
       "identityDesc": "Backend ký JWT ngắn hạn xác minh qua JWKS hoặc khóa ES256 sinh trên trình duyệt, kèm công cụ kiểm thử token.",
-      "ragTitle": "Hybrid RAG lọc quyền ngay trong truy vấn",
+      "ragTitle": "Hybrid RAG giới hạn theo từng agent",
       "ragDesc": "Phân tích tài liệu bằng Docling, cắt đoạn parent-child, tìm kiếm kết hợp vector + toàn văn và spotlighting, giới hạn trong tài liệu của agent ngay tầng cơ sở dữ liệu.",
       "approvalTitle": "Con người duyệt từng lệnh gọi công cụ",
       "approvalDesc": "Chạy bằng Pydantic AI hỗ trợ MCP over HTTP (ghim mô tả tool), OpenAPI, HTTP API và code sandbox cô lập. Lệnh có tác động ngoài sẽ tạm dừng có idempotency chờ duyệt.",
