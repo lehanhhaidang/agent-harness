@@ -203,34 +203,38 @@ function ParentChildSizeFields({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <SelectField
-        name="parent_mode"
-        label={t("knowledge.parentMode")}
-        defaultValue={value.parent_mode}
-        onValueChange={() => onParentModeChange?.()}
-        onOpenChange={(open) => {
-          if (!open) onCloseSelect?.();
-        }}
-        options={[
-          { value: "paragraph", label: t("knowledge.parentParagraph") },
-          { value: "full_document", label: t("knowledge.parentFullDocument") },
-        ]}
-      />
-      <NumberField
-        name="parent_max_chars"
-        label={t("knowledge.parentMaxChars")}
-        min={50}
-        max={4000}
-        value={value.parent_max_chars}
-      />
-      <NumberField
-        name="child_max_chars"
-        label={t("knowledge.childMaxChars")}
-        min={50}
-        max={4000}
-        value={value.child_max_chars}
-      />
+    <div className="@container">
+      <div className="grid items-end gap-4 @xs:grid-cols-2 @2xl:grid-cols-3">
+        <div className="@xs:col-span-2 @2xl:col-span-1">
+          <SelectField
+            name="parent_mode"
+            label={t("knowledge.parentMode")}
+            defaultValue={value.parent_mode}
+            onValueChange={() => onParentModeChange?.()}
+            onOpenChange={(open) => {
+              if (!open) onCloseSelect?.();
+            }}
+            options={[
+              { value: "paragraph", label: t("knowledge.parentParagraph") },
+              { value: "full_document", label: t("knowledge.parentFullDocument") },
+            ]}
+          />
+        </div>
+        <NumberField
+          name="parent_max_chars"
+          label={t("knowledge.parentMaxChars")}
+          min={50}
+          max={4000}
+          value={value.parent_max_chars}
+        />
+        <NumberField
+          name="child_max_chars"
+          label={t("knowledge.childMaxChars")}
+          min={50}
+          max={4000}
+          value={value.child_max_chars}
+        />
+      </div>
     </div>
   );
 }

@@ -81,50 +81,50 @@ export function RetrievalTestPage({ kbId }: { kbId: string }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="flex flex-col gap-6">
       <Panel title={t("knowledge.test.title")} description={t("knowledge.test.hint")}>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form onSubmit={submit} className="@container flex flex-col gap-4">
           <TextareaField name="query" label={t("knowledge.test.query")} required maxLength={2000} />
-          {!isExternal ? (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <SelectField
-                name="method"
-                label={t("knowledge.method")}
-                value={method}
-                onValueChange={(next) => setMethod(next as RetrievalMethod)}
-                options={METHODS.map((item) => ({
-                  value: item,
-                  label: t(`knowledge.methods.${item}`),
-                }))}
-              />
-              {method === "hybrid" ? (
-                <>
-                  <SelectField
-                    name="fusion_mode"
-                    label={t("knowledge.fusionMode")}
-                    value={fusionMode}
-                    onValueChange={(next) => setFusionMode(next as FusionMode)}
-                    options={FUSION_MODES.map((item) => ({
-                      value: item,
-                      label: t(`knowledge.fusionModes.${item}`),
-                    }))}
-                  />
-                  <Field label={t("knowledge.vectorWeight")}>
-                    <FieldControl
-                      name="vector_weight"
-                      type="number"
-                      required
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      defaultValue={0.7}
+          <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+            {!isExternal ? (
+              <>
+                <SelectField
+                  name="method"
+                  label={t("knowledge.method")}
+                  value={method}
+                  onValueChange={(next) => setMethod(next as RetrievalMethod)}
+                  options={METHODS.map((item) => ({
+                    value: item,
+                    label: t(`knowledge.methods.${item}`),
+                  }))}
+                />
+                {method === "hybrid" ? (
+                  <>
+                    <SelectField
+                      name="fusion_mode"
+                      label={t("knowledge.fusionMode")}
+                      value={fusionMode}
+                      onValueChange={(next) => setFusionMode(next as FusionMode)}
+                      options={FUSION_MODES.map((item) => ({
+                        value: item,
+                        label: t(`knowledge.fusionModes.${item}`),
+                      }))}
                     />
-                  </Field>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={t("knowledge.vectorWeight")}>
+                      <FieldControl
+                        name="vector_weight"
+                        type="number"
+                        required
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        defaultValue={0.7}
+                      />
+                    </Field>
+                  </>
+                ) : null}
+              </>
+            ) : null}
             <Field label={t("knowledge.topK")}>
               <FieldControl
                 name="top_k"

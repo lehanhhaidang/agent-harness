@@ -289,48 +289,50 @@ function AppKnowledgeForm({
             </Link>
           </div>
         )}
-        <div className="grid max-w-2xl gap-4 sm:grid-cols-3">
-          <SelectField
-            name="method"
-            label={t("knowledge.method")}
-            value={method}
-            onValueChange={(next) => {
-              const nextMethod = next as RetrievalMethod;
-              setMethod(nextMethod);
-              commit(undefined, { method: nextMethod });
-            }}
-            options={METHODS.map((item) => ({
-              value: item,
-              label: t(`knowledge.methods.${item}`),
-            }))}
-          />
-          {method === "hybrid" ? (
-            <>
-              <SelectField
-                name="fusion_mode"
-                label={t("knowledge.fusionMode")}
-                defaultValue={retrieval?.fusion_mode ?? "rrf"}
-                onValueChange={(next) => commit(undefined, { fusion_mode: next as FusionMode })}
-                options={FUSION_MODES.map((fusion) => ({
-                  value: fusion,
-                  label: t(`knowledge.fusionModes.${fusion}`),
-                }))}
-              />
-              <Field label={t("knowledge.vectorWeight")}>
-                <FieldControl
-                  name="vector_weight"
-                  type="number"
-                  required
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  className="w-28"
-                  defaultValue={retrieval?.vector_weight ?? 0.7}
-                  onBlur={() => commit()}
+        <div className="@container max-w-3xl">
+          <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
+            <SelectField
+              name="method"
+              label={t("knowledge.method")}
+              value={method}
+              onValueChange={(next) => {
+                const nextMethod = next as RetrievalMethod;
+                setMethod(nextMethod);
+                commit(undefined, { method: nextMethod });
+              }}
+              options={METHODS.map((item) => ({
+                value: item,
+                label: t(`knowledge.methods.${item}`),
+              }))}
+            />
+            {method === "hybrid" ? (
+              <>
+                <SelectField
+                  name="fusion_mode"
+                  label={t("knowledge.fusionMode")}
+                  defaultValue={retrieval?.fusion_mode ?? "rrf"}
+                  onValueChange={(next) => commit(undefined, { fusion_mode: next as FusionMode })}
+                  options={FUSION_MODES.map((fusion) => ({
+                    value: fusion,
+                    label: t(`knowledge.fusionModes.${fusion}`),
+                  }))}
                 />
-              </Field>
-            </>
-          ) : null}
+                <Field label={t("knowledge.vectorWeight")}>
+                  <FieldControl
+                    name="vector_weight"
+                    type="number"
+                    required
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    className="w-28"
+                    defaultValue={retrieval?.vector_weight ?? 0.7}
+                    onBlur={() => commit()}
+                  />
+                </Field>
+              </>
+            ) : null}
+          </div>
         </div>
         <div className="grid max-w-md gap-4 sm:grid-cols-2">
           <Field label={t("knowledge.topK")} description={t("knowledge.app.topKHint")}>
