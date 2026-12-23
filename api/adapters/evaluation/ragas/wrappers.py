@@ -102,6 +102,37 @@ class RagasEmbedding(BaseRagasEmbedding):
         return await asyncio.to_thread(self.embed_text, text)
 
 
+class _KnownVectors(BaseRagasEmbedding):
+    """Vectors fetched beforehand, for a metric that reads them synchronously."""
+
+    def __init__(self, vectors: Mapping[str, list[float]]) -> None:
+        super().__init__(cache=None)
+        self._vectors = vectors
+
+    def embed_text(self, text: str, **_: Any) -> list[float]:
+        return self._vectors[text]
+
+    async def aembed_text(self, text: str, **_: Any) -> list[float]:
+        return self._vectors[text]
+
+
+class SimilarityMetric:
+    """Ragas' semantic similarity with the texts embedded first.
+
+    Ragas calls the synchronous `embed_text` inside its async `ascore`. Our embedder starts an event loop of its
+    own, which Python refuses on a thread whose loop already runs, so every score would be lost.
+    """
+
+    def __init__(self, embedding: RagasEmbedding) -> None:
+        self._embedding = embedding
+
+    async def ascore(self, reference: str, response: str) -> Any:
+        texts = [text or " " for text in (reference, response)]  # Ragas embeds a space for an empty text.
+        vectors = await asyncio.gather(*(self._embedding.aembed_text(text) for text in texts))
+        known = _KnownVectors(dict(zip(texts, vectors, strict=True)))
+        return await ragas_metrics.SemanticSimilarity(embeddings=known).ascore(reference=reference, response=response)
+
+
 @dataclass(frozen=True, slots=True)
 class Models:
     judge: RagasJudge | None
@@ -122,7 +153,7 @@ def _metric(name: MetricName, models: Models) -> Metric:  # noqa: PLR0911 - one 
         case MetricName.ANSWER_CORRECTNESS:
             return ragas_metrics.AnswerCorrectness(llm=_judge(models), embeddings=_embedding(models))
         case MetricName.SEMANTIC_SIMILARITY:
-            return ragas_metrics.SemanticSimilarity(embeddings=_embedding(models))
+            return SimilarityMetric(_embedding(models))
         case MetricName.CONTEXT_PRECISION:
             return ragas_metrics.ContextPrecisionWithReference(llm=_judge(models))
         case MetricName.CONTEXT_RECALL:
