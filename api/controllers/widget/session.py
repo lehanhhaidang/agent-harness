@@ -13,7 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from controllers.appearance import DeploymentAppearanceSchema
-from controllers.widget.client_ip import ClientIpDep
+from controllers.client_ip import ClientIpDep
 from enums.deployments import StandaloneAccessMode
 from extensions.dependencies import ServicesDep
 from libs.caller import ChatCaller, EndUserCaller

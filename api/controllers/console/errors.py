@@ -13,6 +13,8 @@ from services.accounts.contracts import (
     LoginLockedError,
     MemberNotFoundError,
     SetupAlreadyDoneError,
+    SignUpDisabledError,
+    TooManySignUpsError,
 )
 from services.apps.contracts import (
     AppNameTakenError,
@@ -242,6 +244,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     LoginLockedError: (status.HTTP_429_TOO_MANY_REQUESTS, "login_locked"),
     InvalidSessionError: (status.HTTP_401_UNAUTHORIZED, "invalid_session"),
     ForbiddenError: (status.HTTP_403_FORBIDDEN, "forbidden"),
+    SignUpDisabledError: (status.HTTP_403_FORBIDDEN, "sign_up_disabled"),
+    TooManySignUpsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_sign_ups"),
     EmailTakenError: (status.HTTP_409_CONFLICT, "email_taken"),
     MemberNotFoundError: (status.HTTP_404_NOT_FOUND, "member_not_found"),
     UnknownProviderError: (status.HTTP_404_NOT_FOUND, "unknown_provider"),
@@ -390,7 +394,8 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
         content["used_by"] = list(error.used_by)
     if isinstance(error, HttpCredentialInUseError):
         content["used_by"] = [{"kind": "workflow", "id": str(u.id), "name": u.name} for u in error.used_by]
-    return JSONResponse(status_code=status_code, content=content)
+    headers = {"Retry-After": str(error.retry_after_seconds)} if isinstance(error, TooManySignUpsError) else None
+    return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
 async def _handle_console_error(_: Request, error: Exception) -> JSONResponse:

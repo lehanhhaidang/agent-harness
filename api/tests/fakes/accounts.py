@@ -86,6 +86,11 @@ class InMemoryAccounts:
         stored = self._create(workspace_id, account, role)
         return MemberRecord(account=stored.record, role=role, joined_at=stored.joined_at)
 
+    def create_workspace(self, name: str, owner: NewAccount) -> WorkspaceId:
+        workspace_id = WorkspaceId(uuid4())
+        self._create(workspace_id, owner, WorkspaceRole.OWNER)
+        return workspace_id
+
     def remove_member(self, workspace_id: WorkspaceId, account_id: AccountId) -> None:
         stored = self.accounts.get(account_id)
         if stored is None or stored.workspace_id != workspace_id or stored.role is WorkspaceRole.OWNER:

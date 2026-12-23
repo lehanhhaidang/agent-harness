@@ -41,6 +41,7 @@ export const ROUTES = {
   myChats: "/my-chats",
   standaloneChat: (code: string) => `/s/${code}`,
   signIn: "/sign-in",
+  signUp: "/sign-up",
   setup: "/setup",
 
   embedScript: "/embed.js",

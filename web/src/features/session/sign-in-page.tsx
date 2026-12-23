@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { redirect, useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import {
   Button,
   Field,
@@ -64,6 +66,14 @@ export function SignInPage({ nextPath }: { nextPath?: string }) {
           </Button>
         </form>
       )}
+      {setup.data?.sign_up_allowed ? (
+        <p className="text-sm text-muted">
+          {t("signIn.noAccount")}{" "}
+          <Link href={ROUTES.signUp} className="font-medium text-primary hover:underline">
+            {t("signUp.submit")}
+          </Link>
+        </p>
+      ) : null}
     </AuthCard>
   );
 }

@@ -144,6 +144,7 @@ from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
 from repositories.workflows.workflow_repository import SqlWorkflowStore
 from services.accounts.members import MemberService
+from services.accounts.registration import RegistrationService
 from services.accounts.sessions import SessionService
 from services.accounts.setup import SetupService
 from services.admin_tools.service import AdminToolService, LateAdminTools, ProviderKeyHandler
@@ -261,6 +262,7 @@ class ApplicationServices:
     setup: SetupService
     sessions: SessionService
     members: MemberService
+    registration: RegistrationService
     providers: ProviderService
     context_windows: ContextWindowService
     connections: ConnectionService
@@ -623,6 +625,15 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             timing_dummy_hash=hasher.hash(secrets.token_urlsafe(16)),
         ),
         members=MemberService(accounts=accounts, hasher=hasher),
+        registration=RegistrationService(
+            accounts=accounts,
+            setup=SqlSetupStore(session_factory),
+            hasher=hasher,
+            limiter=RedisSlidingWindowLimiter(redis),
+            allowed=settings.ALLOW_REGISTER,
+            max_per_ip_per_hour=settings.REGISTER_MAX_PER_IP_PER_HOUR,
+            after_sign_up=setup_agent.ensure,
+        ),
         providers=providers,
         context_windows=context_windows,
         connections=workflow.connections,

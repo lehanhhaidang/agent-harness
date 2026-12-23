@@ -9366,11 +9366,17 @@
           "init_password_required": {
             "title": "Init Password Required",
             "type": "boolean"
+          },
+          "sign_up_allowed": {
+            "description": "Whether anyone may create an account with its own workspace.",
+            "title": "Sign Up Allowed",
+            "type": "boolean"
           }
         },
         "required": [
           "done",
-          "init_password_required"
+          "init_password_required",
+          "sign_up_allowed"
         ],
         "title": "SetupStatusResponse",
         "type": "object"
@@ -9394,6 +9400,41 @@
           "password"
         ],
         "title": "SignInRequest",
+        "type": "object"
+      },
+      "SignUpRequest": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "workspace_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_name",
+          "name",
+          "email",
+          "password"
+        ],
+        "title": "SignUpRequest",
         "type": "object"
       },
       "SigningKeyResponse": {
@@ -18861,6 +18902,48 @@
         "summary": "Update Setup Agent",
         "tags": [
           "setup agent"
+        ]
+      }
+    },
+    "/console/api/sign-up": {
+      "post": {
+        "description": "Create an account that owns a new workspace, and sign it in.",
+        "operationId": "sign_up",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/controllers__console__auth__SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sign Up",
+        "tags": [
+          "auth"
         ]
       }
     },

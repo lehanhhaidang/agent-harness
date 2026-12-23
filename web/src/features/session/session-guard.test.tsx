@@ -45,7 +45,7 @@ function renderGuard() {
 
 describe("SessionGuard", () => {
   beforeEach(() => {
-    queries.setup = { data: { done: true, init_password_required: false } };
+    queries.setup = { data: { done: true, init_password_required: false, sign_up_allowed: false } };
     queries.me = {};
   });
   afterEach(cleanup);
@@ -59,7 +59,9 @@ describe("SessionGuard", () => {
   });
 
   it("sends the browser to setup while the instance has no owner", () => {
-    queries.setup = { data: { done: false, init_password_required: false } };
+    queries.setup = {
+      data: { done: false, init_password_required: false, sign_up_allowed: false },
+    };
 
     expect(renderGuard).toThrow("redirect:/setup");
   });
