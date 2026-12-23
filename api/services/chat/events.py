@@ -44,6 +44,8 @@ class RetrievedSource(BaseModel):
     score: float
     excerpt: str
     """The start of the chunk, at most `EXCERPT_CHARS` characters."""
+    heading: str = ""
+    """Path of the chunk's section, such as "Chapter 1 > Leave"; empty when it has none."""
 
 
 class Retrieval(_Event):

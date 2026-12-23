@@ -96,6 +96,7 @@ def _write_index(session: Session, job: IndexJob, result: IndexedDocument) -> No
                     "char_count": len(s.content),
                     "page": s.page,
                     "enabled": True,
+                    "heading": s.heading,
                 }
                 for s in result.segments
             ],

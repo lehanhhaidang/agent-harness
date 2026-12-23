@@ -99,6 +99,8 @@ class Candidate:
     parent_id: SegmentId | None
     vector_score: float | None
     """Cosine similarity to the query vector; None without a query vector or a stored vector."""
+    heading: str = ""
+    """Path of the chunk's section; empty outside any section."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +109,7 @@ class ParentSegment:
     content: str
     position: int
     page: int | None
+    heading: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +117,7 @@ class MatchedChild:
     segment_id: SegmentId
     content: str
     score: float
+    heading: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +141,9 @@ class RetrievedChunk:
     """Parent-child bases: the children that matched, best first."""
     parent_id: SegmentId | None = None
     """Set on a child before it is replaced by its parent; None in results."""
+    heading: str = ""
+    """Path of the section, such as "Chapter 1 > Leave". Empty outside any section, for a parent that holds the
+    whole document, and for external records."""
 
 
 class RetrievalWarning(StrEnum):

@@ -122,6 +122,7 @@ def shown_sources(sources: Sequence[MessageSource]) -> list[RetrievedSource]:
             page=source.page,
             score=source.score,
             excerpt=source.content[:EXCERPT_CHARS],
+            heading=source.heading,
         )
         for number, source in cited
     ]

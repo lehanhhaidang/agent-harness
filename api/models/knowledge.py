@@ -19,6 +19,7 @@ from models.types import EnumText, JSONColumn, LongText, StringUUID
 KEY_LENGTH = 512
 EXTENSION_LENGTH = 16
 EXTERNAL_ID_LENGTH = 512
+HEADING_LENGTH = 200
 
 
 class UploadedFile(IdMixin, TimestampMixin, TypeBase):
@@ -129,6 +130,9 @@ class Segment(IdMixin, TimestampMixin, TypeBase):
         StringUUID, ForeignKey("segments.id", ondelete="CASCADE"), default=None, index=True
     )
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    heading: Mapped[str] = mapped_column(String(HEADING_LENGTH), default="", server_default="")
+    """Path of the section ("Chapter 1 > Leave"), searched and embedded with the content; empty outside any
+    section and for documents indexed before headings were kept."""
 
 
 class AppKnowledgeBase(IdMixin, TimestampMixin, TypeBase):

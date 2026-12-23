@@ -1014,6 +1014,7 @@ export const zKeySource = z.enum(['signing_key', 'jwks_url']);
  */
 export const zMatchedChildResponse = z.object({
     content: z.string(),
+    heading: z.string(),
     score: z.number(),
     segment_id: z.uuid()
 });
@@ -1524,6 +1525,7 @@ export const zPolicyLimitsResponse = z.object({
 export const zPreviewChunkResponse = z.object({
     children: z.array(z.string()),
     content: z.string(),
+    heading: z.string(),
     page: z.int().nullable(),
     position: z.int()
 });
@@ -1849,6 +1851,7 @@ export const zRetrievedChunkResponse = z.object({
     content: z.string(),
     document_id: z.uuid().nullable(),
     document_name: z.string(),
+    heading: z.string(),
     keyword_score: z.number().nullable(),
     page: z.int().nullable(),
     position: z.int(),
@@ -1875,6 +1878,7 @@ export const zRetrievedSource = z.object({
     document_id: z.uuid().nullable(),
     document_name: z.string(),
     excerpt: z.string(),
+    heading: z.string().optional().default(''),
     knowledge_base_id: z.uuid(),
     page: z.int().nullable(),
     position: z.int(),
@@ -2121,6 +2125,7 @@ export const zSegmentResponse = z.object({
     content: z.string(),
     document_id: z.uuid(),
     enabled: z.boolean(),
+    heading: z.string(),
     id: z.uuid(),
     parent_id: z.uuid().nullable(),
     position: z.int()

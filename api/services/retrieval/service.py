@@ -24,6 +24,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from domain.ingestion.headings import with_heading
 from domain.ingestion.text import normalize_text
 from domain.ingestion.tokens import query_tokens, tokenize
 from domain.retrieval.scoring import keyword_scores, rrf_score, weighted_score
@@ -433,8 +434,11 @@ class RetrievalService:
                         position=parent.position,
                         page=parent.page,
                         parent_id=None,
+                        heading=parent.heading,
                         children=tuple(
-                            MatchedChild(m.segment_id, m.content, m.score) for m in members if m.segment_id is not None
+                            MatchedChild(m.segment_id, m.content, m.score, m.heading)
+                            for m in members
+                            if m.segment_id is not None
                         ),
                     )
                 )
@@ -478,7 +482,7 @@ def _scored(
     candidates = pool.candidates
     keywords: list[float | None] = [None] * len(candidates)
     if method is not RetrievalMethod.VECTOR:
-        keywords = list(keyword_scores(tokens, [tokenize(c.content) for c in candidates]))
+        keywords = list(keyword_scores(tokens, [tokenize(with_heading(c.heading, c.content)) for c in candidates]))
     chunks = []
     for candidate, keyword in zip(candidates, keywords, strict=True):
         vector = candidate.vector_score if method is not RetrievalMethod.FULL_TEXT else None
@@ -513,6 +517,7 @@ def _chunk(
         vector_score=vector,
         keyword_score=keyword,
         parent_id=candidate.parent_id,
+        heading=candidate.heading,
     )
 
 

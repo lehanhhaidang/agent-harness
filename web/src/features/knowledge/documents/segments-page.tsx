@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { type SegmentResponse, useApiErrorText } from "@/shared/api";
 import { BackButton, Button, CheckboxField, cx, FormError, Panel, Skeleton } from "@/shared/ui";
 
+import { ChunkHeading } from "../chunk-heading";
 import { DocumentStatusBadge } from "../document-status-badge";
 import { useDocument, useSegments, useSetSegmentEnabled } from "../knowledge-queries";
 
@@ -156,6 +157,7 @@ function SegmentItem({
           }
         />
       </div>
+      <ChunkHeading heading={segment.heading} />
       <p className="whitespace-pre-wrap">{segment.content}</p>
       {toggle.isError ? <p className="text-xs text-danger">{errorText(toggle.error)}</p> : null}
     </li>

@@ -45,7 +45,13 @@ class SqlSearchIndex:
                 )
             ).all()
         return [
-            ParentSegment(segment_id=SegmentId(row.id), content=row.content, position=row.position, page=row.page)
+            ParentSegment(
+                segment_id=SegmentId(row.id),
+                content=row.content,
+                position=row.position,
+                page=row.page,
+                heading=row.heading,
+            )
             for row in rows
         ]
 
@@ -85,6 +91,7 @@ class SqlSearchIndex:
                 score=1.0,
                 vector_score=None,
                 keyword_score=None,
+                heading=segment.heading,
             )
             for segment, document_name in rows
         ]
@@ -104,4 +111,5 @@ def _candidate(hit: pgvector_index.SearchHit) -> Candidate:
         page=hit.page,
         parent_id=None if hit.parent_id is None else SegmentId(hit.parent_id),
         vector_score=hit.vector_score,
+        heading=hit.heading,
     )

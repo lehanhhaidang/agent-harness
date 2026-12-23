@@ -156,6 +156,7 @@ def _segment_record(segment: Segment) -> SegmentRecord:
         content=segment.content,
         char_count=segment.char_count,
         enabled=segment.enabled,
+        heading=segment.heading,
     )
 
 

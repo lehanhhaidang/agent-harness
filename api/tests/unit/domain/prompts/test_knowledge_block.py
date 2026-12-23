@@ -15,6 +15,12 @@ def test_the_block_numbers_passages_and_neutralizes_delimiters_inside_them() -> 
     assert knowledge_block([]) == ""
 
 
+def test_the_section_is_named_and_escaped() -> None:
+    block = knowledge_block([Passage("law.pdf", 2, "Text", section='Chương II > Điều 5 "x"')])
+
+    assert '<source id="1" document="law.pdf" page="2" section="Chương II &gt; Điều 5 &quot;x&quot;">' in block
+
+
 def test_the_block_follows_the_prompt_or_replaces_the_knowledge_variable() -> None:
     block = knowledge_block([Passage("a.txt", None, "Leave is {{user.name}} days.")])
 

@@ -38,6 +38,8 @@ class Passage:
     position: int | None = None
     ref: str | None = None
     """The id the model cites it with; without one the passages are numbered."""
+    section: str = ""
+    """Path of the passage's section, so the model can name it; left out of the tag when empty."""
 
 
 def knowledge_block(passages: Sequence[Passage]) -> str:
@@ -54,7 +56,9 @@ def source_blocks(passages: Sequence[Passage]) -> str:
         doc_id = f' doc_id="{_attribute(passage.document_id)}"' if passage.document_id else ""
         pos = f' pos="{passage.position}"' if passage.position is not None else ""
         page = f' page="{passage.page}"' if passage.page is not None else ""
-        opening = f'<source id="{passage.ref or number}" document="{_attribute(passage.document)}"{doc_id}{pos}{page}>'
+        section = f' section="{_attribute(passage.section)}"' if passage.section else ""
+        ref = passage.ref or number
+        opening = f'<source id="{ref}" document="{_attribute(passage.document)}"{doc_id}{pos}{page}{section}>'
         parts.extend((opening, _neutralized(passage.content), "</source>"))
     return "\n".join(parts)
 
@@ -78,4 +82,4 @@ def _neutralized(text: str) -> str:
 
 
 def _attribute(text: str) -> str:
-    return " ".join(text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").split())
+    return " ".join(text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;").split())

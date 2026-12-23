@@ -66,6 +66,7 @@ class Fakes:
     progress_updates: list[tuple[DocumentId, int, int]] = field(default_factory=list)
     progress_clears: list[DocumentId] = field(default_factory=list)
     cancel_clears: list[DocumentId] = field(default_factory=list)
+    embedded: list[str] = field(default_factory=list)
 
     # store
     def load_job(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexJob | None:
@@ -125,6 +126,7 @@ class Fakes:
 
     # embedder
     def embed_documents(self, request: EmbedDocumentsRequest) -> EmbeddedTexts:
+        self.embedded.extend(request.texts)
         if request.on_progress is not None:
             request.on_progress(0, len(request.texts))
         if self.cancel_on_embed:
@@ -204,6 +206,23 @@ def test_the_version_changes_with_the_embedding_model_and_the_file() -> None:
     assert replace(JOB, embedding=EmbeddingChoice("fake", "other")).version != JOB.version
     assert replace(JOB, content_hash="other").version != JOB.version
     assert replace(JOB, status=DocumentStatus.ERROR).version == JOB.version
+
+
+def test_the_section_name_is_searched_but_the_content_stays_the_original_text() -> None:
+    class Article:
+        def read(self, extension: str, data: bytes) -> ExtractedDocument:
+            del extension, data
+            body = "Mức phạt là tám phần trăm. " * 30
+            return ExtractedDocument(sections=(Section(f"Điều 7. Phạt vi phạm\n{body}"),))
+
+    fakes = Fakes(readers={ReaderKind.BUILTIN: Article()})
+
+    assert run(fakes) is IndexOutcome.INDEXED
+    second = fakes.saved[0].segments[1]
+    assert second.heading == "Điều 7. Phạt vi phạm"
+    assert "Điều 7" not in second.content
+    assert fakes.saved[0].tokens[second.id][:2] == ["điều", "7"]
+    assert fakes.embedded[1] == f"Điều 7. Phạt vi phạm\n{second.content}"
 
 
 def test_progress_updates_during_embedding_and_clears_on_completion() -> None:

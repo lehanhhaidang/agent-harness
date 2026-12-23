@@ -11,6 +11,7 @@ import {
 } from "@/shared/api";
 import { Button, FormError, Panel, SelectField, SkeletonLines } from "@/shared/ui";
 
+import { ChunkHeading } from "../chunk-heading";
 import { type ChunkMode, readChunking } from "../knowledge-settings-fields";
 import { usePreviewChunks } from "../knowledge-queries";
 
@@ -94,6 +95,7 @@ function PreviewResult({ preview }: { preview: ChunkPreviewResponse }) {
                 ? ` · ${t("knowledge.wizard.children", { count: chunk.children.length })}`
                 : ""}
             </p>
+            <ChunkHeading heading={chunk.heading} />
             <p className="whitespace-pre-wrap">{chunk.content}</p>
           </li>
         ))}

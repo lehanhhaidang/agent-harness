@@ -5213,6 +5213,10 @@
             "title": "Content",
             "type": "string"
           },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
           "score": {
             "title": "Score",
             "type": "number"
@@ -5226,7 +5230,8 @@
         "required": [
           "segment_id",
           "content",
-          "score"
+          "score",
+          "heading"
         ],
         "title": "MatchedChildResponse",
         "type": "object"
@@ -6418,6 +6423,10 @@
             "title": "Content",
             "type": "string"
           },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
           "page": {
             "anyOf": [
               {
@@ -6438,7 +6447,8 @@
           "position",
           "content",
           "page",
-          "children"
+          "children",
+          "heading"
         ],
         "title": "PreviewChunkResponse",
         "type": "object"
@@ -7173,6 +7183,10 @@
             "title": "Document Name",
             "type": "string"
           },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
           "keyword_score": {
             "anyOf": [
               {
@@ -7237,7 +7251,8 @@
           "score",
           "vector_score",
           "keyword_score",
-          "children"
+          "children",
+          "heading"
         ],
         "title": "RetrievedChunkResponse",
         "type": "object"
@@ -7263,6 +7278,11 @@
           },
           "excerpt": {
             "title": "Excerpt",
+            "type": "string"
+          },
+          "heading": {
+            "default": "",
+            "title": "Heading",
             "type": "string"
           },
           "knowledge_base_id": {
@@ -7853,6 +7873,10 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -7882,7 +7906,8 @@
           "position",
           "content",
           "char_count",
-          "enabled"
+          "enabled",
+          "heading"
         ],
         "title": "SegmentResponse",
         "type": "object"

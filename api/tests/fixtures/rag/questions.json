@@ -1,0 +1,102 @@
+[
+  {
+    "document": "leave_policy.docx",
+    "question": "Một năm được bao nhiêu ngày phép năm?",
+    "section": "Nghỉ phép năm"
+  },
+  {
+    "document": "leave_policy.docx",
+    "question": "Nghỉ không lương tối đa bao nhiêu ngày?",
+    "section": "Nghỉ không lương"
+  },
+  {
+    "document": "leave_policy.docx",
+    "question": "Nghỉ ốm cần nộp giấy gì?",
+    "section": "Nghỉ ốm"
+  },
+  {
+    "document": "leave_policy.docx",
+    "question": "Vợ sinh con thì chồng được nghỉ mấy ngày thai sản?",
+    "section": "Nghỉ thai sản"
+  },
+  {
+    "document": "leave_policy.docx",
+    "question": "Thiết bị khi làm việc từ xa do ai trả tiền?",
+    "section": "Thiết bị"
+  },
+  {
+    "document": "leave_policy.docx",
+    "question": "Điều kiện làm việc từ xa là gì?",
+    "section": "Điều kiện"
+  },
+  {
+    "document": "leave_policy.docx",
+    "question": "Khi nào bị kỷ luật sa thải?",
+    "section": "Kỷ luật"
+  },
+  {
+    "document": "contract.pdf",
+    "question": "What are the penalties in Article 5?",
+    "section": "Article 5. Penalties"
+  },
+  {
+    "document": "contract.pdf",
+    "question": "How long is the warranty?",
+    "section": "Article 4. Warranty"
+  },
+  {
+    "document": "contract.pdf",
+    "question": "When is the balance of the price paid?",
+    "section": "Article 2. Price and payment"
+  },
+  {
+    "document": "contract.pdf",
+    "question": "How can a party terminate, what notice for termination?",
+    "section": "Article 6. Termination"
+  },
+  {
+    "document": "contract.pdf",
+    "question": "Which governing law and arbitration apply?",
+    "section": "Article 7. Governing law"
+  },
+  {
+    "document": "contract.pdf",
+    "question": "What does article 3 say about delivery?",
+    "section": "Article 3. Delivery"
+  },
+  {
+    "document": "manual.md",
+    "question": "How do I descale, what are the descaling steps?",
+    "section": "Descaling"
+  },
+  {
+    "document": "manual.md",
+    "question": "What does error code E2 mean?",
+    "section": "Error codes"
+  },
+  {
+    "document": "manual.md",
+    "question": "How to replace the seal?",
+    "section": "Replacing the seal"
+  },
+  {
+    "document": "manual.md",
+    "question": "Brewing: how many spoons of beans per cup?",
+    "section": "Brewing"
+  },
+  {
+    "document": "price_list.html",
+    "question": "Đơn giá bán sỉ của mật ong rừng",
+    "section": "Bán sỉ"
+  },
+  {
+    "document": "price_list.html",
+    "question": "Miễn phí vận chuyển cho đơn bao nhiêu?",
+    "section": "Vận chuyển"
+  },
+  {
+    "document": "price_list.html",
+    "question": "Đổi trả hàng trong mấy ngày?",
+    "section": "Đổi trả"
+  }
+]

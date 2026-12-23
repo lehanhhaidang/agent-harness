@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from urllib.parse import urlparse
 
+from domain.ingestion.headings import with_heading
 from enums.providers import EmbeddingAvailability
 from libs.caller import AdminCaller, WorkspaceId
 from services.retrieval.contracts import (
@@ -64,7 +65,6 @@ class RerankService:
         creds = self.credentials.get(request.workspace_id, request.provider)
         if creds is None:
             raise RerankError(f"Credentials are not configured for rerank provider: {request.provider}.")
-        ranked = plugin.rerank(
-            creds, request.model, request.query, [chunk.content for chunk in request.chunks], request.top_n
-        )
+        texts = [with_heading(chunk.heading, chunk.content) for chunk in request.chunks]
+        ranked = plugin.rerank(creds, request.model, request.query, texts, request.top_n)
         return [replace(request.chunks[index], score=score) for index, score in ranked[: request.top_n]]

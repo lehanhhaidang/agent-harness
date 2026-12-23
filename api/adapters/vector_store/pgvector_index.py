@@ -193,6 +193,7 @@ class SearchHit:
     page: int | None
     parent_id: UUID | None
     vector_score: float | None
+    heading: str
 
 
 _ACCESS = """
@@ -208,7 +209,7 @@ _ACCESS = """
 """The pre-filter shared by every search: the workspace, the knowledge base, and enabled documents,
 segments, and parents."""
 
-_COLUMNS = "i.segment_id, d.id, d.name, s.content, s.position, s.page, s.parent_id"
+_COLUMNS = "i.segment_id, d.id, d.name, s.content, s.position, s.page, s.parent_id, s.heading"
 
 
 def vector_search(session: Session, where: SearchFilter, query_vector: Sequence[float], limit: int) -> list[SearchHit]:
@@ -326,4 +327,5 @@ def _hit(row: Any, vector_score: float | None) -> SearchHit:
         page=row[5],
         parent_id=None if row[6] is None else UUID(str(row[6])),
         vector_score=vector_score,
+        heading=row[7],
     )

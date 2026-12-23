@@ -193,6 +193,8 @@ class SegmentRecord:
     content: str
     char_count: int
     enabled: bool
+    heading: str = ""
+    """Path of the chunk's section; empty outside any section."""
 
 
 @dataclass(frozen=True, slots=True)

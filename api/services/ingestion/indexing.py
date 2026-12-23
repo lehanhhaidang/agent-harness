@@ -22,6 +22,7 @@ from typing import Protocol
 from uuid import UUID
 
 from domain.ingestion.chunking import Chunk, ParentChunk
+from domain.ingestion.headings import with_heading
 from domain.ingestion.tokens import tokenize
 from enums.knowledge import DocumentStatus, ReaderKind
 from libs.caller import WorkspaceId
@@ -44,6 +45,10 @@ from services.knowledge.contracts import (
     IndexingProgressStore,
     KnowledgeBaseId,
 )
+
+SPLITTER_VERSION = 2
+"""Raised when the same file and settings give other chunks. A `ready` document keeps the chunks it has and
+stays searchable; it changes when it is indexed again (2: chunks follow headings, spec P1-later-05)."""
 
 # ---------- records ----------
 
@@ -71,6 +76,7 @@ class IndexJob:
         payload = {
             "file": self.content_hash,
             "chunking": repr(self.chunking),
+            "splitter": SPLITTER_VERSION,
             "reader": self.reader.value,
             "embedding": [self.embedding.provider, self.embedding.model],
         }
@@ -86,6 +92,13 @@ class SegmentDraft:
     page: int | None
     searchable: bool
     """True for the units that are embedded and keyword-indexed (general chunks, child chunks)."""
+    heading: str = ""
+    """Path of the section, such as "Chapter 1 > Leave"; empty outside any section."""
+
+    @property
+    def search_text(self) -> str:
+        """What is embedded and keyword-indexed, so a chunk is also found by the name of its section."""
+        return with_heading(self.heading, self.content)
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,7 +314,7 @@ class IndexingService:
         prepared = prepare(extracted, job.chunking)
         segments = _drafts(prepared)
         searchable = [s for s in segments if s.searchable]
-        tokens = {s.id: tokenize(s.content) for s in searchable}
+        tokens = {s.id: tokenize(s.search_text) for s in searchable}
         warnings = [w.value for w in prepared.warnings]
         if job.embedding.provider is None or job.embedding.model is None:
             warnings.append(IndexWarning.NO_EMBEDDING_MODEL.value)
@@ -316,7 +329,7 @@ class IndexingService:
                 workspace_id=job.workspace_id,
                 provider=job.embedding.provider,
                 model=job.embedding.model,
-                texts=[s.content for s in searchable],
+                texts=[s.search_text for s in searchable],
                 knowledge_base_id=job.knowledge_base_id,
                 on_progress=on_progress,
                 should_cancel=lambda: self._is_cancelled(job.document_id),
@@ -346,7 +359,7 @@ def _drafts(prepared: PreparedDocument) -> tuple[SegmentDraft, ...]:
     drafts: list[SegmentDraft] = []
     for chunk in prepared.chunks:
         if isinstance(chunk, Chunk):
-            drafts.append(SegmentDraft(new_id(), None, len(drafts) + 1, chunk.content, chunk.page, True))
+            drafts.append(SegmentDraft(new_id(), None, len(drafts) + 1, chunk.content, chunk.page, True, chunk.heading))
             continue
         drafts.extend(_parent_and_children(chunk, len(drafts)))
     return tuple(drafts)
@@ -354,7 +367,8 @@ def _drafts(prepared: PreparedDocument) -> tuple[SegmentDraft, ...]:
 
 def _parent_and_children(parent: ParentChunk, offset: int) -> list[SegmentDraft]:
     parent_id = new_id()
-    rows = [SegmentDraft(parent_id, None, offset + 1, parent.content, parent.page, False)]
+    rows = [SegmentDraft(parent_id, None, offset + 1, parent.content, parent.page, False, parent.heading)]
     for child in parent.children:
-        rows.append(SegmentDraft(new_id(), parent_id, offset + len(rows) + 1, child, parent.page, True))
+        position = offset + len(rows) + 1
+        rows.append(SegmentDraft(new_id(), parent_id, position, child.content, parent.page, True, child.heading))
     return rows
