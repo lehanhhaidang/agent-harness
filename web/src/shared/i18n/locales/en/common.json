@@ -244,6 +244,10 @@
     "addDescription": "Share the first password with them through a safe channel.",
     "removeTitle": "Remove {{name}}?",
     "removeDescription": "They lose access to the console right away.",
+    "resetPassword": "Reset password",
+    "resetPasswordTitle": "Reset the password of {{name}}?",
+    "resetPasswordDescription": "They are signed out on every device. Share the new password with them through a safe channel.",
+    "passwordReset": "New password set for {{name}}.",
     "adminDescription": "You can add or remove members, who can only chat on private pages. Only the owner manages admins.",
     "member": "Member",
     "roleHint": "Admins configure the workspace. Members can only chat on private standalone pages."

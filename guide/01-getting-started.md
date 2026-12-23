@@ -79,6 +79,19 @@ Open **Settings > Members** and click **Add member** to give someone an account.
 
 Workspace roles (owner, admin, member) are about who may use Agent Harness itself. End users of your chatbots have no role: everyone who can chat with an agent gets the same prompt, knowledge, and tools.
 
+### Forgotten passwords
+
+- **A member or admin:** open **Settings > Members** and click **Reset password** next to them. Enter a new password and share it through a safe channel. They are signed out on every device. The owner can do this for admins and members, an admin only for members.
+- **The owner:** whoever runs the server resets it there. Run this in `docker/`, with the owner's email, and type the new password when asked:
+
+  ```bash
+  docker compose exec api python -m scripts.reset_password owner@example.com
+  ```
+
+  It works for any account, and also ends a lockout after too many failed sign-ins.
+
+If you know your password and only want another one, change it under **Settings > My account**.
+
 ## Running a server for several workspaces
 
 Whoever ran the first-time setup is the *system admin*. They see a **System** group in **Settings** that nobody else sees.

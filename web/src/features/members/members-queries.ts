@@ -7,6 +7,7 @@ import {
   listMembersOptions,
   listMembersQueryKey,
   removeMemberMutation,
+  resetMemberPasswordMutation,
 } from "@/shared/api";
 
 export function useMembers() {
@@ -27,4 +28,8 @@ export function useRemoveMember() {
     ...removeMemberMutation(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: listMembersQueryKey() }),
   });
+}
+
+export function useResetMemberPassword() {
+  return useMutation(resetMemberPasswordMutation());
 }

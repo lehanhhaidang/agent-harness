@@ -177,6 +177,7 @@ BODIES: dict[str, Any] = {
     "POST /apps/{app_id}/tools": {"tool": "calculate"},
     "PUT /apps/{app_id}/tools/limits": {"max_tool_calls": 1},
     "PATCH /connections/{connection_id}": {"name": "Taken over"},
+    "POST /members/{account_id}/password": {"password": "Taken-over1"},
     "PATCH /deployments/{deployment_id}": {"name": "Taken over"},
     "POST /deployments/{deployment_id}/api-keys": {"name": "Mine", "identity_mode": "server_key"},
     "POST /deployments/{deployment_id}/signing-keys": {"label": "Mine", "public_jwk": JWK},

@@ -5201,6 +5201,18 @@ export type RerankProviderResponse = {
 };
 
 /**
+ * ResetMemberPasswordRequest
+ */
+export type ResetMemberPasswordRequest = {
+    /**
+     * Password
+     *
+     * With at least one upper-case letter, one lower-case letter, and one digit.
+     */
+    password: string;
+};
+
+/**
  * Resolution
  */
 export type Resolution = 'confirmed' | 'retry_allowed';
@@ -11841,6 +11853,36 @@ export type RemoveMemberResponses = {
 };
 
 export type RemoveMemberResponse = RemoveMemberResponses[keyof RemoveMemberResponses];
+
+export type ResetMemberPasswordData = {
+    body: ResetMemberPasswordRequest;
+    path: {
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/console/api/members/{account_id}/password';
+};
+
+export type ResetMemberPasswordErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResetMemberPasswordError = ResetMemberPasswordErrors[keyof ResetMemberPasswordErrors];
+
+export type ResetMemberPasswordResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ResetMemberPasswordResponse = ResetMemberPasswordResponses[keyof ResetMemberPasswordResponses];
 
 export type ListProvidersData = {
     body?: never;

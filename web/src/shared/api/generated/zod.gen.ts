@@ -2283,6 +2283,13 @@ export const zRerankProviderResponse = z.object({
 });
 
 /**
+ * ResetMemberPasswordRequest
+ */
+export const zResetMemberPasswordRequest = z.object({
+    password: z.string().min(8).max(128)
+});
+
+/**
  * Resolution
  */
 export const zResolution = z.enum(['confirmed', 'retry_allowed']);
@@ -5322,6 +5329,17 @@ export const zRemoveMemberPath = z.object({
  * Successful Response
  */
 export const zRemoveMemberResponse = z.void();
+
+export const zResetMemberPasswordBody = zResetMemberPasswordRequest;
+
+export const zResetMemberPasswordPath = z.object({
+    account_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zResetMemberPasswordResponse = z.void();
 
 /**
  * Response List Providers

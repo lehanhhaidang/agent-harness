@@ -1,1 +1,1 @@
-"""Developer scripts run with `uv run python -m scripts.<name>`."""
+"""Developer and operator scripts run with `uv run python -m scripts.<name>`."""

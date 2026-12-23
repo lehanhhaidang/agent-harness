@@ -36,6 +36,10 @@ class NewMemberRequest(BaseModel):
     )
 
 
+class ResetMemberPasswordRequest(BaseModel):
+    password: NewPassword
+
+
 def _member_response(member: MemberRecord) -> MemberResponse:
     return MemberResponse(
         account_id=member.account.id,
@@ -64,3 +68,11 @@ def add_member(body: NewMemberRequest, caller: AdminDep, services: ServicesDep) 
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_member(account_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     services.members.remove(caller, AccountId(account_id))
+
+
+@router.post("/{account_id}/password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_member_password(
+    account_id: UUID, body: ResetMemberPasswordRequest, caller: AdminDep, services: ServicesDep
+) -> None:
+    """Give a member who forgot their password a new one. They are signed out on every device."""
+    services.password_reset.for_member(caller, AccountId(account_id), body.password)

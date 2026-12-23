@@ -40,7 +40,7 @@ class MemberService:
 
     def add(self, caller: AdminCaller, data: NewMemberInput) -> MemberRecord:
         """Raises `ForbiddenError` when the caller may not add this role, and `EmailTakenError` for a used email."""
-        if data.role not in ADDABLE_ROLES or not _may_manage(caller, data.role):
+        if data.role not in ADDABLE_ROLES or not may_manage(caller, data.role):
             raise ForbiddenError
         account = NewAccount(
             email=normalize_email(data.email),
@@ -57,12 +57,13 @@ class MemberService:
         target = self.accounts.find_membership(account_id, caller.workspace_id)
         if target is None:
             raise MemberNotFoundError
-        if not _may_manage(caller, target.role):
+        if not may_manage(caller, target.role):
             raise ForbiddenError
         self.accounts.remove_member(caller.workspace_id, account_id)
 
 
-def _may_manage(caller: AdminCaller, role: WorkspaceRole) -> bool:
+def may_manage(caller: AdminCaller, role: WorkspaceRole) -> bool:
+    """Whether the caller may add, remove, or reset the password of an account with this role."""
     if role is WorkspaceRole.OWNER:
         return False
     if role is WorkspaceRole.ADMIN:

@@ -244,6 +244,10 @@
     "addDescription": "Gửi mật khẩu đầu tiên cho họ qua kênh an toàn.",
     "removeTitle": "Gỡ {{name}}?",
     "removeDescription": "Họ mất quyền vào trang quản trị ngay lập tức.",
+    "resetPassword": "Đặt lại mật khẩu",
+    "resetPasswordTitle": "Đặt lại mật khẩu của {{name}}?",
+    "resetPasswordDescription": "Họ bị đăng xuất khỏi mọi thiết bị. Gửi mật khẩu mới cho họ qua kênh an toàn.",
+    "passwordReset": "Đã đặt mật khẩu mới cho {{name}}.",
     "adminDescription": "Bạn có thể thêm hoặc xoá thành viên (chỉ được chat trên các trang riêng tư). Chỉ owner quản lý admin.",
     "member": "Thành viên",
     "roleHint": "Admin cấu hình workspace. Thành viên chỉ chat được trên các trang chat riêng tư."
