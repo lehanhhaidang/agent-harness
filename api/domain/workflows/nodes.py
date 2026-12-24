@@ -43,6 +43,7 @@ OPERATORS = frozenset(
 )
 UNARY_OPERATORS = frozenset({"is_empty", "is_not_empty"})
 ASK_KINDS = frozenset({"approval", "confirm", "choose", "form"})
+MAX_REPLY_MINUTES = 30 * 24 * 60
 SEND_OPERATIONS = ("send", "edit")
 SEND_FILE_AS = ("document", "photo")
 # What both Telegram and Discord show.
@@ -398,6 +399,11 @@ def _check_send(settings: Settings) -> Iterable[str | tuple[str, str]]:
 def _check_reply(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _missing(settings, "message")
     yield from _check_message(settings)
+    if not isinstance(settings.get("wait", False), bool):
+        yield "wait"
+    minutes = settings.get("wait_minutes", 60)
+    if not isinstance(minutes, int) or isinstance(minutes, bool) or not 1 <= minutes <= MAX_REPLY_MINUTES:
+        yield "wait_minutes"
 
 
 def _check_message(settings: Settings) -> Iterable[str]:
@@ -420,8 +426,14 @@ def _buttons_ok(rows: Any) -> bool:
         isinstance(rows, list)
         and len(rows) <= MAX_BUTTON_ROWS
         and all(isinstance(row, list) and 0 < len(row) <= MAX_BUTTONS_IN_ROW for row in rows)
-        and all(isinstance(b, Mapping) and _text(b.get("text")) and _text(b.get("url")) for row in rows for b in row)
+        and all(isinstance(b, Mapping) and _button_ok(b) for row in rows for b in row)
     )
+
+
+def _button_ok(button: Mapping[str, Any]) -> bool:
+    """A button opens an address or gives a value back, not both."""
+    does = [name for name in ("url", "value") if button.get(name) not in (None, "")]
+    return _text(button.get("text")) and len(does) == 1 and _text(button[does[0]])
 
 
 def _text(value: Any) -> bool:
@@ -605,7 +617,7 @@ REGISTRY = register(
         Definition(
             NodeType.REPLY,
             "channels",
-            frozenset({"message_ids", "message"}),
+            frozenset({"message_ids", "message", "answer", "button"}),
             _check_reply,
             effect=Effect.WRITE,
             can_fail=True,

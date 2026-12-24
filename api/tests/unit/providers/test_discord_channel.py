@@ -17,6 +17,7 @@ from services.channels.contracts import (
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
+    ValueButton,
 )
 
 TOKEN = ".".join(["A" * 24, "B" * 6, "test_discord_hmac_0123456789"])
@@ -373,3 +374,12 @@ def test_an_edit_of_something_that_is_not_a_message_id_calls_nothing(message_id:
     with pytest.raises(ChannelSendError):
         DiscordChannelPlugin(outbound).replace_text(CREDENTIALS, CHANNEL_ID, message_id, OutgoingMessage("Gold"))
     assert outbound.requests == []
+
+
+def test_a_value_button_comes_back_when_pressed() -> None:
+    outbound = MockOutbound(lambda _: httpx.Response(200, json={"id": "9"}))
+    DiscordChannelPlugin(outbound).send(
+        {"bot_token": TOKEN}, CHANNEL_ID, OutgoingMessage("Buy?", buttons=((ValueButton("Yes", "wq:yes"),),))
+    )
+    [button] = json.loads(outbound.requests[-1].content)["components"][0]["components"]
+    assert button == {"type": 2, "style": 2, "label": "Yes", "custom_id": "wq:yes"}

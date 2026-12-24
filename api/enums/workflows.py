@@ -125,3 +125,4 @@ class WorkflowRequestStatus(StrEnum):
     ANSWERED = "answered"
     DECLINED = "declined"
     EXPIRED = "expired"
+    CANCELLED = "cancelled"

@@ -101,6 +101,8 @@ A Telegram bot can start a workflow instead of talking to an agent. Every messag
 
 - Later steps read the message as `start.message.text`, a command such as `/price 5` as `start.message.command` and `start.message.args`, and the sender as `start.message.sender.id`. Names come from the chat app and prove nothing: decide by the id.
 - **When an earlier message is still being answered**, a new one waits (5 by default), is refused, or is answered at the same time. This counts for each conversation on its own.
+- To ask something, tick **Wait for the person's answer** on the Reply step. The next message of that person is `answer`, and a pressed button is `button`. Without an answer in time the step fails; `/new` drops the question.
+- A button can open an address or give a value back. A value button on a step that waits answers it. Anywhere else it starts the workflow of the bot, with the value as `start.message.button`.
 - When a run fails, the person reads the sentence you set, not the error.
 - A test run takes a sample message and sends nothing to anyone.
 - A bot serves one agent or one workflow. Deleting the workflow frees its bots.

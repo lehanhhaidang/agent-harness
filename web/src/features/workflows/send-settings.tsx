@@ -10,7 +10,16 @@ import { ROUTES } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 
 import { chatAddress } from "./chat-address";
-import { ChoiceSetting, FlagSetting, Group, Hint, RowList, TextSetting } from "./node-fields";
+import {
+  ChoiceSetting,
+  FlagSetting,
+  Group,
+  Hint,
+  Nested,
+  NumberSetting,
+  RowList,
+  TextSetting,
+} from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 import { buttonList, buttonRows } from "./send-buttons";
 
@@ -100,10 +109,33 @@ export function SendSettings(props: SettingsProps) {
 /** The Reply node: the same message, to the chat the run came from (spec W10-10). */
 export function ChatReplySettings(props: SettingsProps) {
   const { t } = useTranslation();
+  const waits = props.settings.wait === true;
   return (
     <>
       <Hint>{t("workflows.chat.replyHint")}</Hint>
       <MessageFields {...props} />
+      <FlagSetting
+        label={t("workflows.chat.wait")}
+        hint={t("workflows.chat.waitHint", { example: `{{${props.node.key}.answer}}` })}
+        value={waits}
+        onChange={(on) =>
+          props.onChange({ ...props.settings, wait: on || undefined, wait_minutes: undefined })
+        }
+      />
+      {waits ? (
+        <Nested>
+          <NumberSetting
+            label={t("workflows.chat.waitMinutes")}
+            hint={t("workflows.chat.waitMinutesHint")}
+            issue={props.issueOf("wait_minutes")}
+            min={1}
+            max={43_200}
+            step={1}
+            value={props.settings.wait_minutes ?? 60}
+            onChange={(wait_minutes) => props.onChange({ ...props.settings, wait_minutes })}
+          />
+        </Nested>
+      ) : null}
     </>
   );
 }
@@ -200,13 +232,38 @@ function MessageFields({
                 variables={props.variables}
                 onChange={(text) => change({ ...item, text })}
               />
-              <TextSetting
-                inputKey={`${props.node.key}:${props.path ?? ""}:buttons:${index}:url`}
-                label={t("workflows.send.buttonUrl")}
-                value={item.url}
-                variables={props.variables}
-                onChange={(url) => change({ ...item, url })}
+              <ChoiceSetting
+                label={t("workflows.send.buttonDoes")}
+                value={"value" in item ? "value" : "url"}
+                options={[
+                  { value: "url", label: t("workflows.send.buttonKinds.url") },
+                  { value: "value", label: t("workflows.send.buttonKinds.value") },
+                ]}
+                onChange={(kind) => {
+                  const { text, sameRow } = item;
+                  change(
+                    kind === "value" ? { text, value: "", sameRow } : { text, url: "", sameRow },
+                  );
+                }}
               />
+              {"value" in item ? (
+                <TextSetting
+                  inputKey={`${props.node.key}:${props.path ?? ""}:buttons:${index}:value`}
+                  label={t("workflows.send.buttonValue")}
+                  hint={t("workflows.send.buttonValueHint")}
+                  value={item.value}
+                  variables={props.variables}
+                  onChange={(value) => change({ ...item, value })}
+                />
+              ) : (
+                <TextSetting
+                  inputKey={`${props.node.key}:${props.path ?? ""}:buttons:${index}:url`}
+                  label={t("workflows.send.buttonUrl")}
+                  value={item.url}
+                  variables={props.variables}
+                  onChange={(url) => change({ ...item, url })}
+                />
+              )}
               {index > 0 ? (
                 <FlagSetting
                   label={t("workflows.send.sameRow")}

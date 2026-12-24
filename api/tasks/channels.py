@@ -45,6 +45,7 @@ def handle_channel_button(deployment_id: str, payload: dict[str, Any]) -> None:
         sender_username=payload.get("sender_username"),
         callback_data=str(payload["callback_data"]),
         callback_id=payload.get("callback_id"),
+        chat_kind=payload.get("chat_kind", "private"),
     )
     task_services().channel_chat.handle_button(DeploymentId(UUID(deployment_id)), press)
 

@@ -93,6 +93,10 @@ def test_a_chat_cannot_fill_in_required_fields() -> None:
         ({"message": "Hi", "buttons": [[{"text": "Open"}]]}, ["buttons"]),
         ({"message": "Hi", "file": "{{x.items}}", "file_as": "video"}, ["file_as"]),
         ({"message": "Hi", "format": "html"}, ["format"]),
+        ({"message": "Hi", "wait": True, "wait_minutes": 60, "buttons": [[{"text": "Yes", "value": "y"}]]}, []),
+        ({"message": "Hi", "buttons": [[{"text": "Yes", "value": "y", "url": "https://a.example"}]]}, ["buttons"]),
+        ({"message": "Hi", "wait": "yes", "wait_minutes": 0}, ["wait", "wait_minutes"]),
+        ({"message": "Hi", "wait": True, "wait_minutes": 43201}, ["wait_minutes"]),
     ],
 )
 def test_reply_settings(settings: dict[str, Any], problems: list[str]) -> None:

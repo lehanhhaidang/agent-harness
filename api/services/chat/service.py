@@ -157,7 +157,7 @@ class ChatService:
     pauses: RunPauses | None = None
     """Needed only to stop runs that wait for approval (spec P3-07)."""
 
-    def start(
+    def start(  # noqa: PLR0913 - where a message was written and how
         self,
         caller: ChatCaller,
         conversation_id: ConversationId | Literal["latest"] | None,
@@ -165,10 +165,11 @@ class ChatService:
         *,
         api_key_id: UUID | None = None,
         scope: str | None = None,
+        variables: Mapping[str, str] | None = None,
     ) -> StartedRun:
         """Create the run and queue it. `"latest"` continues the caller's most recently updated conversation,
         or starts one when there is none. `scope` keeps the conversations of one user apart by the place they
-        write from.
+        write from. `variables` are stored with the run, next to the caller's own.
 
         Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, or `TooManyActiveRunsError`.
         """
@@ -183,7 +184,7 @@ class ChatService:
         self.gate.check_message(owner, api_key_id=api_key_id)
         if conversation_id is None:
             conversation_id = self.conversations.start_conversation(owner, title=conversation_title(text), scope=scope)
-        run = NewRun(query=text, variables=prompt_variables(caller))
+        run = NewRun(query=text, variables={**(variables or {}), **prompt_variables(caller)})
         run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)
         self.queue.enqueue(run_id)

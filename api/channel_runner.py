@@ -31,6 +31,8 @@ from extensions.logging_setup import configure_logging
 from libs.caller import DeploymentId
 from services.channels.contracts import (
     BUTTON_CALLBACK_PREFIX,
+    MENU_CALLBACK_PREFIX,
+    QUESTION_CALLBACK_PREFIX,
     ChannelSendError,
     ConnectionChange,
     InboundButtonPress,
@@ -158,12 +160,15 @@ def _discord_message_event(message: discord.Message, bot_user: discord.ClientUse
     )
 
 
+BUTTON_PREFIXES = (BUTTON_CALLBACK_PREFIX, QUESTION_CALLBACK_PREFIX, MENU_CALLBACK_PREFIX)
+
+
 def _discord_button_event(interaction: discord.Interaction) -> InboundButtonPress | None:
     data = interaction.data
     if not isinstance(data, dict):
         return None
     custom_id = data.get("custom_id")
-    if not isinstance(custom_id, str) or not custom_id.startswith(BUTTON_CALLBACK_PREFIX):
+    if not isinstance(custom_id, str) or not custom_id.startswith(BUTTON_PREFIXES):
         return None
     if interaction.channel_id is None or interaction.message is None or interaction.user is None:
         return None
@@ -175,6 +180,7 @@ def _discord_button_event(interaction: discord.Interaction) -> InboundButtonPres
         sender_name=interaction.user.display_name,
         sender_username=interaction.user.name,
         callback_data=custom_id,
+        chat_kind="private" if interaction.guild_id is None else "channel",
     )
 
 

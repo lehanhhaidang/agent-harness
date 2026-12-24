@@ -22,11 +22,14 @@ from domain.workflows.values import (
     fill,
     resolve,
 )
-from enums.workflows import NodeType
+from enums.workflows import NodeType, WorkflowRequestStatus
+from services.channels.contracts import MENU_CALLBACK_PREFIX, QUESTION_CALLBACK_PREFIX, LinkButton, ValueButton
 from services.workflows.control import CONTROL_RUNNERS
 from services.workflows.file_operations import read_file
 from services.workflows.resource_steps import RESOURCE_RUNNERS
 from services.workflows.run_contracts import (
+    ASKS_THE_PERSON,
+    CHAT_RESTARTED,
     DefinedAgent,
     KnowledgeSearch,
     NewRequest,
@@ -283,10 +286,12 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
 
 def _reply(step: Step, deps: StepTools) -> NodeResult:
     """Answer the conversation the run came from (spec W10-10). Sent and retried like Send; the text stays in the
-    conversation."""
+    conversation. With `wait` it then waits for what the person writes or presses (spec W10-11)."""
+    if question := step.earlier.get("request_id"):
+        return _answered(step, deps, UUID(str(question)))
     text = fill(str(step.settings["message"]), step.scope)
     if step.is_test:
-        return NodeResult({"message_ids": [], "message": text}, OUT)
+        return NodeResult({"message_ids": [], "message": text, **UNANSWERED}, OUT)
     if step.chat is None:
         raise NodeFailedError("no_chat", "No chat message or agent started this run, so there is nobody to answer.")
     if deps.chats is None or deps.channels is None:
@@ -307,7 +312,45 @@ def _reply(step: Step, deps: StepTools) -> NodeResult:
         sent = _send_all(step, deps, target.chat, messages, send)
         result = replace(sent, outputs={**sent.outputs, "message": text})
     deps.chats.keep(step.workspace_id, step.chat, step.reserved_id, text)
+    result = replace(result, outputs={**result.outputs, **UNANSWERED})
+    if _asks(step):
+        _ask_person(step, deps, result.outputs)
     return result
+
+
+UNANSWERED: Mapping[str, Any] = {"answer": None, "button": None}
+
+
+def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any]) -> None:
+    """Store the question that was just sent and wait. Raises `NodeWaitingError`."""
+    if deps.requests is None:
+        raise NodeFailedError("ask_unavailable")
+    question = NewRequest(
+        id=step.reserved_id,
+        run_id=step.run_id,
+        node_key=step.key,
+        kind=ASKS_THE_PERSON,
+        message=str(outputs["message"]),
+        details={"message_ids": outputs["message_ids"]},
+        expires_at=deps.clock() + timedelta(minutes=int(step.settings.get("wait_minutes", 60))),
+        conversation_id=step.chat,
+    )
+    created = deps.requests.create(step.workspace_id, question)
+    raise NodeWaitingError(created, {**outputs, "request_id": str(created)})
+
+
+def _answered(step: Step, deps: StepTools, question: UUID) -> NodeResult:
+    if deps.requests is None:
+        raise NodeFailedError("ask_unavailable")
+    state = deps.requests.state(question)
+    if state.status == WorkflowRequestStatus.PENDING:
+        raise NodeWaitingError(question, step.earlier)
+    sent = {name: step.earlier[name] for name in ("message_ids", "message") if name in step.earlier}
+    if state.status == WorkflowRequestStatus.CANCELLED:
+        raise NodeFailedError(CHAT_RESTARTED, "The person started a new conversation.", outputs=sent)
+    if state.status != WorkflowRequestStatus.ANSWERED:
+        raise NodeFailedError("no_answer", "Nobody answered in time.", outputs=sent)
+    return NodeResult({**sent, **UNANSWERED, **(state.answer or {})}, OUT)
 
 
 def _send_all(step: Step, deps: StepTools, chat: str, messages: list[Any], send: Callable[[Any], str]) -> NodeResult:
@@ -335,10 +378,7 @@ def _draft(step: Step, deps: StepTools, *, editing: bool) -> SendDraft:
         fill(str(settings["message"]), step.scope),
         markdown=settings.get("format", "markdown") == "markdown",
         mention_everyone=settings.get("mention_everyone") is True,
-        buttons=tuple(
-            tuple((fill(str(b["text"]), step.scope), fill(str(b["url"]), step.scope).strip()) for b in row)
-            for row in settings.get("buttons") or ()
-        ),
+        buttons=tuple(tuple(_button(step, b) for b in row) for row in settings.get("buttons") or ()),
     )
     if editing:
         return draft
@@ -349,6 +389,20 @@ def _draft(step: Step, deps: StepTools, *, editing: bool) -> SendDraft:
         caption=settings.get("caption") is True,
         silent=settings.get("silent") is True,
     )
+
+
+def _button(step: Step, button: Mapping[str, Any]) -> LinkButton | ValueButton:
+    label = fill(str(button["text"]), step.scope)
+    if not button.get("value"):
+        return LinkButton(label, fill(str(button["url"]), step.scope).strip())
+    value = fill(str(button["value"]), step.scope).strip()
+    if not value:
+        raise NodeFailedError("button_invalid", "The value of a button is empty.")
+    return ValueButton(label, f"{QUESTION_CALLBACK_PREFIX if _asks(step) else MENU_CALLBACK_PREFIX}{value}")
+
+
+def _asks(step: Step) -> bool:
+    return step.kind is NodeType.REPLY and step.settings.get("wait") is True
 
 
 def _edited(step: Step, messages: list[Any]) -> str:

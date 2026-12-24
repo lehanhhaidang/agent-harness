@@ -25,6 +25,16 @@ ConnectionId = NewType("ConnectionId", UUID)
 BUTTON_CALLBACK_PREFIX = "req:"
 """Prefix on Telegram `callback_data` and Discord `custom_id` values owned by interactive button prompts."""
 
+QUESTION_CALLBACK_PREFIX = "wq:"
+"""The same for a button that answers a question of a workflow (spec W10-11)."""
+MENU_CALLBACK_PREFIX = "wf:"
+"""The same for a button that starts the workflow of the bot."""
+
+PRESSED_VALUE = "button.value"
+PRESSED_ON = "button.message_id"
+"""Run variables of a message that was written by pressing a button: its value, and for a button that answers a
+question, the message it was on."""
+
 # ---------- manifests and checks ----------
 
 
@@ -59,6 +69,15 @@ class LinkButton:
 
 
 @dataclass(frozen=True, slots=True)
+class ValueButton:
+    """A button whose press comes back to the bot."""
+
+    label: str
+    data: str
+    """Starts with one of the prefixes above; at most 64 bytes."""
+
+
+@dataclass(frozen=True, slots=True)
 class MessageEdit:
     chat: str
     message_id: str
@@ -86,7 +105,7 @@ class InboundMessage:
 
 @dataclass(frozen=True, slots=True)
 class InboundButtonPress:
-    """One normalized button click from an `Ask the user` prompt."""
+    """One normalized click on a button of the bot."""
 
     update_id: str
     chat_id: str
@@ -96,6 +115,7 @@ class InboundButtonPress:
     callback_data: str
     sender_username: str | None = None
     callback_id: str | None = None
+    chat_kind: Literal["private", "group", "channel"] = "private"
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,7 +185,7 @@ class OutgoingMessage:
     """Whether `@everyone`, `@here`, and role mentions in `text` notify people, where the platform has them."""
     silent: bool = False
     """Delivered without a sound."""
-    buttons: tuple[tuple[LinkButton, ...], ...] = ()
+    buttons: tuple[tuple[LinkButton | ValueButton, ...], ...] = ()
     """Rows of buttons under the message."""
 
 

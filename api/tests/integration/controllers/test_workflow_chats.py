@@ -71,14 +71,15 @@ class World:
         hooks = replace(current, connections=connections)
         deployments = replace(services.deployments, channel_hooks=hooks)
         chat = replace(services.chat, queue=self.messages)
+        questions = replace(services.workflow_chats.questions, continue_after=runs.continue_after)
         client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
             services,
             connections=connections,
             deployments=deployments,
             chat=chat,
-            channel_chat=replace(services.channel_chat, connections=connections, chat=chat),
+            channel_chat=replace(services.channel_chat, connections=connections, chat=chat, questions=questions),
             workflow_runs=runs,
-            workflow_chats=replace(services.workflow_chats, runs=runs, answers=answers),
+            workflow_chats=replace(services.workflow_chats, runs=runs, answers=answers, questions=questions),
             workflow_bots=replace(services.workflow_bots, deployments=deployments, connections=connections),
         )
 

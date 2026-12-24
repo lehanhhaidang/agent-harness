@@ -8,7 +8,7 @@ built container; nothing else constructs services or adapters.
 import secrets
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from uuid import UUID
 
@@ -157,6 +157,7 @@ from repositories.tools.workflow_tool_repository import SqlWorkflowToolStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from repositories.workflows.agent_repository import SqlWorkflowAgentStore
 from repositories.workflows.chat_repository import SqlWorkflowChatStore
+from repositories.workflows.question_repository import SqlChatQuestions
 from repositories.workflows.request_repository import SqlWorkflowRequests
 from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
@@ -241,6 +242,7 @@ from services.workflows.agents import WorkflowAgentService
 from services.workflows.bots import WorkflowBotService
 from services.workflows.chats import ChatAnswers, ChatReplies, WorkflowChatService
 from services.workflows.packages import Choice, WorkflowPackages
+from services.workflows.questions import ChatQuestions
 from services.workflows.replies import ReplySignal
 from services.workflows.requests import WorkflowRequestService
 from services.workflows.resources import WorkflowResources
@@ -751,7 +753,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         connections=workflow.connections,
         http_credentials=workflow.http_credentials,
         channel_lifecycle=channel_lifecycle,
-        channel_chat=channel_chat,
+        channel_chat=replace(channel_chat, questions=workflow.questions),
         tools=tools,
         tool_policies=tool_policies,
         tool_trials=ToolTrialService(
@@ -1146,6 +1148,7 @@ class WorkflowSlice:
     """Built with the workflows because Send nodes deliver through it (spec P4-08)."""
     chats: WorkflowChatService
     chat_store: SqlWorkflowChatStore
+    questions: ChatQuestions
     http_credentials: HttpCredentialService
 
 
@@ -1240,6 +1243,7 @@ def _workflow_slice(
         ),
     )
     run_ended.target = runs.continue_after
+    questions = ChatQuestions(SqlChatQuestions(session_factory), runs.continue_after)
     workflows = WorkflowService(
         store=store,
         limits=limits,
@@ -1286,7 +1290,8 @@ def _workflow_slice(
         packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),
         runs=runs,
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
-        chats=WorkflowChatService(chat_messages, runs, answers),
+        chats=WorkflowChatService(chat_messages, runs, answers, questions),
+        questions=questions,
         chat_store=chat_messages,
         connections=parts.connections,
         http_credentials=http_credentials,

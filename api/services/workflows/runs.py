@@ -56,6 +56,7 @@ from services.workflows.contracts import (
 from services.workflows.replies import WebhookCall
 from services.workflows.reports import Report
 from services.workflows.run_contracts import (
+    CHAT_RESTARTED,
     NO_CALLER,
     SILENT,
     TERMINAL,
@@ -773,20 +774,30 @@ class WorkflowRunService:
         if self.posts is None or run is None or run.report is None or run.summary.status not in TERMINAL:
             return
         succeeded = run.summary.status is WorkflowRunStatus.SUCCEEDED
+        left = run.summary.error_code == CHAT_RESTARTED  # the person started over: nothing more is said about it
         if run.report.chat_run_id is not None:
             if self.answers is None:
                 return
-            text = run.report.answer(succeeded=succeeded, outputs={} if self._replied(run) else run.outputs)
+            text = (
+                ""
+                if left
+                else run.report.answer(succeeded=succeeded, outputs={} if self._replied(run) else run.outputs)
+            )
             self.answers.finish(run.report.chat_run_id, text, succeeded=succeeded)
             self.runs.mark_reported(run_id)
             return
-        text = run.report.written(succeeded=succeeded, outputs=run.outputs)
-        self.posts.post(run.workspace_id, run.report.conversation_id, run_id, text)
+        if not left:
+            text = run.report.written(succeeded=succeeded, outputs=run.outputs)
+            self.posts.post(run.workspace_id, run.report.conversation_id, run_id, text)
         self.runs.mark_reported(run_id)
 
     def _replied(self, run: RunRecord) -> bool:
-        """Whether a Reply step of the run already answered."""
-        replies = {n["key"] for n in run.graph.get("nodes", []) if n.get("type") == NodeType.REPLY}
+        """Whether a Reply step of the run already answered. One that asked did not."""
+        replies = {
+            n["key"]
+            for n in run.graph.get("nodes", [])
+            if n.get("type") == NodeType.REPLY and not n.get("settings", {}).get("wait")
+        }
         return any(
             n.status is NodeRunStatus.SUCCEEDED and n.key.rpartition(":")[2] in replies
             for n in self.runs.node_states(run.summary.id)
@@ -884,7 +895,7 @@ class WorkflowRunService:
             if state.status is not NodeRunStatus.RUNNING or key in run.execution.get("mocks", {}):
                 continue
             node = graph.by_key[key]
-            if error := _unknown_outcome(node):
+            if error := _unknown_outcome(node, state):
                 return self._fail(run, node, error, inside)
         return True
 
@@ -1302,10 +1313,10 @@ def _without_running(run: RunRecord, node: Node, ports: Mapping[str, Mapping[str
     return NodeResult(dict(ports.get("in", {})), OUT) if node.disabled else None
 
 
-def _unknown_outcome(node: Node) -> NodeFailedError | None:
+def _unknown_outcome(node: Node, state: NodeRun) -> NodeFailedError | None:
     """The failure of a step whose action may have happened, or None when running it again is safe."""
-    if node.type is NodeType.REPLY:
-        return DELIVERY_UNKNOWN
+    if node.type is NodeType.REPLY:  # one that asked and got its answer sends nothing more
+        return None if state.outputs.get("request_id") else DELIVERY_UNKNOWN
     if node.type is NodeType.SEND:
         return None if node.settings.get("operation") == "edit" else DELIVERY_UNKNOWN
     if node.type is NodeType.LOOP:

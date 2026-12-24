@@ -16,6 +16,7 @@ from uuid import UUID
 
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
+from services.channels.contracts import LinkButton, ValueButton
 from services.workflows.contracts import WorkflowId, WorkflowsError
 from services.workflows.reports import Report
 
@@ -679,8 +680,8 @@ class SendDraft:
     as_photo: bool = False
     caption: bool = False
     silent: bool = False
-    buttons: tuple[tuple[tuple[str, str], ...], ...] = ()
-    """Rows of (text, address)."""
+    buttons: tuple[tuple[LinkButton | ValueButton, ...], ...] = ()
+    """In rows."""
 
 
 class WorkflowChannels(Protocol):
@@ -754,6 +755,12 @@ class WorkflowAgents(Protocol):
     def state(self, chat_run_id: UUID) -> AgentState: ...
 
 
+ASKS_THE_PERSON = "reply"
+"""The kind of a question to the person chatting; admins decide every other kind."""
+CHAT_RESTARTED = "chat_restarted"
+"""The error of a Reply step whose question the person left with `/new`."""
+
+
 @dataclass(frozen=True, slots=True)
 class NewRequest:
     id: UUID
@@ -766,6 +773,8 @@ class NewRequest:
     details: Mapping[str, Any]
     """Options, form fields, or the tool and its arguments."""
     expires_at: datetime
+    conversation_id: UUID | None = None
+    """Where the person was asked; None for a question to the admins."""
 
 
 @dataclass(frozen=True, slots=True)

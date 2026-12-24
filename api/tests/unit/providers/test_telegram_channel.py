@@ -18,6 +18,7 @@ from services.channels.contracts import (
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
+    ValueButton,
 )
 
 TOKEN = "123456789:AAH-abcdefghijklmnopqrstuvwxyz012345"
@@ -356,3 +357,12 @@ def test_an_edit_without_an_answer_may_be_repeated() -> None:
     with pytest.raises(ChannelSendError) as error:
         TelegramChannelPlugin(MockOutbound(slow)).replace_text({"bot_token": TOKEN}, "42", "7", OutgoingMessage("Gold"))
     assert error.value.kind == "temporary"
+
+
+def test_a_value_button_comes_back_when_pressed() -> None:
+    outbound = MockOutbound(lambda _: httpx.Response(200, json=OK))
+    TelegramChannelPlugin(outbound).send(
+        {"bot_token": TOKEN}, "42", OutgoingMessage("Buy?", buttons=((ValueButton("Yes", "wq:yes"),),))
+    )
+    [(_, payload)] = bodies(outbound)
+    assert payload["reply_markup"] == {"inline_keyboard": [[{"text": "Yes", "callback_data": "wq:yes"}]]}

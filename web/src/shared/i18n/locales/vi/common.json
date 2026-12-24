@@ -2250,6 +2250,10 @@
       "workflow": "Workflow"
     },
     "chat": {
+      "wait": "Chờ người đó trả lời",
+      "waitHint": "Tin nhắn tiếp theo của họ, hoặc nút họ bấm, thành {{example}}.",
+      "waitMinutes": "Số phút chờ",
+      "waitMinutesHint": "Không ai trả lời thì bước báo lỗi; thêm nhánh lỗi nếu muốn chạy tiếp.",
       "onBusy": "Khi tin nhắn trước chưa trả lời xong",
       "onBusyHint": "Tính riêng cho từng cuộc trò chuyện.",
       "busy": {
@@ -2273,6 +2277,10 @@
       "testMessageHint": "Nội dung một người sẽ nhắn cho bot. Chạy thử không gửi lại gì."
     },
     "send": {
+      "buttonDoes": "Khi bấm",
+      "buttonKinds": { "url": "Mở một địa chỉ", "value": "Trả về một giá trị" },
+      "buttonValue": "Giá trị",
+      "buttonValueHint": "Tối đa 61 byte. Khi bước này đang chờ, nút trả lời cho bước; nếu không, nút khởi động workflow của bot.",
       "operation": "Việc cần làm",
       "operations": { "send": "Gửi tin mới", "edit": "Sửa tin đã gửi" },
       "messageId": "Id tin nhắn",
@@ -2282,7 +2290,7 @@
       "fileAsHint": "Ảnh phải là PNG, JPEG hoặc WebP, tối đa 10 MB.",
       "caption": "Gộp tin nhắn và file làm một",
       "captionHint": "Khi có một file và chữ ngắn. Chữ dài hơn sẽ được gửi trước, thành tin riêng.",
-      "buttons": "Nút mở link (không bắt buộc)",
+      "buttons": "Nút bấm (không bắt buộc)",
       "buttonsHint": "Hiện dưới tin cuối cùng: tối đa 5 hàng, mỗi hàng 5 nút.",
       "addButton": "Thêm nút",
       "buttonText": "Chữ trên nút",

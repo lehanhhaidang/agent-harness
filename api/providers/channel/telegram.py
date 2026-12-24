@@ -27,6 +27,7 @@ from services.channels.contracts import (
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
+    ValueButton,
 )
 from services.providers.contracts import CredentialValues, FormField
 
@@ -323,8 +324,13 @@ class TelegramChannelPlugin:
         return response.status_code, body
 
 
-def _keyboard(rows: Sequence[Sequence[LinkButton]]) -> dict[str, Any]:
-    return {"inline_keyboard": [[{"text": b.label[:MAX_LABEL], "url": b.url} for b in row] for row in rows]}
+def _keyboard(rows: Sequence[Sequence[LinkButton | ValueButton]]) -> dict[str, Any]:
+    return {"inline_keyboard": [[_key(button) for button in row] for row in rows]}
+
+
+def _key(button: LinkButton | ValueButton) -> dict[str, str]:
+    does = {"callback_data": button.data} if isinstance(button, ValueButton) else {"url": button.url}
+    return {"text": button.label[:MAX_LABEL], **does}
 
 
 def _description(body: Mapping[str, Any]) -> str:
@@ -424,4 +430,5 @@ def _parse_callback(update_id: str, callback: Mapping[str, Any]) -> InboundButto
         sender_username=str(sender["username"]) if sender.get("username") else None,
         callback_data=data,
         callback_id=str(callback["id"]) if "id" in callback else None,
+        chat_kind="private" if chat.get("type", "private") == "private" else "group",
     )

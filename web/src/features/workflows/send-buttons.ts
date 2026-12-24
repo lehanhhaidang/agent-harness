@@ -1,25 +1,25 @@
-/** The buttons of a Send step: saved as rows, edited as one list. */
+/** The buttons of a Send or Reply step: saved as rows, edited as one list. */
 
-export type LinkButton = { text: string; url: string };
-export type ButtonItem = LinkButton & { sameRow: boolean };
+/** A button opens an address or gives its value back to the bot. */
+export type MessageButton = { text: string; url: string } | { text: string; value: string };
+export type ButtonItem = MessageButton & { sameRow: boolean };
 
 export function buttonList(rows: unknown): ButtonItem[] {
   if (!Array.isArray(rows)) return [];
-  return rows.flatMap((row: LinkButton[]) =>
-    (Array.isArray(row) ? row : []).map(({ text, url }, index) => ({
-      text,
-      url,
+  return rows.flatMap((row: MessageButton[]) =>
+    (Array.isArray(row) ? row : []).map((button, index) => ({
+      ...button,
       sameRow: index > 0,
     })),
   );
 }
 
-export function buttonRows(items: ButtonItem[]): LinkButton[][] {
-  const rows: LinkButton[][] = [];
-  for (const { text, url, sameRow } of items) {
+export function buttonRows(items: ButtonItem[]): MessageButton[][] {
+  const rows: MessageButton[][] = [];
+  for (const { sameRow, ...button } of items) {
     const last = rows.at(-1);
-    if (sameRow && last) last.push({ text, url });
-    else rows.push([{ text, url }]);
+    if (sameRow && last) last.push(button);
+    else rows.push([button]);
   }
   return rows;
 }

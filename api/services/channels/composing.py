@@ -4,10 +4,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
-from services.channels.contracts import LinkButton, OutgoingFile, OutgoingMessage
+from services.channels.contracts import LinkButton, OutgoingFile, OutgoingMessage, ValueButton
 
 PHOTO_MAX_BYTES = 10 * 1024 * 1024
 """What Telegram takes as a photo; a larger picture can still go as a document."""
+
+
+MAX_BUTTON_DATA_BYTES = 64
+"""What Telegram gives back when a button is pressed; Discord allows more."""
 
 
 class ComposeError(Exception):
@@ -28,7 +32,7 @@ class Extras:
     caption: bool = False
     """Send the text and its only file as one message when the text fits."""
     silent: bool = False
-    buttons: tuple[tuple[LinkButton, ...], ...] = ()
+    buttons: tuple[tuple[LinkButton | ValueButton, ...], ...] = ()
     """Rows of buttons, on the last message."""
 
 
@@ -66,9 +70,13 @@ def _check_photo(file: OutgoingFile) -> None:
         raise ComposeError("photo_invalid", f"{file.name} is larger than 10 MB. Send it as a file.")
 
 
-def _check_button(button: LinkButton) -> None:
+def _check_button(button: LinkButton | ValueButton) -> None:
     if not button.label.strip():
         raise ComposeError("button_invalid", "A button has no text.")
+    if isinstance(button, ValueButton):
+        if len(button.data.encode()) > MAX_BUTTON_DATA_BYTES:
+            raise ComposeError("button_invalid", "The value of a button is longer than 61 bytes.")
+        return
     try:
         parts = urlsplit(button.url)
     except ValueError:

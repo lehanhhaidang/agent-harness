@@ -14,11 +14,14 @@ from domain.workflows.chat import message_of
 from enums.chat import TERMINAL_STATUSES, ChatErrorCode, MessageStatus
 from enums.workflows import OnBusy
 from libs.caller import DeploymentId, WorkspaceId
+from services.channels.chat import EXPIRED_BUTTON_REPLY
+from services.channels.contracts import PRESSED_ON, PRESSED_VALUE
 from services.channels.settings import ChannelDeploymentStore, may_write
 from services.chat.contracts import ConversationId, RunEventStream, RunId, RunOutcome, RunQueue, RunRecord, RunStore
-from services.chat.events import MessageEnd, RunError, RunStarted, TextDelta, Usage
+from services.chat.events import MessageEnd, RunError, RunStarted, Stopped, TextDelta, Usage
 from services.chat.posts import PostStore
 from services.workflows.contracts import WorkflowId, WorkflowsError
+from services.workflows.questions import ChatAnswer, ChatQuestions
 from services.workflows.reports import Report
 from services.workflows.run_contracts import NO_CALLER, ChatStart, ReplyTarget, TooManyRunsError, WorkflowRunId
 from services.workflows.runs import WorkflowRunService
@@ -82,7 +85,7 @@ class ChatAnswers:
     clock: Callable[[], datetime]
 
     def finish(self, chat_run_id: UUID, text: str, *, succeeded: bool) -> None:
-        """Safe to repeat. Also starts the conversation's next message."""
+        """Safe to repeat. Also starts the conversation's next message. A failure without a text says nothing."""
         run = self.runs.load(RunId(chat_run_id))
         if run is None:
             return
@@ -93,6 +96,10 @@ class ChatAnswers:
             self.queue.enqueue(following)
 
     def _end(self, run: RunRecord, text: str, *, succeeded: bool) -> None:
+        if not (succeeded or text):
+            self.runs.finish(run.run_id, MessageStatus.STOPPED, "", RunOutcome(usage=Usage(), latency_ms=0))
+            self.events.publish(run.run_id, Stopped(**self.meta(run)))
+            return
         status = MessageStatus.SUCCEEDED if succeeded else MessageStatus.FAILED
         code = None if succeeded else ChatErrorCode.INTERNAL_ERROR
         outcome = RunOutcome(usage=Usage(), latency_ms=0, error_code=code)
@@ -114,31 +121,37 @@ class WorkflowChatService:
     store: WorkflowChatStore
     runs: WorkflowRunService
     answers: ChatAnswers
+    questions: ChatQuestions
 
     def take(self, run_id: RunId) -> bool:
-        """Start the workflow of a message, leave the message waiting, or refuse it. False when it is a message to
-        an agent. Safe to repeat."""
-        workflow_id = self.store.workflow_of(run_id)
-        message = self.answers.runs.load(run_id) if workflow_id else None
-        if workflow_id is None or message is None:
+        """Give a message to the question it answers, start the workflow it is for, leave it waiting, or refuse it.
+        False when it is a message to an agent. Safe to repeat."""
+        message = self.answers.runs.load(run_id)
+        if message is None:
             return False
-        if message.status in TERMINAL_STATUSES:
+        if message.status not in TERMINAL_STATUSES and self._answered(message):
             return True
+        workflow_id = self.store.workflow_of(run_id)
+        if workflow_id is not None and message.status not in TERMINAL_STATUSES:
+            self._start(workflow_id, message)
+        return workflow_id is not None
+
+    def _start(self, workflow_id: WorkflowId, message: RunRecord) -> None:
         trigger = self.runs.chat_trigger(message.owner.workspace_id, workflow_id)
         if trigger is None:
             self._refuse(message, UNAVAILABLE_REPLY)
-            return True
-        ahead = self.store.ahead(run_id) if message.status is MessageStatus.PENDING else 0
+            return
+        ahead = self.store.ahead(message.run_id) if message.status is MessageStatus.PENDING else 0
         if ahead and trigger.on_busy is not OnBusy.PARALLEL:
             if trigger.on_busy is OnBusy.SKIP or ahead > trigger.queue_limit:
                 self._refuse(message, BUSY_REPLY)
-            return True  # otherwise the end of the one before it starts it
+            return  # otherwise the end of the one before it starts it
         self._begin(message)
-        report = Report(message.conversation_id, failed_text=trigger.failed_text, chat_run_id=run_id)
+        report = Report(message.conversation_id, failed_text=trigger.failed_text, chat_run_id=message.run_id)
         start = ChatStart(
             workspace_id=message.owner.workspace_id,
             workflow_id=workflow_id,
-            reserved_id=WorkflowRunId(uuid5(workflow_id, str(run_id))),
+            reserved_id=WorkflowRunId(uuid5(workflow_id, str(message.run_id))),
             message=self._message(message, trigger.history),
             caller={**NO_CALLER, "attributes": _attributes(message)},
             report=report,
@@ -149,7 +162,20 @@ class WorkflowChatService:
             self._refuse(message, BUSY_REPLY)
         except WorkflowsError:
             self._refuse(message, UNAVAILABLE_REPLY)
-        return True
+
+    def _answered(self, message: RunRecord) -> bool:
+        """Whether the message was for a question. A button only answers the question it came with."""
+        pressed, on_message = message.variables.get(PRESSED_VALUE), message.variables.get(PRESSED_ON)
+        if pressed is not None and on_message is None:
+            return False
+        given = ChatAnswer(message.run_id, message.conversation_id, message.query, pressed, on_message)
+        if self.questions.answer(given):
+            self._begin(message)
+            self.answers.finish(message.run_id, "", succeeded=True)
+            return True
+        if on_message is not None:  # answered in another way since it was pressed
+            self._refuse(message, EXPIRED_BUTTON_REPLY)
+        return on_message is not None
 
     def _begin(self, message: RunRecord) -> None:
         if self.answers.runs.claim(message.run_id):
@@ -175,6 +201,7 @@ class WorkflowChatService:
             conversation_id=str(message.conversation_id),
             message_id=str(message.run_id),
             sender=sender,
+            button=message.variables.get(PRESSED_VALUE),
             history=self._history(message, history),
         )
 
