@@ -20,13 +20,12 @@ CITATION_GUIDANCE = (
     "sources and do not mention the ids in any other way."
 )
 
-_ONE = rf"[0-9a-f]{{{REF_LENGTH}}}"
-_REF = re.compile(_ONE, re.IGNORECASE)
-_MARKER = re.compile(
-    rf"[ \t]*[\[【]\s*src:\s*{_ONE}(?:\s*[,;]?\s*(?:src:\s*)?{_ONE})*\s*[\]】]",
-    re.IGNORECASE,
-)
-_UNFINISHED = re.compile(r"[ \t]*(?:[\[【]\s*(?:s|sr|src|src:[0-9a-fsr:,;\s]*)?)?\Z", re.IGNORECASE)
+_REF = re.compile(rf"[0-9a-f]{{{REF_LENGTH}}}")
+_IDS = r"[0-9a-z_\-\s,;:]"
+"""What stands between the brackets: wrong ids too, because models miscopy them and readers must see none."""
+_MARKER = re.compile(rf"[ \t]*[\[【]\s*src:{_IDS}{{0,{MAX_MARKER_CHARS}}}[\]】]", re.IGNORECASE)
+_UNFINISHED = re.compile(rf"[ \t]*(?:[\[【]\s*(?:s|sr|src|src:{_IDS}*)?)?\Z", re.IGNORECASE)
+_NEVER_FINISHED = re.compile(rf"[ \t]*[\[【]\s*src(?::{_IDS}*)?\Z", re.IGNORECASE)
 
 
 def source_ref(knowledge_base_id: UUID, segment_id: UUID | None, name: str, content: str) -> str:
@@ -43,8 +42,15 @@ def split_unfinished(text: str) -> tuple[str, str]:
     return text[:cut], text[cut:]
 
 
+def without_unfinished_marker(text: str) -> str:
+    """`text` without the marker it breaks off in, for when nothing more comes."""
+    return _NEVER_FINISHED.sub("", text)
+
+
 def replace_markers(text: str, write: Callable[[list[str], int], str]) -> str:
     """`text` with each marker replaced by `write(ids, offset)`, where `offset` is its place in the new text.
+
+    `ids` holds only what has the form of an id, so it is empty for a marker with nothing but miscopied ones.
 
     The spaces before a marker stay only when `write` returns something.
     """
@@ -54,7 +60,7 @@ def replace_markers(text: str, write: Callable[[list[str], int], str]) -> str:
         before = text[end : match.start()]
         marker = match.group()
         space = marker[: len(marker) - len(marker.lstrip(" \t"))]
-        written = write([ref.lower() for ref in _refs(marker)], length + len(before) + len(space))
+        written = write(_refs(marker), length + len(before) + len(space))
         piece = before + (space + written if written else "")
         parts.append(piece)
         length += len(piece)
@@ -64,4 +70,5 @@ def replace_markers(text: str, write: Callable[[list[str], int], str]) -> str:
 
 
 def _refs(marker: str) -> list[str]:
-    return _REF.findall(re.sub(r"src:", " ", marker, flags=re.IGNORECASE))
+    words = re.split(r"[^0-9a-z_\-]+", re.sub(r"src:", " ", marker.lower()))
+    return [word for word in words if _REF.fullmatch(word)]
