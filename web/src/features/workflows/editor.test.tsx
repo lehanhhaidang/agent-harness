@@ -104,6 +104,30 @@ it("selects by alias from a thousand catalog entries with the keyboard", () => {
   expect(close).toHaveBeenCalledOnce();
 });
 
+it("offers ready-made requests, also from the keyboard", () => {
+  const preset = vi.fn<(preset: { id: string }) => void>();
+  render(
+    <I18nextProvider i18n={createI18n("en")}>
+      <NodePicker
+        catalog={[]}
+        onPick={vi.fn<(kind: string) => void>()}
+        close={vi.fn<() => void>()}
+        recent={[]}
+        favorites={[]}
+        toggle={vi.fn<(kind: string) => void>()}
+        onPreset={preset}
+      />
+    </I18nextProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Binance: price candles/ }));
+  expect(preset.mock.lastCall?.[0].id).toBe("binance_candles");
+
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "twitter" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(preset.mock.lastCall?.[0].id).toBe("x_posts");
+});
+
 it("queues the next snapshot against the acknowledged revision and blocks conflicts", async () => {
   vi.useFakeTimers();
   const sent = Promise.withResolvers<{ updated_at: string; problems: never[] }>();

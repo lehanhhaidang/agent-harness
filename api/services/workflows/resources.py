@@ -75,12 +75,14 @@ class WebResponse:
     data: bytes
 
 
+type Body = dict[str, Any] | list[Any] | None
+"""Sent as JSON."""
+
+
 class ResourceHttp(Protocol):
     """One guarded request. No redirects or ambient credentials. Refuse oversized results."""
 
-    def request(
-        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
-    ) -> WebResponse:
+    def request(self, method: str, url: str, headers: dict[str, str], body: Body, auth: HttpAuth | None) -> WebResponse:
         """`auth` is added only if its hosts allow this `url`, over https unless the operator trusts the network;
         otherwise nothing is sent and `credential_host_not_allowed` or `credential_needs_https` is raised. The
         response never repeats the secret."""

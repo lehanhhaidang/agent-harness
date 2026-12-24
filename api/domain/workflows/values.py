@@ -85,6 +85,17 @@ def resolve(text: str, scope: Scope) -> Any:
     return lookup(scope, Reference(match.group(1), path))
 
 
+def fill_typed(value: Any, scope: Scope) -> Any:
+    """As `fill_all`, but a string that is exactly one reference becomes the value itself: a list stays a list."""
+    if isinstance(value, str):
+        return resolve(value, scope)
+    if isinstance(value, Mapping):
+        return {key: fill_typed(item, scope) for key, item in value.items()}
+    if isinstance(value, list):
+        return [fill_typed(item, scope) for item in value]
+    return value
+
+
 def as_list(value: Any) -> list[Any]:
     """A For-each list: a JSON list as it is, a JSON text holding a list, or else the non-empty lines of a text."""
     if isinstance(value, list):

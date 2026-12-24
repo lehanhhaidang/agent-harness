@@ -1,7 +1,6 @@
 """Guard each request individually, including every next page. Reject automatic redirects."""
 
 from dataclasses import dataclass
-from typing import Any
 
 import httpx
 
@@ -10,7 +9,7 @@ from adapters.workflows.http_auth import check_target, with_auth, without_secret
 from enums.http_credentials import HttpCredentialKind
 from libs.outbound_http import OutboundHttp, OutboundNetworkCheck, OutboundRefusedError
 from services.http_credentials.contracts import HttpAuth
-from services.workflows.resources import WebResponse
+from services.workflows.resources import Body, WebResponse
 from services.workflows.run_contracts import HttpFailedError, NodeFailedError
 
 NOT_REACHED = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
@@ -38,9 +37,7 @@ class GuardedResourceHttp:
     max_bytes: int
     tokens: ClientTokens | None = None
 
-    def request(
-        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
-    ) -> WebResponse:
+    def request(self, method: str, url: str, headers: dict[str, str], body: Body, auth: HttpAuth | None) -> WebResponse:
         if auth is None or auth.kind is not HttpCredentialKind.OAUTH2_CLIENT:
             return self._send(method, url, headers, body, auth)
         if self.tokens is None:
@@ -66,9 +63,7 @@ class GuardedResourceHttp:
             check_target(auth, target, self.network)
         return target
 
-    def _send(
-        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
-    ) -> WebResponse:
+    def _send(self, method: str, url: str, headers: dict[str, str], body: Body, auth: HttpAuth | None) -> WebResponse:
         try:
             target = self._target(url, auth)
             if auth is not None:

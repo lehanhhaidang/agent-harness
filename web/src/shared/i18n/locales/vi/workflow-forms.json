@@ -26,7 +26,52 @@
       "readOnlyHint": "Cho phép chạy lại sau sự cố, và chạy thử mà không cần hỏi.",
       "graphql": "GraphQL",
       "graphqlHint": "Nội dung cần có trường \"query\". Lỗi trong phản hồi sẽ làm bước thất bại.",
-      "partialData": "Chấp nhận dữ liệu một phần"
+      "partialData": "Chấp nhận dữ liệu một phần",
+      "importCurl": "Nhập từ cURL",
+      "importCurlHint": "Dán lệnh lấy từ tài liệu của dịch vụ. Lệnh chỉ được đọc ở đây, không chạy và không gửi đi đâu.",
+      "import": "Điền vào",
+      "command": "Lệnh",
+      "notCurl": "Đây chưa phải lệnh cURL hoàn chỉnh. Lệnh bắt đầu bằng curl và có địa chỉ.",
+      "secretsLeftOut": "Đã bỏ ra vì workflow không được chứa bí mật: {{names}}. Hãy chọn thông tin xác thực ở dưới.",
+      "skipped": "Không mang theo được: {{parts}}",
+      "typedBodyHint": "Một object hoặc danh sách JSON. Giá trị chỉ gồm đúng một biến, ví dụ \"{{start.body.items}}\", sẽ giữ nguyên kiểu: danh sách vẫn là danh sách."
+    },
+    "presets": {
+      "title": "Request làm sẵn",
+      "items": {
+        "github_issue": {
+          "title": "GitHub: tạo issue",
+          "about": "Thay OWNER/REPO. Cần thông tin xác thực Bearer cho api.github.com."
+        },
+        "slack_message": {
+          "title": "Slack: gửi tin nhắn",
+          "about": "Cần thông tin xác thực Bearer cho slack.com, dùng token của bot. Slack báo lỗi trong nội dung trả về chứ không ở mã trạng thái."
+        },
+        "notion_page": {
+          "title": "Notion: thêm trang",
+          "about": "Điền id của trang cha. Cần thông tin xác thực Bearer cho api.notion.com."
+        },
+        "binance_candles": {
+          "title": "Binance: nến giá",
+          "about": "Giá mở, cao, thấp, đóng của một cặp. Không cần key."
+        },
+        "coingecko_price": {
+          "title": "CoinGecko: giá coin",
+          "about": "Giá hiện tại và biến động 24 giờ. Không cần key, giới hạn số lần gọi thấp."
+        },
+        "exchange_rates": {
+          "title": "Tỉ giá",
+          "about": "Tỉ giá mọi loại tiền so với 1 đô la Mỹ, ExchangeRate-API cập nhật mỗi ngày. Không cần key."
+        },
+        "x_posts": {
+          "title": "X: bài mới của một tài khoản",
+          "about": "Thay ACCOUNT. Cần thông tin xác thực Bearer cho api.x.com. X tính tiền theo từng bài đọc."
+        },
+        "quickchart": {
+          "title": "QuickChart: vẽ biểu đồ",
+          "about": "Tạo ảnh để gửi hoặc đính kèm. Dữ liệu của biểu đồ được gửi tới quickchart.io."
+        }
+      }
     }
   }
 }

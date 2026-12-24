@@ -26,7 +26,52 @@
       "readOnlyHint": "Lets it run again after a crash, and in tests without asking.",
       "graphql": "GraphQL",
       "graphqlHint": "The body needs a \"query\" field. Errors in the response fail the step.",
-      "partialData": "Accept partial data"
+      "partialData": "Accept partial data",
+      "importCurl": "Import cURL",
+      "importCurlHint": "Paste a command from a service's documentation. It is only read here: nothing is run or sent.",
+      "import": "Fill in",
+      "command": "Command",
+      "notCurl": "This is not a complete cURL command. It starts with curl and has an address.",
+      "secretsLeftOut": "Left out because the workflow must not hold secrets: {{names}}. Choose a credential below instead.",
+      "skipped": "Not carried over: {{parts}}",
+      "typedBodyHint": "A JSON object or list. A value that is only a variable, such as \"{{start.body.items}}\", keeps its type: a list stays a list."
+    },
+    "presets": {
+      "title": "Ready-made requests",
+      "items": {
+        "github_issue": {
+          "title": "GitHub: create an issue",
+          "about": "Replace OWNER/REPO. Needs a Bearer credential for api.github.com."
+        },
+        "slack_message": {
+          "title": "Slack: send a message",
+          "about": "Needs a Bearer credential for slack.com with a bot token. Slack reports errors in the answer's body, not its status."
+        },
+        "notion_page": {
+          "title": "Notion: add a page",
+          "about": "Fill in the parent page's id. Needs a Bearer credential for api.notion.com."
+        },
+        "binance_candles": {
+          "title": "Binance: price candles",
+          "about": "Open, high, low and close prices of a pair. No key needed."
+        },
+        "coingecko_price": {
+          "title": "CoinGecko: coin price",
+          "about": "Current price and 24-hour change. No key needed, with a low rate limit."
+        },
+        "exchange_rates": {
+          "title": "Exchange rates",
+          "about": "Rates of every currency for one US dollar, updated daily by ExchangeRate-API. No key needed."
+        },
+        "x_posts": {
+          "title": "X: recent posts of an account",
+          "about": "Replace ACCOUNT. Needs a Bearer credential for api.x.com. X charges for each post read."
+        },
+        "quickchart": {
+          "title": "QuickChart: draw a chart",
+          "about": "Makes a picture to send or attach. The chart's data goes to quickchart.io."
+        }
+      }
     }
   }
 }
