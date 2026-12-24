@@ -32,7 +32,7 @@ export function EnabledSwitch({
   const set = (enabled: boolean) =>
     enable.mutate({ path: { workflow_id: workflow.id }, body: { enabled } }, { onError: fail });
 
-  /** Turning off takes the workflow from what calls it, so that is named first. */
+  /** Turning off takes the workflow from the agents that start it, so what uses it is named first. */
   async function turnOff() {
     setChecking(true);
     try {

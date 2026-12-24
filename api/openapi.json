@@ -25289,7 +25289,7 @@
     },
     "/console/api/workflows/{workflow_id}/uses": {
       "get": {
-        "description": "The agents and other workflows that call this one: they lose it when it is off, and keep it from being\ndeleted.",
+        "description": "The agents and other workflows that call this one, which keep it from being deleted. While it is off, agents\ncannot start it; workflows that run it as a step still do.",
         "operationId": "list_workflow_uses",
         "parameters": [
           {

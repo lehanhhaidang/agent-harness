@@ -2334,7 +2334,7 @@
     "openAgent": "Mở agent",
     "openConversation": "Mở hội thoại",
     "turnOffTitle": "Tắt \"{{name}}\"?",
-    "turnOffHint": "Lịch chạy, webhook và form dừng lại, và những nơi này không chạy được nó nữa:",
+    "turnOffHint": "Lịch chạy, webhook và form dừng lại, agent không khởi chạy được nó nữa. Workflow gọi nó như một bước thì vẫn chạy. Nó đang được dùng ở:",
     "turnOff": "Tắt"
   },
   "connections": {

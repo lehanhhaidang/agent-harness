@@ -228,8 +228,8 @@ def rename_workflow(
 
 @router.get("/{workflow_id}/uses", response_model=list[WorkflowUseResponse])
 def list_workflow_uses(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> list[WorkflowUseResponse]:
-    """The agents and other workflows that call this one: they lose it when it is off, and keep it from being
-    deleted."""
+    """The agents and other workflows that call this one, which keep it from being deleted. While it is off, agents
+    cannot start it; workflows that run it as a step still do."""
     uses = services.workflows.uses(caller, WorkflowId(workflow_id))
     return [WorkflowUseResponse(kind=u.kind, id=u.id, name=u.name) for u in uses]
 

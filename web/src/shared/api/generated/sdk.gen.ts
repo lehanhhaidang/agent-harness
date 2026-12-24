@@ -4022,8 +4022,8 @@ export const listUnknownActions = <ThrowOnError extends boolean = false>(options
 /**
  * List Workflow Uses
  *
- * The agents and other workflows that call this one: they lose it when it is off, and keep it from being
- * deleted.
+ * The agents and other workflows that call this one, which keep it from being deleted. While it is off, agents
+ * cannot start it; workflows that run it as a step still do.
  */
 export const listWorkflowUses = <ThrowOnError extends boolean = false>(options: Options<ListWorkflowUsesData, ThrowOnError>): RequestResult<ListWorkflowUsesResponses, ListWorkflowUsesErrors, ThrowOnError> => (options.client ?? client).get<ListWorkflowUsesResponses, ListWorkflowUsesErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

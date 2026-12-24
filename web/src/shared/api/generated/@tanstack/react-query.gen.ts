@@ -4624,8 +4624,8 @@ export const listWorkflowUsesQueryKey = (options: Options<ListWorkflowUsesData>)
 /**
  * List Workflow Uses
  *
- * The agents and other workflows that call this one: they lose it when it is off, and keep it from being
- * deleted.
+ * The agents and other workflows that call this one, which keep it from being deleted. While it is off, agents
+ * cannot start it; workflows that run it as a step still do.
  */
 export const listWorkflowUsesOptions = (options: Options<ListWorkflowUsesData>) => queryOptions<ListWorkflowUsesResponse, ListWorkflowUsesError, ListWorkflowUsesResponse, ReturnType<typeof listWorkflowUsesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

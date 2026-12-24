@@ -2334,7 +2334,7 @@
     "openAgent": "Open agent",
     "openConversation": "Open conversation",
     "turnOffTitle": "Turn off \"{{name}}\"?",
-    "turnOffHint": "Its triggers stop, and these can no longer start it:",
+    "turnOffHint": "Its triggers stop, and agents can no longer start it. Workflows that run it as a step still do. It is used here:",
     "turnOff": "Turn off"
   },
   "connections": {
