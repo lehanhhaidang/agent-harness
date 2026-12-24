@@ -1,3 +1,4 @@
+import { ERROR_CODES } from "@/shared/api";
 import type {
   AnsweredQuestionResponse,
   InputRequest,
@@ -243,7 +244,12 @@ function storedChange(run: RunStateResponse, message: ChatMessage): Partial<Chat
     case "stopped":
       return { ...kept, ...ENDED, status: "stopped" };
     case "failed":
-      return { ...ENDED, status: "error", errorCode: run.error_code ?? "internal_error" };
+      return {
+        ...(run.error_code === ERROR_CODES.workflowFailed ? { text: run.answer } : {}),
+        ...ENDED,
+        status: "error",
+        errorCode: run.error_code ?? "internal_error",
+      };
     case "waiting":
       return {
         ...(message.waiting ? {} : kept),
@@ -320,7 +326,13 @@ function storedAnswerBubble(turn: StoredMessageResponse): ChatMessage {
     case "waiting":
       return { ...base, status: "waiting", waiting: { requests: [], outcomes: {} } };
     case "failed":
-      return { ...base, text: "", status: "error", errorCode: turn.error_code ?? "internal_error" };
+      return {
+        ...base,
+        // A failed workflow ends its answer with what the admin wants people to read.
+        text: turn.error_code === ERROR_CODES.workflowFailed ? turn.answer : "",
+        status: "error",
+        errorCode: turn.error_code ?? "internal_error",
+      };
     default:
       // Its stream is read again from the start, which brings the text and the tool calls.
       return {

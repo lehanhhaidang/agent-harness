@@ -301,30 +301,33 @@ def _reply(step: Step, deps: StepTools) -> NodeResult:
         raise NodeFailedError("chat_closed", "The chat is gone, its bot is off, or the person may no longer write.")
     if not text.strip():
         raise NodeFailedError("message_empty", "The message is empty.")
+    outside = target.connection_id is None
     if target.connection_id is None:
         if step.settings.get("file") or step.settings.get("buttons"):
             raise NodeFailedError("reply_text_only", "This chat takes text only, without files or buttons.")
         result = NodeResult({"message_ids": [str(step.reserved_id)], "message": text}, OUT)
+        deps.chats.say(step.run_id, step.workspace_id, step.chat, step.reserved_id, text)
     else:
         connection = str(target.connection_id)
         messages = deps.channels.compose(step.workspace_id, connection, _draft(step, deps, editing=False))
         send = partial(deps.channels.send, step.workspace_id, connection, target.chat)
         sent = _send_all(step, deps, target.chat, messages, send)
         result = replace(sent, outputs={**sent.outputs, "message": text})
-    deps.chats.keep(step.workspace_id, step.chat, step.reserved_id, text)
+        deps.chats.keep(step.workspace_id, step.chat, step.reserved_id, text)
     result = replace(result, outputs={**result.outputs, **UNANSWERED})
     if _asks(step):
-        _ask_person(step, deps, result.outputs)
+        _ask_person(step, deps, result.outputs, partial(deps.chats.asked, step.run_id) if outside else None)
     return result
 
 
 UNANSWERED: Mapping[str, Any] = {"answer": None, "button": None}
 
 
-def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any]) -> None:
+def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any], asked: Callable[[], None] | None) -> None:
     """Store the question that was just sent and wait. Raises `NodeWaitingError`."""
     if deps.requests is None:
         raise NodeFailedError("ask_unavailable")
+    requests, later = deps.requests, deps.later
     question = NewRequest(
         id=step.reserved_id,
         run_id=step.run_id,
@@ -335,8 +338,16 @@ def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any]) -> None
         expires_at=deps.clock() + timedelta(minutes=int(step.settings.get("wait_minutes", 60))),
         conversation_id=step.chat,
     )
-    created = deps.requests.create(step.workspace_id, question)
-    raise NodeWaitingError(created, {**outputs, "request_id": str(created)})
+    created = requests.create(step.workspace_id, question)
+
+    def asleep() -> None:
+        if asked is not None:
+            asked()
+        # An answer that came before the run slept had nobody to wake.
+        if later is not None and requests.state(created).status != WorkflowRequestStatus.PENDING:
+            later(step.run_id, 0)
+
+    raise NodeWaitingError(created, {**outputs, "request_id": str(created)}, then=asleep)
 
 
 def _answered(step: Step, deps: StepTools, question: UUID) -> NodeResult:

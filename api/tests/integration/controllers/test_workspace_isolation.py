@@ -212,6 +212,7 @@ BODIES: dict[str, Any] = {
     "POST /workflow-requests/{request_id}": {"action": "accept"},
     "POST /workflows/runs/{run_id}/reconcile/{key}": {"decision": "retry_allowed", "reason": "x"},
     "POST /workflows/{workflow_id}/chats": {"connection_id": str(UUID(int=1)), "access_mode": "anyone"},
+    "POST /workflows/{workflow_id}/chats/deployments": {"kind": "api", "name": "Site"},
     "PUT /workflow-tools/{tool_id}": {"name": "Taken over", "description": "x"},
     "PUT /workflows/{workflow_id}": {"name": "Taken over"},
     "PUT /workflows/{workflow_id}/draft": {"graph": GRAPH},

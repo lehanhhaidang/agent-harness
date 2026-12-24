@@ -783,13 +783,33 @@ class WorkflowRunService:
                 if left
                 else run.report.answer(succeeded=succeeded, outputs={} if self._replied(run) else run.outputs)
             )
-            self.answers.finish(run.report.chat_run_id, text, succeeded=succeeded)
+            if run.report.asked and text:
+                self.posts.post(run.workspace_id, run.report.conversation_id, run_id, text)
+            self.answers.finish(run.report.chat_run_id, "" if run.report.asked else text, succeeded=succeeded)
             self.runs.mark_reported(run_id)
             return
         if not left:
             text = run.report.written(succeeded=succeeded, outputs=run.outputs)
             self.posts.post(run.workspace_id, run.report.conversation_id, run_id, text)
         self.runs.mark_reported(run_id)
+
+    def answer_with(self, question_run: WorkflowRunId, chat_run_id: UUID) -> bool:
+        """Let the message that answered a question carry what the workflow says next (spec W10-12). False when the
+        message that started the run still does. Safe to repeat."""
+        if self.runs.run_for_chat(chat_run_id):
+            return True
+        found = self.runs.answering(question_run)
+        if found is None or not found[1].asked:
+            return False
+        self.runs.set_report(found[0], replace(found[1], chat_run_id=chat_run_id, asked=False))
+        return True
+
+    def stop_for_chat(self, chat_run_id: UUID) -> bool:
+        """Stop the run that answers a message. False when there is none."""
+        found = self.runs.run_for_chat(chat_run_id)
+        if found is not None:
+            self._stop(*found)
+        return found is not None
 
     def _replied(self, run: RunRecord) -> bool:
         """Whether a Reply step of the run already answered. One that asked did not."""

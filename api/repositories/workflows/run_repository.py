@@ -547,6 +547,32 @@ class SqlWorkflowRunStore:
                 row.report, row.report_pending = report.to_dict(), True
             return True
 
+    def set_report(self, run_id: WorkflowRunId, report: Report) -> None:
+        with self._sessions.begin() as session:
+            session.execute(
+                update(WorkflowRun)
+                .where(WorkflowRun.id == run_id, WorkflowRun.report_pending)
+                .values(report=report.to_dict())
+            )
+
+    def answering(self, run_id: WorkflowRunId) -> tuple[WorkflowRunId, Report] | None:
+        with self._sessions() as session:
+            row = session.get(WorkflowRun, run_id)
+            while row is not None and (parent := row.execution.get("parent_id")):
+                row = session.get(WorkflowRun, UUID(parent))
+            if row is None or not row.report_pending:
+                return None
+            report = Report.from_dict(row.report)
+            return (WorkflowRunId(row.id), report) if report.chat_run_id else None
+
+    def run_for_chat(self, chat_run_id: UUID) -> tuple[WorkspaceId, WorkflowRunId] | None:
+        statement = select(WorkflowRun.workspace_id, WorkflowRun.id).where(
+            WorkflowRun.report_pending, WorkflowRun.report["chat_run_id"].as_string() == str(chat_run_id)
+        )
+        with self._sessions() as session:
+            found = session.execute(statement).first()
+            return (WorkspaceId(found[0]), WorkflowRunId(found[1])) if found else None
+
     def unreported(self, before: datetime, limit: int) -> list[WorkflowRunId]:
         with self._sessions() as session:
             ids = session.scalars(

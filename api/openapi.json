@@ -2083,6 +2083,7 @@
           "not_configured",
           "tool_limit_reached",
           "context_too_long",
+          "workflow_failed",
           "internal_error"
         ],
         "title": "ChatErrorCode",
@@ -7820,6 +7821,30 @@
           "access_mode"
         ],
         "title": "NewWorkflowBotBody",
+        "type": "object"
+      },
+      "NewWorkflowChatBody": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "widget",
+              "api"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "NewWorkflowChatBody",
         "type": "object"
       },
       "NodeDefinitionResponse": {
@@ -25111,6 +25136,60 @@
           }
         },
         "summary": "Connect Workflow Bot",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/chats/deployments": {
+      "post": {
+        "description": "Add a widget or an API that talks to the workflow, switched off. The `/deployments` routes manage it.",
+        "operationId": "add_workflow_chat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWorkflowChatBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Workflow Chat",
         "tags": [
           "workflows"
         ]

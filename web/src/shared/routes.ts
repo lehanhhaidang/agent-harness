@@ -26,6 +26,8 @@ export const ROUTES = {
 
   workflows: "/workflows",
   workflow: (workflowId: string) => `/workflows/${workflowId}`,
+  workflowChat: (workflowId: string, deploymentId: string) =>
+    `/workflows/${workflowId}/chats/${deploymentId}`,
   workflowRuns: (workflowId: string, runId?: string) =>
     runId ? `/workflows/${workflowId}/runs?run=${runId}` : `/workflows/${workflowId}/runs`,
 

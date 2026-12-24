@@ -58,9 +58,25 @@ class SqlWorkflowChatStore:
             found = session.execute(statement).first()
             return RunId(found[0]) if found and found[1] is MessageStatus.PENDING else None
 
+    def append(self, run_id: RunId, text: str) -> str | None:
+        with self._sessions.begin() as session:
+            message = session.scalar(select(Message).where(Message.id == run_id).with_for_update())
+            if message is None or message.status is not MessageStatus.RUNNING:
+                return None
+            added = f"\n\n{text}" if message.answer else text
+            message.answer = (message.answer or "") + added
+            return added
+
     def place(self, workspace_id: WorkspaceId, conversation_id: UUID) -> Place | None:
         statement = (
-            select(Conversation.deployment_id, ChannelConnection.channel, Conversation.scope, EndUser.subject)
+            select(
+                Conversation.deployment_id,
+                Deployment.kind,
+                Deployment.enabled,
+                ChannelConnection.channel,
+                Conversation.scope,
+                EndUser.subject,
+            )
             .join(EndUser, EndUser.id == Conversation.end_user_id)
             .join(Deployment, Deployment.id == Conversation.deployment_id)
             .outerjoin(ChannelConnection, ChannelConnection.id == Deployment.connection_id)
@@ -68,7 +84,7 @@ class SqlWorkflowChatStore:
         )
         with self._sessions() as session:
             found = session.execute(statement).first()
-            return Place(DeploymentId(found[0]), found[1], found[2], found[3]) if found else None
+            return Place(DeploymentId(found[0]), *found[1:]) if found else None
 
     def bots_agent(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, *, create: bool = False) -> AppId | None:
         """The hidden agent of the workflow's bots; None when it has none and `create` is off."""

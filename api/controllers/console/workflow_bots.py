@@ -1,5 +1,6 @@
 """The bots people write to when they talk to a workflow (spec W10-10)."""
 
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, status
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field
 from controllers.console.admission import AdminDep
 from controllers.console.deployments import AllowedChannelUserSchema, DeploymentResponse, deployment_response
 from enums.channels import ChannelAccessMode
+from enums.deployments import DeploymentKind
 from extensions.dependencies import ServicesDep
 from libs.caller import DeploymentId
 from services.channels.chat import MAX_WELCOME_MESSAGE_LENGTH
@@ -23,6 +25,11 @@ class NewWorkflowBotBody(BaseModel):
     access_mode: ChannelAccessMode = Field(description="Who may write to it. Chosen every time: a message acts.")
     allowed_users: list[AllowedChannelUserSchema] = Field(default_factory=list)
     welcome_message: str | None = Field(default=None, max_length=MAX_WELCOME_MESSAGE_LENGTH)
+
+
+class NewWorkflowChatBody(BaseModel):
+    kind: Literal["widget", "api"]
+    name: str = Field(min_length=1, max_length=128)
 
 
 class WorkflowBotPatchBody(BaseModel):
@@ -51,6 +58,16 @@ def connect_workflow_bot(
     access = ChannelAccess(body.access_mode, _users(body.allowed_users), (body.welcome_message or "").strip() or None)
     bot = services.workflow_bots.connect(caller, WorkflowId(workflow_id), ConnectionId(body.connection_id), access)
     return deployment_response(bot)
+
+
+@router.post("/deployments", response_model=DeploymentResponse, status_code=status.HTTP_201_CREATED)
+def add_workflow_chat(
+    workflow_id: UUID, body: NewWorkflowChatBody, caller: AdminDep, services: ServicesDep
+) -> DeploymentResponse:
+    """Add a widget or an API that talks to the workflow, switched off. The `/deployments` routes manage it."""
+    return deployment_response(
+        services.workflow_bots.add(caller, WorkflowId(workflow_id), DeploymentKind(body.kind), body.name)
+    )
 
 
 @router.patch("/{bot_id}", response_model=DeploymentResponse)

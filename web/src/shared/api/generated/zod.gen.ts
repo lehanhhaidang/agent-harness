@@ -344,6 +344,7 @@ export const zChatErrorCode = z.enum([
     'not_configured',
     'tool_limit_reached',
     'context_too_long',
+    'workflow_failed',
     'internal_error'
 ]);
 
@@ -1731,6 +1732,14 @@ export const zNewWorkflowBotBody = z.object({
     allowed_users: z.array(zAllowedChannelUserSchema).optional(),
     connection_id: z.uuid(),
     welcome_message: z.string().max(1000).nullish()
+});
+
+/**
+ * NewWorkflowChatBody
+ */
+export const zNewWorkflowChatBody = z.object({
+    kind: z.enum(['widget', 'api']),
+    name: z.string().min(1).max(128)
 });
 
 /**
@@ -6594,6 +6603,17 @@ export const zConnectWorkflowBotPath = z.object({
  * Successful Response
  */
 export const zConnectWorkflowBotResponse = zDeploymentResponse;
+
+export const zAddWorkflowChatBody = zNewWorkflowChatBody;
+
+export const zAddWorkflowChatPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddWorkflowChatResponse = zDeploymentResponse;
 
 export const zRemoveWorkflowBotPath = z.object({
     workflow_id: z.uuid(),

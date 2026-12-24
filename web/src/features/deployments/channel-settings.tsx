@@ -44,7 +44,13 @@ function connectionAccountLabel(connection: ConnectionResponse | undefined): str
 }
 
 /** Channel-specific connection, receive mode, scope, and access settings (spec P4-08, P4-12, P4-13). */
-export function ChannelSettings({ deployment }: { deployment: DeploymentResponse }) {
+export function ChannelSettings({
+  deployment,
+  backTo,
+}: {
+  deployment: DeploymentResponse;
+  backTo: string;
+}) {
   const channels = useChannels();
   const connections = useConnections();
   if (deployment.kind !== "channel" || !deployment.channel_settings) return null;
@@ -58,6 +64,7 @@ export function ChannelSettings({ deployment }: { deployment: DeploymentResponse
     <>
       <ChannelConnectionPanel
         deployment={deployment}
+        backTo={backTo}
         settings={deployment.channel_settings}
         channelMeta={channelMeta}
         connection={connection}
@@ -70,12 +77,14 @@ export function ChannelSettings({ deployment }: { deployment: DeploymentResponse
 
 function ChannelConnectionPanel({
   deployment,
+  backTo,
   settings,
   channelMeta,
   connection,
   sameChannelConnections,
 }: {
   deployment: DeploymentResponse;
+  backTo: string;
   settings: ChannelDeploymentSettingsResponse;
   channelMeta: ChannelResponse | undefined;
   connection: ConnectionResponse | undefined;
@@ -114,7 +123,7 @@ function ChannelConnectionPanel({
           onConfirm={() =>
             remove.mutate(
               { path: { deployment_id: deployment.id } },
-              { onSuccess: () => router.replace(ROUTES.agentDeployments(deployment.app_id)) },
+              { onSuccess: () => router.replace(backTo) },
             )
           }
         />

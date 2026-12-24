@@ -4,9 +4,8 @@ import { ArrowRight, Sparkles } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { type ApprovalDecision, ERROR_CODES, type InputAction } from "@/shared/api";
 import { cx } from "@/shared/ui";
-
-import type { ApprovalDecision, InputAction } from "@/shared/api";
 
 import { AUTO_SCROLL_THRESHOLD_PX, THINKING_DOT_DELAYS } from "./chat-constants";
 import type { ChatMessage, ToolLine } from "./chat-reducer";
@@ -275,6 +274,7 @@ function AnswerStatus({ message, adminFixHref }: { message: ChatMessage; adminFi
     return <span className="text-xs text-muted">{t("widget.stopped")}</span>;
   }
   if (message.status !== "error") return null;
+  if (message.errorCode === ERROR_CODES.workflowFailed && message.text) return null;
   const key = `widget.errors.${message.errorCode ?? "unknown"}`;
   // Error codes come from the server, so the key is only known at run time.
   const text = i18n.exists(key) ? t(key as "widget.errors.unknown") : t("widget.errors.unknown");

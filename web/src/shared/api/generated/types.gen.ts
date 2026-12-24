@@ -1245,7 +1245,7 @@ export type ChannelResponse = {
  *
  * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
  */
-export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'context_too_long' | 'internal_error';
+export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'context_too_long' | 'workflow_failed' | 'internal_error';
 
 /**
  * ChatMessageRequest
@@ -4596,6 +4596,20 @@ export type NewWorkflowBotBody = {
      * Welcome Message
      */
     welcome_message?: string | null;
+};
+
+/**
+ * NewWorkflowChatBody
+ */
+export type NewWorkflowChatBody = {
+    /**
+     * Kind
+     */
+    kind: 'widget' | 'api';
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -15413,6 +15427,36 @@ export type ConnectWorkflowBotResponses = {
 };
 
 export type ConnectWorkflowBotResponse = ConnectWorkflowBotResponses[keyof ConnectWorkflowBotResponses];
+
+export type AddWorkflowChatData = {
+    body: NewWorkflowChatBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/chats/deployments';
+};
+
+export type AddWorkflowChatErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddWorkflowChatError = AddWorkflowChatErrors[keyof AddWorkflowChatErrors];
+
+export type AddWorkflowChatResponses = {
+    /**
+     * Successful Response
+     */
+    201: DeploymentResponse;
+};
+
+export type AddWorkflowChatResponse = AddWorkflowChatResponses[keyof AddWorkflowChatResponses];
 
 export type RemoveWorkflowBotData = {
     body?: never;

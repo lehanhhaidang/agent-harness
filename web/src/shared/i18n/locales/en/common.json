@@ -312,6 +312,7 @@
       "quota": "The account has no quota or credit left.",
       "invalid_request": "The provider rejected the request. Check the model name.",
       "unavailable": "The provider could not be reached.",
+      "workflow_failed": "The workflow behind this chat failed. Try again.",
       "context_too_long": "The text is longer than the model accepts.",
       "blocked_address": "This address is not allowed: it points to a private or internal network."
     },
@@ -1096,6 +1097,7 @@
     }
   },
   "deployments": {
+    "backToWorkflow": "Back to the workflow",
     "add": "Add deployment",
     "addTitle": "Add a deployment",
     "kind": "Kind",
@@ -2266,7 +2268,10 @@
       "historyHint": "Read them as {{example}}.",
       "failedText": "What to say when a run fails",
       "failedTextHint": "Empty shows a short standard sentence.",
-      "bots": "Bots",
+      "bots": "Where people write",
+      "moreSettings": "More settings",
+      "addSite": "Add a widget or API",
+      "addSiteHint": "It starts switched off. Set who may use it on its own page.",
       "botsHint": "Changes here apply at once. The bot answers once the workflow is published and on.",
       "connect": "Connect a bot",
       "connectNow": "Connect",

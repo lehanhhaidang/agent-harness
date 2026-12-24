@@ -796,7 +796,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
             gate=rate_limits,
         ),
-        chat=chat_service,
+        chat=replace(chat_service, workflows=workflow.chats.stop),
         chat_runs=chat_runs,
         chat_memory=chat_memory,
         approvals=approvals,
@@ -1201,6 +1201,15 @@ def _workflow_slice(
     )
     chat_messages = SqlWorkflowChatStore(session_factory)
     channel_queue = CeleryChannelQueue(settings.REDIS_URL)
+    answers = ChatAnswers(
+        store=chat_messages,
+        runs=parts.chat_store,
+        events=parts.chat_runs.events,
+        queue=parts.chat_queue,
+        deliver=channel_queue.enqueue_deliver_run,
+        stopped=parts.chat_runs.stop_flags.is_stop_requested,
+        clock=utcnow,
+    )
     steps = StepTools(
         resources=resources,
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
@@ -1211,7 +1220,9 @@ def _workflow_slice(
         requests=requests,
         clock=utcnow,
         channels=ConnectionWorkflowChannels(parts.connections),
-        chats=ChatReplies(chat_messages, SqlChannelDeploymentStore(session_factory), parts.chat_store),
+        chats=ChatReplies(
+            chat_messages, SqlChannelDeploymentStore(session_factory), parts.chat_store, answers, run_store
+        ),
         later=queue.enqueue_later,
         replies=run_store.reply,
         woken=RedisReplyBell(redis),
@@ -1231,16 +1242,7 @@ def _workflow_slice(
         limiter=RedisSlidingWindowLimiter(redis),
         chats=parts.chat_waits,
         posts=ConversationPosts(parts.chat_store, channel_queue.enqueue_deliver_post),
-        answers=(
-            answers := ChatAnswers(
-                store=chat_messages,
-                runs=parts.chat_store,
-                events=parts.chat_runs.events,
-                queue=parts.chat_queue,
-                deliver=channel_queue.enqueue_deliver_run,
-                clock=utcnow,
-            )
-        ),
+        answers=answers,
     )
     run_ended.target = runs.continue_after
     questions = ChatQuestions(SqlChatQuestions(session_factory), runs.continue_after)
