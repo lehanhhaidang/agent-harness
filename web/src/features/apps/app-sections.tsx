@@ -2,6 +2,7 @@
 
 import { AppToolsSection } from "@/features/app-tools";
 import { AuditLogPage } from "@/features/audit";
+import { ConversationsPage } from "@/features/conversations";
 import { AppKnowledgePanel } from "@/features/knowledge";
 import { PromptPage } from "@/features/prompt";
 import { AppsAsToolsPage } from "@/features/tools";
@@ -43,6 +44,10 @@ export function WorkspaceAppsAsToolsPage() {
 
 export function WorkspaceAuditLogPage() {
   return <AuditLogPage apps={useApps().data ?? []} />;
+}
+
+export function AppConversationsPage({ appId }: { appId: string }) {
+  return <ConversationsPage appId={appId} />;
 }
 
 export function AppUsagePage({ appId }: { appId: string }) {

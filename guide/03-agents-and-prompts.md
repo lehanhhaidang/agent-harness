@@ -15,6 +15,7 @@ The agent's menu:
 - **Knowledge:** the knowledge bases the agent searches. See [08-knowledge-bases.md](08-knowledge-bases.md).
 - **Tools:** the tools the agent may use. See [11-tools.md](11-tools.md).
 - **Deployments:** how people reach the agent. See [04-deployments.md](04-deployments.md).
+- **Conversations:** what people asked and how the agent answered.
 - **Usage:** messages and tokens per day.
 - **Settings:** the agent's name.
 
@@ -84,6 +85,16 @@ Everyone who can chat with an agent gets the same prompt, knowledge, and tools. 
 ## Usage
 
 The agent's **Usage** page shows, per day in UTC, over the last 7, 30, or 90 days: messages, failed messages, input tokens, output tokens, and cached tokens.
+
+## Conversations
+
+The agent's **Conversations** page lists what people asked it, last active first. Filter by deployment, day, or failed answers, or search in questions, answers, and user ids.
+
+Open a conversation to read it with the sources, the tools that were called with their data, the model, tokens, and time of each answer. Sources and tools show here even when you hide them from users.
+
+- Only owners and admins can read conversations.
+- Playground chats, evaluations, workflow runs, and calls from other agents are not listed.
+- Conversations are kept until someone deletes them. One that a user deletes is gone here too.
 
 ## Deleting an agent
 

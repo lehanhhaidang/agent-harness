@@ -275,6 +275,7 @@ class Seeder:
             "deployment_id": api,
             "api-keys/key_id": key["id"],
             "approvals/request_id": self.approval(UUID(app), UUID(api)),
+            "conversation_id": self.conversation,
             "signing-keys/key_id": self.signing_key(api),
             "account_id": self.post("/members", member)["account_id"],
             "provider_id": self.post("/providers/custom", {"label": "Lan", "base_url": LLM_URL})["id"],
@@ -293,7 +294,7 @@ class Seeder:
         self.row(user)
         chat = {**scope, "end_user_id": user.id}
         conversation = Conversation(**chat, deployment_id=deployment)
-        self.row(conversation)
+        self.conversation = self.row(conversation)
         message = Message(**chat, conversation_id=conversation.id, deployment_id=deployment, query="How much?")
         self.row(message)
         return self.row(

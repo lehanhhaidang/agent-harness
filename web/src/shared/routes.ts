@@ -8,6 +8,10 @@ export const ROUTES = {
   agentKnowledge: (appId: string) => `/agents/${appId}/knowledge`,
   agentTools: (appId: string) => `/agents/${appId}/tools`,
   agentDeployments: (appId: string) => `/agents/${appId}/deployments`,
+  agentConversations: (appId: string, conversationId?: string) =>
+    conversationId
+      ? `/agents/${appId}/conversations?conversation=${encodeURIComponent(conversationId)}`
+      : `/agents/${appId}/conversations`,
   agentDeployment: (appId: string, deploymentId: string) =>
     `/agents/${appId}/deployments/${deploymentId}`,
 

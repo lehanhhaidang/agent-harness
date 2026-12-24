@@ -11,6 +11,7 @@ import {
   ChevronsUpDown,
   Cpu,
   Globe,
+  MessagesSquare,
   Settings,
   Sparkles,
   Wrench,
@@ -49,11 +50,14 @@ const APP_NAV_GROUPS = [
     label: "appNav.ship",
     items: [
       { segment: "deployments", label: "appNav.deployments", icon: Globe },
+      { segment: "conversations", label: "appNav.conversations", icon: MessagesSquare },
       { segment: "usage", label: "appNav.usage", icon: BarChart3 },
       { segment: "settings", label: "appNav.settings", icon: Settings },
     ],
   },
 ] as const;
+/** Sections that show two things side by side. */
+const WIDE_SECTIONS = new Set(["prompt", "conversations"]);
 const APP_NAV = [...APP_NAV_GROUPS[0].items, ...APP_NAV_GROUPS[1].items] as const;
 
 /** Top-level section of the current app path, e.g. `deployments` for `/agents/1/deployments/2`. */
@@ -73,7 +77,7 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
   const pathname = usePathname();
   useRefreshReadinessOnChange(appId);
   const base = `/agents/${appId}`;
-  const widthClass = sectionOf(pathname, base) === "prompt" ? "max-w-6xl" : "max-w-5xl";
+  const widthClass = WIDE_SECTIONS.has(sectionOf(pathname, base)) ? "max-w-6xl" : "max-w-5xl";
 
   return (
     <div className="flex min-h-screen flex-1 flex-col md:flex-row">

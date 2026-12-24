@@ -28,6 +28,7 @@ class Conversation(IdMixin, TimestampMixin, TypeBase):
             "end_user_id",
             "updated_at",
         ),
+        Index("ix_conversations_workspace_app_updated", "workspace_id", "app_id", "updated_at", "id"),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
