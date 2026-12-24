@@ -518,6 +518,15 @@ export const zConversationSummaryResponse = z.object({
 });
 
 /**
+ * ConversationUserResponse
+ */
+export const zConversationUserResponse = z.object({
+    is_anonymous: z.boolean(),
+    name: z.string().nullable(),
+    subject: z.string()
+});
+
+/**
  * CreateConnectionBody
  */
 export const zCreateConnectionBody = z.object({
@@ -694,6 +703,29 @@ export const zAppDeletionResponse = z.object({
     channels: z.array(zAppChannelResponse),
     conversation_count: z.int(),
     used_by: z.array(zAppUseResponse)
+});
+
+/**
+ * ConversationDeploymentResponse
+ */
+export const zConversationDeploymentResponse = z.object({
+    id: z.uuid(),
+    kind: zDeploymentKind,
+    name: z.string()
+});
+
+/**
+ * ConversationRowResponse
+ */
+export const zConversationRowResponse = z.object({
+    created_at: z.iso.datetime(),
+    deployment: zConversationDeploymentResponse,
+    failed_count: z.int(),
+    id: z.uuid(),
+    message_count: z.int(),
+    title: z.string().nullable(),
+    updated_at: z.iso.datetime(),
+    user: zConversationUserResponse
 });
 
 /**
@@ -3186,6 +3218,50 @@ export const zToolCallStarted = z.object({
 export const zToolCallStatus = z.enum(['succeeded', 'failed']);
 
 /**
+ * LoggedToolCallResponse
+ */
+export const zLoggedToolCallResponse = z.object({
+    arguments: z.record(z.string(), z.unknown()),
+    error_code: z.string().nullable(),
+    label: z.string().nullable(),
+    latency_ms: z.int(),
+    position: z.int(),
+    result: z.string(),
+    status: zToolCallStatus,
+    tool: z.string()
+});
+
+/**
+ * LoggedMessageResponse
+ */
+export const zLoggedMessageResponse = z.object({
+    answer: z.string(),
+    attachments: z.array(z.string()),
+    created_at: z.iso.datetime(),
+    error_code: z.string().nullable(),
+    input_tokens: z.int(),
+    latency_ms: z.int().nullable(),
+    model_name: z.string().nullable(),
+    model_provider: z.string().nullable(),
+    output_tokens: z.int(),
+    prompt_version: z.int().nullable(),
+    query: z.string(),
+    questions: z.array(zAnsweredQuestionResponse),
+    run_id: z.uuid(),
+    sources: z.array(zRetrievedSource),
+    status: zMessageStatus,
+    tool_calls: z.array(zLoggedToolCallResponse)
+});
+
+/**
+ * ConversationDetailResponse
+ */
+export const zConversationDetailResponse = z.object({
+    conversation: zConversationRowResponse,
+    messages: z.array(zLoggedMessageResponse)
+});
+
+/**
  * ToolCallFinished
  *
  * A tool call ended. Its result is not sent: it is stored on the message for admins.
@@ -4211,6 +4287,37 @@ export const zUpdateAppPath = z.object({
  * Successful Response
  */
 export const zUpdateAppResponse = zAppResponse;
+
+export const zListAppConversationsPath = z.object({
+    app_id: z.uuid()
+});
+
+export const zListAppConversationsQuery = z.object({
+    deployment_id: z.uuid().nullish(),
+    since: z.iso.datetime().nullish(),
+    until: z.iso.datetime().nullish(),
+    search: z.string().max(200).optional().default(''),
+    failed: z.boolean().optional().default(false),
+    before: z.uuid().nullish(),
+    limit: z.int().gte(1).lte(100).optional().default(50)
+});
+
+/**
+ * Response List App Conversations
+ *
+ * Successful Response
+ */
+export const zListAppConversationsResponse = z.array(zConversationRowResponse);
+
+export const zGetAppConversationPath = z.object({
+    app_id: z.uuid(),
+    conversation_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAppConversationResponse = zConversationDetailResponse;
 
 export const zPreviewAppDeletionPath = z.object({
     app_id: z.uuid()

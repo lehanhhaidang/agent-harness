@@ -113,6 +113,7 @@ from repositories.channels.connection_repository import (
     SqlConnectionUsages,
 )
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
+from repositories.chat.conversation_log_repository import SqlConversationLogStore
 from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.default_embedding_repository import SqlDefaultEmbeddingStore
@@ -165,6 +166,7 @@ from services.channels.chat import ChannelChatService, ChannelDeploymentLifecycl
 from services.channels.contracts import ConnectionId
 from services.channels.service import ConnectionService
 from services.chat.compaction import ConversationMemory
+from services.chat.logs import ConversationLogService
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
@@ -315,6 +317,7 @@ class ApplicationServices:
     api_keys: ApiKeyService
     api_admission: ApiAdmissionService
     usage: UsageService
+    conversation_logs: ConversationLogService
     files: FileService
     embeddings: EmbeddingService
     evaluation: EvaluationService
@@ -752,6 +755,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             clock=utcnow,
         ),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
+        conversation_logs=ConversationLogService(SqlConversationLogStore(session_factory), approvals),
         files=files,
         embeddings=embeddings,
         evaluation=evaluation.scoring,

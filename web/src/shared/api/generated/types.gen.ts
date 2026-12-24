@@ -1691,6 +1691,34 @@ export type ContextWindowResponse = {
 };
 
 /**
+ * ConversationDeploymentResponse
+ */
+export type ConversationDeploymentResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    kind: DeploymentKind;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ConversationDetailResponse
+ */
+export type ConversationDetailResponse = {
+    conversation: ConversationRowResponse;
+    /**
+     * Messages
+     *
+     * Oldest first.
+     */
+    messages: Array<LoggedMessageResponse>;
+};
+
+/**
  * ConversationMessagesResponse
  */
 export type ConversationMessagesResponse = {
@@ -1699,6 +1727,40 @@ export type ConversationMessagesResponse = {
      * Messages
      */
     messages: Array<StoredMessageResponse>;
+};
+
+/**
+ * ConversationRowResponse
+ */
+export type ConversationRowResponse = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    deployment: ConversationDeploymentResponse;
+    /**
+     * Failed Count
+     */
+    failed_count: number;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Message Count
+     */
+    message_count: number;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Updated At
+     *
+     * When the last question was asked.
+     */
+    updated_at: string;
+    user: ConversationUserResponse;
 };
 
 /**
@@ -1721,6 +1783,26 @@ export type ConversationSummaryResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * ConversationUserResponse
+ */
+export type ConversationUserResponse = {
+    /**
+     * Is Anonymous
+     */
+    is_anonymous: boolean;
+    /**
+     * Name
+     *
+     * The verified `name` claim, when the host sends one.
+     */
+    name: string | null;
+    /**
+     * Subject
+     */
+    subject: string;
 };
 
 /**
@@ -3675,6 +3757,120 @@ export type LockWorkspaceRequest = {
      * Locked
      */
     locked: boolean;
+};
+
+/**
+ * LoggedMessageResponse
+ */
+export type LoggedMessageResponse = {
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Attachments
+     *
+     * File names.
+     */
+    attachments: Array<string>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Latency Ms
+     */
+    latency_ms: number | null;
+    /**
+     * Model Name
+     */
+    model_name: string | null;
+    /**
+     * Model Provider
+     */
+    model_provider: string | null;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Prompt Version
+     */
+    prompt_version: number | null;
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Questions
+     */
+    questions: Array<AnsweredQuestionResponse>;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Sources
+     *
+     * The cited ones, also when the app hides sources.
+     */
+    sources: Array<RetrievedSource>;
+    status: MessageStatus;
+    /**
+     * Tool Calls
+     *
+     * In call order, also when the app hides them.
+     */
+    tool_calls: Array<LoggedToolCallResponse>;
+};
+
+/**
+ * LoggedToolCallResponse
+ */
+export type LoggedToolCallResponse = {
+    /**
+     * Arguments
+     */
+    arguments: {
+        [key: string]: unknown;
+    };
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Label
+     */
+    label: string | null;
+    /**
+     * Latency Ms
+     */
+    latency_ms: number;
+    /**
+     * Position
+     *
+     * Characters (code points) of `answer` written before the call.
+     */
+    position: number;
+    /**
+     * Result
+     *
+     * What the model received.
+     */
+    result: string;
+    status: ToolCallStatus;
+    /**
+     * Tool
+     */
+    tool: string;
 };
 
 /**
@@ -8404,6 +8600,111 @@ export type UpdateAppResponses = {
 };
 
 export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
+
+export type ListAppConversationsData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+    };
+    query?: {
+        /**
+         * Deployment Id
+         */
+        deployment_id?: string | null;
+        /**
+         * Since
+         *
+         * Last active at this moment or later.
+         */
+        since?: string | null;
+        /**
+         * Until
+         *
+         * Last active before this moment.
+         */
+        until?: string | null;
+        /**
+         * Search
+         *
+         * In the title, the user's id, questions, and answers.
+         */
+        search?: string;
+        /**
+         * Failed
+         *
+         * Only conversations with a failed answer.
+         */
+        failed?: boolean;
+        /**
+         * Before
+         *
+         * The last conversation received, for the next page.
+         */
+        before?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/console/api/apps/{app_id}/conversations';
+};
+
+export type ListAppConversationsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAppConversationsError = ListAppConversationsErrors[keyof ListAppConversationsErrors];
+
+export type ListAppConversationsResponses = {
+    /**
+     * Response List App Conversations
+     *
+     * Successful Response
+     */
+    200: Array<ConversationRowResponse>;
+};
+
+export type ListAppConversationsResponse = ListAppConversationsResponses[keyof ListAppConversationsResponses];
+
+export type GetAppConversationData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: string;
+        /**
+         * Conversation Id
+         */
+        conversation_id: string;
+    };
+    query?: never;
+    url: '/console/api/apps/{app_id}/conversations/{conversation_id}';
+};
+
+export type GetAppConversationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAppConversationError = GetAppConversationErrors[keyof GetAppConversationErrors];
+
+export type GetAppConversationResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConversationDetailResponse;
+};
+
+export type GetAppConversationResponse = GetAppConversationResponses[keyof GetAppConversationResponses];
 
 export type PreviewAppDeletionData = {
     body?: never;

@@ -7,6 +7,7 @@ export {
   AppPromptPage,
   AppSettingsPage,
   AppToolsPage,
+  AppConversationsPage,
   AppUsagePage,
   WorkspaceAppsAsToolsPage,
   WorkspaceAuditLogPage,
