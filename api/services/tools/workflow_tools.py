@@ -27,7 +27,9 @@ from services.chat.contracts import RunId, RunTool, ToolCall, ToolOutcome, Workf
 from services.providers.contracts import FormField
 from services.tools.contracts import ToolContext, ToolDefinition, ToolHints, ToolsError
 from services.workflows.contracts import WorkflowId, WorkflowsError
+from services.workflows.reports import DEFAULT_FAILED_TEXT, Report
 from services.workflows.run_contracts import (
+    TERMINAL,
     AgentResult,
     AgentStart,
     InvalidInputsError,
@@ -38,6 +40,8 @@ from services.workflows.run_contracts import (
 WorkflowToolId = NewType("WorkflowToolId", UUID)
 WORKFLOW_PREFIX = "workflow"
 TOOL_NAME_START = f"{WORKFLOW_PREFIX}{SEPARATOR}"
+NOTIFY, NOTIFY_TEXT, NOTIFY_FAILED_TEXT = "notify", "notify_text", "notify_failed_text"
+WILL_REPORT = "Its result will be posted here when it ends, so the user needs to do nothing."
 STARTED_GUIDANCE = (
     "This starts a background job and returns at once, without its result. Tell the user that it has started, never "
     "that it is done."
@@ -128,6 +132,10 @@ class WorkflowStarter(Protocol):
         """How the run stands; None when it is gone."""
         ...
 
+    def report_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId, report: Report) -> bool:
+        """Have the run report to the conversation when it ends. False when it already ended."""
+        ...
+
     def stop_for_agent(self, workspace_id: WorkspaceId, run_id: UUID) -> None: ...
 
 
@@ -151,6 +159,9 @@ class LateWorkflowStarter:
 
     def result_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> AgentResult | None:
         return self.target.result_for_agent(workspace_id, run_id)
+
+    def report_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId, report: Report) -> bool:
+        return self.target.report_for_agent(workspace_id, run_id, report)
 
     def stop_for_agent(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
         self.target.stop_for_agent(workspace_id, run_id)
@@ -184,6 +195,30 @@ def workflow_tool_settings(max_wait_seconds: int) -> tuple[FormField, ...]:
             default="stop",
             options=("stop", "keep"),
             help="Only with result. stop: the workflow stops too. keep: it goes on.",
+        ),
+        FormField(
+            NOTIFY,
+            "Post the result to the conversation",
+            FieldType.SELECT,
+            default="off",
+            options=("off", "on"),
+            help="on: when the agent does not wait, or stopped waiting, the conversation gets a message when the "
+            "workflow ends. No AI writes it.",
+        ),
+        FormField(
+            NOTIFY_TEXT,
+            "Text of that message",
+            FieldType.TEXT,
+            required=False,
+            placeholder="Your refund is ready: {{refund}}",
+            help="{{name}} is the End step's output of that name. Empty: every output on its own line.",
+        ),
+        FormField(
+            NOTIFY_FAILED_TEXT,
+            "Text when the workflow did not succeed",
+            FieldType.TEXT,
+            required=False,
+            default=DEFAULT_FAILED_TEXT,
         ),
     )
 
@@ -273,6 +308,7 @@ class WorkflowToolService:
         if chat.conversation is not None:
             chat_agent, conversation = chat.conversation
             origin |= {"chat_agent_id": str(chat_agent), "conversation_id": str(conversation)}
+        report = _report(context, chat)
         try:
             run_id = self.workflows.start_for_agent(
                 AgentStart(
@@ -287,6 +323,7 @@ class WorkflowToolService:
                     },
                     chain=chat.chain,
                     origin=origin,
+                    report=None if _waits(context) else report,
                 )
             )
         except InvalidInputsError as error:
@@ -300,27 +337,35 @@ class WorkflowToolService:
                 ToolErrorCode.WORKFLOW_UNAVAILABLE, "This job is turned off, so nothing was started. Tell the user."
             )
         if _waits(context):
-            return self._result(context, run_id, call)
-        return ToolOutcome.ok(json.dumps({"status": "started", "run_id": str(run_id), "note": STARTED_GUIDANCE}))
+            return self._result(context, run_id, call, report)
+        return _going_on("started", run_id, STARTED_GUIDANCE, report)
 
-    def _result(self, context: ToolContext, run_id: WorkflowRunId, call: ToolCall) -> ToolOutcome:
+    def _result(
+        self, context: ToolContext, run_id: WorkflowRunId, call: ToolCall, report: Report | None
+    ) -> ToolOutcome:
         """The run's outputs when it ended; otherwise wait, unless the wait is already over."""
+        too_late = call.answer is not None and call.answer.timed_out
+        if too_late and report and self.workflows.report_for_agent(context.workspace_id, run_id, report):
+            return _going_on("running", run_id, STILL_RUNNING, report)  # it tells the conversation, not the model
         found = self.workflows.result_for_agent(context.workspace_id, run_id)
-        if found is None:
-            return ToolOutcome.error(ToolErrorCode.WORKFLOW_FAILED, "The job is gone, so its result cannot be read.")
-        if found.status is WorkflowRunStatus.SUCCEEDED:
-            return ToolOutcome.ok(
-                json.dumps({"status": "succeeded", "outputs": found.outputs}, ensure_ascii=False, default=str)
-            )
-        if found.status is WorkflowRunStatus.STOPPED:
-            return ToolOutcome.error(ToolErrorCode.WORKFLOW_STOPPED, "The job was stopped before it finished.")
-        if found.status is WorkflowRunStatus.FAILED:
-            why = f" Reason: {found.message}" if found.message else ""
-            return ToolOutcome.error(ToolErrorCode.WORKFLOW_FAILED, f"The job did not succeed.{why}")
-        if call.answer is not None and call.answer.timed_out:
-            return ToolOutcome.ok(json.dumps({"status": "running", "run_id": str(run_id), "note": STILL_RUNNING}))
+        if found is None or found.status in TERMINAL:
+            return _ended(found)
+        if too_late:
+            return _going_on("running", run_id, STILL_RUNNING, None)
         seconds = int(float(context.settings.get(WAIT_SECONDS) or SUGGESTED_WAIT_SECONDS))
         return ToolOutcome(wait=WorkflowWait(run_id, seconds, context.settings.get(ON_STOP) != "keep"))
+
+
+def _ended(found: AgentResult | None) -> ToolOutcome:
+    if found is None:
+        return ToolOutcome.error(ToolErrorCode.WORKFLOW_FAILED, "The job is gone, so its result cannot be read.")
+    if found.status is WorkflowRunStatus.SUCCEEDED:
+        result = {"status": "succeeded", "outputs": found.outputs}
+        return ToolOutcome.ok(json.dumps(result, ensure_ascii=False, default=str))
+    if found.status is WorkflowRunStatus.STOPPED:
+        return ToolOutcome.error(ToolErrorCode.WORKFLOW_STOPPED, "The job was stopped before it finished.")
+    why = f" Reason: {found.message}" if found.message else ""
+    return ToolOutcome.error(ToolErrorCode.WORKFLOW_FAILED, f"The job did not succeed.{why}")
 
 
 def tool_name(label: str) -> str:
@@ -332,6 +377,19 @@ def _checked(label: str, description: str) -> tuple[str, str]:
     if not label or not description:
         raise WorkflowToolInvalidError("The name and the description are required.")
     return label, description
+
+
+def _report(context: ToolContext, chat: CallingChat) -> Report | None:
+    """What to tell the conversation later; None when the admin did not ask for it or nobody sees one."""
+    if context.settings.get(NOTIFY) != "on" or chat.conversation is None:
+        return None
+    text, failed = context.settings.get(NOTIFY_TEXT, ""), context.settings.get(NOTIFY_FAILED_TEXT, "")
+    return Report(chat.conversation[1], text, failed)
+
+
+def _going_on(status: str, run_id: WorkflowRunId, note: str, report: Report | None) -> ToolOutcome:
+    note = f"{note} {WILL_REPORT}" if report else note
+    return ToolOutcome.ok(json.dumps({"status": status, "run_id": str(run_id), "note": note}))
 
 
 def _waits(context: ToolContext) -> bool:

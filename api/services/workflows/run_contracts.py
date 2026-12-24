@@ -17,6 +17,7 @@ from uuid import UUID
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 from services.workflows.contracts import WorkflowId, WorkflowsError
+from services.workflows.reports import Report
 
 WorkflowRunId = NewType("WorkflowRunId", UUID)
 
@@ -43,6 +44,8 @@ class NewRun:
     reserved_id: WorkflowRunId | None = None
     skipped: str | None = None
     """Why this scheduled run never starts; it is stored as `skipped`, only for the history."""
+    report: Report | None = None
+    """What to tell a conversation when the run ends."""
 
 
 class AlreadyQueuedError(Exception):
@@ -88,6 +91,8 @@ class RunRecord:
     error_message: str | None
     stop_requested: bool
     execution: Mapping[str, Any] = field(default_factory=dict)
+    report: Report | None = None
+    """What a conversation still has to be told."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +223,8 @@ class AgentStart:
     """Ids of the agents and workflows that led here."""
     origin: Mapping[str, str]
     """What the run's page shows about the call: the agent, and the conversation when admins can open it."""
+    report: Report | None = None
+    """What to tell the conversation when the run ends."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,6 +240,12 @@ class AgentResult:
 
 
 # ---------- ports ----------
+
+
+class ConversationWriter(Protocol):
+    def post(self, workspace_id: WorkspaceId, conversation_id: UUID, message_id: UUID, text: str) -> None:
+        """Add a message of the agent to a conversation, unless it is gone. Safe to repeat with one `message_id`."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -403,6 +416,16 @@ class WorkflowRunStore(Protocol):
         ...
 
     def mark_notified(self, run_id: WorkflowRunId) -> None: ...
+
+    def request_report(self, run_id: WorkflowRunId, report: Report) -> bool:
+        """Have a run that has not ended report. True when it will, or already did; False when it ended before."""
+        ...
+
+    def unreported(self, before: datetime, limit: int) -> list[WorkflowRunId]:
+        """Runs that ended before `before` and still have to report."""
+        ...
+
+    def mark_reported(self, run_id: WorkflowRunId) -> None: ...
 
     def has_open(self, workflow_id: WorkflowId) -> bool:
         """Whether a run of the workflow is queued, running, or waiting."""

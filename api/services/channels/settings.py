@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
+from uuid import UUID
 
 from enums.channels import (
     ChannelAccessMode,
@@ -115,6 +116,18 @@ class ChannelSeenChatStore(Protocol):
     def list(self, workspace_id: WorkspaceId, connection_id: ConnectionId, *, limit: int = 50) -> list[ChatInfo]: ...
 
 
+@dataclass(frozen=True, slots=True)
+class PostedMessage:
+    """A message the agent added to a channel conversation without being asked (spec W10-03b)."""
+
+    deployment_id: DeploymentId
+    scope: str
+    """Where the conversation is, such as `private:42`."""
+    subject: str
+    """Whose it is, such as `telegram:42`."""
+    text: str
+
+
 class ChannelDeploymentStore(Protocol):
     """Queries and updates `channel` deployments for inbound routing and the background runner."""
 
@@ -123,6 +136,10 @@ class ChannelDeploymentStore(Protocol):
     def find_by_connection(
         self, workspace_id: WorkspaceId, connection_id: ConnectionId
     ) -> ChannelDeploymentTarget | None: ...
+
+    def posted(self, message_id: UUID) -> PostedMessage | None:
+        """None when it is gone or not in a channel conversation."""
+        ...
 
     def list_active_runner_targets(self) -> list[ChannelDeploymentTarget]:
         """Every enabled `channel` deployment receiving via `polling` or `gateway`, across all workspaces."""

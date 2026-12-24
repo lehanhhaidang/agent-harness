@@ -23,6 +23,7 @@ from models.workflows import WorkflowNodeAttempt as History
 from models.workflows import WorkflowPin as Fixture
 from repositories.workspace_access import workspace_open
 from services.workflows.contracts import WorkflowId
+from services.workflows.reports import Report
 from services.workflows.run_contracts import (
     SILENT,
     TERMINAL,
@@ -63,6 +64,8 @@ class SqlWorkflowRunStore:
             finished_at=utcnow() if new.skipped else None,
             graph=dict(new.graph),
             execution=dict(new.execution),
+            report=new.report.to_dict() if new.report else {},
+            report_pending=new.report is not None,
             start=dict(new.start),
             started_by=new.started_by,
         )
@@ -520,6 +523,29 @@ class SqlWorkflowRunStore:
         with self._sessions.begin() as session:
             session.execute(update(WorkflowRun).where(WorkflowRun.id == run_id).values(notify_pending=False))
 
+    def request_report(self, run_id: WorkflowRunId, report: Report) -> bool:
+        with self._sessions.begin() as session:
+            row = session.scalar(select(WorkflowRun).where(WorkflowRun.id == run_id).with_for_update())
+            if row is None or (row.status in TERMINAL and not row.report):
+                return False
+            if not row.report:
+                row.report, row.report_pending = report.to_dict(), True
+            return True
+
+    def unreported(self, before: datetime, limit: int) -> list[WorkflowRunId]:
+        with self._sessions() as session:
+            ids = session.scalars(
+                select(WorkflowRun.id)
+                .where(WorkflowRun.report_pending, WorkflowRun.finished_at < before)
+                .order_by(WorkflowRun.finished_at)
+                .limit(limit)
+            )
+            return [WorkflowRunId(i) for i in ids]
+
+    def mark_reported(self, run_id: WorkflowRunId) -> None:
+        with self._sessions.begin() as session:
+            session.execute(update(WorkflowRun).where(WorkflowRun.id == run_id).values(report_pending=False))
+
     def has_open(self, workflow_id: WorkflowId) -> bool:
         with self._sessions() as session:
             found = session.scalar(
@@ -634,6 +660,7 @@ def _record(row: WorkflowRun) -> RunRecord:
         workspace_id=WorkspaceId(row.workspace_id),
         graph=dict(row.graph),
         execution=dict(row.execution),
+        report=Report.from_dict(row.report) if row.report_pending else None,
         start=dict(row.start),
         outputs=dict(row.outputs),
         error_message=row.error_message,

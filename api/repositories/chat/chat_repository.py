@@ -46,6 +46,9 @@ from services.chat.events import Usage
 from services.chat.usage import DailyUsage
 from services.files.contracts import FileId
 
+NO_QUESTION = "(A background job reported.)"
+"""Stands for the question of a posted message whose turn before it is not in the history."""
+
 
 def run_record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -> RunRecord:
     return RunRecord(
@@ -74,6 +77,20 @@ def run_record(message: Message, attachment_file_ids: tuple[FileId, ...] = ()) -
         ),
         latency_ms=message.latency_ms or 0,
     )
+
+
+def _with_posts(turns: list[Turn]) -> list[Turn]:
+    """Messages the agent added without a question become part of the answer before them: models refuse an empty
+    question. The turn takes the later id, so a summary that covers it covers both."""
+    told: list[Turn] = []
+    for turn in turns:
+        if turn.query:
+            told.append(turn)
+        elif told:
+            told[-1] = replace(told[-1], answer=f"{told[-1].answer}\n\n{turn.answer}", run_id=turn.run_id)
+        else:
+            told.append(replace(turn, query=NO_QUESTION))
+    return told
 
 
 def outcome_values(result: RunOutcome) -> dict[str, Any]:
@@ -282,6 +299,33 @@ class SqlChatStore:
                 )
             return RunId(row.id)
 
+    def post(self, workspace_id: WorkspaceId, conversation_id: ConversationId, message_id: RunId, text: str) -> bool:
+        now = utcnow()
+        with self._sessions.begin() as session:
+            conversation = session.scalar(
+                select(Conversation)
+                .where(Conversation.id == conversation_id, Conversation.workspace_id == workspace_id)
+                .with_for_update()
+            )
+            if conversation is None:
+                return False
+            if session.get(Message, message_id) is None:
+                row = Message(
+                    workspace_id=workspace_id,
+                    app_id=conversation.app_id,
+                    deployment_id=conversation.deployment_id,
+                    conversation_id=conversation.id,
+                    end_user_id=conversation.end_user_id,
+                    query="",
+                    status=MessageStatus.SUCCEEDED,
+                    answer=text,
+                    finished_at=now,
+                )
+                row.id = message_id
+                session.add(row)
+                conversation.updated_at = now
+            return conversation.scope is not None
+
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
         with self._sessions() as session:
             row = session.scalar(select(Message).where(Message.id == run_id, *_owned(owner)))
@@ -436,15 +480,17 @@ class SqlChatStore:
             statement = statement.where(or_(unfinished.is_(None), Message.created_at < unfinished))
         with self._sessions() as session:
             rows = session.execute(statement).all()
-        return [
-            Turn(
-                query=query,
-                answer=without_citations(answer, [source_record(item) for item in sources or ()]),
-                tool_calls=tuple(_tool_call(item) for item in calls or ()),
-                run_id=RunId(message_id),
-            )
-            for message_id, query, answer, calls, sources in reversed(rows)
-        ]
+        return _with_posts(
+            [
+                Turn(
+                    query=query,
+                    answer=without_citations(answer, [source_record(item) for item in sources or ()]),
+                    tool_calls=tuple(_tool_call(item) for item in calls or ()),
+                    run_id=RunId(message_id),
+                )
+                for message_id, query, answer, calls, sources in reversed(rows)
+            ]
+        )
 
     def finish(self, run_id: RunId, status: MessageStatus, answer: str, result: RunOutcome) -> None:
         statement = (
@@ -527,6 +573,7 @@ class SqlUsageStore:
                 Message.app_id == app_id,
                 Message.created_at >= since,
                 Message.status.in_(TERMINAL_STATUSES),
+                Message.query != "",  # what a background job posted
                 # An evaluation reports its own tokens; this is what the agent's users cost.
                 Message.deployment_id.not_in(
                     select(Deployment.id).where(

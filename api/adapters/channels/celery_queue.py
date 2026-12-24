@@ -7,6 +7,7 @@ from celery import Celery
 from adapters.queue.names import (
     CELERY_APP_NAME,
     DEFAULT_QUEUE,
+    TASK_CHANNEL_DELIVER_POST,
     TASK_CHANNEL_DELIVER_RUN,
     TASK_CHANNEL_HANDLE_BUTTON,
     TASK_CHANNEL_HANDLE_MESSAGE,
@@ -32,3 +33,6 @@ class CeleryChannelQueue:
 
     def enqueue_deliver_run(self, run_id: RunId) -> None:
         self._celery.send_task(TASK_CHANNEL_DELIVER_RUN, args=[str(run_id)], queue=DEFAULT_QUEUE)
+
+    def enqueue_deliver_post(self, message_id: RunId) -> None:
+        self._celery.send_task(TASK_CHANNEL_DELIVER_POST, args=[str(message_id)], queue=DEFAULT_QUEUE)

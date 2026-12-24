@@ -149,9 +149,11 @@ function ApprovalRow({ approval }: { approval: ApprovalResponse }) {
           {approval.recent.map((turn, index) => (
             // The turns of a request never change, so the position identifies one.
             <li key={index} className="flex flex-col gap-1">
-              <p className="whitespace-pre-wrap">
-                <span className="text-muted">{t("approvals.user")}</span> {turn.query}
-              </p>
+              {turn.query ? (
+                <p className="whitespace-pre-wrap">
+                  <span className="text-muted">{t("approvals.user")}</span> {turn.query}
+                </p>
+              ) : null}
               {turn.answer ? (
                 <p className="whitespace-pre-wrap">
                   <span className="text-muted">{t("approvals.assistant")}</span> {turn.answer}

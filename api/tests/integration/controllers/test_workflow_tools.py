@@ -53,6 +53,7 @@ class World:
         self.arguments: dict[str, Any] = {"order_id": "A-7"}
         self.offered: list[dict[str, Any]] = []
         self.told: list[str] = []
+        self.seen: list[ModelMessage] = []
         self.workflow = self.publish(
             [node("start", "start", inputs=INPUTS), node("note", "template", text=NOTE), node("end", "end")],
             [edge("start", "note"), edge("note", "end")],
@@ -72,6 +73,7 @@ class World:
     def _install(self) -> None:
         async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
             returns = [str(p.content) for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+            self.seen = messages
             self.offered = [{"name": t.name, "schema": t.parameters_json_schema} for t in info.function_tools]
             if returns or not self.offered:
                 self.told = returns

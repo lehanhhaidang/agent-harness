@@ -178,3 +178,21 @@ it("opens a conversation with its tool data, model, and errors", async () => {
   const back = detail.getByRole("link", { name: "Back to the list" });
   expect(back.getAttribute("href")).toBe(`/agents/${APP}/conversations`);
 });
+
+it("shows what a background job posted as an answer without a question", async () => {
+  query = `conversation=${id(1)}`;
+  const posted: LoggedMessageResponse = {
+    ...answered,
+    query: "",
+    answer: "Refund ready.",
+    tool_calls: [],
+    attachments: [],
+  };
+  open(() => [row(1)], { conversation: row(1), messages: [posted] });
+
+  const detail = within(await screen.findByRole("region", { name: "Conversation" }));
+  await detail.findByText("Refund ready.");
+  expect(detail.getByText("Posted by a background job")).toBeTruthy();
+  expect(detail.queryByText("User")).toBeNull();
+  expect(detail.queryByRole("button", { name: /question set/i })).toBeNull();
+});

@@ -87,6 +87,10 @@ EXPIRED_BUTTON_REPLY = "This button is no longer active."
 UNEXPECTED_ERROR_REPLY = "Something went wrong. Try again."
 
 
+POSTED = "posted"
+"""The claim of a message sent without being asked."""
+
+
 @dataclass(frozen=True, slots=True)
 class ButtonActionData:
     deployment_id: DeploymentId
@@ -155,6 +159,8 @@ class ChannelInboundQueue(Protocol):
     def enqueue_button(self, deployment_id: DeploymentId, press: InboundButtonPress) -> None: ...
 
     def enqueue_deliver_run(self, run_id: RunId) -> None: ...
+
+    def enqueue_deliver_post(self, message_id: RunId) -> None: ...
 
 
 # ---------- deployment lifecycle hooks ----------
@@ -496,6 +502,17 @@ class ChannelChatService:
             self._send_text(target, pending.chat_id, event.message or UNEXPECTED_ERROR_REPLY, markdown=False)
         elif isinstance(event, InputRequired):
             self._handle_input_required(target, run_id, event.requests, replace(pending, read_from=outcome.cursor))
+
+    def deliver_post(self, message_id: RunId) -> None:
+        """Send a message the agent added without being asked, once, unless the person may no longer use the bot."""
+        post = self.deployments.posted(message_id)
+        target = self.deployments.get_target(post.deployment_id) if post else None
+        if post is None or target is None or not target.enabled:
+            return
+        if not self._user_allowed(target, post.subject.partition(":")[2]):
+            return
+        if self.state.claim_delivery(message_id, POSTED, ttl_seconds=PENDING_DELIVERY_TTL_SECONDS):
+            self._send_text(target, post.scope.partition(":")[2], post.text, markdown=True)
 
     def _outcome(self, run_id: RunId, read_from: str) -> _Outcome | None:
         """What the run published after `read_from`, up to its end or pause; None while it still works."""

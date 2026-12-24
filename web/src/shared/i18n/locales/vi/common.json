@@ -1749,6 +1749,7 @@
     }
   },
   "conversations": {
+    "posted": "Do việc chạy nền gửi",
     "title": "Hội thoại",
     "description": "Mọi người đã hỏi gì và agent đã trả lời ra sao.",
     "refresh": "Tải lại",
