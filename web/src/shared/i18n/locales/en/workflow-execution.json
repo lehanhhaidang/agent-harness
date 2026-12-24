@@ -9,7 +9,8 @@
         "container_empty": "Add at least one step inside.",
         "container_entry": "The steps inside need exactly one first step. Connect the others after it.",
         "edge_crosses_container": "A connection cannot go in or out of a loop.",
-        "one_key": "Comparing with a number or date takes exactly one key."
+        "one_key": "Comparing with a number or date takes exactly one key.",
+        "needs_waiting_webhook": "Turn on the webhook in Start and let it wait for the workflow's answer."
       },
       "advanced": "Advanced",
       "confirm": "Run for real",
@@ -61,7 +62,7 @@
         "invalid_cursor": "The next page address is not valid.",
         "invalid_deadline": "The date to wait for is not valid.",
         "invalid_filename": "The file name is not allowed.",
-        "invalid_header": "A header is not allowed.",
+        "invalid_header": "A header's value has a line break or a character that is not allowed.",
         "invalid_inputs": "Some Start inputs are missing or not valid.",
         "invalid_json": "The answer is not valid JSON.",
         "invalid_key": "A key is missing or not valid.",
@@ -141,7 +142,8 @@
         "credential_needs_https": "A credential is only sent over https, so nothing was sent.",
         "mark_value_invalid": "An item has no number or date to compare.",
         "mark_busy": "Another run of this workflow is still handling newer items. Try again when it has finished.",
-        "mark_mode_changed": "Earlier runs compared another kind of value. Choose Start over in the step's settings."
+        "mark_mode_changed": "Earlier runs compared another kind of value. Choose Start over in the step's settings.",
+        "multiple_responses": "The webhook call was already answered by another step."
       }
     }
   }

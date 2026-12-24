@@ -23,6 +23,7 @@ import {
 } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 import { SourceSetting } from "./path-fields";
+import { ReplySettings } from "./webhook-reply";
 import { RuleFields } from "./rule-settings";
 
 function Child({ settings, onChange, issueOf, variables, node }: SettingsProps) {
@@ -190,6 +191,8 @@ export function ControlSettings(props: SettingsProps) {
           )}
         </>
       );
+    case "respond_to_webhook":
+      return <ReplySettings {...props} />;
     default:
       return <Hint>{t("workflows.engine.pass")}</Hint>;
   }

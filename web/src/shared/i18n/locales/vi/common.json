@@ -1986,6 +1986,7 @@
       "wait": "Chờ",
       "execute_workflow": "Chạy quy trình",
       "stop_error": "Dừng với lỗi",
+      "respond_to_webhook": "Trả lời webhook",
       "no_op": "Bỏ qua",
       "switch": "Rẽ nhiều nhánh"
     },
@@ -2185,6 +2186,8 @@
     "deleteDescription": "Các phiên bản và lần chạy của nó cũng bị xoá, lịch chạy, webhook và form dừng lại. Không hoàn tác được.",
     "deleteWorkflow": "Xoá workflow",
     "settingNames": {
+      "response_seconds": "Thời gian chờ tối đa",
+      "response": "Trả lời",
       "model": "Model",
       "message": "Tin nhắn",
       "instructions": "Hướng dẫn",

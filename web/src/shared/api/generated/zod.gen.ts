@@ -1783,6 +1783,7 @@ export const zNodeType = z.enum([
     'loop',
     'ask',
     'template',
+    'respond_to_webhook',
     'send',
     'end'
 ]);
@@ -6745,10 +6746,10 @@ export const zStartWorkflowFromHookPath = z.object({
     token: z.string()
 });
 
-/**
- * Successful Response
- */
-export const zStartWorkflowFromHookResponse = zHookStartedResponse;
+export const zStartWorkflowFromHookResponse = z.union([
+    z.unknown(),
+    zHookStartedResponse
+]);
 
 export const zSendChatMessageBody = zChatMessageRequest;
 

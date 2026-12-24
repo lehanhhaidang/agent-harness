@@ -10,6 +10,7 @@ from domain.workflows.collections import CollectionContext, CollectionError
 from domain.workflows.control import SwitchSettings, WaitSettings
 from domain.workflows.values import fill
 from enums.workflows import NodeType
+from services.workflows.replies import respond
 from services.workflows.run_contracts import NodeFailedError, NodeResult, NodeWaitingError
 from services.workflows.step_contracts import Step, StepTools
 
@@ -91,4 +92,5 @@ CONTROL_RUNNERS = {
     (NodeType.WAIT, 1): _wait,
     (NodeType.NO_OP, 1): _pass,
     (NodeType.STOP_ERROR, 1): _stop,
+    (NodeType.RESPOND_TO_WEBHOOK, 1): respond,
 }

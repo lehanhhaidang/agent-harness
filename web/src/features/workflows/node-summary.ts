@@ -107,6 +107,7 @@ const SUMMARIES: Partial<Record<GraphNode["type"], Summarize>> = {
   convert_to_file: (s) => text(s.filename),
   compression: (s) => text(s.filename),
   wait: (s, words) => text(s.until) || words.seconds(Number(s.seconds) || 0),
+  respond_to_webhook: (s) => text(s.status),
   stop_error: (s) => text(s.message) || text(s.code),
   edit_fields: (s) => names(list(s.fields).map((item) => text(item.target) || field(item.path))),
   sort: (s) =>

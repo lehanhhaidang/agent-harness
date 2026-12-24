@@ -5,7 +5,7 @@ the row. Ending a run is a conditional write from `running` (or `queued`, for a 
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from itertools import starmap
 from typing import Any, cast
@@ -36,6 +36,7 @@ from services.workflows.run_contracts import (
     NodeState,
     Pin,
     PinOwner,
+    Reply,
     RunFilter,
     RunNotFoundError,
     RunRecord,
@@ -419,6 +420,20 @@ class SqlWorkflowRunStore:
 
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
         self._update_node(run_id, key, outputs=dict(outputs))
+
+    def reply(self, run_id: WorkflowRunId, step: str, reply: Reply) -> bool:
+        with self._sessions.begin() as session:
+            row = session.scalar(select(WorkflowRun).where(WorkflowRun.id == run_id).with_for_update())
+            if row is None:
+                return False
+            stored = row.response or {"by": step, **asdict(reply)}
+            row.response = stored
+            return stored["by"] == step
+
+    def replied(self, run_id: WorkflowRunId) -> Reply | None:
+        with self._sessions() as session:
+            stored = session.scalar(select(WorkflowRun.response).where(WorkflowRun.id == run_id))
+            return Reply(**{key: value for key, value in stored.items() if key != "by"}) if stored else None
 
     def finish_node(self, run_id: WorkflowRunId, key: str, result: NodeResult) -> None:
         self._update_node(

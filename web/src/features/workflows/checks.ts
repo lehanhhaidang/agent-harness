@@ -1,6 +1,6 @@
 import { TRANSFORM_DEFAULTS, transformProblems, structuredPaths } from "./transform-config";
 import { resourceDefaults, resourceProblems } from "./resource-config";
-import { controlDefaults, controlProblems } from "./control-config";
+import { controlDefaults, controlProblems, webhookProblems } from "./control-config";
 /**
  * What blocks publishing a workflow, found in the browser as the admin edits (spec P4-06, item 4).
  *
@@ -237,7 +237,13 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
       ? problem("setting_invalid", node.key, item)
       : problem(item[1], node.key, item[0]),
   );
+  if (node.type === "respond_to_webhook" && !graph.nodes.some(waitsForAnswer))
+    found.push(problem("needs_waiting_webhook", node.key));
   return [...found, ...variableProblems(graph, node)];
+}
+
+function waitsForAnswer({ type, settings }: GraphNode): boolean {
+  return type === "start" && Boolean(settings.webhook) && settings.response === "wait";
 }
 
 export function settingsProblems(kind: NodeKind, settings: Settings): Found[] {
@@ -347,6 +353,7 @@ function startProblems(settings: Settings): Found[] {
   if (settings.inputs !== undefined && settings.inputs !== null && !formOk(settings.inputs))
     found.push("inputs");
   if (typeof or(settings.webhook, false) !== "boolean") found.push("webhook");
+  found.push(...webhookProblems(settings));
   found.push(...formProblems(settings));
   const schedule = settings.schedule;
   if (schedule === undefined || schedule === null) return found;

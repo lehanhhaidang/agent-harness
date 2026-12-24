@@ -1986,6 +1986,7 @@
       "wait": "Wait",
       "execute_workflow": "Execute workflow",
       "stop_error": "Stop with error",
+      "respond_to_webhook": "Respond to webhook",
       "no_op": "No operation",
       "switch": "Switch"
     },
@@ -2185,6 +2186,8 @@
     "deleteDescription": "Its versions and runs are deleted too, and its schedule, webhook and form stop. This cannot be undone.",
     "deleteWorkflow": "Delete workflow",
     "settingNames": {
+      "response_seconds": "Longest wait",
+      "response": "Answer",
       "model": "Model",
       "message": "Message",
       "instructions": "Instructions",

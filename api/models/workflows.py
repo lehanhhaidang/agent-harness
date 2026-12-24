@@ -98,6 +98,8 @@ class WorkflowRun(IdMixin, TimestampMixin, TypeBase):
     """What to tell the conversation it was started from (`Report`); empty when nothing is to be told."""
     report_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     """Cleared once the conversation was told."""
+    response: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True, default=None)
+    """What a waiting webhook call is answered (`Reply`), and by which step."""
 
 
 class WorkflowNodeRun(IdMixin, TimestampMixin, TypeBase):

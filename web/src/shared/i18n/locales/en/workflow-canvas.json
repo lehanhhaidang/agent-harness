@@ -135,6 +135,7 @@
         "wait": "Pauses for a while or until a set time.",
         "execute_workflow": "Runs another workflow and uses its outputs.",
         "stop_error": "Ends the run as failed, with your message.",
+        "respond_to_webhook": "Answers the webhook call that started the run.",
         "no_op": "Passes data through unchanged."
       },
       "lastRun": "Last run {{at}}: {{status}}",

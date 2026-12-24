@@ -4883,8 +4883,9 @@ export const telegramWebhookMutation = (options?: Partial<Options<TelegramWebhoo
 /**
  * Start Workflow From Hook
  *
- * Start a run of the published version with the JSON body as `{{start.body}}`. `404` for an unknown token or
- * a workflow that is off, `422 invalid_body`, `429` past the workflow's rate limit or queue.
+ * Start a run of the published version with the JSON body as `{{start.body}}`. Answers at once, or with what
+ * the workflow answers when its Start step says so. `404` for an unknown token or a workflow that is off,
+ * `422 invalid_body`, `429` past the workflow's rate limit or queue.
  */
 export const startWorkflowFromHookMutation = (options?: Partial<Options<StartWorkflowFromHookData>>): UseMutationOptions<StartWorkflowFromHookResponse, StartWorkflowFromHookError, Options<StartWorkflowFromHookData>> => {
     const mutationOptions: UseMutationOptions<StartWorkflowFromHookResponse, StartWorkflowFromHookError, Options<StartWorkflowFromHookData>> = {

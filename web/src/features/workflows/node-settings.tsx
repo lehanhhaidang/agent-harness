@@ -41,6 +41,7 @@ import {
 } from "./node-fields";
 import { StartFields } from "./start-fields";
 import { SendSettings } from "./send-settings";
+import { WebhookWait } from "./webhook-reply";
 import { type ToolChoice, workflowToolChoices } from "./tool-names";
 import { defaultSchedule } from "./triggers";
 
@@ -118,6 +119,7 @@ function StartSettings(props: SettingsProps) {
         value={props.settings.webhook}
         onChange={(on) => set("webhook", on || undefined)}
       />
+      {props.settings.webhook ? <WebhookWait {...props} /> : null}
       <FlagSetting
         label={t("workflows.start.form")}
         hint={t("workflows.start.formHint")}

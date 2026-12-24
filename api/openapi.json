@@ -7946,6 +7946,7 @@
           "loop",
           "ask",
           "template",
+          "respond_to_webhook",
           "send",
           "end"
         ],
@@ -25932,7 +25933,7 @@
     },
     "/hooks/workflows/{token}": {
       "post": {
-        "description": "Start a run of the published version with the JSON body as `{{start.body}}`. `404` for an unknown token or\na workflow that is off, `422 invalid_body`, `429` past the workflow's rate limit or queue.",
+        "description": "Start a run of the published version with the JSON body as `{{start.body}}`. Answers at once, or with what\nthe workflow answers when its Start step says so. `404` for an unknown token or a workflow that is off,\n`422 invalid_body`, `429` past the workflow's rate limit or queue.",
         "operationId": "start_workflow_from_hook",
         "parameters": [
           {
@@ -25946,6 +25947,9 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "The workflow's own answer, when it is set to wait. A step may choose another status."
+          },
           "202": {
             "content": {
               "application/json": {
@@ -25965,6 +25969,9 @@
               }
             },
             "description": "Validation Error"
+          },
+          "504": {
+            "description": "`response_timeout`: the workflow did not answer in time. The run goes on."
           }
         },
         "summary": "Start Workflow From Hook",
