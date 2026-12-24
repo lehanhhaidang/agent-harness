@@ -78,7 +78,7 @@ def test_a_failure_posts_the_fixed_sentence(world: Reporting) -> None:
 
 
 def test_a_result_the_model_received_is_not_posted(world: Reporting, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("controllers.v1.chat._blocking_seconds", lambda _: 0)
+    monkeypatch.setattr("controllers.v1.chat.blocking_seconds", lambda _: 0)
     world.set(reply="result", notify="on")
     chat = world.chat(world.start())
     world.finished(world.runs()[0]["id"])
@@ -88,7 +88,7 @@ def test_a_result_the_model_received_is_not_posted(world: Reporting, monkeypatch
 
 
 def test_a_result_that_came_too_late_is_posted(world: Reporting, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("controllers.v1.chat._blocking_seconds", lambda _: 0)
+    monkeypatch.setattr("controllers.v1.chat.blocking_seconds", lambda _: 0)
     world.set(reply="result", notify="on")
     chat = world.chat(world.start())
     world.at(timedelta(seconds=301))
@@ -104,7 +104,7 @@ def test_a_result_that_came_too_late_is_posted(world: Reporting, monkeypatch: py
 def test_a_result_that_came_between_the_timeout_and_the_answer_is_told_once(
     world: Reporting, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("controllers.v1.chat._blocking_seconds", lambda _: 0)
+    monkeypatch.setattr("controllers.v1.chat.blocking_seconds", lambda _: 0)
     world.set(reply="result", notify="on")
     chat = world.chat(world.start())
     world.at(timedelta(seconds=301))

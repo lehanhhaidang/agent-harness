@@ -62,6 +62,8 @@ from services.workflows.run_contracts import (
     AgentStart,
     AlreadyQueuedError,
     Attempt,
+    ClientRun,
+    ClientStart,
     ConversationWriter,
     InvalidInputsError,
     NewRun,
@@ -532,8 +534,23 @@ class WorkflowRunService:
         """Queue the published version for a tool call. The same `reserved_id` again is the run it started.
 
         Raises `WorkflowOffError`, `InvalidInputsError`, `TooManyRunsError`, or another `WorkflowsError`."""
-        if self.runs.load(start.reserved_id) is not None:
-            return start.reserved_id
+        execution = {"ancestors": list(start.chain), "origin": dict(start.origin)}
+        return self._start_called(start, RunTrigger.AGENT, execution, start.report)
+
+    def start_for_client(self, start: ClientStart) -> WorkflowRunId:
+        """The same for a server with an API key, who may be waiting for the end. Raises as `start_for_agent`."""
+        return self._start_called(start, start.trigger, {"client": dict(start.client), "awaited": True})
+
+    def _start_called(
+        self,
+        start: AgentStart | ClientStart,
+        trigger: RunTrigger,
+        execution: Mapping[str, Any],
+        report: Report | None = None,
+    ) -> WorkflowRunId:
+        reserved = start.reserved_id
+        if reserved is not None and self.runs.load(reserved) is not None:
+            return reserved
         summary = self.workflows.get(start.workspace_id, start.workflow_id).summary
         if not summary.enabled or summary.published_version is None:
             raise WorkflowOffError
@@ -543,15 +560,24 @@ class WorkflowRunService:
             return self._start_system(
                 target,
                 graph,
-                RunTrigger.AGENT,
-                reserved_id=start.reserved_id,
+                trigger,
+                reserved_id=reserved,
                 inputs=_checked_inputs(graph, start.inputs),
                 caller=start.caller,
-                execution={"ancestors": list(start.chain), "origin": dict(start.origin)},
-                report=start.report,
+                execution=execution,
+                report=report,
             )
         except AlreadyQueuedError:
-            return start.reserved_id
+            if reserved is None:
+                raise
+            return reserved
+
+    def client_run(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> ClientRun | None:
+        """A run with whose it is; the caller of this decides who may see it."""
+        run, found = self.runs.load(run_id), self.result_for_agent(workspace_id, run_id)
+        if run is None or found is None:
+            return None
+        return ClientRun(found.status, found.outputs, found.message, run.execution.get("client", {}))
 
     def result_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> AgentResult | None:
         run = self.runs.load(run_id)

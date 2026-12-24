@@ -135,6 +135,8 @@
     "workflow_run_not_found": "This run does not exist.",
     "workflow_request_not_found": "This request does not exist.",
     "invalid_answer": "The answer does not fit the question.",
+    "workflow_off": "This workflow is off or not published.",
+    "idempotency_key_reused": "This idempotency key was already used with other inputs.",
     "too_many_runs": "Many runs of this workflow are already waiting. Try again when some have finished.",
     "invalid_inputs": "Fill in the Start fields correctly.",
     "console_admins_only": "The Setup Agent is for owners and admins of the workspace.",
@@ -1275,6 +1277,14 @@
     "deleteKeyTitle": "Delete {{name}}?",
     "deleteKeyHint": "Tokens signed with this key stop working at once.",
     "apiKeys": "API keys",
+    "workflows": {
+      "title": "Workflows",
+      "hint": "What the keys of this deployment may start, over the API and MCP. Whoever holds a key can read the results.",
+      "none": "No workflow is offered as a tool yet.",
+      "offer": "Offer one",
+      "notReady": "{{name}} (off or not published)",
+      "examples": "Examples"
+    },
     "apiKeysHint": "Keys for servers calling /v1. Each secret is shown once.",
     "noApiKeys": "No API key yet.",
     "createApiKey": "Create API key",
@@ -2018,6 +2028,8 @@
       "webhook": "Webhook",
       "form": "Form",
       "error": "Workflow failure",
+      "api": "API",
+      "mcp": "MCP",
       "agent": "Agent"
     },
     "fields": {

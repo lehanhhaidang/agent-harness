@@ -152,6 +152,7 @@ from repositories.tool_policy.attachment_repository import SqlToolPolicyStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
+from repositories.tools.workflow_list_repository import SqlWorkflowListStore
 from repositories.tools.workflow_tool_repository import SqlWorkflowToolStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from repositories.workflows.agent_repository import SqlWorkflowAgentStore
@@ -227,6 +228,7 @@ from services.tools.app_tools import AppToolLimits, AppToolService, LateNestedCh
 from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
+from services.tools.workflow_api import WorkflowApiService
 from services.tools.workflow_tools import (
     TOOL_NAME_START,
     LateWorkflowStarter,
@@ -336,6 +338,7 @@ class ApplicationServices:
     readiness: ReadinessService
     api_keys: ApiKeyService
     api_admission: ApiAdmissionService
+    workflow_api: WorkflowApiService
     usage: UsageService
     conversation_logs: ConversationLogService
     files: FileService
@@ -801,6 +804,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             host_tokens=host_tokens,
             clock=utcnow,
         ),
+        workflow_api=WorkflowApiService(SqlWorkflowListStore(session_factory), workflow.runs, rate_limits),
         usage=UsageService(store=SqlUsageStore(session_factory), clock=utcnow),
         conversation_logs=ConversationLogService(SqlConversationLogStore(session_factory), approvals),
         files=files,

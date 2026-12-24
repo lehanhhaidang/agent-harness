@@ -3,8 +3,10 @@ import {
   CalendarClock,
   ClipboardList,
   FlaskConical,
+  KeyRound,
   type LucideIcon,
   MousePointerClick,
+  Plug,
   TriangleAlert,
   Webhook,
 } from "lucide-react";
@@ -22,6 +24,8 @@ export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   webhook: Webhook,
   form: ClipboardList,
   agent: Bot,
+  api: KeyRound,
+  mcp: Plug,
   error: TriangleAlert,
 };
 

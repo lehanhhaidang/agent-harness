@@ -8,6 +8,7 @@ import {
   createDeploymentMutation,
   deleteDeploymentMutation,
   deleteDeploymentSigningKeyMutation,
+  getDeploymentWorkflowsOptions,
   getRateLimitsOptions,
   getRateLimitsQueryKey,
   listApiKeysOptions,
@@ -15,8 +16,10 @@ import {
   listAppDeploymentsOptions,
   listAppDeploymentsQueryKey,
   listConnectionsQueryKey,
+  listWorkflowToolsOptions,
   revokeApiKeyMutation,
   rotateDeploymentSiteKeyMutation,
+  setDeploymentWorkflowsMutation,
   setRateLimitsMutation,
   updateDeploymentMutation,
   verifyDeploymentTokenMutation,
@@ -132,5 +135,22 @@ export function useSetRateLimits() {
   return useMutation({
     ...setRateLimitsMutation(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: RATE_LIMITS }),
+  });
+}
+
+export function useWorkflowTools() {
+  return useQuery(listWorkflowToolsOptions());
+}
+
+export function useCallableWorkflows(deploymentId: string) {
+  return useQuery(getDeploymentWorkflowsOptions({ path: { deployment_id: deploymentId } }));
+}
+
+export function useSetCallableWorkflows(deploymentId: string) {
+  const queryClient = useQueryClient();
+  const { queryKey } = getDeploymentWorkflowsOptions({ path: { deployment_id: deploymentId } });
+  return useMutation({
+    ...setDeploymentWorkflowsMutation(),
+    onSuccess: (saved) => queryClient.setQueryData(queryKey, saved),
   });
 }

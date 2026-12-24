@@ -8,6 +8,7 @@ import { Disclosure, FormError, PageHeader, Skeleton } from "@/shared/ui";
 import { useAppReadiness } from "../apps/app-readiness";
 import { AnonymousAccess, HostSignIn, StandaloneAccess } from "./access";
 import { ApiKeys } from "./api-keys";
+import { CallableWorkflows } from "./callable-workflows";
 import { AppearanceSettings } from "./appearance-settings";
 import { ChannelSettings } from "./channel-settings";
 import {
@@ -69,6 +70,7 @@ function BasicSections({ deployment }: { deployment: DeploymentResponse }) {
       {deployment.kind === "widget" ? <AnonymousAccess deployment={deployment} /> : null}
       {deployment.kind === "standalone" ? <StandaloneAccess deployment={deployment} /> : null}
       {deployment.kind === "api" ? <ApiKeys deployment={deployment} /> : null}
+      {deployment.kind === "api" ? <CallableWorkflows deploymentId={deployment.id} /> : null}
       {deployment.kind === "channel" ? <ChannelSettings deployment={deployment} /> : null}
       {deployment.kind === "widget" || deployment.kind === "standalone" ? (
         <AppearanceSettings deployment={deployment} />

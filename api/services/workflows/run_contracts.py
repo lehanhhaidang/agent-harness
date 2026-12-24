@@ -228,6 +228,31 @@ class AgentStart:
 
 
 @dataclass(frozen=True, slots=True)
+class ClientStart:
+    """A server starts the workflow with an API key (spec W10-09). All but `inputs` comes from the admitted key."""
+
+    workspace_id: WorkspaceId
+    workflow_id: WorkflowId
+    trigger: RunTrigger
+    reserved_id: WorkflowRunId | None
+    """The same for a repeated call; None when every call is a new run."""
+    inputs: Mapping[str, Any]
+    caller: Mapping[str, Any]
+    client: Mapping[str, str]
+    """Kept with the run, to tell whose it is."""
+
+
+@dataclass(frozen=True, slots=True)
+class ClientRun:
+    status: WorkflowRunStatus
+    outputs: Mapping[str, Any]
+    message: str | None
+    """As in `AgentResult`."""
+    client: Mapping[str, str]
+    """Empty for a run that no API key started."""
+
+
+@dataclass(frozen=True, slots=True)
 class AgentResult:
     """How a run an agent started stands, as far as the model may know."""
 

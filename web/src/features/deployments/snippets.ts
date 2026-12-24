@@ -142,3 +142,20 @@ export function apiPython(origin: string): string {
     "",
   ].join("\n");
 }
+
+export function workflowCurl(origin: string, name: string): string {
+  return [
+    `curl ${origin}/v1/workflows/${name}/runs \\`,
+    `  -H "Authorization: Bearer $${API_KEY_ENV}" \\`,
+    '  -H "Content-Type: application/json" \\',
+    `  -d '{"inputs": {}, "external_user_id": "user-42"}'`,
+    "",
+  ].join("\n");
+}
+
+/** The shape most MCP clients read; the key stays in an environment variable. */
+export function mcpConfig(origin: string): string {
+  const headers = { Authorization: `Bearer \${${API_KEY_ENV}}` };
+  const workflows = { type: "http", url: `${origin}/v1/mcp`, headers };
+  return `${JSON.stringify({ mcpServers: { workflows } }, null, 2)}\n`;
+}

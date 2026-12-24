@@ -36,6 +36,26 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 
 `GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.
 
+## Running a workflow
+
+A key can also start workflows, from your server or from an AI tool that speaks MCP.
+
+1. Publish the workflow, turn it on, and offer it as a tool in **Tools > Workflows**.
+2. On the API deployment, tick it under **Workflows**. A key starts nothing that is not ticked.
+
+`POST /v1/workflows/{name}/runs` starts it. `GET /v1/workflows` lists the names and what each one needs.
+
+```json
+{ "inputs": { "order": "A-1024" }, "external_user_id": "tg-123" }
+```
+
+- The answer has `run_id`, `status`, `outputs` (what the End step returns), and `error`. The HTTP status is `200` when the run ended, also when it failed, so read `status`.
+- `202` means the run goes on: it took longer than the blocking limit, waits for someone, or was started with `"response_mode": "async"`. Read it later with `GET /v1/workflows/runs/{run_id}`, with the same `external_user_id`.
+- An `Idempotency-Key` header makes a repeated request find the same run instead of starting another.
+- Each start counts as a message in the deployment's limits.
+
+**MCP:** point the client at `https://your-address/v1/mcp` (Streamable HTTP) with the same `Authorization` header. Each ticked workflow is a tool; `get_workflow_run` reads a slow one later.
+
 ## Limits and errors
 
 - A blocking request waits up to 120 seconds by default. If the answer takes longer, it returns `504` with a `run_id` to read the answer later.
