@@ -3,18 +3,23 @@
 from collections.abc import Sequence
 from itertools import starmap
 
-from sqlalchemy import Select, delete, func, select
+from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from libs.caller import WorkspaceId
+from libs.clock import utcnow
 from models import EvaluationDataset, EvaluationDatasetRow
 from services.evaluation.run_contracts import (
     Question,
+    QuestionId,
+    QuestionNotFoundError,
     QuestionSet,
+    QuestionSetFullError,
     QuestionSetId,
     QuestionSetNameTakenError,
     QuestionSetNotFoundError,
+    StoredQuestion,
 )
 
 
@@ -34,14 +39,14 @@ class SqlQuestionSetStore:
             raise QuestionSetNotFoundError
         return _record(*row)
 
-    def questions(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> list[Question]:
+    def questions(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> list[StoredQuestion]:
         statement = (
-            select(EvaluationDatasetRow.question, EvaluationDatasetRow.expected_answer)
+            select(EvaluationDatasetRow)
             .where(EvaluationDatasetRow.workspace_id == workspace_id, EvaluationDatasetRow.dataset_id == set_id)
             .order_by(EvaluationDatasetRow.position)
         )
         with self._sessions() as session:
-            return list(starmap(Question, session.execute(statement)))
+            return [_question(row) for row in session.scalars(statement)]
 
     def create(self, workspace_id: WorkspaceId, name: str, questions: Sequence[Question]) -> QuestionSet:
         try:
@@ -63,6 +68,81 @@ class SqlQuestionSetStore:
         except IntegrityError as error:
             raise QuestionSetNameTakenError from error
         return self.get(workspace_id, set_id)
+
+    def rename(self, workspace_id: WorkspaceId, set_id: QuestionSetId, name: str) -> QuestionSet:
+        try:
+            with self._sessions.begin() as session:
+                session.execute(
+                    update(EvaluationDataset)
+                    .where(EvaluationDataset.workspace_id == workspace_id, EvaluationDataset.id == set_id)
+                    .values(name=name, updated_at=utcnow())
+                )
+        except IntegrityError as error:
+            raise QuestionSetNameTakenError from error
+        return self.get(workspace_id, set_id)
+
+    def add_question(
+        self, workspace_id: WorkspaceId, set_id: QuestionSetId, question: Question, *, max_questions: int
+    ) -> StoredQuestion:
+        """Under a lock on the set, so two questions added at once get different positions and are both counted."""
+        with self._sessions.begin() as session:
+            found = session.scalar(
+                select(EvaluationDataset.id)
+                .where(EvaluationDataset.workspace_id == workspace_id, EvaluationDataset.id == set_id)
+                .with_for_update()
+            )
+            if found is None:
+                raise QuestionSetNotFoundError
+            count, last = session.execute(
+                select(func.count(), func.coalesce(func.max(EvaluationDatasetRow.position), 0)).where(
+                    EvaluationDatasetRow.workspace_id == workspace_id, EvaluationDatasetRow.dataset_id == set_id
+                )
+            ).one()
+            if count >= max_questions:
+                raise QuestionSetFullError(max_questions)
+            row = EvaluationDatasetRow(
+                workspace_id=workspace_id,
+                dataset_id=set_id,
+                position=last + 1,
+                question=question.question,
+                expected_answer=question.expected_answer,
+            )
+            session.add(row)
+            session.flush()
+            return _question(row)
+
+    def replace_question(
+        self, workspace_id: WorkspaceId, set_id: QuestionSetId, question_id: QuestionId, question: Question
+    ) -> StoredQuestion:
+        with self._sessions.begin() as session:
+            row = session.scalar(
+                select(EvaluationDatasetRow)
+                .where(
+                    EvaluationDatasetRow.workspace_id == workspace_id,
+                    EvaluationDatasetRow.dataset_id == set_id,
+                    EvaluationDatasetRow.id == question_id,
+                )
+                .with_for_update()
+            )
+            if row is None:
+                raise QuestionNotFoundError
+            row.question, row.expected_answer = question.question, question.expected_answer
+            row.updated_at = utcnow()
+            return _question(row)
+
+    def remove_question(self, workspace_id: WorkspaceId, set_id: QuestionSetId, question_id: QuestionId) -> None:
+        with self._sessions.begin() as session:
+            removed = session.execute(
+                delete(EvaluationDatasetRow)
+                .where(
+                    EvaluationDatasetRow.workspace_id == workspace_id,
+                    EvaluationDatasetRow.dataset_id == set_id,
+                    EvaluationDatasetRow.id == question_id,
+                )
+                .returning(EvaluationDatasetRow.id)
+            ).scalar_one_or_none()
+        if removed is None:
+            raise QuestionNotFoundError
 
     def delete(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> None:
         with self._sessions.begin() as session:
@@ -87,6 +167,10 @@ def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int]:
         .where(EvaluationDataset.workspace_id == workspace_id)
         .group_by(EvaluationDataset.id)
     )
+
+
+def _question(row: EvaluationDatasetRow) -> StoredQuestion:
+    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer)
 
 
 def _record(row: EvaluationDataset, questions: int, with_expected_answer: int) -> QuestionSet:

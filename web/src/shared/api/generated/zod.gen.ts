@@ -2111,10 +2111,19 @@ export const zProviderResponse = z.object({
 });
 
 /**
+ * QuestionBody
+ */
+export const zQuestionBody = z.object({
+    expected_answer: z.string().max(20000).nullish(),
+    question: z.string().min(1).max(8000)
+});
+
+/**
  * QuestionResponse
  */
 export const zQuestionResponse = z.object({
     expected_answer: z.string().nullable(),
+    id: z.uuid(),
     question: z.string()
 });
 
@@ -2128,6 +2137,13 @@ export const zQuestionSetDetailResponse = z.object({
     name: z.string(),
     questions: z.int(),
     with_expected_answer: z.int()
+});
+
+/**
+ * QuestionSetNameBody
+ */
+export const zQuestionSetNameBody = z.object({
+    name: z.string().min(1).max(200)
 });
 
 /**
@@ -4848,6 +4864,13 @@ export const zUploadQuestionSetBody = zBodyUploadQuestionSet;
  */
 export const zUploadQuestionSetResponse = zUploadedQuestionSetResponse;
 
+export const zCreateEmptyQuestionSetBody = zQuestionSetNameBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateEmptyQuestionSetResponse = zQuestionSetResponse;
+
 export const zDeleteQuestionSetPath = z.object({
     set_id: z.uuid()
 });
@@ -4865,6 +4888,50 @@ export const zGetQuestionSetPath = z.object({
  * Successful Response
  */
 export const zGetQuestionSetResponse = zQuestionSetDetailResponse;
+
+export const zRenameQuestionSetBody = zQuestionSetNameBody;
+
+export const zRenameQuestionSetPath = z.object({
+    set_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRenameQuestionSetResponse = zQuestionSetResponse;
+
+export const zAddQuestionBody = zQuestionBody;
+
+export const zAddQuestionPath = z.object({
+    set_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAddQuestionResponse = zQuestionResponse;
+
+export const zRemoveQuestionPath = z.object({
+    set_id: z.uuid(),
+    question_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveQuestionResponse = z.void();
+
+export const zReplaceQuestionBody = zQuestionBody;
+
+export const zReplaceQuestionPath = z.object({
+    set_id: z.uuid(),
+    question_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zReplaceQuestionResponse = zQuestionResponse;
 
 /**
  * Response List Evaluations

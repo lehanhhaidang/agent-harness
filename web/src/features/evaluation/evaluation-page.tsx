@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,7 +17,7 @@ import { QuestionSets } from "./question-sets";
 /** Evaluations and the question sets they use (spec P7-02). */
 export function EvaluationPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState("runs");
+  const [tab, setTab] = useState(useSearchParams().get("tab") === "sets" ? "sets" : "runs");
   return (
     <>
       <PageHeader

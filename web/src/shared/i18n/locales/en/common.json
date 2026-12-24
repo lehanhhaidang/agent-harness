@@ -187,7 +187,10 @@
     "agent_quota_reached": "This workspace has reached its limit of agents. Delete one, or ask whoever runs this server for more.",
     "knowledge_base_quota_reached": "This workspace has reached its limit of knowledge bases. Delete one, or ask whoever runs this server for more.",
     "document_quota_reached": "This workspace has reached its limit of documents. Delete some, or ask whoever runs this server for more.",
-    "storage_quota_reached": "This workspace has no storage left for this file. Delete some documents, or ask whoever runs this server for more."
+    "storage_quota_reached": "This workspace has no storage left for this file. Delete some documents, or ask whoever runs this server for more.",
+    "question_not_found": "This question is not in the question set any more.",
+    "question_set_full": "This question set has the most questions it can hold.",
+    "question_set_empty": "This question set has no questions yet."
   },
   "nav": {
     "label": "Main",
@@ -1724,7 +1727,7 @@
   },
   "conversations": {
     "title": "Conversations",
-    "description": "What people asked this agent and how it answered. Read only.",
+    "description": "What people asked this agent and how it answered.",
     "refresh": "Refresh",
     "list": "Conversations",
     "detail": "Conversation",
@@ -2565,12 +2568,11 @@
     "sets": {
       "title": "Question sets",
       "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer”.",
-      "empty": "No question sets yet. Download the template to start.",
+      "empty": "No question sets yet. Upload a file or write a new set.",
       "template": "Download template",
       "upload": "Upload questions",
       "uploadHint": "The first row names the columns. Other columns are ignored.",
       "chooseFile": "Choose file",
-      "view": "View",
       "size_one": "{{count}} question",
       "size_other": "{{count}} questions",
       "withExpected": "{{count}} with an expected answer",
@@ -2588,7 +2590,23 @@
         "row_too_long": "Row {{row}} is too long.",
         "too_many_questions": "The file has too many questions. Split it into smaller sets.",
         "no_questions": "The file has no questions."
-      }
+      },
+      "new": "New question set",
+      "newHint": "An empty set, to write questions into.",
+      "newName": "Name of the new set",
+      "rename": "Rename",
+      "question": "Question",
+      "expectedAnswer": "Expected answer (optional)",
+      "expectedAnswerHint": "The answer you want. Without it, scores that compare with it are left out.",
+      "addQuestion": "Add question",
+      "editQuestion": "Edit question",
+      "removeQuestionTitle": "Remove question {{number}}?",
+      "noQuestions": "No questions yet. Add the first one.",
+      "addTo": "Add to question set",
+      "set": "Question set",
+      "added": "Added to the question set.",
+      "agentAnswerHint": "This is what the agent answered. Correct it if it is wrong, or leave it empty.",
+      "followsUp": "This question came after others and may depend on them. An evaluation asks each question alone, so rewrite it to make sense by itself."
     },
     "new": {
       "title": "New evaluation",

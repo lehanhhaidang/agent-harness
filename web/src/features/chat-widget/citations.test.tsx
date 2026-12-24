@@ -8,6 +8,7 @@ import { createI18n } from "@/shared/i18n";
 
 import { ChatMarkdown } from "./chat-markdown";
 import type { ToolLine } from "./chat-reducer";
+import { withoutCitations } from "./citations";
 import { MessageSources } from "./message-sources";
 import { ToolActivity } from "./tool-activity";
 
@@ -31,6 +32,13 @@ function source(position: number, name: string): RetrievedSource {
 }
 
 describe("Citations", () => {
+  it("can be removed from an answer, outside code and for known sources only", () => {
+    const text = "Leave is 12 days [1][2]. Not [7], `rows[1]`.\n```\nrows[2]\n```\nDone [2].";
+    expect(withoutCitations(text, [source(1, "a.pdf"), source(2, "b.pdf")])).toBe(
+      "Leave is 12 days. Not [7], `rows[1]`.\n```\nrows[2]\n```\nDone.",
+    );
+  });
+
   it("turns the numbers of known sources into buttons, outside code and links", () => {
     const text = "Leave is **12 days [1]**. Not [7], `rows[1]`, [see [1]](https://example.com).";
     show(<ChatMarkdown content={text} sources={[source(1, "a.pdf")]} />);

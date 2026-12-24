@@ -5,7 +5,13 @@ import { Paperclip } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AnsweredQuestions, ChatMarkdown, MessageSources } from "@/features/chat-widget";
+import {
+  AnsweredQuestions,
+  ChatMarkdown,
+  MessageSources,
+  withoutCitations,
+} from "@/features/chat-widget";
+import { AddToQuestionSet } from "@/features/evaluation";
 import { ArgumentList } from "@/features/tool-arguments";
 import {
   getAppConversationOptions,
@@ -68,8 +74,8 @@ export function ConversationDetail({
       {log.isPending ? <PanelSkeleton label={t("common.loading")} /> : null}
       {log.data ? (
         <ol className="flex flex-col gap-6">
-          {log.data.messages.map((message) => (
-            <Message key={message.run_id} message={message} />
+          {log.data.messages.map((message, at) => (
+            <Message key={message.run_id} message={message} followsUp={at > 0} />
           ))}
         </ol>
       ) : null}
@@ -77,7 +83,7 @@ export function ConversationDetail({
   );
 }
 
-function Message({ message }: { message: LoggedMessageResponse }) {
+function Message({ message, followsUp }: { message: LoggedMessageResponse; followsUp: boolean }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-col gap-2">
@@ -104,7 +110,16 @@ function Message({ message }: { message: LoggedMessageResponse }) {
       ) : null}
       {message.questions.length ? <AnsweredQuestions questions={message.questions} /> : null}
       <MessageSources sources={message.sources} />
-      <Outcome message={message} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Outcome message={message} />
+        <AddToQuestionSet
+          question={message.query}
+          answer={
+            message.status === "succeeded" ? withoutCitations(message.answer, message.sources) : ""
+          }
+          followsUp={followsUp}
+        />
+      </div>
     </li>
   );
 }

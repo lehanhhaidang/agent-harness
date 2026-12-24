@@ -187,7 +187,10 @@
     "agent_quota_reached": "Workspace này đã đủ số agent cho phép. Hãy xóa bớt, hoặc xin người vận hành máy chủ tăng thêm.",
     "knowledge_base_quota_reached": "Workspace này đã đủ số knowledge base cho phép. Hãy xóa bớt, hoặc xin người vận hành máy chủ tăng thêm.",
     "document_quota_reached": "Workspace này đã đủ số tài liệu cho phép. Hãy xóa bớt, hoặc xin người vận hành máy chủ tăng thêm.",
-    "storage_quota_reached": "Workspace này không còn đủ dung lượng cho file này. Hãy xóa bớt tài liệu, hoặc xin người vận hành máy chủ tăng thêm."
+    "storage_quota_reached": "Workspace này không còn đủ dung lượng cho file này. Hãy xóa bớt tài liệu, hoặc xin người vận hành máy chủ tăng thêm.",
+    "question_not_found": "Câu hỏi này không còn trong bộ câu hỏi.",
+    "question_set_full": "Bộ câu hỏi đã đạt số câu tối đa.",
+    "question_set_empty": "Bộ câu hỏi này chưa có câu nào."
   },
   "nav": {
     "label": "Chính",
@@ -1724,7 +1727,7 @@
   },
   "conversations": {
     "title": "Hội thoại",
-    "description": "Người dùng đã hỏi gì và agent trả lời ra sao. Chỉ để xem.",
+    "description": "Mọi người đã hỏi gì và agent đã trả lời ra sao.",
     "refresh": "Tải lại",
     "list": "Hội thoại",
     "detail": "Nội dung hội thoại",
@@ -2559,12 +2562,11 @@
     "sets": {
       "title": "Bộ câu hỏi",
       "description": "File Excel hoặc CSV có cột “question” và cột “expected_answer” nếu có đáp án.",
-      "empty": "Chưa có bộ câu hỏi nào. Tải file mẫu về để bắt đầu.",
+      "empty": "Chưa có bộ câu hỏi nào. Tải file lên hoặc tự viết bộ mới.",
       "template": "Tải file mẫu",
       "upload": "Tải câu hỏi lên",
       "uploadHint": "Dòng đầu là tên cột. Các cột khác được bỏ qua.",
       "chooseFile": "Chọn file",
-      "view": "Xem",
       "size_one": "{{count}} câu hỏi",
       "size_other": "{{count}} câu hỏi",
       "withExpected": "{{count}} câu có đáp án",
@@ -2582,7 +2584,23 @@
         "row_too_long": "Dòng {{row}} quá dài.",
         "too_many_questions": "File có quá nhiều câu hỏi. Hãy chia thành nhiều bộ nhỏ hơn.",
         "no_questions": "File không có câu hỏi nào."
-      }
+      },
+      "new": "Bộ câu hỏi mới",
+      "newHint": "Bộ trống để bạn tự viết câu hỏi.",
+      "newName": "Tên bộ mới",
+      "rename": "Đổi tên",
+      "question": "Câu hỏi",
+      "expectedAnswer": "Đáp án mong đợi (không bắt buộc)",
+      "expectedAnswerHint": "Câu trả lời bạn muốn. Nếu để trống, các điểm cần so với đáp án sẽ không được tính.",
+      "addQuestion": "Thêm câu hỏi",
+      "editQuestion": "Sửa câu hỏi",
+      "removeQuestionTitle": "Bỏ câu hỏi {{number}}?",
+      "noQuestions": "Chưa có câu hỏi nào. Hãy thêm câu đầu tiên.",
+      "addTo": "Thêm vào bộ câu hỏi",
+      "set": "Bộ câu hỏi",
+      "added": "Đã thêm vào bộ câu hỏi.",
+      "agentAnswerHint": "Đây là câu trả lời của agent. Hãy sửa nếu sai, hoặc để trống.",
+      "followsUp": "Câu này được hỏi sau các câu khác và có thể dựa vào chúng. Đánh giá hỏi từng câu riêng, nên hãy viết lại cho đủ ý."
     },
     "new": {
       "title": "Đánh giá mới",

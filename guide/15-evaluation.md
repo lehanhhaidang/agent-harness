@@ -10,9 +10,19 @@ Open **Evaluation** in the sidebar.
 2. Fill in one question per row in the column `question`. In the column `expected_answer`, write the answer you want. It may stay empty, but then the scores that compare against it cannot be used.
 3. Click **Upload questions**, choose the file, and give the set a name.
 
-Both `.xlsx` and `.csv` (UTF-8) work, up to 5 MB and 500 questions. Other columns are ignored. A question set cannot be edited: change the file and upload it under another name.
+Both `.xlsx` and `.csv` (UTF-8) work, up to 5 MB and 500 questions. Other columns are ignored.
 
-Questions people really asked, taken from your conversations, tell you more than invented ones.
+You can also write questions here, without a file: click **New question set** and give it a name. Click a set to open it, then add, edit, or remove questions, or rename the set. Evaluations you already ran keep the questions they started with.
+
+### Taking questions from conversations
+
+Questions people really asked tell you more than invented ones.
+
+1. Open the agent, then **Conversations**, and open a conversation.
+2. Under an answer, click **Add to question set**, then choose a set or name a new one.
+3. Check both texts, then click **Save**. The expected answer starts as what the agent said: correct it if it is wrong.
+
+An evaluation asks each question alone. If a question only makes sense after the one before it ("and the other one?"), rewrite it. Remove names and other private details people typed.
 
 ## Starting an evaluation
 
