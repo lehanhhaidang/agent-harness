@@ -16,11 +16,13 @@ import {
   variablesFor,
   variablesInside,
 } from "./graph";
+import { NewestSoFar } from "./newest-so-far";
 import { PlainSetting } from "./node-fields";
 import { NodeSettings } from "./node-settings";
 import { useProblemText } from "./problem-text";
 import { STRUCTURE_CODES } from "./use-workflow-problems";
 import { FormAddress } from "./form-address";
+import { byMark } from "./transform-config";
 import { WebhookAddress } from "./webhook-address";
 
 export type NodePanelProps = {
@@ -97,6 +99,9 @@ export function NodePanel(props: NodePanelProps) {
           issueOf={issueOf}
           onChange={(settings) => props.onChange({ settings })}
         />
+        {node.type === "remove_duplicates" && byMark(node.settings) ? (
+          <NewestSoFar workflowId={props.workflowId} node={node.key} />
+        ) : null}
         {node.type === "start" && node.settings.webhook ? (
           <WebhookAddress workflowId={props.workflowId} />
         ) : null}

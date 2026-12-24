@@ -1,7 +1,7 @@
 """Workspace-owned workflow data and files. Storage paths never come from graph inputs."""
 
 import mimetypes
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Protocol
@@ -9,7 +9,9 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from domain.workflows.marks import Mark
 from domain.workflows.resource_nodes import Table, TableSchema
+from enums.workflows import Keep
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from libs.ids import new_id
@@ -40,6 +42,13 @@ class ClaimInfo(BaseModel):
     run_id: UUID
 
 
+class MarkInfo(BaseModel):
+    node: str
+    mode: Keep
+    value: str | None
+    """None until a first run ended."""
+
+
 class WorkbookCodec(Protocol):
     """Spreadsheet values only, never follow external references or evaluate formulas."""
 
@@ -66,6 +75,16 @@ class ResourceStore(Protocol):
     def claim(self, ws: WorkspaceId, run: WorkflowRunId, node: str, key: str) -> bool: ...
     def claims(self, ws: WorkspaceId, workflow: UUID) -> list[ClaimInfo]: ...
     def release(self, ws: WorkspaceId, workflow: UUID, claim: UUID) -> None: ...
+    def newer(self, ws: WorkspaceId, run: WorkflowRunId, node: str, mode: Keep, marks: Sequence[Mark]) -> list[bool]:
+        """Which `marks` are above the step's mark from before this run. The highest becomes the mark once the run
+        ends, unless it surely did nothing. All pass in a test run, which stores nothing. Raises `mark_busy` when
+        another open run is about to raise the mark, and `mark_mode_changed` when it holds another kind of value."""
+        ...
+
+    def marks(self, ws: WorkspaceId, workflow: UUID) -> list[MarkInfo]: ...
+    def forget_mark(self, ws: WorkspaceId, workflow: UUID, node: str) -> None:
+        """Raises `mark_busy` while an open run is about to raise it."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -111,6 +130,9 @@ class WorkflowResources:
 
     def claim(self, ws: WorkspaceId, run: WorkflowRunId, node: str, key: str) -> bool:
         return self.store.claim(ws, run, node, key)
+
+    def newer(self, ws: WorkspaceId, run: WorkflowRunId, node: str, mode: Keep, marks: Sequence[Mark]) -> list[bool]:
+        return self.store.newer(ws, run, node, mode, marks)
 
     def purge_expired(self) -> int:
         """Files a workflow still uses are renewed, never deleted.

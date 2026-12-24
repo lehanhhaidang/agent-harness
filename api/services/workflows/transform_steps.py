@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from domain.workflows.collections import Binding, CollectionContext, CollectionError, Path
 from domain.workflows.joins import compare, merge
+from domain.workflows.marks import Mark
 from domain.workflows.nodes import REGISTRY
 from domain.workflows.rows import Output, Rows, inputs, value
 from domain.workflows.structured import checked_json
@@ -25,7 +26,8 @@ from domain.workflows.transform_nodes import (
     Sort,
     Summary,
 )
-from domain.workflows.transforms import dedupe, edit, project, sort, summarize
+from domain.workflows.transforms import dedupe, edit, keep_newer, project, sort, summarize
+from services.workflows.resources import WorkflowResources
 from services.workflows.run_contracts import NodeFailedError, NodeResult
 from services.workflows.step_contracts import Step, StepTools
 
@@ -86,12 +88,21 @@ def _code(step: Step, deps: StepTools, config: Code, rows: Rows, out: Output) ->
 
 
 def _single(step: Step, deps: StepTools, config: Single, rows: Rows, out: Output) -> dict[str, Any]:
-    def claim(key: str) -> bool:
+    def store() -> WorkflowResources:
         if not deps.resources:
             raise NodeFailedError("resources_unavailable")
-        return deps.resources.claim(step.workspace_id, step.run_id, step.node_key, key)
+        return deps.resources
+
+    def claim(key: str) -> bool:
+        return store().claim(step.workspace_id, step.run_id, step.node_key, key)
+
+    def newer(marks: list[Mark]) -> list[bool]:
+        assert isinstance(config, Dedupe)
+        return store().newer(step.workspace_id, step.run_id, step.node_key, config.mode, marks)
 
     if isinstance(config, Dedupe):
+        if config.by_mark:
+            return {"discarded": keep_newer(config, rows, out, newer)}
         return {"discarded": dedupe(config, rows, out, claim)}
     if isinstance(config, Code):
         _code(step, deps, config, rows, out)

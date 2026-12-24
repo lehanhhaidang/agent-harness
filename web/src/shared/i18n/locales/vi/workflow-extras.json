@@ -15,7 +15,7 @@
       "nulls_first": "Đưa null lên đầu",
       "keys": "Khóa",
       "last": "Giữ cuối",
-      "persistent": "Bỏ qua khóa đã có ở lần chạy thành công trước",
+      "persistent": "So với các lần chạy trước",
       "limit": "Số dòng tối đa",
       "groups": "Nhóm theo",
       "metrics": "Phép tính",
@@ -83,7 +83,16 @@
       "mismatch": "Mẫu không khớp tại",
       "valid": "Mẫu khớp",
       "deleteRow": "Xóa dòng",
-      "add": "Thêm"
+      "add": "Thêm",
+      "keepItems": "Giữ mục",
+      "seen": "Chưa từng thấy",
+      "higher": "Có số lớn hơn trước",
+      "later": "Có ngày giờ mới hơn trước",
+      "higherHint": "So sánh một con số, ví dụ id chỉ tăng dần.",
+      "laterHint": "So sánh một ngày giờ: ISO 8601 hoặc ngày trong feed. Không ghi múi giờ thì hiểu là UTC.",
+      "newest": "Mới nhất đến nay: {{value}}",
+      "startOver": "Bắt đầu lại",
+      "startOverHint": "Lần chạy tới sẽ coi mọi mục là mới."
     }
   }
 }

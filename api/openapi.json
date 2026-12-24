@@ -6306,6 +6306,16 @@
         "title": "InputRequired",
         "type": "object"
       },
+      "Keep": {
+        "description": "Which items Remove duplicates keeps, compared with earlier runs.",
+        "enum": [
+          "seen",
+          "higher",
+          "later"
+        ],
+        "title": "Keep",
+        "type": "string"
+      },
       "KeySource": {
         "enum": [
           "signing_key",
@@ -6879,6 +6889,35 @@
         ],
         "title": "ManagedModelKind",
         "type": "string"
+      },
+      "MarkInfo": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Keep"
+          },
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "node",
+          "mode",
+          "value"
+        ],
+        "title": "MarkInfo",
+        "type": "object"
       },
       "MatchedChildResponse": {
         "properties": {
@@ -23695,6 +23734,98 @@
           }
         },
         "summary": "Import Workflow Package",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/marks/{workflow_id}": {
+      "get": {
+        "operationId": "list_workflow_marks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarkInfo"
+                  },
+                  "title": "Response List Workflow Marks",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Marks",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-resources/marks/{workflow_id}/{node}": {
+      "delete": {
+        "operationId": "forget_workflow_mark",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "node",
+            "required": true,
+            "schema": {
+              "title": "Node",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Workflow Mark",
         "tags": [
           "workflows"
         ]

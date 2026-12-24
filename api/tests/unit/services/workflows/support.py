@@ -97,7 +97,7 @@ def bench(**tools: Any) -> Bench:
         workflow_id = WorkflowId(workflow.id)
     limits = RunLimits(max_items=50, max_working_seconds=1800, max_queued=10)
     store = SqlResourceStore(sessions)
-    resources = SimpleNamespace(http=http, claim=store.claim, rows=store.rows, limits=limits)
+    resources = SimpleNamespace(http=http, claim=store.claim, newer=store.newer, rows=store.rows, limits=limits)
     steps = StepTools(
         models=tools.pop("models", cast(Any, None)),
         tools=cast(Any, None),

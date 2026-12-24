@@ -8,7 +8,8 @@
         "container_depth": "This step cannot go inside a loop.",
         "container_empty": "Add at least one step inside.",
         "container_entry": "The steps inside need exactly one first step. Connect the others after it.",
-        "edge_crosses_container": "A connection cannot go in or out of a loop."
+        "edge_crosses_container": "A connection cannot go in or out of a loop.",
+        "one_key": "Comparing with a number or date takes exactly one key."
       },
       "advanced": "Advanced",
       "confirm": "Run for real",
@@ -137,7 +138,10 @@
         "credential_token_failed": "The service that gives the token for this credential refused or did not answer. The request itself was not sent.",
         "credential_missing": "The credential of this step was deleted. Choose another one.",
         "credential_host_not_allowed": "The credential of this step may not be sent to this host, so nothing was sent. Check the URL, or add the host to the credential on the Connections page.",
-        "credential_needs_https": "A credential is only sent over https, so nothing was sent."
+        "credential_needs_https": "A credential is only sent over https, so nothing was sent.",
+        "mark_value_invalid": "An item has no number or date to compare.",
+        "mark_busy": "Another run of this workflow is still handling newer items. Try again when it has finished.",
+        "mark_mode_changed": "Earlier runs compared another kind of value. Choose Start over in the step's settings."
       }
     }
   }

@@ -38,6 +38,7 @@ from models import (
     Segment,
     TypeBase,
     WorkflowClaim,
+    WorkflowMark,
     WorkflowNodeRun,
     WorkflowRequest,
     WorkflowRun,
@@ -223,6 +224,8 @@ TELLS_NOTHING = {
     "DELETE /apps/{app_id}/tools/{tool}": (204, ""),
     "GET /apps/{app_id}/usage": (200, "[]"),
     "GET /workflow-resources/claims/{workflow_id}": (200, "[]"),
+    "GET /workflow-resources/marks/{workflow_id}": (200, "[]"),
+    "DELETE /workflow-resources/marks/{workflow_id}/{node}": (204, ""),
     "GET /workflow-resources/files/{file_id}": (422, "file_missing"),
     "GET /workflow-resources/files/{file_id}/info": (422, "file_missing"),
     "DELETE /workflow-resources/claims/{workflow_id}/{claim_id}": (204, ""),
@@ -441,6 +444,11 @@ class Seeder:
             run_id=UUID(run),
             state="confirmed",
         )
+        self.row(
+            WorkflowMark(
+                workspace_id=self.workspace, workflow_id=UUID(workflow), node="start", mode="higher", value="5"
+            )
+        )
         file = self.call("POST", "/workflow-resources/files", files={"file": ("a.txt", b"hello")})
         return {
             "workflow_id": workflow,
@@ -449,6 +457,7 @@ class Seeder:
             "run_id": run,
             "key": "start",
             "handle": "out",
+            "node": "start",
             "workflow-requests/request_id": self.row(request),
             "claim_id": self.row(claim),
             "files/file_id": file["file_id"],

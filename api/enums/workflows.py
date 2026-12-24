@@ -47,6 +47,17 @@ class NodeType(StrEnum):
     END = "end"
 
 
+class Keep(StrEnum):
+    """Which items Remove duplicates keeps, compared with earlier runs."""
+
+    SEEN = "seen"
+    """Those whose keys were never seen."""
+    HIGHER = "higher"
+    """Those with a number above every earlier one."""
+    LATER = "later"
+    """Those with a time after every earlier one."""
+
+
 class Effect(StrEnum):
     """What running a node may change outside the run."""
 

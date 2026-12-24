@@ -175,6 +175,11 @@ export function sampleProblem(raw: unknown, value: unknown, path = ""): string |
   return typeof value === type || type === "integer" ? null : here;
 }
 
+/** Whether a Remove duplicates step keeps only what is above the value earlier runs got to. */
+export function byMark(s: Config) {
+  return Boolean(s.persistent) && (s.mode === "higher" || s.mode === "later");
+}
+
 function nestedProblems(kind: string, s: Config) {
   if (kind === "sort" && (!hasPath(s.keys) || list(s.keys).some((k) => !hasPath(record(k).path))))
     return ["keys"];
@@ -220,6 +225,10 @@ export function transformProblems(kind: string, s: Config): Array<string | [stri
     if (name in defaults && !validName(s[name])) found.push(name);
   if (kind === "limit" && (!Number.isInteger(s.limit) || Number(s.limit) < 0))
     found.push(["limit", "invalid_limit"]);
+  if (kind === "remove_duplicates") {
+    if (byMark(s) && list(s.keys).length > 1) found.push(["keys", "one_key"]);
+    if ("mode" in s && !["seen", "higher", "later"].includes(String(s.mode))) found.push("mode");
+  }
   if (kind === "code" && schemaProblem(s.output_schema)) found.push("output_schema");
   for (const field of ["a_path", "b_path", "a_key", "b_key"])
     if (field in defaults && field in s && !hasPath(s[field])) found.push(field);
