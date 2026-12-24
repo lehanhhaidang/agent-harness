@@ -71,7 +71,7 @@ export function ChannelAccessPanel({
   );
 }
 
-function AllowedUsersEditor({
+export function AllowedUsersEditor({
   connectionId,
   channel,
   users,

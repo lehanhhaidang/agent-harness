@@ -46,6 +46,8 @@ class NodeType(StrEnum):
     """Answer the webhook call that started the run and is waiting."""
     SEND = "send"
     """Send a message through a channel connection (spec P4-08, part B)."""
+    REPLY = "reply"
+    """Answer the chat the run came from (spec W10-10)."""
     END = "end"
 
 
@@ -58,6 +60,14 @@ class Keep(StrEnum):
     """Those with a number above every earlier one."""
     LATER = "later"
     """Those with a time after every earlier one."""
+
+
+class OnBusy(StrEnum):
+    """What happens to a chat message while the conversation's earlier one is still worked on."""
+
+    QUEUE = "queue"
+    PARALLEL = "parallel"
+    SKIP = "skip"
 
 
 class Effect(StrEnum):
@@ -104,6 +114,8 @@ class RunTrigger(StrEnum):
     API = "api"
     MCP = "mcp"
     """A server called it with an API key, over `/v1` or MCP (spec W10-09)."""
+    CHAT = "chat"
+    """Someone wrote to the workflow's bot (spec W10-10)."""
 
 
 class WorkflowRequestStatus(StrEnum):

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import ValidationError
 
 from domain.inputs.forms import InputProblemError, check_options, check_schema
+from domain.workflows.chat import is_chat_trigger
 from domain.workflows.collections import Binding, FilterSettings
 from domain.workflows.control import CONTROL_NODES
 from domain.workflows.definition import Check as Check
@@ -175,6 +176,8 @@ def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
         yield "response"
     if not _is_int(settings.get("response_seconds", RESPONSE_SECONDS), 1, MAX_RESPONSE_SECONDS):
         yield "response_seconds"
+    if settings.get("chat") is not None and not is_chat_trigger(settings["chat"]):
+        yield "chat"
     yield from _check_form(settings.get("form"), inputs)
     yield from _check_schedule(settings.get("schedule"))
 
@@ -383,19 +386,31 @@ def _check_template(settings: Settings) -> Iterable[str | tuple[str, str]]:
 
 def _check_send(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _missing(settings, "connection_id", "chat", "message")
-    if settings.get("format", "markdown") not in SEND_FORMATS:
-        yield "format"
-    if not isinstance(settings.get("file", ""), str):
-        yield "file"
-    for flag in ("mention_everyone", "caption", "silent"):
-        if not isinstance(settings.get(flag, False), bool):
-            yield flag
-    if settings.get("file_as", "document") not in SEND_FILE_AS:
-        yield "file_as"
+    yield from _check_message(settings)
+    if not isinstance(settings.get("mention_everyone", False), bool):
+        yield "mention_everyone"
     if settings.get("operation", "send") not in SEND_OPERATIONS:
         yield "operation"
     if settings.get("operation") == "edit":
         yield from _missing(settings, "message_id")
+
+
+def _check_reply(settings: Settings) -> Iterable[str | tuple[str, str]]:
+    yield from _missing(settings, "message")
+    yield from _check_message(settings)
+
+
+def _check_message(settings: Settings) -> Iterable[str]:
+    """How a message to a chat app looks."""
+    if settings.get("format", "markdown") not in SEND_FORMATS:
+        yield "format"
+    if not isinstance(settings.get("file", ""), str):
+        yield "file"
+    for flag in ("caption", "silent"):
+        if not isinstance(settings.get(flag, False), bool):
+            yield flag
+    if settings.get("file_as", "document") not in SEND_FILE_AS:
+        yield "file_as"
     if not _buttons_ok(settings.get("buttons", [])):
         yield "buttons"
 
@@ -478,10 +493,10 @@ REGISTRY = register(
         Definition(
             NodeType.START,
             "flow",
-            frozenset({"inputs", "time", "trigger", "body", "caller"}),
+            frozenset({"inputs", "time", "trigger", "body", "caller", "message"}),
             _check_start,
             input_ports=(),
-            summary=("schedule", "webhook", "form"),
+            summary=("schedule", "webhook", "form", "chat"),
         ),
         Definition(
             NodeType.AGENT,
@@ -586,6 +601,16 @@ REGISTRY = register(
             can_fail=True,
             can_retry=False,
             summary=("chat", "message"),
+        ),
+        Definition(
+            NodeType.REPLY,
+            "channels",
+            frozenset({"message_ids", "message"}),
+            _check_reply,
+            effect=Effect.WRITE,
+            can_fail=True,
+            can_retry=False,
+            summary=("message",),
         ),
         Definition(NodeType.END, "data", frozenset(), _check_end, ports=(), summary=("outputs",)),
         Definition(

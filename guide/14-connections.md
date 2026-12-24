@@ -89,3 +89,19 @@ How it behaves:
 - A credential that a workflow uses, in its draft or its published version, cannot be deleted.
 - An imported workflow asks which of your credentials to use.
 - A workspace can have up to 50 credentials. The system admin can change this in **Settings > Limits**.
+
+## A bot that runs a workflow
+
+A Telegram bot can start a workflow instead of talking to an agent. Every message starts one run, and the run answers it.
+
+1. In the workflow, open **Start** and tick **From a chat message**.
+2. Under **Bots**, click **Connect a bot**, choose the connection, and choose who may write to it. There is no default, because a message starts real work.
+3. Answer the person: give **End** an output, or add a **Reply in chat** step where the answer should go out. A run that used Reply sends nothing more from End.
+4. Publish the workflow and turn it on. Until then the bot says it is not available.
+
+- Later steps read the message as `start.message.text`, a command such as `/price 5` as `start.message.command` and `start.message.args`, and the sender as `start.message.sender.id`. Names come from the chat app and prove nothing: decide by the id.
+- **When an earlier message is still being answered**, a new one waits (5 by default), is refused, or is answered at the same time. This counts for each conversation on its own.
+- When a run fails, the person reads the sentence you set, not the error.
+- A test run takes a sample message and sends nothing to anyone.
+- A bot serves one agent or one workflow. Deleting the workflow frees its bots.
+- An agent's workflow can use **Reply in chat** too: it answers in the conversation the agent was having.

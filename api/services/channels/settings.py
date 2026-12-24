@@ -128,6 +128,13 @@ class PostedMessage:
     text: str
 
 
+def may_write(target: "ChannelDeploymentTarget", sender_id: str) -> bool:
+    """Whether the bot serves this person of its chat app."""
+    if target.settings.access_mode is ChannelAccessMode.ANYONE:
+        return True
+    return any(user.id == sender_id for user in target.settings.allowed_users)
+
+
 class ChannelDeploymentStore(Protocol):
     """Queries and updates `channel` deployments for inbound routing and the background runner."""
 

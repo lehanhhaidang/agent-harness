@@ -12,7 +12,6 @@ from typing import Any, Protocol
 from domain.inputs.forms import CHOSEN
 from enums.approvals import InputAction, InputKind
 from enums.channels import (
-    ChannelAccessMode,
     ChannelConnectionState,
     ChannelName,
     ChannelReceiveMode,
@@ -40,6 +39,7 @@ from services.channels.settings import (
     ChannelDeploymentTarget,
     ChannelSeenChatStore,
     default_receive_mode,
+    may_write,
 )
 from services.chat.contracts import InvalidQuestionError, RunEventStream, RunId
 from services.chat.events import (
@@ -426,7 +426,7 @@ class ChannelChatService:
         self._record_seen(target, message)
         if not self._scope_allows(target, message):
             return
-        if not self._user_allowed(target, message.sender_id):
+        if not may_write(target, message.sender_id):
             self._send_text(target, message.chat_id, NOT_ALLOWED_REPLY, markdown=False)
             return
         text = (message.text or "").strip()
@@ -509,7 +509,7 @@ class ChannelChatService:
         target = self.deployments.get_target(post.deployment_id) if post else None
         if post is None or target is None or not target.enabled:
             return
-        if not self._user_allowed(target, post.subject.partition(":")[2]):
+        if not may_write(target, post.subject.partition(":")[2]):
             return
         if self.state.claim_delivery(message_id, POSTED, ttl_seconds=PENDING_DELIVERY_TTL_SECONDS):
             self._send_text(target, post.scope.partition(":")[2], post.text, markdown=True)
@@ -554,12 +554,6 @@ class ChannelChatService:
                 return True
             return target.settings.discord_scope is DiscordReplyScope.DM_AND_MENTIONS and message.is_mention
         return message.chat_kind == "private"
-
-    @staticmethod
-    def _user_allowed(target: ChannelDeploymentTarget, sender_id: str) -> bool:
-        if target.settings.access_mode is ChannelAccessMode.ANYONE:
-            return True
-        return any(user.id == sender_id for user in target.settings.allowed_users)
 
     def _handle_command(self, target: ChannelDeploymentTarget, message: InboundMessage, text: str) -> bool:
         lower = text.split()[0].lower()

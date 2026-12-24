@@ -33,7 +33,7 @@ def _acted(node: Node | None, state: NodeState, load: Callable[[str], NodeRun | 
         return True
     if node.type in OWN_CLAIMS or effect_of(node) is not Effect.WRITE or _only_answers(node):
         return False
-    if node.type is NodeType.SEND:
+    if node.type in (NodeType.SEND, NodeType.REPLY):
         return _sent(state, load)
     before = NOT_STARTED.get(node.type, frozenset())
     # An earlier attempt may have acted even if the last one could not start.

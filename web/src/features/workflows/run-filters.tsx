@@ -23,6 +23,7 @@ const TRIGGERS: RunTrigger[] = [
   "schedule",
   "webhook",
   "form",
+  "chat",
   "agent",
   "api",
   "mcp",

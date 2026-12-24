@@ -51,6 +51,7 @@ class DraftTest(BaseModel, extra="forbid"):
     target: str | None = None
     inputs: dict[str, Any] = Field(default_factory=dict)
     body: dict[str, Any] | None = None
+    message: str | None = Field(default=None, max_length=8000, description="A chat message that starts the test.")
     samples: dict[str, dict[str, Any]] = Field(
         default_factory=dict, description='Output per node key; `{"error": {...}}` makes the node fail.'
     )

@@ -30,7 +30,7 @@ export type Stage =
   | { kind: "confirm"; target?: string; request: DraftTest; plan: Plan };
 
 /** What was typed for Start last time, per workflow, until the page is reloaded. */
-const lastInput = new Map<string, { values: Values; body: string }>();
+const lastInput = new Map<string, { values: Values; body: string; message: string }>();
 
 function schemaOf(start: GraphNode | undefined): FormSchema {
   return (start?.settings.inputs as FormSchema | undefined) ?? { properties: {} };
@@ -38,7 +38,10 @@ function schemaOf(start: GraphNode | undefined): FormSchema {
 
 /** Whether a run that starts at Start has anything to ask. */
 export function asksInput(start: GraphNode) {
-  return Object.keys(schemaOf(start).properties).length > 0 || Boolean(start.settings.webhook);
+  return (
+    Object.keys(schemaOf(start).properties).length > 0 ||
+    Boolean(start.settings.webhook ?? start.settings.chat)
+  );
 }
 
 type StageDialogProps = {
@@ -153,10 +156,11 @@ function InputForm({
       const body = text("body") ? asObject(text("body")) : null;
       const samples = text("samples") ? asObject(text("samples")) : {};
       setInvalid(false);
-      lastInput.set(workflowId, { values, body: text("body") });
+      lastInput.set(workflowId, { values, body: text("body"), message: text("message") });
       onInput({
         inputs: answerOf(schema, values),
         body,
+        message: startNode?.settings.chat ? text("message") : null,
         samples: samples as DraftTest["samples"],
         ignore_pins: form.has("ignore_pins"),
         fresh: form.has("fresh"),
@@ -182,6 +186,15 @@ function InputForm({
           disabled={pending}
         />
       ))}
+      {startNode?.settings.chat ? (
+        <TextareaField
+          label={t("workflows.chat.testMessage")}
+          description={t("workflows.chat.testMessageHint")}
+          name="message"
+          rows={2}
+          defaultValue={last?.message}
+        />
+      ) : null}
       {startNode?.settings.webhook ? (
         <TextareaField
           label={t("workflows.sampleBody")}

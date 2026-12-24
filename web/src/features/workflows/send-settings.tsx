@@ -10,7 +10,7 @@ import { ROUTES } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 
 import { chatAddress } from "./chat-address";
-import { ChoiceSetting, FlagSetting, Group, RowList, TextSetting } from "./node-fields";
+import { ChoiceSetting, FlagSetting, Group, Hint, RowList, TextSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 import { buttonList, buttonRows } from "./send-buttons";
 
@@ -29,7 +29,6 @@ export function SendSettings(props: SettingsProps) {
     label: c.account.username ? `${c.name} (@${c.account.username})` : c.name,
   }));
   const editing = props.settings.operation === "edit";
-  const hasFile = Boolean(String(props.settings.file ?? "").trim());
   const textSetting = (name: string, label: string, multiline = false, hint?: string) => (
     <TextSetting
       inputKey={`${props.node.key}:${props.path ?? ""}:${name}`}
@@ -86,6 +85,54 @@ export function SendSettings(props: SettingsProps) {
             t("workflows.send.messageIdHint", { example: "{{send.message_ids.0}}" }),
           )
         : null}
+      <MessageFields {...props} editing={editing} channel={channel} />
+      {editing ? null : (
+        <FlagSetting
+          label={t("workflows.send.silent")}
+          value={props.settings.silent}
+          onChange={(value) => set("silent", value)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The Reply node: the same message, to the chat the run came from (spec W10-10). */
+export function ChatReplySettings(props: SettingsProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Hint>{t("workflows.chat.replyHint")}</Hint>
+      <MessageFields {...props} />
+    </>
+  );
+}
+
+/** What a message to a chat app says and how it looks. */
+function MessageFields({
+  editing = false,
+  channel,
+  ...props
+}: SettingsProps & { editing?: boolean; channel?: string }) {
+  const { t } = useTranslation();
+  const set = (name: string, value: unknown) =>
+    props.onChange({ ...props.settings, [name]: value });
+  const hasFile = Boolean(String(props.settings.file ?? "").trim());
+  const textSetting = (name: string, label: string, multiline = false, hint?: string) => (
+    <TextSetting
+      inputKey={`${props.node.key}:${props.path ?? ""}:${name}`}
+      label={label}
+      value={props.settings[name]}
+      variables={props.variables}
+      onChange={(value) => set(name, value)}
+      multiline={multiline}
+      hint={hint}
+      issue={props.issueOf(name)}
+    />
+  );
+
+  return (
+    <>
       {textSetting("message", t("workflows.fields.message"), true)}
       <ChoiceSetting
         label={t("workflows.send.format")}
@@ -171,13 +218,6 @@ export function SendSettings(props: SettingsProps) {
           )}
         />
       </Group>
-      {editing ? null : (
-        <FlagSetting
-          label={t("workflows.send.silent")}
-          value={props.settings.silent}
-          onChange={(value) => set("silent", value)}
-        />
-      )}
     </>
   );
 }

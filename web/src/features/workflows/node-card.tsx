@@ -49,6 +49,7 @@ import {
   GitBranch,
   RefreshCw,
   Reply,
+  MessageCircleReply,
   Repeat,
   Send,
   Sparkles,
@@ -107,6 +108,7 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   ask: UserCheck,
   template: Type,
   send: Send,
+  reply: MessageCircleReply,
   end: CircleStop,
 };
 
@@ -388,6 +390,7 @@ export function useSummaryWords(): SummaryWords {
     weekdays: (time) => t("workflows.canvas.summary.weekdays", { time }),
     webhook: t("workflows.triggers.webhook"),
     form: t("workflows.triggers.form"),
+    chat: t("workflows.triggers.chat"),
     manual: t("workflows.triggers.manual"),
     seconds: (count) => t("workflows.canvas.summary.seconds", { count }),
     items: (count) => t("workflows.canvas.items", { count }),

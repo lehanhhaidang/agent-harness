@@ -1997,6 +1997,7 @@
       "execute_workflow": "Execute workflow",
       "stop_error": "Stop with error",
       "respond_to_webhook": "Respond to webhook",
+      "reply": "Reply in chat",
       "no_op": "No operation",
       "switch": "Switch"
     },
@@ -2022,6 +2023,7 @@
       "skipped": "Skipped"
     },
     "triggers": {
+      "chat": "Chat message",
       "manual": "Run by hand",
       "test": "Test run",
       "schedule": "Schedule",
@@ -2058,6 +2060,8 @@
       "missedSkip": "Skip it",
       "skipIfRunning": "Skip if the previous run is still going",
       "webhook": "From a webhook",
+      "chat": "From a chat message",
+      "chatHint": "Each message to a connected bot starts a run, and the run answers it.",
       "webhookAddress": "Webhook address",
       "form": "From a form",
       "formHint": "A public page asks for the input fields. Anyone with the address can send it.",
@@ -2244,6 +2248,29 @@
       "empty": "Nothing blocks publishing.",
       "hint": "Fix these before publishing. Choose one to open its step.",
       "workflow": "Workflow"
+    },
+    "chat": {
+      "onBusy": "When an earlier message is still being answered",
+      "onBusyHint": "Counted for each conversation on its own.",
+      "busy": {
+        "queue": "Wait for it, then answer",
+        "skip": "Say it is busy",
+        "parallel": "Answer both at once"
+      },
+      "queueLimit": "Messages that may wait",
+      "history": "Earlier messages to include",
+      "historyHint": "Read them as {{example}}.",
+      "failedText": "What to say when a run fails",
+      "failedTextHint": "Empty shows a short standard sentence.",
+      "bots": "Bots",
+      "botsHint": "Changes here apply at once. The bot answers once the workflow is published and on.",
+      "connect": "Connect a bot",
+      "connectNow": "Connect",
+      "connectHint": "A bot serves one agent or one workflow at a time.",
+      "bot": "Bot",
+      "replyHint": "Answers the chat that started the run, or the one its agent was talking in. A test run sends nothing.",
+      "testMessage": "Message",
+      "testMessageHint": "What someone would write to the bot. The test sends nothing back."
     },
     "send": {
       "operation": "Action",

@@ -1611,6 +1611,7 @@ export const zDraftTest = z.object({
     fresh: z.boolean().optional().default(false),
     ignore_pins: z.boolean().optional().default(false),
     inputs: z.record(z.string(), z.unknown()).optional(),
+    message: z.string().max(8000).nullish(),
     mode: zMode.optional().default('workflow'),
     plan_id: z.string().nullish(),
     request_id: z.uuid().nullish(),
@@ -1723,6 +1724,16 @@ export const zNewSigningKeyBody = z.object({
 });
 
 /**
+ * NewWorkflowBotBody
+ */
+export const zNewWorkflowBotBody = z.object({
+    access_mode: zChannelAccessMode,
+    allowed_users: z.array(zAllowedChannelUserSchema).optional(),
+    connection_id: z.uuid(),
+    welcome_message: z.string().max(1000).nullish()
+});
+
+/**
  * NodeRunStatus
  */
 export const zNodeRunStatus = z.enum([
@@ -1792,6 +1803,7 @@ export const zNodeType = z.enum([
     'template',
     'respond_to_webhook',
     'send',
+    'reply',
     'end'
 ]);
 
@@ -2726,7 +2738,8 @@ export const zRunTrigger = z.enum([
     'form',
     'agent',
     'api',
-    'mcp'
+    'mcp',
+    'chat'
 ]);
 
 /**
@@ -4068,6 +4081,18 @@ export const zWebhookResponse = z.object({
 export const zWorkflowAnswerBody = z.object({
     action: z.enum(['accept', 'decline']),
     content: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
+ * WorkflowBotPatchBody
+ *
+ * Only the sent fields change.
+ */
+export const zWorkflowBotPatchBody = z.object({
+    access_mode: zChannelAccessMode.nullish(),
+    allowed_users: z.array(zAllowedChannelUserSchema).nullish(),
+    enabled: z.boolean().nullish(),
+    welcome_message: z.string().max(1000).nullish()
 });
 
 /**
@@ -6547,6 +6572,50 @@ export const zRenameWorkflowPath = z.object({
  * Successful Response
  */
 export const zRenameWorkflowResponse = zWorkflowResponse;
+
+export const zListWorkflowBotsPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Bots
+ *
+ * Successful Response
+ */
+export const zListWorkflowBotsResponse = z.array(zDeploymentResponse);
+
+export const zConnectWorkflowBotBody = zNewWorkflowBotBody;
+
+export const zConnectWorkflowBotPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zConnectWorkflowBotResponse = zDeploymentResponse;
+
+export const zRemoveWorkflowBotPath = z.object({
+    workflow_id: z.uuid(),
+    bot_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zRemoveWorkflowBotResponse = z.void();
+
+export const zUpdateWorkflowBotBody = zWorkflowBotPatchBody;
+
+export const zUpdateWorkflowBotPath = z.object({
+    workflow_id: z.uuid(),
+    bot_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateWorkflowBotResponse = zDeploymentResponse;
 
 export const zSaveWorkflowDraftBody = zControllersConsoleWorkflowsDraftBody;
 

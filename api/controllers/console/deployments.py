@@ -28,6 +28,7 @@ from services.deployments.contracts import (
     DeploymentPatch,
     DeploymentRecord,
     InvalidDeploymentSettingsError,
+    NewChannel,
     RateLimitReport,
     RateLimitValues,
     SigningKeyId,
@@ -187,7 +188,7 @@ def _channel_settings(settings: ChannelDeploymentSettings | None) -> ChannelDepl
     )
 
 
-def _deployment(record: DeploymentRecord) -> DeploymentResponse:
+def deployment_response(record: DeploymentRecord) -> DeploymentResponse:
     return DeploymentResponse(
         id=record.id,
         app_id=record.app_id,
@@ -231,7 +232,7 @@ def _report(report: TokenInspectionReport) -> VerifyTokenResponse:
 
 @router.get("/apps/{app_id}/deployments", response_model=list[DeploymentResponse])
 def list_app_deployments(app_id: UUID, caller: AdminDep, services: ServicesDep) -> list[DeploymentResponse]:
-    return [_deployment(row) for row in services.deployments.list_by_app(caller, AppId(app_id))]
+    return [deployment_response(row) for row in services.deployments.list_by_app(caller, AppId(app_id))]
 
 
 @router.put("/apps/{app_id}/deployments/console", response_model=DeploymentResponse)
@@ -247,7 +248,7 @@ def upsert_console_deployment(
         AppId(app_id),
         ConsoleDeploymentInput(enabled=body.enabled),
     )
-    return _deployment(updated)
+    return deployment_response(updated)
 
 
 @router.get("/deployments/console/active", response_model=ActiveConsoleResponse)
@@ -302,7 +303,7 @@ def upsert_standalone_deployment(
             history_enabled=body.history_enabled,
         ),
     )
-    return _deployment(updated)
+    return deployment_response(updated)
 
 
 @router.put("/apps/{app_id}/deployments/api", response_model=DeploymentResponse)
@@ -315,7 +316,7 @@ def upsert_api_deployment(
         AppId(app_id),
         ApiDeploymentInput(enabled=body.enabled, name=body.name, history_enabled=body.history_enabled),
     )
-    return _deployment(updated)
+    return deployment_response(updated)
 
 
 @router.post("/deployments/standalone/{code}/session", response_model=ConsoleSessionResponse)
@@ -491,12 +492,12 @@ def create_deployment(
     if body.kind == "channel":
         if body.connection_id is None:
             raise InvalidDeploymentSettingsError("Choose a connection for this channel deployment.")
-        return _deployment(
+        return deployment_response(
             services.deployments.create_channel(
-                caller, AppId(app_id), body.name, ConnectionId(body.connection_id), body.receive_mode
+                caller, AppId(app_id), NewChannel(body.name, ConnectionId(body.connection_id), body.receive_mode)
             )
         )
-    return _deployment(services.deployments.create(caller, AppId(app_id), DeploymentKind(body.kind), body.name))
+    return deployment_response(services.deployments.create(caller, AppId(app_id), DeploymentKind(body.kind), body.name))
 
 
 @router.patch("/deployments/{deployment_id}", response_model=DeploymentResponse)
@@ -529,13 +530,13 @@ def update_deployment(
         show_sources=body.show_sources,
         connection_id=ConnectionId(body.connection_id) if body.connection_id is not None else None,
     )
-    return _deployment(services.deployments.update(caller, DeploymentId(deployment_id), patch))
+    return deployment_response(services.deployments.update(caller, DeploymentId(deployment_id), patch))
 
 
 @router.post("/deployments/{deployment_id}/site-key", response_model=DeploymentResponse)
 def rotate_deployment_site_key(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> DeploymentResponse:
     """Replace a widget's public site key."""
-    return _deployment(services.deployments.rotate_site_key(caller, DeploymentId(deployment_id)))
+    return deployment_response(services.deployments.rotate_site_key(caller, DeploymentId(deployment_id)))
 
 
 @router.delete("/deployments/{deployment_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -22,15 +22,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import create_app
 from configs import HarnessSettings
 from enums.approvals import ApprovalDecision
+from enums.deployments import DeploymentKind
 from enums.mcp import McpAuthKind, McpGrant, McpServerStatus
 from enums.tool_policy import ToolApprover
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from extensions.application_services import ApplicationServices
 from libs.caller import WorkspaceId
 from models import (
+    App,
     ApprovalRequest,
     ChannelConnection,
     Conversation,
+    Deployment,
     EndUser,
     ExternalKnowledgeApi,
     McpServer,
@@ -43,7 +46,9 @@ from models import (
     WorkflowRequest,
     WorkflowRun,
 )
+from repositories.workflows.chat_repository import CHAT_NODE
 from services.mcp.contracts import McpConnection, McpOAuth, McpServerId
+from services.workflows.chats import MANAGED_WORKFLOW_CHAT
 from tests.integration.controllers.test_console_tool_imports import import_body, shop
 
 API = "/console/api"
@@ -206,6 +211,7 @@ BODIES: dict[str, Any] = {
     "PUT /tool-imports/{import_id}/preview": {"document": shop("/orders")},
     "POST /workflow-requests/{request_id}": {"action": "accept"},
     "POST /workflows/runs/{run_id}/reconcile/{key}": {"decision": "retry_allowed", "reason": "x"},
+    "POST /workflows/{workflow_id}/chats": {"connection_id": str(UUID(int=1)), "access_mode": "anyone"},
     "PUT /workflow-tools/{tool_id}": {"name": "Taken over", "description": "x"},
     "PUT /workflows/{workflow_id}": {"name": "Taken over"},
     "PUT /workflows/{workflow_id}/draft": {"graph": GRAPH},
@@ -372,6 +378,7 @@ class Seeder:
         connection.encrypted_credentials = self.cipher.encrypt(
             '{"bot_token": "1:secret-token"}', f"channel-connection:{self.workspace}:{connection.id}"
         )
+        connection_id = self.connection = self.row(connection)
         server = McpServer(
             workspace_id=self.workspace,
             name="CRM",
@@ -401,7 +408,7 @@ class Seeder:
             "tool-imports/import_id": self.post("/tool-imports", import_body(shop("/orders"), ["orders"]))["id"],
             "http-tools/import_id": self.post("/http-tools", HTTP_TOOL)["id"],
             "credential_id": self.post("/http-credentials", credential)["id"],
-            "connection_id": self.row(connection),
+            "connection_id": connection_id,
             "server_id": self.row(server),
         }
 
@@ -450,6 +457,24 @@ class Seeder:
                 workspace_id=self.workspace, workflow_id=UUID(workflow), node="start", mode="higher", value="5"
             )
         )
+        hidden = App(
+            workspace_id=self.workspace,
+            name="Bots",
+            managed=MANAGED_WORKFLOW_CHAT,
+            workflow_id=UUID(workflow),
+            workflow_node=CHAT_NODE,
+        )
+        self.row(hidden)
+        bot = Deployment(
+            workspace_id=self.workspace,
+            app_id=hidden.id,
+            kind=DeploymentKind.CHANNEL,
+            name="News bot",
+            code="news-bot",
+            site_key=None,
+            enabled=False,
+            connection_id=UUID(self.connection),
+        )
         file = self.call("POST", "/workflow-resources/files", files={"file": ("a.txt", b"hello")})
         return {
             "workflow_id": workflow,
@@ -461,6 +486,7 @@ class Seeder:
             "node": "start",
             "workflow-requests/request_id": self.row(request),
             "claim_id": self.row(claim),
+            "bot_id": self.row(bot),
             "files/file_id": file["file_id"],
         }
 

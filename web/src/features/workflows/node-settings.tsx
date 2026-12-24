@@ -40,8 +40,9 @@ import {
   TextSetting,
 } from "./node-fields";
 import { StartFields } from "./start-fields";
-import { SendSettings } from "./send-settings";
+import { ChatReplySettings, SendSettings } from "./send-settings";
 import { WebhookWait } from "./webhook-reply";
+import { ChatTriggerSettings } from "./workflow-chat";
 import { type ToolChoice, workflowToolChoices } from "./tool-names";
 import { defaultSchedule } from "./triggers";
 
@@ -120,6 +121,13 @@ function StartSettings(props: SettingsProps) {
         onChange={(on) => set("webhook", on || undefined)}
       />
       {props.settings.webhook ? <WebhookWait {...props} /> : null}
+      <FlagSetting
+        label={t("workflows.start.chat")}
+        hint={t("workflows.start.chatHint")}
+        value={Boolean(props.settings.chat)}
+        onChange={(on) => set("chat", on ? {} : undefined)}
+      />
+      {props.settings.chat ? <ChatTriggerSettings {...props} /> : null}
       <FlagSetting
         label={t("workflows.start.form")}
         hint={t("workflows.start.formHint")}
@@ -909,5 +917,6 @@ const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
   ask: AskSettings,
   template: TemplateSettings,
   send: SendSettings,
+  reply: ChatReplySettings,
   end: EndSettings,
 };

@@ -237,7 +237,7 @@ def list_workflow_uses(workflow_id: UUID, caller: AdminDep, services: ServicesDe
 @router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workflow(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     """Delete the workflow with its versions. Refused with `workflow_in_use` (and what uses it in `used_by`)."""
-    services.workflows.delete(caller, WorkflowId(workflow_id))
+    services.workflow_bots.delete_workflow(caller, WorkflowId(workflow_id))
 
 
 @router.put("/{workflow_id}/draft", response_model=DraftSavedResponse)

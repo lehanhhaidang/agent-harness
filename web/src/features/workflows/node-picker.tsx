@@ -15,6 +15,7 @@ type Catalog = WorkflowResponse["catalog"];
 
 function aliases(kind: NodeKind) {
   if (kind === "send") return ["Telegram", "Discord"];
+  if (kind === "reply") return ["Telegram", "Chat"];
   if (kind === "http_request") return ["GraphQL"];
   if (kind === "edit_fields") return ["Rename Keys"];
   return [];

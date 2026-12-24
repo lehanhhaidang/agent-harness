@@ -10,6 +10,8 @@
         "container_entry": "Bên trong chỉ được có một bước đầu tiên. Nối các bước còn lại vào sau nó.",
         "edge_crosses_container": "Đường nối không đi ra hoặc đi vào khung lặp được.",
         "one_key": "So sánh theo số hoặc ngày cần đúng một khóa.",
+        "chat_never_answers": "Sẽ không ai nhận được câu trả lời. Hãy thêm bước Trả lời trong chat, hoặc một kết quả ở bước Kết thúc.",
+        "chat_has_no_fields": "Tin nhắn chat không điền được ô nhập nào. Hãy để các ô đó không bắt buộc.",
         "needs_waiting_webhook": "Hãy bật webhook ở bước Bắt đầu và cho chờ workflow trả lời."
       },
       "advanced": "Nâng cao",
@@ -143,6 +145,9 @@
         "mark_value_invalid": "Có mục không có số hoặc ngày để so sánh.",
         "mark_busy": "Một lần chạy khác của workflow này còn đang xử lý các mục mới. Hãy thử lại khi lần đó xong.",
         "mark_mode_changed": "Các lần chạy trước so sánh loại giá trị khác. Hãy chọn Bắt đầu lại trong cài đặt của bước.",
+        "no_chat": "Không có cuộc chat nào khởi động lần chạy này nên không có ai để trả lời.",
+        "chat_closed": "Cuộc chat không còn, bot đang tắt, hoặc người đó không còn được nhắn.",
+        "reply_text_only": "Cuộc chat này chỉ nhận chữ, không nhận file hay nút.",
         "multiple_responses": "Một bước khác đã trả lời lệnh gọi webhook này rồi."
       }
     }

@@ -58,6 +58,7 @@ it("tells the taken branch from the skipped one", () => {
 const words: SummaryWords = {
   daily: (time) => `${time} daily`,
   weekdays: (time) => `${time} weekdays`,
+  chat: "Chat",
   webhook: "webhook",
   form: "form",
   manual: "manual",

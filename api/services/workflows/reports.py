@@ -11,6 +11,7 @@ MAX_REPORT_CHARS = 20_000
 DONE_TEXT = "The job is done."
 """For a run without outputs."""
 DEFAULT_FAILED_TEXT = "The job did not finish."
+CHAT_FAILED_TEXT = "Something went wrong. Try again."
 _NAME = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 
 
@@ -21,13 +22,22 @@ class Report:
     conversation_id: UUID
     text: str = ""
     failed_text: str = ""
+    chat_run_id: UUID | None = None
+    """The message this run answers (spec W10-10); None when the report is a message of its own."""
 
     def to_dict(self) -> dict[str, str]:
-        return {"conversation_id": str(self.conversation_id), "text": self.text, "failed_text": self.failed_text}
+        kept = {"conversation_id": str(self.conversation_id), "text": self.text, "failed_text": self.failed_text}
+        return kept | ({"chat_run_id": str(self.chat_run_id)} if self.chat_run_id else {})
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Self:
-        return cls(UUID(str(data["conversation_id"])), str(data.get("text", "")), str(data.get("failed_text", "")))
+        answers = data.get("chat_run_id")
+        return cls(
+            UUID(str(data["conversation_id"])),
+            str(data.get("text", "")),
+            str(data.get("failed_text", "")),
+            UUID(str(answers)) if answers else None,
+        )
 
     def written(self, *, succeeded: bool, outputs: Mapping[str, Any]) -> str:
         if not succeeded:
@@ -35,8 +45,19 @@ class Report:
         if self.text.strip():
             text = _NAME.sub(lambda found: _shown(outputs.get(found[1], "")), self.text)
         else:
-            text = "\n".join(f"{name}: {_shown(value)}" for name, value in outputs.items())
+            text = _listed(outputs)
         return text.strip()[:MAX_REPORT_CHARS] or DONE_TEXT
+
+    def answer(self, *, succeeded: bool, outputs: Mapping[str, Any]) -> str:
+        """What the person who wrote reads: the only output as it is, several by name, and nothing without any."""
+        if not succeeded:
+            return self.failed_text.strip() or CHAT_FAILED_TEXT
+        text = _shown(next(iter(outputs.values()))) if len(outputs) == 1 else _listed(outputs)
+        return text.strip()[:MAX_REPORT_CHARS]
+
+
+def _listed(outputs: Mapping[str, Any]) -> str:
+    return "\n".join(f"{name}: {_shown(value)}" for name, value in outputs.items())
 
 
 def _shown(value: Any) -> str:

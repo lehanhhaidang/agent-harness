@@ -24,6 +24,7 @@ import { STRUCTURE_CODES } from "./use-workflow-problems";
 import { FormAddress } from "./form-address";
 import { byMark } from "./transform-config";
 import { WebhookAddress } from "./webhook-address";
+import { WorkflowBots } from "./workflow-chat";
 
 export type NodePanelProps = {
   node: GraphNode;
@@ -104,6 +105,9 @@ export function NodePanel(props: NodePanelProps) {
         ) : null}
         {node.type === "start" && node.settings.webhook ? (
           <WebhookAddress workflowId={props.workflowId} />
+        ) : null}
+        {node.type === "start" && node.settings.chat ? (
+          <WorkflowBots workflowId={props.workflowId} />
         ) : null}
         {node.type === "start" && node.settings.form ? (
           <FormAddress workflowId={props.workflowId} />

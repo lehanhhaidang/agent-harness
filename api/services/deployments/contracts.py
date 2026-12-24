@@ -139,6 +139,25 @@ class NewDeployment:
 
 
 @dataclass(frozen=True, slots=True)
+class ChannelAccess:
+    """Who a new bot serves from its first moment, and how it greets them."""
+
+    mode: ChannelAccessMode
+    allowed_users: tuple[AllowedChannelUser, ...] = ()
+    welcome_message: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class NewChannel:
+    name: str
+    connection_id: ConnectionId
+    receive_mode: ChannelReceiveMode | None = None
+    """None picks the one this server can use."""
+    access: ChannelAccess | None = None
+    """None serves anyone."""
+
+
+@dataclass(frozen=True, slots=True)
 class ChannelDeploymentInput:
     enabled: bool
     name: str
