@@ -31,5 +31,6 @@ def history_messages(turns: Sequence[Turn], *, with_tools: bool, summary: str = 
                 for call_id, call in calls
             ]
             messages.extend([ModelResponse(parts=asked), ModelRequest(parts=results)])
-        messages.append(ModelResponse(parts=[TextPart(content=turn.answer)]))
+        if turn.answer:  # a message that answered a workflow's question has none, and models refuse an empty one
+            messages.append(ModelResponse(parts=[TextPart(content=turn.answer)]))
     return messages

@@ -599,7 +599,12 @@ function sendProblems(settings: Settings): Found[] {
 }
 
 function replyProblems(settings: Settings): Found[] {
-  return [...missing(settings, "message"), ...messageProblems(settings)];
+  const found: Found[] = [...missing(settings, "message"), ...messageProblems(settings)];
+  if (typeof or(settings.wait, false) !== "boolean") found.push("wait");
+  const minutes = or(settings.wait_minutes, 60);
+  if (!Number.isInteger(minutes) || Number(minutes) < 1 || Number(minutes) > 43_200)
+    found.push("wait_minutes");
+  return found;
 }
 
 /** How a message to a chat app looks. */
@@ -615,6 +620,12 @@ function messageProblems(settings: Settings): Found[] {
   return found;
 }
 
+/** A button opens an address or gives a value back, not both. */
+function doesOneThing(button: Settings): boolean {
+  const does = [button.url, button.value].filter((value) => (value ?? "") !== "");
+  return does.length === 1 && typeof does[0] === "string" && does[0].trim() !== "";
+}
+
 function buttonsOk(rows: unknown): boolean {
   const filled = (value: unknown) => typeof value === "string" && value.trim() !== "";
   return (
@@ -625,7 +636,7 @@ function buttonsOk(rows: unknown): boolean {
         Array.isArray(row) &&
         row.length > 0 &&
         row.length <= LIMITS.buttonsInRow &&
-        row.every((button) => isObject(button) && filled(button.text) && filled(button.url)),
+        row.every((button) => isObject(button) && filled(button.text) && doesOneThing(button)),
     )
   );
 }

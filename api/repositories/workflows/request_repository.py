@@ -18,9 +18,11 @@ from services.workflows.request_contracts import (
     OpenRequest,
     RequestNotFoundError,
 )
-from services.workflows.run_contracts import NewRequest, RequestState, WorkflowRunId
+from services.workflows.run_contracts import ASKS_THE_PERSON, NewRequest, RequestState, WorkflowRunId
 
 PENDING = WorkflowRequestStatus.PENDING
+TO_ADMINS = WorkflowRequest.kind != ASKS_THE_PERSON
+"""Admins neither see nor answer what a workflow asks the person chatting (spec W10-11)."""
 
 
 class SqlWorkflowRequests:
@@ -36,6 +38,7 @@ class SqlWorkflowRequests:
             message=new.message,
             details=dict(new.details),
             expires_at=new.expires_at,
+            conversation_id=new.conversation_id,
         )
         row.id = new.id
         with self._sessions.begin() as session:
@@ -56,7 +59,7 @@ class SqlWorkflowRequests:
                 select(WorkflowRequest, Workflow.name, Workflow.id)
                 .join(WorkflowRun, WorkflowRun.id == WorkflowRequest.run_id)
                 .join(Workflow, Workflow.id == WorkflowRun.workflow_id)
-                .where(WorkflowRequest.workspace_id == workspace_id, WorkflowRequest.status == PENDING)
+                .where(WorkflowRequest.workspace_id == workspace_id, WorkflowRequest.status == PENDING, TO_ADMINS)
                 .order_by(WorkflowRequest.created_at)
             ).all()
             return list(starmap(_open, rows))
@@ -67,7 +70,7 @@ class SqlWorkflowRequests:
                 select(WorkflowRequest, Workflow.name, Workflow.id)
                 .join(WorkflowRun, WorkflowRun.id == WorkflowRequest.run_id)
                 .join(Workflow, Workflow.id == WorkflowRun.workflow_id)
-                .where(WorkflowRequest.workspace_id == workspace_id, WorkflowRequest.id == request_id)
+                .where(WorkflowRequest.workspace_id == workspace_id, WorkflowRequest.id == request_id, TO_ADMINS)
             ).first()
             if found is None:
                 raise RequestNotFoundError

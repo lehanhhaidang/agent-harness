@@ -23,7 +23,6 @@ from services.channels.contracts import (
     ChannelSendError,
     ConnectionId,
     ConnectionNotFoundError,
-    LinkButton,
     OutgoingFile,
     OutgoingMessage,
 )
@@ -182,7 +181,7 @@ class ConnectionWorkflowChannels:
             as_photo=draft.as_photo,
             caption=draft.caption,
             silent=draft.silent,
-            buttons=tuple(tuple(starmap(LinkButton, row)) for row in draft.buttons),
+            buttons=draft.buttons,
         )
         try:
             messages = self._connections.compose(

@@ -173,6 +173,8 @@
       "removed"
     ],
     "reply": [
+      "answer",
+      "button",
       "message",
       "message_ids"
     ]
@@ -4748,6 +4750,154 @@
           "code": "setting_invalid",
           "node": "say",
           "setting": "buttons"
+        }
+      ]
+    },
+    {
+      "name": "a question with buttons",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {}
+            }
+          },
+          {
+            "version": 1,
+            "key": "ask",
+            "type": "reply",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "message": "Buy?",
+              "wait": true,
+              "wait_minutes": 60,
+              "buttons": [
+                [
+                  {
+                    "text": "Yes",
+                    "value": "yes"
+                  },
+                  {
+                    "text": "More",
+                    "url": "https://example.com"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "a",
+                  "value": "{{ask.answer}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "ask"
+          },
+          {
+            "source": "ask",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a question that waits too long, with a button that does two things",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {}
+            }
+          },
+          {
+            "version": 1,
+            "key": "ask",
+            "type": "reply",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "message": "Buy?",
+              "wait": "yes",
+              "wait_minutes": 43201,
+              "buttons": [
+                [
+                  {
+                    "text": "Yes",
+                    "value": "yes",
+                    "url": "https://example.com"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "ask"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "ask",
+          "setting": "buttons"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "ask",
+          "setting": "wait"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "ask",
+          "setting": "wait_minutes"
         }
       ]
     }

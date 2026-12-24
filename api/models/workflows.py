@@ -150,6 +150,10 @@ class WorkflowRequest(IdMixin, TimestampMixin, TypeBase):
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
     decided_by: Mapped[str | None] = mapped_column(String(64), default=None)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    conversation_id: Mapped[UUID | None] = mapped_column(
+        StringUUID, ForeignKey("conversations.id", ondelete="SET NULL"), index=True, default=None
+    )
+    """Where the person was asked, when a Reply step asks them instead of the admins (spec W10-11)."""
 
 
 class WorkflowPin(IdMixin, TimestampMixin, TypeBase):

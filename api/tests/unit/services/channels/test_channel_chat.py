@@ -211,11 +211,14 @@ class FakeChatService:
     rate_limit: bool = False
     scopes: list[str | None] = field(default_factory=list)
 
-    def start(self, caller: ChatCaller, conversation_id: Any, question: str, *, scope: str | None = None) -> StartedRun:
+    def start(
+        self, caller: ChatCaller, conversation_id: Any, question: str, *, scope: str | None = None, **more: Any
+    ) -> StartedRun:
         if self.rate_limit:
             raise RateLimitedError(5)
         self.started.append((caller, conversation_id, question))
         self.scopes.append(scope)
+        self.variables = more.get("variables")
         return StartedRun(run_id=RUN_ID, conversation_id=CONV_ID, read_from="0-0")
 
     def run(self, caller: ChatCaller, run_id: RunId) -> RunRecord:

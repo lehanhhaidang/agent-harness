@@ -28,6 +28,7 @@ from services.channels.contracts import (
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
+    ValueButton,
 )
 from services.providers.contracts import CredentialValues, FormField
 
@@ -304,22 +305,23 @@ def _payload(message: OutgoingMessage) -> dict[str, Any]:
     return payload
 
 
-def _links(rows: Sequence[Sequence[LinkButton]]) -> list[dict[str, Any]]:
+def _links(rows: Sequence[Sequence[LinkButton | ValueButton]]) -> list[dict[str, Any]]:
     return [
         {
             "type": COMPONENT_ACTION_ROW,
             "components": [
-                {
-                    "type": COMPONENT_BUTTON,
-                    "style": BUTTON_STYLE_LINK,
-                    "label": button.label[:MAX_BUTTON_LABEL],
-                    "url": button.url,
-                }
+                {"type": COMPONENT_BUTTON, "label": button.label[:MAX_BUTTON_LABEL], **_action(button)}
                 for button in row
             ],
         }
         for row in rows
     ]
+
+
+def _action(button: LinkButton | ValueButton) -> dict[str, Any]:
+    if isinstance(button, ValueButton):
+        return {"style": BUTTON_STYLE_SECONDARY, "custom_id": button.data}
+    return {"style": BUTTON_STYLE_LINK, "url": button.url}
 
 
 def _parse_retry_after(body: Any, header: str | None) -> int | None:

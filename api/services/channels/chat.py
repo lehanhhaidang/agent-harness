@@ -18,12 +18,16 @@ from enums.channels import (
     DiscordReplyScope,
 )
 from enums.tool_policy import ToolApprover
-from libs.caller import DeploymentId, EndUserCaller, WorkspaceId
+from libs.caller import AppId, DeploymentId, EndUserCaller, WorkspaceId
 from libs.rate_limits import RateLimitedError, TooManyActiveRunsError
 from services.approvals.contracts import AlreadyDecidedError, ApprovalId, ApprovalNotFoundError, NotApproverError
 from services.approvals.service import ApprovalService
 from services.channels.contracts import (
     BUTTON_CALLBACK_PREFIX,
+    MENU_CALLBACK_PREFIX,
+    PRESSED_ON,
+    PRESSED_VALUE,
+    QUESTION_CALLBACK_PREFIX,
     ChannelButton,
     ChannelDeploymentSettings,
     ChannelSendError,
@@ -41,7 +45,7 @@ from services.channels.settings import (
     default_receive_mode,
     may_write,
 )
-from services.chat.contracts import InvalidQuestionError, RunEventStream, RunId
+from services.chat.contracts import ConversationId, InvalidQuestionError, RunEventStream, RunId
 from services.chat.events import (
     InputRequest,
     InputRequired,
@@ -161,6 +165,22 @@ class ChannelInboundQueue(Protocol):
     def enqueue_deliver_run(self, run_id: RunId) -> None: ...
 
     def enqueue_deliver_post(self, message_id: RunId) -> None: ...
+
+
+class WorkflowQuestions(Protocol):
+    """What a workflow asks the person chatting (spec W10-11)."""
+
+    def asked_on(self, deployment_id: DeploymentId, subject: str, message_id: str) -> ConversationId | None:
+        """The conversation of the open question this person was asked with that message."""
+        ...
+
+    def cancel(self, deployment_id: DeploymentId, subject: str, scope: str) -> None:
+        """End every open question of a person in one chat."""
+        ...
+
+    def starts_workflow(self, app_id: AppId) -> bool:
+        """Whether messages to the app start a workflow."""
+        ...
 
 
 # ---------- deployment lifecycle hooks ----------
@@ -390,6 +410,7 @@ class ChannelChatService:
     events: RunEventStream
     clock: Callable[[], datetime]
     inbound_queue: ChannelInboundQueue | None = None
+    questions: WorkflowQuestions | None = None
     new_token: Callable[[int], str] = secrets.token_urlsafe
 
     def accept_webhook(
@@ -444,6 +465,9 @@ class ChannelChatService:
             return
         if not self.state.mark_seen_update(deployment_id, press.update_id, ttl_seconds=UPDATE_DEDUP_SECONDS):
             return
+        if press.callback_data.startswith((QUESTION_CALLBACK_PREFIX, MENU_CALLBACK_PREFIX)):
+            self._handle_value_button(target, press)
+            return
         plugin = self.connections.plugin(target.channel)
         creds = self.connections.credentials(target.workspace_id, target.connection_id)
         token = (
@@ -477,6 +501,36 @@ class ChannelChatService:
             plugin.answer_callback(creds, press.callback_id)
         # The resumed run's task sends the answer: its delivery was stored before the buttons went out.
         plugin.send_typing(creds, press.chat_id)
+
+    def _handle_value_button(self, target: ChannelDeploymentTarget, press: InboundButtonPress) -> None:
+        """A press is a message with the button's value: it answers the question of that button, or starts the
+        workflow of the bot (spec W10-11, item 4)."""
+        message = InboundMessage(
+            update_id=press.update_id,
+            chat_id=press.chat_id,
+            chat_kind=press.chat_kind,
+            chat_title=press.sender_name,
+            sender_id=press.sender_id,
+            sender_name=press.sender_name,
+            sender_username=press.sender_username,
+        )
+        conversation: Any = None
+        if self.questions is not None and may_write(target, press.sender_id):
+            if press.callback_data.startswith(QUESTION_CALLBACK_PREFIX):
+                subject = f"{target.channel}:{press.sender_id}"
+                conversation = self.questions.asked_on(target.deployment_id, subject, press.message_id)
+            elif self.questions.starts_workflow(target.app_id):
+                conversation = LATEST_CONVERSATION
+        if press.callback_id:
+            creds = self.connections.credentials(target.workspace_id, target.connection_id)
+            notice = None if conversation else EXPIRED_BUTTON_REPLY
+            self.connections.plugin(target.channel).answer_callback(creds, press.callback_id, notice)
+        if conversation:
+            value = press.callback_data.partition(":")[2]
+            pressed = {PRESSED_VALUE: value}
+            if press.callback_data.startswith(QUESTION_CALLBACK_PREFIX):
+                pressed[PRESSED_ON] = press.message_id
+            self._start_and_deliver(target, message, value, conversation=conversation, variables=pressed)
 
     def deliver(self, run_id: RunId) -> None:
         """Send what a channel run ended or paused with. Does nothing for other runs, and until the run stops.
@@ -559,6 +613,9 @@ class ChannelChatService:
         lower = text.split()[0].lower()
         if lower == "/new":
             self.state.mark_new_conversation(target.deployment_id, message.sender_id, _scope(message))
+            if self.questions is not None:
+                subject = f"{target.channel}:{message.sender_id}"
+                self.questions.cancel(target.deployment_id, subject, _scope(message))
             self._send_text(target, message.chat_id, NEW_CONVERSATION_REPLY, markdown=False)
             return True
         if lower == "/start" and target.channel == ChannelName.TELEGRAM:
@@ -567,12 +624,21 @@ class ChannelChatService:
             return True
         return False
 
-    def _start_and_deliver(self, target: ChannelDeploymentTarget, message: InboundMessage, text: str) -> None:
+    def _start_and_deliver(
+        self,
+        target: ChannelDeploymentTarget,
+        message: InboundMessage,
+        text: str,
+        *,
+        conversation: Any = LATEST_CONVERSATION,
+        variables: Mapping[str, str] | None = None,
+    ) -> None:
         caller = self._caller(target, message.sender_id, message.sender_name, message.sender_username)
-        force_new = self.state.consume_new_conversation(target.deployment_id, message.sender_id, _scope(message))
-        conversation: Any = None if (not target.history_enabled or force_new) else LATEST_CONVERSATION
+        if conversation == LATEST_CONVERSATION:
+            force_new = self.state.consume_new_conversation(target.deployment_id, message.sender_id, _scope(message))
+            conversation = None if (not target.history_enabled or force_new) else LATEST_CONVERSATION
         try:
-            started = self.chat.start(caller, conversation, text, scope=_scope(message))
+            started = self.chat.start(caller, conversation, text, scope=_scope(message), variables=variables)
         except (RateLimitedError, TooManyActiveRunsError):
             self._send_text(target, message.chat_id, RATE_LIMIT_REPLY, markdown=False)
             return

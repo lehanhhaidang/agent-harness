@@ -8,6 +8,7 @@ import pytest
 
 from enums.workflows import RunTrigger
 from libs.caller import WorkspaceId
+from services.channels.contracts import LinkButton
 from services.workflows.reports import Report
 from services.workflows.run_contracts import NewRun, NodeFailedError, ReplyTarget, SendDraft, SendLaterError
 from tests.unit.services.workflows.support import Bench, bench, node
@@ -86,7 +87,7 @@ def test_the_message_goes_to_the_conversation_and_stays_in_it(world: World) -> N
 def test_buttons_and_format_are_passed_on(world: World) -> None:
     world.run(format="plain", buttons=[[{"text": "Open", "url": "https://a.example"}]])
     [draft] = world.channels.drafts
-    assert (draft.markdown, draft.buttons) == (False, ((("Open", "https://a.example"),),))
+    assert (draft.markdown, draft.buttons) == (False, ((LinkButton("Open", "https://a.example"),),))
 
 
 def test_a_run_without_a_conversation_cannot_reply(world: World) -> None:
@@ -120,7 +121,10 @@ def test_a_conversation_outside_chat_apps_takes_text_only(world: World) -> None:
 
 def test_a_test_sends_nothing_and_shows_the_message(world: World) -> None:
     shown = world.run(RunTrigger.TEST, chat=None)
-    assert (shown.status, shown.outputs) == ("succeeded", {"message_ids": [], "message": "BTC 60"})
+    assert (shown.status, shown.outputs) == (
+        "succeeded",
+        {"message_ids": [], "message": "BTC 60", "answer": None, "button": None},
+    )
     assert (world.channels.sent, world.chats.kept) == ([], {})
 
 

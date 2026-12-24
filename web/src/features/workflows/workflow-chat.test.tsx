@@ -128,3 +128,24 @@ it("offers what the message carries to later steps", () => {
   start.settings = {};
   expect(variablesFor(graph, "end")).not.toContain("start.message.text");
 });
+
+it("asks how long to wait only when the Reply step waits", () => {
+  const change = form(step("reply", { message: "Buy?" }));
+  expect(screen.queryByLabelText("Minutes to wait")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Wait for the person's answer" }));
+  expect(change.mock.lastCall?.[0]).toEqual({ message: "Buy?", wait: true });
+  cleanup();
+
+  form(step("reply", { message: "Buy?", wait: true }));
+  expect(screen.getByLabelText<HTMLInputElement>("Minutes to wait").value).toBe("60");
+});
+
+it("shows the one thing a button does, and drops the other when it changes", async () => {
+  const settings = { message: "Buy?", buttons: [[{ text: "Yes", value: "yes" }]] };
+  const change = form(step("reply", settings));
+  expect(screen.getByText("Value")).toBeTruthy();
+  expect(screen.queryByText("Address")).toBeNull();
+  fireEvent.click(screen.getByRole("combobox", { name: "When pressed" }));
+  await pick("Open an address");
+  expect(change.mock.lastCall?.[0]).toMatchObject({ buttons: [[{ text: "Yes", url: "" }]] });
+});

@@ -3,7 +3,7 @@
 import pytest
 
 from services.channels.composing import PHOTO_MAX_BYTES, ComposeError, Extras, compose
-from services.channels.contracts import LinkButton, OutgoingFile, OutgoingMessage
+from services.channels.contracts import LinkButton, OutgoingFile, OutgoingMessage, ValueButton
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
 CHART = OutgoingFile("chart.png", PNG)
@@ -76,3 +76,11 @@ def test_a_button_needs_a_text_and_may_open_telegram() -> None:
     with pytest.raises(ComposeError):
         compose(texts("a"), Extras(buttons=((LinkButton(" ", "https://a.example"),),)), caption_limit=4)
     assert compose(texts("a"), Extras(buttons=((LinkButton("Me", "tg://user?id=1"),),)), caption_limit=4)
+
+
+def test_a_value_must_fit_in_what_a_chat_app_gives_back() -> None:
+    fits = Extras(buttons=((ValueButton("Yes", "wf:" + "é" * 30 + "x"),),))
+    assert compose(texts("a"), fits, caption_limit=4)[-1].buttons == fits.buttons
+    with pytest.raises(ComposeError) as error:
+        compose(texts("a"), Extras(buttons=((ValueButton("Yes", "wf:" + "é" * 31),),)), caption_limit=4)
+    assert error.value.code == "button_invalid"

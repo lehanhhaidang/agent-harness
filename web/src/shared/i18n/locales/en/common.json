@@ -2250,6 +2250,10 @@
       "workflow": "Workflow"
     },
     "chat": {
+      "wait": "Wait for the person's answer",
+      "waitHint": "Their next message, or a pressed button, becomes {{example}}.",
+      "waitMinutes": "Minutes to wait",
+      "waitMinutesHint": "Without an answer the step fails, so add an error branch to go on.",
       "onBusy": "When an earlier message is still being answered",
       "onBusyHint": "Counted for each conversation on its own.",
       "busy": {
@@ -2273,6 +2277,10 @@
       "testMessageHint": "What someone would write to the bot. The test sends nothing back."
     },
     "send": {
+      "buttonDoes": "When pressed",
+      "buttonKinds": { "url": "Open an address", "value": "Give a value back" },
+      "buttonValue": "Value",
+      "buttonValueHint": "Up to 61 bytes. It answers this step when it waits; otherwise it starts the workflow the bot belongs to.",
       "operation": "Action",
       "operations": { "send": "Send a new message", "edit": "Change a message sent before" },
       "messageId": "Message id",
@@ -2282,7 +2290,7 @@
       "fileAsHint": "A picture must be PNG, JPEG, or WebP, up to 10 MB.",
       "caption": "Put the message and the file together",
       "captionHint": "With one file and a short text. A longer text goes first, on its own.",
-      "buttons": "Link buttons (optional)",
+      "buttons": "Buttons (optional)",
       "buttonsHint": "Shown under the last message: up to 5 rows of 5.",
       "addButton": "Add button",
       "buttonText": "Button text",
