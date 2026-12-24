@@ -106,7 +106,8 @@ class Request(Settings):
     runs again after a crash and in tests without asking."""
     query: dict[str, str] = Field(default_factory=dict)
     headers: dict[str, str] = Field(default_factory=dict)
-    body: dict[str, Any] | None = None
+    body: dict[str, Any] | list[Any] | None = None
+    """A value that is exactly one variable keeps its type."""
     graphql: bool = False
     partial_data: bool = False
     response: ResponseKind = ResponseKind.JSON
@@ -124,13 +125,24 @@ class Request(Settings):
 
     @model_validator(mode="after")
     def check(self) -> "Request":
-        if self.graphql and (self.method != Method.POST or not self.body or "query" not in self.body):
+        if self.graphql and (self.method != Method.POST or not isinstance(self.body, dict) or "query" not in self.body):
             raise ValueError("invalid_graphql")
         if (self.next_path or self.graphql) and self.response != ResponseKind.JSON:
             raise ValueError("json_required")
         if self.next_path and self.method != Method.GET:
             raise ValueError("pagination_requires_get")
         return self
+
+
+class TextRequest(Request):
+    """Version 1: every variable in the body becomes text, and the body is an object."""
+
+    @field_validator("body")
+    @classmethod
+    def check_body(cls, value: Any) -> Any:
+        if isinstance(value, list):
+            raise ValueError("object_required")
+        return value
 
 
 class Extract(Settings):
@@ -220,6 +232,7 @@ def _definition(
     *aliases: str,
     summary: tuple[str, ...],
     effect: Effect | Callable[[RawSettings], Effect] = Effect.READ,
+    version: int = 1,
 ) -> Definition:
     return Definition(
         kind,
@@ -232,11 +245,23 @@ def _definition(
         effect=effect,
         can_fail=True,
         summary=summary,
+        version=version,
     )
 
 
 RESOURCE_NODES = (
-    _definition(NodeType.HTTP_REQUEST, Request, "GraphQL", "REST", summary=("method", "url"), effect=_request_effect),
+    _definition(
+        NodeType.HTTP_REQUEST, TextRequest, "GraphQL", "REST", summary=("method", "url"), effect=_request_effect
+    ),
+    _definition(
+        NodeType.HTTP_REQUEST,
+        Request,
+        "GraphQL",
+        "REST",
+        summary=("method", "url"),
+        effect=_request_effect,
+        version=2,
+    ),
     _definition(NodeType.RSS_FEED_READ, Feed, "Atom", summary=("url",), effect=_feed_effect),
     _definition(NodeType.EXTRACT_FROM_FILE, Extract, "Spreadsheet File", "CSV", "XLSX", "JSON", summary=("source",)),
     _definition(

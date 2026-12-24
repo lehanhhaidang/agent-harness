@@ -162,9 +162,15 @@ export function useCanvasActions({ store, graph, catalog, canvas, addButton, onA
     store.getState().select([node.key]);
   };
 
-  const add = (kind: NodeKind, at: XY, parent = picker?.parent) => {
+  const add = (
+    kind: NodeKind,
+    at: XY,
+    parent = picker?.parent,
+    ready?: Pick<GraphNode, "title" | "settings">,
+  ) => {
     const node = stepOf(kind, at, parent);
     if (!node || kind === "start") return;
+    Object.assign(node, ready);
     if (parent && !fitsInside(kind)) {
       setIncompatible(true);
       return;

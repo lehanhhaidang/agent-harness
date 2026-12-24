@@ -7,6 +7,7 @@ import type { WorkflowResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
 import type { NodeKind } from "./graph";
 import { ICONS } from "./node-card";
+import { matchingPresets, type NodePreset } from "./presets";
 import { type TriggerKind, TRIGGERS } from "./triggers";
 
 export const STEP_MIME = "application/x-workflow-step";
@@ -41,6 +42,7 @@ export function NodePicker({
   favorites,
   toggle,
   onTrigger,
+  onPreset,
 }: {
   catalog: Catalog;
   onPick: (kind: NodeKind) => void;
@@ -50,6 +52,7 @@ export function NodePicker({
   toggle: (kind: NodeKind) => void;
   /** Offers the ways to start; only while the workflow has no trigger yet. */
   onTrigger?: (kind: TriggerKind) => void;
+  onPreset?: (preset: NodePreset) => void;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -100,6 +103,9 @@ export function NodePicker({
     const text = `${t(`workflows.starts.${kind}`)} ${kind}`.toLowerCase();
     return onTrigger && words.every((word) => text.includes(word));
   });
+  const presets = onPreset
+    ? matchingPresets(query, (id) => t(`workflows.presets.items.${id}.title`))
+    : [];
   const windowed = results.length > 60;
   const start = windowed ? Math.max(0, Math.floor(offset / 44) - 5) : 0;
   const visible = windowed ? results.slice(start, start + 40) : results;
@@ -132,8 +138,10 @@ export function NodePicker({
               close();
               return;
             }
-            if (event.key === "Enter" && !results.length && triggers[0])
-              onTrigger?.(triggers[0].kind);
+            if (event.key === "Enter" && !results.length) {
+              if (triggers[0]) onTrigger?.(triggers[0].kind);
+              else if (presets[0]) onPreset?.(presets[0]);
+            }
             if (!results.length) return;
             if (event.key === "Enter") {
               const item = results[index];
@@ -192,7 +200,7 @@ export function NodePicker({
             ))}
           </section>
         ) : null}
-        {!results.length && !triggers.length ? (
+        {!results.length && !triggers.length && !presets.length ? (
           <p role="status" className="px-2 py-6 text-sm text-muted">
             {t("workflows.editor.none")}
           </p>
@@ -257,6 +265,35 @@ export function NodePicker({
             );
           })}
         </div>
+        {presets.length ? (
+          <section aria-label={t("workflows.presets.title")}>
+            <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-muted">
+              {t("workflows.presets.title")}
+            </h3>
+            {presets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm hover:bg-foreground/5"
+                onClick={() => onPreset?.(preset)}
+              >
+                <span className="wf-node" data-kind="http_request" data-group="resources">
+                  <span className="wf-node-icon block rounded-control bg-foreground/5 p-1.5">
+                    <preset.icon size={18} aria-hidden="true" />
+                  </span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate">
+                    {t(`workflows.presets.items.${preset.id}.title`)}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {t(`workflows.presets.items.${preset.id}.about`)}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </section>
+        ) : null}
       </div>
     </nav>
   );

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useHttpCredentials } from "@/features/http-credentials";
 import { ROUTES } from "@/shared/routes";
 import { Disclosure } from "@/shared/ui";
 
+import { ImportCurl } from "./import-curl";
 import {
   ChoiceSetting,
   FlagSetting,
@@ -34,16 +36,32 @@ export function HttpSettings({ node, settings: s, variables, issueOf, onChange }
   });
   const pairs = (key: "query" | "headers") => ({
     ...field(key),
-    key: `${node.key}:${key}`,
-    inputKey: `${node.key}:${key}`,
+    key: `${node.key}:${key}:${imports}`,
+    inputKey: `${node.key}:${key}:${imports}`,
     label: t(`workflows.http.${key}`),
     nameLabel: t("workflows.http.name"),
     valueLabel: t("workflows.http.value"),
     variables,
   });
   const get = s.method === "GET";
+  // The editors below keep their own text; a new number makes them start from the imported one.
+  const [imports, setImports] = useState(0);
   return (
     <>
+      <ImportCurl
+        key={`${node.key}:curl`}
+        onImport={({ settings, secrets }) => {
+          setImports(imports + 1);
+          set({
+            ...settings,
+            graphql: false,
+            next_path: [],
+            cursor_param: "",
+            // Left empty, it blocks publishing until someone chooses a credential.
+            credential_id: secrets.length ? s.credential_id || "" : s.credential_id,
+          });
+        }}
+      />
       <ChoiceSetting
         {...field("method")}
         label={t("workflows.resources.method")}
@@ -59,7 +77,7 @@ export function HttpSettings({ node, settings: s, variables, issueOf, onChange }
       />
       <TextSetting
         {...field("url")}
-        inputKey={`${node.key}url`}
+        inputKey={`${node.key}url${imports}`}
         label={t("workflows.resources.url")}
         variables={variables}
       />
@@ -72,11 +90,11 @@ export function HttpSettings({ node, settings: s, variables, issueOf, onChange }
       <PairsSetting {...pairs("headers")} names={HEADERS} hint={t("workflows.http.headersHint")} />
       {get ? null : (
         <JsonSetting
-          key={`${node.key}:body`}
+          key={`${node.key}:body:${imports}`}
           {...field("body")}
           value={s.body ?? {}}
           label={t("workflows.http.body")}
-          hint={t("workflows.http.bodyHint")}
+          hint={t(`workflows.http.${(node.version ?? 1) > 1 ? "typedBodyHint" : "bodyHint"}`)}
         />
       )}
       <ChoiceSetting

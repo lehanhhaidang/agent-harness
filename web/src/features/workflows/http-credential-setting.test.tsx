@@ -66,3 +66,26 @@ it("says where to add a credential when there is none", () => {
   const link = screen.getByRole("link", { name: "Connections" });
   expect(link.getAttribute("href")).toBe("/connections");
 });
+
+it("fills the request from a cURL command and asks for a credential instead of its token", () => {
+  const change = show(null, []);
+  fireEvent.click(screen.getByRole("button", { name: "Import cURL" }));
+  const command = screen.getByLabelText("Command");
+  fireEvent.change(command, { target: { value: "wget https://a.example" } });
+  fireEvent.submit(command.closest("form")!);
+  expect(change).not.toHaveBeenCalled();
+  expect(screen.getByText(/not a complete cURL command/)).toBeTruthy();
+
+  const text = `curl -H 'Authorization: Bearer sk-1' https://a.example -L -d '{"a":1}'`;
+  fireEvent.change(command, { target: { value: text } });
+  fireEvent.submit(command.closest("form")!);
+
+  expect(change.mock.lastCall?.[0]).toMatchObject({
+    method: "POST",
+    url: "https://a.example",
+    body: { a: 1 },
+    credential_id: "",
+  });
+  expect(screen.getByText(/must not hold secrets: Authorization/)).toBeTruthy();
+  expect(screen.getByText("Not carried over: -L")).toBeTruthy();
+});

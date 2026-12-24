@@ -25,9 +25,10 @@ from domain.workflows.resource_nodes import (
     ResponseKind,
     Settings,
     Table,
+    TextRequest,
 )
 from domain.workflows.rows import Output, Row, Rows, token
-from domain.workflows.values import fill, fill_all
+from domain.workflows.values import fill, fill_all, fill_typed
 from enums.workflows import Effect, NodeType
 from services.http_credentials.contracts import HttpAuth, HttpCredentialId, HttpCredentialNotFoundError
 from services.ingestion.contracts import ReadError
@@ -123,7 +124,11 @@ def _feed(step: Step, resources: WorkflowResources, feed: Feed, seen: set[str]) 
 def _fetch(step: Step, resources: WorkflowResources, rows: Rows, out: Output, config: Request | Feed) -> None:
     seen: set[str] = set()
     for row in rows if config.source else [{"json": {}, "sources": []}]:
-        values = fill_all(config.model_dump(mode="json", exclude={"source"}), {**step.scope, "item": row["json"]})
+        scope = {**step.scope, "item": row["json"]}
+        given = config.model_dump(mode="json", exclude={"source"})
+        values = fill_all(given, scope)
+        if isinstance(config, Request) and not isinstance(config, TextRequest):
+            values["body"] = fill_typed(given["body"], scope)
         results = (
             pages(step, resources, Request.model_validate(values))
             if isinstance(config, Request)

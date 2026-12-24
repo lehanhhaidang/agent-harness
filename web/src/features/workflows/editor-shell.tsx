@@ -155,6 +155,13 @@ export function Editor({
             }
             close={actions.closePicker}
             onPick={(kind) => actions.picker && actions.add(kind, actions.picker.at)}
+            onPreset={(preset) =>
+              actions.picker &&
+              actions.add("http_request", actions.picker.at, undefined, {
+                title: t(`workflows.presets.items.${preset.id}.title`),
+                settings: preset.settings(),
+              })
+            }
             recent={picks.recent}
             favorites={picks.favorites}
             toggle={picks.toggleFavorite}
