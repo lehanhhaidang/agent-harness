@@ -66,6 +66,7 @@ class SqlQuestionSetStore:
                         position=position,
                         question=item.question,
                         expected_answer=item.expected_answer,
+                        criterion=item.criterion,
                     )
                     for position, item in enumerate(questions, start=1)
                 )
@@ -107,6 +108,7 @@ class SqlQuestionSetStore:
                 position=last + 1,
                 question=question.question,
                 expected_answer=question.expected_answer,
+                criterion=question.criterion,
             )
             session.add(row)
             session.flush()
@@ -128,6 +130,7 @@ class SqlQuestionSetStore:
             if row is None:
                 raise QuestionNotFoundError
             row.question, row.expected_answer = question.question, question.expected_answer
+            row.criterion = question.criterion
             row.updated_at = utcnow()
             return _question(row)
 
@@ -164,13 +167,14 @@ def _editable(session: Session, workspace_id: WorkspaceId, set_id: QuestionSetId
     return row
 
 
-def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int]:
-    """Each set with its number of questions, and how many have an expected answer."""
+def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int, int]:
+    """Each set with its number of questions, and how many have an expected answer and a criterion."""
     return (
         select(
             EvaluationDataset,
             func.count(EvaluationDatasetRow.id),
             func.count(EvaluationDatasetRow.expected_answer),
+            func.count(EvaluationDatasetRow.criterion),
         )
         .outerjoin(EvaluationDatasetRow, EvaluationDatasetRow.dataset_id == EvaluationDataset.id)
         .where(EvaluationDataset.workspace_id == workspace_id)
@@ -181,15 +185,22 @@ def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int]:
 def _question(row: EvaluationDatasetRow) -> StoredQuestion:
     data = row.source
     source = QuestionSource(QuestionKind(data["kind"]), data["document_name"], data["passage"]) if data else None
-    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer, source)
+    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer, source, row.criterion)
 
 
-def _record(row: EvaluationDataset, questions: int, with_expected_answer: int) -> QuestionSet:
+def _record(row: EvaluationDataset, questions: int, with_expected_answer: int, with_criterion: int) -> QuestionSet:
     data = row.generation
     generation = None
     if data is not None:
         usage = JudgeUsage(data["requests"], data["input_tokens"], data["output_tokens"])
         generation = GenerationProgress(data["wanted"], data["made"], data["skipped"], usage, data["error_code"])
     return QuestionSet(
-        QuestionSetId(row.id), row.name, questions, with_expected_answer, row.created_at, row.status, generation
+        id=QuestionSetId(row.id),
+        name=row.name,
+        questions=questions,
+        with_expected_answer=with_expected_answer,
+        created_at=row.created_at,
+        status=row.status,
+        generation=generation,
+        with_criterion=with_criterion,
     )

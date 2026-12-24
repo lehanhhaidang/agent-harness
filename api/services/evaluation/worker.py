@@ -17,7 +17,7 @@ from enums.evaluation import ACTIVE_EVALUATIONS, EvaluationStatus
 from libs.caller import WorkspaceId
 from services.chat.contracts import Owner
 from services.evaluation.agent_answers import AgentAnswers
-from services.evaluation.contracts import EvaluationRow, InvalidEvaluationRequestError, JudgeUsage
+from services.evaluation.contracts import EvaluationRow, InvalidEvaluationRequestError, JudgeUsage, ScoringRequest
 from services.evaluation.run_contracts import (
     AnswerId,
     AnswerResult,
@@ -85,9 +85,7 @@ class EvaluationWorker:
     def _ready(self, workspace_id: WorkspaceId, evaluation: Evaluation) -> Owner | None:
         """The channel to ask on. None, with the evaluation failed, when its agent or a scoring model is gone."""
         try:
-            self.scoring.check(
-                workspace_id, metrics=evaluation.metrics, judge=evaluation.judge, embedding=evaluation.embedding
-            )
+            self.scoring.check(workspace_id, _scoring(evaluation))
             if evaluation.app_id is None:
                 raise EvaluationAgentNotFoundError
             return self.store.channel(workspace_id, evaluation.app_id)[0]
@@ -124,23 +122,35 @@ class EvaluationWorker:
         """The results with their scores. Failed answers are kept as they are and cost no judge call."""
         good = [item for item in claimed if answered[item.id].error_code is None]
         rows = [
-            EvaluationRow(item.question, answered[item.id].answer, answered[item.id].contexts, item.expected_answer)
+            EvaluationRow(
+                question=item.question,
+                answer=answered[item.id].answer,
+                contexts=answered[item.id].contexts,
+                expected_answer=item.expected_answer,
+                tools=answered[item.id].tools,
+                criterion=item.criterion,
+            )
             for item in good
         ]
         try:
-            scored = self.scoring.score(
-                workspace_id,
-                rows,
-                metrics=evaluation.metrics,
-                judge=evaluation.judge,
-                embedding=evaluation.embedding,
-            )
+            scored = self.scoring.score(workspace_id, rows, _scoring(evaluation))
         except Exception:
             logger.exception("scoring answers of evaluation %s failed", evaluation.id)
             failed = {item.id: replace(answered[item.id], error_code=SCORING_FAILED) for item in good}
             return {**answered, **failed}, JudgeUsage()
         with_scores = {
-            item.id: replace(answered[item.id], scores=row.scores, problems=row.problems)
+            item.id: replace(answered[item.id], scores=row.scores, problems=row.problems, verdicts=row.verdicts)
             for item, row in zip(good, scored.rows, strict=True)
         }
         return {**answered, **with_scores}, scored.judge_usage
+
+
+def _scoring(evaluation: Evaluation) -> ScoringRequest:
+    # A judge was only kept when a metric or a criterion needs it, maybe that of a question scored another time.
+    return ScoringRequest(
+        evaluation.metrics,
+        evaluation.judge,
+        evaluation.embedding,
+        evaluation.criteria,
+        own_criteria=evaluation.judge is not None,
+    )

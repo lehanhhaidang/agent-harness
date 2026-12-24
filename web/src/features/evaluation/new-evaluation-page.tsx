@@ -26,10 +26,12 @@ import {
   Switch,
 } from "@/shared/ui";
 
+import { CriteriaFields } from "./criteria-fields";
 import {
   costOf,
   EMPTY_DRAFT,
   type EvaluationDraft,
+  needsJudge,
   requestOf,
   usableMetrics,
 } from "./evaluation-draft";
@@ -217,7 +219,12 @@ function ScoringPanel({
         hasExpectedAnswers={set === undefined || set.with_expected_answer > 0}
         onChange={(chosen) => onChange({ metrics: chosen })}
       />
-      {usable.some((metric) => metric.needs_judge) ? (
+      <CriteriaFields
+        criteria={draft.criteria}
+        ofQuestions={set?.with_criterion ?? 0}
+        onChange={(criteria) => onChange({ criteria })}
+      />
+      {needsJudge(draft, usable, set) ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("evaluation.new.judge")}</legend>
           <p className="text-xs text-muted">{t("evaluation.new.judgeHint")}</p>
@@ -277,7 +284,7 @@ function StartPanel({
   const errorText = useApiErrorText();
   const router = useRouter();
   const start = useStartEvaluation();
-  const request = requestOf(draft, metrics);
+  const request = requestOf(draft, metrics, set);
   const cost = set ? costOf(draft, metrics, set) : null;
 
   return (

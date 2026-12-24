@@ -1,4 +1,4 @@
-"""Question sets and evaluations end to end (spec P7-02): real PostgreSQL and Redis, a scripted agent and judge."""
+"""Question sets and evaluations end to end ( P7-02, P7-10): real PostgreSQL and Redis, fake agent and judge."""
 
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +22,15 @@ from services.chat.contracts import (
     TextChunk,
 )
 from services.chat.events import Usage
-from services.evaluation.contracts import EvaluationRow, JudgeModel, JudgeUsage, RowScore, ScoringResult, TextEmbedder
+from services.evaluation.contracts import (
+    EvaluationRow,
+    JudgeModel,
+    JudgeUsage,
+    RowScore,
+    ScoringResult,
+    TextEmbedder,
+    Verdict,
+)
 from services.evaluation.run_contracts import EvaluationId
 from services.evaluation.worker import EvaluationWorker, Progress
 from tests.integration.controllers.test_playground import _signed_in_app
@@ -49,7 +57,7 @@ class EchoAgent:
 
 @dataclass
 class LengthJudge:
-    """`Scorer` that likes the prompt "Better."."""
+    """`Scorer` that likes the prompt "Better.", and passes a criterion when the answer contains it."""
 
     rows: list[EvaluationRow] = field(default_factory=list)
     judges: list[JudgeModel | None] = field(default_factory=list)
@@ -60,11 +68,22 @@ class LengthJudge:
         metrics: Sequence[MetricName],
         judge: JudgeModel | None,
         embedder: TextEmbedder | None,
+        criteria: Sequence[str] = (),
     ) -> ScoringResult:
         assert embedder is None
         self.rows.extend(rows)
         self.judges.append(judge)
-        scored = [RowScore({m: 0.9 if row.answer.startswith("Better.") else 0.4 for m in metrics}) for row in rows]
+        scored = [
+            RowScore(
+                {m: 0.9 if row.answer.startswith("Better.") else 0.4 for m in metrics},
+                verdicts=tuple(
+                    Verdict(key, text in row.answer, f"Looked for {text}")
+                    for key, text in [*enumerate(criteria), (None, row.criterion)]
+                    if text
+                ),
+            )
+            for row in rows
+        ]
         return ScoringResult(scored, JudgeUsage(len(rows), 10, 1))
 
 
@@ -260,6 +279,12 @@ def test_a_model_that_is_gone_ends_it_before_paying_for_answers(world: World) ->
         ({"judge": None}, 422, "judge_not_configured"),
         ({"metrics": ["semantic_similarity"]}, 422, "embedding_required"),
         ({"metrics": ["context_recall"]}, 422, "missing_expected_answers"),
+        ({"metrics": []}, 422, "no_metrics"),
+        ({"metrics": [], "criteria": ["Is polite."], "judge": None}, 422, "judge_not_configured"),
+        ({"criteria": ["  "]}, 422, "invalid_evaluation"),
+        ({"criteria": ["x" * 501]}, 422, "invalid_evaluation"),
+        ({"criteria": ["Is polite.", "is  polite."]}, 422, "invalid_evaluation"),
+        ({"criteria": [f"Rule {n}." for n in range(6)]}, 422, "invalid_evaluation"),
         ({"variants": [{}, {}]}, 422, "invalid_evaluation"),
         ({"variants": [{"prompt": " "}]}, 422, "invalid_evaluation"),
         ({"variants": [{"model": {"provider": "anthropic", "model": "m"}}]}, 422, "invalid_evaluation"),
@@ -321,7 +346,13 @@ def test_a_set_is_written_by_hand(world: World) -> None:
     assert world.questions(set_id) == [("One?", "1"), ("Two?", None)]
 
     changed = world.edit("PATCH", f"{set_id}/questions/{first['id']}", {"question": "Uno?"}).json()
-    assert changed == {"id": first["id"], "question": "Uno?", "expected_answer": None, "source": None}
+    assert changed == {
+        "id": first["id"],
+        "question": "Uno?",
+        "expected_answer": None,
+        "criterion": None,
+        "source": None,
+    }
     assert world.edit("DELETE", f"{set_id}/questions/{second['id']}").status_code == 204
     assert world.questions(set_id) == [("Uno?", None)]
 
@@ -387,3 +418,69 @@ def test_questions_added_at_once_all_get_a_place_up_to_the_limit(world: World) -
 
     assert codes == [201] * 5 + [422] * 3
     assert len(world.questions(set_id)) == 5
+
+
+def test_criteria_are_judged_compared_and_exported(world: World) -> None:
+    created = world.upload("question,criteria\nOne?,One\nTwo?,\nThree?,Better\n").json()
+    assert (created["with_criterion"], created["ignored_columns"]) == (2, [])
+
+    # Criteria alone: no score and no embedding.
+    run = world.start(created["id"], metrics=[], criteria=[" Better. "], variants=[{}, {"prompt": "Better."}]).json()
+    question = world.client.get(f"{URL}/question-sets/{created['id']}").json()["items"][0]
+    assert question["criterion"] == "One"
+    world.edit("PATCH", f"{created['id']}/questions/{question['id']}", {"question": "One?", "criterion": "Changed"})
+    world.work()
+
+    detail = world.detail(run["id"])
+    assert (detail["status"], detail["criteria"], detail["comparison"]) == ("completed", ["Better."], [])
+    assert [v["verdicts"] for v in detail["variants"]] == [
+        [{"criterion": 0, "passed": 0, "judged": 3}, {"criterion": None, "passed": 1, "judged": 2}],
+        [{"criterion": 0, "passed": 3, "judged": 3}, {"criterion": None, "passed": 2, "judged": 2}],
+    ]
+    assert detail["criteria_comparison"] == [
+        {"criterion": 0, "compared": 3, "better": 3, "worse": 0, "same": 0},
+        {"criterion": None, "compared": 2, "better": 1, "worse": 0, "same": 1},
+    ]
+    assert detail["failed_criteria"] == 3
+
+    first = world.client.get(f"{URL}/runs/{run['id']}/rows").json()[0]
+    assert first["criterion"] == "One"
+    assert first["answers"][0]["verdicts"] == [
+        {"criterion": 0, "passed": False, "reason": "Looked for Better.", "problem": None},
+        {"criterion": None, "passed": True, "reason": "Looked for One", "problem": None},
+    ]
+    result = world.client.get(f"{URL}/runs/{run['id']}/result")
+    cells = list(load_workbook(BytesIO(result.content)).worksheets[0].iter_rows(values_only=True))
+    assert cells[0][6:11] == ("Better.", "Better. (reason)", "criterion", "criterion_result", "criterion_reason")
+    assert cells[1][6:11] == ("fail", "Looked for Better.", "One", "pass", "Looked for One")
+    assert cells[3][6:11] == ("fail", "Looked for Better.", None, None, None)
+
+
+def test_only_failed_questions_are_paged(world: World) -> None:
+    created = world.upload("question\n" + "".join(f"{n}{' ok' if n % 2 else ''}?\n" for n in range(1, 8))).json()
+    run = world.start(created["id"], criteria=["ok"]).json()
+    world.work()
+
+    def page(offset: int) -> list[int]:
+        params = {"failed_criteria": True, "offset": offset, "limit": 2}
+        rows = world.client.get(f"{URL}/runs/{run['id']}/rows", params=params).json()
+        return [row["position"] for row in rows]
+
+    assert world.detail(run["id"])["failed_criteria"] == 3
+    assert [page(0), page(2), page(4)] == [[2, 4], [6], []]
+
+
+def test_an_evaluation_from_before_criteria_can_go_on(world: World, migrated_engine: Engine) -> None:
+    run = world.start(world.upload().json()["id"]).json()
+    world.worker.advance(*world.queue.queued[0])
+    world.post(f"{run['id']}/cancel")
+    with migrated_engine.begin() as conn:  # What the migration gives rows that were there before it.
+        conn.execute(text("UPDATE evaluation_runs SET criteria = DEFAULT"))
+        conn.execute(text("UPDATE evaluation_answers SET verdicts = DEFAULT, criterion = DEFAULT"))
+
+    world.post(f"{run['id']}/resume")
+    world.work()
+
+    detail = world.detail(run["id"])
+    assert (detail["status"], detail["done"], detail["criteria"]) == ("completed", 3, [])
+    assert detail["variants"][0]["verdicts"] == []

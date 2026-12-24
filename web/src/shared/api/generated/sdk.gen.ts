@@ -1160,7 +1160,7 @@ export const listQuestionSets = <ThrowOnError extends boolean = false>(options?:
 /**
  * Upload Question Set
  *
- * An `.xlsx` or `.csv` file with a `question` column and an optional `expected_answer` column.
+ * An `.xlsx` or `.csv` file with a `question` column and optional `expected_answer` and `criteria` columns.
  */
 export const uploadQuestionSet = <ThrowOnError extends boolean = false>(options: Options<UploadQuestionSetData, ThrowOnError>): RequestResult<UploadQuestionSetResponses, UploadQuestionSetErrors, ThrowOnError> => (options.client ?? client).post<UploadQuestionSetResponses, UploadQuestionSetErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -1319,7 +1319,7 @@ export const removeQuestion = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Replace Question
  *
- * Replaces both texts; without `expected_answer` the question has none.
+ * Replaces every text; without `expected_answer` or `criterion` the question has none.
  */
 export const replaceQuestion = <ThrowOnError extends boolean = false>(options: Options<ReplaceQuestionData, ThrowOnError>): RequestResult<ReplaceQuestionResponses, ReplaceQuestionErrors, ThrowOnError> => (options.client ?? client).patch<ReplaceQuestionResponses, ReplaceQuestionErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

@@ -1,16 +1,18 @@
 """Question sets and evaluations as admins use them (spec P7-02)."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from enums.evaluation import EvaluationStatus, QuestionSetStatus
 from libs.caller import AdminCaller
 from services.chat.contracts import ChatConfigSource, ChatNotConfiguredError, ModelCredentials
-from services.evaluation.contracts import METRICS, ModelChoice
+from services.evaluation.contracts import METRICS, ModelChoice, ScoringRequest, Verdict
 from services.evaluation.question_files import Workbooks, checked_question, read_questions, template
 from services.evaluation.run_contracts import (
+    MAX_CRITERIA,
+    MAX_CRITERION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
     MAX_VARIANTS,
@@ -24,6 +26,7 @@ from services.evaluation.run_contracts import (
     MissingExpectedAnswersError,
     NewEvaluation,
     Page,
+    Question,
     QuestionId,
     QuestionSet,
     QuestionSetEmptyError,
@@ -80,23 +83,16 @@ class QuestionSetService:
     def delete(self, caller: AdminCaller, set_id: QuestionSetId) -> None:
         self.store.delete(caller.workspace_id, set_id)
 
-    def add_question(
-        self, caller: AdminCaller, set_id: QuestionSetId, question: str, expected_answer: str | None
-    ) -> StoredQuestion:
+    def add_question(self, caller: AdminCaller, set_id: QuestionSetId, question: Question) -> StoredQuestion:
         """Raises `InvalidEvaluationError`, `QuestionSetNotFoundError`, or `QuestionSetFullError`."""
-        checked = checked_question(question, expected_answer)
+        checked = checked_question(question)
         return self.store.add_question(caller.workspace_id, set_id, checked, max_questions=self.max_rows())
 
     def replace_question(
-        self,
-        caller: AdminCaller,
-        set_id: QuestionSetId,
-        question_id: QuestionId,
-        question: str,
-        expected_answer: str | None,
+        self, caller: AdminCaller, set_id: QuestionSetId, question_id: QuestionId, question: Question
     ) -> StoredQuestion:
         """Raises `InvalidEvaluationError` or `QuestionNotFoundError`."""
-        checked = checked_question(question, expected_answer)
+        checked = checked_question(question)
         return self.store.replace_question(caller.workspace_id, set_id, question_id, checked)
 
     def remove_question(self, caller: AdminCaller, set_id: QuestionSetId, question_id: QuestionId) -> None:
@@ -122,10 +118,12 @@ class EvaluationRunService:
         workspace_id = caller.workspace_id
         if not 1 <= len(wanted.variants) <= MAX_VARIANTS:
             raise InvalidEvaluationError(f"Choose between 1 and {MAX_VARIANTS} variants.")
-        metrics, _, _ = self.scoring.check(
-            workspace_id, metrics=wanted.metrics, judge=wanted.judge, embedding=wanted.embedding
-        )
+        criteria = _criteria(wanted.criteria)
         questions = self.question_sets.get(workspace_id, wanted.question_set_id)
+        scoring = ScoringRequest(
+            wanted.metrics, wanted.judge, wanted.embedding, criteria, own_criteria=questions.with_criterion > 0
+        )
+        metrics, judge, _ = self.scoring.check(workspace_id, scoring)
         if questions.status is not QuestionSetStatus.READY:
             raise QuestionSetNotReadyError
         if not questions.questions:
@@ -152,9 +150,10 @@ class EvaluationRunService:
             app_name=app_name,
             variants=variants,
             metrics=tuple(metrics),
-            judge=wanted.judge if any(METRICS[m].needs_judge for m in metrics) else None,
+            judge=wanted.judge if judge else None,
             embedding=wanted.embedding if any(METRICS[m].needs_embedding for m in metrics) else None,
             use_tools=wanted.use_tools,
+            criteria=criteria,
         )
         evaluation_id = self.store.create(workspace_id, new, max_active=self.max_active())
         self.queue.enqueue(workspace_id, evaluation_id)
@@ -167,7 +166,7 @@ class EvaluationRunService:
     def get(self, caller: AdminCaller, evaluation_id: EvaluationId) -> tuple[Evaluation, EvaluationSummary]:
         evaluation = self.store.get(caller.workspace_id, evaluation_id)
         answers = self.store.scores(caller.workspace_id, evaluation_id)
-        return evaluation, summarize(answers, evaluation.metrics, len(evaluation.variants))
+        return evaluation, summarize(answers, evaluation.metrics, len(evaluation.criteria), len(evaluation.variants))
 
     def answers(self, caller: AdminCaller, evaluation_id: EvaluationId, page: Page) -> list[StoredAnswer]:
         self.store.get(caller.workspace_id, evaluation_id)
@@ -191,11 +190,19 @@ class EvaluationRunService:
     def export(self, caller: AdminCaller, evaluation_id: EvaluationId) -> bytes:
         """A spreadsheet with one row per question and variant."""
         evaluation = self.store.get(caller.workspace_id, evaluation_id)
-        metrics = evaluation.metrics
+        metrics, shared = evaluation.metrics, range(len(evaluation.criteria))
+        answers = self.store.answers(caller.workspace_id, evaluation_id)
+        own = any(answer.criterion for answer in answers)
         rows: list[list[Any]] = [
-            ["row", "variant", "model", "question", "expected_answer", "answer", *metrics, "tools", "error"]
+            [
+                *("row", "variant", "model", "question", "expected_answer", "answer"),
+                *metrics,
+                *(name for text in evaluation.criteria for name in (text, f"{text} (reason)")),
+                *(("criterion", "criterion_result", "criterion_reason") if own else ()),
+                *("tools", "error"),
+            ]
         ]
-        for answer in self.store.answers(caller.workspace_id, evaluation_id):
+        for answer in answers:
             result, scores = answer.result, answer.result.scores or {}
             rows.append(
                 [
@@ -206,6 +213,8 @@ class EvaluationRunService:
                     answer.expected_answer or "",
                     result.answer,
                     *(scores.get(metric) for metric in metrics),
+                    *(cell for index in shared for cell in _verdict_cells(result.verdicts, index)),
+                    *((answer.criterion or "", *_verdict_cells(result.verdicts, None)) if own else ()),
                     ", ".join(result.tools),
                     result.error_code or "",
                 ]
@@ -218,6 +227,25 @@ def set_name(name: str) -> str:
     if not clean or len(clean) > MAX_NAME_LENGTH:
         raise InvalidEvaluationError(f"Give the question set a name of at most {MAX_NAME_LENGTH} characters.")
     return clean
+
+
+def _criteria(wanted: Sequence[str]) -> tuple[str, ...]:
+    clean = tuple(" ".join(text.replace("\x00", "").split()) for text in wanted)
+    if len(clean) > MAX_CRITERIA:
+        raise InvalidEvaluationError(f"Write at most {MAX_CRITERIA} criteria.")
+    if any(not 1 <= len(text) <= MAX_CRITERION_LENGTH for text in clean):
+        raise InvalidEvaluationError(f"A criterion must have between 1 and {MAX_CRITERION_LENGTH} characters.")
+    if len({text.casefold() for text in clean}) != len(clean):
+        raise InvalidEvaluationError("The same criterion is written twice.")
+    return clean
+
+
+def _verdict_cells(verdicts: Sequence[Verdict], criterion: int | None) -> tuple[str, str]:
+    """Pass or fail, empty when it was not judged, and the reason."""
+    found = next((v for v in verdicts if v.criterion == criterion), None)
+    if found is None or found.passed is None:
+        return "", ""
+    return "pass" if found.passed else "fail", found.reason
 
 
 def _variant(wanted: VariantInput, running: Variant) -> Variant:

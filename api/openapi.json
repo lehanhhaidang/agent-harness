@@ -4765,6 +4765,13 @@
             },
             "title": "Tools",
             "type": "array"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/VerdictResponse"
+            },
+            "title": "Verdicts",
+            "type": "array"
           }
         },
         "required": [
@@ -4774,6 +4781,7 @@
           "tools",
           "scores",
           "problems",
+          "verdicts",
           "error_code",
           "latency_ms"
         ],
@@ -4814,6 +4822,20 @@
             "title": "Created At",
             "type": "string"
           },
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "criteria_comparison": {
+            "items": {
+              "$ref": "#/components/schemas/VerdictComparisonResponse"
+            },
+            "title": "Criteria Comparison",
+            "type": "array"
+          },
           "done": {
             "title": "Done",
             "type": "integer"
@@ -4841,6 +4863,11 @@
           },
           "failed": {
             "title": "Failed",
+            "type": "integer"
+          },
+          "failed_criteria": {
+            "description": "Questions where an answer failed a criterion.",
+            "title": "Failed Criteria",
             "type": "integer"
           },
           "finished_at": {
@@ -4929,8 +4956,11 @@
           "failed",
           "created_at",
           "finished_at",
+          "criteria",
           "variants",
           "comparison",
+          "criteria_comparison",
+          "failed_criteria",
           "judge",
           "embedding",
           "use_tools",
@@ -5076,6 +5106,17 @@
             "title": "Answers",
             "type": "array"
           },
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion"
+          },
           "expected_answer": {
             "anyOf": [
               {
@@ -5100,6 +5141,7 @@
           "position",
           "question",
           "expected_answer",
+          "criterion",
           "answers"
         ],
         "title": "EvaluationRowResponse",
@@ -8722,6 +8764,19 @@
       },
       "QuestionBody": {
         "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the answer has to meet, in one sentence.",
+            "title": "Criterion"
+          },
           "expected_answer": {
             "anyOf": [
               {
@@ -8759,6 +8814,17 @@
       },
       "QuestionResponse": {
         "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion"
+          },
           "expected_answer": {
             "anyOf": [
               {
@@ -8795,6 +8861,7 @@
           "id",
           "question",
           "expected_answer",
+          "criterion",
           "source"
         ],
         "title": "QuestionResponse",
@@ -8842,6 +8909,10 @@
             "$ref": "#/components/schemas/QuestionSetStatus",
             "description": "An evaluation can only use a set that is `ready`."
           },
+          "with_criterion": {
+            "title": "With Criterion",
+            "type": "integer"
+          },
           "with_expected_answer": {
             "title": "With Expected Answer",
             "type": "integer"
@@ -8852,6 +8923,7 @@
           "name",
           "questions",
           "with_expected_answer",
+          "with_criterion",
           "created_at",
           "status",
           "generation",
@@ -8910,6 +8982,10 @@
             "$ref": "#/components/schemas/QuestionSetStatus",
             "description": "An evaluation can only use a set that is `ready`."
           },
+          "with_criterion": {
+            "title": "With Criterion",
+            "type": "integer"
+          },
           "with_expected_answer": {
             "title": "With Expected Answer",
             "type": "integer"
@@ -8920,6 +8996,7 @@
           "name",
           "questions",
           "with_expected_answer",
+          "with_criterion",
           "created_at",
           "status",
           "generation"
@@ -10816,6 +10893,15 @@
             "title": "App Id",
             "type": "string"
           },
+          "criteria": {
+            "default": [],
+            "description": "Checked on every answer: up to 5, of 500 characters at most.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
           "embedding": {
             "anyOf": [
               {
@@ -10837,10 +10923,10 @@
             ]
           },
           "metrics": {
+            "description": "May be empty when there is a criterion to check.",
             "items": {
               "$ref": "#/components/schemas/MetricName"
             },
-            "minItems": 1,
             "title": "Metrics",
             "type": "array"
           },
@@ -12452,6 +12538,10 @@
             "$ref": "#/components/schemas/QuestionSetStatus",
             "description": "An evaluation can only use a set that is `ready`."
           },
+          "with_criterion": {
+            "title": "With Criterion",
+            "type": "integer"
+          },
           "with_expected_answer": {
             "title": "With Expected Answer",
             "type": "integer"
@@ -12462,6 +12552,7 @@
           "name",
           "questions",
           "with_expected_answer",
+          "with_criterion",
           "created_at",
           "status",
           "generation",
@@ -12644,12 +12735,20 @@
           "prompt": {
             "title": "Prompt",
             "type": "string"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/VerdictCountResponse"
+            },
+            "title": "Verdicts",
+            "type": "array"
           }
         },
         "required": [
           "prompt",
           "model",
           "means",
+          "verdicts",
           "answered",
           "failed",
           "input_tokens",
@@ -12657,6 +12756,131 @@
           "mean_latency_ms"
         ],
         "title": "VariantSummaryResponse",
+        "type": "object"
+      },
+      "VerdictComparisonResponse": {
+        "description": "Over questions judged for both variants.",
+        "properties": {
+          "better": {
+            "description": "Only the second variant passed.",
+            "title": "Better",
+            "type": "integer"
+          },
+          "compared": {
+            "title": "Compared",
+            "type": "integer"
+          },
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index into `criteria`; null sums the criteria of single questions.",
+            "title": "Criterion"
+          },
+          "same": {
+            "title": "Same",
+            "type": "integer"
+          },
+          "worse": {
+            "description": "Only the first variant passed.",
+            "title": "Worse",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "criterion",
+          "compared",
+          "better",
+          "worse",
+          "same"
+        ],
+        "title": "VerdictComparisonResponse",
+        "type": "object"
+      },
+      "VerdictCountResponse": {
+        "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index into `criteria`; null sums the criteria of single questions.",
+            "title": "Criterion"
+          },
+          "judged": {
+            "title": "Judged",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "criterion",
+          "passed",
+          "judged"
+        ],
+        "title": "VerdictCountResponse",
+        "type": "object"
+      },
+      "VerdictResponse": {
+        "properties": {
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index into the evaluation's `criteria`; null is the question's own.",
+            "title": "Criterion"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it could not be judged.",
+            "title": "Passed"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoreProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion",
+          "passed",
+          "reason",
+          "problem"
+        ],
+        "title": "VerdictResponse",
         "type": "object"
       },
       "VerifyTokenBody": {
@@ -17437,7 +17661,7 @@
         ]
       },
       "post": {
-        "description": "An `.xlsx` or `.csv` file with a `question` column and an optional `expected_answer` column.",
+        "description": "An `.xlsx` or `.csv` file with a `question` column and optional `expected_answer` and `criteria` columns.",
         "operationId": "upload_question_set",
         "requestBody": {
           "content": {
@@ -17834,7 +18058,7 @@
         ]
       },
       "patch": {
-        "description": "Replaces both texts; without `expected_answer` the question has none.",
+        "description": "Replaces every text; without `expected_answer` or `criterion` the question has none.",
         "operationId": "replace_question",
         "parameters": [
           {
@@ -18242,6 +18466,18 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only questions where an answer failed a criterion; the offset counts those.",
+            "in": "query",
+            "name": "failed_criteria",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only questions where an answer failed a criterion; the offset counts those.",
+              "title": "Failed Criteria",
+              "type": "boolean"
             }
           }
         ],

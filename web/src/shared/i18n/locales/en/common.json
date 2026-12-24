@@ -162,7 +162,7 @@
     "invalid_question_file": "The file cannot be read as a list of questions.",
     "evaluation_not_found": "This evaluation no longer exists.",
     "agent_not_ready": "Publish the agent's prompt and choose its model first.",
-    "invalid_evaluation": "Check the variants: they must differ, and their providers need credentials.",
+    "invalid_evaluation": "Check the variants and criteria: none may repeat, be empty, or be too long, and each provider needs credentials.",
     "missing_expected_answers": "The chosen scores need expected answers, and this question set has none.",
     "too_many_evaluations": "Too many evaluations are running. Wait for one to end or stop one.",
     "evaluation_active": "The evaluation is still running. Stop it first.",
@@ -193,7 +193,8 @@
     "question_set_empty": "This question set has no questions yet.",
     "question_set_not_ready": "This question set is not ready. Open it and review its questions first.",
     "question_set_generating": "The questions of this set are still being generated. Stop it first.",
-    "knowledge_empty": "The chosen documents have no passage that is long enough to ask about."
+    "knowledge_empty": "The chosen documents have no passage that is long enough to ask about.",
+    "no_metrics": "Choose at least one score or write a criterion."
   },
   "nav": {
     "label": "Main",
@@ -2570,7 +2571,7 @@
     },
     "sets": {
       "title": "Question sets",
-      "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer”.",
+      "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer” and “criteria”.",
       "empty": "No question sets yet. Upload a file, write a new set, or generate one from documents.",
       "template": "Download template",
       "upload": "Upload questions",
@@ -2615,7 +2616,10 @@
         "generating": "Generating",
         "review": "To review",
         "failed": "Failed"
-      }
+      },
+      "withCriterion": "{{count}} with a criterion",
+      "criterion": "Criterion of this question (optional)",
+      "criterionHint": "One sentence the answer has to meet, for example: Mentions project X."
     },
     "new": {
       "title": "New evaluation",
@@ -2637,7 +2641,7 @@
       "agentModel": "The agent's model",
       "compare": "Compare with another prompt or model",
       "scoring": "How to score",
-      "scoringHint": "Scores run from 0 to 1. Higher is better.",
+      "scoringHint": "Scores run from 0 to 1, and higher is better. Your own criteria are passed or failed.",
       "needsExpected": "This question set has no expected answers.",
       "judge": "Judge model",
       "judgeHint": "A strong model judges better, above all in languages other than English.",
@@ -2651,10 +2655,19 @@
         "questions": "Choose a question set.",
         "prompt": "Write the prompt to try.",
         "sameVariants": "The two variants are the same. Change the prompt or the model of one.",
-        "metrics": "Choose at least one score.",
+        "metrics": "Choose at least one score or write a criterion.",
         "judge": "Choose the judge model.",
-        "embedding": "Choose the embedding model."
-      }
+        "embedding": "Choose the embedding model.",
+        "sameCriteria": "Two criteria are the same. Change or remove one."
+      },
+      "criteria": "Your own criteria",
+      "criteriaHint": "One sentence each. The judge says for every answer whether it meets them, and why.",
+      "criteriaOfQuestions_one": "{{count}} question of this set also has its own.",
+      "criteriaOfQuestions_other": "{{count}} questions of this set also have their own.",
+      "criterion": "Criterion {{number}}",
+      "criterionExample": "Politely declines questions outside its scope",
+      "addCriterion": "Add criterion",
+      "removeCriterion": "Remove criterion {{number}}"
     },
     "result": {
       "metric": "Average score",
@@ -2676,7 +2689,17 @@
       "contexts_other": "{{count}} passages found",
       "page": "Page {{page}} of {{total}}",
       "previous": "Previous",
-      "next": "Next"
+      "next": "Next",
+      "usage": "Usage",
+      "criterion": "Criterion",
+      "ofQuestions": "Criteria of single questions",
+      "passed": "{{passed}} of {{judged}} passed",
+      "verdictCounts": "{{better}} only B passed, {{worse}} only A passed, {{same}} same",
+      "criteriaMet": "{{passed}} of {{judged}} criteria met",
+      "onlyFailed": "Only questions that failed a criterion ({{count}})",
+      "pass": "Pass",
+      "fail": "Fail",
+      "notJudged": "Not judged"
     },
     "generate": {
       "title": "Generate from documents",

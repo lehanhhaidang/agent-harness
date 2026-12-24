@@ -277,7 +277,7 @@ def _usable(written: Question | None) -> Question | None:
     if written is None or not (written.expected_answer or "").strip():
         return None
     try:
-        return checked_question(written.question, written.expected_answer)
+        return checked_question(written)
     except InvalidEvaluationError:
         return None
 

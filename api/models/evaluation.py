@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.evaluation import AnswerStatus, EvaluationStatus, QuestionSetStatus
@@ -39,6 +39,8 @@ class EvaluationDatasetRow(IdMixin, TimestampMixin, TypeBase):
     position: Mapped[int] = mapped_column(Integer)
     question: Mapped[str] = mapped_column(LongText)
     expected_answer: Mapped[str | None] = mapped_column(LongText, default=None)
+    criterion: Mapped[str | None] = mapped_column(LongText, default=None)
+    """What the answer to this question has to meet (spec P7-10)."""
     source: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
     """The kind and the passage a generated question comes from; None for others. The passage is a copy."""
 
@@ -65,6 +67,8 @@ class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
     embedding_provider: Mapped[str | None] = mapped_column(String(CODE_LENGTH))
     embedding_model: Mapped[str | None] = mapped_column(String(MODEL_LENGTH))
     use_tools: Mapped[bool] = mapped_column(Boolean)
+    criteria: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """Checked on every answer; an answer's verdicts point here by index."""
     status: Mapped[EvaluationStatus] = mapped_column(EnumText(EvaluationStatus), default=EvaluationStatus.PENDING)
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
     judge_requests: Mapped[int] = mapped_column(Integer, default=0)
@@ -86,6 +90,8 @@ class EvaluationAnswer(IdMixin, TimestampMixin, TypeBase):
     """Index into the evaluation's `variants`."""
     question: Mapped[str] = mapped_column(LongText)
     expected_answer: Mapped[str | None] = mapped_column(LongText)
+    criterion: Mapped[str | None] = mapped_column(LongText, default=None)
+    """The question's own, copied when the evaluation started."""
     status: Mapped[AnswerStatus] = mapped_column(EnumText(AnswerStatus), default=AnswerStatus.PENDING)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     """Workers that took it since it was last pending on purpose."""
@@ -94,6 +100,10 @@ class EvaluationAnswer(IdMixin, TimestampMixin, TypeBase):
     tools: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
     scores: Mapped[dict[str, float]] = mapped_column(JSONColumn, default_factory=dict)
     problems: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list)
+    verdicts: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, default_factory=list, server_default=text("'[]'")
+    )
+    """`{criterion, passed, reason, problem}`; `criterion` is None for the question's own."""
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)

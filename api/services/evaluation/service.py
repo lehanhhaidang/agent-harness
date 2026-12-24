@@ -27,6 +27,7 @@ from services.evaluation.contracts import (
     ModelChoice,
     Scorer,
     ScoringCallError,
+    ScoringRequest,
     ScoringResult,
     Vector,
 )
@@ -47,43 +48,36 @@ class EvaluationService:
         return list(METRICS.values())
 
     def check(
-        self,
-        workspace_id: WorkspaceId,
-        *,
-        metrics: Sequence[str],
-        judge: ModelChoice | None,
-        embedding: ModelChoice | None = None,
+        self, workspace_id: WorkspaceId, wanted: ScoringRequest
     ) -> "tuple[list[MetricName], JudgeModel | None, WorkspaceEmbedder | None]":
-        """The metrics and the models they need. Raises `InvalidEvaluationRequestError`; calls no provider."""
-        names = _metric_names(metrics)
+        """The metrics and the models they need; there may be no metric when there are criteria.
+
+        Raises `InvalidEvaluationRequestError`; calls no provider."""
+        with_criteria = bool(wanted.criteria) or wanted.own_criteria
+        names = _metric_names(wanted.metrics, may_be_empty=with_criteria)
         infos = [METRICS[name] for name in names]
-        judge_model = self.model(workspace_id, judge) if any(i.needs_judge for i in infos) else None
+        judged = with_criteria or any(i.needs_judge for i in infos)
+        judge_model = self.model(workspace_id, wanted.judge) if judged else None
         embedder = None
         if any(i.needs_embedding for i in infos):
-            embedder = self._embedder(workspace_id, embedding, [i for i in infos if i.needs_embedding])
+            embedder = self._embedder(workspace_id, wanted.embedding, [i for i in infos if i.needs_embedding])
         return names, judge_model, embedder
 
-    def score(
-        self,
-        workspace_id: WorkspaceId,
-        rows: Sequence[EvaluationRow],
-        *,
-        metrics: Sequence[str],
-        judge: ModelChoice | None,
-        embedding: ModelChoice | None = None,
-    ) -> ScoringResult:
+    def score(self, workspace_id: WorkspaceId, rows: Sequence[EvaluationRow], wanted: ScoringRequest) -> ScoringResult:
         """Raises `InvalidEvaluationRequestError` before any provider call; per-metric failures are on the rows."""
-        names, judge_model, embedder = self.check(workspace_id, metrics=metrics, judge=judge, embedding=embedding)
+        names, judge_model, embedder = self.check(workspace_id, wanted)
         if not rows:
             return ScoringResult(rows=[])
-        return self.scorer.score(rows, names, judge_model, embedder)
+        return self.scorer.score(rows, names, judge_model, embedder, wanted.criteria)
 
     def model(self, workspace_id: WorkspaceId, choice: ModelChoice | None) -> JudgeModel:
         """The chosen chat model with its credentials.
 
         Raises `InvalidEvaluationRequestError`, or `ModelNotAvailableError` for a model that is not lent."""
         if choice is None:
-            raise InvalidEvaluationRequestError("judge_not_configured", "Choose a judge model for these metrics.")
+            raise InvalidEvaluationRequestError(
+                "judge_not_configured", "Choose a judge model for these scores and criteria."
+            )
         require_lent(self.managed, workspace_id, ManagedModelKind.CHAT, (choice.provider, choice.model.strip()))
         credentials = self.credentials.get(workspace_id, choice.provider)
         if credentials is None or not choice.model.strip():
@@ -130,9 +124,9 @@ class WorkspaceEmbedder:
             raise ScoringCallError("embedding", error.kind, retryable=error.kind in RETRYABLE_KINDS) from error
 
 
-def _metric_names(requested: Sequence[str]) -> list[MetricName]:
-    if not requested:
-        raise InvalidEvaluationRequestError("no_metrics", "Choose at least one metric.")
+def _metric_names(requested: Sequence[str], *, may_be_empty: bool) -> list[MetricName]:
+    if not requested and not may_be_empty:
+        raise InvalidEvaluationRequestError("no_metrics", "Choose at least one metric or write a criterion.")
     known = {name.value: name for name in MetricName}
     unknown = [name for name in requested if name not in known]
     if unknown:

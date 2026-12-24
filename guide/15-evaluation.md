@@ -7,7 +7,7 @@ Open **Evaluation** in the sidebar.
 ## Preparing the questions
 
 1. Open the **Question sets** tab and click **Download template**.
-2. Fill in one question per row in the column `question`. In the column `expected_answer`, write the answer you want. It may stay empty, but then the scores that compare against it cannot be used.
+2. Fill in one question per row in the column `question`. In the column `expected_answer`, write the answer you want. It may stay empty, but then the scores that compare against it cannot be used. In the column `criteria`, you can write one sentence the answer to that question has to meet, for example "Mentions project X".
 3. Click **Upload questions**, choose the file, and give the set a name.
 
 Both `.xlsx` and `.csv` (UTF-8) work, up to 5 MB and 500 questions. Other columns are ignored.
@@ -38,7 +38,7 @@ Questions people really asked tell you more than invented ones.
 
 1. Open the agent, then **Conversations**, and open a conversation.
 2. Under an answer, click **Add to question set**, then choose a set or name a new one.
-3. Check both texts, then click **Save**. The expected answer starts as what the agent said: correct it if it is wrong.
+3. Check the texts, then click **Save**. The expected answer starts as what the agent said: correct it if it is wrong.
 
 An evaluation asks each question alone. If a question only makes sense after the one before it ("and the other one?"), rewrite it. Remove names and other private details people typed.
 
@@ -47,7 +47,7 @@ An evaluation asks each question alone. If a question only makes sense after the
 1. Click **New evaluation**, then choose the agent and the question set.
 2. Decide whether the agent may use its tools. **Tools really run:** a tool that sends a message sends it, once for every question that leads to it. Tool calls that need approval are refused, because nobody is there to approve. With tools off, the agent still reads its knowledge.
 3. Optionally try another prompt or another model. **Compare with another prompt or model** adds a second variant, so both answer the same questions. The agent itself does not change.
-4. Choose the scores, then the judge model. Some scores also need an embedding model.
+4. Choose the scores, write your own criteria, or both, then choose the judge model. Some scores also need an embedding model.
 5. Read the cost line above **Start**: it says how many answers the agent gives and about how many times the judge is called. Both use your own provider keys. Then click **Start**.
 
 Every question is asked in a new conversation, so one answer does not influence the next.
@@ -70,13 +70,26 @@ Low scores for the knowledge found point at the documents or the search settings
 
 A judge is a model too, and it makes mistakes. Use a strong one, above all for languages other than English, and read some answers yourself before trusting an average. Small differences between two variants, or differences on a few questions, may be chance.
 
+## Your own criteria
+
+Scores are general. A criterion says what matters for your agent, in one sentence: "Politely declines questions outside its scope", "Answers in at most three sentences". The judge says for every answer whether it passes or fails, and why.
+
+- Under **Your own criteria**, write up to five that every answer has to meet.
+- A question can also have one criterion of its own, in the question set. It is checked only for that question.
+
+Criteria work alone, without any score. Each criterion on each answer is one judge call.
+
+Write one thing per criterion, and write it so that two people would decide the same way. "Is good" gives random results. The judge sees the question, the answer, the expected answer, the names of the tools the agent used, and your criterion, but not the knowledge the agent found: use Faithfulness for that. A criterion that does not apply to a question passes, and the reason says so.
+
 ## Reading the result
 
-The page shows the average of each score and, for two variants, how B did against A and on how many questions it was better, worse, or the same. Under **Questions**, open a question to see the answers, the knowledge the agent found, the tools it used, and why a score is missing.
+The page shows the average of each score and, for two variants, how B did against A and on how many questions it was better, worse, or the same. For your own criteria, a second table shows how many answers passed and, for two variants, on how many questions only one of them passed. An answer the judge could not decide on is "not judged" and counts neither as a pass nor as a fail.
+
+Under **Questions**, open a question to see the answers, the knowledge the agent found, the tools it used, the reason for each pass or fail, and why a score is missing. **Only questions that failed a criterion** hides the others.
 
 - **Stop** ends a running evaluation and keeps the answers it already has.
 - **Continue** answers the questions that are missing or failed. Finished answers are kept.
-- **Download result** gives an Excel file with every answer and score.
+- **Download result** gives an Excel file with every answer, score, pass or fail, and reason.
 
 ## Common problems
 

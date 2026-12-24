@@ -1400,7 +1400,7 @@ export const listQuestionSetsOptions = (options?: Options<ListQuestionSetsData>)
 /**
  * Upload Question Set
  *
- * An `.xlsx` or `.csv` file with a `question` column and an optional `expected_answer` column.
+ * An `.xlsx` or `.csv` file with a `question` column and optional `expected_answer` and `criteria` columns.
  */
 export const uploadQuestionSetMutation = (options?: Partial<Options<UploadQuestionSetData>>): UseMutationOptions<UploadQuestionSetResponse, UploadQuestionSetError, Options<UploadQuestionSetData>> => {
     const mutationOptions: UseMutationOptions<UploadQuestionSetResponse, UploadQuestionSetError, Options<UploadQuestionSetData>> = {
@@ -1566,7 +1566,7 @@ export const removeQuestionMutation = (options?: Partial<Options<RemoveQuestionD
 /**
  * Replace Question
  *
- * Replaces both texts; without `expected_answer` the question has none.
+ * Replaces every text; without `expected_answer` or `criterion` the question has none.
  */
 export const replaceQuestionMutation = (options?: Partial<Options<ReplaceQuestionData>>): UseMutationOptions<ReplaceQuestionResponse, ReplaceQuestionError, Options<ReplaceQuestionData>> => {
     const mutationOptions: UseMutationOptions<ReplaceQuestionResponse, ReplaceQuestionError, Options<ReplaceQuestionData>> = {

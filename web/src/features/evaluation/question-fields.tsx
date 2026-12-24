@@ -4,21 +4,25 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { QuestionBody } from "@/shared/api";
-import { formText, TextareaField } from "@/shared/ui";
+import { Field, FieldControl, formText, TextareaField } from "@/shared/ui";
+
+import { MAX_CRITERION } from "./evaluation-draft";
 
 /** The API's limits. */
 const MAX_QUESTION = 8_000;
 const MAX_ANSWER = 20_000;
 
-/** The two texts of a question, for any form that writes one; read them back with `questionOf`. */
+/** The texts of a question, for any form that writes one; read them back with `questionOf`. */
 export function QuestionFields({
   question = "",
   expectedAnswer = "",
+  criterion = "",
   answerHint,
   note,
 }: {
   question?: string;
   expectedAnswer?: string;
+  criterion?: string;
   answerHint: ReactNode;
   /** Shown under the question. */
   note?: ReactNode;
@@ -43,6 +47,12 @@ export function QuestionFields({
         maxLength={MAX_ANSWER}
         rows={6}
       />
+      <Field
+        label={t("evaluation.sets.criterion")}
+        description={t("evaluation.sets.criterionHint")}
+      >
+        <FieldControl name="criterion" defaultValue={criterion} maxLength={MAX_CRITERION} />
+      </Field>
     </div>
   );
 }
@@ -51,5 +61,6 @@ export function questionOf(form: FormData): QuestionBody {
   return {
     question: formText(form, "question"),
     expected_answer: formText(form, "expected_answer") || null,
+    criterion: formText(form, "criterion") || null,
   };
 }

@@ -25,11 +25,28 @@ class ModelChoice:
 
 
 @dataclass(frozen=True, slots=True)
+class ScoringRequest:
+    """What to score rows on, and the models to do it with."""
+
+    metrics: Sequence[str]
+    judge: ModelChoice | None
+    embedding: ModelChoice | None = None
+    criteria: Sequence[str] = ()
+    """Checked on every row, besides the row's own."""
+    own_criteria: bool = False
+    """Some rows of the evaluation have a criterion of their own, maybe none of those scored now."""
+
+
+@dataclass(frozen=True, slots=True)
 class EvaluationRow:
     question: str
     answer: str
     contexts: tuple[str, ...] = ()
     expected_answer: str | None = None
+    tools: tuple[str, ...] = ()
+    """Names of the tools the agent called, in order."""
+    criterion: str | None = None
+    """What this answer alone has to meet, besides the shared criteria."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,10 +149,24 @@ class MetricProblem:
 
 
 @dataclass(frozen=True, slots=True)
+class Verdict:
+    """Whether an answer meets one criterion written by the admin (spec P7-10)."""
+
+    criterion: int | None
+    """Index into the shared criteria; None is the question's own."""
+    passed: bool | None
+    """None when it could not be judged, which `problem` explains. Never counted as a fail."""
+    reason: str = ""
+    problem: ScoreProblem | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RowScore:
     scores: dict[MetricName, float]
     """Values from 0 to 1, in the requested metric order. A metric with a problem is absent."""
     problems: tuple[MetricProblem, ...] = ()
+    verdicts: tuple[Verdict, ...] = ()
+    """The shared criteria in order, then the question's own."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,9 +233,10 @@ class TextEmbedder(Protocol):
 class Scorer(Protocol):
     """The evaluation port: scores rows with a scoring library.
 
-    Precondition: the service has checked the metrics and supplies a judge when a metric needs one and
-    an embedder when a metric needs one. Postcondition: one `RowScore` per row; a failed or skipped
-    metric is a `MetricProblem` on its row, never an exception.
+    Precondition: the service has checked the metrics and supplies a judge when a metric or a criterion
+    needs one and an embedder when a metric needs one. Postcondition: one `RowScore` per row; a failed or
+    skipped metric is a `MetricProblem` on its row, and a criterion that could not be judged is a `Verdict`
+    with a problem, never an exception.
     """
 
     def score(
@@ -213,6 +245,7 @@ class Scorer(Protocol):
         metrics: Sequence[MetricName],
         judge: JudgeModel | None,
         embedder: TextEmbedder | None,
+        criteria: Sequence[str] = (),
     ) -> ScoringResult: ...
 
 

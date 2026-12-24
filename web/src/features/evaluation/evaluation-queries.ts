@@ -189,11 +189,18 @@ export function useEvaluation(evaluationId: string) {
 }
 
 /** One page of questions with their answers, polled while answers are still coming. */
-export function useEvaluationRows(evaluationId: string, page: number, active: boolean) {
+export function useEvaluationRows(
+  evaluationId: string,
+  { page, failedCriteria, active }: { page: number; failedCriteria: boolean; active: boolean },
+) {
   const rows = useQuery({
     ...listEvaluationRowsOptions({
       path: { evaluation_id: evaluationId },
-      query: { offset: page * ROWS_PER_PAGE, limit: ROWS_PER_PAGE },
+      query: {
+        offset: page * ROWS_PER_PAGE,
+        limit: ROWS_PER_PAGE,
+        failed_criteria: failedCriteria,
+      },
     }),
     placeholderData: keepPreviousData,
     refetchInterval: active ? POLL_MS : false,

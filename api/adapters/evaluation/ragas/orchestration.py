@@ -1,4 +1,4 @@
-"""Score rows with metric objects: bounded concurrency, a timeout per call, and retries (spec P7-01).
+"""Score rows with metric objects: bounded concurrency, a timeout per call, and retries (specs P7-01 and P7-10).
 
 Library-free, so it is tested with fake metrics. A metric is anything with `ascore(**fields)` returning
 an object with a `value`; Ragas collections metrics fit.
@@ -8,9 +8,11 @@ Invariants:
 - A metric whose row lacks a needed field is skipped without a call, so no judge sees empty evidence.
 - Only retryable failures (timeouts, rate limits, server errors) are retried; a metric that still fails
   becomes a problem on its row and never fails the other metrics.
+- Metrics and criteria share one concurrency limit and one retry policy.
 """
 
 import asyncio
+import json
 import logging
 import math
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -20,9 +22,18 @@ from typing import Any, Protocol
 
 from enums.evaluation import MetricName, ScoreProblem
 from enums.providers import ProviderErrorKind
-from services.evaluation.contracts import METRICS, EvaluationRow, MetricProblem, RowScore, ScoringCallError
+from services.evaluation.contracts import (
+    METRICS,
+    EvaluationRow,
+    MetricProblem,
+    RowScore,
+    ScoringCallError,
+    Verdict,
+)
 
 logger = logging.getLogger(__name__)
+
+PASS, FAIL = "pass", "fail"
 
 FIELDS: Mapping[MetricName, tuple[str, ...]] = {
     MetricName.FAITHFULNESS: ("user_input", "response", "retrieved_contexts"),
@@ -51,6 +62,16 @@ class Metric(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class Criteria:
+    """What the admin wants checked, and the metric that checks it."""
+
+    shared: Sequence[str] = ()
+    metric: Metric | None = None
+    """Takes `case`, the JSON of one answer and one criterion; its value is `PASS` or `FAIL`, with a `reason`. None
+    when there is no judge, and then no criterion is checked."""
+
+
+@dataclass(frozen=True, slots=True)
 class RetryPolicy:
     timeout_seconds: float
     backoff_seconds: tuple[float, ...] = (1.0, 2.0, 4.0)
@@ -66,7 +87,7 @@ async def score_rows(
     *,
     max_concurrency: int,
     policy: RetryPolicy,
-    sleep: Sleep = asyncio.sleep,
+    criteria: Criteria = Criteria(),
 ) -> list[RowScore]:
     semaphore = asyncio.Semaphore(max_concurrency)
 
@@ -75,10 +96,25 @@ async def score_rows(
         if missing is not None:
             return MetricProblem(name, missing)
         async with semaphore:
-            return await _score_with_retries(metrics[name], _fields(row, name), name, policy, sleep)
+            return await _score(metrics[name], _fields(row, name), name, policy)
+
+    async def judge(metric: Metric, row: EvaluationRow, criterion: int | None, text: str) -> Verdict:
+        async with semaphore:
+            return await _judge(metric, criterion, _case(row, text), policy)
+
+    async def judge_row(row: EvaluationRow) -> tuple[Verdict, ...]:
+        if criteria.metric is None:
+            return ()
+        wanted: list[tuple[int | None, str]] = list(enumerate(criteria.shared))
+        if row.criterion:
+            wanted.append((None, row.criterion))
+        return tuple(await asyncio.gather(*(judge(criteria.metric, row, key, text) for key, text in wanted)))
 
     names = list(metrics)
-    outcomes = await asyncio.gather(*(one(row, name) for row in rows for name in names))
+    outcomes, verdicts = await asyncio.gather(
+        asyncio.gather(*(one(row, name) for row in rows for name in names)),
+        asyncio.gather(*(judge_row(row) for row in rows)),
+    )
     results: list[RowScore] = []
     for index in range(len(rows)):
         scores: dict[MetricName, float] = {}
@@ -88,42 +124,77 @@ async def score_rows(
                 problems.append(outcome)
             else:
                 scores[name] = outcome
-        results.append(RowScore(scores=scores, problems=tuple(problems)))
+        results.append(RowScore(scores=scores, problems=tuple(problems), verdicts=verdicts[index]))
     return results
 
 
-async def _score_with_retries(
-    metric: Metric, fields: dict[str, Any], name: MetricName, policy: RetryPolicy, sleep: Sleep
+async def _score(
+    metric: Metric, fields: dict[str, Any], name: MetricName, policy: RetryPolicy
 ) -> float | MetricProblem:
+    outcome = await _call_with_retries(lambda: metric.ascore(**fields), _finite, name, policy)
+    if outcome is None:
+        return MetricProblem(name, ScoreProblem.NO_SCORE)
+    return MetricProblem(name, _problem(outcome), outcome.kind) if isinstance(outcome, ScoringCallError) else outcome
+
+
+async def _judge(metric: Metric, criterion: int | None, case: str, policy: RetryPolicy) -> Verdict:
+    outcome = await _call_with_retries(lambda: metric.ascore(case=case), _decision, "criterion", policy)
+    if outcome is None:
+        return Verdict(criterion, None, problem=ScoreProblem.NO_SCORE)
+    if isinstance(outcome, ScoringCallError):
+        return Verdict(criterion, None, problem=_problem(outcome))
+    passed, reason = outcome
+    return Verdict(criterion, passed, reason)
+
+
+async def _call_with_retries[T](
+    call: Callable[[], Awaitable[Any]], read: Callable[[Any], T | None], label: str, policy: RetryPolicy
+) -> T | ScoringCallError | None:
+    """What `read` finds in the result. None: the library answered without a usable value."""
     for attempt in range(len(policy.backoff_seconds) + 1):
         failures: list[ScoringCallError] = []
         token = call_failures.set(failures)
         try:
-            result = await asyncio.wait_for(metric.ascore(**fields), timeout=policy.timeout_seconds)
-            value = float(result.value)
-            if math.isfinite(value):
+            value = read(await asyncio.wait_for(call(), timeout=policy.timeout_seconds))
+            if value is not None or not failures:
                 return value
-            if not failures:
-                return MetricProblem(name, ScoreProblem.NO_SCORE)
             error = failures[-1]
         except ScoringCallError as raised:
             error = raised
         except TimeoutError:
             error = ScoringCallError("judge", ProviderErrorKind.UNAVAILABLE, retryable=True)
         except Exception:
-            logger.exception("Metric %s failed unexpectedly", name)
-            return MetricProblem(name, ScoreProblem.JUDGE_FAILED, ProviderErrorKind.UNAVAILABLE)
+            logger.exception("Scoring %s failed unexpectedly", label)
+            return ScoringCallError("judge", ProviderErrorKind.UNAVAILABLE, retryable=False)
         finally:
             call_failures.reset(token)
         if not error.retryable or attempt == len(policy.backoff_seconds):
-            return _problem(name, error)
-        await sleep(policy.backoff_seconds[attempt])
+            return error
+        await asyncio.sleep(policy.backoff_seconds[attempt])
     raise AssertionError("the retry loop always returns")
 
 
-def _problem(name: MetricName, error: ScoringCallError) -> MetricProblem:
-    problem = ScoreProblem.EMBEDDING_FAILED if error.source == "embedding" else ScoreProblem.JUDGE_FAILED
-    return MetricProblem(name, problem, error.kind)
+def _finite(result: Any) -> float | None:
+    value = float(result.value)
+    return value if math.isfinite(value) else None
+
+
+def _decision(result: Any) -> tuple[bool, str] | None:
+    if result.value not in {PASS, FAIL}:
+        return None
+    return result.value == PASS, (result.reason or "").replace("\x00", "").strip()
+
+
+def _problem(error: ScoringCallError) -> ScoreProblem:
+    return ScoreProblem.EMBEDDING_FAILED if error.source == "embedding" else ScoreProblem.JUDGE_FAILED
+
+
+def _case(row: EvaluationRow, criterion: str) -> str:
+    case: dict[str, Any] = {"criterion": criterion, "question": row.question, "answer": row.answer}
+    if row.expected_answer:
+        case["expected_answer"] = row.expected_answer
+    case["tools_called"] = [*row.tools]
+    return json.dumps(case, ensure_ascii=False, indent=2)
 
 
 def _missing(row: EvaluationRow, name: MetricName) -> ScoreProblem | None:

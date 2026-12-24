@@ -18,6 +18,7 @@ import {
 } from "@/shared/ui";
 
 import { AnswerRows } from "./answer-rows";
+import { CriteriaTable } from "./criteria-table";
 import {
   isActive,
   useCancelEvaluation,
@@ -133,6 +134,7 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
         {evaluation.status === "failed" ? <FailureText code={evaluation.error_code} /> : null}
       </FormError>
       <ScoreTable evaluation={evaluation} />
+      <CriteriaTable evaluation={evaluation} />
       <Prompts evaluation={evaluation} />
       <AnswerRows evaluation={evaluation} />
     </>

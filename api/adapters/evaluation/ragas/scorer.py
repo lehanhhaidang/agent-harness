@@ -1,4 +1,4 @@
-"""The `Scorer` port on Ragas (spec P7-01).
+"""The `Scorer` port on Ragas (specs P7-01 and P7-10).
 
 Safe to import anywhere: Ragas loads only when `score` runs, which happens in worker code. A fresh
 guarded HTTP client is opened for each call and closed with it, as the chat runner does.
@@ -12,7 +12,7 @@ from types import ModuleType
 
 from adapters.agent_runtime.pydantic_ai_runner import ModelFactory
 from adapters.evaluation.model_calls import UsageCounter
-from adapters.evaluation.ragas.orchestration import RetryPolicy, score_rows
+from adapters.evaluation.ragas.orchestration import Criteria, RetryPolicy, score_rows
 from enums.evaluation import MetricName
 from libs.outbound_http import OutboundHttp
 from services.evaluation.contracts import EvaluationRow, JudgeModel, ScoringResult, TextEmbedder
@@ -46,8 +46,9 @@ class RagasScorer:
         metrics: Sequence[MetricName],
         judge: JudgeModel | None,
         embedder: TextEmbedder | None,
+        criteria: Sequence[str] = (),
     ) -> ScoringResult:
-        return asyncio.run(self._score(rows, metrics, judge, embedder))
+        return asyncio.run(self._score(rows, metrics, judge, embedder, criteria))
 
     async def _score(
         self,
@@ -55,6 +56,7 @@ class RagasScorer:
         metrics: Sequence[MetricName],
         judge: JudgeModel | None,
         embedder: TextEmbedder | None,
+        criteria: Sequence[str],
     ) -> ScoringResult:
         wrappers = load_wrappers()
         usage = UsageCounter()
@@ -65,5 +67,11 @@ class RagasScorer:
                 judge_llm = wrappers.RagasJudge(model, usage)
             embedding = wrappers.RagasEmbedding(embedder) if embedder is not None else None
             built = wrappers.build_metrics(metrics, wrappers.Models(judge_llm, embedding))
-            scored = await score_rows(rows, built, max_concurrency=self._max_concurrency, policy=self._policy)
+            scored = await score_rows(
+                rows,
+                built,
+                max_concurrency=self._max_concurrency,
+                policy=self._policy,
+                criteria=Criteria(criteria, wrappers.CriterionMetric(judge_llm) if judge_llm else None),
+            )
         return ScoringResult(rows=scored, judge_usage=usage.snapshot())

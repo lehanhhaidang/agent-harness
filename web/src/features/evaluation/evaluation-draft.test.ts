@@ -32,6 +32,7 @@ const SET: QuestionSetResponse = {
   name: "Refunds",
   questions: 10,
   with_expected_answer: 4,
+  with_criterion: 0,
   status: "ready",
   generation: null,
   created_at: "2027-01-06T00:00:00Z",
@@ -58,7 +59,7 @@ it("drops the metrics that need an expected answer when the set has none", () =>
 
 it("names the first thing that is missing", () => {
   const gap = (change: Partial<EvaluationDraft>, metrics = METRICS) =>
-    requestOf({ ...READY, ...change }, metrics);
+    requestOf({ ...READY, ...change }, metrics, SET);
   expect(gap({ appId: null })).toEqual({ gap: "agent" });
   expect(gap({ setId: null })).toEqual({ gap: "questions" });
   expect(gap({ variants: [{ prompt: " " }] })).toEqual({ gap: "prompt" });
@@ -69,15 +70,36 @@ it("names the first thing that is missing", () => {
 });
 
 it("sends only the models the chosen metrics use", () => {
-  expect(requestOf(READY, [FAITHFULNESS])).toEqual({
+  expect(requestOf(READY, [FAITHFULNESS], SET)).toEqual({
     body: {
       question_set_id: "set",
       app_id: "app",
       variants: [{}],
       metrics: ["faithfulness"],
+      criteria: [],
       judge: JUDGE,
       embedding: null,
       use_tools: true,
     },
   });
+});
+
+it("counts one judge call per criterion and answer", () => {
+  const draft = { ...READY, variants: [{}, { model: JUDGE }], criteria: ["Polite.", " "] };
+  const set = { ...SET, with_criterion: 3 };
+  expect(costOf(draft, [], set)).toEqual({ answers: 20, judgeCalls: (10 + 3) * 2 });
+});
+
+it("needs no score with a criterion, but a judge", () => {
+  const draft = { ...READY, metrics: [], criteria: ["  Is   polite. ", ""] };
+  expect(requestOf(draft, [], SET)).toMatchObject({
+    body: { metrics: [], criteria: ["Is polite."], judge: JUDGE, embedding: null },
+  });
+  expect(requestOf({ ...draft, judge: null }, [], SET)).toEqual({ gap: "judge" });
+  expect(requestOf({ ...draft, criteria: ["Polite.", "polite. "] }, [], SET)).toEqual({
+    gap: "sameCriteria",
+  });
+  // Criteria of the questions count too.
+  const own = requestOf({ ...draft, criteria: [] }, [], { ...SET, with_criterion: 1 });
+  expect(own).toMatchObject({ body: { metrics: [], criteria: [] } });
 });

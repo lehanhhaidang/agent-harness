@@ -8,22 +8,24 @@ import { cx, ListCard } from "@/shared/ui";
 
 import { scoreText, VARIANT_NAMES } from "./evaluation-style";
 
-const HEAD = "px-4 py-2.5 text-right font-medium whitespace-nowrap";
-const CELL = "px-4 py-2.5 text-right";
+export const HEAD = "px-4 py-2.5 text-right font-medium whitespace-nowrap";
+export const CELL = "px-4 py-2.5 text-right";
 
 /** The mean of each metric per variant and, for two variants, how the second did against the first. */
 export function ScoreTable({ evaluation }: { evaluation: EvaluationDetailResponse }) {
   const { t, i18n } = useTranslation();
   const format = useFormat();
   const { variants, comparison, metrics } = evaluation;
-  const compares = comparison.length > 0;
+  const compares = variants.length > 1;
   return (
     <ListCard>
       <div className="overflow-x-scroll">
         <table className="w-full text-left text-sm tabular-nums">
           <thead className="border-b border-border bg-background/40 text-xs text-muted">
             <tr>
-              <th className="px-4 py-2.5 font-medium">{t("evaluation.result.metric")}</th>
+              <th className="px-4 py-2.5 font-medium">
+                {metrics.length > 0 ? t("evaluation.result.metric") : t("evaluation.result.usage")}
+              </th>
               {variants.map((variant, index) => (
                 <th key={index} className={HEAD}>
                   {compares ? `${VARIANT_NAMES[index]} · ` : null}
@@ -32,8 +34,12 @@ export function ScoreTable({ evaluation }: { evaluation: EvaluationDetailRespons
               ))}
               {compares ? (
                 <>
-                  <th className={HEAD}>{t("evaluation.result.difference")}</th>
-                  <th className={HEAD}>{t("evaluation.result.byQuestion")}</th>
+                  <th className={HEAD}>
+                    {metrics.length > 0 ? t("evaluation.result.difference") : null}
+                  </th>
+                  <th className={HEAD}>
+                    {metrics.length > 0 ? t("evaluation.result.byQuestion") : null}
+                  </th>
                 </>
               ) : null}
             </tr>
