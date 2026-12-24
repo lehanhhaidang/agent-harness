@@ -9,6 +9,7 @@ from pydantic import AwareDatetime, BaseModel, Field, ValidationError, model_val
 
 from domain.workflows.collections import Binding, Rule, StrictRecord
 from domain.workflows.definition import Definition, Settings
+from domain.workflows.replies import Respond
 from enums.workflows import Effect, NodeType
 
 
@@ -101,5 +102,6 @@ CONTROL_NODES = (
         summary=("workflow_id",),
     ),
     _definition(NodeType.STOP_ERROR, StopSettings, ports=(), summary=("code", "message")),
+    _definition(NodeType.RESPOND_TO_WEBHOOK, Respond, "status", "body", summary=("respond_with", "status")),
     _definition(NodeType.NO_OP, PassSettings, "items", "data"),
 )

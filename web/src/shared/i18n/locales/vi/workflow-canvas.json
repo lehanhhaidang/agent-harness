@@ -135,6 +135,7 @@
         "wait": "Tạm dừng một lúc hoặc tới giờ đã đặt.",
         "execute_workflow": "Chạy một workflow khác và dùng kết quả của nó.",
         "stop_error": "Dừng lần chạy và báo lỗi với nội dung bạn đặt.",
+        "respond_to_webhook": "Trả lời lệnh gọi webhook đã khởi động lần chạy.",
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
       },
       "lastRun": "Lần chạy cuối {{at}}: {{status}}",

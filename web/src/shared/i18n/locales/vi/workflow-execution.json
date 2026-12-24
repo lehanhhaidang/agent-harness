@@ -9,7 +9,8 @@
         "container_empty": "Thêm ít nhất một bước vào bên trong.",
         "container_entry": "Bên trong chỉ được có một bước đầu tiên. Nối các bước còn lại vào sau nó.",
         "edge_crosses_container": "Đường nối không đi ra hoặc đi vào khung lặp được.",
-        "one_key": "So sánh theo số hoặc ngày cần đúng một khóa."
+        "one_key": "So sánh theo số hoặc ngày cần đúng một khóa.",
+        "needs_waiting_webhook": "Hãy bật webhook ở bước Bắt đầu và cho chờ workflow trả lời."
       },
       "advanced": "Nâng cao",
       "confirm": "Chạy thật",
@@ -61,7 +62,7 @@
         "invalid_cursor": "Địa chỉ trang kế tiếp không hợp lệ.",
         "invalid_deadline": "Thời điểm cần chờ không hợp lệ.",
         "invalid_filename": "Tên file không hợp lệ.",
-        "invalid_header": "Có header không được phép dùng.",
+        "invalid_header": "Giá trị của header có dấu xuống dòng hoặc ký tự không được phép.",
         "invalid_inputs": "Đầu vào của Start còn thiếu hoặc chưa đúng.",
         "invalid_json": "Câu trả lời không phải JSON hợp lệ.",
         "invalid_key": "Khóa bị thiếu hoặc không hợp lệ.",
@@ -141,7 +142,8 @@
         "credential_needs_https": "Thông tin xác thực chỉ được gửi qua https nên chưa có gì được gửi.",
         "mark_value_invalid": "Có mục không có số hoặc ngày để so sánh.",
         "mark_busy": "Một lần chạy khác của workflow này còn đang xử lý các mục mới. Hãy thử lại khi lần đó xong.",
-        "mark_mode_changed": "Các lần chạy trước so sánh loại giá trị khác. Hãy chọn Bắt đầu lại trong cài đặt của bước."
+        "mark_mode_changed": "Các lần chạy trước so sánh loại giá trị khác. Hãy chọn Bắt đầu lại trong cài đặt của bước.",
+        "multiple_responses": "Một bước khác đã trả lời lệnh gọi webhook này rồi."
       }
     }
   }

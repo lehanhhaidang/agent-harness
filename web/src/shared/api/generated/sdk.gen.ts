@@ -4246,8 +4246,9 @@ export const telegramWebhook = <ThrowOnError extends boolean = false>(options: O
 /**
  * Start Workflow From Hook
  *
- * Start a run of the published version with the JSON body as `{{start.body}}`. `404` for an unknown token or
- * a workflow that is off, `422 invalid_body`, `429` past the workflow's rate limit or queue.
+ * Start a run of the published version with the JSON body as `{{start.body}}`. Answers at once, or with what
+ * the workflow answers when its Start step says so. `404` for an unknown token or a workflow that is off,
+ * `422 invalid_body`, `429` past the workflow's rate limit or queue.
  */
 export const startWorkflowFromHook = <ThrowOnError extends boolean = false>(options: Options<StartWorkflowFromHookData, ThrowOnError>): RequestResult<StartWorkflowFromHookResponses, StartWorkflowFromHookErrors, ThrowOnError> => (options.client ?? client).post<StartWorkflowFromHookResponses, StartWorkflowFromHookErrors, ThrowOnError>({
     requestValidator: async (data) => await z.object({

@@ -104,6 +104,7 @@ def bench(**tools: Any) -> Bench:
         knowledge=cast(Any, None),
         limits=limits,
         resources=cast(Any, resources),
+        replies=SqlWorkflowRunStore(sessions).reply,
         **tools,
     )
     service = WorkflowRunService(

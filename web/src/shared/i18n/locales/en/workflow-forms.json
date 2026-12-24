@@ -72,6 +72,21 @@
           "about": "Makes a picture to send or attach. The chart's data goes to quickchart.io."
         }
       }
+    },
+    "reply": {
+      "wait": "Wait for the workflow's answer",
+      "waitHint": "The caller gets what a Respond to webhook step answers, or the outputs of End. Otherwise it is only told that the run started.",
+      "seconds": "Wait at most (seconds)",
+      "secondsHint": "Up to 120. Past it the caller gets an error (504) and the run goes on.",
+      "respondWith": "Answer with",
+      "kinds": {
+        "json": "JSON",
+        "text": "Text",
+        "empty": "Nothing"
+      },
+      "text": "Text",
+      "status": "Status code",
+      "headersHint": "Not cookies, redirects or a content type: the address belongs to the same site as this page."
     }
   }
 }

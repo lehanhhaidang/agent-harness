@@ -59,6 +59,9 @@ MAX_ARGUMENTS = 30
 MAX_TEXT = 20_000
 MAX_WAIT_HOURS = 720
 MAX_LOOP_ROUNDS = 100
+RESPONSE_SECONDS = 30
+MAX_RESPONSE_SECONDS = 120
+"""Below the web server's limit for one answer (`proxyTimeout`)."""
 MAX_LOOP_WAIT_SECONDS = 3600
 LOOP_LIMITS = frozenset({"fail", "continue"})
 INNER_NAMES: Mapping[tuple[NodeType, str], frozenset[str]] = {
@@ -89,6 +92,8 @@ def node_problems(graph: Graph) -> list[Problem]:
         if (node.type, node.version) not in REGISTRY:
             problems.append(Problem("node_version_unavailable", node.key))
             continue
+        if node.type is NodeType.RESPOND_TO_WEBHOOK and not _webhook_waits(graph):
+            problems.append(Problem("needs_waiting_webhook", node.key))
         if "source" in node.settings:
             problems.extend(_source_problems(graph, node, node.settings["source"]))
         config = node.settings.get("structured")
@@ -101,6 +106,17 @@ def node_problems(graph: Graph) -> list[Problem]:
         if node.type is not NodeType.FILTER:
             problems.extend(_variable_problems(graph, node))
     return problems
+
+
+def _webhook_waits(graph: Graph) -> bool:
+    return any(response_seconds(node.settings) for node in graph.nodes if node.type is NodeType.START)
+
+
+def response_seconds(start: Settings) -> int | None:
+    """How long a webhook call waits for the run's answer; None when it is answered at once."""
+    if not start.get("webhook") or start.get("response") != "wait":
+        return None
+    return start.get("response_seconds", RESPONSE_SECONDS)
 
 
 def settings_problems(kind: NodeType, settings: Settings, version: int = 1) -> Iterable[str | tuple[str, str]]:
@@ -155,6 +171,10 @@ def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
             yield "inputs"
     if not isinstance(settings.get("webhook", False), bool):
         yield "webhook"
+    if settings.get("response", "accepted") not in {"accepted", "wait"}:
+        yield "response"
+    if not _is_int(settings.get("response_seconds", RESPONSE_SECONDS), 1, MAX_RESPONSE_SECONDS):
+        yield "response_seconds"
     yield from _check_form(settings.get("form"), inputs)
     yield from _check_schedule(settings.get("schedule"))
 

@@ -29,7 +29,7 @@ from domain.workflows.graph import (
     outer,
     parse,
 )
-from domain.workflows.nodes import REGISTRY, can_fail, can_retry, effect_of, is_container, producers
+from domain.workflows.nodes import REGISTRY, can_fail, can_retry, effect_of, is_container, producers, response_seconds
 from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all, resolve
 from enums.audit import AuditAction, AuditActor
@@ -52,6 +52,7 @@ from services.workflows.contracts import (
     WorkflowsError,
     WorkflowStore,
 )
+from services.workflows.replies import WebhookCall
 from services.workflows.reports import Report
 from services.workflows.run_contracts import (
     NO_CALLER,
@@ -72,6 +73,7 @@ from services.workflows.run_contracts import (
     Pin,
     PinOwner,
     PublicForm,
+    Reply,
     Resolution,
     RunFilter,
     RunLock,
@@ -396,7 +398,7 @@ class WorkflowRunService:
 
     # ---------- schedules and webhooks (spec P4-05, item 4) ----------
 
-    def webhook(self, token: str, raw: bytes) -> WorkflowRunId:
+    def webhook(self, token: str, raw: bytes) -> WebhookCall:
         """A POST to `/hooks/workflows/{token}`. Raises `WebhookNotFoundError`, `WebhookBodyError`,
         `RateLimitedError`, or `TooManyRunsError`."""
         target, graph = self._addressed("webhook", token)
@@ -409,7 +411,24 @@ class WorkflowRunService:
         if not isinstance(body, dict):
             raise WebhookBodyError
         self._count_call(target)
-        return self._start_system(target, graph, RunTrigger.WEBHOOK, body=body)
+        wait_seconds = response_seconds(_start_of(graph).settings)
+        execution = {"awaited": True} if wait_seconds else {}
+        run_id = self._start_system(target, graph, RunTrigger.WEBHOOK, body=body, execution=execution)
+        return WebhookCall(run_id, wait_seconds)
+
+    def webhook_reply(self, run_id: WorkflowRunId) -> Reply | None:
+        """What the caller waiting for this run gets: the answer a step gave, else how the run ended. None while
+        there is neither. A failure's reason is for the admin only."""
+        if reply := self.runs.replied(run_id):
+            return reply
+        run = self.runs.load(run_id)
+        if run and run.summary.status not in TERMINAL:
+            return None
+        if run and run.summary.status is WorkflowRunStatus.SUCCEEDED:
+            # An answer may have been stored between the two reads.
+            return self.runs.replied(run_id) or Reply(200, {}, "json", dict(run.outputs))
+        failed = {"code": "workflow_failed", "message": "The workflow failed."}
+        return self.runs.replied(run_id) or Reply(500, {}, "json", failed)
 
     def form(self, token: str) -> PublicForm:
         """What the page of a form shows. Raises `WebhookNotFoundError`."""
@@ -681,6 +700,8 @@ class WorkflowRunService:
             self.runs.settle_claims(run.summary.id, run.summary.status, release=release)
         if run.execution.get("parent_id"):
             self.continue_after(run.summary.id)
+        if run.execution.get("awaited") and self.steps.woken:
+            self.steps.woken(run.summary.id)
         if self.chats is not None and run.execution.get("origin"):
             self.chats(run.summary.id)
         self._report(run.summary.id)

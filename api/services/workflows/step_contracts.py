@@ -12,6 +12,7 @@ from enums.workflows import NodeType
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from services.workflows.run_contracts import (
+    Reply,
     RunLimits,
     WorkflowAgents,
     WorkflowChannels,
@@ -76,5 +77,10 @@ class StepTools:
     channels: WorkflowChannels | None = None
     later: Callable[[WorkflowRunId, float], None] | None = None
     """Queue the run again after a number of seconds, for a send retried later."""
+
+    replies: Callable[[WorkflowRunId, str, Reply], bool] | None = None
+    """Stores the answer to the webhook call that started the run; False when another step answered."""
+    woken: Callable[[WorkflowRunId], None] | None = None
+    """Tells the caller of a waiting webhook to look for its answer."""
 
     resources: "WorkflowResources | None" = None

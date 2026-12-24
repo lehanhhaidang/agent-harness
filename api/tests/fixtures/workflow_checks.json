@@ -89,6 +89,10 @@
       "run_id"
     ],
     "stop_error": [],
+    "respond_to_webhook": [
+      "body",
+      "status"
+    ],
     "no_op": [
       "data",
       "items"
@@ -4059,6 +4063,344 @@
           "code": "setting_invalid",
           "node": "odd",
           "setting": "mode"
+        }
+      ]
+    },
+    {
+      "name": "answers to a webhook that waits",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "webhook": true,
+              "response": "wait",
+              "response_seconds": 120
+            }
+          },
+          {
+            "version": 1,
+            "key": "good",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "status": 201,
+              "headers": {
+                "X-Request-Id": "1"
+              },
+              "respond_with": "json",
+              "body": {
+                "id": "{{start.body.id}}"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "cookie",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "headers": {
+                "Set-Cookie": "a=1"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "type",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "headers": {
+                "content-type": "text/html"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "status",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "status": 199
+            }
+          },
+          {
+            "version": 1,
+            "key": "html",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "respond_with": "html"
+            }
+          },
+          {
+            "version": 1,
+            "key": "text",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "respond_with": "text",
+              "body": {
+                "a": 1
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "unknown",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "body": {
+                "a": [
+                  "{{nobody.x}}"
+                ]
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "good"
+          },
+          {
+            "source": "good",
+            "handle": "out",
+            "target": "cookie"
+          },
+          {
+            "source": "cookie",
+            "handle": "out",
+            "target": "type"
+          },
+          {
+            "source": "type",
+            "handle": "out",
+            "target": "status"
+          },
+          {
+            "source": "status",
+            "handle": "out",
+            "target": "html"
+          },
+          {
+            "source": "html",
+            "handle": "out",
+            "target": "text"
+          },
+          {
+            "source": "text",
+            "handle": "out",
+            "target": "unknown"
+          },
+          {
+            "source": "unknown",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "cookie",
+          "setting": "headers"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "type",
+          "setting": "headers"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "status",
+          "setting": "status"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "html",
+          "setting": "respond_with"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "text",
+          "setting": "body"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "unknown",
+          "setting": "body"
+        }
+      ]
+    },
+    {
+      "name": "an answer to a webhook that does not wait",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "webhook": true
+            }
+          },
+          {
+            "version": 1,
+            "key": "reply",
+            "type": "respond_to_webhook",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "reply"
+          },
+          {
+            "source": "reply",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "needs_waiting_webhook",
+          "node": "reply",
+          "setting": null
+        }
+      ]
+    },
+    {
+      "name": "a webhook that waits too long",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "webhook": true,
+              "response": "later",
+              "response_seconds": 121
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "response"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "response_seconds"
         }
       ]
     }

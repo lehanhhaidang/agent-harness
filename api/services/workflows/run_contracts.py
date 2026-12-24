@@ -385,6 +385,12 @@ class WorkflowRunStore(Protocol):
         """Store a For-each's results so far."""
         ...
 
+    def reply(self, run_id: WorkflowRunId, step: str, reply: "Reply") -> bool:
+        """Store the run's answer. The first one stays; False when another step gave it."""
+        ...
+
+    def replied(self, run_id: WorkflowRunId) -> "Reply | None": ...
+
     def finish_node(self, run_id: WorkflowRunId, key: str, result: NodeResult) -> None: ...
 
     def fail_node(self, run_id: WorkflowRunId, key: str, error: "NodeFailedError", handle: str | None) -> None: ...
@@ -438,6 +444,17 @@ class WorkflowRunStore(Protocol):
     def request_stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
         """Raises `RunNotFoundError`. A queued run stops at once; a running one after its current node."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class Reply:
+    """What the caller of a waiting webhook gets."""
+
+    status: int
+    headers: Mapping[str, str]
+    respond_with: str
+    """`json`, `text`, or `empty`."""
+    body: Any
 
 
 class RunQueue(Protocol):

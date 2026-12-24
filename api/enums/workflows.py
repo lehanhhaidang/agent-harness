@@ -42,6 +42,8 @@ class NodeType(StrEnum):
     ASK = "ask"
     """Ask a person: an approval or a question answered in the Approvals inbox."""
     TEMPLATE = "template"
+    RESPOND_TO_WEBHOOK = "respond_to_webhook"
+    """Answer the webhook call that started the run and is waiting."""
     SEND = "send"
     """Send a message through a channel connection (spec P4-08, part B)."""
     END = "end"

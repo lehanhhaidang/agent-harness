@@ -72,6 +72,21 @@
           "about": "Tạo ảnh để gửi hoặc đính kèm. Dữ liệu của biểu đồ được gửi tới quickchart.io."
         }
       }
+    },
+    "reply": {
+      "wait": "Chờ workflow trả lời",
+      "waitHint": "Bên gọi nhận nội dung của bước Trả lời webhook, hoặc kết quả của bước Kết thúc. Nếu tắt, bên gọi chỉ được báo là đã bắt đầu chạy.",
+      "seconds": "Chờ tối đa (giây)",
+      "secondsHint": "Nhiều nhất 120. Quá thời gian này bên gọi nhận lỗi (504), còn lần chạy vẫn tiếp tục.",
+      "respondWith": "Trả lời bằng",
+      "kinds": {
+        "json": "JSON",
+        "text": "Văn bản",
+        "empty": "Không có nội dung"
+      },
+      "text": "Văn bản",
+      "status": "Mã trạng thái",
+      "headersHint": "Không đặt được cookie, chuyển hướng hay kiểu nội dung: địa chỉ này cùng trang web với trang quản trị."
     }
   }
 }

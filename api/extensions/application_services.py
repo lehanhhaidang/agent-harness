@@ -71,6 +71,7 @@ from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventS
 from adapters.workflows.client_tokens import ClientTokens, RedisTokenStore
 from adapters.workflows.limits import CeilingWorkflowLimits
 from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
+from adapters.workflows.reply_signal import AsyncRedisReplySignal, RedisReplyBell
 from adapters.workflows.resource_http import GuardedResourceHttp
 from adapters.workflows.schedules import CroniterSchedules
 from adapters.workflows.spreadsheets import Spreadsheets
@@ -235,6 +236,7 @@ from services.tools.workflow_tools import (
 from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
 from services.workflows.packages import Choice, WorkflowPackages
+from services.workflows.replies import ReplySignal
 from services.workflows.requests import WorkflowRequestService
 from services.workflows.resources import WorkflowResources
 from services.workflows.run_contracts import RunLimits
@@ -325,6 +327,7 @@ class ApplicationServices:
     setup_agent: SetupAgentService
     workflows: WorkflowService
     workflow_runs: WorkflowRunService
+    workflow_replies: ReplySignal
     workflow_resources: WorkflowResources
     workflow_packages: WorkflowPackages
     workflow_requests: WorkflowRequestService
@@ -674,6 +677,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         setup_agent=setup_agent,
         workflows=workflow.workflows,
         workflow_runs=workflow.runs,
+        workflow_replies=AsyncRedisReplySignal(async_redis),
         workflow_resources=workflow.resources,
         workflow_packages=workflow.packages,
         workflow_requests=workflow.requests,
@@ -1145,6 +1149,7 @@ def _workflow_slice(
     schedules = CroniterSchedules()
     requests = SqlWorkflowRequests(session_factory)
     queue = CeleryWorkflowQueue(settings.REDIS_URL)
+    run_store = SqlWorkflowRunStore(session_factory)
     agents = WorkflowAgentService(
         store=SqlWorkflowAgentStore(session_factory),
         nested=parts.chat_store,
@@ -1188,10 +1193,12 @@ def _workflow_slice(
         clock=utcnow,
         channels=ConnectionWorkflowChannels(parts.connections),
         later=queue.enqueue_later,
+        replies=run_store.reply,
+        woken=RedisReplyBell(redis),
     )
     runs = WorkflowRunService(
         workflows=store,
-        runs=SqlWorkflowRunStore(session_factory),
+        runs=run_store,
         queue=queue,
         lock=RedisRunLock(
             redis, settings.WORKFLOW_RUN_MAX_SECONDS + RESUME_LOCK_MARGIN_SECONDS, WORKFLOW_RUN_LOCK_PREFIX

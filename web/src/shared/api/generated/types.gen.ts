@@ -4667,7 +4667,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'send' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'end';
 
 /**
  * OperationDiffResponse
@@ -15939,11 +15939,19 @@ export type StartWorkflowFromHookErrors = {
      * Validation Error
      */
     422: HttpValidationError;
+    /**
+     * `response_timeout`: the workflow did not answer in time. The run goes on.
+     */
+    504: unknown;
 };
 
 export type StartWorkflowFromHookError = StartWorkflowFromHookErrors[keyof StartWorkflowFromHookErrors];
 
 export type StartWorkflowFromHookResponses = {
+    /**
+     * The workflow's own answer, when it is set to wait. A step may choose another status.
+     */
+    200: unknown;
     /**
      * Successful Response
      */
