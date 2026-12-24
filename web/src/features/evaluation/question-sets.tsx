@@ -32,6 +32,7 @@ import { QUIET_LINK_BUTTON_CLASS } from "./evaluation-style";
 import { GenerateQuestionsDialog } from "./generate-questions-dialog";
 import { SET_TONES } from "./generation-status";
 import { useQuestionFileErrorText } from "./question-file-error";
+import { useQuestionSetSize } from "./question-set-size";
 
 const TEMPLATE_HREF = "/console/api/evaluation/template";
 
@@ -72,6 +73,7 @@ export function QuestionSets() {
 
 function QuestionSetRow({ set }: { set: QuestionSetResponse }) {
   const { t } = useTranslation();
+  const sizeOf = useQuestionSetSize();
   const format = useFormat();
   const errorText = useApiErrorText();
   const toast = useToast();
@@ -85,10 +87,7 @@ function QuestionSetRow({ set }: { set: QuestionSetResponse }) {
         >
           {set.name}
         </Link>
-        <span className="text-xs text-muted">
-          {t("evaluation.sets.size", { count: set.questions })} ·{" "}
-          {t("evaluation.sets.withExpected", { count: set.with_expected_answer })}
-        </span>
+        <span className="text-xs text-muted">{sizeOf(set)}</span>
       </div>
       {set.status === "ready" ? null : (
         <Badge tone={SET_TONES[set.status]}>{t(`evaluation.sets.status.${set.status}`)}</Badge>

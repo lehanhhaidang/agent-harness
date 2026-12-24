@@ -2748,6 +2748,10 @@ export type EvaluationAnswerResponse = {
      * Tools
      */
     tools: Array<string>;
+    /**
+     * Verdicts
+     */
+    verdicts: Array<VerdictResponse>;
 };
 
 /**
@@ -2775,6 +2779,14 @@ export type EvaluationDetailResponse = {
      */
     created_at: string;
     /**
+     * Criteria
+     */
+    criteria: Array<string>;
+    /**
+     * Criteria Comparison
+     */
+    criteria_comparison: Array<VerdictComparisonResponse>;
+    /**
      * Done
      */
     done: number;
@@ -2787,6 +2799,12 @@ export type EvaluationDetailResponse = {
      * Failed
      */
     failed: number;
+    /**
+     * Failed Criteria
+     *
+     * Questions where an answer failed a criterion.
+     */
+    failed_criteria: number;
     /**
      * Finished At
      */
@@ -2910,6 +2928,10 @@ export type EvaluationRowResponse = {
      * One per variant, in order.
      */
     answers: Array<EvaluationAnswerResponse>;
+    /**
+     * Criterion
+     */
+    criterion: string | null;
     /**
      * Expected Answer
      */
@@ -5151,6 +5173,12 @@ export type ProviderResponse = {
  */
 export type QuestionBody = {
     /**
+     * Criterion
+     *
+     * What the answer has to meet, in one sentence.
+     */
+    criterion?: string | null;
+    /**
      * Expected Answer
      */
     expected_answer?: string | null;
@@ -5169,6 +5197,10 @@ export type QuestionKind = 'direct' | 'situational' | 'two_part' | 'out_of_scope
  * QuestionResponse
  */
 export type QuestionResponse = {
+    /**
+     * Criterion
+     */
+    criterion: string | null;
     /**
      * Expected Answer
      */
@@ -5220,6 +5252,10 @@ export type QuestionSetDetailResponse = {
      */
     status: QuestionSetStatus;
     /**
+     * With Criterion
+     */
+    with_criterion: number;
+    /**
      * With Expected Answer
      */
     with_expected_answer: number;
@@ -5263,6 +5299,10 @@ export type QuestionSetResponse = {
      * An evaluation can only use a set that is `ready`.
      */
     status: QuestionSetStatus;
+    /**
+     * With Criterion
+     */
+    with_criterion: number;
     /**
      * With Expected Answer
      */
@@ -6442,10 +6482,18 @@ export type StartEvaluationBody = {
      * App Id
      */
     app_id: string;
+    /**
+     * Criteria
+     *
+     * Checked on every answer: up to 5, of 500 characters at most.
+     */
+    criteria?: Array<string>;
     embedding?: EvaluationModelBody | null;
     judge?: EvaluationModelBody | null;
     /**
      * Metrics
+     *
+     * May be empty when there is a criterion to check.
      */
     metrics: Array<MetricName>;
     /**
@@ -7472,6 +7520,10 @@ export type UploadedQuestionSetResponse = {
      */
     status: QuestionSetStatus;
     /**
+     * With Criterion
+     */
+    with_criterion: number;
+    /**
      * With Expected Answer
      */
     with_expected_answer: number;
@@ -7598,6 +7650,87 @@ export type VariantSummaryResponse = {
      * Prompt
      */
     prompt: string;
+    /**
+     * Verdicts
+     */
+    verdicts: Array<VerdictCountResponse>;
+};
+
+/**
+ * VerdictComparisonResponse
+ *
+ * Over questions judged for both variants.
+ */
+export type VerdictComparisonResponse = {
+    /**
+     * Better
+     *
+     * Only the second variant passed.
+     */
+    better: number;
+    /**
+     * Compared
+     */
+    compared: number;
+    /**
+     * Criterion
+     *
+     * Index into `criteria`; null sums the criteria of single questions.
+     */
+    criterion: number | null;
+    /**
+     * Same
+     */
+    same: number;
+    /**
+     * Worse
+     *
+     * Only the first variant passed.
+     */
+    worse: number;
+};
+
+/**
+ * VerdictCountResponse
+ */
+export type VerdictCountResponse = {
+    /**
+     * Criterion
+     *
+     * Index into `criteria`; null sums the criteria of single questions.
+     */
+    criterion: number | null;
+    /**
+     * Judged
+     */
+    judged: number;
+    /**
+     * Passed
+     */
+    passed: number;
+};
+
+/**
+ * VerdictResponse
+ */
+export type VerdictResponse = {
+    /**
+     * Criterion
+     *
+     * Index into the evaluation's `criteria`; null is the question's own.
+     */
+    criterion: number | null;
+    /**
+     * Passed
+     *
+     * Null when it could not be judged.
+     */
+    passed: boolean | null;
+    problem: ScoreProblem | null;
+    /**
+     * Reason
+     */
+    reason: string;
 };
 
 /**
@@ -10972,6 +11105,12 @@ export type ListEvaluationRowsData = {
          * Limit
          */
         limit?: number;
+        /**
+         * Failed Criteria
+         *
+         * Only questions where an answer failed a criterion; the offset counts those.
+         */
+        failed_criteria?: boolean;
     };
     url: '/console/api/evaluation/runs/{evaluation_id}/rows';
 };

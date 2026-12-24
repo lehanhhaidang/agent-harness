@@ -7,6 +7,7 @@ import {
   type EvaluationAnswerResponse,
   type EvaluationDetailResponse,
   type EvaluationRowResponse,
+  type VerdictResponse,
   useApiErrorText,
 } from "@/shared/api";
 import {
@@ -18,6 +19,7 @@ import {
   ListCard,
   ListCardSkeleton,
   Panel,
+  Switch,
 } from "@/shared/ui";
 
 import { isActive, ROWS_PER_PAGE, useEvaluationRows } from "./evaluation-queries";
@@ -27,20 +29,43 @@ import { scoreText, VARIANT_NAMES } from "./evaluation-style";
 export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailResponse }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const [page, setPage] = useState(0);
-  const rows = useEvaluationRows(evaluation.id, page, isActive(evaluation.status));
-  const questions = evaluation.answers / evaluation.variants.length;
+  const [wantedPage, setPage] = useState(0);
+  const [failedCriteria, setFailedCriteria] = useState(false);
+  const questions = failedCriteria
+    ? evaluation.failed_criteria
+    : evaluation.answers / evaluation.variants.length;
   const last = Math.max(0, Math.ceil(questions / ROWS_PER_PAGE) - 1);
+  // Fewer questions can be left once answers are made again.
+  const page = Math.min(wantedPage, last);
+  const rows = useEvaluationRows(evaluation.id, {
+    page,
+    failedCriteria,
+    active: isActive(evaluation.status),
+  });
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{t("evaluation.result.questions")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{t("evaluation.result.questions")}</h2>
+        {evaluation.failed_criteria > 0 || failedCriteria ? (
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+            <Switch
+              checked={failedCriteria}
+              onCheckedChange={(checked) => {
+                setFailedCriteria(checked);
+                setPage(0);
+              }}
+            />
+            {t("evaluation.result.onlyFailed", { count: evaluation.failed_criteria })}
+          </label>
+        ) : null}
+      </div>
       <FormError>{rows.isError ? errorText(rows.error) : null}</FormError>
       {!rows.data && !rows.isError ? <ListCardSkeleton label={t("common.loading")} /> : null}
       {rows.data ? (
         <ListCard>
           {rows.data.map((row) => (
-            <AnswerRow key={row.position} row={row} />
+            <AnswerRow key={row.position} row={row} criteria={evaluation.criteria} />
           ))}
         </ListCard>
       ) : null}
@@ -71,7 +96,7 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
   );
 }
 
-function AnswerRow({ row }: { row: EvaluationRowResponse }) {
+function AnswerRow({ row, criteria }: { row: EvaluationRowResponse; criteria: string[] }) {
   const { t, i18n } = useTranslation();
   const compares = row.answers.length > 1;
   return (
@@ -86,13 +111,23 @@ function AnswerRow({ row }: { row: EvaluationRowResponse }) {
         description={row.answers
           .map((answer, index) => {
             const scores = Object.values(answer.scores);
+            const judged = answer.verdicts.filter((verdict) => verdict.passed !== null);
+            const found = scores.map((score) => scoreText(score, i18n.language));
+            if (judged.length > 0) {
+              found.push(
+                t("evaluation.result.criteriaMet", {
+                  passed: judged.filter((verdict) => verdict.passed).length,
+                  judged: judged.length,
+                }),
+              );
+            }
             const text =
-              answer.status === "done" && scores.length > 0
-                ? scores.map((score) => scoreText(score, i18n.language)).join(" · ")
+              answer.status === "done" && found.length > 0
+                ? found.join(" · ")
                 : t(`evaluation.answerStatus.${answer.status}`);
             return compares ? `${VARIANT_NAMES[index]}: ${text}` : text;
           })
-          .join("   ")}
+          .join(" | ")}
       >
         {row.expected_answer ? (
           <Block title={t("evaluation.result.expected")} text={row.expected_answer} />
@@ -102,6 +137,9 @@ function AnswerRow({ row }: { row: EvaluationRowResponse }) {
             <Answer
               key={index}
               answer={answer}
+              criterionOf={({ criterion }) =>
+                (criterion === null ? row.criterion : criteria[criterion]) ?? "–"
+              }
               name={compares ? VARIANT_NAMES[index] : undefined}
             />
           ))}
@@ -111,7 +149,15 @@ function AnswerRow({ row }: { row: EvaluationRowResponse }) {
   );
 }
 
-function Answer({ answer, name }: { answer: EvaluationAnswerResponse; name?: string }) {
+function Answer({
+  answer,
+  criterionOf,
+  name,
+}: {
+  answer: EvaluationAnswerResponse;
+  criterionOf: (verdict: VerdictResponse) => string;
+  name?: string;
+}) {
   const { t, i18n } = useTranslation();
   const code = answer.error_code;
   const errorKey = `evaluation.answerErrors.${code}`;
@@ -142,6 +188,19 @@ function Answer({ answer, name }: { answer: EvaluationAnswerResponse; name?: str
           </Badge>
         ))}
       </div>
+      {answer.verdicts.length > 0 ? (
+        <ul className="flex flex-col gap-3 text-sm">
+          {answer.verdicts.map((verdict, index) => (
+            <li key={index} className="flex flex-col items-start gap-1">
+              <Verdict passed={verdict.passed} />
+              <span className="font-medium break-words">{criterionOf(verdict)}</span>
+              <span className="text-xs break-words text-muted">
+                {verdict.problem ? t(`evaluation.problems.${verdict.problem}`) : verdict.reason}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {answer.tools.length > 0 ? (
         <p className="text-xs break-words text-muted">
           {t("evaluation.result.tools", { tools: answer.tools.join(", ") })}
@@ -162,6 +221,16 @@ function Answer({ answer, name }: { answer: EvaluationAnswerResponse; name?: str
         </Disclosure>
       ) : null}
     </Panel>
+  );
+}
+
+function Verdict({ passed }: { passed: boolean | null }) {
+  const { t } = useTranslation();
+  if (passed === null) return <Badge tone="warning">{t("evaluation.result.notJudged")}</Badge>;
+  return passed ? (
+    <Badge tone="success">{t("evaluation.result.pass")}</Badge>
+  ) : (
+    <Badge tone="danger">{t("evaluation.result.fail")}</Badge>
   );
 }
 

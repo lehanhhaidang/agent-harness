@@ -8,16 +8,27 @@ from typing import Any, Protocol
 
 from enums.evaluation import QuestionFileProblem
 from services.chat.service import MAX_QUESTION_LENGTH
-from services.evaluation.run_contracts import InvalidEvaluationError, InvalidQuestionFileError, Question
+from services.evaluation.run_contracts import (
+    MAX_CRITERION_LENGTH,
+    InvalidEvaluationError,
+    InvalidQuestionFileError,
+    Question,
+)
 from services.files.checks import content_matches, extension_of
 from services.workflows.run_contracts import NodeFailedError
 
-QUESTION, EXPECTED_ANSWER = "question", "expected_answer"
-HEADERS = (QUESTION, EXPECTED_ANSWER)
-EXAMPLES = (("What are your opening hours?", "Monday to Friday, 9:00 to 17:00."), ("Who can approve a refund?", ""))
+QUESTION, EXPECTED_ANSWER, CRITERIA = "question", "expected_answer", "criteria"
+HEADERS = (QUESTION, EXPECTED_ANSWER, CRITERIA)
+EXAMPLES = (
+    ("What are your opening hours?", "Monday to Friday, 9:00 to 17:00.", ""),
+    ("Who can approve a refund?", "", "Says whom to contact, without promising a refund."),
+)
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ANSWER_LENGTH = 20_000
-LENGTH_LIMITS = f"A question may have {MAX_QUESTION_LENGTH} characters and an expected answer {MAX_ANSWER_LENGTH}."
+LENGTH_LIMITS = (
+    f"A question may have {MAX_QUESTION_LENGTH} characters, an expected answer {MAX_ANSWER_LENGTH}, "
+    f"and a criterion {MAX_CRITERION_LENGTH}."
+)
 
 
 class Workbooks(Protocol):
@@ -32,14 +43,14 @@ def template(workbooks: Workbooks) -> bytes:
     return workbooks.write([list(HEADERS), *(list(row) for row in EXAMPLES)])
 
 
-def checked_question(question: str, expected_answer: str | None) -> Question:
+def checked_question(written: Question) -> Question:
     """A question typed by hand, held to the limits of an uploaded one. Raises `InvalidEvaluationError`."""
-    asked, expected = _text(question), _text(expected_answer)
-    if not asked:
+    clean = _question(written.question, written.expected_answer, written.criterion)
+    if not clean.question:
         raise InvalidEvaluationError("Write a question.")
-    if _too_long(asked, expected):
+    if _too_long(clean):
         raise InvalidEvaluationError(f"The text is too long. {LENGTH_LIMITS}")
-    return Question(asked, expected or None)
+    return clean
 
 
 def read_questions(
@@ -60,15 +71,14 @@ def read_questions(
         )
     questions: list[Question] = []
     for number, row in enumerate(rows, start=2):
-        question = _cell(row, columns[QUESTION])
-        if not question:
+        question = _question(*(_cell(row, columns.get(name)) for name in HEADERS))
+        if not question.question:
             if any(_text(cell) for cell in row):
                 raise InvalidQuestionFileError(
                     QuestionFileProblem.ROW_WITHOUT_QUESTION, f"Row {number} has no question.", number
                 )
             continue
-        expected = _cell(row, columns.get(EXPECTED_ANSWER))
-        if _too_long(question, expected):
+        if _too_long(question):
             raise InvalidQuestionFileError(
                 QuestionFileProblem.ROW_TOO_LONG,
                 f"Row {number} is too long. {LENGTH_LIMITS}",
@@ -79,7 +89,7 @@ def read_questions(
                 QuestionFileProblem.TOO_MANY_QUESTIONS,
                 f"The file has more than {max_rows} questions. Split it into smaller sets.",
             )
-        questions.append(Question(question, expected or None))
+        questions.append(question)
     if not questions:
         raise InvalidQuestionFileError(QuestionFileProblem.NO_QUESTIONS, "The file has no questions.")
     ignored = tuple(name for name in header if name and name.lower().replace(" ", "_") not in HEADERS)
@@ -133,8 +143,16 @@ def _unreadable() -> InvalidQuestionFileError:
     return InvalidQuestionFileError(QuestionFileProblem.UNREADABLE, "The file is damaged or is not what its name says.")
 
 
-def _too_long(question: str, expected_answer: str) -> bool:
-    return len(question) > MAX_QUESTION_LENGTH or len(expected_answer) > MAX_ANSWER_LENGTH
+def _question(question: Any, expected_answer: Any, criterion: Any) -> Question:
+    return Question(_text(question), _text(expected_answer) or None, _text(criterion) or None)
+
+
+def _too_long(question: Question) -> bool:
+    return (
+        len(question.question) > MAX_QUESTION_LENGTH
+        or len(question.expected_answer or "") > MAX_ANSWER_LENGTH
+        or len(question.criterion or "") > MAX_CRITERION_LENGTH
+    )
 
 
 def _cell(row: Sequence[Any], index: int | None) -> str:

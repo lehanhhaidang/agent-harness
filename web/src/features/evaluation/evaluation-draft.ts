@@ -13,6 +13,8 @@ export type EvaluationDraft = {
   setId: string | null;
   variants: VariantBody[];
   metrics: MetricName[];
+  /** As typed: blank ones are left out when the evaluation starts. */
+  criteria: string[];
   judge: EvaluationModelBody | null;
   embedding: EvaluationModelBody | null;
   useTools: boolean;
@@ -23,6 +25,7 @@ export const EMPTY_DRAFT: EvaluationDraft = {
   setId: null,
   variants: [{}],
   metrics: [],
+  criteria: [],
   judge: null,
   embedding: null,
   useTools: true,
@@ -41,6 +44,27 @@ export function usableMetrics(
   );
 }
 
+/** The API's limits. */
+export const MAX_CRITERIA = 5;
+export const MAX_CRITERION = 500;
+
+export function writtenCriteria(draft: EvaluationDraft): string[] {
+  return draft.criteria.map((text) => text.trim().replace(/\s+/g, " ")).filter(Boolean);
+}
+
+/** Whether a chosen score, a criterion, or a question's own criterion needs the judge. */
+export function needsJudge(
+  draft: EvaluationDraft,
+  metrics: readonly MetricResponse[],
+  set: QuestionSetResponse | undefined,
+): boolean {
+  return (
+    metrics.some((metric) => metric.needs_judge) ||
+    writtenCriteria(draft).length > 0 ||
+    (set?.with_criterion ?? 0) > 0
+  );
+}
+
 export type EvaluationCost = { answers: number; judgeCalls: number };
 
 /** How many answers and, roughly, how many judge calls the evaluation takes. */
@@ -51,7 +75,8 @@ export function costOf(
 ): EvaluationCost {
   const calls = (metric: MetricResponse) =>
     metric.judge_calls * (metric.needs_expected_answer ? set.with_expected_answer : set.questions);
-  const perVariant = metrics.reduce((sum, metric) => sum + calls(metric), 0);
+  const criteria = writtenCriteria(draft).length * set.questions + set.with_criterion;
+  const perVariant = metrics.reduce((sum, metric) => sum + calls(metric), criteria);
   return {
     answers: set.questions * draft.variants.length,
     judgeCalls: perVariant * draft.variants.length,
@@ -74,6 +99,7 @@ export type DraftGap =
   | "prompt"
   | "sameVariants"
   | "metrics"
+  | "sameCriteria"
   | "judge"
   | "embedding";
 
@@ -81,15 +107,20 @@ export type DraftGap =
 export function requestOf(
   draft: EvaluationDraft,
   metrics: readonly MetricResponse[],
+  set: QuestionSetResponse | undefined,
 ): { gap: DraftGap } | { body: StartEvaluationBody } {
   if (!draft.appId) return { gap: "agent" };
   if (!draft.setId) return { gap: "questions" };
   if (draft.variants.some((variant) => variant.prompt?.trim() === "")) return { gap: "prompt" };
   if (sameVariants(draft.variants)) return { gap: "sameVariants" };
-  if (metrics.length === 0) return { gap: "metrics" };
-  const needsJudge = metrics.some((metric) => metric.needs_judge);
+  const criteria = writtenCriteria(draft);
+  const judged = needsJudge(draft, metrics, set);
+  if (metrics.length === 0 && !judged) return { gap: "metrics" };
+  if (new Set(criteria.map((text) => text.toLowerCase())).size < criteria.length) {
+    return { gap: "sameCriteria" };
+  }
   const needsEmbedding = metrics.some((metric) => metric.needs_embedding);
-  if (needsJudge && !draft.judge) return { gap: "judge" };
+  if (judged && !draft.judge) return { gap: "judge" };
   if (needsEmbedding && !draft.embedding) return { gap: "embedding" };
   return {
     body: {
@@ -97,7 +128,8 @@ export function requestOf(
       app_id: draft.appId,
       variants: draft.variants,
       metrics: metrics.map((metric) => metric.name),
-      judge: needsJudge ? draft.judge : null,
+      criteria,
+      judge: judged ? draft.judge : null,
       embedding: needsEmbedding ? draft.embedding : null,
       use_tools: draft.useTools,
     },

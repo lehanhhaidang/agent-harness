@@ -5,7 +5,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, type_coerce, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, load_only, sessionmaker
 
 from enums.deployments import DeploymentKind
@@ -24,7 +25,7 @@ from models import (
 )
 from repositories.evaluation.room import check_room
 from services.chat.contracts import Owner
-from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice
+from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice, Verdict
 from services.evaluation.run_contracts import (
     AnswerId,
     AnswerResult,
@@ -86,6 +87,7 @@ class SqlEvaluationStore:
                 embedding_provider=new.embedding.provider if new.embedding else None,
                 embedding_model=new.embedding.model if new.embedding else None,
                 use_tools=new.use_tools,
+                criteria=[*new.criteria],
             )
             session.add(run)
             session.flush()
@@ -105,8 +107,9 @@ class SqlEvaluationStore:
                     variant=variant,
                     question=row.question,
                     expected_answer=row.expected_answer,
+                    criterion=row.criterion,
                 )
-                # Numbered again: a set has gaps where questions were removed, and pages of answers count on none.
+                # Numbered again: a set has gaps where questions were removed.
                 for position, row in enumerate(rows, start=1)
                 for variant in range(len(new.variants))
             )
@@ -138,9 +141,7 @@ class SqlEvaluationStore:
             .order_by(EvaluationAnswer.position, EvaluationAnswer.variant)
         )
         if page is not None:
-            statement = statement.where(
-                EvaluationAnswer.position > page.offset, EvaluationAnswer.position <= page.offset + page.limit
-            )
+            statement = statement.where(EvaluationAnswer.position.in_(_page(workspace_id, evaluation_id, page)))
         with self._sessions() as session:
             return [
                 StoredAnswer(
@@ -151,6 +152,7 @@ class SqlEvaluationStore:
                     expected_answer=row.expected_answer,
                     status=row.status,
                     result=_result(row, answer=row.answer, contexts=tuple(row.contexts), tools=tuple(row.tools)),
+                    criterion=row.criterion,
                 )
                 for row in session.scalars(statement)
             ]
@@ -166,6 +168,8 @@ class SqlEvaluationStore:
                     EvaluationAnswer.status,
                     EvaluationAnswer.scores,
                     EvaluationAnswer.problems,
+                    EvaluationAnswer.criterion,
+                    EvaluationAnswer.verdicts,
                     EvaluationAnswer.error_code,
                     EvaluationAnswer.input_tokens,
                     EvaluationAnswer.output_tokens,
@@ -176,7 +180,16 @@ class SqlEvaluationStore:
         )
         with self._sessions() as session:
             return [
-                StoredAnswer(AnswerId(row.id), row.position, row.variant, "", None, row.status, _result(row))
+                StoredAnswer(
+                    id=AnswerId(row.id),
+                    position=row.position,
+                    variant=row.variant,
+                    question="",
+                    expected_answer=None,
+                    status=row.status,
+                    result=_result(row),
+                    criterion=row.criterion,
+                )
                 for row in session.scalars(statement)
             ]
 
@@ -233,7 +246,7 @@ class SqlEvaluationStore:
             ).all()
             for row in rows:
                 row.status, row.attempts, row.updated_at = AnswerStatus.RUNNING, row.attempts + 1, now
-            return [ClaimedAnswer(AnswerId(r.id), r.variant, r.question, r.expected_answer) for r in rows]
+            return [ClaimedAnswer(AnswerId(r.id), r.variant, r.question, r.expected_answer, r.criterion) for r in rows]
 
     def save(
         self,
@@ -290,6 +303,14 @@ def _answers_of(workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> tuple
     return (EvaluationAnswer.workspace_id == workspace_id, EvaluationAnswer.run_id == evaluation_id)
 
 
+def _page(workspace_id: WorkspaceId, evaluation_id: EvaluationId, page: Page) -> Any:
+    """The positions of the questions on this page, with all their variants when one of them matches."""
+    positions = select(EvaluationAnswer.position).where(*_answers_of(workspace_id, evaluation_id)).distinct()
+    if page.failed_criteria:
+        positions = positions.where(type_coerce(EvaluationAnswer.verdicts, JSONB).contains([{"passed": False}]))
+    return positions.order_by(EvaluationAnswer.position).offset(page.offset).limit(page.limit)
+
+
 def _conversations(workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> Any:
     channels = select(Deployment.id).where(
         Deployment.workspace_id == workspace_id, Deployment.kind == DeploymentKind.EVALUATION
@@ -341,6 +362,10 @@ def _store(row: EvaluationAnswer, result: AnswerResult) -> None:
     row.problems = [
         {"metric": p.metric.value, "problem": p.problem.value, "error_kind": p.error_kind} for p in result.problems
     ]
+    row.verdicts = [
+        {"criterion": v.criterion, "passed": v.passed, "reason": v.reason, "problem": v.problem}
+        for v in result.verdicts
+    ]
     row.error_code = result.error_code
     row.input_tokens = result.input_tokens
     row.output_tokens = result.output_tokens
@@ -363,6 +388,10 @@ def _result(
             )
             for p in row.problems
         ),
+        verdicts=tuple(
+            Verdict(v["criterion"], v["passed"], v["reason"], ScoreProblem(v["problem"]) if v["problem"] else None)
+            for v in row.verdicts
+        ),
         error_code=row.error_code,
         input_tokens=row.input_tokens,
         output_tokens=row.output_tokens,
@@ -378,6 +407,7 @@ def _record(run: EvaluationRun, counts: Counts) -> Evaluation:
         app_name=run.app_name,
         variants=tuple(Variant(v["prompt"], ModelChoice(v["provider"], v["model"])) for v in run.variants),
         metrics=tuple(MetricName(name) for name in run.metrics),
+        criteria=tuple(run.criteria),
         judge=_choice(run.judge_provider, run.judge_model),
         embedding=_choice(run.embedding_provider, run.embedding_model),
         use_tools=run.use_tools,

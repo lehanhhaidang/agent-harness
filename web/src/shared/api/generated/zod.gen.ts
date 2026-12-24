@@ -2127,6 +2127,7 @@ export const zProviderResponse = z.object({
  * QuestionBody
  */
 export const zQuestionBody = z.object({
+    criterion: z.string().max(500).nullish(),
     expected_answer: z.string().max(20000).nullish(),
     question: z.string().min(1).max(8000)
 });
@@ -2183,6 +2184,7 @@ export const zQuestionSetResponse = z.object({
     name: z.string(),
     questions: z.int(),
     status: zQuestionSetStatus,
+    with_criterion: z.int(),
     with_expected_answer: z.int()
 });
 
@@ -2199,6 +2201,7 @@ export const zQuestionSourceResponse = z.object({
  * QuestionResponse
  */
 export const zQuestionResponse = z.object({
+    criterion: z.string().nullable(),
     expected_answer: z.string().nullable(),
     id: z.uuid(),
     question: z.string(),
@@ -2216,6 +2219,7 @@ export const zQuestionSetDetailResponse = z.object({
     name: z.string(),
     questions: z.int(),
     status: zQuestionSetStatus,
+    with_criterion: z.int(),
     with_expected_answer: z.int()
 });
 
@@ -2744,30 +2748,6 @@ export const zScoreProblem = z.enum([
 export const zMetricProblemResponse = z.object({
     metric: zMetricName,
     problem: zScoreProblem
-});
-
-/**
- * EvaluationAnswerResponse
- */
-export const zEvaluationAnswerResponse = z.object({
-    answer: z.string(),
-    contexts: z.array(z.string()),
-    error_code: z.string().nullable(),
-    latency_ms: z.int(),
-    problems: z.array(zMetricProblemResponse),
-    scores: z.record(z.string(), z.number()),
-    status: zAnswerStatus,
-    tools: z.array(z.string())
-});
-
-/**
- * EvaluationRowResponse
- */
-export const zEvaluationRowResponse = z.object({
-    answers: z.array(zEvaluationAnswerResponse),
-    expected_answer: z.string().nullable(),
-    position: z.int(),
-    question: z.string()
 });
 
 /**
@@ -3727,6 +3707,7 @@ export const zUploadedQuestionSetResponse = z.object({
     name: z.string(),
     questions: z.int(),
     status: zQuestionSetStatus,
+    with_criterion: z.int(),
     with_expected_answer: z.int()
 });
 
@@ -3862,12 +3843,35 @@ export const zVariantBody = z.object({
  */
 export const zStartEvaluationBody = z.object({
     app_id: z.uuid(),
+    criteria: z.array(z.string()).optional().default([]),
     embedding: zEvaluationModelBody.nullish(),
     judge: zEvaluationModelBody.nullish(),
-    metrics: z.array(zMetricName).min(1),
+    metrics: z.array(zMetricName),
     question_set_id: z.uuid(),
     use_tools: z.boolean().optional().default(true),
     variants: z.array(zVariantBody).min(1).max(2)
+});
+
+/**
+ * VerdictComparisonResponse
+ *
+ * Over questions judged for both variants.
+ */
+export const zVerdictComparisonResponse = z.object({
+    better: z.int(),
+    compared: z.int(),
+    criterion: z.int().nullable(),
+    same: z.int(),
+    worse: z.int()
+});
+
+/**
+ * VerdictCountResponse
+ */
+export const zVerdictCountResponse = z.object({
+    criterion: z.int().nullable(),
+    judged: z.int(),
+    passed: z.int()
 });
 
 /**
@@ -3881,7 +3885,8 @@ export const zVariantSummaryResponse = z.object({
     means: z.array(zMetricMeanResponse),
     model: zEvaluationModelBody,
     output_tokens: z.int(),
-    prompt: z.string()
+    prompt: z.string(),
+    verdicts: z.array(zVerdictCountResponse)
 });
 
 /**
@@ -3893,10 +3898,13 @@ export const zEvaluationDetailResponse = z.object({
     app_name: z.string(),
     comparison: z.array(zMetricComparisonResponse),
     created_at: z.iso.datetime(),
+    criteria: z.array(z.string()),
+    criteria_comparison: z.array(zVerdictComparisonResponse),
     done: z.int(),
     embedding: zEvaluationModelBody.nullable(),
     error_code: z.string().nullable(),
     failed: z.int(),
+    failed_criteria: z.int(),
     finished_at: z.iso.datetime().nullable(),
     id: z.uuid(),
     judge: zEvaluationModelBody.nullable(),
@@ -3909,6 +3917,42 @@ export const zEvaluationDetailResponse = z.object({
     status: zEvaluationStatus,
     use_tools: z.boolean(),
     variants: z.array(zVariantSummaryResponse)
+});
+
+/**
+ * VerdictResponse
+ */
+export const zVerdictResponse = z.object({
+    criterion: z.int().nullable(),
+    passed: z.boolean().nullable(),
+    problem: zScoreProblem.nullable(),
+    reason: z.string()
+});
+
+/**
+ * EvaluationAnswerResponse
+ */
+export const zEvaluationAnswerResponse = z.object({
+    answer: z.string(),
+    contexts: z.array(z.string()),
+    error_code: z.string().nullable(),
+    latency_ms: z.int(),
+    problems: z.array(zMetricProblemResponse),
+    scores: z.record(z.string(), z.number()),
+    status: zAnswerStatus,
+    tools: z.array(z.string()),
+    verdicts: z.array(zVerdictResponse)
+});
+
+/**
+ * EvaluationRowResponse
+ */
+export const zEvaluationRowResponse = z.object({
+    answers: z.array(zEvaluationAnswerResponse),
+    criterion: z.string().nullable(),
+    expected_answer: z.string().nullable(),
+    position: z.int(),
+    question: z.string()
 });
 
 /**
@@ -5082,7 +5126,8 @@ export const zListEvaluationRowsPath = z.object({
 
 export const zListEvaluationRowsQuery = z.object({
     offset: z.int().gte(0).optional().default(0),
-    limit: z.int().gte(1).lte(100).optional().default(20)
+    limit: z.int().gte(1).lte(100).optional().default(20),
+    failed_criteria: z.boolean().optional().default(false)
 });
 
 /**

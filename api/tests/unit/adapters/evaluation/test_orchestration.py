@@ -1,13 +1,14 @@
 """Scoring orchestration with fake metrics: skips, retries, failures, NaN, and order. No library, no network."""
 
 import asyncio
-from dataclasses import dataclass, field
+import json
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from adapters.evaluation.ragas.orchestration import RetryPolicy, call_failures, score_rows
+from adapters.evaluation.ragas.orchestration import Criteria, RetryPolicy, call_failures, score_rows
 from enums.evaluation import MetricName, ScoreProblem
 from enums.providers import ProviderErrorKind
-from services.evaluation.contracts import EvaluationRow, MetricProblem, ScoringCallError
+from services.evaluation.contracts import EvaluationRow, MetricProblem, ScoringCallError, Verdict
 
 POLICY = RetryPolicy(timeout_seconds=5, backoff_seconds=(0.0, 0.0))
 FULL = EvaluationRow(question="Q?", answer="A.", contexts=("C.",), expected_answer="E.")
@@ -39,15 +40,15 @@ class FakeMetric:
 
 
 def run(rows: list[EvaluationRow], metrics: dict[MetricName, FakeMetric], **kwargs: Any) -> list:
-    sleeps: list[float] = []
-
-    async def sleep(seconds: float) -> None:
-        sleeps.append(seconds)
-
-    result = asyncio.run(
-        score_rows(rows, metrics, max_concurrency=kwargs.get("concurrency", 4), policy=POLICY, sleep=sleep)
+    return asyncio.run(
+        score_rows(
+            rows,
+            metrics,
+            max_concurrency=kwargs.get("concurrency", 4),
+            policy=POLICY,
+            criteria=kwargs.get("criteria", Criteria()),
+        )
     )
-    return result
 
 
 def test_scores_keep_row_and_metric_order_and_pass_the_right_fields() -> None:
@@ -171,3 +172,59 @@ def test_concurrency_is_bounded() -> None:
     asyncio.run(score_rows(rows, {MetricName.FAITHFULNESS: Counting()}, max_concurrency=3, policy=POLICY))
 
     assert peak == 3
+
+
+@dataclass
+class Decision:
+    value: str
+    reason: str | None = "Because."
+
+
+@dataclass
+class FakeJudge:
+    """Decides on each criterion in turn: a value, or an exception to raise."""
+
+    outcomes: dict[str, list[Any]]
+    cases: list[dict[str, Any]] = field(default_factory=list)
+
+    async def ascore(self, case: str) -> Decision:
+        self.cases.append(json.loads(case))
+        outcome = self.outcomes[self.cases[-1]["criterion"]].pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return Decision(outcome)
+
+
+def test_shared_criteria_come_first_then_the_question_s_own() -> None:
+    judge = FakeJudge({"Polite.": ["pass", "fail"], "Names a price.": ["fail"]})
+    own = replace(FULL, criterion="Names a price.", tools=("search",))
+    plain = EvaluationRow(question="Q2", answer="{braces} {0}")
+
+    result = run([own, plain], {}, criteria=Criteria(["Polite."], judge))
+
+    assert [r.verdicts for r in result] == [
+        (Verdict(0, True, "Because."), Verdict(None, False, "Because.")),
+        (Verdict(0, False, "Because."),),
+    ]
+    assert judge.cases[0] == {
+        "criterion": "Polite.",
+        "question": "Q?",
+        "answer": "A.",
+        "expected_answer": "E.",
+        "tools_called": ["search"],
+    }
+    assert {"criterion": "Polite.", "question": "Q2", "answer": "{braces} {0}", "tools_called": []} in judge.cases
+
+
+def test_a_criterion_that_cannot_be_judged_is_no_fail_and_harms_nothing_else() -> None:
+    refused = ScoringCallError("judge", ProviderErrorKind.AUTH, retryable=False)
+    judge = FakeJudge({"One.": [TimeoutError(), "pass"], "Two.": [refused], "Three.": ["maybe"]})
+
+    [row] = run([FULL], {MetricName.FAITHFULNESS: FakeMetric()}, criteria=Criteria(["One.", "Two.", "Three."], judge))
+
+    assert row.scores == {MetricName.FAITHFULNESS: 0.5}
+    assert row.verdicts == (
+        Verdict(0, True, "Because."),
+        Verdict(1, None, problem=ScoreProblem.JUDGE_FAILED),
+        Verdict(2, None, problem=ScoreProblem.NO_SCORE),
+    )

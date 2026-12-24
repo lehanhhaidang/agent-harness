@@ -1,4 +1,4 @@
-"""Question sets and evaluations of agents (specs P7-02, P7-05a, and P7-09)."""
+"""Question sets and evaluations of agents (specs P7-02, P7-05a, P7-09, and P7-10)."""
 
 from datetime import datetime
 from typing import Annotated, Any, Self
@@ -24,6 +24,8 @@ from services.evaluation.contracts import ModelChoice
 from services.evaluation.generation_contracts import GenerationInput
 from services.evaluation.question_files import MAX_ANSWER_LENGTH, MAX_FILE_BYTES
 from services.evaluation.run_contracts import (
+    MAX_CRITERIA,
+    MAX_CRITERION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
     MAX_VARIANTS,
@@ -31,6 +33,7 @@ from services.evaluation.run_contracts import (
     EvaluationId,
     EvaluationInput,
     Page,
+    Question,
     QuestionId,
     QuestionSet,
     QuestionSetId,
@@ -85,6 +88,7 @@ class QuestionSetResponse(BaseModel):
     name: str
     questions: int
     with_expected_answer: int
+    with_criterion: int
     created_at: datetime
     status: QuestionSetStatus = Field(description="An evaluation can only use a set that is `ready`.")
     generation: GenerationResponse | None = Field(description="Set when the questions were generated from documents.")
@@ -101,6 +105,12 @@ class QuestionSetNameBody(BaseModel):
 class QuestionBody(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
     expected_answer: str | None = Field(default=None, max_length=MAX_ANSWER_LENGTH)
+    criterion: str | None = Field(
+        default=None, max_length=MAX_CRITERION_LENGTH, description="What the answer has to meet, in one sentence."
+    )
+
+    def question_text(self) -> Question:
+        return Question(self.question, self.expected_answer, self.criterion)
 
 
 class GenerateQuestionsBody(BaseModel):
@@ -125,6 +135,7 @@ class QuestionResponse(BaseModel):
     id: UUID
     question: str
     expected_answer: str | None
+    criterion: str | None
     source: QuestionSourceResponse | None = Field(description="What a generated question was written from.")
 
     @classmethod
@@ -138,6 +149,7 @@ class QuestionResponse(BaseModel):
             id=record.id,
             question=record.question,
             expected_answer=record.expected_answer,
+            criterion=record.criterion,
             source=source,
         )
 
@@ -157,7 +169,11 @@ class StartEvaluationBody(BaseModel):
     question_set_id: UUID
     app_id: UUID
     variants: list[VariantBody] = Field(min_length=1, max_length=MAX_VARIANTS)
-    metrics: list[MetricName] = Field(min_length=1)
+    metrics: list[MetricName] = Field(description="May be empty when there is a criterion to check.")
+    criteria: list[str] = Field(
+        default=[],
+        description=f"Checked on every answer: up to {MAX_CRITERIA}, of {MAX_CRITERION_LENGTH} characters at most.",
+    )
     judge: EvaluationModelBody | None = None
     embedding: EvaluationModelBody | None = None
     use_tools: bool = Field(default=True, description="Tools really run. False keeps only reading the knowledge.")
@@ -185,10 +201,17 @@ class MetricMeanResponse(BaseModel):
     scored: int
 
 
+class VerdictCountResponse(BaseModel):
+    criterion: int | None = Field(description="Index into `criteria`; null sums the criteria of single questions.")
+    passed: int
+    judged: int
+
+
 class VariantSummaryResponse(BaseModel):
     prompt: str
     model: EvaluationModelBody
     means: list[MetricMeanResponse]
+    verdicts: list[VerdictCountResponse]
     answered: int
     failed: int
     input_tokens: int
@@ -207,9 +230,22 @@ class MetricComparisonResponse(BaseModel):
     same: int
 
 
+class VerdictComparisonResponse(BaseModel):
+    """Over questions judged for both variants."""
+
+    criterion: int | None = Field(description="Index into `criteria`; null sums the criteria of single questions.")
+    compared: int
+    better: int = Field(description="Only the second variant passed.")
+    worse: int = Field(description="Only the first variant passed.")
+    same: int
+
+
 class EvaluationDetailResponse(EvaluationResponse):
+    criteria: list[str]
     variants: list[VariantSummaryResponse]
     comparison: list[MetricComparisonResponse]
+    criteria_comparison: list[VerdictComparisonResponse]
+    failed_criteria: int = Field(description="Questions where an answer failed a criterion.")
     judge: EvaluationModelBody | None
     embedding: EvaluationModelBody | None
     use_tools: bool
@@ -223,6 +259,13 @@ class MetricProblemResponse(BaseModel):
     problem: ScoreProblem
 
 
+class VerdictResponse(BaseModel):
+    criterion: int | None = Field(description="Index into the evaluation's `criteria`; null is the question's own.")
+    passed: bool | None = Field(description="Null when it could not be judged.")
+    reason: str
+    problem: ScoreProblem | None
+
+
 class EvaluationAnswerResponse(BaseModel):
     status: AnswerStatus
     answer: str
@@ -230,14 +273,24 @@ class EvaluationAnswerResponse(BaseModel):
     tools: list[str]
     scores: dict[MetricName, float]
     problems: list[MetricProblemResponse]
+    verdicts: list[VerdictResponse]
     error_code: str | None
     latency_ms: int
+
+
+class EvaluationRowsQuery(BaseModel):
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=20, ge=1, le=100)
+    failed_criteria: bool = Field(
+        default=False, description="Only questions where an answer failed a criterion; the offset counts those."
+    )
 
 
 class EvaluationRowResponse(BaseModel):
     position: int
     question: str
     expected_answer: str | None
+    criterion: str | None
     answers: list[EvaluationAnswerResponse] = Field(description="One per variant, in order.")
 
 
@@ -274,7 +327,7 @@ def upload_question_set(
     caller: AdminDep,
     services: ServicesDep,
 ) -> UploadedQuestionSetResponse:
-    """An `.xlsx` or `.csv` file with a `question` column and an optional `expected_answer` column."""
+    """An `.xlsx` or `.csv` file with a `question` column and optional `expected_answer` and `criteria` columns."""
     data = file.file.read(MAX_FILE_BYTES + 1)
     created, ignored = services.question_sets.upload(caller, name, file.filename or "", data)
     return UploadedQuestionSetResponse(**_question_set(created), ignored_columns=list(ignored))
@@ -332,7 +385,7 @@ def rename_question_set(
 @router.post("/question-sets/{set_id}/questions", response_model=QuestionResponse, status_code=status.HTTP_201_CREATED)
 def add_question(set_id: UUID, body: QuestionBody, caller: AdminDep, services: ServicesDep) -> QuestionResponse:
     """At the end of the set."""
-    added = services.question_sets.add_question(caller, QuestionSetId(set_id), body.question, body.expected_answer)
+    added = services.question_sets.add_question(caller, QuestionSetId(set_id), body.question_text())
     return QuestionResponse.of(added)
 
 
@@ -340,9 +393,9 @@ def add_question(set_id: UUID, body: QuestionBody, caller: AdminDep, services: S
 def replace_question(
     set_id: UUID, question_id: UUID, body: QuestionBody, caller: AdminDep, services: ServicesDep
 ) -> QuestionResponse:
-    """Replaces both texts; without `expected_answer` the question has none."""
+    """Replaces every text; without `expected_answer` or `criterion` the question has none."""
     replaced = services.question_sets.replace_question(
-        caller, QuestionSetId(set_id), QuestionId(question_id), body.question, body.expected_answer
+        caller, QuestionSetId(set_id), QuestionId(question_id), body.question_text()
     )
     return QuestionResponse.of(replaced)
 
@@ -374,6 +427,7 @@ def start_evaluation(body: StartEvaluationBody, caller: AdminDep, services: Serv
         judge=body.judge.choice() if body.judge else None,
         embedding=body.embedding.choice() if body.embedding else None,
         use_tools=body.use_tools,
+        criteria=tuple(body.criteria),
     )
     return EvaluationResponse(**_evaluation(services.evaluation_runs.start(caller, wanted)))
 
@@ -388,17 +442,21 @@ def list_evaluation_rows(
     evaluation_id: UUID,
     caller: AdminDep,
     services: ServicesDep,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    query: Annotated[EvaluationRowsQuery, Query()],
 ) -> list[EvaluationRowResponse]:
     """Questions `offset + 1` to `offset + limit`, each with the answer of every variant."""
-    answers = services.evaluation_runs.answers(caller, EvaluationId(evaluation_id), Page(offset, limit))
+    page = Page(query.offset, query.limit, query.failed_criteria)
+    answers = services.evaluation_runs.answers(caller, EvaluationId(evaluation_id), page)
     rows: dict[int, EvaluationRowResponse] = {}
     for item in answers:
         row = rows.setdefault(
             item.position,
             EvaluationRowResponse(
-                position=item.position, question=item.question, expected_answer=item.expected_answer, answers=[]
+                position=item.position,
+                question=item.question,
+                expected_answer=item.expected_answer,
+                criterion=item.criterion,
+                answers=[],
             ),
         )
         row.answers.append(_answer(item))
@@ -438,6 +496,7 @@ def _question_set(record: QuestionSet) -> dict[str, Any]:
         "name": record.name,
         "questions": record.questions,
         "with_expected_answer": record.with_expected_answer,
+        "with_criterion": record.with_criterion,
         "created_at": record.created_at,
         "status": record.status,
         "generation": generation
@@ -474,11 +533,16 @@ def _evaluation(record: Evaluation) -> dict[str, Any]:
 def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailResponse:
     return EvaluationDetailResponse(
         **_evaluation(record),
+        criteria=list(record.criteria),
         variants=[
             VariantSummaryResponse(
                 prompt=variant.prompt,
                 model=EvaluationModelBody(provider=variant.model.provider, model=variant.model.model),
                 means=[MetricMeanResponse(metric=m.metric, mean=m.mean, scored=m.scored) for m in found.means],
+                verdicts=[
+                    VerdictCountResponse(criterion=v.criterion, passed=v.passed, judged=v.judged)
+                    for v in found.verdicts
+                ],
                 answered=found.answered,
                 failed=found.failed,
                 input_tokens=found.input_tokens,
@@ -498,6 +562,13 @@ def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailR
             )
             for c in summary.comparison
         ],
+        criteria_comparison=[
+            VerdictComparisonResponse(
+                criterion=c.criterion, compared=c.compared, better=c.better, worse=c.worse, same=c.same
+            )
+            for c in summary.criteria_comparison
+        ],
+        failed_criteria=summary.failed_criteria,
         judge=EvaluationModelBody.of(record.judge),
         embedding=EvaluationModelBody.of(record.embedding),
         use_tools=record.use_tools,
@@ -516,6 +587,10 @@ def _answer(item: StoredAnswer) -> EvaluationAnswerResponse:
         tools=list(result.tools),
         scores=dict(result.scores or {}),
         problems=[MetricProblemResponse(metric=p.metric, problem=p.problem) for p in result.problems],
+        verdicts=[
+            VerdictResponse(criterion=v.criterion, passed=v.passed, reason=v.reason, problem=v.problem)
+            for v in result.verdicts
+        ],
         error_code=result.error_code,
         latency_ms=result.latency_ms,
     )

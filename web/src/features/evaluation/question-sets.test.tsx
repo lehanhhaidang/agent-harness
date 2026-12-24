@@ -22,6 +22,7 @@ const SET = {
   name: "Basics",
   questions: 1,
   with_expected_answer: 1,
+  with_criterion: 0,
   created_at: "2026-12-24T10:00:00Z",
   status: "ready",
   generation: null as object | null,
@@ -30,6 +31,7 @@ const QUESTION = {
   id: id(2),
   question: "Opening hours?",
   expected_answer: "9 to 17",
+  criterion: "Names the days.",
   source: null,
 };
 
@@ -169,7 +171,7 @@ it("edits a question, and an emptied expected answer is removed", async () => {
     {
       method: "PATCH",
       path: `/${SET.id}/questions/${QUESTION.id}`,
-      body: { question: "When do you open?", expected_answer: null },
+      body: { question: "When do you open?", expected_answer: null, criterion: "Names the days." },
     },
   ]);
 });
@@ -204,7 +206,7 @@ it("keeps a real question with the agent's answer to correct", async () => {
       {
         method: "POST",
         path: `/${SET.id}/questions`,
-        body: { question: "Are you open on Sunday?", expected_answer: "Closed." },
+        body: { question: "Are you open on Sunday?", expected_answer: "Closed.", criterion: null },
       },
     ]),
   );

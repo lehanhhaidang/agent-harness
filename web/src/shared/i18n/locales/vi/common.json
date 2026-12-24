@@ -162,7 +162,7 @@
     "invalid_question_file": "Không đọc được danh sách câu hỏi trong file.",
     "evaluation_not_found": "Lần đánh giá này không còn nữa.",
     "agent_not_ready": "Hãy xuất bản prompt và chọn model cho agent trước.",
-    "invalid_evaluation": "Kiểm tra lại các phương án: phải khác nhau và nhà cung cấp phải có khoá truy cập.",
+    "invalid_evaluation": "Kiểm tra lại các phương án và tiêu chí: không được trùng, để trống hay quá dài, và nhà cung cấp phải có khoá truy cập.",
     "missing_expected_answers": "Loại điểm đã chọn cần đáp án mong đợi, nhưng bộ câu hỏi này không có.",
     "too_many_evaluations": "Đang có quá nhiều lần đánh giá. Hãy đợi một lần xong hoặc dừng bớt.",
     "evaluation_active": "Lần đánh giá đang chạy. Hãy dừng trước.",
@@ -193,7 +193,8 @@
     "question_set_empty": "Bộ câu hỏi này chưa có câu nào.",
     "question_set_not_ready": "Bộ câu hỏi này chưa sẵn sàng. Hãy mở ra và xem lại các câu hỏi trước.",
     "question_set_generating": "Bộ câu hỏi này đang được sinh. Hãy dừng trước.",
-    "knowledge_empty": "Tài liệu đã chọn không có đoạn nào đủ dài để hỏi."
+    "knowledge_empty": "Tài liệu đã chọn không có đoạn nào đủ dài để hỏi.",
+    "no_metrics": "Hãy chọn ít nhất một loại điểm hoặc viết một tiêu chí."
   },
   "nav": {
     "label": "Chính",
@@ -2564,7 +2565,7 @@
     },
     "sets": {
       "title": "Bộ câu hỏi",
-      "description": "File Excel hoặc CSV có cột “question” và cột “expected_answer” nếu có đáp án.",
+      "description": "File Excel hoặc CSV có cột “question”, thêm cột “expected_answer” và “criteria” nếu có.",
       "empty": "Chưa có bộ câu hỏi nào. Tải file lên, tự viết hoặc sinh từ tài liệu.",
       "template": "Tải file mẫu",
       "upload": "Tải câu hỏi lên",
@@ -2609,7 +2610,10 @@
         "generating": "Đang sinh",
         "review": "Chờ xem lại",
         "failed": "Lỗi"
-      }
+      },
+      "withCriterion": "{{count}} câu có tiêu chí",
+      "criterion": "Tiêu chí của câu này (không bắt buộc)",
+      "criterionHint": "Một câu mà câu trả lời phải đạt, ví dụ: Có nhắc đến dự án X."
     },
     "new": {
       "title": "Đánh giá mới",
@@ -2631,7 +2635,7 @@
       "agentModel": "Model của agent",
       "compare": "So sánh với prompt hoặc model khác",
       "scoring": "Chấm thế nào",
-      "scoringHint": "Điểm từ 0 đến 1, càng cao càng tốt.",
+      "scoringHint": "Điểm từ 0 đến 1, càng cao càng tốt. Tiêu chí riêng thì chỉ có đạt hoặc không đạt.",
       "needsExpected": "Bộ câu hỏi này không có đáp án mong đợi.",
       "judge": "Model chấm điểm",
       "judgeHint": "Model mạnh chấm chuẩn hơn, nhất là với tiếng Việt và các ngôn ngữ khác tiếng Anh.",
@@ -2645,10 +2649,19 @@
         "questions": "Hãy chọn bộ câu hỏi.",
         "prompt": "Hãy viết prompt muốn thử.",
         "sameVariants": "Hai phương án đang giống nhau. Hãy đổi prompt hoặc model của một bên.",
-        "metrics": "Hãy chọn ít nhất một loại điểm.",
+        "metrics": "Hãy chọn ít nhất một loại điểm hoặc viết một tiêu chí.",
         "judge": "Hãy chọn model chấm điểm.",
-        "embedding": "Hãy chọn model embedding."
-      }
+        "embedding": "Hãy chọn model embedding.",
+        "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái."
+      },
+      "criteria": "Tiêu chí riêng",
+      "criteriaHint": "Mỗi tiêu chí một câu. Model chấm xem từng câu trả lời có đạt không và nêu lý do.",
+      "criteriaOfQuestions_one": "{{count}} câu trong bộ này có thêm tiêu chí của nó.",
+      "criteriaOfQuestions_other": "{{count}} câu trong bộ này có thêm tiêu chí của nó.",
+      "criterion": "Tiêu chí {{number}}",
+      "criterionExample": "Từ chối lịch sự khi câu hỏi ngoài phạm vi",
+      "addCriterion": "Thêm tiêu chí",
+      "removeCriterion": "Bỏ tiêu chí {{number}}"
     },
     "result": {
       "metric": "Điểm trung bình",
@@ -2670,7 +2683,17 @@
       "contexts_other": "{{count}} đoạn tài liệu",
       "page": "Trang {{page}}/{{total}}",
       "previous": "Trước",
-      "next": "Sau"
+      "next": "Sau",
+      "usage": "Mức sử dụng",
+      "criterion": "Tiêu chí",
+      "ofQuestions": "Tiêu chí của từng câu hỏi",
+      "passed": "{{passed}}/{{judged}} đạt",
+      "verdictCounts": "{{better}} chỉ B đạt, {{worse}} chỉ A đạt, {{same}} như nhau",
+      "criteriaMet": "đạt {{passed}}/{{judged}} tiêu chí",
+      "onlyFailed": "Chỉ hiện câu không đạt tiêu chí ({{count}})",
+      "pass": "Đạt",
+      "fail": "Không đạt",
+      "notJudged": "Chưa chấm được"
     },
     "generate": {
       "title": "Sinh từ tài liệu",

@@ -34,6 +34,7 @@ import {
 } from "./evaluation-queries";
 import { GenerationStatus, SET_TONES } from "./generation-status";
 import { QuestionFields, questionOf } from "./question-fields";
+import { useQuestionSetSize } from "./question-set-size";
 
 /** The questions of one set, written and changed by hand (spec P7-09). */
 export function QuestionSetPage({ setId }: { setId: string }) {
@@ -73,6 +74,7 @@ function SetHeader({ set }: { set: QuestionSetDetailResponse }) {
   const toast = useToast();
   const router = useRouter();
   const remove = useDeleteQuestionSet();
+  const sizeOf = useQuestionSetSize();
   const generating = set.status === "generating";
   return (
     <PageHeader
@@ -84,10 +86,7 @@ function SetHeader({ set }: { set: QuestionSetDetailResponse }) {
           ) : null}
         </span>
       }
-      description={`${t("evaluation.sets.size", { count: set.questions })} · ${t(
-        "evaluation.sets.withExpected",
-        { count: set.with_expected_answer },
-      )}`}
+      description={sizeOf(set)}
       actions={
         <>
           <ConfirmButton
@@ -219,6 +218,11 @@ function Question({
         <span className="break-words whitespace-pre-wrap text-muted">
           {item.expected_answer ?? t("evaluation.sets.noExpected")}
         </span>
+        {item.criterion ? (
+          <span className="break-words">
+            <span className="text-muted">{t("evaluation.result.criterion")}:</span> {item.criterion}
+          </span>
+        ) : null}
         {item.source ? <Source source={item.source} /> : null}
       </div>
       {editable ? (
@@ -240,6 +244,7 @@ function Question({
             <QuestionFields
               question={item.question}
               expectedAnswer={item.expected_answer ?? ""}
+              criterion={item.criterion ?? ""}
               answerHint={t("evaluation.sets.expectedAnswerHint")}
             />
           </FormDialog>
