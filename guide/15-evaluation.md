@@ -14,6 +14,24 @@ Both `.xlsx` and `.csv` (UTF-8) work, up to 5 MB and 500 questions. Other column
 
 You can also write questions here, without a file: click **New question set** and give it a name. Click a set to open it, then add, edit, or remove questions, or rename the set. Evaluations you already ran keep the questions they started with.
 
+### Generating questions from documents
+
+If you have documents but no questions yet, a model can write the first ones.
+
+1. In the **Question sets** tab, click **Generate from documents**.
+2. Name the set and choose the agent. Its knowledge bases are all chosen; leave out the ones you do not want, or choose only some documents. External knowledge bases cannot be used, because their passages are not stored here.
+3. Choose the kinds of questions:
+   - **One fact** asks for something a document states.
+   - **A situation** has the person tell their situation first.
+   - **Two things at once** asks two questions in one sentence.
+   - **Not in the documents** stays close to the topic but has no answer there, to see whether the agent makes one up. Its expected answer says that the information is not available.
+4. Choose how many questions, and the model that writes them. The line above the button says about how many calls that takes, with your own provider key: two per question, and at most three, because a question that fails its check is dropped and another passage is tried. A call the provider fails may be repeated.
+5. Click **Generate**. Questions appear on the set's page as they are made. **Stop** keeps the ones it already has.
+
+Read every question before you use the set. Open the line under a question to see the passage it was written from, then correct or remove what is wrong and click **Use this set**. Until then, no evaluation can use it. Generated questions are often easier than real ones, so add questions from conversations when you have them.
+
+You may get fewer questions than you asked for when the documents are short or many questions fail the check.
+
 ### Taking questions from conversations
 
 Questions people really asked tell you more than invented ones.
@@ -65,4 +83,5 @@ The page shows the average of each score and, for two variants, how B did agains
 - **"No score" with "the agent used no knowledge":** the agent answered without searching, so there is nothing to compare the answer with. Check that a knowledge base is attached to the agent.
 - **"the judge failed":** the judge's provider refused or did not answer in time. Its quota or rate limit is the usual reason.
 - **"Add credentials for the judge's provider first":** connect that provider on **Model providers**.
-- **"Too many evaluations are running":** wait for one to end, or stop one.
+- **"The chosen documents have no passage that is long enough to ask about":** only finished, enabled documents are used, with the same property conditions as the agent's searches, and very short passages are skipped.
+- **"Too many evaluations are running":** sets being generated count too. Wait for one to end, or stop one.

@@ -32,6 +32,8 @@ const SET: QuestionSetResponse = {
   name: "Refunds",
   questions: 10,
   with_expected_answer: 4,
+  status: "ready",
+  generation: null,
   created_at: "2027-01-06T00:00:00Z",
 };
 const JUDGE = { provider: "openai", model: "strong" };

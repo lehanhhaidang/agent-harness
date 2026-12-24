@@ -72,7 +72,11 @@ export function NewEvaluationPage() {
       {!error && (!metrics.data || !sets.data) ? <PanelSkeleton lines={3} /> : null}
       {metrics.data && sets.data ? (
         <>
-          <SubjectPanel draft={draft} sets={sets.data} onChange={change} />
+          <SubjectPanel
+            draft={draft}
+            sets={sets.data.filter((item) => item.status === "ready")}
+            onChange={change}
+          />
           {draft.appId ? (
             <Variants
               key={draft.appId}

@@ -321,7 +321,7 @@ def test_a_set_is_written_by_hand(world: World) -> None:
     assert world.questions(set_id) == [("One?", "1"), ("Two?", None)]
 
     changed = world.edit("PATCH", f"{set_id}/questions/{first['id']}", {"question": "Uno?"}).json()
-    assert changed == {"id": first["id"], "question": "Uno?", "expected_answer": None}
+    assert changed == {"id": first["id"], "question": "Uno?", "expected_answer": None, "source": None}
     assert world.edit("DELETE", f"{set_id}/questions/{second['id']}").status_code == 204
     assert world.questions(set_id) == [("Uno?", None)]
 

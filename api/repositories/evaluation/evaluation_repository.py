@@ -21,8 +21,8 @@ from models import (
     EvaluationAnswer,
     EvaluationDatasetRow,
     EvaluationRun,
-    Workspace,
 )
+from repositories.evaluation.room import check_room
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice
 from services.evaluation.run_contracts import (
@@ -38,7 +38,6 @@ from services.evaluation.run_contracts import (
     NewEvaluation,
     Page,
     StoredAnswer,
-    TooManyEvaluationsError,
     Variant,
     conversation_scope,
 )
@@ -71,7 +70,7 @@ class SqlEvaluationStore:
 
     def create(self, workspace_id: WorkspaceId, new: NewEvaluation, *, max_active: int) -> EvaluationId:
         with self._sessions.begin() as session:
-            _check_room(session, workspace_id, max_active)
+            check_room(session, workspace_id, max_active)
             run = EvaluationRun(
                 workspace_id=workspace_id,
                 dataset_id=new.question_set.id,
@@ -198,7 +197,7 @@ class SqlEvaluationStore:
             )
             if not waiting:
                 return False
-            _check_room(session, workspace_id, max_active)
+            check_room(session, workspace_id, max_active)
             run.status, run.error_code, run.finished_at = EvaluationStatus.PENDING, None, None
             run.updated_at = utcnow()
             return True
@@ -312,18 +311,6 @@ def _load(
     if run is None:
         raise EvaluationNotFoundError
     return run
-
-
-def _check_room(session: Session, workspace_id: WorkspaceId, max_active: int) -> None:
-    """Under a lock on the workspace, so two evaluations started at once are both counted."""
-    session.execute(select(Workspace.id).where(Workspace.id == workspace_id).with_for_update())
-    active = session.scalar(
-        select(func.count())
-        .select_from(EvaluationRun)
-        .where(EvaluationRun.workspace_id == workspace_id, EvaluationRun.status.in_(ACTIVE_EVALUATIONS))
-    )
-    if (active or 0) >= max_active:
-        raise TooManyEvaluationsError
 
 
 def _counts(session: Session, workspace_id: WorkspaceId, run_ids: Sequence[UUID]) -> dict[UUID, Counts]:

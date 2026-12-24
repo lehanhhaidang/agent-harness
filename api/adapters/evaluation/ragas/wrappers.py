@@ -11,20 +11,18 @@ from typing import Any
 
 from pydantic import BaseModel
 from pydantic_ai import Agent
-from pydantic_ai.exceptions import AgentRunError, ModelAPIError, UnexpectedModelBehavior
+from pydantic_ai.exceptions import AgentRunError, ModelAPIError
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
-from pydantic_ai.usage import RunUsage
 from ragas.embeddings.base import BaseRagasEmbedding
 from ragas.llms.base import InstructorBaseRagasLLM
 from ragas.metrics import collections as ragas_metrics
 
+from adapters.evaluation.model_calls import UsageCounter, judge_error
 from adapters.evaluation.ragas.orchestration import Metric, call_failures
 from enums.evaluation import MetricName
-from enums.providers import ProviderErrorKind
 from libs.outbound_http import OutboundRefusedError
-from providers.model.base import classify_model_error
-from services.evaluation.contracts import JudgeUsage, ScoringCallError, TextEmbedder
+from services.evaluation.contracts import ScoringCallError, TextEmbedder
 
 JUDGE_SETTINGS = ModelSettings(temperature=0.0)
 """Deterministic judging, as the reference platform and Ragas' own defaults do."""
@@ -32,37 +30,11 @@ CONTEXT_RELEVANCE_ATTEMPTS = 2
 """Ragas retries this metric's judge internally (default 5); our own retries cover provider errors."""
 
 
-class UsageCounter:
-    """Adds up judge usage across concurrent calls (one event loop, so no lock is needed)."""
-
-    def __init__(self) -> None:
-        self.requests = 0
-        self.input_tokens = 0
-        self.output_tokens = 0
-
-    def add(self, usage: RunUsage) -> None:
-        self.requests += usage.requests
-        self.input_tokens += usage.input_tokens
-        self.output_tokens += usage.output_tokens
-
-    def snapshot(self) -> JudgeUsage:
-        return JudgeUsage(self.requests, self.input_tokens, self.output_tokens)
-
-
 def _record(error: ScoringCallError) -> ScoringCallError:
     failures = call_failures.get()
     if failures is not None:
         failures.append(error)
     return error
-
-
-def judge_error(error: Exception) -> ScoringCallError:
-    """Rate limits, timeouts, and server errors are retryable; bad requests and malformed output are not."""
-    kind = classify_model_error(error)
-    retryable = kind is ProviderErrorKind.RATE_LIMIT or (
-        kind is ProviderErrorKind.UNAVAILABLE and not isinstance(error, UnexpectedModelBehavior)
-    )
-    return ScoringCallError("judge", kind, retryable=retryable)
 
 
 class RagasJudge(InstructorBaseRagasLLM):

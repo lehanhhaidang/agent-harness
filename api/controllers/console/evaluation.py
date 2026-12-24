@@ -1,4 +1,4 @@
-"""Question sets and evaluations of agents (specs P7-02 and P7-09)."""
+"""Question sets and evaluations of agents (specs P7-02, P7-05a, and P7-09)."""
 
 from datetime import datetime
 from typing import Annotated, Any, Self
@@ -8,11 +8,20 @@ from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
-from enums.evaluation import AnswerStatus, EvaluationStatus, MetricGroup, MetricName, ScoreProblem
+from enums.evaluation import (
+    AnswerStatus,
+    EvaluationStatus,
+    MetricGroup,
+    MetricName,
+    QuestionKind,
+    QuestionSetStatus,
+    ScoreProblem,
+)
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.chat.service import MAX_QUESTION_LENGTH
 from services.evaluation.contracts import ModelChoice
+from services.evaluation.generation_contracts import GenerationInput
 from services.evaluation.question_files import MAX_ANSWER_LENGTH, MAX_FILE_BYTES
 from services.evaluation.run_contracts import (
     MAX_NAME_LENGTH,
@@ -30,9 +39,12 @@ from services.evaluation.run_contracts import (
     VariantInput,
 )
 from services.evaluation.summary import EvaluationSummary
+from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
+from services.knowledge.contracts import DocumentId, KnowledgeBaseId
 
 router = APIRouter(prefix="/console/api/evaluation", tags=["evaluation"])
 
+MAX_CHOSEN_DOCUMENTS = 200
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -58,12 +70,24 @@ class MetricResponse(BaseModel):
     judge_calls: int = Field(description="About how many judge calls one answer takes.")
 
 
+class GenerationResponse(BaseModel):
+    wanted: int
+    made: int
+    skipped: int = Field(description="Tries that gave no usable question.")
+    requests: int
+    input_tokens: int
+    output_tokens: int
+    error_code: str | None
+
+
 class QuestionSetResponse(BaseModel):
     id: UUID
     name: str
     questions: int
     with_expected_answer: int
     created_at: datetime
+    status: QuestionSetStatus = Field(description="An evaluation can only use a set that is `ready`.")
+    generation: GenerationResponse | None = Field(description="Set when the questions were generated from documents.")
 
 
 class UploadedQuestionSetResponse(QuestionSetResponse):
@@ -79,14 +103,43 @@ class QuestionBody(BaseModel):
     expected_answer: str | None = Field(default=None, max_length=MAX_ANSWER_LENGTH)
 
 
+class GenerateQuestionsBody(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
+    app_id: UUID
+    knowledge_base_ids: list[UUID] = Field(min_length=1, max_length=MAX_KNOWLEDGE_BASES_PER_APP)
+    document_ids: list[UUID] | None = Field(
+        default=None, min_length=1, max_length=MAX_CHOSEN_DOCUMENTS, description="None takes every document."
+    )
+    questions: int = Field(ge=1)
+    kinds: list[QuestionKind] = Field(min_length=1, max_length=len(QuestionKind))
+    model: EvaluationModelBody
+
+
+class QuestionSourceResponse(BaseModel):
+    kind: QuestionKind
+    document_name: str
+    passage: str
+
+
 class QuestionResponse(BaseModel):
     id: UUID
     question: str
     expected_answer: str | None
+    source: QuestionSourceResponse | None = Field(description="What a generated question was written from.")
 
     @classmethod
     def of(cls, record: StoredQuestion) -> Self:
-        return cls(id=record.id, question=record.question, expected_answer=record.expected_answer)
+        source = None
+        if record.source is not None:
+            source = QuestionSourceResponse(
+                kind=record.source.kind, document_name=record.source.document_name, passage=record.source.passage
+            )
+        return cls(
+            id=record.id,
+            question=record.question,
+            expected_answer=record.expected_answer,
+            source=source,
+        )
 
 
 class QuestionSetDetailResponse(QuestionSetResponse):
@@ -235,6 +288,33 @@ def create_empty_question_set(
     return QuestionSetResponse(**_question_set(services.question_sets.create_empty(caller, body.name)))
 
 
+@router.post("/question-sets/generate", response_model=QuestionSetResponse, status_code=status.HTTP_202_ACCEPTED)
+def generate_question_set(body: GenerateQuestionsBody, caller: AdminDep, services: ServicesDep) -> QuestionSetResponse:
+    """Writes questions from the agent's documents in the background: two model calls a question, at most three."""
+    wanted = GenerationInput(
+        name=body.name,
+        app_id=AppId(body.app_id),
+        knowledge_base_ids=tuple(KnowledgeBaseId(i) for i in body.knowledge_base_ids),
+        questions=body.questions,
+        kinds=tuple(body.kinds),
+        model=body.model.choice(),
+        document_ids=None if body.document_ids is None else tuple(DocumentId(i) for i in body.document_ids),
+    )
+    return QuestionSetResponse(**_question_set(services.question_generation.start(caller, wanted)))
+
+
+@router.post("/question-sets/{set_id}/stop", response_model=QuestionSetResponse)
+def stop_generating_questions(set_id: UUID, caller: AdminDep, services: ServicesDep) -> QuestionSetResponse:
+    """The questions so far stay, to be reviewed."""
+    return QuestionSetResponse(**_question_set(services.question_generation.stop(caller, QuestionSetId(set_id))))
+
+
+@router.post("/question-sets/{set_id}/accept", response_model=QuestionSetResponse)
+def accept_question_set(set_id: UUID, caller: AdminDep, services: ServicesDep) -> QuestionSetResponse:
+    """The generated questions were reviewed: evaluations may use them."""
+    return QuestionSetResponse(**_question_set(services.question_generation.accept(caller, QuestionSetId(set_id))))
+
+
 @router.get("/question-sets/{set_id}", response_model=QuestionSetDetailResponse)
 def get_question_set(set_id: UUID, caller: AdminDep, services: ServicesDep) -> QuestionSetDetailResponse:
     found, questions = services.question_sets.get(caller, QuestionSetId(set_id))
@@ -352,12 +432,24 @@ def _workbook(content: bytes, filename: str) -> Response:
 
 
 def _question_set(record: QuestionSet) -> dict[str, Any]:
+    generation = record.generation
     return {
         "id": record.id,
         "name": record.name,
         "questions": record.questions,
         "with_expected_answer": record.with_expected_answer,
         "created_at": record.created_at,
+        "status": record.status,
+        "generation": generation
+        and GenerationResponse(
+            wanted=generation.wanted,
+            made=generation.made,
+            skipped=generation.skipped,
+            requests=generation.usage.requests,
+            input_tokens=generation.usage.input_tokens,
+            output_tokens=generation.usage.output_tokens,
+            error_code=generation.error_code,
+        ),
     }
 
 
