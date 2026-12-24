@@ -64,7 +64,7 @@ def run_step(step: Step, deps: StepTools) -> NodeResult:
 
 
 def _filter(step: Step, deps: StepTools) -> NodeResult:
-    context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
+    context = CollectionContext(str(step.run_id), deps.limits.max_body_bytes)
     try:
         output = filter_rows(FilterSettings.model_validate(step.settings), step.scope, context, step.linked)
     except CollectionError as error:

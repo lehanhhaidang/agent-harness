@@ -3,7 +3,7 @@
 from typing import Any
 
 from domain.workflows.collections import MISSING, CollectionError, Path, read_path
-from domain.workflows.rows import Output, Row, Rows, check_count, token, value
+from domain.workflows.rows import Output, Row, Rows, token, value
 from domain.workflows.transform_nodes import COMPARE_PORTS, Compare, Merge
 
 
@@ -24,7 +24,6 @@ def _index(rows: Rows, path: Path, port: str, *, unique: bool, nullable: bool) -
 
 def merge(config: Merge, left: Rows, right: Rows, out: Output) -> dict[str, Any]:
     if config.join == "append":
-        check_count(out.context, len(left) + len(right))
         for row in left + right:
             out.append(row)
         return {"unmatched_a": 0, "unmatched_b": 0}
@@ -37,18 +36,15 @@ def _match(config: Merge, left: Rows, right: Rows, out: Output) -> dict[str, Any
     groups = _index(right, config.b_key, "b", unique=unique, nullable=True)
     pairs = []
     matched = set()
-    size = missing = 0
+    missing = 0
     for i, row in enumerate(left):
         matches = groups.get(token(value(row, config.a_key, i)), [])
         if config.duplicates == "first":
             matches = matches[:1]
         missing += int(not matches)
-        size += len(matches) or int(config.join != "inner")
-        check_count(out.context, size)
         pairs.append((row, matches))
         matched.update(matches)
     extra = len(right) - len(matched)
-    check_count(out.context, size + (extra if config.join == "full" else 0))
     for row, matches in pairs:
         if not matches and config.join != "inner":
             out.emit({"a": row["json"], "b": None}, [row])
@@ -73,7 +69,6 @@ def _diff(left: Row, right: Row, paths: list[Path]) -> list[Path]:
 def compare(config: Compare, left: Rows, right: Rows, out: Output) -> dict[str, Rows]:
     a = _index(left, config.a_key, "a", unique=True, nullable=False)
     b = _index(right, config.b_key, "b", unique=True, nullable=False)
-    check_count(out.context, len(a.keys() | b.keys()))
     ports: dict[str, Rows] = {key: [] for key in COMPARE_PORTS}
     for key, (i,) in a.items():
         row = left[i]

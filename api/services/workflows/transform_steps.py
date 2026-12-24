@@ -127,7 +127,7 @@ def _pure(step: Step, config: Single, rows: Rows, out: Output) -> None:
 
 
 def transform(step: Step, deps: StepTools) -> NodeResult:
-    ctx = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
+    ctx = CollectionContext(str(step.run_id), deps.limits.max_body_bytes)
     out = Output(ctx, step.node_key)
     model = REGISTRY[step.kind, step.version].settings_model
     assert model is not None

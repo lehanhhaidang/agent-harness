@@ -1103,6 +1103,7 @@ def _optional_readers(settings: HarnessSettings) -> OptionalReaders:
 def _run_limits(settings: HarnessSettings, limits: Callable[[], SystemLimits]) -> RunLimits:
     return RunLimits(
         max_items=settings.WORKFLOW_MAX_FOR_EACH_ITEMS,
+        max_body_bytes=settings.WORKFLOW_MAX_PAYLOAD_MB * 1024 * 1024,
         max_working_seconds=settings.WORKFLOW_RUN_MAX_SECONDS,
         max_queued=settings.WORKFLOW_MAX_QUEUED_RUNS,
         retry_seconds=settings.WORKFLOW_RETRY_SECONDS,

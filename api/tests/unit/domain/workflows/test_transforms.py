@@ -101,11 +101,9 @@ def test_summary_nulls() -> None:
     ]
 
 
-def test_join_checks_multiplicity_before_allocating() -> None:
+def test_joins_count_every_match() -> None:
     ports = {"a": {"items": [{"id": 1}] * 2}, "b": {"items": [{"id": 1}] * 3}}
     pair = replace(step("merge", [], join="left", duplicates="all"), ports=ports)
-    with pytest.raises(NodeFailedError, match="item_limit_exceeded"):
-        run_step(pair, tools(5))
     output = run_step(pair, tools()).outputs
     assert len(output["items"]) == 6
     assert [s["node_key"] for s in output["items"][0]["sources"]] == ["a", "b"]

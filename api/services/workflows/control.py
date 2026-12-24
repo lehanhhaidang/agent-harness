@@ -17,14 +17,12 @@ from services.workflows.step_contracts import Step, StepTools
 
 def _switch(step: Step, deps: StepTools) -> NodeResult:
     settings = SwitchSettings.model_validate(step.settings)
-    context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
+    context = CollectionContext(str(step.run_id), deps.limits.max_body_bytes)
     ports: dict[str, dict[str, Any]] = {}
     try:
         rows = settings.source.resolve(step.scope)
         if not isinstance(rows, list):
             raise NodeFailedError("collection_expected")
-        if len(rows) > context.item_limit:
-            raise NodeFailedError("item_limit_exceeded")
         context.check(rows)
         for index, raw in enumerate(rows):
             item = _item(settings, step, index, raw)

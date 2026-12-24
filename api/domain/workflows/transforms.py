@@ -8,7 +8,7 @@ from typing import Any
 from domain.workflows.collections import CollectionError, Path, matches_type, read_path
 from domain.workflows.marks import Mark, read_mark
 from domain.workflows.markup import date_time, extract, markdown, xml
-from domain.workflows.rows import Output, Row, Rows, check_count, token, value
+from domain.workflows.rows import Output, Row, Rows, token, value
 from domain.workflows.transform_nodes import Convert, DateTime, Dedupe, Edit, Html, Metric, Project, Sort, Summary
 from enums.workflows import NodeType
 
@@ -76,7 +76,6 @@ def project(kind: NodeType, config: Project, rows: Rows, out: Output) -> None:
             if kind is NodeType.SPLIT_OUT:
                 if not isinstance(raw, list):
                     raise CollectionError("collection_expected", "Expected an array.")
-                check_count(out.context, len(out.rows) + len(raw))
                 for index, child in enumerate(raw):
                     out.emit({**data, config.target: child}, [_split_parent(row, config.path, index)], index)
             else:

@@ -161,8 +161,6 @@ def _archive(step: Step, resources: WorkflowResources, config: Compression, rows
 
 
 def _table(step: Step, resources: WorkflowResources, config: Table, rows: Rows, out: Output) -> None:
-    if config.operation == Operation.SEARCH and config.limit > resources.limits.max_items:
-        raise NodeFailedError("item_limit_exceeded")
     stored = resources.store.rows(step.workspace_id, config, [r["json"] for r in rows])
     for i, result in enumerate(stored):
         out.emit(result, [] if config.operation == Operation.SEARCH else [rows[i]])
@@ -214,7 +212,7 @@ def _once(error: NodeFailedError, sent: int) -> NodeFailedError:
 
 
 def execute_resource(step: Step, deps: StepTools) -> NodeResult:
-    context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
+    context = CollectionContext(str(step.run_id), deps.limits.max_body_bytes)
     out = Output(context, step.node_key)
     try:
         return _execute(step, deps, context, out)
