@@ -2,7 +2,6 @@ import {
   ArrowLeftRight,
   CandlestickChart,
   CircleDot,
-  FileText,
   type LucideIcon,
   MessageSquare,
   Newspaper,
@@ -13,7 +12,6 @@ import { resourceDefaults } from "./resource-config";
 export type PresetId =
   | "github_issue"
   | "slack_message"
-  | "notion_page"
   | "binance_candles"
   | "exchange_rates"
   | "x_posts";
@@ -61,15 +59,6 @@ export const PRESETS: readonly NodePreset[] = [
     method: "POST",
     url: "https://slack.com/api/chat.postMessage",
     body: { channel: "#general", text: "" },
-  }),
-  preset("notion_page", FileText, ["note", "document"], true, {
-    method: "POST",
-    url: "https://api.notion.com/v1/pages",
-    headers: { "Notion-Version": "2025-09-03" },
-    body: {
-      parent: { page_id: "" },
-      properties: { title: [{ text: { content: "" } }] },
-    },
   }),
   preset("binance_candles", CandlestickChart, ["crypto", "ohlc", "kline", "chart"], false, {
     url: "https://data-api.binance.vision/api/v3/klines",

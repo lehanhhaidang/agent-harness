@@ -1,19 +1,21 @@
 """The services steps can use, with their operations and fields (spec W11-01)."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from domain.workflows.definition import Definition
 from domain.workflows.service_nodes import CredentialUse, FieldKind, Service, ServiceField, ServiceOperation
-from enums.workflows import NodeType
+from enums.workflows import Effect, NodeType
 
-TEXT, NUMBER, FLAG, CHOICE, LIST, JSON, DATE = (
-    FieldKind.TEXT,
+LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS = (
+    FieldKind.LONG,
     FieldKind.NUMBER,
     FieldKind.FLAG,
     FieldKind.CHOICE,
     FieldKind.LIST,
     FieldKind.JSON,
     FieldKind.DATE,
+    FieldKind.ROWS,
 )
 
 
@@ -145,10 +147,162 @@ QUICKCHART = Service(
     ),
 )
 
-SERVICES: Mapping[NodeType, Service] = {NodeType.COINGECKO: COINGECKO, NodeType.QUICKCHART: QUICKCHART}
+# ---------- Notion ----------
+
+_SIMPLE = ServiceField("simple", FLAG, default=True)
+_PAGE = ServiceField("page_id", required=True)
+_BLOCK = ServiceField("block_id", required=True)
+_DATA_SOURCE = ServiceField("data_source_id", required=True, lookup="data_sources")
+_PROPERTY = ServiceField("property", required=True, lookup="properties", lookup_by="data_source_id")
+_PROPERTIES = ServiceField("properties", ROWS, columns=(_PROPERTY, ServiceField("value", LONG)))
+_ICON = ServiceField("icon", advanced=True)
+_TRANSCRIPT = ServiceField("transcript", FLAG, advanced=True)
+_BLOCK_TYPES = (
+    "paragraph",
+    "heading_1",
+    "heading_2",
+    "heading_3",
+    "toggle",
+    "to_do",
+    "bulleted_list_item",
+    "numbered_list_item",
+    "image",
+)
+_BLOCK_COLUMNS = (
+    ServiceField("type", CHOICE, default="paragraph", choices=_BLOCK_TYPES),
+    ServiceField("text", LONG, shown={"type": _BLOCK_TYPES[:-1]}),
+    ServiceField("checked", FLAG, shown={"type": ("to_do",)}),
+    ServiceField("url", required=True, shown={"type": ("image",)}),
+)
+_BLOCKS = ServiceField("blocks", ROWS, columns=_BLOCK_COLUMNS, shown={"content_type": ("blocks",)})
+_CONTENT = (
+    ServiceField("content_type", CHOICE, default="blocks", choices=("blocks", "markdown", "json")),
+    _BLOCKS,
+    ServiceField("markdown", LONG, shown={"content_type": ("markdown",)}),
+    ServiceField("blocks_json", JSON, shown={"content_type": ("json",)}),
+)
+_BY_CONDITIONS = {"filter_by": ("conditions",)}
+_CONDITIONS = (
+    "equals",
+    "does_not_equal",
+    "contains",
+    "does_not_contain",
+    "starts_with",
+    "ends_with",
+    "greater_than",
+    "less_than",
+    "greater_than_or_equal_to",
+    "less_than_or_equal_to",
+    "before",
+    "after",
+    "on_or_before",
+    "on_or_after",
+    "is_empty",
+    "is_not_empty",
+    "this_week",
+    "past_week",
+    "past_month",
+    "past_year",
+    "next_week",
+    "next_month",
+    "next_year",
+)
+_DIRECTIONS = ("ascending", "descending")
+_SEARCH = (
+    ServiceField("query"),
+    *_up_to(),
+    _SIMPLE,
+    ServiceField("edited", CHOICE, choices=_DIRECTIONS, advanced=True),
+)
+WRITE = Effect.WRITE
+
+NOTION = Service(
+    credential=CredentialUse.REQUIRED,
+    hosts=("api.notion.com",),
+    operations=(
+        ServiceOperation(
+            "row_create",
+            (_DATA_SOURCE, ServiceField("title", required=True), _PROPERTIES, *_CONTENT, _SIMPLE, _ICON),
+            WRITE,
+        ),
+        ServiceOperation("row_get", (_PAGE, _SIMPLE, *_flags("download_files"))),
+        ServiceOperation(
+            "rows",
+            (
+                _DATA_SOURCE,
+                ServiceField("filter_by", CHOICE, default="none", choices=("none", "conditions", "json")),
+                ServiceField("match", CHOICE, default="any", choices=("any", "all"), shown=_BY_CONDITIONS),
+                ServiceField(
+                    "conditions",
+                    ROWS,
+                    columns=(
+                        _PROPERTY,
+                        ServiceField("condition", CHOICE, required=True, choices=_CONDITIONS),
+                        ServiceField("value"),
+                    ),
+                    shown=_BY_CONDITIONS,
+                ),
+                ServiceField("filter_json", JSON, required=True, shown={"filter_by": ("json",)}),
+                *_up_to(),
+                _SIMPLE,
+                ServiceField(
+                    "sorts",
+                    ROWS,
+                    columns=(_PROPERTY, ServiceField("direction", CHOICE, default="ascending", choices=_DIRECTIONS)),
+                    advanced=True,
+                ),
+                *_flags("download_files"),
+            ),
+        ),
+        ServiceOperation("row_update", (_PAGE, _PROPERTIES, _SIMPLE, _ICON), WRITE),
+        ServiceOperation(
+            "page_create",
+            (_PAGE, ServiceField("title", required=True), *_CONTENT, _SIMPLE, _ICON),
+            WRITE,
+        ),
+        ServiceOperation("page_archive", (_PAGE, _SIMPLE), WRITE),
+        ServiceOperation("page_search", _SEARCH),
+        ServiceOperation("page_markdown", (_PAGE, _TRANSCRIPT)),
+        ServiceOperation(
+            "page_markdown_update",
+            (
+                _PAGE,
+                ServiceField("update", CHOICE, default="replace", choices=("replace", "parts")),
+                ServiceField("markdown", LONG, shown={"update": ("replace",)}),
+                ServiceField(
+                    "updates",
+                    ROWS,
+                    required=True,
+                    columns=(
+                        ServiceField("old", LONG, required=True),
+                        ServiceField("new", LONG),
+                        ServiceField("every", FLAG),
+                    ),
+                    shown={"update": ("parts",)},
+                ),
+            ),
+            WRITE,
+        ),
+        ServiceOperation("block_append", (_BLOCK, replace(_BLOCKS, required=True, shown={})), WRITE),
+        ServiceOperation("block_children", (_BLOCK, *_up_to(), _SIMPLE, ServiceField("nested", FLAG))),
+        ServiceOperation("block_markdown", (_BLOCK, _TRANSCRIPT)),
+        ServiceOperation("data_source", (_DATA_SOURCE, _SIMPLE)),
+        ServiceOperation("data_sources", _SEARCH),
+        ServiceOperation("database", (ServiceField("database_id", required=True), _SIMPLE)),
+        ServiceOperation("users", _up_to()),
+        ServiceOperation("user", (ServiceField("user_id", required=True, lookup="users"),)),
+    ),
+)
+
+SERVICES: Mapping[NodeType, Service] = {
+    NodeType.COINGECKO: COINGECKO,
+    NodeType.QUICKCHART: QUICKCHART,
+    NodeType.NOTION: NOTION,
+}
 _ALIASES: Mapping[NodeType, tuple[str, ...]] = {
     NodeType.COINGECKO: ("crypto", "bitcoin", "price", "coin"),
     NodeType.QUICKCHART: ("chart", "graph", "image"),
+    NodeType.NOTION: ("database", "page", "note", "wiki"),
 }
 
 SERVICE_NODES = tuple(

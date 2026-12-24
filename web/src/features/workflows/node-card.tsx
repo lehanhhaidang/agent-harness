@@ -51,6 +51,7 @@ import {
   Reply,
   MessageCircleReply,
   ChartLine,
+  NotebookText,
   Coins,
   Repeat,
   Send,
@@ -113,6 +114,7 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   reply: MessageCircleReply,
   coingecko: Coins,
   quickchart: ChartLine,
+  notion: NotebookText,
   end: CircleStop,
 };
 

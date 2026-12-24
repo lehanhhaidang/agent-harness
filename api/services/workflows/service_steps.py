@@ -26,6 +26,7 @@ MAX_CHOICES = 100
 @dataclass(frozen=True, slots=True)
 class ChoiceQuery:
     text: str = ""
+    by: str = ""
     credential_id: UUID | None = None
 
 
@@ -94,14 +95,16 @@ def _auth(workspace_id: WorkspaceId, resources: WorkflowResources, credential: A
         ) from error
 
 
-def lookup_options(kind: NodeType, lookup: str, http: ResourceHttp, auth: HttpAuth | None, text: str) -> list[Choice]:
+def lookup_options(  # noqa: PLR0913 - which list, asked how, and of what
+    kind: NodeType, lookup: str, http: ResourceHttp, auth: HttpAuth | None, text: str, by: str = ""
+) -> list[Choice]:
     """What a field offers, for the editor. Raises `NodeFailedError`."""
     integration = INTEGRATIONS.get(kind)
     find = integration.lookups.get(lookup) if integration else None
     if integration is None or find is None:
         raise NodeFailedError("unknown_lookup")
     try:
-        return list(_limited(find(_api(http, integration, auth), text.strip())))
+        return list(_limited(find(_api(http, integration, auth), text.strip(), by.strip())))
     except (KeyError, TypeError, ValueError) as error:
         raise NodeFailedError("unexpected_answer") from error
 
@@ -111,7 +114,7 @@ def choices(
 ) -> list[Choice]:
     """`lookup_options` with a saved credential. Raises `NodeFailedError`."""
     auth = _auth(workspace_id, resources, query.credential_id)
-    return lookup_options(kind, lookup, resources.http, auth, query.text)
+    return lookup_options(kind, lookup, resources.http, auth, query.text, query.by)
 
 
 def _limited(choices: Iterable[Choice]) -> Iterator[Choice]:

@@ -32,6 +32,8 @@ class FieldKind(StrEnum):
     """Typed with commas or as JSON, or one variable that holds a list."""
     JSON = "json"
     DATE = "date"
+    ROWS = "rows"
+    """A list of small forms, or one variable that holds a list of objects."""
 
 
 class CredentialUse(StrEnum):
@@ -53,8 +55,12 @@ class ServiceField:
     """Counts only while every named field has one of these values."""
     lookup: str | None = None
     """The list of the service that offers values."""
+    lookup_by: str | None = None
+    """The setting this list depends on, such as the database whose properties it offers."""
     advanced: bool = False
     """Shown under Options."""
+    columns: "tuple[ServiceField, ...]" = ()
+    """The form of one row."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +76,8 @@ class ServiceOperation:
 class Service:
     operations: tuple[ServiceOperation, ...]
     credential: CredentialUse = CredentialUse.NONE
+    hosts: tuple[str, ...] = ()
+    """Where the credential is sent, so what it must allow."""
 
     def operation(self, settings: Settings) -> ServiceOperation | None:
         return next((op for op in self.operations if op.name == settings.get("operation")), None)
@@ -109,7 +117,7 @@ class Service:
             yield "credential_id"
         source = settings.get("source")
         if source is None:
-            if operation.rows_when is not None and _matches(operation.rows_when, operation, settings):
+            if operation.rows_when is not None and _matches(operation.rows_when, operation.fields, settings):
                 yield ("source", "setting_required")
         elif not _is_binding(source):
             yield "source"
@@ -117,11 +125,15 @@ class Service:
 
 def fields_of(operation: ServiceOperation, settings: Settings) -> list[ServiceField]:
     """The fields that count with these settings."""
-    return [f for f in operation.fields if _matches(f.shown, operation, settings)]
+    return _shown(operation.fields, settings)
 
 
-def _matches(wanted: Mapping[str, tuple[Any, ...]], operation: ServiceOperation, settings: Settings) -> bool:
-    defaults = {f.name: f.default for f in operation.fields}
+def _shown(fields: Sequence[ServiceField], settings: Settings) -> list[ServiceField]:
+    return [f for f in fields if _matches(f.shown, fields, settings)]
+
+
+def _matches(wanted: Mapping[str, tuple[Any, ...]], fields: Sequence[ServiceField], settings: Settings) -> bool:
+    defaults = {f.name: f.default for f in fields}
     return all((defaults.get(n) if _empty(settings.get(n)) else settings[n]) in values for n, values in wanted.items())
 
 
@@ -147,19 +159,26 @@ def _is_binding(value: Any) -> bool:
 def _fits(given: ServiceField, value: Any) -> bool:
     if isinstance(value, str) and VARIABLE in value:
         return True
-    match given.kind:
-        case FieldKind.CHOICE:
-            return value in given.choices
-        case FieldKind.LIST:
-            return isinstance(value, str | list)
-        case FieldKind.NUMBER | FieldKind.FLAG | FieldKind.JSON:
-            try:
-                _convert(given, value)
-            except InvalidValueError:
-                return False
-            return True
-        case _:
-            return isinstance(value, str)
+    if given.kind is FieldKind.CHOICE:
+        return value in given.choices
+    if given.kind is FieldKind.ROWS:
+        return isinstance(value, list) and all(_row_fits(given.columns, row) for row in value)
+    if given.kind not in {FieldKind.NUMBER, FieldKind.FLAG, FieldKind.JSON}:
+        return isinstance(value, str) or (given.kind is FieldKind.LIST and isinstance(value, list))
+    try:
+        _convert(given, value)
+    except InvalidValueError:
+        return False
+    return True
+
+
+def _row_fits(columns: Sequence[ServiceField], row: Any) -> bool:
+    if not isinstance(row, Mapping) or row.keys() - {c.name for c in columns}:
+        return False
+    return all(
+        not (c.required and c.default is None) if _empty(row.get(c.name)) else _fits(c, row[c.name])
+        for c in _shown(columns, row)
+    )
 
 
 # ---------- the values of a run ----------
@@ -176,7 +195,10 @@ def values_for(fields: Sequence[ServiceField], settings: Settings, scope: Scope)
     values = {}
     for given in fields:
         raw = settings.get(given.name)
-        value = None if _empty(raw) else _convert(given, _filled(given.kind, raw, scope))
+        if given.kind is FieldKind.ROWS:
+            value = _rows(given, raw, scope)
+        else:
+            value = None if _empty(raw) else _convert(given, _filled(given.kind, raw, scope))
         if _empty(value):
             value = given.default
         if value is not None:
@@ -184,6 +206,16 @@ def values_for(fields: Sequence[ServiceField], settings: Settings, scope: Scope)
         elif given.required:
             raise InvalidValueError(given.name)
     return values
+
+
+def _rows(given: ServiceField, raw: Any, scope: Scope) -> list[dict[str, Any]] | None:
+    if _empty(raw):
+        return None
+    if isinstance(raw, str):  # one variable: its values are data, not text to fill in
+        raw, scope = resolve(raw, scope), {}
+    if not isinstance(raw, list) or not all(isinstance(row, Mapping) for row in raw):
+        raise InvalidValueError(given.name)
+    return [values_for(_shown(given.columns, row), row, scope) for row in raw]
 
 
 def _filled(kind: FieldKind, raw: Any, scope: Scope) -> Any:

@@ -10,6 +10,7 @@ type Settings = Record<string, unknown>;
 export const serviceDefaults = {
   coingecko: { operation: "price", coin_ids: "bitcoin", currencies: "usd" },
   quickchart: { operation: "chart", type: "line", mode: "lists" },
+  notion: { operation: "rows", credential_id: "" },
 } satisfies Record<string, Settings>;
 
 /** Settings every operation has; the API has the same list. */
@@ -21,16 +22,10 @@ function empty(value: unknown): boolean {
   return typeof value === "object" && Object.keys(value).length === 0;
 }
 
-function matches(
-  wanted: Record<string, unknown[]>,
-  operation: ServiceOperation,
-  settings: Settings,
-) {
+function matches(wanted: Record<string, unknown[]>, fields: ServiceField[], settings: Settings) {
   return Object.entries(wanted).every(([name, values]) => {
     const given = settings[name];
-    const value = empty(given)
-      ? operation.fields.find((field) => field.name === name)?.default
-      : given;
+    const value = empty(given) ? fields.find((field) => field.name === name)?.default : given;
     return values.includes(value);
   });
 }
@@ -41,7 +36,11 @@ export function operationOf(service: Service, settings: Settings): ServiceOperat
 
 /** The fields that count with these settings. */
 export function fieldsOf(operation: ServiceOperation, settings: Settings): ServiceField[] {
-  return operation.fields.filter((field) => matches(field.shown, operation, settings));
+  return shownOf(operation.fields, settings);
+}
+
+export function shownOf(fields: ServiceField[], settings: Settings): ServiceField[] {
+  return fields.filter((field) => matches(field.shown, fields, settings));
 }
 
 /** Another operation: only settings it has too are kept. */
@@ -68,7 +67,7 @@ export function serviceProblems(
     found.push("credential_id");
   const source = settings.source as { node_key?: string } | null | undefined;
   if (source === undefined || source === null) {
-    if (operation.rows_when && matches(operation.rows_when, operation, settings))
+    if (operation.rows_when && matches(operation.rows_when, operation.fields, settings))
       found.push(["source", "setting_required"]);
   } else if (!source.node_key) found.push("source");
   const names = new Set(operation.fields.map((field) => field.name));
@@ -84,6 +83,18 @@ export function serviceProblems(
   return found;
 }
 
+function rowFits(columns: ServiceField[], row: unknown): boolean {
+  if (typeof row !== "object" || row === null || Array.isArray(row)) return false;
+  const given = row as Settings;
+  const names = new Set(columns.map((column) => column.name));
+  if (!Object.keys(given).every((name) => names.has(name))) return false;
+  return shownOf(columns, given).every((column) =>
+    empty(given[column.name])
+      ? !column.required || (column.default ?? null) !== null
+      : fits(column, given[column.name]),
+  );
+}
+
 function fits(field: ServiceField, value: unknown): boolean {
   if (typeof value === "string" && value.includes("{{")) return true;
   switch (field.kind) {
@@ -91,6 +102,8 @@ function fits(field: ServiceField, value: unknown): boolean {
       return field.choices.includes(String(value));
     case "list":
       return typeof value === "string" || Array.isArray(value);
+    case "rows":
+      return Array.isArray(value) && value.every((row) => rowFits(field.columns, row));
     case "number": {
       const number = typeof value === "boolean" ? Number.NaN : Number(value);
       return (

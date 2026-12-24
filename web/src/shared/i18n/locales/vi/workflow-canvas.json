@@ -138,6 +138,7 @@
         "reply": "Trả lời vào cuộc chat đã khởi động lần chạy.",
         "coingecko": "Giá coin, nến và dữ liệu thị trường.",
         "quickchart": "Vẽ biểu đồ thành ảnh để gửi hoặc lưu.",
+        "notion": "Đọc và ghi trang, cơ sở dữ liệu Notion.",
         "respond_to_webhook": "Trả lời lệnh gọi webhook đã khởi động lần chạy.",
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
       },

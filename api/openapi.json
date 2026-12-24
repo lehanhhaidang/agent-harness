@@ -5345,7 +5345,8 @@
           "choice",
           "list",
           "json",
-          "date"
+          "date",
+          "rows"
         ],
         "title": "FieldKind",
         "type": "string"
@@ -8080,6 +8081,7 @@
           "send",
           "coingecko",
           "quickchart",
+          "notion",
           "reply",
           "end"
         ],
@@ -10730,6 +10732,14 @@
             "title": "Choices",
             "type": "array"
           },
+          "columns": {
+            "description": "The form of one row, for `rows`.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceFieldResponse"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
           "default": {
             "title": "Default"
           },
@@ -10758,6 +10768,18 @@
             ],
             "description": "Ask `/workflow-services/{service}/choices/{lookup}` for values.",
             "title": "Lookup"
+          },
+          "lookup_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send this setting's value as `by`.",
+            "title": "Lookup By"
           },
           "low": {
             "anyOf": [
@@ -10797,7 +10819,9 @@
           "high",
           "shown",
           "lookup",
-          "advanced"
+          "lookup_by",
+          "advanced",
+          "columns"
         ],
         "title": "ServiceFieldResponse",
         "type": "object"
@@ -10849,6 +10873,14 @@
           "credential": {
             "$ref": "#/components/schemas/CredentialUse"
           },
+          "hosts": {
+            "description": "What the credential must allow.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts",
+            "type": "array"
+          },
           "operations": {
             "items": {
               "$ref": "#/components/schemas/ServiceOperationResponse"
@@ -10859,6 +10891,7 @@
         },
         "required": [
           "credential",
+          "hosts",
           "operations"
         ],
         "title": "ServiceResponse",
@@ -24600,6 +24633,19 @@
               "default": "",
               "maxLength": 200,
               "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The setting this list depends on.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The setting this list depends on.",
+              "maxLength": 500,
+              "title": "By",
               "type": "string"
             }
           },

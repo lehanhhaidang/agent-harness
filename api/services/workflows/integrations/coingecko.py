@@ -77,16 +77,16 @@ def _tickers(call: Call) -> Iterable[Row]:
     return call.first(_pages(call, f"{_place(call)}/tickers", query, TICKERS_PAGE, "tickers"))
 
 
-def _find_coins(api: Api, text: str) -> Iterable[Choice]:
+def _find_coins(api: Api, text: str, _: str) -> Iterable[Choice]:
     found = api.get("/search", {"query": text or "bitcoin"})["coins"]
     return [(coin["id"], f"{coin['name']} ({coin['symbol']})") for coin in found]
 
 
-def _currencies(api: Api, text: str) -> Iterable[Choice]:
+def _currencies(api: Api, text: str, _: str) -> Iterable[Choice]:
     return [(code, code.upper()) for code in sorted(api.get("/simple/supported_vs_currencies")) if text.lower() in code]
 
 
-def _exchanges(api: Api, text: str) -> Iterable[Choice]:
+def _exchanges(api: Api, text: str, _: str) -> Iterable[Choice]:
     return [(e["id"], e["name"]) for e in api.get("/exchanges/list") if text.lower() in e["name"].lower()]
 
 

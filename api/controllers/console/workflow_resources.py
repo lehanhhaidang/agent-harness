@@ -142,10 +142,11 @@ def list_service_choices(  # noqa: PLR0913 - path and query parameters
     caller: AdminDep,
     services: ServicesDep,
     q: Annotated[str, Query(max_length=200)] = "",
+    by: Annotated[str, Query(max_length=500, description="The setting this list depends on.")] = "",
     credential_id: UUID | None = None,
 ) -> list[ServiceChoiceResponse]:
     """What a field of a service step offers, asked from the service with the step's credential."""
-    query = ChoiceQuery(q, credential_id)
+    query = ChoiceQuery(q, by, credential_id)
     try:
         found = choices(services.workflow_resources, caller.workspace_id, service, lookup, query)
     except NodeFailedError as error:

@@ -48,6 +48,7 @@ class NodeType(StrEnum):
     """Send a message through a channel connection (spec P4-08, part B)."""
     COINGECKO = "coingecko"
     QUICKCHART = "quickchart"
+    NOTION = "notion"
     REPLY = "reply"
     """Answer the chat the run came from (spec W10-10)."""
     END = "end"

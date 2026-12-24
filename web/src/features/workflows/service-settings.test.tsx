@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vitest";
@@ -97,6 +97,26 @@ it("adds a value the service offers to a list", async () => {
   expect(saved().coin_ids).toBe("bitcoin, ethereum");
 });
 
+it("edits rows of a form, and asks for choices with what they depend on", async () => {
+  choices.mockResolvedValue([{ value: "Price", label: "Price (number)" }]);
+  show("notion", {
+    operation: "rows",
+    credential_id: "c1",
+    data_source_id: "d1",
+    filter_by: "conditions",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  const property = screen.getByText("Property").closest("[role=group]")!.parentElement!;
+  fireEvent.click(within(property).getByRole("button", { name: "Pick from the service" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Price (number)" }));
+  await pick("Condition", "Greater than");
+  expect(saved().conditions).toEqual([{ property: "Price", condition: "greater_than" }]);
+  expect(choices.mock.lastCall?.[0]).toMatchObject({
+    path: { service: "notion", lookup: "properties" },
+    query: { by: "d1", credential_id: "c1" },
+  });
+});
+
 it("starts every service step with an operation it has", () => {
   expect(Object.keys(serviceDefaults).toSorted()).toEqual(Object.keys(services).toSorted());
   for (const [kind, { operation }] of Object.entries(serviceDefaults))
@@ -110,9 +130,11 @@ it.each(supportedLanguages)("has words for everything a service shows (%s)", (la
   for (const [kind, service] of Object.entries(services)) {
     need(`workflows.nodes.${kind}`);
     need(`workflows.canvas.about.${kind}`);
+    if (service.hosts.length) need(`workflows.services.credentials.${kind}`);
     for (const { name, fields } of service.operations) {
       if (service.operations.length > 1) need(`workflows.services.operations.${kind}.${name}`);
-      for (const field of fields) need(`workflows.services.fields.${field.name}`);
+      for (const field of fields.flatMap((given) => [given, ...given.columns]))
+        need(`workflows.services.fields.${field.name}`);
     }
   }
   expect([...new Set(missing)]).toEqual([]);

@@ -38,6 +38,10 @@ class Api:
         except ValueError as error:
             raise NodeFailedError("invalid_resource", "The service did not answer with JSON.") from error
 
+    def download(self, url: str) -> bytes:
+        """A public address the service gave, asked without the credential."""
+        return self.http.request("GET", url, {}, None, None).data
+
     def get(self, path: str, query: Mapping[str, Any] | None = None) -> Any:
         return self.call("GET", path, query)
 
@@ -83,7 +87,8 @@ class Call:
 
 
 type Run = Callable[[Call], Iterable[Row]]
-type Lookup = Callable[[Api, str], Iterable[Choice]]
+type Lookup = Callable[[Api, str, str], Iterable[Choice]]
+"""From the text typed so far, and the setting the list depends on."""
 
 
 @dataclass(frozen=True, slots=True)

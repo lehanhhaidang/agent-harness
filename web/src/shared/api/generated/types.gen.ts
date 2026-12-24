@@ -3068,7 +3068,7 @@ export type ExternalSourceBody = {
 /**
  * FieldKind
  */
-export type FieldKind = 'text' | 'long' | 'number' | 'flag' | 'choice' | 'list' | 'json' | 'date';
+export type FieldKind = 'text' | 'long' | 'number' | 'flag' | 'choice' | 'list' | 'json' | 'date' | 'rows';
 
 /**
  * FileRef
@@ -4735,7 +4735,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'reply' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'notion' | 'reply' | 'end';
 
 /**
  * OfferedWorkflowResponse
@@ -6361,6 +6361,12 @@ export type ServiceFieldResponse = {
      */
     choices: Array<string>;
     /**
+     * Columns
+     *
+     * The form of one row, for `rows`.
+     */
+    columns: Array<ServiceFieldResponse>;
+    /**
      * Default
      */
     default?: unknown;
@@ -6375,6 +6381,12 @@ export type ServiceFieldResponse = {
      * Ask `/workflow-services/{service}/choices/{lookup}` for values.
      */
     lookup: string | null;
+    /**
+     * Lookup By
+     *
+     * Send this setting's value as `by`.
+     */
+    lookup_by: string | null;
     /**
      * Low
      */
@@ -6425,6 +6437,12 @@ export type ServiceOperationResponse = {
  */
 export type ServiceResponse = {
     credential: CredentialUse;
+    /**
+     * Hosts
+     *
+     * What the credential must allow.
+     */
+    hosts: Array<string>;
     /**
      * Operations
      */
@@ -15036,6 +15054,12 @@ export type ListServiceChoicesData = {
          * Q
          */
         q?: string;
+        /**
+         * By
+         *
+         * The setting this list depends on.
+         */
+        by?: string;
         /**
          * Credential Id
          */

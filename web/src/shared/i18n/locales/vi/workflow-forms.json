@@ -47,10 +47,6 @@
           "title": "Slack: gửi tin nhắn",
           "about": "Cần thông tin xác thực Bearer cho slack.com, dùng token của bot. Slack báo lỗi trong nội dung trả về chứ không ở mã trạng thái."
         },
-        "notion_page": {
-          "title": "Notion: thêm trang",
-          "about": "Điền id của trang cha. Cần thông tin xác thực Bearer cho api.notion.com."
-        },
         "binance_candles": {
           "title": "Binance: nến giá",
           "about": "Giá mở, cao, thấp, đóng của một cặp. Không cần key."
