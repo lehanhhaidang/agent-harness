@@ -7,7 +7,7 @@ from domain.workflows.definition import Definition
 from domain.workflows.service_nodes import CredentialUse, FieldKind, Service, ServiceField, ServiceOperation
 from enums.workflows import Effect, NodeType
 
-LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS, FILES = (
+LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS, FILES, FORM = (
     FieldKind.LONG,
     FieldKind.NUMBER,
     FieldKind.FLAG,
@@ -17,6 +17,7 @@ LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS, FILES = (
     FieldKind.DATE,
     FieldKind.ROWS,
     FieldKind.FILES,
+    FieldKind.FORM,
 )
 
 
@@ -486,6 +487,25 @@ _MAIL_FILTERS = (
 )
 _WHOLE_FILES = ServiceField("download_files", FLAG, shown={"simple": (False,)})
 
+_ASKS_APPROVAL, _ASKS_ON_PAGE = {"answer_type": ("approval",)}, {"answer_type": ("text", "form")}
+_STYLES = ("primary", "secondary")
+_BOTH = {**_ASKS_APPROVAL, "approval": ("double",)}
+_QUESTION = (
+    ServiceField("answer_type", CHOICE, default="approval", choices=("approval", "text", "form")),
+    ServiceField("approval", CHOICE, default="single", choices=("single", "double"), shown=_ASKS_APPROVAL),
+    ServiceField("form", FORM, required=True, shown={"answer_type": ("form",)}),
+    ServiceField("wait_hours", NUMBER, default=720, low=1, high=720),
+    ServiceField("approve_label", default="Approve", shown=_ASKS_APPROVAL, advanced=True),
+    ServiceField("approve_style", CHOICE, default="primary", choices=_STYLES, shown=_ASKS_APPROVAL, advanced=True),
+    ServiceField("decline_label", default="Decline", shown=_BOTH, advanced=True),
+    ServiceField("decline_style", CHOICE, default="secondary", choices=_STYLES, shown=_BOTH, advanced=True),
+    ServiceField("button_label", default="Respond", shown=_ASKS_ON_PAGE, advanced=True),
+    ServiceField("page_title", shown=_ASKS_ON_PAGE, advanced=True),
+    ServiceField("page_text", LONG, shown=_ASKS_ON_PAGE, advanced=True),
+    ServiceField("submit_label", shown=_ASKS_ON_PAGE, advanced=True),
+    ServiceField("page_css", LONG, shown=_ASKS_ON_PAGE, advanced=True),
+)
+
 GMAIL = Service(
     credential=CredentialUse.REQUIRED,
     hosts=("gmail.googleapis.com",),
@@ -494,6 +514,18 @@ GMAIL = Service(
             "message_send",
             (ServiceField("to", required=True), _SUBJECT, *_MAIL_BODY, *_COPIES, _REPLIES_TO, _SENDER_NAME),
             WRITE,
+        ),
+        ServiceOperation(
+            "message_ask",
+            (
+                ServiceField("to", required=True),
+                _SUBJECT,
+                ServiceField("body", LONG, required=True),
+                *_QUESTION,
+                _SENDER_NAME,
+            ),
+            WRITE,
+            asks=True,
         ),
         ServiceOperation("message_reply", (_MESSAGE, *_REPLY), WRITE),
         ServiceOperation("message_get", (_MESSAGE, _SIMPLE, _WHOLE_FILES)),

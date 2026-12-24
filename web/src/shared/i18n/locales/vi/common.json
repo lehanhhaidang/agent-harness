@@ -3085,5 +3085,16 @@
       "default": "Để trống: theo mặc định, {{value}}.",
       "defaultNone": "Để trống: theo mặc định, không giới hạn."
     }
+  },
+  "workflowAnswer": {
+    "done": "Đã ghi nhận, cảm ơn bạn",
+    "close": "Bạn có thể đóng trang này.",
+    "already": "Câu hỏi này đã được trả lời.",
+    "notFound": "Đường dẫn này không còn dùng được.",
+    "choose": "Hãy mở trang này bằng một nút trong thư.",
+    "answer": "Câu trả lời của bạn",
+    "submit": "Gửi",
+    "saving": "Đang ghi nhận…",
+    "invalid": "Hãy kiểm tra câu trả lời rồi thử lại."
   }
 }

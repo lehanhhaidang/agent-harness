@@ -13,16 +13,26 @@ from enums.workflows import WorkflowRequestStatus
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import Workflow, WorkflowRequest, WorkflowRun
+from repositories.workspace_access import workspace_open
+from services.workflows.answers import MailQuestion
 from services.workflows.request_contracts import (
     AlreadyDecidedError,
     OpenRequest,
     RequestNotFoundError,
 )
-from services.workflows.run_contracts import ASKS_THE_PERSON, NewRequest, RequestState, WorkflowRunId
+from services.workflows.run_contracts import (
+    ASKS_BY_MAIL,
+    ASKS_THE_PERSON,
+    TERMINAL,
+    NewRequest,
+    RequestState,
+    WorkflowRunId,
+)
 
 PENDING = WorkflowRequestStatus.PENDING
-TO_ADMINS = WorkflowRequest.kind != ASKS_THE_PERSON
-"""Admins neither see nor answer what a workflow asks the person chatting (spec W10-11)."""
+TO_ADMINS = WorkflowRequest.kind.not_in({ASKS_THE_PERSON, ASKS_BY_MAIL})
+"""Admins neither see nor answer what a workflow asks the person chatting (spec W10-11) or someone by mail
+(spec W11-08)."""
 
 
 class SqlWorkflowRequests:
@@ -52,6 +62,22 @@ class SqlWorkflowRequests:
             if row is None:
                 return RequestState(status="expired", answer=None, decided_by=None)
             return RequestState(status=row.status, answer=row.answer, decided_by=row.decided_by)
+
+    def mail_question(self, request_id: UUID) -> MailQuestion | None:
+        with self._sessions() as session:
+            row = session.scalar(
+                select(WorkflowRequest)
+                .join(WorkflowRun, WorkflowRun.id == WorkflowRequest.run_id)
+                .where(
+                    WorkflowRequest.id == request_id,
+                    WorkflowRequest.kind == ASKS_BY_MAIL,
+                    (WorkflowRequest.status == WorkflowRequestStatus.ANSWERED) | WorkflowRun.status.not_in(TERMINAL),
+                    workspace_open(WorkflowRequest.workspace_id),
+                )
+            )
+            if row is None:
+                return None
+            return MailQuestion(WorkspaceId(row.workspace_id), row.message, dict(row.details), row.status)
 
     def open(self, workspace_id: WorkspaceId) -> list[OpenRequest]:
         with self._sessions() as session:

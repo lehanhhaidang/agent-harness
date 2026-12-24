@@ -9,12 +9,14 @@ import {
   type ServiceFieldResponse as ServiceField,
   useApiErrorText,
 } from "@/shared/api";
+import type { FormSchema } from "@/shared/schema-form";
 import { Button, Disclosure, FormError, Input } from "@/shared/ui";
 
 import { CredentialSetting } from "./http-settings";
 import { ChoiceSetting, FlagSetting, Group, Hint, RowList, TextSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 import { SourceSetting } from "./path-fields";
+import { StartFields } from "./start-fields";
 import { fieldsOf, operationOf, shownOf, withOperation } from "./service-config";
 
 /** The form of a step for one outside service, drawn from what the API says the service can do (spec W11-01). */
@@ -62,7 +64,7 @@ export function ServiceSettings(props: SettingsProps) {
           onChange={(name) => onChange(withOperation(service, settings, name))}
         />
       ) : null}
-      <SourceSetting {...props} optional />
+      {operation?.asks ? null : <SourceSetting {...props} optional />}
       {settings.source ? (
         <Hint>{t("workflows.services.perRow", { example: "{{item.name}}" })}</Hint>
       ) : null}
@@ -122,6 +124,16 @@ function ServiceFieldControl({ field, place = "", step, ...props }: ControlProps
           }
         />
       </Group>
+    );
+  if (field.kind === "form" && typeof value !== "string")
+    return (
+      <StartFields
+        label={label}
+        hint={hint}
+        schema={value as Partial<FormSchema> | undefined}
+        issue={issue ?? { setting: field.name, message: null }}
+        onChange={onChange}
+      />
     );
   if (field.kind === "flag" && typeof value !== "string")
     return <FlagSetting label={label} hint={hint} value={value} onChange={onChange} />;

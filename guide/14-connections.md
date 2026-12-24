@@ -120,6 +120,18 @@ The canvas has a step for each of these services. Choose what it should do, and 
 - In Google Sheets, **Change rows** and **Add or change rows** find a row by one column. **Get rows** also gives `row_number`, which can be used for that.
 - **Delete a message for good** in Gmail skips the trash. X charges for each post read, and one search reads at least 10.
 
+### Asking someone by mail
+
+In the Gmail step, **Send a message and wait for the answer** sends a mail with buttons and holds the run until the person answers. They need no account.
+
+- **Buttons in the message:** one click on **Approve** or **Decline** is the answer. The next step reads `approved` as true or false, for example in an If step.
+- **Plain text** and **A form:** the mail has one button that opens a page to fill in. The next step reads `text` or `form`.
+- Under **Options** you can change the text of the buttons and of the page, and style the page with CSS.
+- The operator has to set `PUBLIC_URL`, or the step fails before it sends anything.
+- A link works once, and only while the run waits. Without an answer in time (at most 720 hours) the step fails, so give it an error branch when the run should go on.
+- Anyone who has the mail can answer, also someone it was forwarded to.
+- The step asks once. To ask about each item of a list, put it inside a **For each**.
+
 ## A stream of events that starts a workflow
 
 Some services keep a connection open and send events as they happen (server-sent events, SSE). In **Start**, tick **From a stream of events (SSE)** and enter the address.

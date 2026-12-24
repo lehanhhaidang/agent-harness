@@ -3091,5 +3091,16 @@
       "default": "Empty: the default, {{value}}.",
       "defaultNone": "Empty: the default, no limit."
     }
+  },
+  "workflowAnswer": {
+    "done": "Got it, thanks",
+    "close": "This page can be closed now.",
+    "already": "This question was already answered.",
+    "notFound": "This link does not work any more.",
+    "choose": "Open this page with one of the buttons in the message.",
+    "answer": "Your answer",
+    "submit": "Submit",
+    "saving": "Recording your answer…",
+    "invalid": "Check the answer and try again."
   }
 }

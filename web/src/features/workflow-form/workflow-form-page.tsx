@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -19,6 +19,8 @@ import {
   type Values,
 } from "@/shared/schema-form";
 import { Button, FormError, Skeleton } from "@/shared/ui";
+
+import { Shell } from "./shell";
 
 /** The public page of a workflow that starts from a form. Anyone with the address can send it. */
 export function WorkflowFormPage({ token }: { token: string }) {
@@ -78,16 +80,6 @@ export function WorkflowFormPage({ token }: { token: string }) {
     <Shell>
       <FormToFill key={round} token={token} form={form.data} onSent={() => setSent(true)} />
     </Shell>
-  );
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <main className="flex min-h-dvh flex-col items-center bg-background px-4 py-10 text-foreground sm:py-16">
-      <div className="flex w-full max-w-lg flex-col gap-5 rounded-panel border border-border bg-surface p-6">
-        {children}
-      </div>
-    </main>
   );
 }
 

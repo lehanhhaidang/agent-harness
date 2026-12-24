@@ -4,12 +4,13 @@ import mimetypes
 import re
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from email import message_from_bytes, policy
 from email.headerregistry import Address
 from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
-from html import unescape
+from html import escape, unescape
 from itertools import starmap
 from typing import Any
 
@@ -104,6 +105,40 @@ def _from(call: Call, address: str = "") -> str:
 def _send(call: Call) -> Iterable[Row]:
     mail = _mail(call, {"From": _from(call), "Subject": call.values["subject"]})
     return [call.api.call("POST", "/messages/send", body={"raw": _encoded(mail)})]
+
+
+_BUTTON = (
+    "display:inline-block;text-decoration:none;padding:12px 24px;margin:12px 4px 0;min-width:120px;"
+    "font:600 14px Arial,sans-serif;border-radius:6px;"
+)
+BUTTONS: Mapping[str, str] = {
+    "primary": f"{_BUTTON}background:#2f6fde;color:#fff;border:1px solid #2f6fde;",
+    "secondary": f"{_BUTTON}background:#fff;color:#4a4a4a;border:1px solid #d1d1d1;",
+}
+
+
+def _message_ask(call: Call, link: str) -> Row:
+    """A mail with the text and a button for each way to answer."""
+    values = call.values
+    if "," in _addresses(values["to"], "To"):
+        raise NodeFailedError("invalid_value", "Ask one person: To takes a single address.")
+    buttons = [(values["button_label"], link, "primary")] if values["answer_type"] != "approval" else []
+    if values["answer_type"] == "approval":
+        if values["approval"] == "double":
+            buttons.append((values["decline_label"], f"{link}?approved=false", values["decline_style"]))
+        buttons.append((values["approve_label"], f"{link}?approved=true", values["approve_style"]))
+    shown = "\n".join(
+        f'<a href="{escape(url)}" target="_blank" style="{BUTTONS[style]}">{escape(label)}</a>'
+        for label, url, style in buttons
+    )
+    text = "<br>".join(escape(values["body"].strip()).splitlines())
+    body = (
+        '<div style="max-width:448px;margin:24px auto;padding:24px;border:1px solid #dbdfe7;border-radius:8px;'
+        f'text-align:center;font:14px Arial,sans-serif;color:#4a4a4a"><p>{text}</p>{shown}</div>'
+    )
+    mail = replace(call, values={**values, "body": body, "body_type": "html"})
+    headers = {"From": _from(call), "Subject": values["subject"]}
+    return call.api.call("POST", "/messages/send", body={"raw": _encoded(_mail(mail, headers))})
 
 
 def _reply(call: Call) -> Iterable[Row]:
@@ -397,4 +432,5 @@ GMAIL = Integration(
         "label_delete": _delete("labels", "label_id"),
     },
     {"labels": _find_labels, "aliases": _find_aliases, "thread_messages": _find_thread_messages},
+    asks={"message_ask": _message_ask},
 )

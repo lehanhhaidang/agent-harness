@@ -153,7 +153,8 @@
         "no_chat": "No chat started this run, so there is nobody to answer.",
         "chat_closed": "The chat is gone, its bot is off, or the person may no longer write.",
         "reply_text_only": "This chat takes text only, without files or buttons.",
-        "multiple_responses": "The webhook call was already answered by another step."
+        "multiple_responses": "The webhook call was already answered by another step.",
+        "public_url_missing": "The answer page needs a public address: the operator has to set PUBLIC_URL."
       }
     }
   }

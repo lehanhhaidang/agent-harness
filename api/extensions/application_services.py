@@ -243,6 +243,7 @@ from services.tools.workflow_tools import (
 )
 from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
+from services.workflows.answers import PublicAnswers
 from services.workflows.bots import WorkflowBotService
 from services.workflows.chats import ChatAnswers, ChatReplies, WorkflowChatService
 from services.workflows.listeners import WorkflowListeners
@@ -341,6 +342,7 @@ class ApplicationServices:
     workflows: WorkflowService
     workflow_runs: WorkflowRunService
     workflow_listeners: WorkflowListeners
+    workflow_answers: PublicAnswers
     workflow_replies: ReplySignal
     workflow_resources: WorkflowResources
     workflow_packages: WorkflowPackages
@@ -659,6 +661,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             audit=audit_log,
             connections=connections,
             http_credential_key=derive_key(master_key, "http-credentials"),
+            answer_key=derive_key(master_key, "workflow-answers"),
             limits=limits,
             chat_waits=approvals.workflow_ended,
         ),
@@ -709,6 +712,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         workflows=workflow.workflows,
         workflow_runs=workflow.runs,
         workflow_listeners=workflow.listeners,
+        workflow_answers=workflow.answers,
         workflow_replies=AsyncRedisReplySignal(async_redis),
         workflow_resources=workflow.resources,
         workflow_packages=workflow.packages,
@@ -1142,6 +1146,7 @@ class WorkflowParts:
     audit: SqlAuditLog
     connections: ConnectionService
     http_credential_key: bytes
+    answer_key: bytes
     limits: Callable[[], SystemLimits]
     chat_waits: Callable[[UUID], None]
     """Told that a workflow run an agent started has ended."""
@@ -1162,6 +1167,7 @@ class WorkflowSlice:
     http_credentials: HttpCredentialService
     http_sign_in: HttpSignInService
     listeners: WorkflowListeners
+    answers: PublicAnswers
 
 
 def _workflow_slice(
@@ -1232,8 +1238,13 @@ def _workflow_slice(
         stopped=parts.chat_runs.stop_flags.is_stop_requested,
         clock=utcnow,
     )
+    # `runs` is built below, from `steps`.
+    public_answers = PublicAnswers(
+        requests, parts.answer_key, settings.PUBLIC_URL, lambda request: runs.continue_after(request), utcnow
+    )
     steps = StepTools(
         resources=resources,
+        answer_link=public_answers.link,
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
         tools=ServiceWorkflowTools(parts.tools, parts.audit),
         knowledge=RetrievalWorkflowKnowledge(parts.retrieval),
@@ -1318,6 +1329,7 @@ def _workflow_slice(
     )
     return WorkflowSlice(
         listeners=listeners,
+        answers=public_answers,
         workflows=workflows,
         resources=resources,
         packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),

@@ -4,6 +4,8 @@ import type {
   ServiceResponse as Service,
 } from "@/shared/api";
 
+import { formOk } from "./form-check";
+
 type Settings = Record<string, unknown>;
 
 /** What a new step for each service starts with. */
@@ -117,6 +119,8 @@ function fits(field: ServiceField, value: unknown): boolean {
     }
     case "flag":
       return typeof value === "boolean" || /^\s*(true|false)\s*$/i.test(String(value));
+    case "form":
+      return formOk(value);
     case "json":
       if (typeof value !== "string") return true;
       try {

@@ -1,16 +1,32 @@
 """Gmail's operations (spec W11-06)."""
 
 from base64 import urlsafe_b64decode, urlsafe_b64encode
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from email import message_from_bytes, policy
 from email.message import EmailMessage
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 
+from domain.workflows.nodes import settings_problems
 from enums.workflows import NodeType
-from services.workflows.run_contracts import NodeFailedError
+from libs.caller import WorkspaceId
+from services.workflows.run_contracts import (
+    NewRequest,
+    NodeFailedError,
+    NodeWaitingError,
+    RequestState,
+    RunLimits,
+    WorkflowRunId,
+)
 from services.workflows.service_steps import lookup_options
-from tests.unit.services.workflows.test_service_steps import FILE_ID, Page, Web, run
+from services.workflows.step_contracts import Step, StepTools
+from services.workflows.steps import run_step
+from tests.unit.services.workflows.test_service_steps import FILE_ID, SOURCE, Page, Resources, Web, run
+
+RUN_ID = uuid4()
 
 LABELS = {"labels": [{"id": "INBOX", "name": "INBOX"}, {"id": "L1", "name": "News"}]}
 LONG_ID = f"<{'A' * 80}@eurprd04.prod.outlook.com>"
@@ -233,3 +249,111 @@ def test_lookups() -> None:
     assert lookup_options(kind, "aliases", web, None, "") == [("me@x.vn", "me@x.vn"), ("desk@x.vn", "Desk <desk@x.vn>")]
     assert lookup_options(kind, "thread_messages", web, None, "", ["t1"]) == [("m1", "hi")]
     assert lookup_options(kind, "thread_messages", web, None, "", [""]) == []
+
+
+@dataclass
+class Asked:
+    """The questions, and what the step gets of them."""
+
+    kept: list[NewRequest] = field(default_factory=list)
+    now: RequestState = RequestState("pending", None, None)
+    link: str | None = "https://chat.vn/a/tok"
+
+    def create(self, workspace_id: Any, new: NewRequest) -> UUID:
+        del workspace_id
+        self.kept.append(new)
+        return new.id
+
+    def state(self, request_id: UUID) -> RequestState:
+        assert request_id == self.kept[0].id
+        return self.now
+
+
+NOW = datetime(2026, 12, 25, tzinfo=UTC)
+QUESTION = {"operation": "message_ask", "to": "a@x.vn", "subject": "Đăng bài?", "body": "Bài <mới>\nxem nhé"}
+
+
+def ask(asked: Asked, web: Web, earlier: Any = None, **settings: Any) -> dict[str, Any]:
+    unused: Any = None
+    requests: Any = asked
+    deps = StepTools(unused, unused, unused, RunLimits(50, 60, 1), requests=requests, clock=lambda: NOW)
+    resources: Any = Resources(web)
+    deps = replace(deps, answer_link=lambda _: asked.link, resources=resources)
+    given: Any = {**QUESTION, **settings}
+    workspace, run_id = WorkspaceId(uuid4()), WorkflowRunId(RUN_ID)
+    step = Step(workspace, run_id, "s", NodeType.GMAIL, given, {}, earlier=earlier or {})
+    [row] = run_step(step, deps).outputs["items"]
+    return row["json"]
+
+
+def waits(asked: Asked, web: Web, **settings: Any) -> dict[str, Any]:
+    with pytest.raises(NodeWaitingError) as waiting:
+        ask(asked, web, **settings)
+    return waiting.value.outputs
+
+
+def test_a_question_is_sent_once_and_waits_for_the_answer() -> None:
+    web, asked = Web({"/messages/send": SENT}), Asked()
+    kept = waits(asked, web, approval="double", decline_label="Thôi", wait_hours=2)
+    html = mail(web.sent[0][3]).get_content()
+    assert "Bài &lt;mới&gt;<br>xem nhé" in html
+    assert html.index('href="https://chat.vn/a/tok?approved=false"') < html.index("?approved=true")
+    assert ">Thôi</a>" in html
+    assert ">Approve</a>" in html
+    [question] = asked.kept
+    assert (question.kind, question.message) == ("mail", QUESTION["body"])
+    assert question.expires_at == NOW + timedelta(hours=2)
+    assert question.details == {"answer_type": "approval", "approval": "double", "title": "Đăng bài?"}
+
+    with pytest.raises(NodeWaitingError):  # woken too early
+        ask(asked, web, earlier=kept)
+    asked.now = RequestState("answered", {"approved": False, "answered_at": "t"}, "mail")
+    row = ask(asked, web, earlier=kept)
+    assert (row["id"], row["approved"], row["text"], row["answered_at"]) == ("m2", False, None, "t")
+    assert (len(web.sent), len(asked.kept)) == (1, 1)
+
+    asked.now = RequestState("expired", None, "timeout")
+    with pytest.raises(NodeFailedError, match="no_answer") as failed:
+        ask(asked, web, earlier=kept)
+    assert not failed.value.retryable
+
+
+def test_a_question_answered_on_its_page_has_one_button() -> None:
+    web, asked = Web({"/messages/send": SENT}), Asked()
+    form = {"type": "object", "properties": {"day": {"type": "string", "format": "date"}}}
+    options = {"button_label": "Điền", "page_title": "Lịch", "submit_label": "Gửi", "page_css": "h1{color:red}"}
+    waits(asked, web, answer_type="form", form=form, **options)
+    html = mail(web.sent[0][3]).get_content()
+    assert html.count("<a ") == 1
+    assert 'href="https://chat.vn/a/tok"' in html
+    assert asked.kept[0].details == {
+        "answer_type": "form",
+        "form": form,
+        "title": "Lịch",
+        "submit_label": "Gửi",
+        "css": "h1{color:red}",
+    }
+
+
+@pytest.mark.parametrize(
+    ("settings", "code"),
+    [
+        ({"to": "a@x.vn, b@x.vn"}, "invalid_value"),
+        ({"answer_type": "form", "form": {"type": "object"}}, "invalid_value"),
+    ],
+)
+def test_a_question_that_cannot_be_asked_sends_nothing(settings: dict[str, Any], code: str) -> None:
+    web = Web({"/messages/send": SENT})
+    with pytest.raises(NodeFailedError, match=code):
+        ask(Asked(), web, **settings)
+    with pytest.raises(NodeFailedError, match="public_url_missing"):
+        ask(Asked(link=None), web)
+    assert web.sent == []
+
+
+def test_a_question_takes_no_list() -> None:
+    settings = {**QUESTION, "credential_id": str(uuid4())}
+    assert list(settings_problems(NodeType.GMAIL, settings)) == []
+    assert list(settings_problems(NodeType.GMAIL, {**settings, "source": SOURCE})) == ["source"]
+    wrong = {**settings, "answer_type": "form", "form": {"type": "object", "properties": {}}}
+    assert list(settings_problems(NodeType.GMAIL, wrong)) == ["form"]

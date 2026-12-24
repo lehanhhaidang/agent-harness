@@ -5771,6 +5771,7 @@
           "name": "price",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "search_by",
@@ -5919,6 +5920,7 @@
           "name": "candlestick",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "coin_id",
@@ -5977,6 +5979,7 @@
           "name": "market_chart",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "search_by",
@@ -6092,6 +6095,7 @@
           "name": "markets",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "currency",
@@ -6224,6 +6228,7 @@
           "name": "coin",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "search_by",
@@ -6386,6 +6391,7 @@
           "name": "coins",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "all",
@@ -6425,6 +6431,7 @@
           "name": "history",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "coin_id",
@@ -6474,6 +6481,7 @@
           "name": "tickers",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "coin_id",
@@ -6583,6 +6591,7 @@
               "columns"
             ]
           },
+          "asks": false,
           "fields": [
             {
               "name": "type",
@@ -6907,6 +6916,7 @@
           "name": "row_create",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "data_source_id",
@@ -7173,6 +7183,7 @@
           "name": "row_get",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "page_id",
@@ -7222,6 +7233,7 @@
           "name": "rows",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "data_source_id",
@@ -7495,6 +7507,7 @@
           "name": "row_update",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "page_id",
@@ -7589,6 +7602,7 @@
           "name": "page_create",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "page_id",
@@ -7810,6 +7824,7 @@
           "name": "page_archive",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "page_id",
@@ -7845,6 +7860,7 @@
           "name": "page_search",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "query",
@@ -7929,6 +7945,7 @@
           "name": "page_markdown",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "page_id",
@@ -7964,6 +7981,7 @@
           "name": "page_markdown_update",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "page_id",
@@ -8081,6 +8099,7 @@
           "name": "block_append",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "block_id",
@@ -8202,6 +8221,7 @@
           "name": "block_children",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "block_id",
@@ -8283,6 +8303,7 @@
           "name": "block_markdown",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "block_id",
@@ -8318,6 +8339,7 @@
           "name": "data_source",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "data_source_id",
@@ -8353,6 +8375,7 @@
           "name": "data_sources",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "query",
@@ -8437,6 +8460,7 @@
           "name": "database",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "database_id",
@@ -8472,6 +8496,7 @@
           "name": "users",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "all",
@@ -8511,6 +8536,7 @@
           "name": "user",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "user_id",
@@ -8540,6 +8566,7 @@
           "name": "search",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "query",
@@ -8652,6 +8679,7 @@
           "name": "post",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "text",
@@ -8729,6 +8757,7 @@
           "name": "delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "post_id",
@@ -8750,6 +8779,7 @@
           "name": "like",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "post_id",
@@ -8771,6 +8801,7 @@
           "name": "repost",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "post_id",
@@ -8792,6 +8823,7 @@
           "name": "user",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "me",
@@ -8831,6 +8863,7 @@
           "name": "list_add",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "list_id",
@@ -8866,6 +8899,7 @@
           "name": "message",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "user",
@@ -8924,6 +8958,7 @@
           "name": "rows",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9136,6 +9171,7 @@
               "row"
             ]
           },
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9293,6 +9329,7 @@
               "row"
             ]
           },
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9481,6 +9518,7 @@
               "row"
             ]
           },
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9665,6 +9703,7 @@
           "name": "clear",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9812,6 +9851,7 @@
           "name": "remove",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9921,6 +9961,7 @@
           "name": "sheet_create",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -9998,6 +10039,7 @@
           "name": "sheet_delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -10035,6 +10077,7 @@
           "name": "spreadsheet_create",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "title",
@@ -10084,6 +10127,7 @@
           "name": "spreadsheet_delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "spreadsheet_id",
@@ -10113,6 +10157,7 @@
           "name": "message_send",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "to",
@@ -10246,9 +10291,324 @@
           ]
         },
         {
+          "name": "message_ask",
+          "effect": "write",
+          "rows_when": null,
+          "asks": true,
+          "fields": [
+            {
+              "name": "to",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "subject",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "answer_type",
+              "kind": "choice",
+              "required": false,
+              "default": "approval",
+              "choices": [
+                "approval",
+                "text",
+                "form"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "approval",
+              "kind": "choice",
+              "required": false,
+              "default": "single",
+              "choices": [
+                "single",
+                "double"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "approval"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "form",
+              "kind": "form",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "form"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "wait_hours",
+              "kind": "number",
+              "required": false,
+              "default": 720,
+              "choices": [],
+              "low": 1.0,
+              "high": 720.0,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "approve_label",
+              "kind": "text",
+              "required": false,
+              "default": "Approve",
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "approval"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "approve_style",
+              "kind": "choice",
+              "required": false,
+              "default": "primary",
+              "choices": [
+                "primary",
+                "secondary"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "approval"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "decline_label",
+              "kind": "text",
+              "required": false,
+              "default": "Decline",
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "approval"
+                ],
+                "approval": [
+                  "double"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "decline_style",
+              "kind": "choice",
+              "required": false,
+              "default": "secondary",
+              "choices": [
+                "primary",
+                "secondary"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "approval"
+                ],
+                "approval": [
+                  "double"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "button_label",
+              "kind": "text",
+              "required": false,
+              "default": "Respond",
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "text",
+                  "form"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "page_title",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "text",
+                  "form"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "page_text",
+              "kind": "long",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "text",
+                  "form"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "submit_label",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "text",
+                  "form"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "page_css",
+              "kind": "long",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "answer_type": [
+                  "text",
+                  "form"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "sender_name",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
           "name": "message_reply",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10375,6 +10735,7 @@
           "name": "message_get",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10428,6 +10789,7 @@
           "name": "messages",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "all",
@@ -10601,6 +10963,7 @@
           "name": "message_read",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10622,6 +10985,7 @@
           "name": "message_unread",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10643,6 +11007,7 @@
           "name": "message_label_add",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10678,6 +11043,7 @@
           "name": "message_label_remove",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10713,6 +11079,7 @@
           "name": "message_delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "message_id",
@@ -10734,6 +11101,7 @@
           "name": "thread_get",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -10801,6 +11169,7 @@
           "name": "threads",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "all",
@@ -10942,6 +11311,7 @@
           "name": "thread_reply",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -11084,6 +11454,7 @@
           "name": "thread_label_add",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -11119,6 +11490,7 @@
           "name": "thread_label_remove",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -11154,6 +11526,7 @@
           "name": "thread_trash",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -11175,6 +11548,7 @@
           "name": "thread_untrash",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -11196,6 +11570,7 @@
           "name": "thread_delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "thread_id",
@@ -11217,6 +11592,7 @@
           "name": "draft_create",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "subject",
@@ -11367,6 +11743,7 @@
           "name": "draft_get",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "draft_id",
@@ -11402,6 +11779,7 @@
           "name": "drafts",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "all",
@@ -11469,6 +11847,7 @@
           "name": "draft_delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "draft_id",
@@ -11490,6 +11869,7 @@
           "name": "label_create",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "name",
@@ -11546,6 +11926,7 @@
           "name": "label_get",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "label_id",
@@ -11567,6 +11948,7 @@
           "name": "labels",
           "effect": "read",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "all",
@@ -11606,6 +11988,7 @@
           "name": "label_delete",
           "effect": "write",
           "rows_when": null,
+          "asks": false,
           "fields": [
             {
               "name": "label_id",

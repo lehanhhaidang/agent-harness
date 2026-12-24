@@ -153,7 +153,8 @@
         "no_chat": "Không có cuộc chat nào khởi động lần chạy này nên không có ai để trả lời.",
         "chat_closed": "Cuộc chat không còn, bot đang tắt, hoặc người đó không còn được nhắn.",
         "reply_text_only": "Cuộc chat này chỉ nhận chữ, không nhận file hay nút.",
-        "multiple_responses": "Một bước khác đã trả lời lệnh gọi webhook này rồi."
+        "multiple_responses": "Một bước khác đã trả lời lệnh gọi webhook này rồi.",
+        "public_url_missing": "Trang trả lời cần địa chỉ công khai: người vận hành phải đặt PUBLIC_URL."
       }
     }
   }

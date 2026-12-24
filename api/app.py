@@ -62,6 +62,7 @@ from controllers.v1.workflows import router as v1_workflows_router
 from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
 from controllers.widget.session import router as widget_session_router
+from controllers.workflow_answers import router as workflow_answers_router
 from controllers.workflow_forms import router as workflow_forms_router
 from controllers.workflow_hooks import router as workflow_hooks_router
 from extensions.application_services import ApplicationServices, build_application_services
@@ -151,6 +152,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         workflow_resources_router,
         workflow_services_router,
         console_workflow_requests_router,
+        workflow_answers_router,
         workflow_forms_router,
         workflow_hooks_router,
         channel_hooks_router,

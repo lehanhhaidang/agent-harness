@@ -3068,7 +3068,7 @@ export type ExternalSourceBody = {
 /**
  * FieldKind
  */
-export type FieldKind = 'text' | 'long' | 'number' | 'flag' | 'choice' | 'list' | 'json' | 'date' | 'files' | 'rows';
+export type FieldKind = 'text' | 'long' | 'number' | 'flag' | 'choice' | 'list' | 'json' | 'date' | 'files' | 'form' | 'rows';
 
 /**
  * FileRef
@@ -6468,6 +6468,12 @@ export type ServiceFieldResponse = {
  * ServiceOperationResponse
  */
 export type ServiceOperationResponse = {
+    /**
+     * Asks
+     *
+     * Waits for a person's answer. Takes no `source`.
+     */
+    asks: boolean;
     effect: Effect;
     /**
      * Fields
@@ -8183,6 +8189,26 @@ export type WorkflowAnswerBody = {
 };
 
 /**
+ * WorkflowAnswerSubmission
+ */
+export type WorkflowAnswerSubmission = {
+    /**
+     * Approved
+     *
+     * For an approval: the button that was pressed.
+     */
+    approved?: boolean | null;
+    /**
+     * Values
+     *
+     * `text`, or the values of the form.
+     */
+    values?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
  * WorkflowBotPatchBody
  *
  * Only the sent fields change.
@@ -8423,6 +8449,40 @@ export type WorkflowNodeStateResponse = {
      */
     started_at: string | null;
     status: NodeRunStatus;
+};
+
+/**
+ * WorkflowQuestionResponse
+ */
+export type WorkflowQuestionResponse = {
+    /**
+     * Answer Type
+     */
+    answer_type: 'approval' | 'text' | 'form';
+    /**
+     * Css
+     */
+    css: string | null;
+    /**
+     * Form
+     *
+     * The form's fields, as a JSON Schema object.
+     */
+    form: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Submit Label
+     */
+    submit_label: string | null;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -17673,6 +17733,72 @@ export type StartPublicStandaloneSessionResponses = {
 };
 
 export type StartPublicStandaloneSessionResponse = StartPublicStandaloneSessionResponses[keyof StartPublicStandaloneSessionResponses];
+
+export type GetWorkflowQuestionData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/workflow-answers/{token}';
+};
+
+export type GetWorkflowQuestionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowQuestionError = GetWorkflowQuestionErrors[keyof GetWorkflowQuestionErrors];
+
+export type GetWorkflowQuestionResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowQuestionResponse;
+};
+
+export type GetWorkflowQuestionResponse = GetWorkflowQuestionResponses[keyof GetWorkflowQuestionResponses];
+
+export type AnswerWorkflowQuestionData = {
+    body: WorkflowAnswerSubmission;
+    headers?: {
+        /**
+         * User-Agent
+         */
+        'user-agent'?: string;
+    };
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/workflow-answers/{token}';
+};
+
+export type AnswerWorkflowQuestionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AnswerWorkflowQuestionError = AnswerWorkflowQuestionErrors[keyof AnswerWorkflowQuestionErrors];
+
+export type AnswerWorkflowQuestionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AnswerWorkflowQuestionResponse = AnswerWorkflowQuestionResponses[keyof AnswerWorkflowQuestionResponses];
 
 export type GetWorkflowFormData = {
     body?: never;

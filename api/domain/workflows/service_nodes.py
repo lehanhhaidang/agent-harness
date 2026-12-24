@@ -5,7 +5,7 @@ and the values a run gives to an operation all read the same declaration.
 """
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -13,6 +13,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
+from domain.inputs.forms import InputProblemError, check_schema
 from domain.workflows.collections import Binding
 from domain.workflows.values import Scope, as_text, fill, fill_typed, resolve
 from enums.workflows import Effect
@@ -34,6 +35,8 @@ class FieldKind(StrEnum):
     DATE = "date"
     FILES = "files"
     """One variable that holds a file or the items of a step that makes files."""
+    FORM = "form"
+    """The fields of a form, as a JSON Schema object, or one variable that holds one."""
     ROWS = "rows"
     """A list of small forms, or one variable that holds a list of objects."""
 
@@ -72,6 +75,8 @@ class ServiceOperation:
     effect: Effect = Effect.READ
     rows_when: Mapping[str, tuple[Any, ...]] | None = None
     """Works on the rows of `source` while the named fields have these values, so it needs one."""
+    asks: bool = False
+    """Sends a question and waits for its answer. Once, without a `source`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +126,7 @@ class Service:
         if source is None:
             if operation.rows_when is not None and _matches(operation.rows_when, operation.fields, settings):
                 yield ("source", "setting_required")
-        elif not _is_binding(source):
+        elif operation.asks or not _is_binding(source):
             yield "source"
 
 
@@ -165,7 +170,7 @@ def _fits(given: ServiceField, value: Any) -> bool:
         return value in given.choices
     if given.kind is FieldKind.ROWS:
         return isinstance(value, list) and all(_row_fits(given.columns, row) for row in value)
-    if given.kind not in {FieldKind.NUMBER, FieldKind.FLAG, FieldKind.JSON, FieldKind.FILES}:
+    if given.kind not in _CONVERTERS:
         return isinstance(value, str) or (given.kind is FieldKind.LIST and isinstance(value, list))
     try:
         _convert(given, value)
@@ -229,21 +234,13 @@ def _filled(kind: FieldKind, raw: Any, scope: Scope) -> Any:
 
 
 def _convert(given: ServiceField, value: Any) -> Any:
-    match given.kind:
-        case FieldKind.NUMBER:
-            return _number(given, value)
-        case FieldKind.FLAG:
-            return _flag(given, value)
-        case FieldKind.LIST:
-            return _list(value)
-        case FieldKind.FILES:
-            return _files(given, value)
-        case FieldKind.JSON:
-            return _json(given, value)
-        case FieldKind.CHOICE if value not in given.choices:
-            raise InvalidValueError(given.name)
-        case _:
-            return as_text(value)
+    if convert := _CONVERTERS.get(given.kind):
+        return convert(given, value)
+    if given.kind is FieldKind.LIST:
+        return _list(value)
+    if given.kind is FieldKind.CHOICE and value not in given.choices:
+        raise InvalidValueError(given.name)
+    return as_text(value)
 
 
 def _number(given: ServiceField, value: Any) -> int | float:
@@ -279,6 +276,15 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else [value]
 
 
+def _form(given: ServiceField, value: Any) -> dict[str, Any]:
+    schema = _json(given, value)
+    try:
+        check_schema(schema if isinstance(schema, dict) else {}, secrets_allowed=False)
+    except InputProblemError as error:
+        raise InvalidValueError(given.name) from error
+    return schema
+
+
 def _files(given: ServiceField, value: Any) -> list[dict[str, Any]]:
     entries = value if isinstance(value, list) else [value]
     if not all(isinstance(entry, dict) for entry in entries):
@@ -293,3 +299,12 @@ def _json(given: ServiceField, value: Any) -> Any:
         return json.loads(value)
     except ValueError as error:
         raise InvalidValueError(given.name) from error
+
+
+_CONVERTERS: Mapping[FieldKind, Callable[[ServiceField, Any], Any]] = {
+    FieldKind.NUMBER: _number,
+    FieldKind.FLAG: _flag,
+    FieldKind.JSON: _json,
+    FieldKind.FORM: _form,
+    FieldKind.FILES: _files,
+}
