@@ -957,6 +957,7 @@ export const zFieldKind = z.enum([
     'json',
     'date',
     'files',
+    'form',
     'rows'
 ]);
 
@@ -2950,6 +2951,7 @@ export const zServiceFieldResponse = z.object({
  * ServiceOperationResponse
  */
 export const zServiceOperationResponse = z.object({
+    asks: z.boolean(),
     effect: zEffect,
     fields: z.array(zServiceFieldResponse),
     name: z.string(),
@@ -4210,6 +4212,14 @@ export const zWorkflowAnswerBody = z.object({
 });
 
 /**
+ * WorkflowAnswerSubmission
+ */
+export const zWorkflowAnswerSubmission = z.object({
+    approved: z.boolean().nullish(),
+    values: z.record(z.string(), z.unknown()).optional()
+});
+
+/**
  * WorkflowBotPatchBody
  *
  * Only the sent fields change.
@@ -4301,6 +4311,22 @@ export const zWorkflowNodeStateResponse = z.object({
     key: z.string(),
     started_at: z.iso.datetime().nullable(),
     status: zNodeRunStatus
+});
+
+/**
+ * WorkflowQuestionResponse
+ */
+export const zWorkflowQuestionResponse = z.object({
+    answer_type: z.enum([
+        'approval',
+        'text',
+        'form'
+    ]),
+    css: z.string().nullable(),
+    form: z.record(z.string(), z.unknown()).nullable(),
+    submit_label: z.string().nullable(),
+    text: z.string(),
+    title: z.string()
 });
 
 /**
@@ -7409,6 +7435,30 @@ export const zStartPublicStandaloneSessionPath = z.object({
  * Successful Response
  */
 export const zStartPublicStandaloneSessionResponse = zControllersWidgetSessionSessionResponse;
+
+export const zGetWorkflowQuestionPath = z.object({
+    token: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowQuestionResponse = zWorkflowQuestionResponse;
+
+export const zAnswerWorkflowQuestionBody = zWorkflowAnswerSubmission;
+
+export const zAnswerWorkflowQuestionHeaders = z.object({
+    'user-agent': z.string().optional().default('')
+});
+
+export const zAnswerWorkflowQuestionPath = z.object({
+    token: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zAnswerWorkflowQuestionResponse = z.void();
 
 export const zGetWorkflowFormPath = z.object({
     token: z.string()

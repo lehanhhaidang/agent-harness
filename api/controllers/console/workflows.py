@@ -90,6 +90,7 @@ class ServiceOperationResponse(BaseModel):
     name: str
     effect: Effect
     rows_when: dict[str, list[Any]] | None = Field(description="Needs `source` while the fields have these values.")
+    asks: bool = Field(description="Waits for a person's answer. Takes no `source`.")
     fields: list[ServiceFieldResponse]
 
 
@@ -151,6 +152,7 @@ def _service(service: Service) -> ServiceResponse:
                 name=op.name,
                 effect=op.effect,
                 rows_when=None if op.rows_when is None else {k: list(v) for k, v in op.rows_when.items()},
+                asks=op.asks,
                 fields=[_field(f) for f in op.fields],
             )
             for op in service.operations

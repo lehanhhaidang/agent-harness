@@ -66,15 +66,24 @@ export function StartFields({
   schema,
   issue,
   onChange,
+  label,
+  hint,
 }: {
   schema: Partial<FormSchema> | undefined;
   issue: FieldIssue;
   onChange: (schema: ReturnType<typeof schemaOf>) => void;
+  /** Of another form than the one Start asks. */
+  label?: string;
+  hint?: string;
 }) {
   const { t } = useTranslation();
   const rows = rowsOf(schema);
   return (
-    <Group label={t("workflows.start.inputs")} hint={t("workflows.start.inputsHint")} issue={issue}>
+    <Group
+      label={label ?? t("workflows.start.inputs")}
+      hint={label ? hint : t("workflows.start.inputsHint")}
+      issue={issue}
+    >
       <RowList
         items={rows}
         blank={(): FieldRow => ({

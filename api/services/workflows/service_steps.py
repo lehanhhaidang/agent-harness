@@ -1,7 +1,9 @@
 """Run the steps of outside services (spec W11-01)."""
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import timedelta
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -9,15 +11,16 @@ from domain.workflows.collections import Binding, CollectionContext, CollectionE
 from domain.workflows.rows import Output, Rows
 from domain.workflows.service_catalog import SERVICES
 from domain.workflows.service_nodes import InvalidValueError, Service, fields_of, values_for
-from enums.workflows import Effect, NodeType
+from enums.workflows import Effect, NodeType, WorkflowRequestStatus
 from libs.caller import WorkspaceId
 from services.http_credentials.contracts import HttpAuth, HttpCredentialId, HttpCredentialNotFoundError
+from services.workflows.asking import wait_for
 from services.workflows.file_operations import read_file
 from services.workflows.integrations import INTEGRATIONS
 from services.workflows.integrations.base import Api, Call, Choice, Integration, Row
 from services.workflows.resource_steps import once
 from services.workflows.resources import ResourceHttp, WorkflowResources
-from services.workflows.run_contracts import NodeFailedError, NodeResult
+from services.workflows.run_contracts import ASKS_BY_MAIL, NewRequest, NodeFailedError, NodeResult, NodeWaitingError
 from services.workflows.step_contracts import Step, StepTools
 from services.workflows.transform_steps import source_rows
 
@@ -67,6 +70,10 @@ def _execute(step: Step, deps: StepTools, service: Service, out: Output) -> Node
     def read(row: Row) -> tuple[str, bytes]:
         return read_file(step, resources, row)
 
+    if operation.asks:
+        send = partial(integration.asks[operation.name], Call(api, every[0], save, read))
+        out.emit(_answer(step, deps, send, every[0]), [])
+        return NodeResult({"items": out.rows, "count": 1}, "out")
     run = integration.operations[operation.name]
     if operation.name in integration.at_once:
         if every:
@@ -77,6 +84,47 @@ def _execute(step: Step, deps: StepTools, service: Service, out: Output) -> Node
     result = {"items": out.rows, "count": len(out.rows)}
     out.context.check(result)
     return NodeResult(result, "out")
+
+
+NO_ANSWER: Mapping[str, Any] = {"approved": None, "text": None, "form": None, "answered_at": None}
+
+
+def _answer(step: Step, deps: StepTools, send: Callable[[str], Row], values: Mapping[str, Any]) -> Row:
+    """Send the question once, then wait until someone answers on its page (spec W11-08)."""
+    if deps.requests is None or deps.answer_link is None:
+        raise NodeFailedError("ask_unavailable")
+    if question := step.earlier.get("request_id"):
+        state = deps.requests.state(UUID(str(question)))
+        if state.status == WorkflowRequestStatus.PENDING:
+            raise NodeWaitingError(UUID(str(question)), step.earlier)
+        if state.status != WorkflowRequestStatus.ANSWERED:
+            raise NodeFailedError("no_answer", "Nobody answered in time.", retryable=False)
+        return {**step.earlier["sent"], **NO_ANSWER, **(state.answer or {})}
+    link = deps.answer_link(step.reserved_id)
+    if link is None:
+        raise NodeFailedError(
+            "public_url_missing", "The answer page needs a public address: set PUBLIC_URL.", retryable=False
+        )
+    shown = {
+        "answer_type": values["answer_type"],
+        "approval": values.get("approval"),
+        "form": values.get("form"),
+        "title": values.get("page_title") or values.get("subject"),
+        "text": values.get("page_text"),
+        "submit_label": values.get("submit_label"),
+        "css": values.get("page_css"),
+    }
+    sent = send(link)
+    asked = NewRequest(
+        id=step.reserved_id,
+        run_id=step.run_id,
+        node_key=step.key,
+        kind=ASKS_BY_MAIL,
+        message=str(values["body"]),
+        details={name: value for name, value in shown.items() if value is not None},
+        expires_at=deps.clock() + timedelta(hours=float(values["wait_hours"])),
+    )
+    wait_for(step, deps, asked, {"sent": sent})
 
 
 def _emit(out: Output, found: Iterable[Any], parents: Rows) -> None:

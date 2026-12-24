@@ -777,6 +777,7 @@ class WorkflowAgents(Protocol):
 
 
 ASKS_THE_PERSON = "reply"
+ASKS_BY_MAIL = "mail"
 """The kind of a question to the person chatting; admins decide every other kind."""
 CHAT_RESTARTED = "chat_restarted"
 """The error of a Reply step whose question the person left with `/new`."""

@@ -1,6 +1,7 @@
 import { TRANSFORM_DEFAULTS, transformProblems, structuredPaths } from "./transform-config";
 import { resourceDefaults, resourceProblems } from "./resource-config";
 import { controlDefaults, controlProblems, webhookProblems } from "./control-config";
+import { formOk } from "./form-check";
 import { serviceDefaults, serviceProblems } from "./service-config";
 /**
  * What blocks publishing a workflow, found in the browser as the admin edits (spec P4-06, item 4).
@@ -33,7 +34,6 @@ type Found = string | [setting: string, code: string];
 const REFERENCE = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)((?:\.[A-Za-z0-9_]+)*)\s*\}\}/g;
 const WHOLE_REFERENCE = /^\{\{\s*[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)*\s*\}\}$/;
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
-const FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
 const STEP_TYPES: readonly NodeKind[] = ["agent", "llm", "tool"];
 const TOOL_MODES = ["allow", "approval"];
 export const OPERATORS = [
@@ -50,7 +50,6 @@ const UNARY = ["is_empty", "is_not_empty"];
 const ASK_KINDS = ["approval", "confirm", "choose", "form"];
 /** What the public form shows above its fields, and how long each may be. */
 const FORM_TEXT = { title: 200, description: 2000 };
-const FIELD_TYPES = ["string", "number", "integer", "boolean", "array"];
 export const LIMITS = {
   buttonRows: 5,
   buttonsInRow: 5,
@@ -63,8 +62,6 @@ export const LIMITS = {
   waitHours: 720,
   loopRounds: 100,
   loopWaitSeconds: 3600,
-  fields: 10,
-  fieldText: 200,
   options: [2, 10],
   optionId: 64,
   optionLabel: 100,
@@ -336,30 +333,6 @@ function isZone(name: unknown): boolean {
   } catch {
     return false;
   }
-}
-
-/** The subset of form schemas the API accepts for Start inputs and Ask forms. */
-function formOk(schema: unknown): boolean {
-  if (!isObject(schema) || schema.type !== "object" || !isObject(schema.properties)) return false;
-  const allowed = new Set(["type", "properties", "required", "title", "description"]);
-  if (Object.keys(schema).some((key) => !allowed.has(key))) return false;
-  const properties = schema.properties;
-  const fields = Object.entries(properties);
-  if (fields.length < 1 || fields.length > LIMITS.fields) return false;
-  const required = or(schema.required, []);
-  if (!Array.isArray(required) || required.some((name) => !(String(name) in properties)))
-    return false;
-  return fields.every(
-    ([name, field]) =>
-      FIELD_NAME.test(name) &&
-      isObject(field) &&
-      FIELD_TYPES.includes(String(field.type)) &&
-      ["title", "description"].every(
-        (key) =>
-          !(key in field) ||
-          (typeof field[key] === "string" && field[key].length <= LIMITS.fieldText),
-      ),
-  );
 }
 
 /** The public form shows `inputs`, so it needs at least one. */

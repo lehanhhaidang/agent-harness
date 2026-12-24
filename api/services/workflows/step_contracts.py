@@ -88,4 +88,6 @@ class StepTools:
     woken: Callable[[WorkflowRunId], None] | None = None
     """Tells the caller of a waiting webhook to look for its answer."""
 
+    answer_link: Callable[[UUID], str | None] | None = None
+    """The public page of a question by its id; None without a public address."""
     resources: "WorkflowResources | None" = None

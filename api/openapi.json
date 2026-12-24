@@ -5347,6 +5347,7 @@
           "json",
           "date",
           "files",
+          "form",
           "rows"
         ],
         "title": "FieldKind",
@@ -10932,6 +10933,11 @@
       },
       "ServiceOperationResponse": {
         "properties": {
+          "asks": {
+            "description": "Waits for a person's answer. Takes no `source`.",
+            "title": "Asks",
+            "type": "boolean"
+          },
           "effect": {
             "$ref": "#/components/schemas/Effect"
           },
@@ -10967,6 +10973,7 @@
           "name",
           "effect",
           "rows_when",
+          "asks",
           "fields"
         ],
         "title": "ServiceOperationResponse",
@@ -13700,6 +13707,30 @@
         "title": "WorkflowAnswerBody",
         "type": "object"
       },
+      "WorkflowAnswerSubmission": {
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an approval: the button that was pressed.",
+            "title": "Approved"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "`text`, or the values of the form.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "title": "WorkflowAnswerSubmission",
+        "type": "object"
+      },
       "WorkflowBotPatchBody": {
         "description": "Only the sent fields change.",
         "properties": {
@@ -14118,6 +14149,72 @@
           "finished_at"
         ],
         "title": "WorkflowNodeStateResponse",
+        "type": "object"
+      },
+      "WorkflowQuestionResponse": {
+        "properties": {
+          "answer_type": {
+            "enum": [
+              "approval",
+              "text",
+              "form"
+            ],
+            "title": "Answer Type",
+            "type": "string"
+          },
+          "css": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Css"
+          },
+          "form": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The form's fields, as a JSON Schema object.",
+            "title": "Form"
+          },
+          "submit_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submit Label"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_type",
+          "title",
+          "text",
+          "submit_label",
+          "form",
+          "css"
+        ],
+        "title": "WorkflowQuestionResponse",
         "type": "object"
       },
       "WorkflowRequestResponse": {
@@ -29160,6 +29257,103 @@
         "summary": "Start Public Standalone Session",
         "tags": [
           "widget"
+        ]
+      }
+    },
+    "/workflow-answers/{token}": {
+      "get": {
+        "description": "What the page asks. `404` for a link that does not work (any more), `409` once it was answered.",
+        "operationId": "get_workflow_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowQuestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Question",
+        "tags": [
+          "workflow answers"
+        ]
+      },
+      "post": {
+        "description": "Answer once; the run goes on. `404` and `409` as for reading, `422` for an answer that does not fit.",
+        "operationId": "answer_workflow_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "user-agent",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "User-Agent",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowAnswerSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Workflow Question",
+        "tags": [
+          "workflow answers"
         ]
       }
     },

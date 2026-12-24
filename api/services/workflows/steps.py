@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
-from typing import Any
+from typing import Any, NoReturn
 from uuid import UUID, uuid4
 
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
@@ -24,6 +24,7 @@ from domain.workflows.values import (
 )
 from enums.workflows import NodeType, WorkflowRequestStatus
 from services.channels.contracts import MENU_CALLBACK_PREFIX, QUESTION_CALLBACK_PREFIX, LinkButton, ValueButton
+from services.workflows.asking import wait_for
 from services.workflows.control import CONTROL_RUNNERS
 from services.workflows.file_operations import read_file
 from services.workflows.resource_steps import RESOURCE_RUNNERS
@@ -324,11 +325,8 @@ def _reply(step: Step, deps: StepTools) -> NodeResult:
 UNANSWERED: Mapping[str, Any] = {"answer": None, "button": None}
 
 
-def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any], asked: Callable[[], None] | None) -> None:
+def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any], asked: Callable[[], None] | None) -> NoReturn:
     """Store the question that was just sent and wait. Raises `NodeWaitingError`."""
-    if deps.requests is None:
-        raise NodeFailedError("ask_unavailable")
-    requests, later = deps.requests, deps.later
     question = NewRequest(
         id=step.reserved_id,
         run_id=step.run_id,
@@ -339,16 +337,7 @@ def _ask_person(step: Step, deps: StepTools, outputs: Mapping[str, Any], asked: 
         expires_at=deps.clock() + timedelta(minutes=int(step.settings.get("wait_minutes", 60))),
         conversation_id=step.chat,
     )
-    created = requests.create(step.workspace_id, question)
-
-    def asleep() -> None:
-        if asked is not None:
-            asked()
-        # An answer that came before the run slept had nobody to wake.
-        if later is not None and requests.state(created).status != WorkflowRequestStatus.PENDING:
-            later(step.run_id, 0)
-
-    raise NodeWaitingError(created, {**outputs, "request_id": str(created)}, then=asleep)
+    wait_for(step, deps, question, outputs, asked)
 
 
 def _answered(step: Step, deps: StepTools, question: UUID) -> NodeResult:

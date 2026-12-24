@@ -93,6 +93,8 @@ class Call:
 
 
 type Run = Callable[[Call], Iterable[Row]]
+type Ask = Callable[[Call, str], Row]
+"""Sends a question that is answered at an address; returns what the service said."""
 type Lookup = Callable[[Api, str, Sequence[str]], Iterable[Choice]]
 """From the text typed so far, and the settings the list depends on."""
 
@@ -105,6 +107,7 @@ class Integration:
     headers: Mapping[str, str] = field(default_factory=dict)
     at_once: frozenset[str] = frozenset()
     """Operations that run once for all rows of the source, not once per row."""
+    asks: Mapping[str, Ask] = field(default_factory=dict)
 
 
 def iso(milliseconds: float) -> str:
