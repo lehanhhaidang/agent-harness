@@ -14,6 +14,7 @@ from typing import Any, Literal, NewType, Protocol
 from uuid import UUID
 
 from domain.workflows.graph import Problem
+from enums.apps import AppUseKind
 from enums.workflows import RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 
@@ -96,6 +97,13 @@ class TriggerTarget:
     name: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class WorkflowUse:
+    kind: AppUseKind
+    id: UUID
+    name: str
+
+
 TokenUse = Literal["webhook", "form"]
 
 
@@ -153,8 +161,12 @@ class WorkflowStore(Protocol):
         """Turning on is a conditional write on `published_version IS NOT NULL`; raises `NotPublishedError`."""
         ...
 
+    def uses(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> tuple["WorkflowUse", ...]:
+        """The agents and other workflows that call it. Raises `WorkflowNotFoundError`."""
+        ...
+
     def delete(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> None:
-        """Deletes the workflow with its versions."""
+        """Deletes the workflow with its versions. Raises `WorkflowNotFoundError` or `WorkflowInUseError`."""
         ...
 
     def set_next_run(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, at: datetime | None) -> None: ...
@@ -208,6 +220,20 @@ class WorkflowsError(Exception):
 
 class WorkflowNotFoundError(WorkflowsError):
     message = "This workflow does not exist."
+
+
+class WorkflowInUseError(WorkflowsError):
+    """Something calls the workflow, so it was not deleted."""
+
+    message = "Something still uses this workflow. Remove it there first."
+
+    def __init__(self, used_by: tuple[WorkflowUse, ...]) -> None:
+        super().__init__()
+        self.used_by = used_by
+
+
+class WorkflowOffError(WorkflowsError):
+    message = "This workflow is off."
 
 
 class VersionNotFoundError(WorkflowsError):

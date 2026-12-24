@@ -431,7 +431,7 @@ REGISTRY = register(
         Definition(
             NodeType.START,
             "flow",
-            frozenset({"inputs", "time", "trigger", "body"}),
+            frozenset({"inputs", "time", "trigger", "body", "caller"}),
             _check_start,
             input_ports=(),
             summary=("schedule", "webhook", "form"),

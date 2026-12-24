@@ -19,9 +19,9 @@ from services.tools.contracts import ToolDefinition, ToolsError
 
 AttachmentId = NewType("AttachmentId", UUID)
 
-UnavailableReason = Literal["missing_credentials", "not_approved", "removed"]
+UnavailableReason = Literal["missing_credentials", "not_approved", "removed", "workflow_off"]
 """Why an attached tool cannot run: its plugin has no credentials, its MCP tool waits for (another) approval,
-or nothing provides it any more."""
+nothing provides it any more, or its workflow is off."""
 
 
 class Unset(Enum):

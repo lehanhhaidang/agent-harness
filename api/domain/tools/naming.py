@@ -17,8 +17,8 @@ MAX_TOOL_NAME = 64
 MAX_IDENTIFIER = 24
 HASH_CHARS = 6
 SEPARATOR = "__"
-RESERVED_IDENTIFIERS = frozenset({"http", "app", "mcp"})
-"""Prefixes of HTTP tools and apps as tools, and one kept free for MCP."""
+RESERVED_IDENTIFIERS = frozenset({"http", "app", "mcp", "workflow"})
+"""Prefixes of HTTP tools, apps, and workflows as tools, and one kept free for MCP."""
 
 _UNSAFE = re.compile(r"[^a-zA-Z0-9_-]")
 

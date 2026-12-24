@@ -7,3 +7,4 @@ export { McpServersPage } from "./mcp-servers";
 export { type FieldKind, type SchemaField, schemaFields } from "./schema-fields";
 export { useToolsToReview } from "./tool-queries";
 export { ToolsLayout } from "./tools-layout";
+export { WorkflowsAsToolsPage } from "./workflows-as-tools";

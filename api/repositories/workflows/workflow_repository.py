@@ -11,10 +11,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from domain.workflows.graph import triggers_of
+from enums.apps import AppUseKind
+from enums.tools import ToolSource
 from enums.workflows import RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.clock import utcnow
-from models import Workflow, WorkflowRun, WorkflowVersion
+from models import App, AppToolAttachment, Workflow, WorkflowRun, WorkflowTool, WorkflowVersion
+from repositories.tool_policy.attachment_repository import detach_source
 from repositories.workspace_access import workspace_open
 from services.workflows.contracts import (
     DraftConflictError,
@@ -27,10 +30,12 @@ from services.workflows.contracts import (
     VersionRecord,
     VersionSummary,
     WorkflowId,
+    WorkflowInUseError,
     WorkflowNameTakenError,
     WorkflowNotFoundError,
     WorkflowRecord,
     WorkflowSummary,
+    WorkflowUse,
 )
 from services.workflows.packages import PackageError, Receipt
 
@@ -235,8 +240,21 @@ class SqlWorkflowStore:
                 _row(session, workspace_id, workflow_id)
                 raise NotPublishedError
 
+    def uses(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> tuple[WorkflowUse, ...]:
+        with self._sessions() as session:
+            mine = select(Workflow.id).where(Workflow.workspace_id == workspace_id, Workflow.id == workflow_id)
+            if session.scalar(mine) is None:
+                raise WorkflowNotFoundError
+            return _uses(session, workspace_id, workflow_id, _tool(session, workspace_id, workflow_id))
+
     def delete(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> None:
         with self._sessions.begin() as session:
+            tool = _tool(session, workspace_id, workflow_id)
+            if used_by := _uses(session, workspace_id, workflow_id, tool):
+                raise WorkflowInUseError(used_by)
+            if tool is not None:
+                # Hidden agents of workflows may keep a tool their node no longer names.
+                detach_source(session, workspace_id, ToolSource.WORKFLOW, tool.id)
             statement = delete(Workflow).where(Workflow.workspace_id == workspace_id, Workflow.id == workflow_id)
             if _changed(session, statement) == 0:
                 raise WorkflowNotFoundError
@@ -346,3 +364,61 @@ def _version_summary(row: WorkflowVersion) -> VersionSummary:
         published_by=AccountId(row.published_by) if row.published_by else None,
         published_at=row.created_at,
     )
+
+
+def _tool(session: Session, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> WorkflowTool | None:
+    """The tool through which agents call the workflow."""
+    return session.scalar(
+        select(WorkflowTool).where(WorkflowTool.workspace_id == workspace_id, WorkflowTool.workflow_id == workflow_id)
+    )
+
+
+def _uses(
+    session: Session, workspace_id: WorkspaceId, workflow_id: WorkflowId, tool: WorkflowTool | None
+) -> tuple[WorkflowUse, ...]:
+    """Agents with the tool, then workflows whose draft or live version calls the workflow or names the tool.
+
+    An agent defined in a workflow step is found through that workflow, so its hidden app is not listed."""
+    agents = (
+        select(App.id, App.name)
+        .join(AppToolAttachment, AppToolAttachment.app_id == App.id)
+        .where(
+            App.workspace_id == workspace_id,
+            App.managed.is_(None),
+            AppToolAttachment.source == ToolSource.WORKFLOW,
+            AppToolAttachment.source_id == (str(tool.id) if tool else ""),
+        )
+        .order_by(App.name)
+    )
+    others = (
+        select(Workflow.id, Workflow.name, Workflow.draft, WorkflowVersion.graph)
+        .outerjoin(
+            WorkflowVersion,
+            and_(WorkflowVersion.workflow_id == Workflow.id, WorkflowVersion.version == Workflow.published_version),
+        )
+        .where(Workflow.workspace_id == workspace_id, Workflow.id != workflow_id)
+        .order_by(Workflow.name)
+    )
+    name = tool.name if tool else None
+    return (
+        *(WorkflowUse(AppUseKind.AGENT, key, title) for key, title in session.execute(agents)),
+        *(
+            WorkflowUse(AppUseKind.WORKFLOW, key, title)
+            for key, title, *graphs in session.execute(others)
+            if any(_calls((graph or {}).get("nodes", []), str(workflow_id), name) for graph in graphs)
+        ),
+    )
+
+
+def _calls(value: Any, workflow_id: str, tool: str | None) -> bool:
+    """Whether settings, also those of a step inside another, run the workflow or give an agent its tool."""
+    if isinstance(value, list):
+        return any(_calls(item, workflow_id, tool) for item in value)
+    if not isinstance(value, Mapping):
+        return False
+    if str(value.get("workflow_id")).lower() == workflow_id:
+        return True
+    tools = value.get("tools")
+    if tool and isinstance(tools, list) and any(isinstance(t, Mapping) and t.get("name") == tool for t in tools):
+        return True
+    return any(_calls(item, workflow_id, tool) for item in value.values())

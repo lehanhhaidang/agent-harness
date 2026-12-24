@@ -47,12 +47,15 @@ from services.workflows.contracts import (
     TriggerTarget,
     WorkflowId,
     WorkflowLimits,
+    WorkflowOffError,
     WorkflowsError,
     WorkflowStore,
 )
 from services.workflows.run_contracts import (
+    NO_CALLER,
     SILENT,
     TERMINAL,
+    AgentStart,
     AlreadyQueuedError,
     Attempt,
     InvalidInputsError,
@@ -348,6 +351,7 @@ class WorkflowRunService:
             "body": dict(request.body or {}),
             "time": self.clock().isoformat(),
             "trigger": trigger.value,
+            "caller": dict(NO_CALLER),
         }
 
     def recent(
@@ -481,6 +485,7 @@ class WorkflowRunService:
     def _skip_schedule(self, target: TriggerTarget, graph: Graph, reason: str) -> None:
         """Leave a line in the history, so that a schedule that starts nothing does not look broken."""
         start = {"inputs": {}, "body": {}, "time": self.clock().isoformat(), "trigger": RunTrigger.SCHEDULE.value}
+        start["caller"] = dict(NO_CALLER)
         version = target.published_version
         self.runs.create(
             target.workspace_id,
@@ -490,6 +495,30 @@ class WorkflowRunService:
     def forget_old_runs(self) -> int:
         cutoff = self.clock() - timedelta(days=self.steps.limits.retention_days())
         return self.runs.forget_before(cutoff)
+
+    def start_for_agent(self, start: AgentStart) -> WorkflowRunId:
+        """Queue the published version for a tool call. The same `reserved_id` again is the run it started.
+
+        Raises `WorkflowOffError`, `InvalidInputsError`, `TooManyRunsError`, or another `WorkflowsError`."""
+        if self.runs.load(start.reserved_id) is not None:
+            return start.reserved_id
+        summary = self.workflows.get(start.workspace_id, start.workflow_id).summary
+        if not summary.enabled or summary.published_version is None:
+            raise WorkflowOffError
+        target = TriggerTarget(start.workspace_id, start.workflow_id, True, summary.published_version, None)
+        graph = self._published(target)
+        try:
+            return self._start_system(
+                target,
+                graph,
+                RunTrigger.AGENT,
+                reserved_id=start.reserved_id,
+                inputs=_checked_inputs(graph, start.inputs),
+                caller=start.caller,
+                execution={"ancestors": list(start.chain), "origin": dict(start.origin)},
+            )
+        except AlreadyQueuedError:
+            return start.reserved_id
 
     def _published(self, target: TriggerTarget) -> Graph:
         raw = self.workflows.version(target.workspace_id, target.workflow_id, target.published_version or 0).graph
@@ -509,7 +538,8 @@ class WorkflowRunService:
         reserved_id: WorkflowRunId | None = None,
         **given: Mapping[str, Any],
     ) -> WorkflowRunId:
-        """`given` is what the run starts with: a call's `body` or a form's `inputs`."""
+        """`given` is what the run starts with: a call's `body`, a form's `inputs`, an agent's `caller`; and the
+        run's `execution`."""
         if self.runs.count_queued(target.workspace_id, target.workflow_id) >= self.steps.limits.max_queued:
             raise TooManyRunsError
         start = {
@@ -517,9 +547,17 @@ class WorkflowRunService:
             "body": dict(given.get("body", {})),
             "time": self.clock().isoformat(),
             "trigger": trigger.value,
+            "caller": dict(given.get("caller", NO_CALLER)),
         }
         new = NewRun(
-            target.workflow_id, target.published_version, trigger, dump(graph), start, None, reserved_id=reserved_id
+            target.workflow_id,
+            target.published_version,
+            trigger,
+            dump(graph),
+            start,
+            None,
+            dict(given.get("execution", {})),
+            reserved_id=reserved_id,
         )
         run_id = self.runs.create(target.workspace_id, new)
         self.audit.record(
@@ -905,6 +943,7 @@ class WorkflowRunService:
             graph = parse(raw, self.graph_limits.max_nodes(run.workspace_id))
             request = StartRequest(inputs=fill_all(step.settings.get("inputs", {}), step.scope))
             start = self._start_outputs(graph, request, run.summary.trigger)
+            start["caller"] = run.start.get("caller", start["caller"])
         except (GraphShapeError, WorkflowsError, VariableMissingError) as exc:
             raise NodeFailedError("invalid_child_workflow") from exc
         execution = {"parent_id": str(run.summary.id), "ancestors": chain}

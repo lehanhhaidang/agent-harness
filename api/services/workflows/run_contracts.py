@@ -37,7 +37,7 @@ class NewRun:
     trigger: RunTrigger
     graph: Mapping[str, Any]
     start: Mapping[str, Any]
-    """The Start node's outputs: `inputs`, `body`, `time`, `trigger`."""
+    """The Start node's outputs: `inputs`, `body`, `time`, `trigger`, `caller`."""
     started_by: AccountId | None
     execution: Mapping[str, Any] = field(default_factory=dict)
     reserved_id: WorkflowRunId | None = None
@@ -196,6 +196,28 @@ class StartRequest:
     body: Mapping[str, Any] | None = None
     test: bool = False
     """Run the draft instead of the published version."""
+
+
+NO_CALLER: Mapping[str, Any] = {"agent_id": None, "user_id": None, "attributes": {}}
+"""`start.caller` of a run that no agent started."""
+
+
+@dataclass(frozen=True, slots=True)
+class AgentStart:
+    """An agent starts the workflow as a tool (spec W10-02). All but `inputs` comes from stored run state."""
+
+    workspace_id: WorkspaceId
+    workflow_id: WorkflowId
+    reserved_id: WorkflowRunId
+    """The same for the same call, so that a repeated call finds its run."""
+    inputs: Mapping[str, Any]
+    """What the model gave; checked against the Start fields."""
+    caller: Mapping[str, Any]
+    """`start.caller`: who chats, as in `NO_CALLER`."""
+    chain: tuple[str, ...]
+    """Ids of the agents and workflows that led here."""
+    origin: Mapping[str, str]
+    """What the run's page shows about the call: the agent, and the conversation when admins can open it."""
 
 
 # ---------- ports ----------

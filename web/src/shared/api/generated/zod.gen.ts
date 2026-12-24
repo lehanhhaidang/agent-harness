@@ -36,6 +36,16 @@ export const zAddDocumentsBody = z.object({
 });
 
 /**
+ * AgentCallResponse
+ */
+export const zAgentCallResponse = z.object({
+    agent_id: z.uuid(),
+    agent_name: z.string(),
+    chat_agent_id: z.uuid().nullish(),
+    conversation_id: z.uuid().nullish()
+});
+
+/**
  * AllowedChannelUserSchema
  */
 export const zAllowedChannelUserSchema = z.object({
@@ -2670,7 +2680,8 @@ export const zRunTrigger = z.enum([
     'test',
     'schedule',
     'webhook',
-    'form'
+    'form',
+    'agent'
 ]);
 
 /**
@@ -3530,7 +3541,8 @@ export const zToolSource = z.enum([
     'openapi',
     'http',
     'app',
-    'mcp'
+    'mcp',
+    'workflow'
 ]);
 
 /**
@@ -3604,7 +3616,8 @@ export const zApprovalListResponse = z.object({
 export const zUnavailable = z.enum([
     'missing_credentials',
     'not_approved',
-    'removed'
+    'removed',
+    'workflow_off'
 ]);
 
 /**
@@ -4153,6 +4166,7 @@ export const zWorkflowResponse = z.object({
  * WorkflowRunResponse
  */
 export const zWorkflowRunResponse = z.object({
+    called_by: zAgentCallResponse.nullable(),
     created_at: z.iso.datetime(),
     error_code: z.string().nullable(),
     error_message: z.string().nullable(),
@@ -4215,6 +4229,45 @@ export const zWorkflowSummaryResponse = z.object({
     published_version: z.int().nullable(),
     triggers: z.array(zRunTrigger),
     updated_at: z.iso.datetime()
+});
+
+/**
+ * WorkflowToolBody
+ */
+export const zWorkflowToolBody = z.object({
+    description: z.string().min(1).max(2000),
+    name: z.string().min(1).max(60),
+    workflow_id: z.uuid()
+});
+
+/**
+ * WorkflowToolInfoBody
+ */
+export const zWorkflowToolInfoBody = z.object({
+    description: z.string().min(1).max(2000),
+    name: z.string().min(1).max(60)
+});
+
+/**
+ * WorkflowToolResponse
+ */
+export const zWorkflowToolResponse = z.object({
+    description: z.string(),
+    id: z.uuid(),
+    name: z.string(),
+    ready: z.boolean(),
+    tool_name: z.string(),
+    workflow_id: z.uuid(),
+    workflow_name: z.string()
+});
+
+/**
+ * WorkflowUseResponse
+ */
+export const zWorkflowUseResponse = z.object({
+    id: z.uuid(),
+    kind: zAppUseKind,
+    name: z.string()
 });
 
 /**
@@ -6237,6 +6290,40 @@ export const zCreateWorkflowTableBody = zTableSchema;
 export const zCreateWorkflowTableResponse = zTableInfo;
 
 /**
+ * Response List Workflow Tools
+ *
+ * Successful Response
+ */
+export const zListWorkflowToolsResponse = z.array(zWorkflowToolResponse);
+
+export const zCreateWorkflowToolBody = zWorkflowToolBody;
+
+/**
+ * Successful Response
+ */
+export const zCreateWorkflowToolResponse = zWorkflowToolResponse;
+
+export const zDeleteWorkflowToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteWorkflowToolResponse = z.void();
+
+export const zUpdateWorkflowToolBody = zWorkflowToolInfoBody;
+
+export const zUpdateWorkflowToolPath = z.object({
+    tool_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateWorkflowToolResponse = zWorkflowToolResponse;
+
+/**
  * Response List Workflows
  *
  * Successful Response
@@ -6498,6 +6585,17 @@ export const zListUnknownActionsPath = z.object({
  * Successful Response
  */
 export const zListUnknownActionsResponse = z.array(zUnknownAction);
+
+export const zListWorkflowUsesPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Uses
+ *
+ * Successful Response
+ */
+export const zListWorkflowUsesResponse = z.array(zWorkflowUseResponse);
 
 export const zListWorkflowVersionsPath = z.object({
     workflow_id: z.uuid()

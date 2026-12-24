@@ -31,6 +31,7 @@ from services.workflows.contracts import (
     WorkflowRecord,
     WorkflowStore,
     WorkflowSummary,
+    WorkflowUse,
 )
 
 ADDRESS_PATHS: Mapping[TokenUse, str] = {"webhook": "/hooks/workflows", "form": "/f"}
@@ -144,7 +145,12 @@ class WorkflowService:
         self._audit(caller, action, workflow_id)
         return self.store.get(caller.workspace_id, workflow_id)
 
+    def uses(self, caller: AdminCaller, workflow_id: WorkflowId) -> tuple[WorkflowUse, ...]:
+        """What stops working when the workflow is turned off, and keeps it from being deleted."""
+        return self.store.uses(caller.workspace_id, workflow_id)
+
     def delete(self, caller: AdminCaller, workflow_id: WorkflowId) -> None:
+        """Raises `WorkflowInUseError` while an agent or another workflow calls it."""
         self.store.delete(caller.workspace_id, workflow_id)
 
     def address(

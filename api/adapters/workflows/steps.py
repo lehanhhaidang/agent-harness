@@ -97,7 +97,7 @@ class ServiceWorkflowTools:
         definition = next((d for d in self._tools.definitions(workspace_id) if d.name == tool), None)
         if definition is None or definition.admin is not None:
             raise NodeFailedError("tool_not_found", "This tool no longer exists in the workspace.")
-        if tool in NEEDS_CHAT or definition.source is ToolSource.APP:
+        if tool in NEEDS_CHAT or definition.source in (ToolSource.APP, ToolSource.WORKFLOW):
             raise NodeFailedError("tool_needs_chat", "This tool only works in a chat.")
         try:
             arguments = typed_arguments(definition.parameters, arguments)
