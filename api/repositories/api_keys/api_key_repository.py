@@ -28,7 +28,7 @@ class SqlApiKeyStore:
         self, workspace_id: WorkspaceId, deployment_id: DeploymentId, key: NewApiKey, *, max_keys: int
     ) -> ApiKeyRecord:
         with self._sessions.begin() as session:
-            dep = _api_deployment(session, workspace_id, deployment_id, for_update=True)
+            dep = api_deployment(session, workspace_id, deployment_id, for_update=True)
             count = session.scalar(
                 select(func.count()).where(
                     DeploymentApiKey.workspace_id == workspace_id, DeploymentApiKey.deployment_id == dep.id
@@ -51,7 +51,7 @@ class SqlApiKeyStore:
 
     def list_keys(self, workspace_id: WorkspaceId, deployment_id: DeploymentId) -> list[ApiKeyRecord]:
         with self._sessions() as session:
-            dep = _api_deployment(session, workspace_id, deployment_id)
+            dep = api_deployment(session, workspace_id, deployment_id)
             rows = list(
                 session.scalars(
                     select(DeploymentApiKey)
@@ -113,7 +113,7 @@ class SqlApiKeyStore:
             )
 
 
-def _api_deployment(
+def api_deployment(
     session: Session, workspace_id: WorkspaceId, deployment_id: DeploymentId, *, for_update: bool = False
 ) -> Deployment:
     statement = select(Deployment).where(Deployment.workspace_id == workspace_id, Deployment.id == deployment_id)

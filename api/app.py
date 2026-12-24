@@ -54,6 +54,9 @@ from controllers.console.workflows import router as console_workflows_router
 from controllers.health import router as health_router
 from controllers.v1.chat import router as v1_chat_router
 from controllers.v1.errors import register_api_error_handlers
+from controllers.v1.mcp import build_mcp_sessions
+from controllers.v1.mcp import router as v1_mcp_router
+from controllers.v1.workflows import router as v1_workflows_router
 from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
 from controllers.widget.session import router as widget_session_router
@@ -89,9 +92,12 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
     services = build_application_services(resolved)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         await run_in_threadpool(install_setup_agents, services)
-        yield
+        # The MCP side can be opened only once, so each start of the app gets its own.
+        app.state.mcp_sessions = build_mcp_sessions(resolved.APP_NAME, resolved.APP_VERSION)
+        async with app.state.mcp_sessions.run():
+            yield
         await services.resources.aclose()
 
     app = FastAPI(
@@ -147,6 +153,8 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         widget_session_router,
         widget_chat_router,
         v1_chat_router,
+        v1_workflows_router,
+        v1_mcp_router,
     )
     hidden = [Depends(hide_setup_agent)]
     for router in routers:

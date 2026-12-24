@@ -1287,6 +1287,13 @@ export const zKnowledgeRelationResponse = z.object({
 });
 
 /**
+ * ListedWorkflowsBody
+ */
+export const zListedWorkflowsBody = z.object({
+    workflow_tool_ids: z.array(z.uuid()).max(200)
+});
+
+/**
  * LockWorkspaceRequest
  */
 export const zLockWorkspaceRequest = z.object({
@@ -1814,6 +1821,16 @@ export const zNodeDefinitionResponse = z.object({
     testable: z.boolean(),
     type: zNodeType,
     version: z.int()
+});
+
+/**
+ * OfferedWorkflowResponse
+ */
+export const zOfferedWorkflowResponse = z.object({
+    description: z.string(),
+    inputs: z.record(z.string(), z.unknown()),
+    label: z.string(),
+    name: z.string()
 });
 
 /**
@@ -2707,7 +2724,9 @@ export const zRunTrigger = z.enum([
     'schedule',
     'webhook',
     'form',
-    'agent'
+    'agent',
+    'api',
+    'mcp'
 ]);
 
 /**
@@ -4052,6 +4071,23 @@ export const zWorkflowAnswerBody = z.object({
 });
 
 /**
+ * WorkflowCallErrorResponse
+ */
+export const zWorkflowCallErrorResponse = z.object({
+    code: z.enum(['workflow_failed', 'workflow_stopped']),
+    message: z.string()
+});
+
+/**
+ * WorkflowCallRequest
+ */
+export const zWorkflowCallRequest = z.object({
+    external_user_id: z.string().max(128).nullish(),
+    inputs: z.record(z.string(), z.unknown()).optional(),
+    response_mode: z.enum(['blocking', 'async']).optional().default('blocking')
+});
+
+/**
  * WorkflowFormResponse
  */
 export const zWorkflowFormResponse = z.object({
@@ -4167,6 +4203,16 @@ export const zWorkflowRunStatus = z.enum([
 export const zLastRunResponse = z.object({
     created_at: z.iso.datetime(),
     id: z.uuid(),
+    status: zWorkflowRunStatus
+});
+
+/**
+ * WorkflowCallResponse
+ */
+export const zWorkflowCallResponse = z.object({
+    error: zWorkflowCallErrorResponse.nullish(),
+    outputs: z.record(z.string(), z.unknown()),
+    run_id: z.uuid(),
     status: zWorkflowRunStatus
 });
 
@@ -4999,6 +5045,26 @@ export const zVerifyDeploymentTokenPath = z.object({
  * Successful Response
  */
 export const zVerifyDeploymentTokenResponse = zVerifyTokenResponse;
+
+export const zGetDeploymentWorkflowsPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetDeploymentWorkflowsResponse = zListedWorkflowsBody;
+
+export const zSetDeploymentWorkflowsBody = zListedWorkflowsBody;
+
+export const zSetDeploymentWorkflowsPath = z.object({
+    deployment_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zSetDeploymentWorkflowsResponse = zListedWorkflowsBody;
 
 /**
  * Response List Embedding Providers
@@ -6812,6 +6878,14 @@ export const zV1GetConversationMessagesQuery = z.object({
  */
 export const zV1GetConversationMessagesResponse = zConversationMessagesResponse;
 
+export const zV1McpHeaders = z.object({
+    'X-Harness-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1McpQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
 export const zV1GetRunHeaders = z.object({
     'X-Harness-User-Token': z.string().max(8192).nullish()
 });
@@ -6899,6 +6973,55 @@ export const zV1StopRunPath = z.object({
 export const zV1StopRunQuery = z.object({
     external_user_id: z.string().max(128).nullish()
 });
+
+export const zV1ListWorkflowsHeaders = z.object({
+    'X-Harness-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1ListWorkflowsQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Response V1 List Workflows
+ *
+ * Successful Response
+ */
+export const zV1ListWorkflowsResponse = z.array(zOfferedWorkflowResponse);
+
+export const zV1GetWorkflowRunHeaders = z.object({
+    'X-Harness-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetWorkflowRunPath = z.object({
+    run_id: z.uuid()
+});
+
+export const zV1GetWorkflowRunQuery = z.object({
+    response_mode: z.enum(['immediate', 'blocking']).optional().default('immediate'),
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1GetWorkflowRunResponse = zWorkflowCallResponse;
+
+export const zV1RunWorkflowBody = zWorkflowCallRequest;
+
+export const zV1RunWorkflowHeaders = z.object({
+    'idempotency-key': z.string().min(1).max(255).nullish(),
+    'X-Harness-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1RunWorkflowPath = z.object({
+    name: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1RunWorkflowResponse = zWorkflowCallResponse;
 
 export const zGetEmbedSettingsPath = z.object({
     app_code: z.string().min(1).max(64)

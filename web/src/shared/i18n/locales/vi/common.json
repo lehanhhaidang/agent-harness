@@ -135,6 +135,8 @@
     "workflow_run_not_found": "Lần chạy này không tồn tại.",
     "workflow_request_not_found": "Yêu cầu này không tồn tại.",
     "invalid_answer": "Câu trả lời không khớp với câu hỏi.",
+    "workflow_off": "Workflow này đang tắt hoặc chưa publish.",
+    "idempotency_key_reused": "Idempotency key này đã dùng với dữ liệu khác.",
     "too_many_runs": "Workflow này đã có nhiều lần chạy đang chờ. Hãy thử lại khi bớt.",
     "invalid_inputs": "Hãy điền đúng các trường của bước Bắt đầu.",
     "console_admins_only": "Setup Agent chỉ dành cho owner và admin của workspace.",
@@ -1275,6 +1277,14 @@
     "deleteKeyTitle": "Xoá {{name}}?",
     "deleteKeyHint": "Token ký bằng khoá này hết hiệu lực ngay.",
     "apiKeys": "API key",
+    "workflows": {
+      "title": "Workflow",
+      "hint": "Những workflow mà key của deployment này được chạy, qua API và MCP. Ai giữ key đều đọc được kết quả.",
+      "none": "Chưa có workflow nào được dùng làm tool.",
+      "offer": "Thêm một workflow",
+      "notReady": "{{name}} (đang tắt hoặc chưa publish)",
+      "examples": "Ví dụ"
+    },
     "apiKeysHint": "Key cho server gọi /v1. Mỗi secret chỉ hiện một lần.",
     "noApiKeys": "Chưa có API key nào.",
     "createApiKey": "Tạo API key",
@@ -2018,6 +2028,8 @@
       "webhook": "Webhook",
       "form": "Form",
       "error": "Lỗi quy trình",
+      "api": "API",
+      "mcp": "MCP",
       "agent": "Agent"
     },
     "fields": {

@@ -123,14 +123,14 @@ def _failure(status_code: int, code: str, message: str, run_id: RunId, conversat
     return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
 
 
-def _blocking_seconds(services: ApplicationServices) -> int:
+def blocking_seconds(services: ApplicationServices) -> int:
     return services.system_settings.limits().blocking_timeout_seconds
 
 
 async def _blocking_answer(
     services: ApplicationServices, api: ApiCaller, run_id: RunId, conversation_id: ConversationId, after: str
 ) -> ChatMessageResponse | JSONResponse:
-    timeout = await run_in_threadpool(_blocking_seconds, services)
+    timeout = await run_in_threadpool(blocking_seconds, services)
     end = await wait_for_end(services, run_id, after, timeout)
     if end is None:
         return _failure(
@@ -205,7 +205,7 @@ async def v1_get_run(
     state = await run_in_threadpool(run_state, services, api.caller, run)
     if response_mode == "immediate" or not _goes_on(state):
         return state
-    await wait_for_end(services, run, after, await run_in_threadpool(_blocking_seconds, services))
+    await wait_for_end(services, run, after, await run_in_threadpool(blocking_seconds, services))
     return await run_in_threadpool(run_state, services, api.caller, run)
 
 

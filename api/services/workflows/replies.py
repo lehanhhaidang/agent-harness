@@ -28,14 +28,14 @@ class WebhookCall:
     """How long the caller waits for the run's answer; None when it does not."""
 
 
-async def wait_for_reply(
-    read: Callable[[WorkflowRunId], Reply | None],
+async def wait_for_reply[T](
+    read: Callable[[WorkflowRunId], T | None],
     signal: ReplySignal,
     run_id: WorkflowRunId,
     seconds: float,
     clock: Callable[[], float] = time.monotonic,
-) -> Reply | None:
-    """The run's answer, or None when time is up. Holds no thread while it waits."""
+) -> T | None:
+    """What `read` gives once it gives something, or None when time is up. Holds no thread while it waits."""
     deadline = clock() + seconds
     while (reply := await asyncio.to_thread(read, run_id)) is None:
         left = deadline - clock()

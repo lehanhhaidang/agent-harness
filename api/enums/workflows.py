@@ -101,6 +101,9 @@ class RunTrigger(StrEnum):
     """Someone sent the workflow's public form."""
     AGENT = "agent"
     """An agent called the workflow as a tool (spec W10-02)."""
+    API = "api"
+    MCP = "mcp"
+    """A server called it with an API key, over `/v1` or MCP (spec W10-09)."""
 
 
 class WorkflowRequestStatus(StrEnum):

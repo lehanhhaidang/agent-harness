@@ -4,7 +4,7 @@ from itertools import starmap
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Select, and_, delete, select
+from sqlalchemy import ColumnElement, Select, and_, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -38,8 +38,7 @@ class SqlWorkflowToolStore:
 
     def list(self, workspace_id: WorkspaceId) -> list[WorkflowToolRecord]:
         with self._sessions() as session:
-            rows = session.execute(_joined(workspace_id).order_by(WorkflowTool.name)).all()
-            return list(starmap(_record, rows))
+            return tool_records(session, workspace_id)
 
     def create(self, workspace_id: WorkspaceId, name: str, data: WorkflowToolInput) -> WorkflowToolRecord:
         try:
@@ -97,6 +96,12 @@ class SqlWorkflowToolStore:
                 conversation=_visible_conversation(session, root),
                 chain=(*_workflows_above(session, root.id), *agents),
             )
+
+
+def tool_records(session: Session, workspace_id: WorkspaceId, *only: ColumnElement[bool]) -> list[WorkflowToolRecord]:
+    """Workflow tools by name, those that match `only`."""
+    rows = session.execute(_joined(workspace_id).where(*only).order_by(WorkflowTool.name)).all()
+    return list(starmap(_record, rows))
 
 
 def _nested_runs(session: Session, run_id: RunId) -> list[Message]:

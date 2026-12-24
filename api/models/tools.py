@@ -83,3 +83,16 @@ class WorkflowTool(IdMixin, TimestampMixin, TypeBase):
     """The tool name the model calls: `workflow__<identifier>`."""
     label: Mapped[str] = mapped_column(String(TOOL_IMPORT_NAME_LENGTH))
     description: Mapped[str] = mapped_column(LongText)
+
+
+class DeploymentWorkflow(IdMixin, TimestampMixin, TypeBase):
+    """A workflow that the keys of an `api` deployment may call (spec W10-09). No row, no access."""
+
+    __tablename__ = "deployment_workflows"
+    __table_args__ = (UniqueConstraint("deployment_id", "workflow_tool_id"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    deployment_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("deployments.id", ondelete="CASCADE"))
+    workflow_tool_id: Mapped[UUID] = mapped_column(
+        StringUUID, ForeignKey("workflow_tools.id", ondelete="CASCADE"), index=True
+    )

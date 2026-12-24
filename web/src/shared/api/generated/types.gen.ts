@@ -3878,6 +3878,18 @@ export type LastRunResponse = {
 };
 
 /**
+ * ListedWorkflowsBody
+ */
+export type ListedWorkflowsBody = {
+    /**
+     * Workflow Tool Ids
+     *
+     * Workflows offered as tools; may be empty.
+     */
+    workflow_tool_ids: Array<string>;
+};
+
+/**
  * LockWorkspaceRequest
  */
 export type LockWorkspaceRequest = {
@@ -4668,6 +4680,34 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
  * NodeType
  */
 export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'end';
+
+/**
+ * OfferedWorkflowResponse
+ */
+export type OfferedWorkflowResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Inputs
+     *
+     * JSON Schema of `inputs`.
+     */
+    inputs: {
+        [key: string]: unknown;
+    };
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Name
+     *
+     * Names the workflow in the address of a run. It never changes.
+     */
+    name: string;
+};
 
 /**
  * OperationDiffResponse
@@ -6042,7 +6082,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp';
 
 /**
  * SandboxLimitsModel
@@ -7904,6 +7944,62 @@ export type WorkflowAnswerBody = {
     content?: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * WorkflowCallErrorResponse
+ */
+export type WorkflowCallErrorResponse = {
+    /**
+     * Code
+     */
+    code: 'workflow_failed' | 'workflow_stopped';
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * WorkflowCallRequest
+ */
+export type WorkflowCallRequest = {
+    /**
+     * External User Id
+     *
+     * Server keys only: who the run is for.
+     */
+    external_user_id?: string | null;
+    /**
+     * Inputs
+     */
+    inputs?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Response Mode
+     */
+    response_mode?: 'blocking' | 'async';
+};
+
+/**
+ * WorkflowCallResponse
+ */
+export type WorkflowCallResponse = {
+    error?: WorkflowCallErrorResponse | null;
+    /**
+     * Outputs
+     *
+     * What the End step returns; empty until the run succeeded.
+     */
+    outputs: {
+        [key: string]: unknown;
+    };
+    /**
+     * Run Id
+     */
+    run_id: string;
+    status: WorkflowRunStatus;
 };
 
 /**
@@ -10597,6 +10693,66 @@ export type VerifyDeploymentTokenResponses = {
 };
 
 export type VerifyDeploymentTokenResponse = VerifyDeploymentTokenResponses[keyof VerifyDeploymentTokenResponses];
+
+export type GetDeploymentWorkflowsData = {
+    body?: never;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/workflows';
+};
+
+export type GetDeploymentWorkflowsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetDeploymentWorkflowsError = GetDeploymentWorkflowsErrors[keyof GetDeploymentWorkflowsErrors];
+
+export type GetDeploymentWorkflowsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ListedWorkflowsBody;
+};
+
+export type GetDeploymentWorkflowsResponse = GetDeploymentWorkflowsResponses[keyof GetDeploymentWorkflowsResponses];
+
+export type SetDeploymentWorkflowsData = {
+    body: ListedWorkflowsBody;
+    path: {
+        /**
+         * Deployment Id
+         */
+        deployment_id: string;
+    };
+    query?: never;
+    url: '/console/api/deployments/{deployment_id}/workflows';
+};
+
+export type SetDeploymentWorkflowsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetDeploymentWorkflowsError = SetDeploymentWorkflowsErrors[keyof SetDeploymentWorkflowsErrors];
+
+export type SetDeploymentWorkflowsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ListedWorkflowsBody;
+};
+
+export type SetDeploymentWorkflowsResponse = SetDeploymentWorkflowsResponses[keyof SetDeploymentWorkflowsResponses];
 
 export type ListEmbeddingProvidersData = {
     body?: never;
@@ -16123,6 +16279,40 @@ export type V1GetConversationMessagesResponses = {
 
 export type V1GetConversationMessagesResponse = V1GetConversationMessagesResponses[keyof V1GetConversationMessagesResponses];
 
+export type V1McpData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Harness-User-Token
+         */
+        'X-Harness-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/mcp';
+};
+
+export type V1McpErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1McpError = V1McpErrors[keyof V1McpErrors];
+
+export type V1McpResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type V1GetRunData = {
     body?: never;
     headers?: {
@@ -16343,6 +16533,141 @@ export type V1StopRunResponses = {
      */
     202: unknown;
 };
+
+export type V1ListWorkflowsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Harness-User-Token
+         */
+        'X-Harness-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/workflows';
+};
+
+export type V1ListWorkflowsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1ListWorkflowsError = V1ListWorkflowsErrors[keyof V1ListWorkflowsErrors];
+
+export type V1ListWorkflowsResponses = {
+    /**
+     * Response V1 List Workflows
+     *
+     * Successful Response
+     */
+    200: Array<OfferedWorkflowResponse>;
+};
+
+export type V1ListWorkflowsResponse = V1ListWorkflowsResponses[keyof V1ListWorkflowsResponses];
+
+export type V1GetWorkflowRunData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Harness-User-Token
+         */
+        'X-Harness-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: {
+        /**
+         * Response Mode
+         *
+         * `blocking` waits up to the blocking timeout.
+         */
+        response_mode?: 'immediate' | 'blocking';
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/workflows/runs/{run_id}';
+};
+
+export type V1GetWorkflowRunErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetWorkflowRunError = V1GetWorkflowRunErrors[keyof V1GetWorkflowRunErrors];
+
+export type V1GetWorkflowRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowCallResponse;
+    /**
+     * The run goes on. Read it later.
+     */
+    202: WorkflowCallResponse;
+};
+
+export type V1GetWorkflowRunResponse = V1GetWorkflowRunResponses[keyof V1GetWorkflowRunResponses];
+
+export type V1RunWorkflowData = {
+    body: WorkflowCallRequest;
+    headers?: {
+        /**
+         * Idempotency-Key
+         *
+         * Repeats find the same run.
+         */
+        'idempotency-key'?: string | null;
+        /**
+         * X-Harness-User-Token
+         */
+        'X-Harness-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Name
+         */
+        name: string;
+    };
+    query?: never;
+    url: '/v1/workflows/{name}/runs';
+};
+
+export type V1RunWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1RunWorkflowError = V1RunWorkflowErrors[keyof V1RunWorkflowErrors];
+
+export type V1RunWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowCallResponse;
+    /**
+     * The run goes on. Read it later.
+     */
+    202: WorkflowCallResponse;
+};
+
+export type V1RunWorkflowResponse = V1RunWorkflowResponses[keyof V1RunWorkflowResponses];
 
 export type GetEmbedSettingsData = {
     body?: never;

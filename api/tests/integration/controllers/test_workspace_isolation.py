@@ -181,6 +181,7 @@ BODIES: dict[str, Any] = {
     "POST /members/{account_id}/password": {"password": "Taken-over1"},
     "PATCH /deployments/{deployment_id}": {"name": "Taken over"},
     "POST /deployments/{deployment_id}/api-keys": {"name": "Mine", "identity_mode": "server_key"},
+    "PUT /deployments/{deployment_id}/workflows": {"workflow_tool_ids": []},
     "POST /deployments/{deployment_id}/signing-keys": {"label": "Mine", "public_jwk": JWK},
     "POST /deployments/{deployment_id}/verify-token": {"token": "x.y.z"},
     "PATCH /evaluation/question-sets/{set_id}": {"name": "Taken over"},

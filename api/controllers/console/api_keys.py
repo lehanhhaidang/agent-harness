@@ -11,6 +11,7 @@ from enums.deployments import ApiKeyIdentityMode
 from extensions.dependencies import ServicesDep
 from libs.caller import DeploymentId
 from services.api_keys.contracts import ApiKeyId, ApiKeyRecord
+from services.tools.workflow_tools import WorkflowToolId
 
 router = APIRouter(prefix="/console/api", tags=["api keys"])
 
@@ -66,6 +67,29 @@ def create_api_key(
 def list_api_keys(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> list[ApiKeyResponse]:
     """The deployment's keys, without their secrets."""
     return [_key(record) for record in services.api_keys.list_keys(caller, DeploymentId(deployment_id))]
+
+
+class ListedWorkflowsBody(BaseModel):
+    workflow_tool_ids: list[UUID] = Field(max_length=200, description="Workflows offered as tools; may be empty.")
+
+
+@router.get("/deployments/{deployment_id}/workflows", response_model=ListedWorkflowsBody)
+def get_deployment_workflows(deployment_id: UUID, caller: AdminDep, services: ServicesDep) -> ListedWorkflowsBody:
+    """The workflows this `api` deployment's keys may call, over `/v1` and MCP."""
+    return ListedWorkflowsBody(
+        workflow_tool_ids=list(services.workflow_api.listed(caller, DeploymentId(deployment_id)))
+    )
+
+
+@router.put("/deployments/{deployment_id}/workflows", response_model=ListedWorkflowsBody)
+def set_deployment_workflows(
+    deployment_id: UUID, body: ListedWorkflowsBody, caller: AdminDep, services: ServicesDep
+) -> ListedWorkflowsBody:
+    """Replace the list. It holds from the next request of every key."""
+    chosen = [WorkflowToolId(tool_id) for tool_id in body.workflow_tool_ids]
+    return ListedWorkflowsBody(
+        workflow_tool_ids=list(services.workflow_api.replace(caller, DeploymentId(deployment_id), chosen))
+    )
 
 
 @router.delete("/deployments/{deployment_id}/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)

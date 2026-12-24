@@ -16,7 +16,16 @@ from enums.tools import ToolSource
 from enums.workflows import RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.clock import utcnow
-from models import App, AppToolAttachment, Workflow, WorkflowRun, WorkflowTool, WorkflowVersion
+from models import (
+    App,
+    AppToolAttachment,
+    Deployment,
+    DeploymentWorkflow,
+    Workflow,
+    WorkflowRun,
+    WorkflowTool,
+    WorkflowVersion,
+)
 from repositories.tool_policy.attachment_repository import detach_source
 from repositories.workspace_access import workspace_open
 from services.workflows.contracts import (
@@ -390,6 +399,13 @@ def _uses(
         )
         .order_by(App.name)
     )
+    keys = (  # the agent whose API deployment lists the workflow
+        select(App.id, App.name)
+        .join(Deployment, Deployment.app_id == App.id)
+        .join(DeploymentWorkflow, DeploymentWorkflow.deployment_id == Deployment.id)
+        .where(App.workspace_id == workspace_id, DeploymentWorkflow.workflow_tool_id == (tool.id if tool else None))
+    )
+    found = {key: title for query in (agents, keys) for key, title in session.execute(query)}
     others = (
         select(Workflow.id, Workflow.name, Workflow.draft, WorkflowVersion.graph)
         .outerjoin(
@@ -401,7 +417,7 @@ def _uses(
     )
     name = tool.name if tool else None
     return (
-        *(WorkflowUse(AppUseKind.AGENT, key, title) for key, title in session.execute(agents)),
+        *(WorkflowUse(AppUseKind.AGENT, key, title) for key, title in found.items()),
         *(
             WorkflowUse(AppUseKind.WORKFLOW, key, title)
             for key, title, *graphs in session.execute(others)

@@ -6664,6 +6664,25 @@
         "title": "LastRunResponse",
         "type": "object"
       },
+      "ListedWorkflowsBody": {
+        "properties": {
+          "workflow_tool_ids": {
+            "description": "Workflows offered as tools; may be empty.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Workflow Tool Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workflow_tool_ids"
+        ],
+        "title": "ListedWorkflowsBody",
+        "type": "object"
+      },
       "LockWorkspaceRequest": {
         "properties": {
           "locked": {
@@ -7952,6 +7971,37 @@
         ],
         "title": "NodeType",
         "type": "string"
+      },
+      "OfferedWorkflowResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "description": "JSON Schema of `inputs`.",
+            "title": "Inputs",
+            "type": "object"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "description": "Names the workflow in the address of a run. It never changes.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "description",
+          "inputs"
+        ],
+        "title": "OfferedWorkflowResponse",
+        "type": "object"
       },
       "OperationDiffResponse": {
         "properties": {
@@ -10234,7 +10284,9 @@
           "schedule",
           "webhook",
           "form",
-          "agent"
+          "agent",
+          "api",
+          "mcp"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -13216,6 +13268,96 @@
           "action"
         ],
         "title": "WorkflowAnswerBody",
+        "type": "object"
+      },
+      "WorkflowCallErrorResponse": {
+        "properties": {
+          "code": {
+            "enum": [
+              "workflow_failed",
+              "workflow_stopped"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "WorkflowCallErrorResponse",
+        "type": "object"
+      },
+      "WorkflowCallRequest": {
+        "properties": {
+          "external_user_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Server keys only: who the run is for.",
+            "title": "External User Id"
+          },
+          "inputs": {
+            "additionalProperties": true,
+            "title": "Inputs",
+            "type": "object"
+          },
+          "response_mode": {
+            "default": "blocking",
+            "enum": [
+              "blocking",
+              "async"
+            ],
+            "title": "Response Mode",
+            "type": "string"
+          }
+        },
+        "title": "WorkflowCallRequest",
+        "type": "object"
+      },
+      "WorkflowCallResponse": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowCallErrorResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputs": {
+            "additionalProperties": true,
+            "description": "What the End step returns; empty until the run succeeded.",
+            "title": "Outputs",
+            "type": "object"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkflowRunStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "outputs"
+        ],
+        "title": "WorkflowCallResponse",
         "type": "object"
       },
       "WorkflowFormResponse": {
@@ -17697,6 +17839,102 @@
         "summary": "Verify Deployment Token",
         "tags": [
           "deployments"
+        ]
+      }
+    },
+    "/console/api/deployments/{deployment_id}/workflows": {
+      "get": {
+        "description": "The workflows this `api` deployment's keys may call, over `/v1` and MCP.",
+        "operationId": "get_deployment_workflows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListedWorkflowsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deployment Workflows",
+        "tags": [
+          "api keys"
+        ]
+      },
+      "put": {
+        "description": "Replace the list. It holds from the next request of every key.",
+        "operationId": "set_deployment_workflows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListedWorkflowsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListedWorkflowsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Deployment Workflows",
+        "tags": [
+          "api keys"
         ]
       }
     },
@@ -26314,6 +26552,72 @@
         ]
       }
     },
+    "/v1/mcp": {
+      "post": {
+        "description": "MCP over Streamable HTTP, without sessions: `tools/list` and `tools/call` for this key's workflows. Requests\nfrom a web page are refused, because a page must not hold a key.",
+        "operationId": "v1_mcp",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Harness-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Harness-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Mcp",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/v1/runs/{run_id}": {
       "get": {
         "description": "The run's stored state: the final answer once it has finished, or what it waits for.",
@@ -26796,6 +27100,297 @@
           }
         ],
         "summary": "V1 Stop Run",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/workflows": {
+      "get": {
+        "description": "The workflows this key can start now.",
+        "operationId": "v1_list_workflows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Harness-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Harness-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OfferedWorkflowResponse"
+                  },
+                  "title": "Response V1 List Workflows",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 List Workflows",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/workflows/runs/{run_id}": {
+      "get": {
+        "description": "A run this end user started. `404 workflow_run_not_found` for any other.",
+        "operationId": "v1_get_workflow_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`blocking` waits up to the blocking timeout.",
+            "in": "query",
+            "name": "response_mode",
+            "required": false,
+            "schema": {
+              "default": "immediate",
+              "description": "`blocking` waits up to the blocking timeout.",
+              "enum": [
+                "immediate",
+                "blocking"
+              ],
+              "title": "Response Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Harness-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Harness-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowCallResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowCallResponse"
+                }
+              }
+            },
+            "description": "The run goes on. Read it later."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Get Workflow Run",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/workflows/{name}/runs": {
+      "post": {
+        "description": "Start a run. `blocking` answers when it ends, `200` also when the workflow failed: read `status`. `202` while\nit goes on. `404 workflow_not_found` when the key's deployment does not list the workflow.",
+        "operationId": "v1_run_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Repeats find the same run.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeats find the same run.",
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Harness-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Harness-User-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowCallResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowCallResponse"
+                }
+              }
+            },
+            "description": "The run goes on. Read it later."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Run Workflow",
         "tags": [
           "v1"
         ]

@@ -198,6 +198,7 @@ from services.tools.custom_contracts import (
     ToolUrlBlockedError,
 )
 from services.tools.trial import ToolNeedsChatError
+from services.tools.workflow_api import IdempotencyKeyReusedError
 from services.tools.workflow_tools import (
     WorkflowAlreadyToolError,
     WorkflowToolInvalidError,
@@ -213,6 +214,7 @@ from services.workflows.contracts import (
     WorkflowInUseError,
     WorkflowNameTakenError,
     WorkflowNotFoundError,
+    WorkflowOffError,
     WorkflowsError,
 )
 from services.workflows.request_contracts import AlreadyDecidedError, InvalidAnswerError, RequestNotFoundError
@@ -377,6 +379,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     WebhookNotFoundError: (status.HTTP_404_NOT_FOUND, "not_found"),
     WebhookBodyError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_body"),
     InvalidInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_inputs"),
+    WorkflowOffError: (status.HTTP_409_CONFLICT, "workflow_off"),
+    IdempotencyKeyReusedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "idempotency_key_reused"),
     PromptVersionNotFoundError: (status.HTTP_404_NOT_FOUND, "prompt_version_not_found"),
     AppInUseError: (status.HTTP_409_CONFLICT, "app_in_use"),
     AppNameTakenError: (status.HTTP_409_CONFLICT, "app_name_taken"),
