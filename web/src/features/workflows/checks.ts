@@ -1,6 +1,7 @@
 import { TRANSFORM_DEFAULTS, transformProblems, structuredPaths } from "./transform-config";
 import { resourceDefaults, resourceProblems } from "./resource-config";
 import { controlDefaults, controlProblems, webhookProblems } from "./control-config";
+import { serviceDefaults, serviceProblems } from "./service-config";
 /**
  * What blocks publishing a workflow, found in the browser as the admin edits (spec P4-06, item 4).
  *
@@ -251,9 +252,13 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
       result.push(problem("setting_invalid", node.key, "match"));
     return result;
   }
+  const service = node.definition?.service;
   const own = isContainer(node)
     ? containerProblems(node)
-    : settingsProblems(node.type, node.settings);
+    : [
+        ...settingsProblems(node.type, node.settings),
+        ...(service ? serviceProblems(service, node.settings) : []),
+      ];
   const found = own.map((item) =>
     typeof item === "string"
       ? problem("setting_invalid", node.key, item)
@@ -658,6 +663,8 @@ const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
   ...familyMap(TRANSFORM_DEFAULTS, (kind) => (s: Settings) => transformProblems(kind, s)),
   ...familyMap(resourceDefaults, (kind) => (s: Settings) => resourceProblems(kind, s)),
   ...familyMap(controlDefaults, (kind) => (s: Settings) => controlProblems(kind, s)),
+  // Checked with the service the catalog describes; see `nodeProblems`.
+  ...familyMap(serviceDefaults, () => () => []),
   filter: () => [],
   start: startProblems,
   agent: (s) => [...agentProblems(s), ...transformProblems("agent", s)],
@@ -729,9 +736,10 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
     const after = isContainer(node) && AFTER_INSIDE.includes(setting);
     const known = after ? new Set([...before, ...inside]) : before;
     const own =
-      ["http_request", "rss_feed_read"].includes(node.type) &&
       node.settings.source &&
-      ["url", "headers", "body", "query"].includes(setting)
+      (node.type in serviceDefaults ||
+        (["http_request", "rss_feed_read"].includes(node.type) &&
+          ["url", "headers", "body", "query"].includes(setting)))
         ? ["item", "index"]
         : after || isObject(value)
           ? (INNER_NAMES[`${node.type}.${setting}`] ?? [])

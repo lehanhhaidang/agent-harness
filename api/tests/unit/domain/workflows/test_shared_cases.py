@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from controllers.console.workflows import _service
 from domain.workflows.checks import publish_problems
 from domain.workflows.graph import parse
 from domain.workflows.nodes import REGISTRY
@@ -29,4 +30,6 @@ def test_the_api_finds_the_shared_problems(case: dict[str, Any]) -> None:
 def test_editor_fixture_tracks_registered_outputs() -> None:
     assert CASES["outputs"] == {d.kind.value: sorted(d.outputs) for d in REGISTRY.values()}
     assert CASES["can_fail"] == {d.kind.value: d.can_retry for d in REGISTRY.values() if d.can_fail and not d.container}
+    services = {d.kind.value: _service(d.service).model_dump(mode="json") for d in REGISTRY.values() if d.service}
+    assert CASES["services"] == services
     assert CASES["containers"] == {d.kind.value: d.version for d in REGISTRY.values() if d.container}

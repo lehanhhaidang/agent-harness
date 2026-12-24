@@ -32,6 +32,7 @@ from domain.workflows.graph import (
 )
 from domain.workflows.nodes import REGISTRY, can_fail, can_retry, effect_of, is_container, producers, response_seconds
 from domain.workflows.scheduling import Finished, next_nodes
+from domain.workflows.service_catalog import SERVICES
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all, resolve
 from enums.audit import AuditAction, AuditActor
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
@@ -1439,7 +1440,8 @@ def _end_outputs(graph: Graph, nodes: Mapping[str, NodeRun]) -> dict[str, Any]:
 
 
 def _inputs(node: Node, scope: Mapping[str, Any]) -> dict[str, Any]:
-    if node.type in {NodeType.FILTER, NodeType.SWITCH, NodeType.HTTP_REQUEST, NodeType.RSS_FEED_READ}:
+    per_row = {NodeType.FILTER, NodeType.SWITCH, NodeType.HTTP_REQUEST, NodeType.RSS_FEED_READ}
+    if node.type in per_row or node.type in SERVICES:
         return dict(node.settings)
     return fill_all(dict(node.settings), scope) if node.type not in INNER_STEPS else {}
 

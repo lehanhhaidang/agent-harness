@@ -41,6 +41,7 @@ from services.workflows.run_contracts import (
     SendLaterError,
     WorkflowAgents,
 )
+from services.workflows.service_steps import SERVICE_RUNNERS
 from services.workflows.step_contracts import Step as Step
 from services.workflows.step_contracts import StepTools as StepTools
 from services.workflows.structured_steps import structured
@@ -486,6 +487,7 @@ RUNNERS = register_runners(
     TRANSFORM_RUNNERS,
     CONTROL_RUNNERS,
     RESOURCE_RUNNERS,
+    SERVICE_RUNNERS,
     {
         (NodeType.FILTER, 1): _filter,
         (NodeType.START, 1): _start,

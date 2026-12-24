@@ -131,7 +131,8 @@
 .wf-node[data-group="channels"] {
   --wf-node-accent: var(--wf-accent-send);
 }
-.wf-node[data-group="resources"] {
+.wf-node[data-group="resources"],
+.wf-node[data-group="services"] {
   --wf-node-accent: var(--wf-accent-resources);
 }
 

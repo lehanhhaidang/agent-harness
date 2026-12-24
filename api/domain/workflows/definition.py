@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from domain.workflows.collections import OPERATORS as FILTER_OPERATORS
 from domain.workflows.collections import FilterSettings
+from domain.workflows.service_nodes import Service
 from enums.workflows import Effect, NodeType
 
 type Settings = Mapping[str, Any]
@@ -44,6 +45,9 @@ class Definition:
     container: bool = False
     """Other nodes may name it as their `parent`; it runs them once per item or round."""
     settings_model: type[BaseModel] | None = None
+
+    service: Service | None = None
+    """The operations of a step for one outside service; the editor draws its form from them."""
 
     dynamic_ports: Callable[[Settings], tuple[str, ...]] | None = None
 

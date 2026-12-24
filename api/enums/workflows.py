@@ -46,6 +46,8 @@ class NodeType(StrEnum):
     """Answer the webhook call that started the run and is waiting."""
     SEND = "send"
     """Send a message through a channel connection (spec P4-08, part B)."""
+    COINGECKO = "coingecko"
+    QUICKCHART = "quickchart"
     REPLY = "reply"
     """Answer the chat the run came from (spec W10-10)."""
     END = "end"

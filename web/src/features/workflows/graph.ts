@@ -1,6 +1,7 @@
 import { TRANSFORM_DEFAULTS, structuredPaths } from "./transform-config";
 import { resourceDefaults } from "./resource-config";
 import { controlDefaults, switchHandles } from "./control-config";
+import { serviceDefaults } from "./service-config";
 import type { NodeType, WorkflowResponse } from "@/shared/api";
 import type { Connection, Edge, Node } from "@xyflow/react";
 
@@ -101,12 +102,15 @@ export const CAN_FAIL: Partial<Record<NodeKind, boolean>> = {
   knowledge: true,
   send: false,
   reply: false,
+  coingecko: true,
+  quickchart: true,
 };
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   ...TRANSFORM_DEFAULTS,
   ...resourceDefaults,
   ...controlDefaults,
+  ...serviceDefaults,
   filter: {
     source: { node_key: "", port: "out", path: [] },
     match: "all",

@@ -26,6 +26,8 @@ import { RuleSettings } from "./rule-settings";
 import { TRANSFORM_DEFAULTS } from "./transform-config";
 import { resourceDefaults } from "./resource-config";
 import { controlDefaults } from "./control-config";
+import { serviceDefaults } from "./service-config";
+import { ServiceSettings } from "./service-settings";
 import { familyMap, canFail, canRetry, type GraphNode, type NodeKind } from "./graph";
 import {
   ChoiceSetting,
@@ -905,6 +907,7 @@ const FORMS: Record<NodeKind, (props: SettingsProps) => React.ReactNode> = {
   ...familyMap(TRANSFORM_DEFAULTS, () => TransformSettings),
   ...familyMap(resourceDefaults, () => ResourceSettings),
   ...familyMap(controlDefaults, () => ControlSettings),
+  ...familyMap(serviceDefaults, () => ServiceSettings),
   filter: RuleSettings,
   start: StartSettings,
   agent: AgentSettings,

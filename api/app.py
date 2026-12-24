@@ -48,6 +48,7 @@ from controllers.console.tool_policies import router as console_tool_policies_ro
 from controllers.console.tools import router as console_tools_router
 from controllers.console.workflow_bots import router as console_workflow_bots_router
 from controllers.console.workflow_resources import router as workflow_resources_router
+from controllers.console.workflow_resources import services_router as workflow_services_router
 from controllers.console.workflow_tests import router as workflow_tests_router
 from controllers.console.workflow_tools import router as console_workflow_tools_router
 from controllers.console.workflows import requests_router as console_workflow_requests_router
@@ -148,6 +149,7 @@ def create_app(settings: HarnessSettings | None = None) -> FastAPI:
         console_workflow_bots_router,
         workflow_tests_router,
         workflow_resources_router,
+        workflow_services_router,
         console_workflow_requests_router,
         workflow_forms_router,
         workflow_hooks_router,

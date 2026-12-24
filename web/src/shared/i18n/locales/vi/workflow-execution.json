@@ -146,6 +146,8 @@
         "mark_busy": "Một lần chạy khác của workflow này còn đang xử lý các mục mới. Hãy thử lại khi lần đó xong.",
         "mark_mode_changed": "Các lần chạy trước so sánh loại giá trị khác. Hãy chọn Bắt đầu lại trong cài đặt của bước.",
         "chat_restarted": "Người đó mở cuộc trò chuyện mới thay vì trả lời.",
+        "unexpected_answer": "Dịch vụ trả về dữ liệu mà bước này không hiểu.",
+        "unknown_lookup": "Danh sách này không tồn tại.",
         "no_chat": "Không có cuộc chat nào khởi động lần chạy này nên không có ai để trả lời.",
         "chat_closed": "Cuộc chat không còn, bot đang tắt, hoặc người đó không còn được nhắn.",
         "reply_text_only": "Cuộc chat này chỉ nhận chữ, không nhận file hay nút.",

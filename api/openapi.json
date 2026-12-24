@@ -3256,6 +3256,15 @@
         "title": "CreatedApiKeyResponse",
         "type": "object"
       },
+      "CredentialUse": {
+        "enum": [
+          "none",
+          "optional",
+          "required"
+        ],
+        "title": "CredentialUse",
+        "type": "string"
+      },
       "CredentialsRequest": {
         "properties": {
           "values": {
@@ -5326,6 +5335,20 @@
         ],
         "title": "ExternalSourceBody",
         "type": "object"
+      },
+      "FieldKind": {
+        "enum": [
+          "text",
+          "long",
+          "number",
+          "flag",
+          "choice",
+          "list",
+          "json",
+          "date"
+        ],
+        "title": "FieldKind",
+        "type": "string"
       },
       "FileRef": {
         "properties": {
@@ -7940,6 +7963,17 @@
             "title": "Pinnable",
             "type": "boolean"
           },
+          "service": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a step for one outside service can do."
+          },
           "settings_schema": {
             "additionalProperties": true,
             "title": "Settings Schema",
@@ -7987,7 +8021,8 @@
           "testable",
           "pinnable",
           "settings_schema",
-          "operators"
+          "operators",
+          "service"
         ],
         "title": "NodeDefinitionResponse",
         "type": "object"
@@ -8043,6 +8078,8 @@
           "template",
           "respond_to_webhook",
           "send",
+          "coingecko",
+          "quickchart",
           "reply",
           "end"
         ],
@@ -10660,6 +10697,171 @@
           "heading"
         ],
         "title": "SegmentResponse",
+        "type": "object"
+      },
+      "ServiceChoiceResponse": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "ServiceChoiceResponse",
+        "type": "object"
+      },
+      "ServiceFieldResponse": {
+        "properties": {
+          "advanced": {
+            "title": "Advanced",
+            "type": "boolean"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FieldKind"
+          },
+          "lookup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ask `/workflow-services/{service}/choices/{lookup}` for values.",
+            "title": "Lookup"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "shown": {
+            "additionalProperties": {
+              "items": {},
+              "type": "array"
+            },
+            "description": "Counts only while each named field has one of these values.",
+            "title": "Shown",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "required",
+          "choices",
+          "low",
+          "high",
+          "shown",
+          "lookup",
+          "advanced"
+        ],
+        "title": "ServiceFieldResponse",
+        "type": "object"
+      },
+      "ServiceOperationResponse": {
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceFieldResponse"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rows_when": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {},
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needs `source` while the fields have these values.",
+            "title": "Rows When"
+          }
+        },
+        "required": [
+          "name",
+          "effect",
+          "rows_when",
+          "fields"
+        ],
+        "title": "ServiceOperationResponse",
+        "type": "object"
+      },
+      "ServiceResponse": {
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/CredentialUse"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceOperationResponse"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "credential",
+          "operations"
+        ],
+        "title": "ServiceResponse",
         "type": "object"
       },
       "SetDefaultEmbeddingBody": {
@@ -24363,6 +24565,89 @@
           }
         },
         "summary": "Create Workflow Table",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflow-services/{service}/choices/{lookup}": {
+      "get": {
+        "description": "What a field of a service step offers, asked from the service with the step's credential.",
+        "operationId": "list_service_choices",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NodeType"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lookup",
+            "required": true,
+            "schema": {
+              "title": "Lookup",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "credential_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Credential Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceChoiceResponse"
+                  },
+                  "title": "Response List Service Choices",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Service Choices",
         "tags": [
           "workflows"
         ]

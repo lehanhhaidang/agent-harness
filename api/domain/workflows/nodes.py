@@ -20,6 +20,7 @@ from domain.workflows.definition import Check as Check
 from domain.workflows.definition import Definition, Settings
 from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
 from domain.workflows.resource_nodes import RESOURCE_NODES
+from domain.workflows.service_catalog import SERVICE_NODES, SERVICES
 from domain.workflows.structured import structured_problems
 from domain.workflows.transform_nodes import TRANSFORM_NODES
 from domain.workflows.variables import (
@@ -502,6 +503,7 @@ REGISTRY = register(
         *TRANSFORM_NODES,
         *CONTROL_NODES,
         *RESOURCE_NODES,
+        *SERVICE_NODES,
         Definition(
             NodeType.START,
             "flow",
@@ -730,11 +732,11 @@ def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
     for setting, value in node.settings.items():
         after = is_container(node) and setting in AFTER_INSIDE
         inner = given | (INNER_NAMES.get((node.type, setting), frozenset()) if after or _is_map(value) else frozenset())
-        if (
+        per_row = node.type in SERVICES or (
             node.type in {NodeType.HTTP_REQUEST, NodeType.RSS_FEED_READ}
-            and node.settings.get("source")
             and setting in {"url", "headers", "body", "query"}
-        ):
+        )
+        if per_row and node.settings.get("source"):
             inner |= {ITEM, INDEX}
         known = before | {child.key for child in graph.nodes if after and child.parent == node.key}
         for text in texts_in(value):

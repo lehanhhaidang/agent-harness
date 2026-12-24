@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
 from domain.workflows.nodes import REGISTRY, Definition
+from domain.workflows.service_nodes import CredentialUse, FieldKind, Service
 from enums.apps import AppUseKind
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.application_services import ApplicationServices
@@ -69,6 +70,31 @@ class WorkflowSummaryResponse(BaseModel):
     last_run: LastRunResponse | None = Field(description="The newest run that was not a test; only in the list.")
 
 
+class ServiceFieldResponse(BaseModel):
+    name: str
+    kind: FieldKind
+    required: bool
+    default: Any = None
+    choices: list[str]
+    low: float | None
+    high: float | None
+    shown: dict[str, list[Any]] = Field(description="Counts only while each named field has one of these values.")
+    lookup: str | None = Field(description="Ask `/workflow-services/{service}/choices/{lookup}` for values.")
+    advanced: bool
+
+
+class ServiceOperationResponse(BaseModel):
+    name: str
+    effect: Effect
+    rows_when: dict[str, list[Any]] | None = Field(description="Needs `source` while the fields have these values.")
+    fields: list[ServiceFieldResponse]
+
+
+class ServiceResponse(BaseModel):
+    credential: CredentialUse
+    operations: list[ServiceOperationResponse]
+
+
 class NodeDefinitionResponse(BaseModel):
     type: NodeType
     version: int
@@ -92,6 +118,36 @@ class NodeDefinitionResponse(BaseModel):
     pinnable: bool
     settings_schema: dict[str, Any]
     operators: dict[str, list[str]]
+    service: ServiceResponse | None = Field(description="What a step for one outside service can do.")
+
+
+def _service(service: Service) -> ServiceResponse:
+    return ServiceResponse(
+        credential=service.credential,
+        operations=[
+            ServiceOperationResponse(
+                name=op.name,
+                effect=op.effect,
+                rows_when=None if op.rows_when is None else {k: list(v) for k, v in op.rows_when.items()},
+                fields=[
+                    ServiceFieldResponse(
+                        name=f.name,
+                        kind=f.kind,
+                        required=f.required,
+                        default=f.default,
+                        choices=list(f.choices),
+                        low=f.low,
+                        high=f.high,
+                        shown={k: list(v) for k, v in f.shown.items()},
+                        lookup=f.lookup,
+                        advanced=f.advanced,
+                    )
+                    for f in op.fields
+                ],
+            )
+            for op in service.operations
+        ],
+    )
 
 
 def _definition(spec: Definition) -> NodeDefinitionResponse:
@@ -119,6 +175,7 @@ def _definition(spec: Definition) -> NodeDefinitionResponse:
         pinnable=kind is not NodeType.ASK,
         settings_schema=spec.schema,
         operators=spec.operators,
+        service=None if spec.service is None else _service(spec.service),
     )
 
 
