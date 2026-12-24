@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useConnections } from "@/features/connections";
 import { AllowedUsersEditor } from "@/features/deployments";
 import {
+  addWorkflowChatMutation,
   connectWorkflowBotMutation,
   type DeploymentResponse,
   listWorkflowBotsOptions,
@@ -17,13 +18,23 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
-import { Button, CheckboxField, FormDialog, FormError, SelectField } from "@/shared/ui";
+import {
+  Button,
+  CheckboxField,
+  Field,
+  FieldControl,
+  FormDialog,
+  FormError,
+  formText,
+  SelectField,
+} from "@/shared/ui";
 
 import { ChoiceSetting, Group, Nested, NumberSetting, PlainSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 
 /** Chat apps whose bots can start a workflow; the API has the same list. */
-const CHANNELS = ["telegram"];
+const CHANNELS = ["telegram", "discord"];
+const SITES = ["widget", "api"] as const;
 type AccessMode = "anyone" | "allowlist";
 
 /** How a chat message starts the workflow, under Start's chat setting (spec W10-10). */
@@ -87,8 +98,9 @@ export function WorkflowBots({ workflowId }: { workflowId: string }) {
       {(bots.data ?? []).map((bot) => (
         <BotCard key={bot.id} bot={bot} workflowId={workflowId} />
       ))}
-      <div>
+      <div className="flex flex-wrap gap-2">
         <ConnectBot workflowId={workflowId} />
+        <AddSite workflowId={workflowId} />
       </div>
     </Group>
   );
@@ -110,7 +122,21 @@ function BotCard({ bot, workflowId }: { bot: DeploymentResponse; workflowId: str
   const settings = bot.channel_settings;
   const pending = update.isPending || remove.isPending;
   const failure = update.error ?? remove.error;
-  if (!settings) return null;
+  const page = ROUTES.workflowChat(workflowId, bot.id);
+  if (!settings) {
+    const state = bot.enabled ? t("workflows.on") : t("workflows.off");
+    return (
+      <Link
+        href={page}
+        className="flex flex-col gap-1 rounded-control border border-border p-3 text-sm hover:bg-foreground/4"
+      >
+        <span className="font-medium">{bot.name}</span>
+        <span className="text-xs text-muted">
+          {t(`deployments.kinds.${bot.kind}`)} · {state}
+        </span>
+      </Link>
+    );
+  }
   return (
     <div className="flex flex-col gap-3 rounded-control border border-border p-3">
       <div className="flex items-center justify-between gap-2">
@@ -141,6 +167,9 @@ function BotCard({ bot, workflowId }: { bot: DeploymentResponse; workflowId: str
           onChange={(allowed_users) => update.mutate({ path, body: { allowed_users } })}
         />
       ) : null}
+      <Link href={page} className="text-xs text-primary hover:underline">
+        {t("workflows.chat.moreSettings")}
+      </Link>
       <FormError>{failure ? errorText(failure) : null}</FormError>
     </div>
   );
@@ -165,6 +194,47 @@ function AccessField({
         label: t(`deployments.channel.accessModes.${mode}`),
       }))}
     />
+  );
+}
+
+/** A widget or API starts switched off: its page has the origins, keys, and limits it needs first. */
+function AddSite({ workflowId }: { workflowId: string }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const refresh = useRefreshBots(workflowId);
+  const add = useMutation({ ...addWorkflowChatMutation(), onSuccess: refresh });
+  const [kind, setKind] = useState<(typeof SITES)[number]>("widget");
+  return (
+    <FormDialog
+      label={t("workflows.chat.addSite")}
+      variant="secondary"
+      title={t("workflows.chat.addSite")}
+      description={t("workflows.chat.addSiteHint")}
+      submitLabel={t("deployments.channel.addOne")}
+      cancelLabel={t("common.cancel")}
+      pending={add.isPending}
+      error={add.isError ? errorText(add.error) : null}
+      onOpen={() => add.reset()}
+      onSubmit={(form, close) =>
+        add.mutate(
+          {
+            path: { workflow_id: workflowId },
+            body: { kind, name: formText(form, "name").trim() },
+          },
+          { onSuccess: close },
+        )
+      }
+    >
+      <SelectField
+        label={t("deployments.kind")}
+        value={kind}
+        onValueChange={(next) => setKind(next as typeof kind)}
+        options={SITES.map((value) => ({ value, label: t(`deployments.kinds.${value}`) }))}
+      />
+      <Field label={t("fields.name")}>
+        <FieldControl name="name" required maxLength={128} />
+      </Field>
+    </FormDialog>
   );
 }
 

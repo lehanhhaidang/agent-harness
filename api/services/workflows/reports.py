@@ -24,10 +24,14 @@ class Report:
     failed_text: str = ""
     chat_run_id: UUID | None = None
     """The message this run answers (spec W10-10); None when the report is a message of its own."""
+    asked: bool = False
+    """That message was already answered, with a question (spec W10-12): what comes now needs another way."""
 
     def to_dict(self) -> dict[str, str]:
         kept = {"conversation_id": str(self.conversation_id), "text": self.text, "failed_text": self.failed_text}
-        return kept | ({"chat_run_id": str(self.chat_run_id)} if self.chat_run_id else {})
+        if self.chat_run_id:
+            kept["chat_run_id"] = str(self.chat_run_id)
+        return kept | ({"asked": "yes"} if self.asked else {})
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Self:
@@ -37,6 +41,7 @@ class Report:
             str(data.get("text", "")),
             str(data.get("failed_text", "")),
             UUID(str(answers)) if answers else None,
+            "asked" in data,
         )
 
     def written(self, *, succeeded: bool, outputs: Mapping[str, Any]) -> str:

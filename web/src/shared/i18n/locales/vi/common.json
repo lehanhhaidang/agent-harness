@@ -312,6 +312,7 @@
       "quota": "Tài khoản đã hết hạn mức hoặc hết tiền.",
       "invalid_request": "Nhà cung cấp từ chối yêu cầu. Kiểm tra tên model.",
       "unavailable": "Không kết nối được tới nhà cung cấp.",
+      "workflow_failed": "Workflow trả lời cuộc chat này bị lỗi. Hãy thử lại.",
       "context_too_long": "Nội dung dài hơn mức model nhận được.",
       "blocked_address": "Địa chỉ này không được phép: nó trỏ vào mạng nội bộ hoặc mạng riêng."
     },
@@ -1096,6 +1097,7 @@
     "notReadyHint_one": "Còn {{count}} mục khiến chat chưa chạy được."
   },
   "deployments": {
+    "backToWorkflow": "Về workflow",
     "add": "Thêm deployment",
     "addTitle": "Thêm một deployment",
     "kind": "Loại",
@@ -2266,7 +2268,10 @@
       "historyHint": "Đọc bằng {{example}}.",
       "failedText": "Nói gì khi lần chạy lỗi",
       "failedTextHint": "Để trống sẽ dùng một câu ngắn có sẵn.",
-      "bots": "Bot",
+      "bots": "Nơi mọi người nhắn",
+      "moreSettings": "Cài đặt khác",
+      "addSite": "Thêm widget hoặc API",
+      "addSiteHint": "Lúc mới tạo nó đang tắt. Chọn ai được dùng ở trang riêng của nó.",
       "botsHint": "Thay đổi ở đây có hiệu lực ngay. Bot trả lời khi workflow đã phát hành và đang bật.",
       "connect": "Kết nối bot",
       "connectNow": "Kết nối",

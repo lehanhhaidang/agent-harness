@@ -21,6 +21,7 @@ from services.setup_agent.contracts import (
     GuideDocument,
     SetupAgentState,
 )
+from services.workflows.chats import MANAGED_WORKFLOW_CHAT
 
 
 class SqlSetupAgentStore:
@@ -119,7 +120,12 @@ class SqlSetupAgentStore:
         managed_app = App.managed.is_not(None)
         conditions = {
             "app": exists().where(App.id == resource_id, managed_app),
-            "deployment": exists().where(Deployment.id == resource_id, Deployment.app_id == App.id, managed_app),
+            "deployment": exists().where(
+                Deployment.id == resource_id,
+                Deployment.app_id == App.id,
+                managed_app,
+                App.managed != MANAGED_WORKFLOW_CHAT,  # admins manage them like those of an agent (spec W10-12)
+            ),
             "kb": exists().where(KnowledgeBase.id == resource_id, KnowledgeBase.managed.is_not(None)),
         }
         condition = conditions.get(kind)

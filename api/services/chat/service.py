@@ -156,6 +156,8 @@ class ChatService:
     waiter: RunEventWaiter
     pauses: RunPauses | None = None
     """Needed only to stop runs that wait for approval (spec P3-07)."""
+    workflows: Callable[[RunId], None] | None = None
+    """Stops the workflow that answers a message (spec W10-12). Does nothing for a message to an agent."""
 
     def start(  # noqa: PLR0913 - where a message was written and how
         self,
@@ -211,6 +213,8 @@ class ChatService:
         self.stop_flags.request_stop(run_id)
         if self.pauses is not None:
             self.pauses.cancel(run_id)
+        if self.workflows is not None:
+            self.workflows(run_id)
 
     def list_conversations(self, caller: ChatCaller, limit: int = 50) -> list[ConversationSummary]:
         owner = self._require_history_owner(caller)

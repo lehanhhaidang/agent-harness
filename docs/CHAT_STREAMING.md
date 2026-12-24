@@ -78,9 +78,18 @@ A tool, or the model through `ask_user`, may ask the person chatting to confirm,
 - A client that reads a stream from the start stops at each `input_required` it meets and continues after it.
 - When a worker dies while it continues a run, another one starts that part again. Text that was already streamed may then be sent twice; the stored answer holds it once.
 
+### Chats that a workflow answers
+
+A widget or API deployment can belong to a workflow instead of an agent. The events are the same, without tool calls and sources:
+
+- Each message the workflow sends is one `text_delta`; the stored answer joins them with an empty line.
+- A question to the person ends the run with `message_end`. The next message in the same conversation answers it, and what the workflow says next is the answer to *that* message.
+- A message sent while the workflow still works waits its turn, or gets `rate_limited`, as the admin chose. A workflow that is off answers `not_configured`.
+- Stopping a run stops the workflow run behind it.
+
 ### Error codes
 
-`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `not_configured` (503), `tool_limit_reached` (422: the model called tools past `CHAT_MAX_TOOL_CALLS_PER_RUN`; the message keeps the text and tool calls so far), `context_too_long` (422: the model refused the prompt as too long, also with a shorter history), `internal_error` (500).
+`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `not_configured` (503), `tool_limit_reached` (422: the model called tools past `CHAT_MAX_TOOL_CALLS_PER_RUN`; the message keeps the text and tool calls so far), `context_too_long` (422: the model refused the prompt as too long, also with a shorter history), `workflow_failed` (500: the chat belongs to a workflow and its run failed; `message` is the admin's sentence, and the stored `answer` ends with it), `internal_error` (500).
 
 ## Guarantees
 

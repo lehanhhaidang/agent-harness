@@ -92,10 +92,10 @@ How it behaves:
 
 ## A bot that runs a workflow
 
-A Telegram bot can start a workflow instead of talking to an agent. Every message starts one run, and the run answers it.
+A Telegram or Discord bot can start a workflow instead of talking to an agent, and so can a website widget and the server API. Every message starts one run, and the run answers it.
 
 1. In the workflow, open **Start** and tick **From a chat message**.
-2. Under **Bots**, click **Connect a bot**, choose the connection, and choose who may write to it. There is no default, because a message starts real work.
+2. Under **Where people write**, click **Connect a bot**, choose the connection, and choose who may write to it. There is no default, because a message starts real work.
 3. Answer the person: give **End** an output, or add a **Reply in chat** step where the answer should go out. A run that used Reply sends nothing more from End.
 4. Publish the workflow and turn it on. Until then the bot says it is not available.
 
@@ -103,6 +103,8 @@ A Telegram bot can start a workflow instead of talking to an agent. Every messag
 - **When an earlier message is still being answered**, a new one waits (5 by default), is refused, or is answered at the same time. This counts for each conversation on its own.
 - To ask something, tick **Wait for the person's answer** on the Reply step. The next message of that person is `answer`, and a pressed button is `button`. Without an answer in time the step fails; `/new` drops the question.
 - A button can open an address or give a value back. A value button on a step that waits answers it. Anywhere else it starts the workflow of the bot, with the value as `start.message.button`.
+- **Add a widget or API** makes a deployment that talks to the workflow. It starts switched off; its page is the same as for an agent ([Deployments](04-deployments.md)). There, a question from the workflow ends the answer, and the next message answers it. Buttons and files are not shown outside chat apps.
+- In a Discord server the bot only reads messages that mention it, so people answer a question with a mention or a button.
 - When a run fails, the person reads the sentence you set, not the error.
 - A test run takes a sample message and sends nothing to anyone.
 - A bot serves one agent or one workflow. Deleting the workflow frees its bots.

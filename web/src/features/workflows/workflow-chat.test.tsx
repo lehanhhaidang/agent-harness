@@ -12,7 +12,8 @@ import { variablesFor } from "./graph";
 import { NodeSettings } from "./node-settings";
 import { WorkflowBots } from "./workflow-chat";
 
-const { bots, connect } = vi.hoisted(() => ({
+const { bots, connect, add } = vi.hoisted(() => ({
+  add: vi.fn<(params: { body: Record<string, unknown> }) => Promise<unknown>>(),
   bots: vi.fn<() => Promise<unknown>>(),
   connect: vi.fn<(params: { body: Record<string, unknown> }) => Promise<unknown>>(),
 }));
@@ -28,11 +29,13 @@ vi.mock("@/shared/api", async (importOriginal) => ({
       ]),
   }),
   connectWorkflowBotMutation: () => ({ mutationFn: connect }),
+  addWorkflowChatMutation: () => ({ mutationFn: add }),
 }));
 
 beforeEach(() => {
   bots.mockResolvedValue([]);
   connect.mockResolvedValue({});
+  add.mockResolvedValue({});
 });
 afterEach(() => {
   cleanup();
@@ -95,14 +98,13 @@ it("asks a Reply step for no connection and no chat", () => {
   expect(screen.queryByText("Chat")).toBeNull();
 });
 
-it("connects a Telegram bot only after someone chose who may write", async () => {
+it("connects a bot only after someone chose who may write", async () => {
   show(<WorkflowBots workflowId="w1" />);
   fireEvent.click(await screen.findByRole("button", { name: "Connect a bot" }));
   const save = screen.getByRole("button", { name: "Connect" });
 
   fireEvent.click(screen.getByRole("combobox", { name: "Bot" }));
-  await screen.findByRole("option", { name: /news_bot/ });
-  expect(screen.queryByRole("option", { name: /guild_bot/ })).toBeNull();
+  await screen.findByRole("option", { name: /guild_bot/ });
   await pick(/news_bot/);
   expect(save).toHaveProperty("disabled", true);
 
@@ -148,4 +150,22 @@ it("shows the one thing a button does, and drops the other when it changes", asy
   fireEvent.click(screen.getByRole("combobox", { name: "When pressed" }));
   await pick("Open an address");
   expect(change.mock.lastCall?.[0]).toMatchObject({ buttons: [[{ text: "Yes", url: "" }]] });
+});
+
+it("lists a widget with a link to its page, and adds an API", async () => {
+  bots.mockResolvedValue([{ id: "d1", kind: "widget", name: "Shop", enabled: false }]);
+  show(<WorkflowBots workflowId="w1" />);
+  const link = await screen.findByRole("link", { name: /Shop/ });
+  expect(link.getAttribute("href")).toBe("/workflows/w1/chats/d1");
+
+  fireEvent.click(screen.getByRole("button", { name: "Add a widget or API" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+  await pick("API");
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Server" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(add).toHaveBeenCalled());
+  expect(add.mock.lastCall?.[0]).toMatchObject({
+    path: { workflow_id: "w1" },
+    body: { kind: "api", name: "Server" },
+  });
 });

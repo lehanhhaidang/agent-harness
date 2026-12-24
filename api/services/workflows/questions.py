@@ -26,10 +26,21 @@ class ChatAnswer:
         return {"answer": self.text, "button": self.button}
 
 
+@dataclass(frozen=True, slots=True)
+class Answered:
+    question: UUID
+    run_id: UUID
+    """The run that asked."""
+
+
 class ChatQuestionStore(Protocol):
-    def answer(self, given: ChatAnswer) -> UUID | None:
-        """Give the message to the oldest open question asked before it was written; returns the question, or None
-        when there is none. Repeating it returns the same question."""
+    def answer(self, given: ChatAnswer) -> Answered | None:
+        """Give the message to the oldest open question asked before it was written; None when there is none.
+        Repeating it returns the same question."""
+        ...
+
+    def is_open(self, conversation_id: UUID) -> bool:
+        """Whether a question waits in the conversation."""
         ...
 
     def asked_on(self, deployment_id: DeploymentId, subject: str, message_id: str) -> ConversationId | None:
@@ -53,11 +64,12 @@ class ChatQuestions:
     continue_after: Callable[[UUID], None]
     """Queue the run whose step waits on a question."""
 
-    def answer(self, given: ChatAnswer) -> bool:
-        question = self.store.answer(given)
-        if question is not None:
-            self.continue_after(question)
-        return question is not None
+    def answer(self, given: ChatAnswer) -> Answered | None:
+        """The caller then queues the run with `continue_after`."""
+        return self.store.answer(given)
+
+    def is_open(self, conversation_id: UUID) -> bool:
+        return self.store.is_open(conversation_id)
 
     def asked_on(self, deployment_id: DeploymentId, subject: str, message_id: str) -> ConversationId | None:
         return self.store.asked_on(deployment_id, subject, message_id)

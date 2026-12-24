@@ -315,6 +315,14 @@ class WorkflowChats(Protocol):
         """Add the text to the conversation without sending it. Safe to repeat with one `message_id`."""
         ...
 
+    def say(self, run_id: UUID, workspace_id: WorkspaceId, conversation_id: UUID, message_id: UUID, text: str) -> None:
+        """Say it outside chat apps: as part of the answer the run still owes, else like `keep`."""
+        ...
+
+    def asked(self, run_id: UUID) -> None:
+        """The run now waits for the person: outside chat apps the answer it owed ends here."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class PinOwner:
@@ -493,6 +501,18 @@ class WorkflowRunStore(Protocol):
 
     def request_report(self, run_id: WorkflowRunId, report: Report) -> bool:
         """Have a run that has not ended report. True when it will, or already did; False when it ended before."""
+        ...
+
+    def set_report(self, run_id: WorkflowRunId, report: Report) -> None:
+        """Change what a run still has to report."""
+        ...
+
+    def answering(self, run_id: WorkflowRunId) -> tuple[WorkflowRunId, Report] | None:
+        """The run that answers a chat message for this one: itself, or the one whose child it is; and its report."""
+        ...
+
+    def run_for_chat(self, chat_run_id: UUID) -> tuple[WorkspaceId, WorkflowRunId] | None:
+        """The run that still has to answer a chat message."""
         ...
 
     def unreported(self, before: datetime, limit: int) -> list[WorkflowRunId]:

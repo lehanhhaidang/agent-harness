@@ -6,6 +6,7 @@ export const ERROR_CODES = {
   rateLimited: "rate_limited" satisfies ChatErrorCode,
   notConfigured: "not_configured" satisfies ChatErrorCode,
   internalError: "internal_error" satisfies ChatErrorCode,
+  workflowFailed: "workflow_failed" satisfies ChatErrorCode,
   interrupted: "interrupted",
   approvalRejected: "approval_rejected",
   approvalExpired: "approval_expired",

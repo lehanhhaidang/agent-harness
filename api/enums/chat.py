@@ -33,6 +33,7 @@ class ChatErrorCode(StrEnum):
     NOT_CONFIGURED = "not_configured"
     TOOL_LIMIT_REACHED = "tool_limit_reached"
     CONTEXT_TOO_LONG = "context_too_long"
+    WORKFLOW_FAILED = "workflow_failed"
     INTERNAL_ERROR = "internal_error"
 
 

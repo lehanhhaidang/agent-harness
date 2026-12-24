@@ -11,7 +11,7 @@ from libs.clock import utcnow
 from models import App, Conversation, EndUser, Message, WorkflowRequest, WorkflowRun
 from services.chat.contracts import ConversationId
 from services.workflows.chats import MANAGED_WORKFLOW_CHAT
-from services.workflows.questions import ChatAnswer
+from services.workflows.questions import Answered, ChatAnswer
 
 ENDED = (WorkflowRunStatus.SUCCEEDED, WorkflowRunStatus.FAILED, WorkflowRunStatus.STOPPED, WorkflowRunStatus.SKIPPED)
 
@@ -20,14 +20,16 @@ class SqlChatQuestions:
     def __init__(self, session_factory: sessionmaker[Session]) -> None:
         self._sessions = session_factory
 
-    def answer(self, given: ChatAnswer) -> UUID | None:
+    def answer(self, given: ChatAnswer) -> Answered | None:
         by = f"chat:{given.run_id}"
         in_conversation = WorkflowRequest.conversation_id == given.conversation_id
         with self._sessions.begin() as session:
-            before = select(WorkflowRequest.id).where(in_conversation, WorkflowRequest.decided_by == by)
-            answered = session.scalar(before)
+            before = select(WorkflowRequest.id, WorkflowRequest.run_id).where(
+                in_conversation, WorkflowRequest.decided_by == by
+            )
+            answered = session.execute(before).first()
             if answered is not None:
-                return answered
+                return Answered(*answered)
             written = select(Message.created_at).where(Message.id == given.run_id).scalar_subquery()
             earlier = _open().where(in_conversation, WorkflowRequest.created_at <= written)
             open_ones = session.scalars(earlier.with_for_update(of=WorkflowRequest)).all()
@@ -38,7 +40,12 @@ class SqlChatQuestions:
             question.status = WorkflowRequestStatus.ANSWERED
             question.answer = given.content
             question.decided_by, question.decided_at = by, utcnow()
-            return question.id
+            return Answered(question.id, question.run_id)
+
+    def is_open(self, conversation_id: UUID) -> bool:
+        statement = _open().where(WorkflowRequest.conversation_id == conversation_id).limit(1)
+        with self._sessions() as session:
+            return session.scalar(statement) is not None
 
     def asked_on(self, deployment_id: DeploymentId, subject: str, message_id: str) -> ConversationId | None:
         with self._sessions() as session:

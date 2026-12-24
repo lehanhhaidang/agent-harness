@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from adapters.workflows.steps import ConnectionWorkflowChannels
+from enums.channels import ChannelReceiveMode
 from extensions.application_services import ApplicationServices
 from libs.caller import DeploymentId
 from services.channels.chat import NOT_ALLOWED_REPLY
@@ -37,10 +38,14 @@ REPLYING = [
 UPDATES = count(1)
 
 
-class Telegram(FakeChannelPlugin):
+@dataclass
+class Platform(FakeChannelPlugin):
+    name: str = "telegram"
+
     @property
     def manifest(self):
-        return replace(FAKE_CHANNEL, name="telegram")
+        modes = (*FAKE_CHANNEL.receive_modes, ChannelReceiveMode.GATEWAY)
+        return replace(FAKE_CHANNEL, name=self.name, receive_modes=modes)
 
 
 @dataclass
@@ -58,20 +63,23 @@ class Held:
 
 
 class World:
-    def __init__(self, client: TestClient) -> None:
+    def __init__(self, client: TestClient, channel: str = "telegram") -> None:
         run_setup(client)
         self.client, self.csrf = client, {"X-CSRF-Token": sign_in(client)}
-        self.platform, self.messages, self.runs_queue = Telegram(), Held(), Held()
+        self.platform, self.messages, self.runs_queue = Platform(name=channel), Held(), Held()
         services = self.services
         connections = replace(services.connections, catalog=FakeChannelCatalog(self.platform))
-        steps = replace(services.workflow_runs.steps, channels=ConnectionWorkflowChannels(connections))
         answers = replace(services.workflow_chats.answers, queue=self.messages, deliver=self._deliver)
+        replies: Any = services.workflow_runs.steps.chats
+        channels = ConnectionWorkflowChannels(connections)
+        steps = replace(services.workflow_runs.steps, channels=channels, chats=replace(replies, answers=answers))
         runs = replace(services.workflow_runs, queue=self.runs_queue, steps=steps, answers=answers)
         current: Any = services.deployments.channel_hooks
         hooks = replace(current, connections=connections)
         deployments = replace(services.deployments, channel_hooks=hooks)
-        chat = replace(services.chat, queue=self.messages)
         questions = replace(services.workflow_chats.questions, continue_after=runs.continue_after)
+        chats = replace(services.workflow_chats, runs=runs, answers=answers, questions=questions)
+        chat = replace(services.chat, queue=self.messages, workflows=chats.stop)
         client.app.state.services = replace(  # pyrefly: ignore[missing-attribute]
             services,
             connections=connections,
@@ -79,7 +87,7 @@ class World:
             chat=chat,
             channel_chat=replace(services.channel_chat, connections=connections, chat=chat, questions=questions),
             workflow_runs=runs,
-            workflow_chats=replace(services.workflow_chats, runs=runs, answers=answers, questions=questions),
+            workflow_chats=chats,
             workflow_bots=replace(services.workflow_bots, deployments=deployments, connections=connections),
         )
 
@@ -112,7 +120,7 @@ class World:
         assert done.status_code == 200, done.text
 
     def connection(self, name: str = "news") -> str:
-        body = {"channel": "telegram", "name": name, "credentials": {"token": f"good-{name}-0123456789"}}
+        body = {"channel": self.platform.name, "name": name, "credentials": {"token": f"good-{name}-0123456789"}}
         created = self.client.post("/console/api/connections", json=body, headers=self.csrf)
         assert created.status_code == 201, created.text
         return created.json()["id"]
@@ -381,8 +389,7 @@ def test_the_agent_behind_a_bot_is_shown_nowhere(world: World) -> None:
     client = world.client
     assert client.get("/console/api/apps").json() == []
     assert client.get(f"/console/api/apps/{created['app_id']}").status_code == 404
-    patched = client.patch(f"/console/api/deployments/{created['id']}", json={"enabled": False}, headers=world.csrf)
-    assert patched.status_code == 404
+    assert client.get(f"/console/api/apps/{created['app_id']}/deployments").status_code == 404
 
 
 def test_a_bot_of_another_workflow_is_not_found(world: World) -> None:

@@ -21,7 +21,8 @@ from services.deployments.service import DeploymentService
 from services.workflows.contracts import WorkflowId
 from services.workflows.service import WorkflowService
 
-CHAT_CHANNELS = frozenset({ChannelName.TELEGRAM})
+CHAT_CHANNELS = frozenset({ChannelName.TELEGRAM, ChannelName.DISCORD})
+CHAT_KINDS = frozenset({DeploymentKind.CHANNEL, DeploymentKind.WIDGET, DeploymentKind.API})
 
 
 class BotAgents(Protocol):
@@ -41,7 +42,7 @@ class WorkflowBotService:
     def list(self, caller: AdminCaller, workflow_id: WorkflowId) -> Sequence[DeploymentRecord]:
         app_id = self.agents.bots_agent(caller.workspace_id, workflow_id)
         found = self.deployments.list_by_app(caller, app_id) if app_id else []
-        return [bot for bot in found if bot.kind is DeploymentKind.CHANNEL]
+        return [chat for chat in found if chat.kind in CHAT_KINDS]
 
     def connect(
         self, caller: AdminCaller, workflow_id: WorkflowId, connection_id: ConnectionId, access: ChannelAccess
@@ -55,6 +56,14 @@ class WorkflowBotService:
         assert app_id is not None
         new = NewChannel(connection.name, connection_id, access=access)
         return self.deployments.create_channel(caller, app_id, new)
+
+    def add(self, caller: AdminCaller, workflow_id: WorkflowId, kind: DeploymentKind, name: str) -> DeploymentRecord:
+        """A widget or an API for the workflow, switched off. Raises as `DeploymentService.create`."""
+        if kind not in CHAT_KINDS:
+            raise InvalidDeploymentKindError
+        app_id = self.agents.bots_agent(caller.workspace_id, workflow_id, create=True)
+        assert app_id is not None
+        return self.deployments.create(caller, app_id, kind, name)
 
     def change(
         self, caller: AdminCaller, workflow_id: WorkflowId, bot_id: DeploymentId, patch: DeploymentPatch

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
 import { type DeploymentResponse, useApiErrorText } from "@/shared/api";
-import { ROUTES } from "@/shared/routes";
 import {
   CheckboxField,
   Field,
@@ -101,10 +100,10 @@ export function HistorySetting({ deployment }: { deployment: DeploymentResponse 
 
 /** Deletes the deployment. */
 export function DeleteDeployment({
-  appId,
+  backTo,
   deployment,
 }: {
-  appId: string;
+  backTo: string;
   deployment: DeploymentResponse;
 }) {
   const { t } = useTranslation();
@@ -128,12 +127,7 @@ export function DeleteDeployment({
           confirmLabel={t("common.delete")}
           cancelLabel={t("common.cancel")}
           disabled={remove.isPending}
-          onConfirm={() =>
-            remove.mutate(
-              { path },
-              { onSuccess: () => router.replace(ROUTES.agentDeployments(appId)) },
-            )
-          }
+          onConfirm={() => remove.mutate({ path }, { onSuccess: () => router.replace(backTo) })}
         />
       </div>
       <FormError>{remove.isError ? errorText(remove.error) : null}</FormError>

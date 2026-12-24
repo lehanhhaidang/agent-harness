@@ -111,6 +111,31 @@ describe("chatReducer", () => {
     });
   });
 
+  it("keeps what a workflow said about its failure", () => {
+    const state = play(
+      { ...META, type: "run_started" },
+      { ...META, type: "text_delta", text: "Try later." },
+      { ...META, type: "error", code: "workflow_failed", status: 500, message: "Try later." },
+    );
+    expect(state.messages.at(-1)).toMatchObject({ status: "error", text: "Try later." });
+
+    const stored = chatReducer(state, {
+      type: "loaded",
+      conversationId: CONVERSATION,
+      messages: [
+        {
+          run_id: RUN,
+          query: "Hi",
+          answer: "Try later.",
+          status: "failed",
+          error_code: "workflow_failed",
+          created_at: META.created_at,
+        },
+      ],
+    });
+    expect(stored.messages.at(-1)).toMatchObject({ status: "error", text: "Try later." });
+  });
+
   it("keeps the text and frees the composer when the run waits for approval", () => {
     const state = play(
       { ...META, type: "run_started" },

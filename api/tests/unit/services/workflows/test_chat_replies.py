@@ -21,6 +21,8 @@ CONVERSATION, CONNECTION = uuid4(), uuid4()
 class Chats:
     place: ReplyTarget | None = field(default_factory=lambda: ReplyTarget(CONNECTION, "42"))
     kept: dict[UUID, str] = field(default_factory=dict)
+    said: list[str] = field(default_factory=list)
+    """Said in a conversation outside chat apps."""
 
     def target(self, workspace_id: WorkspaceId, conversation_id: UUID) -> ReplyTarget | None:
         del workspace_id
@@ -30,6 +32,14 @@ class Chats:
         del workspace_id
         assert conversation_id == CONVERSATION
         self.kept[message_id] = text
+
+    def say(self, run_id: UUID, workspace_id: WorkspaceId, conversation_id: UUID, message_id: UUID, text: str) -> None:
+        del run_id
+        self.keep(workspace_id, conversation_id, message_id, text)
+        self.said.append(text)
+
+    def asked(self, run_id: UUID) -> None:
+        del run_id
 
 
 @dataclass
@@ -114,7 +124,7 @@ def test_a_busy_platform_is_tried_again_and_the_text_kept_once(world: World) -> 
 def test_a_conversation_outside_chat_apps_takes_text_only(world: World) -> None:
     world.chats.place = ReplyTarget(None, "")
     assert world.run().status == "succeeded"
-    assert (world.channels.sent, list(world.chats.kept.values())) == ([], ["BTC 60"])
+    assert (world.channels.sent, world.chats.said) == ([], ["BTC 60"])
     refused = world.run(buttons=[[{"text": "Open", "url": "https://a.example"}]])
     assert refused.error_code == "reply_text_only"
 
