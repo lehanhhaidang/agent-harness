@@ -12,6 +12,7 @@ export const serviceDefaults = {
   quickchart: { operation: "chart", type: "line", mode: "lists" },
   notion: { operation: "rows", credential_id: "" },
   x: { operation: "search", credential_id: "" },
+  google_sheets: { operation: "rows", credential_id: "" },
 } satisfies Record<string, Settings>;
 
 /** Settings every operation has; the API has the same list. */

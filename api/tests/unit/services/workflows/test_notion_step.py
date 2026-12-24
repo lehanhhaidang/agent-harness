@@ -215,7 +215,7 @@ def test_the_rest() -> None:
 
 def test_a_database_link_and_its_properties_as_choices() -> None:
     web: Any = Web({f"/data_sources/{ID}": {"properties": SCHEMA}})
-    found = lookup_options(NodeType.NOTION, "properties", web, None, "pr", ID)
+    found = lookup_options(NodeType.NOTION, "properties", web, None, "pr", [ID])
     assert found == [("Price", "Price (number)")]
     with pytest.raises(NodeFailedError, match="invalid_value"):
         notion({}, operation="row_get", page_id="not a page")

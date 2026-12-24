@@ -157,7 +157,7 @@ function ServiceFieldControl({ field, place = "", step, ...props }: ControlProps
         <Choices
           service={node.type}
           lookup={field.lookup}
-          by={field.lookup_by ? String(whole[field.lookup_by] ?? "") : ""}
+          by={field.lookup_by.map((name) => String(whole[name] ?? ""))}
           credential={whole.credential_id}
           onPick={(picked) =>
             onChange(field.kind === "list" && text.trim() ? `${text}, ${picked}` : picked)
@@ -184,8 +184,8 @@ function Choices({
 }: {
   service: string;
   lookup: string;
-  /** The setting the list depends on. */
-  by: string;
+  /** The settings the list depends on. */
+  by: string[];
   credential: unknown;
   onPick: (value: string) => void;
 }) {

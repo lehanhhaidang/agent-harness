@@ -2003,6 +2003,7 @@
       "quickchart": "QuickChart",
       "notion": "Notion",
       "x": "X (Twitter)",
+      "google_sheets": "Google Sheets",
       "respond_to_webhook": "Respond to webhook",
       "reply": "Reply in chat",
       "no_op": "No operation",

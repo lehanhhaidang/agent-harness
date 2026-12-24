@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -424,20 +424,20 @@ def _user(call: Call) -> Iterable[Row]:
 # ---------- lookups ----------
 
 
-def _find_data_sources(api: Api, text: str, _: str) -> Iterable[Choice]:
+def _find_data_sources(api: Api, text: str, _: Sequence[str]) -> Iterable[Choice]:
     body = {"query": text, "filter": {"property": "object", "value": "data_source"}, "page_size": PAGE_SIZE}
     found = api.call("POST", "/search", body=body)["results"]
     return [(row["id"], _simplified(row)["name"] or row["id"]) for row in found]
 
 
-def _find_properties(api: Api, text: str, source: str) -> Iterable[Choice]:
-    if not source:
+def _find_properties(api: Api, text: str, by: Sequence[str]) -> Iterable[Choice]:
+    if not by or not by[0]:
         return []
-    types = _types(api.get(at("data_sources", _id(source)))["properties"])
+    types = _types(api.get(at("data_sources", _id(by[0])))["properties"])
     return [(name, f"{name} ({kind})") for name, kind in types.items() if text.lower() in name.lower()]
 
 
-def _find_users(api: Api, text: str, _: str) -> Iterable[Choice]:
+def _find_users(api: Api, text: str, _: Sequence[str]) -> Iterable[Choice]:
     people = api.get("/users", {"page_size": PAGE_SIZE})["results"]
     return [(p["id"], p.get("name") or p["id"]) for p in people if text.lower() in (p.get("name") or "").lower()]
 

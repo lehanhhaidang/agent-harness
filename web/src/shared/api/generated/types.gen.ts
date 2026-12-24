@@ -4753,7 +4753,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'notion' | 'x' | 'reply' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'notion' | 'x' | 'google_sheets' | 'reply' | 'end';
 
 /**
  * OfferedWorkflowResponse
@@ -6402,9 +6402,9 @@ export type ServiceFieldResponse = {
     /**
      * Lookup By
      *
-     * Send this setting's value as `by`.
+     * Send the values of these settings as `by`.
      */
-    lookup_by: string | null;
+    lookup_by: Array<string>;
     /**
      * Low
      */
@@ -15160,9 +15160,9 @@ export type ListServiceChoicesData = {
         /**
          * By
          *
-         * The setting this list depends on.
+         * The values of the settings in the field's `lookup_by`, in order.
          */
-        by?: string;
+        by?: Array<string> | null;
         /**
          * Credential Id
          */

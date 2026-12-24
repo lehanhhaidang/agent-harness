@@ -106,6 +106,7 @@ export const CAN_FAIL: Partial<Record<NodeKind, boolean>> = {
   quickchart: true,
   notion: true,
   x: true,
+  google_sheets: true,
 };
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {

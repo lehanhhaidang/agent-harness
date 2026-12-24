@@ -50,6 +50,7 @@ class NodeType(StrEnum):
     QUICKCHART = "quickchart"
     NOTION = "notion"
     X = "x"
+    GOOGLE_SHEETS = "google_sheets"
     REPLY = "reply"
     """Answer the chat the run came from (spec W10-10)."""
     END = "end"

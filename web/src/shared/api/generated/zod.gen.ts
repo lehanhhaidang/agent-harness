@@ -1849,6 +1849,7 @@ export const zNodeType = z.enum([
     'quickchart',
     'notion',
     'x',
+    'google_sheets',
     'reply',
     'end'
 ]);
@@ -2912,7 +2913,7 @@ export const zServiceFieldResponse = z.object({
     high: z.number().nullable(),
     kind: zFieldKind,
     lookup: z.string().nullable(),
-    lookup_by: z.string().nullable(),
+    lookup_by: z.array(z.string()),
     low: z.number().nullable(),
     name: z.string(),
     required: z.boolean(),
@@ -6553,7 +6554,7 @@ export const zListServiceChoicesPath = z.object({
 
 export const zListServiceChoicesQuery = z.object({
     q: z.string().max(200).optional().default(''),
-    by: z.string().max(500).optional().default(''),
+    by: z.array(z.string().max(500)).max(5).nullish(),
     credential_id: z.uuid().nullish()
 });
 
