@@ -374,8 +374,16 @@ class WorkflowRunStore(Protocol):
         status: WorkflowRunStatus,
         outputs: Mapping[str, Any],
         error: "NodeFailedError | None" = None,
+        *,
+        release: bool = False,
     ) -> bool:
-        """End an open run; False when it already ended. A failure not in `SILENT` is stored as `notify_pending`."""
+        """End an open run; False when it already ended. A failure not in `SILENT` is stored as `notify_pending`.
+        Settles the run's claims as `settle_claims` does."""
+        ...
+
+    def settle_claims(self, run_id: WorkflowRunId, status: WorkflowRunStatus, *, release: bool) -> None:
+        """Pending claims of an ended run: confirmed when it succeeded, else deleted with `release` (nothing was
+        done, so the items may come again) or marked uncertain. Safe to repeat."""
         ...
 
     def unnotified(self, before: datetime, limit: int) -> list[WorkflowRunId]:
@@ -466,7 +474,8 @@ FINAL_CODES = frozenset(
 class NodeFailedError(Exception):
     """A node could not finish. `code` is stable; `message` is safe to show to the admin.
 
-    `retryable` says whether trying again may help and cannot repeat an action; by default the code decides."""
+    `retryable` says whether trying again may help and cannot repeat an action; by default the code decides.
+    `outputs` is what the step had done by then, kept with its failure."""
 
     def __init__(
         self,
@@ -475,8 +484,10 @@ class NodeFailedError(Exception):
         *,
         retryable: bool | None = None,
         retry_after_seconds: int | None = None,
+        outputs: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__(code)
+        self.outputs = outputs
         self.retryable = code not in FINAL_CODES if retryable is None else retryable
         self.retry_after_seconds = retry_after_seconds
         self.code = code
