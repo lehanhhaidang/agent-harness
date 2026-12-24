@@ -174,6 +174,7 @@ from services.channels.contracts import ConnectionId
 from services.channels.service import ConnectionService
 from services.chat.compaction import ConversationMemory
 from services.chat.logs import ConversationLogService
+from services.chat.posts import ConversationPosts
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
 from services.deployments.contracts import RateLimitCeilings
@@ -1195,6 +1196,7 @@ def _workflow_slice(
         schedules=schedules,
         limiter=RedisSlidingWindowLimiter(redis),
         chats=parts.chat_waits,
+        posts=ConversationPosts(parts.chat_store, CeleryChannelQueue(settings.REDIS_URL).enqueue_deliver_post),
     )
     run_ended.target = runs.continue_after
     workflows = WorkflowService(

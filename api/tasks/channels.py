@@ -6,6 +6,7 @@ from uuid import UUID
 from celery import shared_task
 
 from adapters.queue.names import (
+    TASK_CHANNEL_DELIVER_POST,
     TASK_CHANNEL_DELIVER_RUN,
     TASK_CHANNEL_HANDLE_BUTTON,
     TASK_CHANNEL_HANDLE_MESSAGE,
@@ -51,3 +52,8 @@ def handle_channel_button(deployment_id: str, payload: dict[str, Any]) -> None:
 @shared_task(base=HarnessTask, name=TASK_CHANNEL_DELIVER_RUN)
 def deliver_channel_run(run_id: str) -> None:
     task_services().channel_chat.deliver(RunId(UUID(run_id)))
+
+
+@shared_task(base=HarnessTask, name=TASK_CHANNEL_DELIVER_POST)
+def deliver_channel_post(message_id: str) -> None:
+    task_services().channel_chat.deliver_post(RunId(UUID(message_id)))

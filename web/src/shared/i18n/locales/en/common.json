@@ -1749,6 +1749,7 @@
     }
   },
   "conversations": {
+    "posted": "Posted by a background job",
     "title": "Conversations",
     "description": "What people asked this agent and how it answered.",
     "refresh": "Refresh",

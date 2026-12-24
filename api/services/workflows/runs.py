@@ -52,6 +52,7 @@ from services.workflows.contracts import (
     WorkflowsError,
     WorkflowStore,
 )
+from services.workflows.reports import Report
 from services.workflows.run_contracts import (
     NO_CALLER,
     SILENT,
@@ -60,6 +61,7 @@ from services.workflows.run_contracts import (
     AgentStart,
     AlreadyQueuedError,
     Attempt,
+    ConversationWriter,
     InvalidInputsError,
     NewRun,
     NodeFailedError,
@@ -167,6 +169,8 @@ class WorkflowRunService:
     sleep: Callable[[float], None] = time.sleep
     chats: Callable[[UUID], None] | None = None
     """Told that a run an agent started has ended, for a chat that may wait for it (spec W10-03)."""
+    posts: ConversationWriter | None = None
+    """Adds what a background run reports to the conversation it was started from (spec W10-03b)."""
 
     # ---------- the Admin UI ----------
 
@@ -459,6 +463,8 @@ class WorkflowRunService:
         for failed in self.runs.unnotified(now - NOTIFY_AGAIN_AFTER, limit):
             if run := self.runs.load(failed):
                 self._notify_failure(run)
+        for silent in self.runs.unreported(now - NOTIFY_AGAIN_AFTER, limit):
+            self._report(silent)
         return sum(self._fire(target, now) for target in self.workflows.due(now, limit))
 
     def _fire(self, target: TriggerTarget, now: datetime) -> bool:
@@ -523,6 +529,7 @@ class WorkflowRunService:
                 inputs=_checked_inputs(graph, start.inputs),
                 caller=start.caller,
                 execution={"ancestors": list(start.chain), "origin": dict(start.origin)},
+                report=start.report,
             )
         except AlreadyQueuedError:
             return start.reserved_id
@@ -534,6 +541,11 @@ class WorkflowRunService:
         status = run.summary.status
         message = self._stop_message(run) if status is WorkflowRunStatus.FAILED else None
         return AgentResult(status, run.outputs if status is WorkflowRunStatus.SUCCEEDED else {}, message)
+
+    def report_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId, report: Report) -> bool:
+        """The chat stopped waiting: have the run report when it ends. False when it already ended."""
+        run = self.runs.load(run_id)
+        return run is not None and run.workspace_id == workspace_id and self.runs.request_report(run_id, report)
 
     def _stop_message(self, run: RunRecord) -> str | None:
         stops = {n["key"] for n in run.graph.get("nodes", []) if n.get("type") == NodeType.STOP_ERROR}
@@ -565,6 +577,7 @@ class WorkflowRunService:
         graph: Graph,
         trigger: RunTrigger,
         reserved_id: WorkflowRunId | None = None,
+        report: Report | None = None,
         **given: Mapping[str, Any],
     ) -> WorkflowRunId:
         """`given` is what the run starts with: a call's `body`, a form's `inputs`, an agent's `caller`; and the
@@ -587,6 +600,7 @@ class WorkflowRunService:
             None,
             dict(given.get("execution", {})),
             reserved_id=reserved_id,
+            report=report,
         )
         run_id = self.runs.create(target.workspace_id, new)
         self.audit.record(
@@ -669,11 +683,22 @@ class WorkflowRunService:
             self.continue_after(run.summary.id)
         if self.chats is not None and run.execution.get("origin"):
             self.chats(run.summary.id)
+        self._report(run.summary.id)
         for child_id in self.runs.open_children(run.summary.id):
             self.runs.request_stop(run.workspace_id, child_id)
             child = self.runs.load(child_id)
             if child and child.summary.status in TERMINAL:
                 self._after_end(child)
+
+    def _report(self, run_id: WorkflowRunId) -> None:
+        """Tell the conversation how a run ended. The run's id is the message's, so repeating adds nothing."""
+        run = self.runs.load(run_id)
+        if self.posts is None or run is None or run.report is None or run.summary.status not in TERMINAL:
+            return
+        succeeded = run.summary.status is WorkflowRunStatus.SUCCEEDED
+        text = run.report.written(succeeded=succeeded, outputs=run.outputs)
+        self.posts.post(run.workspace_id, run.report.conversation_id, run_id, text)
+        self.runs.mark_reported(run_id)
 
     def continue_after(self, waiting_on: UUID) -> None:
         """An agent run or a request a node waits on has ended: queue its run again."""

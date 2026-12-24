@@ -46,7 +46,7 @@ from services.channels.contracts import (
     NewConnection,
 )
 from services.channels.service import ConnectionService
-from services.channels.settings import ChannelDeploymentTarget
+from services.channels.settings import ChannelDeploymentTarget, PostedMessage
 from services.chat.contracts import ConversationId, Owner, RunId, RunRecord, StartedRun, StoredEvent
 from services.chat.events import (
     InputOptionView,
@@ -97,6 +97,10 @@ class FakeChannelDeploymentStore:
     target: ChannelDeploymentTarget | None = None
     states: list[tuple[ChannelConnectionState, str | None]] = field(default_factory=list)
     users: dict[str, EndUserId] = field(default_factory=dict)
+    posts: dict[RunId, PostedMessage] = field(default_factory=dict)
+
+    def posted(self, message_id: UUID) -> PostedMessage | None:
+        return self.posts.get(RunId(message_id))
 
     def get_target(self, deployment_id: DeploymentId) -> ChannelDeploymentTarget | None:
         return self.target if self.target and self.target.deployment_id == deployment_id else None
@@ -749,3 +753,30 @@ def test_prepare_swap_validates_channel_kind_and_availability() -> None:
 
     with pytest.raises(ChannelConnectionInUseError):
         lifecycle.prepare_swap(WS, "telegram", CONN, current)
+
+
+def test_a_posted_message_is_sent_once_to_the_chat_of_its_conversation() -> None:
+    service, _, plugin, *_ = _make_harness()
+    assert isinstance(service.deployments, FakeChannelDeploymentStore)
+    service.deployments.posts[RUN_ID] = PostedMessage(DEP, "private:42", "telegram:42", "Refund ready.")
+
+    service.deliver_post(RUN_ID)
+    service.deliver_post(RUN_ID)
+
+    assert plugin.sent == [("42", "md:Refund ready.")]
+
+
+def test_a_posted_message_is_not_sent_when_the_bot_is_off_or_the_person_was_removed() -> None:
+    service, _, plugin, *_ = _make_harness()
+    store = service.deployments
+    assert isinstance(store, FakeChannelDeploymentStore)
+    assert store.target is not None
+    store.posts[RUN_ID] = PostedMessage(DEP, "private:42", "telegram:42", "Refund ready.")
+    on = store.target
+
+    store.target = replace(on, enabled=False)
+    service.deliver_post(RUN_ID)
+    store.target = replace(on, settings=replace(on.settings, access_mode=ChannelAccessMode.ALLOWLIST, allowed_users=()))
+    service.deliver_post(RUN_ID)
+
+    assert plugin.sent == []

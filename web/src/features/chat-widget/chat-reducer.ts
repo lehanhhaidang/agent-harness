@@ -286,7 +286,9 @@ function applyPolled(state: ChatState, run: RunStateResponse): ChatState {
 function applyLoaded(conversationId: string, stored: StoredMessageResponse[]): ChatState {
   const messages: ChatMessage[] = [];
   for (const turn of stored) {
-    messages.push({ id: `${turn.run_id}-q`, role: "user", text: turn.query, status: "done" });
+    // What a background job posted answers no question.
+    if (turn.query)
+      messages.push({ id: `${turn.run_id}-q`, role: "user", text: turn.query, status: "done" });
     messages.push(storedAnswerBubble(turn));
   }
   const newest = stored.at(-1);

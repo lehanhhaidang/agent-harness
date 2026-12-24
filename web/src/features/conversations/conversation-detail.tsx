@@ -83,22 +83,29 @@ export function ConversationDetail({
   );
 }
 
+function Question({ message }: { message: LoggedMessageResponse }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex max-w-[85%] min-w-0 flex-col items-end gap-1 self-end">
+      <span className="sr-only">{t("conversations.user")}</span>
+      <p className="max-w-full rounded-panel bg-primary px-3 py-2 text-sm break-words whitespace-pre-wrap text-primary-foreground">
+        {message.query}
+      </p>
+      {message.attachments.map((name, at) => (
+        <span key={`${at}-${name}`} className="flex items-center gap-1 text-xs text-muted">
+          <Paperclip size={12} aria-hidden="true" />
+          {name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Message({ message, followsUp }: { message: LoggedMessageResponse; followsUp: boolean }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-col gap-2">
-      <div className="flex max-w-[85%] min-w-0 flex-col items-end gap-1 self-end">
-        <span className="sr-only">{t("conversations.user")}</span>
-        <p className="max-w-full rounded-panel bg-primary px-3 py-2 text-sm break-words whitespace-pre-wrap text-primary-foreground">
-          {message.query}
-        </p>
-        {message.attachments.map((name, at) => (
-          <span key={`${at}-${name}`} className="flex items-center gap-1 text-xs text-muted">
-            <Paperclip size={12} aria-hidden="true" />
-            {name}
-          </span>
-        ))}
-      </div>
+      {message.query ? <Question message={message} /> : null}
       <span className="sr-only">{t("conversations.agent")}</span>
       {message.tool_calls.map((call, at) => (
         <ToolCall key={`${at}-${call.tool}`} call={call} />
@@ -112,13 +119,19 @@ function Message({ message, followsUp }: { message: LoggedMessageResponse; follo
       <MessageSources sources={message.sources} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Outcome message={message} />
-        <AddToQuestionSet
-          question={message.query}
-          answer={
-            message.status === "succeeded" ? withoutCitations(message.answer, message.sources) : ""
-          }
-          followsUp={followsUp}
-        />
+        {message.query ? (
+          <AddToQuestionSet
+            question={message.query}
+            answer={
+              message.status === "succeeded"
+                ? withoutCitations(message.answer, message.sources)
+                : ""
+            }
+            followsUp={followsUp}
+          />
+        ) : (
+          <span className="text-xs text-muted">{t("conversations.posted")}</span>
+        )}
       </div>
     </li>
   );

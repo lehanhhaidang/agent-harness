@@ -349,3 +349,22 @@ describe("chatReducer", () => {
     expect(runningState.runId).toBe(RUN);
   });
 });
+
+it("shows what a background job posted without a question", () => {
+  const { messages } = chatReducer(initialChatState, {
+    type: "loaded",
+    conversationId: CONVERSATION,
+    messages: [
+      {
+        run_id: RUN,
+        query: "",
+        answer: "Refund ready.",
+        status: "succeeded",
+        error_code: null,
+        created_at: "2026-12-06T00:00:00Z",
+      },
+    ],
+  });
+
+  expect(messages.map((m) => [m.role, m.text])).toEqual([["assistant", "Refund ready."]]);
+});

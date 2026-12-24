@@ -15,7 +15,16 @@ from enums.deployments import DeploymentKind
 from enums.workflows import NodeType
 from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
-from models import ChannelConnection, ChannelSeenChat, Deployment, EndUser, Workflow, WorkflowVersion
+from models import (
+    ChannelConnection,
+    ChannelSeenChat,
+    Conversation,
+    Deployment,
+    EndUser,
+    Message,
+    Workflow,
+    WorkflowVersion,
+)
 from repositories.workspace_access import workspace_open
 from services.channels.contracts import (
     ChannelAccount,
@@ -32,6 +41,7 @@ from services.channels.contracts import (
 )
 from services.channels.settings import (
     ChannelDeploymentTarget,
+    PostedMessage,
     channel_settings_from_dict,
 )
 
@@ -276,6 +286,19 @@ class SqlChannelDeploymentStore:
         with self._sessions() as session:
             row = session.execute(stmt).first()
             return _target(row[0], row[1]) if row is not None else None
+
+    def posted(self, message_id: UUID) -> PostedMessage | None:
+        statement = (
+            select(Message.deployment_id, Conversation.scope, EndUser.subject, Message.answer)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .join(EndUser, EndUser.id == Message.end_user_id)
+            .where(Message.id == message_id)
+        )
+        with self._sessions() as session:
+            row = session.execute(statement).first()
+        if row is None or row[1] is None:
+            return None
+        return PostedMessage(DeploymentId(row[0]), row[1], row[2], row[3])
 
     def list_active_runner_targets(self) -> list[ChannelDeploymentTarget]:
         stmt = (
