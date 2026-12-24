@@ -12,6 +12,7 @@ from domain.workflows.service_nodes import InvalidValueError, Service, fields_of
 from enums.workflows import Effect, NodeType
 from libs.caller import WorkspaceId
 from services.http_credentials.contracts import HttpAuth, HttpCredentialId, HttpCredentialNotFoundError
+from services.workflows.file_operations import read_file
 from services.workflows.integrations import INTEGRATIONS
 from services.workflows.integrations.base import Api, Call, Choice, Integration, Row
 from services.workflows.resource_steps import once
@@ -63,13 +64,16 @@ def _execute(step: Step, deps: StepTools, service: Service, out: Output) -> Node
     def save(name: str, data: bytes) -> Row:
         return resources.save(step.workspace_id, step.run_id, name, data).model_dump(mode="json")
 
+    def read(row: Row) -> tuple[str, bytes]:
+        return read_file(step, resources, row)
+
     run = integration.operations[operation.name]
     if operation.name in integration.at_once:
         if every:
-            _emit(out, run(Call(api, every[0], save, every, [row["json"] for row in rows])), rows)
+            _emit(out, run(Call(api, every[0], save, read, every, [row["json"] for row in rows])), rows)
     else:
         for index, values in enumerate(every):
-            _emit(out, run(Call(api, values, save)), rows[index : index + 1])
+            _emit(out, run(Call(api, values, save, read)), rows[index : index + 1])
     result = {"items": out.rows, "count": len(out.rows)}
     out.context.check(result)
     return NodeResult(result, "out")

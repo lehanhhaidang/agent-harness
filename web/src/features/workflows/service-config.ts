@@ -13,6 +13,7 @@ export const serviceDefaults = {
   notion: { operation: "rows", credential_id: "" },
   x: { operation: "search", credential_id: "" },
   google_sheets: { operation: "rows", credential_id: "" },
+  gmail: { operation: "message_send", credential_id: "" },
 } satisfies Record<string, Settings>;
 
 /** Settings every operation has; the API has the same list. */

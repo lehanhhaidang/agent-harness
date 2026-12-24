@@ -26,8 +26,12 @@ class Api:
     headers: Mapping[str, str] = field(default_factory=dict)
 
     def raw(self, method: str, path: str, query: Mapping[str, Any] | None = None, body: Body = None) -> bytes:
-        """`path` is joined as it is: put values in it with `at`. Raises `NodeFailedError`."""
-        sent = [(name, _text(value)) for name, value in (query or {}).items() if value is not None]
+        """`path` is joined as it is: put values in it with `at`.
+        A tuple in `query` repeats its name. Raises `NodeFailedError`."""
+        given = [(name, value) for name, value in (query or {}).items() if value is not None]
+        sent = [
+            (name, _text(each)) for name, value in given for each in (value if isinstance(value, tuple) else [value])
+        ]
         url = f"{self.base}{path}{f'?{urlencode(sent)}' if sent else ''}"
         return self.http.request(method, url, dict(self.headers), body, self.auth).data
 
@@ -65,6 +69,8 @@ class Call:
     values: Mapping[str, Any]
     save: Callable[[str, bytes], Row]
     """Keeps a file; returns its reference."""
+    open: Callable[[Row], tuple[str, bytes]]
+    """The name and content of a file that a `files` field names."""
     every: Sequence[Mapping[str, Any]] = ()
     """The values for each row, for an integration that takes them all at once."""
     rows: Sequence[Row] = ()

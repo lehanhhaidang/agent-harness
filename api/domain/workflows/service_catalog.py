@@ -7,7 +7,7 @@ from domain.workflows.definition import Definition
 from domain.workflows.service_nodes import CredentialUse, FieldKind, Service, ServiceField, ServiceOperation
 from enums.workflows import Effect, NodeType
 
-LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS = (
+LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS, FILES = (
     FieldKind.LONG,
     FieldKind.NUMBER,
     FieldKind.FLAG,
@@ -16,6 +16,7 @@ LONG, NUMBER, FLAG, CHOICE, LIST, JSON, DATE, ROWS = (
     FieldKind.JSON,
     FieldKind.DATE,
     FieldKind.ROWS,
+    FieldKind.FILES,
 )
 
 
@@ -448,12 +449,118 @@ GOOGLE_SHEETS = Service(
     ),
 )
 
+# ---------- Gmail ----------
+
+_MESSAGE = ServiceField("message_id", required=True)
+_THREAD = ServiceField("thread_id", required=True)
+_DRAFT = ServiceField("draft_id", required=True)
+_LABEL = ServiceField("label_id", required=True, lookup="labels")
+_LABELS = ServiceField("label_ids", LIST, required=True, lookup="labels")
+_SUBJECT = ServiceField("subject", required=True)
+_MAIL_BODY = (
+    ServiceField("body_type", CHOICE, default="html", choices=("html", "text")),
+    ServiceField("body", LONG, required=True),
+)
+_COPIES = (
+    ServiceField("files", FILES, advanced=True),
+    ServiceField("cc", advanced=True),
+    ServiceField("bcc", advanced=True),
+)
+_REPLIES_TO = ServiceField("replies_to", advanced=True)
+_SENDER_NAME = ServiceField("sender_name", advanced=True)
+_REPLY = (
+    *_MAIL_BODY,
+    ServiceField("answer_to", CHOICE, default="everyone", choices=("everyone", "sender", "recipients"), advanced=True),
+    *_COPIES,
+    _SENDER_NAME,
+)
+_MAIL_FILTERS = (
+    *_up_to(50),
+    ServiceField("query"),
+    replace(_LABELS, required=False),
+    ServiceField("sender"),
+    ServiceField("read_status", CHOICE, default="both", choices=("both", "unread", "read")),
+    ServiceField("after", DATE, advanced=True),
+    ServiceField("before", DATE, advanced=True),
+    ServiceField("spam_and_trash", FLAG, advanced=True),
+)
+_WHOLE_FILES = ServiceField("download_files", FLAG, shown={"simple": (False,)})
+
+GMAIL = Service(
+    credential=CredentialUse.REQUIRED,
+    hosts=("gmail.googleapis.com",),
+    operations=(
+        ServiceOperation(
+            "message_send",
+            (ServiceField("to", required=True), _SUBJECT, *_MAIL_BODY, *_COPIES, _REPLIES_TO, _SENDER_NAME),
+            WRITE,
+        ),
+        ServiceOperation("message_reply", (_MESSAGE, *_REPLY), WRITE),
+        ServiceOperation("message_get", (_MESSAGE, _SIMPLE, _WHOLE_FILES)),
+        ServiceOperation("messages", (*_MAIL_FILTERS, _SIMPLE, _WHOLE_FILES)),
+        ServiceOperation("message_read", (_MESSAGE,), WRITE),
+        ServiceOperation("message_unread", (_MESSAGE,), WRITE),
+        ServiceOperation("message_label_add", (_MESSAGE, _LABELS), WRITE),
+        ServiceOperation("message_label_remove", (_MESSAGE, _LABELS), WRITE),
+        ServiceOperation("message_delete", (_MESSAGE,), WRITE),
+        ServiceOperation(
+            "thread_get", (_THREAD, _SIMPLE, _WHOLE_FILES, ServiceField("only_messages", FLAG, advanced=True))
+        ),
+        ServiceOperation("threads", _MAIL_FILTERS),
+        ServiceOperation(
+            "thread_reply",
+            (_THREAD, replace(_MESSAGE, lookup="thread_messages", lookup_by=("thread_id",)), *_REPLY),
+            WRITE,
+        ),
+        ServiceOperation("thread_label_add", (_THREAD, _LABELS), WRITE),
+        ServiceOperation("thread_label_remove", (_THREAD, _LABELS), WRITE),
+        ServiceOperation("thread_trash", (_THREAD,), WRITE),
+        ServiceOperation("thread_untrash", (_THREAD,), WRITE),
+        ServiceOperation("thread_delete", (_THREAD,), WRITE),
+        ServiceOperation(
+            "draft_create",
+            (
+                _SUBJECT,
+                *_MAIL_BODY,
+                ServiceField("to", advanced=True),
+                *_COPIES,
+                _REPLIES_TO,
+                ServiceField("from_alias", lookup="aliases", advanced=True),
+                replace(_THREAD, required=False, advanced=True),
+            ),
+            WRITE,
+        ),
+        ServiceOperation("draft_get", (_DRAFT, *_flags("download_files"))),
+        ServiceOperation("drafts", (*_up_to(50), *_flags("spam_and_trash", "download_files"))),
+        ServiceOperation("draft_delete", (_DRAFT,), WRITE),
+        ServiceOperation(
+            "label_create",
+            (
+                ServiceField("name", required=True),
+                ServiceField(
+                    "in_label_list",
+                    CHOICE,
+                    default="labelShow",
+                    choices=("labelShow", "labelShowIfUnread", "labelHide"),
+                    advanced=True,
+                ),
+                ServiceField("in_message_list", CHOICE, default="show", choices=("show", "hide"), advanced=True),
+            ),
+            WRITE,
+        ),
+        ServiceOperation("label_get", (_LABEL,)),
+        ServiceOperation("labels", _up_to(50)),
+        ServiceOperation("label_delete", (_LABEL,), WRITE),
+    ),
+)
+
 SERVICES: Mapping[NodeType, Service] = {
     NodeType.COINGECKO: COINGECKO,
     NodeType.QUICKCHART: QUICKCHART,
     NodeType.NOTION: NOTION,
     NodeType.X: X,
     NodeType.GOOGLE_SHEETS: GOOGLE_SHEETS,
+    NodeType.GMAIL: GMAIL,
 }
 _ALIASES: Mapping[NodeType, tuple[str, ...]] = {
     NodeType.COINGECKO: ("crypto", "bitcoin", "price", "coin"),
@@ -461,6 +568,7 @@ _ALIASES: Mapping[NodeType, tuple[str, ...]] = {
     NodeType.NOTION: ("database", "page", "note", "wiki"),
     NodeType.X: ("twitter", "tweet", "post", "social"),
     NodeType.GOOGLE_SHEETS: ("spreadsheet", "excel", "table"),
+    NodeType.GMAIL: ("email", "mail", "google"),
 }
 
 SERVICE_NODES = tuple(

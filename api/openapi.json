@@ -5346,6 +5346,7 @@
           "list",
           "json",
           "date",
+          "files",
           "rows"
         ],
         "title": "FieldKind",
@@ -8119,6 +8120,7 @@
           "notion",
           "x",
           "google_sheets",
+          "gmail",
           "reply",
           "end"
         ],

@@ -956,6 +956,7 @@ export const zFieldKind = z.enum([
     'list',
     'json',
     'date',
+    'files',
     'rows'
 ]);
 
@@ -1850,6 +1851,7 @@ export const zNodeType = z.enum([
     'notion',
     'x',
     'google_sheets',
+    'gmail',
     'reply',
     'end'
 ]);
