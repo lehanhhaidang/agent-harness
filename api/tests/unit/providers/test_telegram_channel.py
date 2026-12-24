@@ -14,6 +14,7 @@ from services.channels.contracts import (
     ChannelSendError,
     InboundButtonPress,
     InboundMessage,
+    LinkButton,
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
@@ -265,3 +266,93 @@ def test_a_file_telegram_finds_too_large_is_refused() -> None:
         )
 
     assert error.value.kind == "refused"
+
+
+OK = {"ok": True, "result": {"message_id": 7}}
+OPEN = ((LinkButton("Open", "https://example.com/btc"), LinkButton("L" * 80, "https://example.com/x")),)
+KEYBOARD = {
+    "inline_keyboard": [
+        [{"text": "Open", "url": "https://example.com/btc"}, {"text": "L" * 64, "url": "https://example.com/x"}]
+    ]
+}
+BOLD = {"type": "bold", "offset": 0, "length": 4}
+
+
+def bodies(outbound: MockOutbound) -> list[tuple[str, dict[str, Any]]]:
+    return [(r.url.path.rpartition("/")[2], json.loads(r.content)) for r in outbound.requests]
+
+
+def test_link_buttons_and_silence_go_with_the_text() -> None:
+    outbound = MockOutbound(lambda _: httpx.Response(200, json=OK))
+
+    TelegramChannelPlugin(outbound).send({"bot_token": TOKEN}, "42", OutgoingMessage("Hi", buttons=OPEN, silent=True))
+
+    payload = {"chat_id": "42", "text": "Hi", "reply_markup": KEYBOARD, "disable_notification": True}
+    assert bodies(outbound) == [("sendMessage", payload)]
+
+
+def test_a_photo_carries_its_caption_formatting_and_buttons() -> None:
+    outbound = MockOutbound(lambda _: httpx.Response(200, json=OK))
+    file = OutgoingFile("chart.png", b"PNG", as_photo=True)
+    message = OutgoingMessage("Gold", formatting=(BOLD,), file=file, buttons=OPEN, silent=True)
+
+    TelegramChannelPlugin(outbound).send({"bot_token": TOKEN}, "42", message)
+
+    [request] = outbound.requests
+    body = request.content.decode()
+    assert request.url.path.endswith("/sendPhoto")
+    assert 'name="photo"; filename="chart.png"' in body
+    assert 'name="caption"\r\n\r\nGold\r\n' in body
+    assert f'name="caption_entities"\r\n\r\n{json.dumps([BOLD])}\r\n' in body
+    assert f'name="reply_markup"\r\n\r\n{json.dumps(KEYBOARD)}\r\n' in body
+    assert 'name="disable_notification"\r\n\r\ntrue\r\n' in body
+
+
+def test_a_caption_with_refused_formatting_is_sent_again_with_its_file() -> None:
+    refused = {"ok": False, "error_code": 400, "description": "Bad Request: can't parse entities"}
+    answers = iter([httpx.Response(400, json=refused), httpx.Response(200, json=OK)])
+    outbound = MockOutbound(lambda _: next(answers))
+    message = OutgoingMessage("Gold", formatting=(BOLD,), file=OutgoingFile("a.md", b"# Jobs"))
+
+    assert TelegramChannelPlugin(outbound).send({"bot_token": TOKEN}, "42", message) == "7"
+
+    again = outbound.requests[1].content
+    assert outbound.requests[1].url.path.endswith("/sendDocument")
+    assert b"# Jobs" in again
+    assert b"caption_entities" not in again
+
+
+def test_a_text_is_replaced_with_its_formatting_and_buttons() -> None:
+    outbound = MockOutbound(lambda _: httpx.Response(200, json=OK))
+    message = OutgoingMessage("Gold", formatting=(BOLD,), buttons=OPEN)
+
+    TelegramChannelPlugin(outbound).replace_text({"bot_token": TOKEN}, "42", "7", message)
+
+    payload = {"chat_id": "42", "message_id": 7, "text": "Gold", "entities": [BOLD], "reply_markup": KEYBOARD}
+    assert bodies(outbound) == [("editMessageText", payload)]
+
+
+def test_the_caption_of_a_picture_is_replaced() -> None:
+    no_text = {"ok": False, "error_code": 400, "description": "Bad Request: there is no text in the message to edit"}
+    answers = iter([httpx.Response(400, json=no_text), httpx.Response(200, json=OK)])
+    outbound = MockOutbound(lambda _: next(answers))
+
+    TelegramChannelPlugin(outbound).replace_text({"bot_token": TOKEN}, "42", "7", OutgoingMessage("Gold"))
+
+    assert bodies(outbound)[1] == ("editMessageCaption", {"chat_id": "42", "message_id": 7, "caption": "Gold"})
+
+
+def test_a_message_that_already_says_so_counts_as_edited() -> None:
+    same = {"ok": False, "error_code": 400, "description": "Bad Request: message is not modified: specified new..."}
+    outbound = MockOutbound(lambda _: httpx.Response(400, json=same))
+
+    TelegramChannelPlugin(outbound).replace_text({"bot_token": TOKEN}, "42", "7", OutgoingMessage("Gold"))
+
+
+def test_an_edit_without_an_answer_may_be_repeated() -> None:
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(ChannelSendError) as error:
+        TelegramChannelPlugin(MockOutbound(slow)).replace_text({"bot_token": TOKEN}, "42", "7", OutgoingMessage("Gold"))
+    assert error.value.kind == "temporary"

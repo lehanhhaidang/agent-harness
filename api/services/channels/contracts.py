@@ -38,6 +38,8 @@ class ChannelPluginManifest:
     """Longer texts are split before sending."""
     buttons: bool
     """Whether a message can carry answer buttons."""
+    max_caption_length: int = 1024
+    """The longest text a message with a file can carry."""
     receive_modes: tuple[ChannelReceiveMode, ...] = ()
     """How deployments on this channel receive incoming messages."""
 
@@ -46,6 +48,14 @@ class ChannelPluginManifest:
 class ChannelButton:
     id: str
     label: str
+
+
+@dataclass(frozen=True, slots=True)
+class LinkButton:
+    """A button that opens an address."""
+
+    label: str
+    url: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +148,8 @@ class ChannelCheck:
 class OutgoingFile:
     name: str
     data: bytes
+    as_photo: bool = False
+    """Shown as a picture instead of a file, where the platform tells them apart."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,9 +160,13 @@ class OutgoingMessage:
     formatting: tuple[Mapping[str, Any], ...] = ()
     """For Telegram, `MessageEntity` objects as JSON."""
     file: OutgoingFile | None = None
-    """A file sent as a message of its own; `text` is then empty."""
+    """A file in the message; `text` is then its caption, or empty."""
     mention_everyone: bool = False
     """Whether `@everyone`, `@here`, and role mentions in `text` notify people, where the platform has them."""
+    silent: bool = False
+    """Delivered without a sound."""
+    buttons: tuple[tuple[LinkButton, ...], ...] = ()
+    """Rows of buttons under the message."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +323,11 @@ class ChannelPlugin(Protocol):
 
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         """Send one message; returns the platform's message id. Raises `ChannelSendError`."""
+        ...
+
+    def replace_text(self, credentials: CredentialValues, chat: str, message_id: str, message: OutgoingMessage) -> None:
+        """Replace the text (or the caption), formatting, and buttons of a message the account sent. Safe to repeat,
+        so no answer in time is `temporary`. Raises `ChannelSendError`."""
         ...
 
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:

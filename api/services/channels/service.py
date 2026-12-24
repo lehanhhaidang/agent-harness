@@ -1,11 +1,13 @@
 """Connection use cases: add, rename, replace credentials, check, and delete (spec P4-08, part A)."""
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from enums.channels import ChannelErrorKind, ConnectionStatus
 from libs.caller import AdminCaller, WorkspaceId
+from services.channels.composing import Extras, compose
 from services.channels.contracts import (
     ChannelCatalog,
     ChannelCheck,
@@ -166,6 +168,33 @@ class ConnectionService:
         record = self.store.get(workspace_id, connection_id)
         return self.catalog.get(record.channel).prepare(text, markdown=markdown)
 
+    def compose(
+        self,
+        workspace_id: WorkspaceId,
+        connection_id: ConnectionId,
+        text: str,
+        extras: Extras,
+        *,
+        markdown: bool,
+    ) -> list[OutgoingMessage]:
+        """`text` and what goes with it, as messages. Raises `ConnectionNotFoundError` or `ComposeError`."""
+        parts = self.prepare(workspace_id, connection_id, text, markdown=markdown)
+        record = self.store.get(workspace_id, connection_id)
+        limit = self.catalog.get(record.channel).manifest.max_caption_length
+        return compose(parts, extras, caption_limit=limit)
+
+    def replace_text(
+        self,
+        workspace_id: WorkspaceId,
+        connection_id: ConnectionId,
+        chat: str,
+        message_id: str,
+        message: OutgoingMessage,
+    ) -> None:
+        """Change a message sent through the connection. Raises as `deliver`."""
+        with self._watched(workspace_id, connection_id) as plugin:
+            plugin.replace_text(self._values(workspace_id, connection_id), chat, message_id, message)
+
     def deliver(
         self, workspace_id: WorkspaceId, connection_id: ConnectionId, chat: str, message: OutgoingMessage
     ) -> str:
@@ -173,9 +202,14 @@ class ConnectionService:
 
         Raises `ConnectionNotFoundError` or `ChannelSendError`; revoked credentials also mark the connection
         **Needs attention** (spec P4-08, item 6)."""
+        with self._watched(workspace_id, connection_id) as plugin:
+            return plugin.send(self._values(workspace_id, connection_id), chat, message)
+
+    @contextmanager
+    def _watched(self, workspace_id: WorkspaceId, connection_id: ConnectionId) -> Generator[ChannelPlugin]:
         record = self.store.get(workspace_id, connection_id)
         try:
-            return self.catalog.get(record.channel).send(self._values(workspace_id, connection_id), chat, message)
+            yield self.catalog.get(record.channel)
         except ChannelSendError as error:
             if error.kind == "credentials":
                 self._needs_attention(workspace_id, connection_id, error.message)

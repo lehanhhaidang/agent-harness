@@ -4,8 +4,10 @@ connections (spec P4-08, part B).
 They reuse the chat's model runner, the tool registry, and retrieval, so a step behaves as the same call in a chat.
 """
 
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import replace
+from itertools import starmap
 from typing import Any
 from uuid import UUID
 
@@ -16,10 +18,12 @@ from enums.knowledge import FusionMode, RetrievalMethod
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
+from services.channels.composing import ComposeError, Extras
 from services.channels.contracts import (
     ChannelSendError,
     ConnectionId,
     ConnectionNotFoundError,
+    LinkButton,
     OutgoingFile,
     OutgoingMessage,
 )
@@ -43,6 +47,7 @@ from services.workflows.run_contracts import (
     ModelAnswer,
     NodeFailedError,
     Passage,
+    SendDraft,
     SendLaterError,
     WorkflowRunId,
 )
@@ -171,29 +176,45 @@ class ConnectionWorkflowChannels:
     def __init__(self, connections: ConnectionService) -> None:
         self._connections = connections
 
-    def prepare(
-        self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool, mention_everyone: bool
-    ) -> list[Any]:
+    def compose(self, workspace_id: WorkspaceId, connection_id: str, draft: SendDraft) -> list[Any]:
+        extras = Extras(
+            files=tuple(starmap(OutgoingFile, draft.files)),
+            as_photo=draft.as_photo,
+            caption=draft.caption,
+            silent=draft.silent,
+            buttons=tuple(tuple(starmap(LinkButton, row)) for row in draft.buttons),
+        )
         try:
-            parts = self._connections.prepare(workspace_id, _connection(connection_id), text, markdown=markdown)
+            messages = self._connections.compose(
+                workspace_id, _connection(connection_id), draft.text, extras, markdown=draft.markdown
+            )
         except ConnectionNotFoundError as error:
             raise NO_CONNECTION from error
-        return [replace(part, mention_everyone=mention_everyone) for part in parts]
-
-    def attach(self, name: str, data: bytes) -> OutgoingMessage:
-        return OutgoingMessage(text="", file=OutgoingFile(name, data))
+        except ComposeError as error:
+            raise NodeFailedError(error.code, error.message) from error
+        return [replace(message, mention_everyone=draft.mention_everyone) for message in messages]
 
     def send(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message: Any) -> str:
-        if not isinstance(message, OutgoingMessage):
-            raise NodeFailedError("send_unavailable")
-        try:
+        with _named_failures(message):
             return self._connections.deliver(workspace_id, _connection(connection_id), chat, message)
-        except ConnectionNotFoundError as error:
-            raise NO_CONNECTION from error
-        except ChannelSendError as error:
-            if error.kind == "temporary":
-                raise SendLaterError(error.message, error.retry_after_seconds) from error
-            raise NodeFailedError(SEND_FAILURES[error.kind], error.message) from error
+
+    def replace(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message_id: str, message: Any) -> None:
+        with _named_failures(message):
+            self._connections.replace_text(workspace_id, _connection(connection_id), chat, message_id, message)
+
+
+@contextmanager
+def _named_failures(message: Any) -> Generator[None]:
+    if not isinstance(message, OutgoingMessage):
+        raise NodeFailedError("send_unavailable")
+    try:
+        yield
+    except ConnectionNotFoundError as error:
+        raise NO_CONNECTION from error
+    except ChannelSendError as error:
+        if error.kind == "temporary":
+            raise SendLaterError(error.message, error.retry_after_seconds) from error
+        raise NodeFailedError(SEND_FAILURES[error.kind], error.message) from error
 
 
 def _connection(connection_id: str) -> ConnectionId:

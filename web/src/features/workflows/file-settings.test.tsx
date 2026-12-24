@@ -107,3 +107,22 @@ it("names an uploaded file instead of showing its id", () => {
   expect(screen.getByText(/Kept while/)).toBeTruthy();
   expect(screen.queryByText(new RegExp(id))).toBeNull();
 });
+
+it("asks which message to change, and not for files, once a send step edits", async () => {
+  const saved = show("send", { connection_id: "", chat: "", message: "" });
+  expect(screen.queryByText("Message id")).toBeNull();
+
+  await choose("Action", "Change a message sent before");
+
+  expect(saved.at(-1)).toMatchObject({ operation: "edit" });
+  expect(screen.getByText("Message id")).toBeTruthy();
+  expect(screen.queryByText("Attached file (optional)")).toBeNull();
+});
+
+it("adds a link button", () => {
+  const saved = show("send", { connection_id: "", chat: "", message: "" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Add button" }));
+
+  expect(saved.at(-1)).toMatchObject({ buttons: [[{ text: "", url: "" }]] });
+});

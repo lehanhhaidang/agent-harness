@@ -557,16 +557,30 @@ class SendLaterError(Exception):
         self.retry_after_seconds = retry_after_seconds
 
 
+@dataclass(frozen=True, slots=True)
+class SendDraft:
+    """What a Send step says, before the platform's limits split it."""
+
+    text: str
+    markdown: bool = True
+    mention_everyone: bool = False
+    files: tuple[tuple[str, bytes], ...] = ()
+    as_photo: bool = False
+    caption: bool = False
+    silent: bool = False
+    buttons: tuple[tuple[tuple[str, str], ...], ...] = ()
+    """Rows of (text, address)."""
+
+
 class WorkflowChannels(Protocol):
-    def prepare(
-        self, workspace_id: WorkspaceId, connection_id: str, text: str, *, markdown: bool, mention_everyone: bool
-    ) -> list[Any]:
-        """The messages `text` becomes on the connection's platform. Raises `NodeFailedError`
-        (`connection_not_found`)."""
+    def compose(self, workspace_id: WorkspaceId, connection_id: str, draft: SendDraft) -> list[Any]:
+        """The messages `draft` becomes on the connection's platform. Raises `NodeFailedError`
+        (`connection_not_found`, `photo_invalid`, `button_invalid`)."""
         ...
 
-    def attach(self, name: str, data: bytes) -> Any:
-        """A message holding only this file, for `send`."""
+    def replace(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message_id: str, message: Any) -> None:
+        """Change a message sent before to a composed one. Safe to repeat. Raises as `send`, except that no answer
+        in time is `SendLaterError`."""
         ...
 
     def send(self, workspace_id: WorkspaceId, connection_id: str, chat: str, message: Any) -> str:

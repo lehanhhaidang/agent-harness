@@ -42,6 +42,11 @@ OPERATORS = frozenset(
 )
 UNARY_OPERATORS = frozenset({"is_empty", "is_not_empty"})
 ASK_KINDS = frozenset({"approval", "confirm", "choose", "form"})
+SEND_OPERATIONS = ("send", "edit")
+SEND_FILE_AS = ("document", "photo")
+# What both Telegram and Discord show.
+MAX_BUTTON_ROWS = 5
+MAX_BUTTONS_IN_ROW = 5
 SEND_FORMATS = frozenset({"markdown", "plain"})
 RETRIEVAL_METHODS = frozenset({"hybrid", "vector", "full_text"})
 FUSION_MODES = frozenset({"rrf", "weighted"})
@@ -362,8 +367,30 @@ def _check_send(settings: Settings) -> Iterable[str | tuple[str, str]]:
         yield "format"
     if not isinstance(settings.get("file", ""), str):
         yield "file"
-    if not isinstance(settings.get("mention_everyone", False), bool):
-        yield "mention_everyone"
+    for flag in ("mention_everyone", "caption", "silent"):
+        if not isinstance(settings.get(flag, False), bool):
+            yield flag
+    if settings.get("file_as", "document") not in SEND_FILE_AS:
+        yield "file_as"
+    if settings.get("operation", "send") not in SEND_OPERATIONS:
+        yield "operation"
+    if settings.get("operation") == "edit":
+        yield from _missing(settings, "message_id")
+    if not _buttons_ok(settings.get("buttons", [])):
+        yield "buttons"
+
+
+def _buttons_ok(rows: Any) -> bool:
+    return (
+        isinstance(rows, list)
+        and len(rows) <= MAX_BUTTON_ROWS
+        and all(isinstance(row, list) and 0 < len(row) <= MAX_BUTTONS_IN_ROW for row in rows)
+        and all(isinstance(b, Mapping) and _text(b.get("text")) and _text(b.get("url")) for row in rows for b in row)
+    )
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def _check_end(settings: Settings) -> Iterable[str]:

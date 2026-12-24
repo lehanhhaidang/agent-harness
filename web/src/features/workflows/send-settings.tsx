@@ -10,8 +10,9 @@ import { ROUTES } from "@/shared/routes";
 import { Button } from "@/shared/ui";
 
 import { chatAddress } from "./chat-address";
-import { ChoiceSetting, FlagSetting, TextSetting } from "./node-fields";
+import { ChoiceSetting, FlagSetting, Group, RowList, TextSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
+import { buttonList, buttonRows } from "./send-buttons";
 
 /** The Send message node: which connection, which chat, what to say, and how (spec P4-08, items 7-10). */
 export function SendSettings(props: SettingsProps) {
@@ -27,6 +28,8 @@ export function SendSettings(props: SettingsProps) {
     value: c.id,
     label: c.account.username ? `${c.name} (@${c.account.username})` : c.name,
   }));
+  const editing = props.settings.operation === "edit";
+  const hasFile = Boolean(String(props.settings.file ?? "").trim());
   const textSetting = (name: string, label: string, multiline = false, hint?: string) => (
     <TextSetting
       inputKey={`${props.node.key}:${props.path ?? ""}:${name}`}
@@ -42,6 +45,16 @@ export function SendSettings(props: SettingsProps) {
 
   return (
     <>
+      <ChoiceSetting
+        label={t("workflows.send.operation")}
+        value={editing ? "edit" : "send"}
+        options={[
+          { value: "send", label: t("workflows.send.operations.send") },
+          { value: "edit", label: t("workflows.send.operations.edit") },
+        ]}
+        onChange={(value) => set("operation", value)}
+        issue={props.issueOf("operation")}
+      />
       <ChoiceSetting
         label={t("workflows.send.connection")}
         value={connectionId}
@@ -65,6 +78,14 @@ export function SendSettings(props: SettingsProps) {
           onPick={(chat) => set("chat", chat)}
         />
       ) : null}
+      {editing
+        ? textSetting(
+            "message_id",
+            t("workflows.send.messageId"),
+            false,
+            t("workflows.send.messageIdHint", { example: "{{send.message_ids.0}}" }),
+          )
+        : null}
       {textSetting("message", t("workflows.fields.message"), true)}
       <ChoiceSetting
         label={t("workflows.send.format")}
@@ -84,11 +105,78 @@ export function SendSettings(props: SettingsProps) {
           hint={t("workflows.send.mentionEveryoneHint")}
         />
       ) : null}
-      {textSetting(
-        "file",
-        t("workflows.send.file"),
-        false,
-        t("workflows.send.fileHint", { example: "{{make_file.items}}" }),
+      {editing
+        ? null
+        : textSetting(
+            "file",
+            t("workflows.send.file"),
+            false,
+            t("workflows.send.fileHint", { example: "{{make_file.items}}" }),
+          )}
+      {!editing && hasFile ? (
+        <>
+          <ChoiceSetting
+            label={t("workflows.send.fileAs")}
+            value={String(props.settings.file_as ?? "document")}
+            options={[
+              { value: "document", label: t("workflows.send.fileAsOptions.document") },
+              { value: "photo", label: t("workflows.send.fileAsOptions.photo") },
+            ]}
+            onChange={(value) => set("file_as", value)}
+            hint={t("workflows.send.fileAsHint")}
+            issue={props.issueOf("file_as")}
+          />
+          <FlagSetting
+            label={t("workflows.send.caption")}
+            value={props.settings.caption}
+            onChange={(value) => set("caption", value)}
+            hint={t("workflows.send.captionHint")}
+          />
+        </>
+      ) : null}
+      <Group
+        label={t("workflows.send.buttons")}
+        hint={t("workflows.send.buttonsHint")}
+        issue={props.issueOf("buttons")}
+      >
+        <RowList
+          items={buttonList(props.settings.buttons)}
+          blank={{ text: "", url: "", sameRow: false }}
+          addLabel={t("workflows.send.addButton")}
+          onChange={(items) => set("buttons", buttonRows(items))}
+          render={(item, change, index) => (
+            <>
+              <TextSetting
+                inputKey={`${props.node.key}:${props.path ?? ""}:buttons:${index}:text`}
+                label={t("workflows.send.buttonText")}
+                value={item.text}
+                variables={props.variables}
+                onChange={(text) => change({ ...item, text })}
+              />
+              <TextSetting
+                inputKey={`${props.node.key}:${props.path ?? ""}:buttons:${index}:url`}
+                label={t("workflows.send.buttonUrl")}
+                value={item.url}
+                variables={props.variables}
+                onChange={(url) => change({ ...item, url })}
+              />
+              {index > 0 ? (
+                <FlagSetting
+                  label={t("workflows.send.sameRow")}
+                  value={item.sameRow}
+                  onChange={(sameRow) => change({ ...item, sameRow })}
+                />
+              ) : null}
+            </>
+          )}
+        />
+      </Group>
+      {editing ? null : (
+        <FlagSetting
+          label={t("workflows.send.silent")}
+          value={props.settings.silent}
+          onChange={(value) => set("silent", value)}
+        />
       )}
     </>
   );

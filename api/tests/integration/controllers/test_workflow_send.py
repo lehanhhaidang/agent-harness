@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from itertools import pairwise
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from adapters.workflows.steps import ConnectionWorkflowChannels
 from extensions.application_services import ApplicationServices
-from services.channels.contracts import ChannelSendError, OutgoingMessage
+from services.channels.contracts import ChannelSendError, LinkButton, OutgoingMessage
 from services.providers.contracts import CredentialValues
 from services.workflows.run_contracts import WorkflowRunId
 from tests.fakes.channels import FakeChannelCatalog, FakeChannelPlugin
@@ -52,7 +53,7 @@ def run(client: TestClient, csrf: dict[str, str], workflow_id: str) -> dict:
     return client.get(f"{BASE}/runs/{started.json()['run_id']}").json()
 
 
-def send_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, **send: str | bool) -> str:
+def send_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, **send: Any) -> str:
     settings = {"connection_id": connection_id, "chat": "@news", "message": "{{summary.text}}"} | send
     nodes = [
         node("start", "start"),
@@ -142,12 +143,12 @@ def test_a_missing_connection_fails_the_node(client: TestClient) -> None:
     assert by_key(result)["post"]["error_code"] == "connection_not_found"
 
 
-def file_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, file: str) -> str:
+def file_workflow(client: TestClient, csrf: dict[str, str], connection_id: str, file: str, **send: Any) -> str:
     nodes = [
         node("start", "start"),
         node("summary", "template", text="Gold"),
         node("make", "convert_to_file", format="md", text="# {{summary.text}}", filename="{{summary.text}}.md"),
-        node("post", "send", connection_id=connection_id, chat="@news", message="See the file", file=file),
+        node("post", "send", connection_id=connection_id, chat="@news", message="See the file", file=file, **send),
         node("end", "end"),
     ]
     edges = [edge(a["key"], b["key"]) for a, b in pairwise(nodes)]
@@ -196,3 +197,69 @@ def test_something_that_is_not_a_file_sends_nothing(client: TestClient) -> None:
     result = run(client, csrf, file_workflow(client, csrf, connection_id, "{{summary.text}}"))
 
     assert (by_key(result)["post"]["error_code"], plugin.sent) == ("file_required", [])
+
+
+def test_buttons_take_variables_and_a_quiet_message_stays_quiet(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, _ = with_platform(client, csrf)
+    buttons = [[{"text": "{{summary.text}}", "url": "https://example.com/gold?q={{start.trigger}}"}]]
+
+    result = run(client, csrf, send_workflow(client, csrf, connection_id, buttons=buttons, silent=True))
+
+    assert result["status"] == "succeeded", result
+    [message] = plugin.messages
+    assert (message.buttons, message.silent) == (
+        ((LinkButton("Gold is up", "https://example.com/gold?q=test"),),),
+        True,
+    )
+
+
+def test_a_bad_button_or_photo_sends_nothing(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, _ = with_platform(client, csrf)
+    bad = [[{"text": "Open", "url": "{{summary.text}}"}]]
+
+    button = run(client, csrf, send_workflow(client, csrf, connection_id, buttons=bad))
+    photo = run(client, csrf, file_workflow(client, csrf, connection_id, "{{make.items}}", file_as="photo"))
+
+    codes = [by_key(r)["post"]["error_code"] for r in (button, photo)]
+    assert (codes, plugin.sent) == (["button_invalid", "photo_invalid"], [])
+
+
+def test_a_caption_and_its_file_are_one_message(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, _ = with_platform(client, csrf)
+
+    result = run(client, csrf, file_workflow(client, csrf, connection_id, "{{make.items}}", caption=True))
+
+    assert result["status"] == "succeeded", result
+    assert (plugin.sent, plugin.files) == ([("@news", "md:See the file")], [("Gold.md", b"# Gold")])
+
+
+def test_an_edit_replaces_the_message_and_is_retried_after_a_timeout(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, waits = with_platform(client, csrf)
+    plugin.failures = [ChannelSendError("temporary", "no answer")]
+
+    result = run(client, csrf, send_workflow(client, csrf, connection_id, operation="edit", message_id="77"))
+
+    assert result["status"] == "succeeded", result
+    assert (plugin.replaced, plugin.sent, waits) == ([("@news", "77", "md:Gold is up")], [], [10])
+    assert by_key(result)["post"]["outputs"]["message_ids"] == ["77"]
+
+
+def test_an_edit_that_does_not_fit_or_names_no_message_changes_nothing(client: TestClient) -> None:
+    csrf, _ = setup(client, ["unused"])
+    plugin, connection_id, _ = with_platform(client, csrf)
+    edit = {"operation": "edit", "message_id": "77"}
+
+    long = run(client, csrf, send_workflow(client, csrf, connection_id, **edit, message="x" * 200))
+    nameless = run(
+        client,
+        csrf,
+        send_workflow(client, csrf, connection_id, **{**edit, "message_id": "{{start.trigger}}{{start.body.id}}"}),
+    )
+
+    assert by_key(long)["post"]["error_code"] == "message_too_long"
+    assert by_key(nameless)["post"]["status"] == "failed"
+    assert plugin.replaced == []

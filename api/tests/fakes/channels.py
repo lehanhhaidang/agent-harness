@@ -65,6 +65,8 @@ class FakeChannelPlugin:
         return ChannelCheck(ok=True, account=ChannelAccount(id=bot, name=bot.title(), username=f"{bot}_bot"))
 
     sent: list[tuple[str, str]] = field(default_factory=list)
+    messages: list[OutgoingMessage] = field(default_factory=list)
+    replaced: list[tuple[str, str, str]] = field(default_factory=list)
     everyone: list[bool] = field(default_factory=list)
     """Whether each sent message may notify everyone."""
     files: list[tuple[str, bytes]] = field(default_factory=list)
@@ -83,8 +85,14 @@ class FakeChannelPlugin:
         if message.file is not None:
             self.files.append((message.file.name, message.file.data))
         self.sent.append((chat, message.text))
+        self.messages.append(message)
         self.everyone.append(message.mention_everyone)
         return str(len(self.sent))
+
+    def replace_text(self, credentials: CredentialValues, chat: str, message_id: str, message: OutgoingMessage) -> None:
+        if self.failures:
+            raise self.failures.pop(0)
+        self.replaced.append((chat, message_id, message.text))
 
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
         return [ChatInfo(id="42", title="Dang", kind="private", username="dang")]
