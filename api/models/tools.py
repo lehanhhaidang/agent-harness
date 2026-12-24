@@ -65,3 +65,21 @@ class AppTool(IdMixin, TimestampMixin, TypeBase):
     label: Mapped[str] = mapped_column(String(TOOL_IMPORT_NAME_LENGTH))
     """The name the admin gave."""
     description: Mapped[str] = mapped_column(LongText)
+
+
+class WorkflowTool(IdMixin, TimestampMixin, TypeBase):
+    """A workflow offered to agents as a tool (spec W10-02).
+
+    Invariants: a workflow is offered at most once; `name` is unique in the workspace and never changes, because
+    agents hold the tool by it.
+    """
+
+    __tablename__ = "workflow_tools"
+    __table_args__ = (UniqueConstraint("workspace_id", "name"), UniqueConstraint("workflow_id"))
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    workflow_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflows.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(TOOL_NAME_LENGTH))
+    """The tool name the model calls: `workflow__<identifier>`."""
+    label: Mapped[str] = mapped_column(String(TOOL_IMPORT_NAME_LENGTH))
+    description: Mapped[str] = mapped_column(LongText)

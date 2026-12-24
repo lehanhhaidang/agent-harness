@@ -11,6 +11,7 @@ class ToolSource(StrEnum):
     HTTP = "http"
     APP = "app"
     MCP = "mcp"
+    WORKFLOW = "workflow"
 
 
 class ParameterLocation(StrEnum):
@@ -73,6 +74,12 @@ class ToolErrorCode(StrEnum):
     APP_TOOL_LOOP = "app_tool_loop"
     APP_TOOL_DEPTH_EXCEEDED = "app_tool_depth_exceeded"
     APP_TOOL_FAILED = "app_tool_failed"
+    WORKFLOW_TOOL_LOOP = "workflow_tool_loop"
+    WORKFLOW_TOOL_DEPTH_EXCEEDED = "workflow_tool_depth_exceeded"
+    WORKFLOW_BUSY = "workflow_busy"
+    """Too many runs of the workflow wait already; none was started."""
+    WORKFLOW_UNAVAILABLE = "workflow_unavailable"
+    """The workflow was turned off after the tool was offered."""
     TOOL_ERROR = "tool_error"
     TOOL_TIMEOUT = "tool_timeout"
 

@@ -36,6 +36,9 @@ class ChatSettings(BaseSettings):
     APP_TOOL_MAX_DEPTH: int = Field(
         default=2, ge=0, description="How deep apps called as tools may nest below the run a user started (P3-04)."
     )
+    WORKFLOW_TOOL_MAX_DEPTH: int = Field(
+        default=3, ge=1, description="Agents and workflows that may call one another in a chain (W10-02)."
+    )
     APP_MAX_TOOLS: int = Field(default=30, gt=0, description="Tools one app may have attached (P3-06).")
     APP_MAX_KNOWLEDGE_BASES: int = Field(
         default=50, gt=0, description="Maximum knowledge bases one app may attach at once."

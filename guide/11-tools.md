@@ -17,9 +17,24 @@ The **Tools** page has one tab per source.
   - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.
   - **Add HTTP call** describes a single request by hand: its URL, and the values the model fills in.
 - **Agents as tools:** another agent of the workspace that can be asked a question. It answers with its own prompt, knowledge, and tools.
+- **Workflows as tools:** a workflow that an agent can start from a chat (see below).
 - **Code sandbox** (under **Settings**): where the `run_code` tool runs Python written by the model, and its limits.
 
 Each entry shows how many agents use it. Deleting one names the agents that lose it.
+
+## Letting an agent start a workflow
+
+1. Publish the workflow and turn it on.
+2. On **Tools**, open **Workflows as tools** and click **Offer a workflow**. Say in the description when the agent should start it.
+3. Add the tool to the agent on its **Tools** page. Like every tool, it asks for approval unless you change that.
+
+- The model fills in the fields of the workflow's **Start** step. A field that is missing or wrong starts nothing.
+- The workflow runs in the background. The agent says that it has started; it does not wait for the result.
+- Steps can read who asked: `{{start.caller.user_id}}`, `{{start.caller.attributes}}`, and `{{start.caller.agent_id}}`. They are empty for visitors who are not signed in and for runs that no agent started.
+- The workflow does what its steps say, whoever is chatting. Check `start.caller` in the workflow when that matters.
+- The run's page names the agent and links to the conversation.
+- While a workflow is off or unpublished, agents are not offered it. One that an agent or another workflow uses cannot be deleted.
+- Evaluations never start workflows.
 
 ## Adding a well-known app
 

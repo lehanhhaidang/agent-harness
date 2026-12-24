@@ -9,7 +9,7 @@ import { Button, CheckboxField, cx, FormError, Input } from "@/shared/ui";
 
 import { isBulkSelectable, ToolPickerCard } from "./tool-picker-card";
 
-const SOURCES: readonly ToolSource[] = ["native", "mcp", "openapi", "http", "app"];
+const SOURCES: readonly ToolSource[] = ["native", "mcp", "openapi", "http", "app", "workflow"];
 
 type SourceFilter = "all" | ToolSource;
 

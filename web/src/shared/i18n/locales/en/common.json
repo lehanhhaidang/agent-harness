@@ -194,7 +194,11 @@
     "question_set_not_ready": "This question set is not ready. Open it and review its questions first.",
     "question_set_generating": "The questions of this set are still being generated. Stop it first.",
     "knowledge_empty": "The chosen documents have no passage that is long enough to ask about.",
-    "no_metrics": "Choose at least one score or write a criterion."
+    "no_metrics": "Choose at least one score or write a criterion.",
+    "workflow_in_use": "This workflow is still in use. Stop using it there first.",
+    "workflow_tool_not_found": "This tool no longer exists.",
+    "workflow_tool_invalid": "Choose a workflow, and fill in the name and description.",
+    "workflow_already_tool": "This workflow is already offered as a tool."
   },
   "nav": {
     "label": "Main",
@@ -1365,14 +1369,16 @@
       "mcp": "MCP servers",
       "apis": "APIs",
       "apps": "Agents as tools",
-      "sandbox": "Code sandbox"
+      "sandbox": "Code sandbox",
+      "workflows": "Workflows as tools"
     },
     "sources": {
       "native": "Built-in",
       "mcp": "MCP server",
       "openapi": "OpenAPI",
       "http": "HTTP call",
-      "app": "Agent"
+      "app": "Agent",
+      "workflow": "Workflow"
     },
     "usedBy_one": "Attached to {{count}} agent",
     "usedBy_other": "Attached to {{count}} agents",
@@ -1594,7 +1600,19 @@
     },
     "toolCount_one": "{{count}} tool",
     "toolCount_other": "{{count}} tools",
-    "details": "Details"
+    "details": "Details",
+    "workflows": {
+      "description": "A workflow that agents can start from a chat. It runs in the background; the agent says it has started and does not wait for the result.",
+      "empty": "No workflow is offered as a tool yet.",
+      "add": "Offer a workflow",
+      "addTitle": "Offer a workflow as a tool",
+      "editTitle": "Edit the tool",
+      "workflow": "Workflow",
+      "chooseWorkflow": "Choose a workflow",
+      "descriptionHint": "Say when the agent should start this workflow. The model fills in the fields of its Start step.",
+      "starts": "Starts {{workflow}}",
+      "notReady": "Publish the workflow and turn it on so agents can start it."
+    }
   },
   "appTools": {
     "description": "Tools the answers of this agent may use, and who may use them.",
@@ -1624,7 +1642,8 @@
     "unavailable": {
       "missing_credentials": "Needs credentials",
       "not_approved": "Not approved",
-      "removed": "No longer exists"
+      "removed": "No longer exists",
+      "workflow_off": "Workflow is off"
     },
     "changed": "Changed since you last saved it",
     "nestedApproval": "This agent has tools that need approval. Those calls are refused when it is used as a tool.",
@@ -1996,7 +2015,8 @@
       "schedule": "Schedule",
       "webhook": "Webhook",
       "form": "Form",
-      "error": "Workflow failure"
+      "error": "Workflow failure",
+      "agent": "Agent"
     },
     "fields": {
       "model": "Model",
@@ -2309,7 +2329,13 @@
       "interpolate": "Copy expression",
       "emptyList": "Empty collection",
       "copyFailed": "Could not copy"
-    }
+    },
+    "calledBy": "Started by the agent {{agent}}",
+    "openAgent": "Open agent",
+    "openConversation": "Open conversation",
+    "turnOffTitle": "Turn off \"{{name}}\"?",
+    "turnOffHint": "Its triggers stop, and agents can no longer start it. Workflows that run it as a step still do. It is used here:",
+    "turnOff": "Turn off"
   },
   "connections": {
     "title": "Connections",

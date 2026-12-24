@@ -204,6 +204,7 @@ BODIES: dict[str, Any] = {
     "PUT /tool-imports/{import_id}/preview": {"document": shop("/orders")},
     "POST /workflow-requests/{request_id}": {"action": "accept"},
     "POST /workflows/runs/{run_id}/reconcile/{key}": {"decision": "retry_allowed", "reason": "x"},
+    "PUT /workflow-tools/{tool_id}": {"name": "Taken over", "description": "x"},
     "PUT /workflows/{workflow_id}": {"name": "Taken over"},
     "PUT /workflows/{workflow_id}/draft": {"graph": GRAPH},
     "PUT /workflows/{workflow_id}/enabled": {"enabled": False},
@@ -217,6 +218,7 @@ UPLOADS = {"POST /knowledge-bases/{kb_id}/documents"}
 TELLS_NOTHING = {
     "DELETE /tool-imports/{import_id}": (204, ""),
     "DELETE /app-tools/{tool_id}": (204, ""),
+    "DELETE /workflow-tools/{tool_id}": (204, ""),
     "DELETE /mcp-servers/{server_id}": (204, ""),
     "DELETE /apps/{app_id}/tools/{tool}": (204, ""),
     "GET /apps/{app_id}/usage": (200, "[]"),
@@ -403,6 +405,9 @@ class Seeder:
         workflow = self.post("/workflows", {"name": "Daily"})["id"]
         self.call("PUT", f"/workflows/{workflow}/draft", json={"graph": GRAPH})
         version = self.post(f"/workflows/{workflow}/publish")
+        self.call("PUT", f"/workflows/{workflow}/enabled", json={"enabled": True})
+        tool = self.post("/workflow-tools", {"workflow_id": workflow, "name": "Daily", "description": "Start it."})
+        self.post(f"/apps/{self.app}/tools", {"tool": tool["tool_name"]})
         run = self.row(
             WorkflowRun(
                 workspace_id=self.workspace,
@@ -439,6 +444,7 @@ class Seeder:
         file = self.call("POST", "/workflow-resources/files", files={"file": ("a.txt", b"hello")})
         return {
             "workflow_id": workflow,
+            "workflow-tools/tool_id": tool["id"],
             "version": str(version["version"]),
             "run_id": run,
             "key": "start",

@@ -24,7 +24,7 @@ from services.tool_policy.contracts import (
 
 router = APIRouter(prefix="/console/api/apps/{app_id}/tools", tags=["app-tool-policies"])
 
-type Unavailable = Literal["missing_credentials", "not_approved", "removed"]
+type Unavailable = Literal["missing_credentials", "not_approved", "removed", "workflow_off"]
 
 
 class RuleModel(BaseModel):

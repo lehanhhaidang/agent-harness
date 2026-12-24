@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
 from domain.workflows.nodes import REGISTRY, Definition
+from enums.apps import AppUseKind
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
@@ -183,6 +184,12 @@ def _saved(saved: DraftSaved) -> DraftSavedResponse:
     )
 
 
+class WorkflowUseResponse(BaseModel):
+    kind: AppUseKind
+    id: UUID
+    name: str
+
+
 class FilterPreviewBody(BaseModel):
     settings: FilterSettings
     sample: dict[str, Any]
@@ -219,9 +226,17 @@ def rename_workflow(
     return _workflow(services.workflows.rename(caller, WorkflowId(workflow_id), body.name, body.description))
 
 
+@router.get("/{workflow_id}/uses", response_model=list[WorkflowUseResponse])
+def list_workflow_uses(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> list[WorkflowUseResponse]:
+    """The agents and other workflows that call this one, which keep it from being deleted. While it is off, agents
+    cannot start it; workflows that run it as a step still do."""
+    uses = services.workflows.uses(caller, WorkflowId(workflow_id))
+    return [WorkflowUseResponse(kind=u.kind, id=u.id, name=u.name) for u in uses]
+
+
 @router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workflow(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
-    """Delete the workflow with its versions."""
+    """Delete the workflow with its versions. Refused with `workflow_in_use` (and what uses it in `used_by`)."""
     services.workflows.delete(caller, WorkflowId(workflow_id))
 
 
@@ -319,6 +334,13 @@ class WorkflowNodeRunResponse(BaseModel):
     output_tokens: int
 
 
+class AgentCallResponse(BaseModel):
+    agent_id: UUID
+    agent_name: str = Field(description="The agent's name when it called.")
+    chat_agent_id: UUID | None = Field(default=None, description="The agent whose conversation this is.")
+    conversation_id: UUID | None = Field(default=None, description="Null when admins cannot open the chat.")
+
+
 class WorkflowRunResponse(WorkflowRunSummaryResponse):
     graph: dict[str, Any] = Field(description="The graph this run started with.")
     start: dict[str, Any]
@@ -326,6 +348,7 @@ class WorkflowRunResponse(WorkflowRunSummaryResponse):
     error_message: str | None
     stop_requested: bool
     origins: dict[str, dict[str, str]]
+    called_by: AgentCallResponse | None = Field(description="The agent that started this run; null for other runs.")
     nodes: list[WorkflowNodeRunResponse]
 
 
@@ -396,6 +419,7 @@ def get_workflow_run(run_id: UUID, caller: AdminDep, services: ServicesDep) -> W
         error_message=run.error_message,
         stop_requested=run.stop_requested,
         origins=run.execution.get("origins", {}),
+        called_by=AgentCallResponse(**origin) if (origin := run.execution.get("origin")) else None,
         nodes=[_node_run(node) for node in nodes],
     )
 

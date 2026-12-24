@@ -86,6 +86,8 @@ class RunTrigger(StrEnum):
     WEBHOOK = "webhook"
     FORM = "form"
     """Someone sent the workflow's public form."""
+    AGENT = "agent"
+    """An agent called the workflow as a tool (spec W10-02)."""
 
 
 class WorkflowRequestStatus(StrEnum):

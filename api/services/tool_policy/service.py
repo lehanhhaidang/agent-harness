@@ -41,7 +41,7 @@ NESTED_APPROVAL = "nested_approval_refused"
 """The attached app has tools that need approval; those calls will be refused."""
 MIN_APPROVAL_TIMEOUT = 60
 """Expiry is checked once a minute, so less would mean nothing."""
-CHANGEABLE = frozenset({ToolSource.OPENAPI, ToolSource.HTTP})
+CHANGEABLE = frozenset({ToolSource.OPENAPI, ToolSource.HTTP, ToolSource.WORKFLOW})
 """Sources whose tools can change after attaching without a review of their own."""
 
 
@@ -315,10 +315,15 @@ def unavailable_reason(
     attached: AttachedTool, definition: ToolDefinition | None, unconfigured: frozenset[str]
 ) -> UnavailableReason | None:
     if definition is None:
-        return "not_approved" if attached.source is ToolSource.MCP else "removed"
+        return MISSING_BECAUSE.get(attached.source, "removed")
     return "missing_credentials" if definition.plugin in unconfigured else None
 
 
+MISSING_BECAUSE: Mapping[ToolSource, UnavailableReason] = {
+    ToolSource.MCP: "not_approved",
+    ToolSource.WORKFLOW: "workflow_off",
+}
+"""Why a source still has the tool but does not offer it. A deleted tool is detached, so it never gets here."""
 SUGGESTED_POLICY = CallPolicy(ToolMode.APPROVAL)
 """Every call waits for approval until the admin loosens it (spec AC-00, decision 1)."""
 

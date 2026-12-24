@@ -149,6 +149,7 @@ from repositories.tool_policy.attachment_repository import SqlToolPolicyStore
 from repositories.tools.app_tool_repository import SqlAppToolStore
 from repositories.tools.credential_repository import SqlToolCredentialStore
 from repositories.tools.import_repository import SqlToolImportStore
+from repositories.tools.workflow_tool_repository import SqlWorkflowToolStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from repositories.workflows.agent_repository import SqlWorkflowAgentStore
 from repositories.workflows.request_repository import SqlWorkflowRequests
@@ -222,6 +223,7 @@ from services.tools.app_tools import AppToolLimits, AppToolService, LateNestedCh
 from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
+from services.tools.workflow_tools import LateWorkflowStarter, WorkflowToolService
 from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
 from services.workflows.packages import Choice, WorkflowPackages
@@ -298,6 +300,7 @@ class ApplicationServices:
     tool_trials: ToolTrialService
     custom_tools: CustomToolService
     app_tools: AppToolService
+    workflow_tools: WorkflowToolService
     code_sandbox: CodeSandboxService
     mcp_servers: McpServerService
     mcp_oauth: McpOAuthService
@@ -485,6 +488,12 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         limits=AppToolLimits(max_depth=settings.APP_TOOL_MAX_DEPTH, timeout_seconds=settings.CHAT_RUN_TIMEOUT_SECONDS),
         admin_tools=admin_db,
     )
+    workflow_starter = LateWorkflowStarter()
+    workflow_tools = WorkflowToolService(
+        store=SqlWorkflowToolStore(session_factory),
+        workflows=workflow_starter,
+        max_depth=settings.WORKFLOW_TOOL_MAX_DEPTH,
+    )
     custom_tools = CustomToolService(
         store=SqlToolImportStore(session_factory),
         reader=SpecValidatorReader(),
@@ -504,7 +513,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         store=tool_credentials,
         cipher=tool_cipher,
-        custom=(custom_tools, app_tools, mcp_tools),
+        custom=(custom_tools, app_tools, workflow_tools, mcp_tools),
     )
     tool_policies = ToolPolicyService(
         store=SqlToolPolicyStore(session_factory),
@@ -624,6 +633,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         run_ended,
     )
+    workflow_starter.use(workflow.runs)
     scoring = EvaluationService(
         scorer=RagasScorer(
             catalog.build_model,
@@ -712,6 +722,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         custom_tools=custom_tools,
         app_tools=app_tools,
+        workflow_tools=workflow_tools,
         code_sandbox=code_sandbox,
         mcp_servers=McpServerService(
             connections=mcp_connections, addresses=McpAddressChecker(outbound), new_id=new_id, audit=audit_log

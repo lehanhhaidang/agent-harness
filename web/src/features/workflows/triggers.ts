@@ -1,4 +1,5 @@
 import {
+  Bot,
   CalendarClock,
   ClipboardList,
   FlaskConical,
@@ -20,6 +21,7 @@ export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   schedule: CalendarClock,
   webhook: Webhook,
   form: ClipboardList,
+  agent: Bot,
   error: TriangleAlert,
 };
 

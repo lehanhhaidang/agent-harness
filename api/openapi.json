@@ -201,6 +201,52 @@
         "title": "AddWorkspaceModelRequest",
         "type": "object"
       },
+      "AgentCallResponse": {
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "agent_name": {
+            "description": "The agent's name when it called.",
+            "title": "Agent Name",
+            "type": "string"
+          },
+          "chat_agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose conversation this is.",
+            "title": "Chat Agent Id"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when admins cannot open the chat.",
+            "title": "Conversation Id"
+          }
+        },
+        "required": [
+          "agent_id",
+          "agent_name"
+        ],
+        "title": "AgentCallResponse",
+        "type": "object"
+      },
       "AllowedChannelUserSchema": {
         "properties": {
           "id": {
@@ -10144,7 +10190,8 @@
           "test",
           "schedule",
           "webhook",
-          "form"
+          "form",
+          "agent"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -12193,7 +12240,8 @@
           "openapi",
           "http",
           "app",
-          "mcp"
+          "mcp",
+          "workflow"
         ],
         "title": "ToolSource",
         "type": "string"
@@ -12310,7 +12358,8 @@
         "enum": [
           "missing_credentials",
           "not_approved",
-          "removed"
+          "removed",
+          "workflow_off"
         ],
         "type": "string"
       },
@@ -13604,6 +13653,17 @@
       },
       "WorkflowRunResponse": {
         "properties": {
+          "called_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentCallResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that started this run; null for other runs."
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -13753,6 +13813,7 @@
           "error_message",
           "stop_requested",
           "origins",
+          "called_by",
           "nodes"
         ],
         "title": "WorkflowRunResponse",
@@ -14012,6 +14073,130 @@
           "last_run"
         ],
         "title": "WorkflowSummaryResponse",
+        "type": "object"
+      },
+      "WorkflowToolBody": {
+        "properties": {
+          "description": {
+            "description": "When the model should start this workflow.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "What people see. A new tool becomes workflow__<name>.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "workflow_id": {
+            "description": "The workflow to start. It cannot change later.",
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "workflow_id"
+        ],
+        "title": "WorkflowToolBody",
+        "type": "object"
+      },
+      "WorkflowToolInfoBody": {
+        "properties": {
+          "description": {
+            "description": "When the model should start this workflow.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "What people see. A new tool becomes workflow__<name>.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "WorkflowToolInfoBody",
+        "type": "object"
+      },
+      "WorkflowToolResponse": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ready": {
+            "description": "Whether the workflow is published and on; agents are offered it only then.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          },
+          "workflow_name": {
+            "title": "Workflow Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool_name",
+          "name",
+          "description",
+          "workflow_id",
+          "workflow_name",
+          "ready"
+        ],
+        "title": "WorkflowToolResponse",
+        "type": "object"
+      },
+      "WorkflowUseResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AppUseKind"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "WorkflowUseResponse",
         "type": "object"
       },
       "WorkspaceModelResponse": {
@@ -23678,6 +23863,160 @@
         ]
       }
     },
+    "/console/api/workflow-tools": {
+      "get": {
+        "operationId": "list_workflow_tools",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowToolResponse"
+                  },
+                  "title": "Response List Workflow Tools",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Workflow Tools",
+        "tags": [
+          "tools"
+        ]
+      },
+      "post": {
+        "description": "`409 workflow_already_tool` when the workflow is offered already.",
+        "operationId": "create_workflow_tool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowToolBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Workflow Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/console/api/workflow-tools/{tool_id}": {
+      "delete": {
+        "description": "Agents lose the tool; the workflow stays.",
+        "operationId": "delete_workflow_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Workflow Tool",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "description": "The tool's technical name stays, so agents keep it.",
+        "operationId": "update_workflow_tool",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tool_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tool Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowToolInfoBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowToolResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Workflow Tool",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
     "/console/api/workflows": {
       "get": {
         "description": "The workspace's workflows, by name.",
@@ -24071,7 +24410,7 @@
     },
     "/console/api/workflows/{workflow_id}": {
       "delete": {
-        "description": "Delete the workflow with its versions.",
+        "description": "Delete the workflow with its versions. Refused with `workflow_in_use` (and what uses it in `used_by`).",
         "operationId": "delete_workflow",
         "parameters": [
           {
@@ -24943,6 +25282,54 @@
           }
         },
         "summary": "List Unknown Actions",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/uses": {
+      "get": {
+        "description": "The agents and other workflows that call this one, which keep it from being deleted. While it is off, agents\ncannot start it; workflows that run it as a step still do.",
+        "operationId": "list_workflow_uses",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowUseResponse"
+                  },
+                  "title": "Response List Workflow Uses",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Uses",
         "tags": [
           "workflows"
         ]

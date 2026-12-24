@@ -198,6 +198,11 @@ from services.tools.custom_contracts import (
     ToolUrlBlockedError,
 )
 from services.tools.trial import ToolNeedsChatError
+from services.tools.workflow_tools import (
+    WorkflowAlreadyToolError,
+    WorkflowToolInvalidError,
+    WorkflowToolNotFoundError,
+)
 from services.workflows.contracts import (
     DraftConflictError,
     InvalidGraphError,
@@ -205,6 +210,7 @@ from services.workflows.contracts import (
     InvalidWorkflowNameError,
     NotPublishedError,
     VersionNotFoundError,
+    WorkflowInUseError,
     WorkflowNameTakenError,
     WorkflowNotFoundError,
     WorkflowsError,
@@ -350,6 +356,10 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     PublicUrlNotSetError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "public_url_not_set"),
     AppToolInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "app_tool_invalid"),
     AppNotFoundError: (status.HTTP_404_NOT_FOUND, "app_not_found"),
+    WorkflowToolNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_tool_not_found"),
+    WorkflowToolInvalidError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_tool_invalid"),
+    WorkflowAlreadyToolError: (status.HTTP_409_CONFLICT, "workflow_already_tool"),
+    WorkflowInUseError: (status.HTTP_409_CONFLICT, "workflow_in_use"),
     WorkflowNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_not_found"),
     VersionNotFoundError: (status.HTTP_404_NOT_FOUND, "workflow_version_not_found"),
     WorkflowNameTakenError: (status.HTTP_409_CONFLICT, "workflow_name_taken"),
@@ -447,7 +457,7 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
             status_code = status.HTTP_409_CONFLICT
     if isinstance(error, InvalidGraphError):
         content["reason"] = error.reason
-    if isinstance(error, ConnectionInUseError | AppInUseError | ManagedModelInUseError):
+    if isinstance(error, ConnectionInUseError | AppInUseError | ManagedModelInUseError | WorkflowInUseError):
         content["used_by"] = [{"kind": u.kind, "id": str(u.id), "name": u.name} for u in error.used_by]
     if isinstance(error, PropertyFieldInUseError):
         content["field"] = error.field_name

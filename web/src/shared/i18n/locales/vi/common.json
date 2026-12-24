@@ -194,7 +194,11 @@
     "question_set_not_ready": "Bộ câu hỏi này chưa sẵn sàng. Hãy mở ra và xem lại các câu hỏi trước.",
     "question_set_generating": "Bộ câu hỏi này đang được sinh. Hãy dừng trước.",
     "knowledge_empty": "Tài liệu đã chọn không có đoạn nào đủ dài để hỏi.",
-    "no_metrics": "Hãy chọn ít nhất một loại điểm hoặc viết một tiêu chí."
+    "no_metrics": "Hãy chọn ít nhất một loại điểm hoặc viết một tiêu chí.",
+    "workflow_in_use": "Workflow này đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
+    "workflow_tool_not_found": "Công cụ này không còn tồn tại.",
+    "workflow_tool_invalid": "Hãy chọn workflow và điền tên, mô tả.",
+    "workflow_already_tool": "Workflow này đã là công cụ rồi."
   },
   "nav": {
     "label": "Chính",
@@ -1365,14 +1369,16 @@
       "mcp": "MCP server",
       "apis": "API",
       "apps": "Agent làm công cụ",
-      "sandbox": "Sandbox chạy mã"
+      "sandbox": "Sandbox chạy mã",
+      "workflows": "Workflow làm công cụ"
     },
     "sources": {
       "native": "Có sẵn",
       "mcp": "MCP server",
       "openapi": "OpenAPI",
       "http": "Lệnh gọi HTTP",
-      "app": "Agent"
+      "app": "Agent",
+      "workflow": "Workflow"
     },
     "usedBy_one": "Gắn vào {{count}} agent",
     "usedBy_other": "Gắn vào {{count}} agent",
@@ -1594,7 +1600,19 @@
     },
     "toolCount_one": "{{count}} tool",
     "toolCount_other": "{{count}} tool",
-    "details": "Chi tiết"
+    "details": "Chi tiết",
+    "workflows": {
+      "description": "Một workflow mà agent có thể khởi chạy từ hội thoại. Nó chạy nền; agent báo đã bắt đầu và không chờ kết quả.",
+      "empty": "Chưa có workflow nào làm công cụ.",
+      "add": "Thêm workflow",
+      "addTitle": "Dùng một workflow làm công cụ",
+      "editTitle": "Sửa công cụ",
+      "workflow": "Workflow",
+      "chooseWorkflow": "Chọn workflow",
+      "descriptionHint": "Nói khi nào agent nên chạy workflow này. Model tự điền các trường ở bước Bắt đầu.",
+      "starts": "Chạy {{workflow}}",
+      "notReady": "Hãy xuất bản và bật workflow để agent chạy được."
+    }
   },
   "appTools": {
     "description": "Các công cụ mà câu trả lời của agent được dùng, và ai được dùng.",
@@ -1624,7 +1642,8 @@
     "unavailable": {
       "missing_credentials": "Cần thông tin kết nối",
       "not_approved": "Chưa được duyệt",
-      "removed": "Không còn tồn tại"
+      "removed": "Không còn tồn tại",
+      "workflow_off": "Workflow đang tắt"
     },
     "changed": "Đã thay đổi từ lần lưu gần nhất",
     "nestedApproval": "Agent này có công cụ cần phê duyệt. Các lượt gọi đó bị từ chối khi nó được dùng làm công cụ.",
@@ -1996,7 +2015,8 @@
       "schedule": "Theo lịch",
       "webhook": "Webhook",
       "form": "Form",
-      "error": "Lỗi quy trình"
+      "error": "Lỗi quy trình",
+      "agent": "Agent"
     },
     "fields": {
       "model": "Model",
@@ -2309,7 +2329,13 @@
       "interpolate": "Sao chép biểu thức",
       "emptyList": "Danh sách rỗng",
       "copyFailed": "Không chép được"
-    }
+    },
+    "calledBy": "Do agent {{agent}} khởi chạy",
+    "openAgent": "Mở agent",
+    "openConversation": "Mở hội thoại",
+    "turnOffTitle": "Tắt \"{{name}}\"?",
+    "turnOffHint": "Lịch chạy, webhook và form dừng lại, agent không khởi chạy được nó nữa. Workflow gọi nó như một bước thì vẫn chạy. Nó đang được dùng ở:",
+    "turnOff": "Tắt"
   },
   "connections": {
     "title": "Kết nối",

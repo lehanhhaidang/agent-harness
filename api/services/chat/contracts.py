@@ -261,6 +261,8 @@ class RunTool:
     """How long a question of this tool waits; None uses the suggested end-user timeout."""
     admin: AdminToolGroup | None = None
     """Set on admin tools (spec P4-02): how much confirmation a call needs."""
+    repeatable: bool = False
+    """The same idempotency key never acts twice, so a call whose worker died is made again."""
 
 
 @dataclass(frozen=True, slots=True)

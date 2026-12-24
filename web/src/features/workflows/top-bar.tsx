@@ -36,6 +36,7 @@ import type { SaveStatus } from "./use-autosave";
 import { VersionsDialog } from "./versions-dialog";
 import { WorkflowHeader } from "./workflow-header";
 import { useDeleteWorkflow, usePublishWorkflow } from "./workflow-queries";
+import { useWorkflowUses, WorkflowUses } from "./workflow-uses";
 
 /** The problems a `422 invalid_workflow` lists, or null for any other error. */
 function invalidWorkflowProblems(error: unknown): ProblemResponse[] | null {
@@ -231,8 +232,20 @@ function DeleteWorkflowDialog({
   const toast = useToast();
   const router = useRouter();
   const remove = useDeleteWorkflow();
+  const uses = useWorkflowUses(workflow.id, open);
+  if (uses.data?.length)
+    return (
+      <DialogRoot open={open} onOpenChange={onOpenChange}>
+        <DialogContent
+          title={t("apps.deleteBlockedTitle", { name: workflow.name })}
+          description={t("apps.deleteBlockedHint")}
+        >
+          <WorkflowUses uses={uses.data} />
+        </DialogContent>
+      </DialogRoot>
+    );
   return (
-    <DialogRoot open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open && !uses.isPending} onOpenChange={onOpenChange}>
       <DialogContent
         title={t("workflows.deleteTitle", { name: workflow.name })}
         description={t("workflows.deleteDescription")}

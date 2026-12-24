@@ -10,10 +10,12 @@ import {
   createAppToolMutation,
   createHttpToolMutation,
   createToolImportMutation,
+  createWorkflowToolMutation,
   deleteAppToolMutation,
   deleteMcpServerMutation,
   deleteToolCredentialsMutation,
   deleteToolImportMutation,
+  deleteWorkflowToolMutation,
   editMcpServerMutation,
   getCodeSandboxOptions,
   getCodeSandboxQueryKey,
@@ -35,6 +37,8 @@ import {
   listToolPluginsQueryKey,
   listToolUsesOptions,
   listToolUsesQueryKey,
+  listWorkflowToolsOptions,
+  listWorkflowToolsQueryKey,
   type McpServerResponse,
   previewToolImportMutation,
   refreshMcpServerMutation,
@@ -47,6 +51,7 @@ import {
   updateAppToolMutation,
   updateHttpToolMutation,
   updateToolImportMutation,
+  updateWorkflowToolMutation,
 } from "@/shared/api";
 import { operationKeyPrefix } from "@/shared/query";
 
@@ -268,6 +273,36 @@ export function useDeleteAppTool() {
   return useMutation({
     ...deleteAppToolMutation(),
     onSuccess: () => invalidate(listAppToolsQueryKey()),
+  });
+}
+
+// ---------- workflows as tools ----------
+
+export function useWorkflowTools() {
+  return useQuery({ ...listWorkflowToolsOptions(), staleTime: 0 });
+}
+
+export function useCreateWorkflowTool() {
+  const invalidate = useInvalidateTools();
+  return useMutation({
+    ...createWorkflowToolMutation(),
+    onSuccess: () => invalidate(listWorkflowToolsQueryKey()),
+  });
+}
+
+export function useUpdateWorkflowTool() {
+  const invalidate = useInvalidateTools();
+  return useMutation({
+    ...updateWorkflowToolMutation(),
+    onSuccess: () => invalidate(listWorkflowToolsQueryKey()),
+  });
+}
+
+export function useDeleteWorkflowTool() {
+  const invalidate = useInvalidateTools();
+  return useMutation({
+    ...deleteWorkflowToolMutation(),
+    onSuccess: () => invalidate(listWorkflowToolsQueryKey()),
   });
 }
 

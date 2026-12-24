@@ -130,6 +130,34 @@ export type AddWorkspaceModelRequest = {
 };
 
 /**
+ * AgentCallResponse
+ */
+export type AgentCallResponse = {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Agent Name
+     *
+     * The agent's name when it called.
+     */
+    agent_name: string;
+    /**
+     * Chat Agent Id
+     *
+     * The agent whose conversation this is.
+     */
+    chat_agent_id?: string | null;
+    /**
+     * Conversation Id
+     *
+     * Null when admins cannot open the chat.
+     */
+    conversation_id?: string | null;
+};
+
+/**
  * AllowedChannelUserSchema
  */
 export type AllowedChannelUserSchema = {
@@ -5990,7 +6018,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent';
 
 /**
  * SandboxLimitsModel
@@ -7291,7 +7319,7 @@ export type ToolResponse = {
  *
  * Where a tool comes from.
  */
-export type ToolSource = 'native' | 'openapi' | 'http' | 'app' | 'mcp';
+export type ToolSource = 'native' | 'openapi' | 'http' | 'app' | 'mcp' | 'workflow';
 
 /**
  * ToolUseResponse
@@ -7378,7 +7406,7 @@ export type TurnResponse = {
     query: string;
 };
 
-export type Unavailable = 'missing_credentials' | 'not_approved' | 'removed';
+export type Unavailable = 'missing_credentials' | 'not_approved' | 'removed' | 'workflow_off';
 
 /**
  * UnknownAction
@@ -8167,6 +8195,10 @@ export type WorkflowRunBody = {
  */
 export type WorkflowRunResponse = {
     /**
+     * The agent that started this run; null for other runs.
+     */
+    called_by: AgentCallResponse | null;
+    /**
      * Created At
      */
     created_at: string;
@@ -8386,6 +8418,99 @@ export type WorkflowSummaryResponse = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * WorkflowToolBody
+ */
+export type WorkflowToolBody = {
+    /**
+     * Description
+     *
+     * When the model should start this workflow.
+     */
+    description: string;
+    /**
+     * Name
+     *
+     * What people see. A new tool becomes workflow__<name>.
+     */
+    name: string;
+    /**
+     * Workflow Id
+     *
+     * The workflow to start. It cannot change later.
+     */
+    workflow_id: string;
+};
+
+/**
+ * WorkflowToolInfoBody
+ */
+export type WorkflowToolInfoBody = {
+    /**
+     * Description
+     *
+     * When the model should start this workflow.
+     */
+    description: string;
+    /**
+     * Name
+     *
+     * What people see. A new tool becomes workflow__<name>.
+     */
+    name: string;
+};
+
+/**
+ * WorkflowToolResponse
+ */
+export type WorkflowToolResponse = {
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Ready
+     *
+     * Whether the workflow is published and on; agents are offered it only then.
+     */
+    ready: boolean;
+    /**
+     * Tool Name
+     */
+    tool_name: string;
+    /**
+     * Workflow Id
+     */
+    workflow_id: string;
+    /**
+     * Workflow Name
+     */
+    workflow_name: string;
+};
+
+/**
+ * WorkflowUseResponse
+ */
+export type WorkflowUseResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    kind: AppUseKind;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -14477,6 +14602,109 @@ export type CreateWorkflowTableResponses = {
 
 export type CreateWorkflowTableResponse = CreateWorkflowTableResponses[keyof CreateWorkflowTableResponses];
 
+export type ListWorkflowToolsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-tools';
+};
+
+export type ListWorkflowToolsResponses = {
+    /**
+     * Response List Workflow Tools
+     *
+     * Successful Response
+     */
+    200: Array<WorkflowToolResponse>;
+};
+
+export type ListWorkflowToolsResponse = ListWorkflowToolsResponses[keyof ListWorkflowToolsResponses];
+
+export type CreateWorkflowToolData = {
+    body: WorkflowToolBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/workflow-tools';
+};
+
+export type CreateWorkflowToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkflowToolError = CreateWorkflowToolErrors[keyof CreateWorkflowToolErrors];
+
+export type CreateWorkflowToolResponses = {
+    /**
+     * Successful Response
+     */
+    201: WorkflowToolResponse;
+};
+
+export type CreateWorkflowToolResponse = CreateWorkflowToolResponses[keyof CreateWorkflowToolResponses];
+
+export type DeleteWorkflowToolData = {
+    body?: never;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-tools/{tool_id}';
+};
+
+export type DeleteWorkflowToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteWorkflowToolError = DeleteWorkflowToolErrors[keyof DeleteWorkflowToolErrors];
+
+export type DeleteWorkflowToolResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteWorkflowToolResponse = DeleteWorkflowToolResponses[keyof DeleteWorkflowToolResponses];
+
+export type UpdateWorkflowToolData = {
+    body: WorkflowToolInfoBody;
+    path: {
+        /**
+         * Tool Id
+         */
+        tool_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-tools/{tool_id}';
+};
+
+export type UpdateWorkflowToolErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateWorkflowToolError = UpdateWorkflowToolErrors[keyof UpdateWorkflowToolErrors];
+
+export type UpdateWorkflowToolResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowToolResponse;
+};
+
+export type UpdateWorkflowToolResponse = UpdateWorkflowToolResponses[keyof UpdateWorkflowToolResponses];
+
 export type ListWorkflowsData = {
     body?: never;
     path?: never;
@@ -15268,6 +15496,38 @@ export type ListUnknownActionsResponses = {
 };
 
 export type ListUnknownActionsResponse = ListUnknownActionsResponses[keyof ListUnknownActionsResponses];
+
+export type ListWorkflowUsesData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/uses';
+};
+
+export type ListWorkflowUsesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkflowUsesError = ListWorkflowUsesErrors[keyof ListWorkflowUsesErrors];
+
+export type ListWorkflowUsesResponses = {
+    /**
+     * Response List Workflow Uses
+     *
+     * Successful Response
+     */
+    200: Array<WorkflowUseResponse>;
+};
+
+export type ListWorkflowUsesResponse = ListWorkflowUsesResponses[keyof ListWorkflowUsesResponses];
 
 export type ListWorkflowVersionsData = {
     body?: never;

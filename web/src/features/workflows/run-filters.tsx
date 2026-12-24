@@ -18,7 +18,7 @@ const STATUSES: WorkflowRunStatus[] = [
   "stopped",
   "skipped",
 ];
-const TRIGGERS: RunTrigger[] = ["manual", "schedule", "webhook", "form", "error", "test"];
+const TRIGGERS: RunTrigger[] = ["manual", "schedule", "webhook", "form", "agent", "error", "test"];
 const DAYS = [1, 7, 30] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -12,8 +12,11 @@ import {
   getWorkflowVersionOptions,
   getWorkflowWebhookOptions,
   getWorkflowWebhookQueryKey,
+  listAttachedToolsQueryKey,
+  listAvailableToolsQueryKey,
   listWorkflowsOptions,
   listWorkflowsQueryKey,
+  listWorkflowToolsQueryKey,
   listWorkflowVersionsOptions,
   listWorkflowVersionsQueryKey,
   publishWorkflowMutation,
@@ -25,6 +28,7 @@ import {
   setWorkflowEnabledMutation,
   type WorkflowResponse,
 } from "@/shared/api";
+import { operationKeyPrefix } from "@/shared/query";
 
 export function useWorkflows() {
   return useQuery(listWorkflowsOptions());
@@ -55,6 +59,20 @@ export function useWorkflowForm(workflowId: string) {
   return useQuery(getWorkflowFormAddressOptions({ path: { workflow_id: workflowId } }));
 }
 
+const ATTACHED_TOOLS = operationKeyPrefix(listAttachedToolsQueryKey({ path: { app_id: "" } }));
+const AVAILABLE_TOOLS = operationKeyPrefix(listAvailableToolsQueryKey({ path: { app_id: "" } }));
+
+/** Agents may start a workflow only while it is published and on, so their tools change with it. */
+function useRefreshAgentTools() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      [listWorkflowToolsQueryKey(), ATTACHED_TOOLS, AVAILABLE_TOOLS].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+}
+
 /** Writes that return the whole workflow store it, and refresh the list (names, on/off, next run). */
 function useStoreWorkflow() {
   const queryClient = useQueryClient();
@@ -76,7 +94,11 @@ export function useRenameWorkflow() {
 
 export function useSetWorkflowEnabled() {
   const store = useStoreWorkflow();
-  return useMutation({ ...setWorkflowEnabledMutation(), onSuccess: store });
+  const refreshTools = useRefreshAgentTools();
+  return useMutation({
+    ...setWorkflowEnabledMutation(),
+    onSuccess: (workflow) => Promise.all([store(workflow), refreshTools()]),
+  });
 }
 
 export function useRestoreWorkflowVersion() {
@@ -103,11 +125,13 @@ export function useSaveWorkflowDraft() {
 
 export function usePublishWorkflow(workflowId: string) {
   const queryClient = useQueryClient();
+  const refreshTools = useRefreshAgentTools();
   const path = { path: { workflow_id: workflowId } };
   return useMutation({
     ...publishWorkflowMutation(),
     onSuccess: () =>
       Promise.all([
+        refreshTools(),
         queryClient.invalidateQueries({ queryKey: getWorkflowQueryKey(path) }),
         queryClient.invalidateQueries({ queryKey: listWorkflowVersionsQueryKey(path) }),
         queryClient.invalidateQueries({ queryKey: listWorkflowsQueryKey() }),
@@ -117,9 +141,14 @@ export function usePublishWorkflow(workflowId: string) {
 
 export function useDeleteWorkflow() {
   const queryClient = useQueryClient();
+  const refreshTools = useRefreshAgentTools();
   return useMutation({
     ...deleteWorkflowMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: listWorkflowsQueryKey() }),
+    onSuccess: () =>
+      Promise.all([
+        refreshTools(),
+        queryClient.invalidateQueries({ queryKey: listWorkflowsQueryKey() }),
+      ]),
   });
 }
 

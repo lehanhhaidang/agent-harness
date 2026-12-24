@@ -21,9 +21,9 @@ export type TriableTool = {
   hints: { read_only: boolean; destructive: boolean };
 };
 
-/** These need a person's roles or a running chat, which only the app's own chat has (spec P3-09, item 3). */
+/** These need a person's roles or a running chat, or start real work for one, which only the app's own chat has (spec P3-09, item 3). */
 function needsChat(tool: TriableTool): boolean {
-  return tool.source === "app" || tool.name === "search_knowledge";
+  return tool.source === "app" || tool.source === "workflow" || tool.name === "search_knowledge";
 }
 
 /** One real call with values the admin types. Nothing of it is stored except in the audit log. */

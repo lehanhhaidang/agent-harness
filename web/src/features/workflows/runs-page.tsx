@@ -190,6 +190,7 @@ function RunCanvas({ run, workflow }: { run: WorkflowRunResponse; workflow: Work
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <RunProblem run={run} />
+      {run.called_by ? <CalledBy call={run.called_by} /> : null}
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <div className="min-h-0 min-w-0 flex-1">
           <CanvasViewProvider value={view}>
@@ -245,6 +246,28 @@ function StepRunDetails(props: { run: WorkflowRunResponse; graph: Graph; stepKey
       <ItemPicker graph={graph} runs={runs} value={shown} onChange={setPicked} />
       <NodeRunDetails run={run} nodeKey={shown} />
     </>
+  );
+}
+
+/** The agent that started the run, and the chat it was in when admins can open it. */
+function CalledBy({ call }: { call: NonNullable<WorkflowRunResponse["called_by"]> }) {
+  const { t } = useTranslation();
+  const link = "font-medium text-primary hover:underline";
+  return (
+    <p className="flex shrink-0 flex-wrap gap-x-3 border-b border-border bg-surface px-4 py-2 text-sm text-muted">
+      <span>{t("workflows.calledBy", { agent: call.agent_name })}</span>
+      <Link href={ROUTES.agent(call.agent_id)} className={link}>
+        {t("workflows.openAgent")}
+      </Link>
+      {call.chat_agent_id && call.conversation_id ? (
+        <Link
+          href={ROUTES.agentConversations(call.chat_agent_id, call.conversation_id)}
+          className={link}
+        >
+          {t("workflows.openConversation")}
+        </Link>
+      ) : null}
+    </p>
   );
 }
 

@@ -1,7 +1,8 @@
 """Every tool call of a run goes through here: made at most once, and written to the audit log (spec P3-07).
 
 At-most-once, not exactly-once: the call is recorded before the tool runs. When a worker dies during the call,
-nobody can know whether the action happened, so it is not repeated and the model is told so.
+nobody can know whether the action happened, so it is not repeated and the model is told so. The exception is a
+`repeatable` tool, which recognizes the key and finds its earlier work.
 """
 
 from collections.abc import Callable, Mapping
@@ -63,7 +64,7 @@ class ExecutionStore(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class ToolLedger:
-    """Invariant: a tool is invoked at most once per (run, call id, tool, arguments), by any number of workers."""
+    """Invariant: a tool acts at most once per (run, call id, tool, arguments), by any number of workers."""
 
     store: ExecutionStore
 
@@ -83,7 +84,7 @@ class ToolLedger:
                 self.store.refuse(made, refused.error_code or "")
                 return refused
             known = self.store.begin(made)
-        if known is not None:
+        if known is not None and not (tool.repeatable and known.status is ToolExecutionStatus.STARTED):
             return self._earlier(known, made)
         try:
             outcome = tool.invoke(replace(call, idempotency_key=made.key))

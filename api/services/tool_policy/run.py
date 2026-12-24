@@ -99,6 +99,8 @@ class RunToolsetService:
         for attached, policy in usable:
             if attached.source is ToolSource.MCP:
                 continue
+            if attached.source is ToolSource.WORKFLOW and self._deployment_kind(run) is DeploymentKind.EVALUATION:
+                continue  # scoring an agent must not start real work (spec W10-02)
             try:
                 tool = self.policy.tools.run_tool(attached.tool, self.policy.settings_of(attached), context)
             except ToolsError:

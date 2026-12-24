@@ -1,5 +1,6 @@
 """At most one invocation per call, whatever is delivered again (spec P3-07, item 10)."""
 
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -60,6 +61,17 @@ def test_a_call_whose_worker_died_is_not_repeated(mailer) -> None:
     again = mailer.send(to="a")
 
     assert (again.error_code, len(mailer.calls)) == ("tool_outcome_unknown", 1)
+
+
+def test_a_repeatable_call_whose_worker_died_is_made_again_under_the_same_key(mailer) -> None:
+    mailer.tool = replace(mailer.tool, repeatable=True)
+    mailer.send(to="a")
+    key, row = next(iter(mailer.store.rows.items()))
+    mailer.store.rows[key] = type(row)(row.tool, row.arguments_hash, ToolExecutionStatus.STARTED, ToolOutcome())
+
+    assert mailer.send(to="a").text == "sent 2"
+    assert [c.idempotency_key for c in mailer.calls] == [key, key]
+    assert mailer.send(to="a").text == "sent 2"
 
 
 def test_a_provider_that_reuses_call_ids_still_gets_each_call_made(mailer) -> None:
