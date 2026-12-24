@@ -37,6 +37,7 @@ from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, Workflo
 from libs.caller import AdminCaller
 from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLimiter, RateRule, rate_limit_key
 from services.audit.contracts import AuditLog, NewAuditEvent
+from services.workflows.claims import may_have_acted
 from services.workflows.contracts import (
     CronSchedules,
     DraftConflictError,
@@ -620,7 +621,7 @@ class WorkflowRunService:
                 self._after_end(run)  # the worker that ended it may have died before telling anyone
                 return True
             if run.stop_requested:
-                self.runs.finish(run_id, WorkflowRunStatus.STOPPED, {})
+                self._finish(run, WorkflowRunStatus.STOPPED, {})
             elif self.runs.mark_running(run_id):
                 self._drive(run)
             after = self.runs.load(run_id)
@@ -632,6 +633,10 @@ class WorkflowRunService:
     def _after_end(self, run: RunRecord) -> None:
         """Every way a run ends comes here: its parent goes on, and the runs it still waited on stop. Safe to
         repeat. The minute tick (`overdue_parents`) covers a worker that died before this."""
+        if run.summary.status is WorkflowRunStatus.STOPPED:
+            # A run stopped while it waited never went through `_finish`.
+            release = self._did_nothing(run, run.summary.status)
+            self.runs.settle_claims(run.summary.id, run.summary.status, release=release)
         if run.execution.get("parent_id"):
             self.continue_after(run.summary.id)
         for child_id in self.runs.open_children(run.summary.id):
@@ -648,19 +653,40 @@ class WorkflowRunService:
 
     def fail_unexpectedly(self, run_id: WorkflowRunId) -> None:
         """Called by the task when `advance` raised: end the run as failed. No-op once it ended."""
-        self.runs.finish(run_id, WorkflowRunStatus.FAILED, {}, NodeFailedError("internal_error", "The run failed."))
+        if run := self.runs.load(run_id):
+            self._finish(run, WorkflowRunStatus.FAILED, {}, NodeFailedError("internal_error", "The run failed."))
         if after := self.runs.load(run_id):
             self._notify_failure(after)
             self._after_end(after)
+
+    def _finish(
+        self,
+        run: RunRecord,
+        status: WorkflowRunStatus,
+        outputs: Mapping[str, Any],
+        error: NodeFailedError | None = None,
+    ) -> None:
+        self.runs.finish(run.summary.id, status, outputs, error, release=self._did_nothing(run, status))
+
+    def _did_nothing(self, run: RunRecord, status: WorkflowRunStatus) -> bool:
+        """Whether a run that did not succeed surely left nothing behind, so the items it claimed may come again."""
+        if status is WorkflowRunStatus.SUCCEEDED:
+            return False
+        try:
+            graph = parse(run.graph, len(run.graph.get("nodes", [])) or 1)
+        except GraphShapeError:
+            return False
+        run_id = run.summary.id
+        return not may_have_acted(graph, self.runs.node_states(run_id), partial(self.runs.node_run, run_id))
 
     def _drive(self, run: RunRecord) -> None:
         try:
             graph = parse(run.graph, len(run.graph.get("nodes", [])) or 1)
         except GraphShapeError as error:
-            self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(error.reason))
+            self._finish(run, WorkflowRunStatus.FAILED, {}, NodeFailedError(error.reason))
             return
         if "execute" not in run.execution and (problems := publish_problems(graph)):
-            self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, NodeFailedError(problems[0].code))
+            self._finish(run, WorkflowRunStatus.FAILED, {}, NodeFailedError(problems[0].code))
             return
         if skipped := run.execution.get("skipped"):
             reached = self._nodes(run)
@@ -673,7 +699,7 @@ class WorkflowRunService:
             if current is None or current.summary.status in TERMINAL:
                 return
             if current.stop_requested:
-                self.runs.finish(run.summary.id, WorkflowRunStatus.STOPPED, _end_outputs(graph, self._nodes(run)))
+                self._finish(run, WorkflowRunStatus.STOPPED, _end_outputs(graph, self._nodes(run)))
                 return
             error = self._timeout(current)
             if error is None and not self._recover(current, graph, self._nodes(run)):
@@ -681,13 +707,13 @@ class WorkflowRunService:
             nodes = self._nodes(run)
             # A step failed for good when a worker died between storing its failure and ending the run.
             if error := error or _broken(nodes):
-                self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
+                self._finish(run, WorkflowRunStatus.FAILED, {}, error)
                 return
             following = next_nodes(outer(graph), _finished(graph, nodes), frozenset())
             if following.skipped:
                 self.runs.skip_nodes(current, following.skipped)
             if not following.ready:
-                self.runs.finish(run.summary.id, WorkflowRunStatus.SUCCEEDED, _end_outputs(graph, nodes))
+                self._finish(run, WorkflowRunStatus.SUCCEEDED, _end_outputs(graph, nodes))
                 return
             if not self._run_node(current, graph.by_key[following.ready[0]], nodes, graph):
                 return
@@ -1062,7 +1088,7 @@ class WorkflowRunService:
             return True
         if inside:
             raise error
-        self.runs.finish(run.summary.id, WorkflowRunStatus.FAILED, {}, error)
+        self._finish(run, WorkflowRunStatus.FAILED, {}, error)
         return False
 
 

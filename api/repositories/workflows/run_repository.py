@@ -440,6 +440,7 @@ class SqlWorkflowRunStore:
             error_code=error.code,
             error_message=error.message,
             finished_at=utcnow(),
+            **({} if error.outputs is None else {"outputs": dict(error.outputs)}),
         )
 
     def _update_node(self, run_id: WorkflowRunId, key: str, **values: Any) -> None:
@@ -480,6 +481,8 @@ class SqlWorkflowRunStore:
         status: WorkflowRunStatus,
         outputs: Mapping[str, Any],
         error: NodeFailedError | None = None,
+        *,
+        release: bool = False,
     ) -> bool:
         statement = (
             update(WorkflowRun)
@@ -496,18 +499,12 @@ class SqlWorkflowRunStore:
         with self._sessions.begin() as session:
             if _changed(session, statement) != 1:
                 return False
-            # A failed or interrupted run may have delivered externally. Hold claims for reconciliation.
-            session.execute(
-                update(WorkflowClaim)
-                .where(
-                    WorkflowClaim.run_id == run_id,
-                    WorkflowClaim.state == "pending",
-                    WorkflowClaim.workspace_id
-                    == select(WorkflowRun.workspace_id).where(WorkflowRun.id == run_id).scalar_subquery(),
-                )
-                .values(state="confirmed" if status == WorkflowRunStatus.SUCCEEDED else "uncertain")
-            )
+            _settle(session, run_id, status, release=release)
             return True
+
+    def settle_claims(self, run_id: WorkflowRunId, status: WorkflowRunStatus, *, release: bool) -> None:
+        with self._sessions.begin() as session:
+            _settle(session, run_id, status, release=release)
 
     def unnotified(self, before: datetime, limit: int) -> list[WorkflowRunId]:
         with self._sessions() as session:
@@ -583,6 +580,20 @@ def _attempt(session: Session, run_id: WorkflowRunId, key: str, **values: Any) -
         .where(History.run_id == run_id, History.node_key == key, History.finished_at.is_(None))
         .values(**{k: v for k, v in values.items() if k in fields})
     )
+
+
+def _settle(session: Session, run_id: WorkflowRunId, status: WorkflowRunStatus, *, release: bool) -> None:
+    workspace = select(WorkflowRun.workspace_id).where(WorkflowRun.id == run_id).scalar_subquery()
+    pending = (
+        WorkflowClaim.run_id == run_id,
+        WorkflowClaim.state == "pending",
+        WorkflowClaim.workspace_id == workspace,
+    )
+    if release and status != WorkflowRunStatus.SUCCEEDED:
+        session.execute(delete(WorkflowClaim).where(*pending))
+        return
+    state = "confirmed" if status == WorkflowRunStatus.SUCCEEDED else "uncertain"
+    session.execute(update(WorkflowClaim).where(*pending).values(state=state))
 
 
 def _changed(session: Session, statement: Any) -> int:

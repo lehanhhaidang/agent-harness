@@ -21,7 +21,7 @@ from repositories.workflows.run_repository import SqlWorkflowRunStore
 from services.http_credentials.contracts import HttpAuth
 from services.workflows.contracts import WorkflowId
 from services.workflows.resources import WebResponse
-from services.workflows.run_contracts import NewRun, NodeRun, RunLimits, WorkflowRunId
+from services.workflows.run_contracts import HttpFailedError, NewRun, NodeRun, RunLimits, WorkflowRunId
 from services.workflows.runs import WorkflowRunService
 from services.workflows.step_contracts import StepTools
 
@@ -32,10 +32,12 @@ class WorkerDiedError(Exception):
 
 @dataclass
 class FakeHttp:
-    """Answers JSON and counts requests. `die_after` kills the worker once a request has arrived."""
+    """Answers JSON and counts requests. `die_after` kills the worker once a request has arrived;
+    requests after `fail_after` fail without saying whether the service acted."""
 
     calls: list[tuple[str, str]] = field(default_factory=list)
     die_after: int | None = None
+    fail_after: int | None = None
 
     def request(
         self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
@@ -44,6 +46,8 @@ class FakeHttp:
         self.calls.append((method, url))
         if self.die_after == len(self.calls):
             raise WorkerDiedError
+        if self.fail_after is not None and len(self.calls) > self.fail_after:
+            raise HttpFailedError("No answer.", may_have_acted=True)
         return WebResponse(200, {}, b'{"ok": true}')
 
 

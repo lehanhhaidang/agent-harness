@@ -285,11 +285,18 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
         except SendLaterError as error:
             failures.append({"at": deps.clock().isoformat(), "error": error.message})
             if len(failures) > len(deps.limits.send_retry_seconds) or deps.later is None:
-                raise NodeFailedError("send_failed", error.message) from error
+                raise NodeFailedError("send_failed", error.message, outputs=_progress(sent, failures)) from error
             wait = max(deps.limits.send_retry_seconds[len(failures) - 1], error.retry_after_seconds or 0)
-            kept = {"message_ids": sent, "attempts": failures, "retry_in_seconds": wait}
+            kept = {**_progress(sent, failures), "retry_in_seconds": wait}
             raise NodeWaitingError(uuid4(), kept, then=partial(deps.later, step.run_id, wait)) from error
+        except NodeFailedError as error:
+            error.outputs = _progress(sent, failures)
+            raise
     return NodeResult({"message_ids": sent, "chat": chat, "attempts": failures}, OUT)
+
+
+def _progress(sent: list[str], failures: list[dict[str, str]]) -> dict[str, Any]:
+    return {"message_ids": sent, "attempts": failures}
 
 
 def _json(text: str) -> Any:
