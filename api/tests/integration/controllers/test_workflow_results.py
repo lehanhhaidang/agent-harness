@@ -78,7 +78,7 @@ class Waiting(World):
 
 @pytest.fixture
 def world(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Waiting:
-    monkeypatch.setattr("controllers.v1.chat._blocking_seconds", lambda _: 0)
+    monkeypatch.setattr("controllers.v1.chat.blocking_seconds", lambda _: 0)
     return Waiting(client)
 
 
@@ -210,7 +210,7 @@ def test_an_approved_call_starts_and_then_waits(client: TestClient) -> None:
 
 @pytest.mark.parametrize(("on_stop", "status"), [("stop", "stopped"), ("keep", "queued")])
 def test_stopping_the_chat(client: TestClient, monkeypatch: pytest.MonkeyPatch, on_stop: str, status: str) -> None:
-    monkeypatch.setattr("controllers.v1.chat._blocking_seconds", lambda _: 0)
+    monkeypatch.setattr("controllers.v1.chat.blocking_seconds", lambda _: 0)
     world = Waiting(client, on_stop=on_stop)
     run_id = world.start()
 
