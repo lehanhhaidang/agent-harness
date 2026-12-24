@@ -3,11 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import {
-  forgetWorkflowMarkMutation,
-  listWorkflowMarksOptions,
-  useApiErrorText,
-} from "@/shared/api";
+import { forgetWorkflowMarkMutation, listWorkflowMarksOptions } from "@/shared/api";
 import { ConfirmButton, FormError } from "@/shared/ui";
 
 import { useRunErrorText } from "./problem-text";
