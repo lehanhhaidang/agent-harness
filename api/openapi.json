@@ -3162,7 +3162,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Values",
-            "description": "`bearer`: token. `basic`: username, password. `header` and `query`: name, value."
+            "description": "`bearer`: token. `basic`: username, password. `header` and `query`: name, value. `headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, scope, client_auth (`header` or `body`)."
           }
         },
         "required": [
@@ -5764,7 +5764,9 @@
           "bearer",
           "basic",
           "header",
-          "query"
+          "headers",
+          "query",
+          "oauth2_client"
         ],
         "title": "HttpCredentialKind",
         "type": "string"
@@ -12710,7 +12712,7 @@
           "maxLength": 8000,
           "type": "string"
         },
-        "maxProperties": 4,
+        "maxProperties": 10,
         "type": "object"
       },
       "VariantBody": {

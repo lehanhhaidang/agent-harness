@@ -129,3 +129,33 @@ def test_names_are_unique_and_edits_keep_a_masked_secret(client: TestClient) -> 
     assert (moved.status_code, moved.json()["code"]) == (422, "http_credential_secret_needed")
     assert edit("0b9f2f0e-6f0c-4c39-9d8f-3f5f3f0a7c11", name="x").status_code == 404
     assert client.post(CREDENTIALS, json={}, headers=csrf).status_code == 422
+
+
+def test_a_token_is_kept_encrypted_and_used_again(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        if request.url.host == "id.shop.vn":
+            return httpx.Response(200, json={"access_token": "token-0123456789", "expires_in": 3600})
+        return httpx.Response(200, json={"sent": request.headers["authorization"]})
+
+    monkeypatch.setattr(
+        GuardedOutboundHttp, "client", lambda _self: httpx.Client(transport=httpx.MockTransport(answer))
+    )
+    csrf, _ = setup(client, [])
+    values = {"token_url": "https://id.shop.vn/token", "client_id": "app", "client_secret": SECRET}
+    created = save(client, csrf, kind="oauth2_client", values=values)
+    assert created.status_code == 201, created.text
+    key = fetching(client, csrf, credential_id=created.json()["id"])
+
+    first, second = run(client, csrf, key), run(client, csrf, key)
+
+    assert [first["status"], second["status"]] == ["succeeded", "succeeded"], first
+    assert seen == ["id.shop.vn", "api.shop.vn", "api.shop.vn"]
+    assert by_key(first)["fetch"]["outputs"]["items"][0]["json"]["body"] == {"sent": "Bearer ***"}
+    services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
+    redis = services.resources.redis
+    [name] = list(redis.scan_iter("http:token:*"))
+    assert "token-0123456789" not in str(redis.get(name))
+    assert 3000 < redis.ttl(name) <= 3540

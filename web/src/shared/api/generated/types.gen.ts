@@ -1902,7 +1902,7 @@ export type CreateHttpCredentialBody = {
      */
     name: string;
     /**
-     * `bearer`: token. `basic`: username, password. `header` and `query`: name, value.
+     * `bearer`: token. `basic`: username, password. `header` and `query`: name, value. `headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, scope, client_auth (`header` or `body`).
      */
     values: Values;
 };
@@ -3337,7 +3337,7 @@ export type Hosts = Array<string>;
  *
  * Where a request carries the credential.
  */
-export type HttpCredentialKind = 'bearer' | 'basic' | 'header' | 'query';
+export type HttpCredentialKind = 'bearer' | 'basic' | 'header' | 'headers' | 'query' | 'oauth2_client';
 
 /**
  * HttpCredentialResponse

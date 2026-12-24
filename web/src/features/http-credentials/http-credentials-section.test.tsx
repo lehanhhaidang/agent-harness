@@ -83,3 +83,36 @@ it("shows where a credential is used, blocks deleting it, and sends a masked sec
     body: { name: "Shop", allowed_hosts: ["api.shop.vn"], values: shop.values },
   });
 });
+
+it("edits several headers: one kept by its mask, one removed, one added", () => {
+  const values = { "X-App": "app-****89", "X-Key": "sk-****cdef" };
+  show([{ ...shop, kind: "headers", values }]);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]!);
+  fireEvent.click(screen.getByRole("button", { name: "Add header" }));
+  fireEvent.change(screen.getAllByLabelText("Header name")[1]!, { target: { value: " X-New " } });
+  fireEvent.change(screen.getAllByLabelText("Value")[1]!, { target: { value: "new" } });
+  fireEvent.submit(screen.getAllByLabelText("Value")[0]!.closest("form")!);
+
+  expect(save.mock.calls[0]?.[0]).toMatchObject({
+    body: { values: { "X-Key": "sk-****cdef", "X-New": "new" } },
+  });
+});
+
+it("shows where client credentials get their token, and leaves the scope optional", () => {
+  const values = {
+    token_url: "https://id.shop.vn/token",
+    client_id: "app",
+    client_secret: "sk-****cdef",
+    client_auth: "body",
+  };
+  show([{ ...shop, kind: "oauth2_client", values }]);
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+  expect(screen.getByLabelText<HTMLInputElement>("Token address").value).toBe(values.token_url);
+  expect(screen.getByLabelText<HTMLInputElement>("Scope (optional)").required).toBe(false);
+  fireEvent.submit(screen.getByLabelText("Client id").closest("form")!);
+
+  expect(save.mock.calls[0]?.[0]).toMatchObject({ body: { values: { ...values, scope: "" } } });
+});

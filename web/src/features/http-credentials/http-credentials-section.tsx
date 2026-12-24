@@ -9,6 +9,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import {
+  Button,
   ConfirmButton,
   Field,
   FieldControl,
@@ -28,6 +29,7 @@ import {
   useUpdateHttpCredential,
 } from "./http-credential-queries";
 
+type FieldSpec = { name: string; secret: boolean; optional?: boolean };
 const NAMED = [
   { name: "name", secret: false },
   { name: "value", secret: true },
@@ -37,11 +39,22 @@ const FIELDS = {
   bearer: [{ name: "token", secret: true }],
   basic: [
     { name: "username", secret: false },
-    { name: "password", secret: true },
+    { name: "password", secret: true, optional: true },
   ],
   header: NAMED,
+  /** Its headers are its values; see `HeaderFields`. */
+  headers: [],
   query: NAMED,
-} as const satisfies Record<HttpCredentialKind, readonly { name: string; secret: boolean }[]>;
+  oauth2_client: [
+    { name: "token_url", secret: false },
+    { name: "client_id", secret: false },
+    { name: "client_secret", secret: true },
+    { name: "scope", secret: false, optional: true },
+  ],
+} as const satisfies Record<HttpCredentialKind, readonly FieldSpec[]>;
+type FieldName = (typeof FIELDS)[HttpCredentialKind][number]["name"];
+/** What the API accepts in one credential. */
+const MAX_HEADERS = 10;
 const KINDS = Object.keys(FIELDS) as HttpCredentialKind[];
 
 /** Credentials saved once for the HTTP Request steps of workflows. */
@@ -177,28 +190,96 @@ function ValueFields({
   values: Record<string, string> | undefined;
 }) {
   const { t } = useTranslation();
-  const label = (name: (typeof FIELDS)[HttpCredentialKind][number]["name"]) =>
+  const label = (name: FieldName) =>
     name === "name"
       ? t(`httpCredentials.fields.${kind === "query" ? "queryName" : "headerName"}`)
       : t(`httpCredentials.fields.${name}`);
   return (
     <>
-      {FIELDS[kind].map(({ name, secret }) => (
+      {FIELDS[kind].map(({ name, secret, ...field }) => (
         <Field key={`${kind}:${name}`} label={label(name)}>
           <FieldControl
             name={name}
             type={secret ? "password" : "text"}
-            required={name !== "password"}
+            required={!("optional" in field)}
             defaultValue={values?.[name]}
             autoComplete="off"
           />
         </Field>
       ))}
+      {kind === "headers" ? <HeaderFields values={values} /> : null}
+      {kind === "oauth2_client" ? (
+        <SelectField
+          name="client_auth"
+          label={t("httpCredentials.fields.client_auth")}
+          defaultValue={values?.client_auth ?? "header"}
+          options={(["header", "body"] as const).map((value) => ({
+            value,
+            label: t(`httpCredentials.clientAuth.${value}`),
+          }))}
+        />
+      ) : null}
       {kind === "query" ? (
         <p className="text-xs text-warning">{t("httpCredentials.queryWarning")}</p>
       ) : null}
     </>
   );
+}
+
+/** Header names with their secret values, added and removed row by row. */
+function HeaderFields({ values }: { values: Record<string, string> | undefined }) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState(() =>
+    Object.entries(values ?? { "": "" }).map(([name, value], id) => ({ id, name, value })),
+  );
+  const add = () =>
+    setRows((old) => [
+      ...old,
+      { id: Math.max(-1, ...old.map((r) => r.id)) + 1, name: "", value: "" },
+    ]);
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.id} className="flex items-end gap-2">
+          <Field label={t("httpCredentials.fields.headerName")} className="min-w-0 flex-1">
+            <FieldControl name="header_name" required defaultValue={row.name} autoComplete="off" />
+          </Field>
+          <Field label={t("httpCredentials.fields.value")} className="min-w-0 flex-1">
+            <FieldControl
+              name="header_value"
+              type="password"
+              required
+              defaultValue={row.value}
+              autoComplete="off"
+            />
+          </Field>
+          <Button
+            variant="ghost"
+            disabled={rows.length === 1}
+            onClick={() => setRows((old) => old.filter((r) => r.id !== row.id))}
+          >
+            {t("common.remove")}
+          </Button>
+        </div>
+      ))}
+      <div>
+        <Button variant="secondary" disabled={rows.length >= MAX_HEADERS} onClick={add}>
+          {t("httpCredentials.addHeader")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function readValues(form: FormData, kind: HttpCredentialKind): Record<string, string> {
+  if (kind === "headers") {
+    const values = form.getAll("header_value").map(String);
+    return Object.fromEntries(
+      form.getAll("header_name").map((name, i) => [String(name).trim(), values[i] ?? ""]),
+    );
+  }
+  const read = Object.fromEntries(FIELDS[kind].map(({ name }) => [name, formText(form, name)]));
+  return kind === "oauth2_client" ? { ...read, client_auth: formText(form, "client_auth") } : read;
 }
 
 function readCredential(form: FormData, kind: HttpCredentialKind) {
@@ -207,6 +288,6 @@ function readCredential(form: FormData, kind: HttpCredentialKind) {
     allowed_hosts: formText(form, "hosts")
       .split(/[\s,]+/)
       .filter(Boolean),
-    values: Object.fromEntries(FIELDS[kind].map(({ name }) => [name, formText(form, name)])),
+    values: readValues(form, kind),
   };
 }

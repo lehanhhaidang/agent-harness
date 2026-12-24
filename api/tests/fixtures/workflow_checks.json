@@ -3706,6 +3706,147 @@
           "setting": "credential_id"
         }
       ]
+    },
+    {
+      "name": "headers a request may name itself",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "good",
+            "type": "http_request",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "url": "https://a.example",
+              "headers": {
+                "Notion-Version": "2022-06-28",
+                "X-Author": "me"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "secret",
+            "type": "http_request",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "url": "https://a.example",
+              "headers": {
+                "X-Api-Key": "1"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "own",
+            "type": "http_request",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "url": "https://a.example",
+              "headers": {
+                "Host": "b.example"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "bad",
+            "type": "http_request",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "url": "https://a.example",
+              "headers": {
+                "Bad Name": "1"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "good"
+          },
+          {
+            "source": "good",
+            "handle": "out",
+            "target": "secret"
+          },
+          {
+            "source": "secret",
+            "handle": "out",
+            "target": "own"
+          },
+          {
+            "source": "own",
+            "handle": "out",
+            "target": "bad"
+          },
+          {
+            "source": "bad",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "secret",
+          "setting": "headers"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "own",
+          "setting": "headers"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "bad",
+          "setting": "headers"
+        }
+      ]
     }
   ]
 }

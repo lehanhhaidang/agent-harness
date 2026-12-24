@@ -11,12 +11,12 @@ from controllers.console.admission import AdminDep
 from enums.http_credentials import HttpCredentialKind
 from extensions.dependencies import ServicesDep
 from services.http_credentials.contracts import HttpCredentialId, HttpCredentialView
-from services.http_credentials.service import MAX_HOST_LENGTH, MAX_HOSTS, MAX_NAME_LENGTH
+from services.http_credentials.service import MAX_HEADERS, MAX_HOST_LENGTH, MAX_HOSTS, MAX_NAME_LENGTH
 
 router = APIRouter(prefix="/console/api/http-credentials", tags=["http-credentials"])
 
 type Hosts = Annotated[list[Annotated[str, Field(max_length=MAX_HOST_LENGTH)]], Field(max_length=MAX_HOSTS)]
-type Values = Annotated[dict[str, Annotated[str, Field(max_length=8000)]], Field(max_length=4)]
+type Values = Annotated[dict[str, Annotated[str, Field(max_length=8000)]], Field(max_length=MAX_HEADERS)]
 
 
 class CreateHttpCredentialBody(BaseModel):
@@ -24,7 +24,9 @@ class CreateHttpCredentialBody(BaseModel):
     kind: HttpCredentialKind
     allowed_hosts: Hosts = Field(description="Hosts it may be sent to; `*.example.com` allows subdomains.")
     values: Values = Field(
-        description="`bearer`: token. `basic`: username, password. `header` and `query`: name, value."
+        description="`bearer`: token. `basic`: username, password. `header` and `query`: name, value. "
+        "`headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, "
+        "scope, client_auth (`header` or `body`)."
     )
 
 

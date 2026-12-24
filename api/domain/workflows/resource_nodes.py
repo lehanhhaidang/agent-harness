@@ -1,5 +1,6 @@
 """Settings shared by publish checks, the catalog and resource execution."""
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from enum import StrEnum
 from functools import partial
@@ -63,6 +64,25 @@ class TableSchema(BaseModel, frozen=True):
         return self
 
 
+_HEADER_NAME = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]+")
+_CONNECTION_HEADERS = frozenset(
+    {"host", "content-length", "transfer-encoding", "connection", "keep-alive", "upgrade", "te", "trailer", "expect"}
+)
+_SECRET_HEADERS = ("authorization", "cookie", "token", "secret", "password", "apikey")
+
+
+def _may_name(header: str) -> bool:
+    """Whether a step may set this header itself. One that carries a secret belongs in a saved credential, since
+    everyone who can read the workflow reads its settings."""
+    letters = re.sub(r"[^a-z0-9]", "", header.lower())
+    return (
+        _HEADER_NAME.fullmatch(header) is not None
+        and header.lower() not in _CONNECTION_HEADERS
+        and not f"{header.lower()}-".startswith("x-auth-")
+        and not any(word in letters for word in _SECRET_HEADERS)
+    )
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     retry: int = 0
@@ -95,10 +115,15 @@ class Request(Settings):
     cursor_param: str = ""
     pages: int = Field(default=1, ge=1)
 
+    @field_validator("headers")
+    @classmethod
+    def check_headers(cls, value: dict[str, str]) -> dict[str, str]:
+        if not all(_may_name(header) for header in value):
+            raise ValueError("invalid_header")
+        return value
+
     @model_validator(mode="after")
     def check(self) -> "Request":
-        if any(k.lower() not in {"accept", "content-type", "accept-language", "user-agent"} for k in self.headers):
-            raise ValueError("invalid_header")
         if self.graphql and (self.method != Method.POST or not self.body or "query" not in self.body):
             raise ValueError("invalid_graphql")
         if (self.next_path or self.graphql) and self.response != ResponseKind.JSON:

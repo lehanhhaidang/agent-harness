@@ -32,6 +32,29 @@ const initialSettings = {
 export const resourceDefaults: Record<keyof typeof initialSettings, Record<string, unknown>> &
   Record<string, Record<string, unknown>> = initialSettings;
 
+const CONNECTION_HEADERS = [
+  "host",
+  "content-length",
+  "transfer-encoding",
+  "connection",
+  "keep-alive",
+  "upgrade",
+  "te",
+  "trailer",
+  "expect",
+];
+const SECRET_HEADERS = /authorization|cookie|token|secret|password|apikey/;
+
+/** Whether a step may set this header itself. One that carries a secret belongs in a saved credential. */
+export function mayNameHeader(name: string): boolean {
+  return (
+    /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(name) &&
+    !CONNECTION_HEADERS.includes(name.toLowerCase()) &&
+    !`${name.toLowerCase()}-`.startsWith("x-auth-") &&
+    !SECRET_HEADERS.test(name.toLowerCase().replaceAll(/[^a-z0-9]/g, ""))
+  );
+}
+
 export function resourceProblems(kind: string, s: Record<string, unknown>): string[] {
   const issues: string[] = [];
   const writesText = kind === "convert_to_file" && s.format === "md";
@@ -47,6 +70,8 @@ export function resourceProblems(kind: string, s: Record<string, unknown>): stri
   if (kind === "data_table" && !s.table_id) issues.push("table_id");
   if (kind === "http_request" && s.credential_id === "") issues.push("credential_id");
   if (kind === "http_request" && Number(s.pages) < 1) issues.push("pages");
+  if (kind === "http_request" && !Object.keys(s.headers ?? {}).every(mayNameHeader))
+    issues.push("headers");
   if (kind === "convert_to_file" && !s.filename) issues.push("filename");
   if (writesText && !String(s.text ?? "").trim()) issues.push("text");
   return issues;

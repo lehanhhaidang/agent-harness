@@ -37,19 +37,24 @@ def with_auth(auth: HttpAuth, url: httpx.URL, headers: dict[str, str]) -> tuple[
     values = auth.values
     if auth.kind is HttpCredentialKind.QUERY:
         return url.copy_set_param(values["name"], values["value"]), headers
-    if auth.kind is HttpCredentialKind.HEADER:
-        name, value = values["name"], values["value"]
+    if auth.kind is HttpCredentialKind.HEADERS:
+        added = dict(values)
+    elif auth.kind is HttpCredentialKind.HEADER:
+        added = {values["name"]: values["value"]}
     elif auth.kind is HttpCredentialKind.BASIC:
-        name, value = "Authorization", f"Basic {_pair(auth)}"
+        added = {"Authorization": f"Basic {_pair(auth)}"}
     else:
-        name, value = "Authorization", f"Bearer {values['token']}"
-    return url, {**{k: v for k, v in headers.items() if k.lower() != name.lower()}, name: value}
+        added = {"Authorization": f"Bearer {values['token']}"}
+    replaced = {name.lower() for name in added}
+    return url, {**{k: v for k, v in headers.items() if k.lower() not in replaced}, **added}
 
 
 def without_secret(auth: HttpAuth, data: bytes) -> bytes:
     """`data` with the secret hidden: some services repeat the request, or the full URL of the next page."""
     if auth.kind is HttpCredentialKind.BASIC:
         secrets = [auth.values.get("password", ""), _pair(auth)]
+    elif auth.kind is HttpCredentialKind.HEADERS:
+        secrets = list(auth.values.values())
     else:
         secrets = [auth.values["token" if auth.kind is HttpCredentialKind.BEARER else "value"]]
     forms = {

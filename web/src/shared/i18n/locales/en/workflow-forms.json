@@ -12,7 +12,7 @@
       "noCredentials": "No saved credential yet. Add one on",
       "query": "Query parameters",
       "headers": "Headers",
-      "headersHint": "Only Accept, Accept-Language, Content-Type and User-Agent are allowed. For a token or key, choose a credential.",
+      "headersHint": "Such as Accept or Notion-Version. A token, key or cookie cannot be typed here: choose a credential.",
       "name": "Name",
       "value": "Value",
       "body": "Body (JSON)",

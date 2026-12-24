@@ -27,6 +27,8 @@ from services.providers.contracts import InvalidCredentialsInputError
 
 TOKEN = "tok-0123456789abcdef"
 BEARER, HEADER, BASIC = HttpCredentialKind.BEARER, HttpCredentialKind.HEADER, HttpCredentialKind.BASIC
+HEADERS, CLIENT = HttpCredentialKind.HEADERS, HttpCredentialKind.OAUTH2_CLIENT
+CLIENT_VALUES = {"token_url": "https://id.shop.vn/token", "client_id": "app", "client_secret": TOKEN}
 
 
 class MemoryStore:
@@ -117,6 +119,17 @@ def test_hosts_must_be_names_or_subdomain_patterns(service: HttpCredentialServic
         (HEADER, {"name": "X Key", "value": TOKEN}, InvalidHttpCredentialError),
         (HEADER, {"name": "Host", "value": TOKEN}, InvalidHttpCredentialError),
         (BASIC, {"username": "a:b", "password": TOKEN}, InvalidHttpCredentialError),
+        (HEADERS, {}, InvalidHttpCredentialError),
+        (HEADERS, {f"X-{i}": TOKEN for i in range(11)}, InvalidHttpCredentialError),
+        (HEADERS, {"X-Key": TOKEN, "x-key": TOKEN}, InvalidHttpCredentialError),
+        (HEADERS, {"X-Key": ""}, InvalidCredentialsInputError),
+        (HEADERS, {"Host": TOKEN}, InvalidHttpCredentialError),
+        (HEADERS, {"X-Key": "a\r\nX-Other: 1"}, InvalidHttpCredentialError),
+        (CLIENT, {**CLIENT_VALUES, "client_secret": ""}, InvalidCredentialsInputError),
+        (CLIENT, {**CLIENT_VALUES, "token_url": "id.shop.vn/token"}, InvalidHttpCredentialError),
+        (CLIENT, {**CLIENT_VALUES, "token_url": "ftp://id.shop.vn/token"}, InvalidHttpCredentialError),
+        (CLIENT, {**CLIENT_VALUES, "token_url": "https://a:b@id.shop.vn/token"}, InvalidHttpCredentialError),
+        (CLIENT, {**CLIENT_VALUES, "client_auth": "cookie"}, InvalidCredentialsInputError),
     ],
 )
 def test_values_a_request_cannot_carry_are_refused(
@@ -150,3 +163,46 @@ def test_a_credential_in_use_is_not_deleted(service: HttpCredentialService, stor
     store.used.clear()
     service.delete(ADMIN, key)
     assert service.all(ADMIN) == []
+
+
+def test_every_header_is_masked_and_kept_by_its_mask(service: HttpCredentialService) -> None:
+    values = {"X-App": "app-0123456789", "X-Key": TOKEN}
+    view = service.create(ADMIN, "Shop", HEADERS, ["api.shop.vn"], values)
+    assert set(view.values) == {"X-App", "X-Key"}
+    assert not set(values.values()) & set(view.values.values())
+
+    changed = {"X-Key": view.values["X-Key"], "X-New": "new-0123456789"}
+    service.update(ADMIN, view.record.id, submitted=changed)
+    assert service.auth(ADMIN.workspace_id, view.record.id).values == {"X-Key": TOKEN, "X-New": "new-0123456789"}
+
+
+def test_a_masked_value_under_a_new_header_name_is_refused(service: HttpCredentialService) -> None:
+    view = service.create(ADMIN, "Shop", HEADERS, ["api.shop.vn"], {"X-Key": TOKEN})
+    with pytest.raises(InvalidHttpCredentialError, match="X-Renamed"):
+        service.update(ADMIN, view.record.id, submitted={"X-Renamed": view.values["X-Key"]})
+
+
+def test_a_new_host_needs_every_header_again(service: HttpCredentialService) -> None:
+    view = service.create(ADMIN, "Shop", HEADERS, ["api.shop.vn"], {"X-App": "app-0123456789", "X-Key": TOKEN})
+    one = {"X-App": "app-0123456789", "X-Key": view.values["X-Key"]}
+    with pytest.raises(HttpCredentialSecretNeededError):
+        service.update(ADMIN, view.record.id, hosts=["evil.example"], submitted=one)
+    service.update(ADMIN, view.record.id, hosts=["new.example"], submitted={**one, "X-Key": TOKEN})
+
+
+def test_a_new_token_address_needs_the_secret_again(service: HttpCredentialService) -> None:
+    view = service.create(ADMIN, "Shop", CLIENT, ["api.shop.vn"], CLIENT_VALUES)
+    assert view.values["client_auth"] == "header"
+    assert view.values["client_secret"] != TOKEN
+    moved = {**view.values, "token_url": "https://evil.example/token"}
+    with pytest.raises(HttpCredentialSecretNeededError):
+        service.update(ADMIN, view.record.id, submitted=moved)
+    service.update(ADMIN, view.record.id, submitted={**moved, "client_secret": TOKEN})
+
+
+def test_saving_a_credential_again_changes_its_token_key(service: HttpCredentialService) -> None:
+    view = service.create(ADMIN, "Shop", CLIENT, ["api.shop.vn"], CLIENT_VALUES)
+    before = service.auth(ADMIN.workspace_id, view.record.id).key
+    assert before == service.auth(ADMIN.workspace_id, view.record.id).key
+    service.update(ADMIN, view.record.id, submitted=dict(view.values))
+    assert service.auth(ADMIN.workspace_id, view.record.id).key != before

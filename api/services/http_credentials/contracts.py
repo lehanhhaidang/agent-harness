@@ -71,6 +71,8 @@ class HttpAuth:
     kind: HttpCredentialKind
     allowed_hosts: tuple[str, ...]
     values: CredentialValues = field(repr=False)
+    key: str = ""
+    """Names this saved state of the credential, for what is kept outside it (a token). Saving it changes the key."""
 
 
 # ---------- errors ----------

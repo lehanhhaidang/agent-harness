@@ -2376,6 +2376,8 @@
     "deleteHint": "Token đã lưu bị xoá. Bot vẫn còn trên nền tảng."
   },
   "httpCredentials": {
+    "addHeader": "Thêm header",
+    "clientAuth": { "header": "Header Authorization", "body": "Nội dung request" },
     "title": "Thông tin xác thực HTTP",
     "description": "Token và khoá mà các bước HTTP Request gửi đi. Trong bước chỉ chọn tên.",
     "empty": "Chưa có thông tin xác thực nào. Thêm một cái để gọi API cần token hoặc khoá.",
@@ -2386,12 +2388,19 @@
     "nameHint": "Để bạn dễ nhận ra, ví dụ \"API của shop\".",
     "kind": "Gửi dưới dạng",
     "kinds": {
+      "headers": "Nhiều header",
+      "oauth2_client": "OAuth2 client credentials",
       "bearer": "Bearer token",
       "basic": "Tên đăng nhập và mật khẩu",
       "header": "Header",
       "query": "Tham số query"
     },
     "fields": {
+      "token_url": "Địa chỉ lấy token",
+      "client_id": "Client id",
+      "client_secret": "Client secret",
+      "scope": "Scope (không bắt buộc)",
+      "client_auth": "Gửi client id và secret ở",
       "token": "Token",
       "username": "Tên đăng nhập",
       "password": "Mật khẩu",
