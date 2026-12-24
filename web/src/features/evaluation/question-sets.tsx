@@ -9,6 +9,7 @@ import { type QuestionSetResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import {
+  Badge,
   ConfirmButton,
   Field,
   FieldControl,
@@ -28,6 +29,8 @@ import {
   useUploadQuestionSet,
 } from "./evaluation-queries";
 import { QUIET_LINK_BUTTON_CLASS } from "./evaluation-style";
+import { GenerateQuestionsDialog } from "./generate-questions-dialog";
+import { SET_TONES } from "./generation-status";
 import { useQuestionFileErrorText } from "./question-file-error";
 
 const TEMPLATE_HREF = "/console/api/evaluation/template";
@@ -44,6 +47,7 @@ export function QuestionSets() {
           <a href={TEMPLATE_HREF} download className={QUIET_LINK_BUTTON_CLASS}>
             {t("evaluation.sets.template")}
           </a>
+          <GenerateQuestionsDialog />
           <NewQuestionSetDialog />
           <UploadQuestionSetDialog />
         </div>
@@ -86,13 +90,16 @@ function QuestionSetRow({ set }: { set: QuestionSetResponse }) {
           {t("evaluation.sets.withExpected", { count: set.with_expected_answer })}
         </span>
       </div>
+      {set.status === "ready" ? null : (
+        <Badge tone={SET_TONES[set.status]}>{t(`evaluation.sets.status.${set.status}`)}</Badge>
+      )}
       <span className="hidden text-xs text-muted tabular-nums md:block">
         {format.dateTime(set.created_at)}
       </span>
       <div className="relative">
         <ConfirmButton
           variant="ghost"
-          disabled={remove.isPending}
+          disabled={remove.isPending || set.status === "generating"}
           title={t("evaluation.sets.deleteTitle", { name: set.name })}
           description={t("evaluation.sets.deleteHint")}
           confirmLabel={t("common.delete")}

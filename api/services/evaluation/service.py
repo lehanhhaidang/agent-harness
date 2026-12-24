@@ -57,7 +57,7 @@ class EvaluationService:
         """The metrics and the models they need. Raises `InvalidEvaluationRequestError`; calls no provider."""
         names = _metric_names(metrics)
         infos = [METRICS[name] for name in names]
-        judge_model = self._judge(workspace_id, judge) if any(i.needs_judge for i in infos) else None
+        judge_model = self.model(workspace_id, judge) if any(i.needs_judge for i in infos) else None
         embedder = None
         if any(i.needs_embedding for i in infos):
             embedder = self._embedder(workspace_id, embedding, [i for i in infos if i.needs_embedding])
@@ -78,7 +78,10 @@ class EvaluationService:
             return ScoringResult(rows=[])
         return self.scorer.score(rows, names, judge_model, embedder)
 
-    def _judge(self, workspace_id: WorkspaceId, choice: ModelChoice | None) -> JudgeModel:
+    def model(self, workspace_id: WorkspaceId, choice: ModelChoice | None) -> JudgeModel:
+        """The chosen chat model with its credentials.
+
+        Raises `InvalidEvaluationRequestError`, or `ModelNotAvailableError` for a model that is not lent."""
         if choice is None:
             raise InvalidEvaluationRequestError("judge_not_configured", "Choose a judge model for these metrics.")
         require_lent(self.managed, workspace_id, ManagedModelKind.CHAT, (choice.provider, choice.model.strip()))

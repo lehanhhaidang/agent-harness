@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from enums.evaluation import EvaluationStatus
+from enums.evaluation import EvaluationStatus, QuestionSetStatus
 from libs.caller import AdminCaller
 from services.chat.contracts import ChatConfigSource, ChatNotConfiguredError, ModelCredentials
 from services.evaluation.contracts import METRICS, ModelChoice
@@ -28,6 +28,7 @@ from services.evaluation.run_contracts import (
     QuestionSet,
     QuestionSetEmptyError,
     QuestionSetId,
+    QuestionSetNotReadyError,
     QuestionSetStore,
     StoredAnswer,
     StoredQuestion,
@@ -64,17 +65,17 @@ class QuestionSetService:
 
         Raises `InvalidQuestionFileError`, `InvalidEvaluationError`, or `QuestionSetNameTakenError`.
         """
-        clean = _set_name(name)
+        clean = set_name(name)
         questions, ignored = read_questions(filename, data, self.workbooks, self.max_rows())
         return self.store.create(caller.workspace_id, clean, questions), ignored
 
     def create_empty(self, caller: AdminCaller, name: str) -> QuestionSet:
         """Raises `InvalidEvaluationError` or `QuestionSetNameTakenError`."""
-        return self.store.create(caller.workspace_id, _set_name(name), [])
+        return self.store.create(caller.workspace_id, set_name(name), [])
 
     def rename(self, caller: AdminCaller, set_id: QuestionSetId, name: str) -> QuestionSet:
         """Evaluations that used it keep the old name."""
-        return self.store.rename(caller.workspace_id, set_id, _set_name(name))
+        return self.store.rename(caller.workspace_id, set_id, set_name(name))
 
     def delete(self, caller: AdminCaller, set_id: QuestionSetId) -> None:
         self.store.delete(caller.workspace_id, set_id)
@@ -125,6 +126,8 @@ class EvaluationRunService:
             workspace_id, metrics=wanted.metrics, judge=wanted.judge, embedding=wanted.embedding
         )
         questions = self.question_sets.get(workspace_id, wanted.question_set_id)
+        if questions.status is not QuestionSetStatus.READY:
+            raise QuestionSetNotReadyError
         if not questions.questions:
             raise QuestionSetEmptyError
         if any(METRICS[m].needs_expected_answer for m in metrics) and not questions.with_expected_answer:
@@ -210,7 +213,7 @@ class EvaluationRunService:
         return self.workbooks.write([[_writable(cell) for cell in row] for row in rows])
 
 
-def _set_name(name: str) -> str:
+def set_name(name: str) -> str:
     clean = name.strip()
     if not clean or len(clean) > MAX_NAME_LENGTH:
         raise InvalidEvaluationError(f"Give the question set a name of at most {MAX_NAME_LENGTH} characters.")

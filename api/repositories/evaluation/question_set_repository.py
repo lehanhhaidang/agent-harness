@@ -7,18 +7,23 @@ from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from enums.evaluation import QuestionKind, QuestionSetStatus
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import EvaluationDataset, EvaluationDatasetRow
+from services.evaluation.contracts import JudgeUsage
 from services.evaluation.run_contracts import (
+    GenerationProgress,
     Question,
     QuestionId,
     QuestionNotFoundError,
     QuestionSet,
     QuestionSetFullError,
+    QuestionSetGeneratingError,
     QuestionSetId,
     QuestionSetNameTakenError,
     QuestionSetNotFoundError,
+    QuestionSource,
     StoredQuestion,
 )
 
@@ -86,13 +91,9 @@ class SqlQuestionSetStore:
     ) -> StoredQuestion:
         """Under a lock on the set, so two questions added at once get different positions and are both counted."""
         with self._sessions.begin() as session:
-            found = session.scalar(
-                select(EvaluationDataset.id)
-                .where(EvaluationDataset.workspace_id == workspace_id, EvaluationDataset.id == set_id)
-                .with_for_update()
-            )
-            if found is None:
-                raise QuestionSetNotFoundError
+            target = _editable(session, workspace_id, set_id)
+            if target.status is QuestionSetStatus.FAILED:
+                target.status = QuestionSetStatus.REVIEW  # It has a question now, so an admin can accept it.
             count, last = session.execute(
                 select(func.count(), func.coalesce(func.max(EvaluationDatasetRow.position), 0)).where(
                     EvaluationDatasetRow.workspace_id == workspace_id, EvaluationDatasetRow.dataset_id == set_id
@@ -146,13 +147,21 @@ class SqlQuestionSetStore:
 
     def delete(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> None:
         with self._sessions.begin() as session:
-            deleted = session.execute(
-                delete(EvaluationDataset)
-                .where(EvaluationDataset.workspace_id == workspace_id, EvaluationDataset.id == set_id)
-                .returning(EvaluationDataset.id)
-            ).scalar_one_or_none()
-        if deleted is None:
-            raise QuestionSetNotFoundError
+            session.delete(_editable(session, workspace_id, set_id))
+
+
+def _editable(session: Session, workspace_id: WorkspaceId, set_id: QuestionSetId) -> EvaluationDataset:
+    """The locked set. Raises `QuestionSetNotFoundError`, or `QuestionSetGeneratingError` while a worker adds to it."""
+    row = session.scalar(
+        select(EvaluationDataset)
+        .where(EvaluationDataset.workspace_id == workspace_id, EvaluationDataset.id == set_id)
+        .with_for_update()
+    )
+    if row is None:
+        raise QuestionSetNotFoundError
+    if row.status is QuestionSetStatus.GENERATING:
+        raise QuestionSetGeneratingError
+    return row
 
 
 def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int]:
@@ -170,8 +179,17 @@ def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int]:
 
 
 def _question(row: EvaluationDatasetRow) -> StoredQuestion:
-    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer)
+    data = row.source
+    source = QuestionSource(QuestionKind(data["kind"]), data["document_name"], data["passage"]) if data else None
+    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer, source)
 
 
 def _record(row: EvaluationDataset, questions: int, with_expected_answer: int) -> QuestionSet:
-    return QuestionSet(QuestionSetId(row.id), row.name, questions, with_expected_answer, row.created_at)
+    data = row.generation
+    generation = None
+    if data is not None:
+        usage = JudgeUsage(data["requests"], data["input_tokens"], data["output_tokens"])
+        generation = GenerationProgress(data["wanted"], data["made"], data["skipped"], usage, data["error_code"])
+    return QuestionSet(
+        QuestionSetId(row.id), row.name, questions, with_expected_answer, row.created_at, row.status, generation
+    )

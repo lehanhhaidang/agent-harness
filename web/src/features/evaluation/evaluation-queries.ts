@@ -1,26 +1,37 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import {
+  acceptQuestionSetMutation,
   addQuestionMutation,
   cancelEvaluationMutation,
   createEmptyQuestionSetMutation,
   deleteEvaluationMutation,
   deleteQuestionSetMutation,
   type EvaluationStatus,
+  generateQuestionSetMutation,
+  getAppKnowledgeOptions,
   getEvaluationOptions,
   getEvaluationQueryKey,
   getPromptOptions,
   getQuestionSetOptions,
   getQuestionSetQueryKey,
+  listDocumentsOptions,
   listEmbeddingProvidersOptions,
   listEvaluationMetricsOptions,
   listEvaluationRowsOptions,
   listEvaluationRowsQueryKey,
   listEvaluationsOptions,
   listEvaluationsQueryKey,
+  listKnowledgeBasesOptions,
   listQuestionSetsOptions,
   listQuestionSetsQueryKey,
   removeQuestionMutation,
@@ -28,6 +39,7 @@ import {
   replaceQuestionMutation,
   resumeEvaluationMutation,
   startEvaluationMutation,
+  stopGeneratingQuestionsMutation,
   uploadQuestionSetMutation,
 } from "@/shared/api";
 import { operationKeyPrefix } from "@/shared/query";
@@ -56,11 +68,46 @@ export function useAgentPrompt(appId: string | null) {
 }
 
 export function useQuestionSets(enabled = true) {
-  return useQuery({ ...listQuestionSetsOptions(), enabled });
+  return useQuery({
+    ...listQuestionSetsOptions(),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.some((set) => set.status === "generating") ? POLL_MS : false,
+  });
 }
 
 export function useQuestionSet(setId: string) {
-  return useQuery(getQuestionSetOptions({ path: { set_id: setId } }));
+  return useQuery({
+    ...getQuestionSetOptions({ path: { set_id: setId } }),
+    refetchInterval: (query) => (query.state.data?.status === "generating" ? POLL_MS : false),
+  });
+}
+
+/** The agent's knowledge bases that have their own documents; external ones keep no passages here. */
+export function useAgentKnowledge(appId: string | null) {
+  const linked = useQuery({
+    ...getAppKnowledgeOptions({ path: { app_id: appId ?? "" } }),
+    enabled: appId !== null,
+  });
+  const bases = useQuery({ ...listKnowledgeBasesOptions(), enabled: appId !== null });
+  const ids = linked.data?.knowledge_base_ids;
+  return {
+    data: ids && bases.data?.filter((base) => ids.includes(base.id) && !base.external),
+    error: linked.error ?? bases.error,
+  };
+}
+
+/** Documents that can be asked about, of every given knowledge base. */
+export function useReadyDocuments(baseIds: readonly string[]) {
+  const lists = useQueries({
+    queries: baseIds.map((kbId) => listDocumentsOptions({ path: { kb_id: kbId } })),
+  });
+  return {
+    pending: lists.some((list) => list.isPending),
+    items: lists
+      .flatMap((list) => list.data ?? [])
+      .filter((item) => item.enabled && item.status === "ready"),
+  };
 }
 
 /** Every change of a set shows in the list and on its own page. */
@@ -77,6 +124,18 @@ function useRefreshQuestionSets() {
 
 export function useCreateQuestionSet() {
   return useMutation({ ...createEmptyQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useGenerateQuestions() {
+  return useMutation({ ...generateQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useStopGenerating() {
+  return useMutation({ ...stopGeneratingQuestionsMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useAcceptQuestionSet() {
+  return useMutation({ ...acceptQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
 }
 
 export function useRenameQuestionSet() {

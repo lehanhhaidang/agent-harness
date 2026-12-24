@@ -190,7 +190,10 @@
     "storage_quota_reached": "Workspace này không còn đủ dung lượng cho file này. Hãy xóa bớt tài liệu, hoặc xin người vận hành máy chủ tăng thêm.",
     "question_not_found": "Câu hỏi này không còn trong bộ câu hỏi.",
     "question_set_full": "Bộ câu hỏi đã đạt số câu tối đa.",
-    "question_set_empty": "Bộ câu hỏi này chưa có câu nào."
+    "question_set_empty": "Bộ câu hỏi này chưa có câu nào.",
+    "question_set_not_ready": "Bộ câu hỏi này chưa sẵn sàng. Hãy mở ra và xem lại các câu hỏi trước.",
+    "question_set_generating": "Bộ câu hỏi này đang được sinh. Hãy dừng trước.",
+    "knowledge_empty": "Tài liệu đã chọn không có đoạn nào đủ dài để hỏi."
   },
   "nav": {
     "label": "Chính",
@@ -2562,7 +2565,7 @@
     "sets": {
       "title": "Bộ câu hỏi",
       "description": "File Excel hoặc CSV có cột “question” và cột “expected_answer” nếu có đáp án.",
-      "empty": "Chưa có bộ câu hỏi nào. Tải file lên hoặc tự viết bộ mới.",
+      "empty": "Chưa có bộ câu hỏi nào. Tải file lên, tự viết hoặc sinh từ tài liệu.",
       "template": "Tải file mẫu",
       "upload": "Tải câu hỏi lên",
       "uploadHint": "Dòng đầu là tên cột. Các cột khác được bỏ qua.",
@@ -2600,7 +2603,13 @@
       "set": "Bộ câu hỏi",
       "added": "Đã thêm vào bộ câu hỏi.",
       "agentAnswerHint": "Đây là câu trả lời của agent. Hãy sửa nếu sai, hoặc để trống.",
-      "followsUp": "Câu này được hỏi sau các câu khác và có thể dựa vào chúng. Đánh giá hỏi từng câu riêng, nên hãy viết lại cho đủ ý."
+      "followsUp": "Câu này được hỏi sau các câu khác và có thể dựa vào chúng. Đánh giá hỏi từng câu riêng, nên hãy viết lại cho đủ ý.",
+      "status": {
+        "ready": "Sẵn sàng",
+        "generating": "Đang sinh",
+        "review": "Chờ xem lại",
+        "failed": "Lỗi"
+      }
     },
     "new": {
       "title": "Đánh giá mới",
@@ -2662,6 +2671,62 @@
       "page": "Trang {{page}}/{{total}}",
       "previous": "Trước",
       "next": "Sau"
+    },
+    "generate": {
+      "title": "Sinh từ tài liệu",
+      "description": "Model viết câu hỏi kèm đáp án từ các đoạn trong tài liệu của agent, rồi kiểm tra lại từng câu. Bạn xem lại trước khi dùng.",
+      "start": "Sinh câu hỏi",
+      "name": "Tên bộ câu hỏi",
+      "knowledge": "Kho tri thức",
+      "noKnowledge": "Agent này không có kho tri thức nào chứa tài liệu riêng.",
+      "documents": "Tài liệu",
+      "allDocuments": "Tất cả tài liệu",
+      "someDocuments": "Chỉ một số tài liệu",
+      "noDocuments": "Chưa có tài liệu nào sẵn sàng.",
+      "kinds": "Loại câu hỏi",
+      "count": "Số câu hỏi",
+      "model": "Model viết và kiểm tra câu hỏi",
+      "cost": "Khoảng {{calls}} lượt gọi model, tối đa {{most}}.",
+      "gap": "Hãy chọn agent, nội dung cần hỏi và model.",
+      "kind": {
+        "direct": {
+          "name": "Hỏi một ý",
+          "hint": "Hỏi điều có ghi trong tài liệu."
+        },
+        "situational": {
+          "name": "Kể tình huống",
+          "hint": "Người hỏi kể tình huống của mình rồi mới hỏi."
+        },
+        "two_part": {
+          "name": "Hỏi hai ý",
+          "hint": "Hai câu hỏi trong một câu."
+        },
+        "out_of_scope": {
+          "name": "Ngoài tài liệu",
+          "hint": "Gần chủ đề nhưng tài liệu không có, để xem agent có bịa không."
+        }
+      },
+      "now": {
+        "generating": "{{made}}/{{wanted}} câu hỏi",
+        "review": "{{made}}/{{wanted}} câu hỏi. Hãy đọc lại, sửa chỗ sai rồi bấm dùng bộ này.",
+        "failed": "Không tạo được câu hỏi nào."
+      },
+      "use": "{{calls}} lượt gọi model, {{tokens}} token, {{skipped}} lần thử không ra câu hỏi",
+      "accept": "Dùng bộ này",
+      "waiting": "Những câu đầu tiên sẽ hiện ở đây sau ít phút.",
+      "problems": {
+        "judge_not_configured": "Nhà cung cấp của model không còn khoá truy cập.",
+        "model_not_available": "Workspace này không còn model đó.",
+        "agent_deleted": "Agent đã bị xoá.",
+        "auth": "Nhà cung cấp model từ chối khoá truy cập.",
+        "quota": "Đã hết hạn mức của nhà cung cấp model.",
+        "rate_limit": "Nhà cung cấp model từ chối vì quá nhiều lượt gọi.",
+        "unavailable": "Không gọi được model.",
+        "invalid_request": "Model từ chối yêu cầu. Hãy thử model khác.",
+        "context_too_long": "Có đoạn tài liệu quá dài với model này.",
+        "blocked_address": "Địa chỉ của model bị chính sách mạng chặn.",
+        "internal_error": "Đã dừng vì lỗi ngoài dự kiến."
+      }
     }
   },
   "signUp": {

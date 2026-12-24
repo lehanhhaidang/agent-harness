@@ -3142,6 +3142,75 @@ export type GeneralChunkingBody = {
 };
 
 /**
+ * GenerateQuestionsBody
+ */
+export type GenerateQuestionsBody = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Document Ids
+     *
+     * None takes every document.
+     */
+    document_ids?: Array<string> | null;
+    /**
+     * Kinds
+     */
+    kinds: Array<QuestionKind>;
+    /**
+     * Knowledge Base Ids
+     */
+    knowledge_base_ids: Array<string>;
+    model: EvaluationModelBody;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Questions
+     */
+    questions: number;
+};
+
+/**
+ * GenerationResponse
+ */
+export type GenerationResponse = {
+    /**
+     * Error Code
+     */
+    error_code: string | null;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Made
+     */
+    made: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Requests
+     */
+    requests: number;
+    /**
+     * Skipped
+     *
+     * Tries that gave no usable question.
+     */
+    skipped: number;
+    /**
+     * Wanted
+     */
+    wanted: number;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -5092,6 +5161,11 @@ export type QuestionBody = {
 };
 
 /**
+ * QuestionKind
+ */
+export type QuestionKind = 'direct' | 'situational' | 'two_part' | 'out_of_scope';
+
+/**
  * QuestionResponse
  */
 export type QuestionResponse = {
@@ -5107,6 +5181,10 @@ export type QuestionResponse = {
      * Question
      */
     question: string;
+    /**
+     * What a generated question was written from.
+     */
+    source: QuestionSourceResponse | null;
 };
 
 /**
@@ -5117,6 +5195,10 @@ export type QuestionSetDetailResponse = {
      * Created At
      */
     created_at: string;
+    /**
+     * Set when the questions were generated from documents.
+     */
+    generation: GenerationResponse | null;
     /**
      * Id
      */
@@ -5133,6 +5215,10 @@ export type QuestionSetDetailResponse = {
      * Questions
      */
     questions: number;
+    /**
+     * An evaluation can only use a set that is `ready`.
+     */
+    status: QuestionSetStatus;
     /**
      * With Expected Answer
      */
@@ -5158,6 +5244,10 @@ export type QuestionSetResponse = {
      */
     created_at: string;
     /**
+     * Set when the questions were generated from documents.
+     */
+    generation: GenerationResponse | null;
+    /**
      * Id
      */
     id: string;
@@ -5170,9 +5260,35 @@ export type QuestionSetResponse = {
      */
     questions: number;
     /**
+     * An evaluation can only use a set that is `ready`.
+     */
+    status: QuestionSetStatus;
+    /**
      * With Expected Answer
      */
     with_expected_answer: number;
+};
+
+/**
+ * QuestionSetStatus
+ *
+ * Generated sets: generating → review → ready, or generating → failed without any question (spec P7-05a).
+ */
+export type QuestionSetStatus = 'ready' | 'generating' | 'review' | 'failed';
+
+/**
+ * QuestionSourceResponse
+ */
+export type QuestionSourceResponse = {
+    /**
+     * Document Name
+     */
+    document_name: string;
+    kind: QuestionKind;
+    /**
+     * Passage
+     */
+    passage: string;
 };
 
 /**
@@ -7332,6 +7448,10 @@ export type UploadedQuestionSetResponse = {
      */
     created_at: string;
     /**
+     * Set when the questions were generated from documents.
+     */
+    generation: GenerationResponse | null;
+    /**
      * Id
      */
     id: string;
@@ -7347,6 +7467,10 @@ export type UploadedQuestionSetResponse = {
      * Questions
      */
     questions: number;
+    /**
+     * An evaluation can only use a set that is `ready`.
+     */
+    status: QuestionSetStatus;
     /**
      * With Expected Answer
      */
@@ -10367,6 +10491,31 @@ export type CreateEmptyQuestionSetResponses = {
 
 export type CreateEmptyQuestionSetResponse = CreateEmptyQuestionSetResponses[keyof CreateEmptyQuestionSetResponses];
 
+export type GenerateQuestionSetData = {
+    body: GenerateQuestionsBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/question-sets/generate';
+};
+
+export type GenerateQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GenerateQuestionSetError = GenerateQuestionSetErrors[keyof GenerateQuestionSetErrors];
+
+export type GenerateQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    202: QuestionSetResponse;
+};
+
+export type GenerateQuestionSetResponse = GenerateQuestionSetResponses[keyof GenerateQuestionSetResponses];
+
 export type DeleteQuestionSetData = {
     body?: never;
     path: {
@@ -10456,6 +10605,36 @@ export type RenameQuestionSetResponses = {
 };
 
 export type RenameQuestionSetResponse = RenameQuestionSetResponses[keyof RenameQuestionSetResponses];
+
+export type AcceptQuestionSetData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}/accept';
+};
+
+export type AcceptQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AcceptQuestionSetError = AcceptQuestionSetErrors[keyof AcceptQuestionSetErrors];
+
+export type AcceptQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuestionSetResponse;
+};
+
+export type AcceptQuestionSetResponse = AcceptQuestionSetResponses[keyof AcceptQuestionSetResponses];
 
 export type AddQuestionData = {
     body: QuestionBody;
@@ -10554,6 +10733,36 @@ export type ReplaceQuestionResponses = {
 };
 
 export type ReplaceQuestionResponse = ReplaceQuestionResponses[keyof ReplaceQuestionResponses];
+
+export type StopGeneratingQuestionsData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}/stop';
+};
+
+export type StopGeneratingQuestionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StopGeneratingQuestionsError = StopGeneratingQuestionsErrors[keyof StopGeneratingQuestionsErrors];
+
+export type StopGeneratingQuestionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuestionSetResponse;
+};
+
+export type StopGeneratingQuestionsResponse = StopGeneratingQuestionsResponses[keyof StopGeneratingQuestionsResponses];
 
 export type ListEvaluationsData = {
     body?: never;

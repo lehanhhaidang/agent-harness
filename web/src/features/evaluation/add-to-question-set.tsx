@@ -31,7 +31,8 @@ export function AddToQuestionSet({
   const sets = useQuestionSets(opened);
   const create = useCreateQuestionSet();
   const add = useAddQuestion();
-  const target = chosen ?? sets.data?.[0]?.id ?? NEW_SET;
+  const open = sets.data?.filter((set) => set.status !== "generating");
+  const target = chosen ?? open?.[0]?.id ?? NEW_SET;
   const error = sets.error ?? create.error ?? add.error;
 
   async function save(form: FormData, close: () => void) {
@@ -72,7 +73,7 @@ export function AddToQuestionSet({
         disabled={!sets.data}
         onValueChange={setChosen}
         options={[
-          ...(sets.data ?? []).map((set) => ({ value: set.id, label: set.name })),
+          ...(open ?? []).map((set) => ({ value: set.id, label: set.name })),
           { value: NEW_SET, label: t("evaluation.sets.new") },
         ]}
       />

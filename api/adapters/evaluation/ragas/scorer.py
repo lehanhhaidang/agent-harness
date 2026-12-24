@@ -11,6 +11,7 @@ from importlib import import_module
 from types import ModuleType
 
 from adapters.agent_runtime.pydantic_ai_runner import ModelFactory
+from adapters.evaluation.model_calls import UsageCounter
 from adapters.evaluation.ragas.orchestration import RetryPolicy, score_rows
 from enums.evaluation import MetricName
 from libs.outbound_http import OutboundHttp
@@ -56,7 +57,7 @@ class RagasScorer:
         embedder: TextEmbedder | None,
     ) -> ScoringResult:
         wrappers = load_wrappers()
-        usage = wrappers.UsageCounter()
+        usage = UsageCounter()
         async with self._outbound.async_client() as http_client:
             judge_llm = None
             if judge is not None:

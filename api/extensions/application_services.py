@@ -30,6 +30,7 @@ from adapters.channels.celery_queue import CeleryChannelQueue
 from adapters.channels.redis_state import RedisChannelState
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
+from adapters.evaluation.question_writer import PydanticAIQuestionWriter
 from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
@@ -38,6 +39,7 @@ from adapters.knowledge_graph.lightrag_engine import DatabaseAddress, LightRagEn
 from adapters.knowledge_graph.passage_reader import ChatPassageReader
 from adapters.locks.redis_document_lock import RedisDocumentLock
 from adapters.locks.redis_evaluation_lock import RedisEvaluationLock
+from adapters.locks.redis_generation_lock import RedisGenerationLock
 from adapters.locks.redis_graph_lock import RedisGraphLock
 from adapters.locks.redis_run_lock import RedisRunLock
 from adapters.mcp.addresses import McpAddressChecker
@@ -52,6 +54,7 @@ from adapters.provider_credentials import (
     ProviderServiceCredentials,
 )
 from adapters.queue.celery_evaluation_queue import CeleryEvaluationQueue
+from adapters.queue.celery_generation_queue import CeleryGenerationQueue
 from adapters.queue.celery_graph_queue import CeleryGraphQueue
 from adapters.queue.celery_index_queue import CeleryIndexQueue
 from adapters.queue.celery_run_queue import CeleryRunQueue
@@ -119,6 +122,8 @@ from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.default_embedding_repository import SqlDefaultEmbeddingStore
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.evaluation.evaluation_repository import SqlEvaluationStore
+from repositories.evaluation.generation_repository import SqlQuestionGenerationStore
+from repositories.evaluation.passage_repository import SqlPassageSource
 from repositories.evaluation.question_set_repository import SqlQuestionSetStore
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
@@ -173,6 +178,7 @@ from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
 from services.evaluation.agent_answers import AgentAnswers
+from services.evaluation.question_generation import QuestionGenerationService, QuestionGenerationWorker
 from services.evaluation.runs import EvaluationRunService, QuestionSetService
 from services.evaluation.service import EvaluationService
 from services.evaluation.worker import EvaluationWorker
@@ -324,6 +330,8 @@ class ApplicationServices:
     question_sets: QuestionSetService
     evaluation_runs: EvaluationRunService
     evaluation_worker: EvaluationWorker
+    question_generation: QuestionGenerationService
+    question_generation_worker: QuestionGenerationWorker
     knowledge: KnowledgeService
     knowledge_graphs: KnowledgeGraphService
     chunk_preview: ChunkPreviewService
@@ -628,6 +636,19 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         managed=lent_models,
     )
     evaluation = _evaluation_slice(settings, limits, session_factory, redis, chat_runs, chat_store, scoring)
+    generation = _generation_slice(
+        settings,
+        limits,
+        session_factory,
+        redis,
+        PydanticAIQuestionWriter(
+            catalog.build_model,
+            outbound,
+            RetryPolicy(timeout_seconds=settings.EVALUATION_METRIC_TIMEOUT_SECONDS),
+        ),
+        scoring,
+        retrieval,
+    )
     services = ApplicationServices(
         setup_agent=setup_agent,
         workflows=workflow.workflows,
@@ -762,6 +783,8 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         question_sets=evaluation.question_sets,
         evaluation_runs=evaluation.runs,
         evaluation_worker=evaluation.worker,
+        question_generation=generation.service,
+        question_generation_worker=generation.worker,
         knowledge=KnowledgeService(
             store=knowledge_store,
             files=files,
@@ -839,6 +862,51 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             agents=AgentAnswers(chat_runs, conversations),
             scoring=scoring,
             lock=RedisEvaluationLock(redis),
+            queue=queue,
+            parallel=settings.EVALUATION_PARALLEL_ROWS,
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _GenerationSlice:
+    service: QuestionGenerationService
+    worker: QuestionGenerationWorker
+
+
+def _generation_slice(  # noqa: PLR0913 - composition root helper wiring the generation of question sets
+    settings: HarnessSettings,
+    limits: Callable[[], SystemLimits],
+    session_factory: sessionmaker[Session],
+    redis: Redis,
+    writer: PydanticAIQuestionWriter,
+    models: EvaluationService,
+    retrieval: RetrievalService,
+) -> _GenerationSlice:
+    store, evaluations = SqlQuestionGenerationStore(session_factory), SqlEvaluationStore(session_factory)
+    passages, queue = SqlPassageSource(session_factory), CeleryGenerationQueue(settings.REDIS_URL)
+    return _GenerationSlice(
+        service=QuestionGenerationService(
+            store=store,
+            question_sets=SqlQuestionSetStore(session_factory),
+            evaluations=evaluations,
+            passages=passages,
+            apps=retrieval.apps,
+            knowledge_bases=retrieval.knowledge_bases,
+            models=models,
+            queue=queue,
+            max_questions=lambda: limits().questions_per_set,
+            max_active=lambda: limits().evaluations_at_once,
+        ),
+        worker=QuestionGenerationWorker(
+            store=store,
+            evaluations=evaluations,
+            passages=passages,
+            writer=writer,
+            search=retrieval,
+            models=models,
+            agents=SqlChatConfigSource(session_factory),
+            lock=RedisGenerationLock(redis),
             queue=queue,
             parallel=settings.EVALUATION_PARALLEL_ROWS,
         ),

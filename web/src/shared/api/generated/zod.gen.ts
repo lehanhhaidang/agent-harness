@@ -987,6 +987,19 @@ export const zGeneralChunkingBody = z.object({
     overlap_chars: z.int().optional().default(50)
 });
 
+/**
+ * GenerationResponse
+ */
+export const zGenerationResponse = z.object({
+    error_code: z.string().nullable(),
+    input_tokens: z.int(),
+    made: z.int(),
+    output_tokens: z.int(),
+    requests: z.int(),
+    skipped: z.int(),
+    wanted: z.int()
+});
+
 export const zHeaderMap = z.record(z.string(), z.string().max(4000));
 
 /**
@@ -2119,24 +2132,26 @@ export const zQuestionBody = z.object({
 });
 
 /**
- * QuestionResponse
+ * QuestionKind
  */
-export const zQuestionResponse = z.object({
-    expected_answer: z.string().nullable(),
-    id: z.uuid(),
-    question: z.string()
-});
+export const zQuestionKind = z.enum([
+    'direct',
+    'situational',
+    'two_part',
+    'out_of_scope'
+]);
 
 /**
- * QuestionSetDetailResponse
+ * GenerateQuestionsBody
  */
-export const zQuestionSetDetailResponse = z.object({
-    created_at: z.iso.datetime(),
-    id: z.uuid(),
-    items: z.array(zQuestionResponse),
-    name: z.string(),
-    questions: z.int(),
-    with_expected_answer: z.int()
+export const zGenerateQuestionsBody = z.object({
+    app_id: z.uuid(),
+    document_ids: z.array(z.uuid()).min(1).max(200).nullish(),
+    kinds: z.array(zQuestionKind).min(1).max(4),
+    knowledge_base_ids: z.array(z.uuid()).min(1).max(50),
+    model: zEvaluationModelBody,
+    name: z.string().min(1).max(200),
+    questions: z.int().gte(1)
 });
 
 /**
@@ -2147,13 +2162,60 @@ export const zQuestionSetNameBody = z.object({
 });
 
 /**
+ * QuestionSetStatus
+ *
+ * Generated sets: generating → review → ready, or generating → failed without any question (spec P7-05a).
+ */
+export const zQuestionSetStatus = z.enum([
+    'ready',
+    'generating',
+    'review',
+    'failed'
+]);
+
+/**
  * QuestionSetResponse
  */
 export const zQuestionSetResponse = z.object({
     created_at: z.iso.datetime(),
+    generation: zGenerationResponse.nullable(),
     id: z.uuid(),
     name: z.string(),
     questions: z.int(),
+    status: zQuestionSetStatus,
+    with_expected_answer: z.int()
+});
+
+/**
+ * QuestionSourceResponse
+ */
+export const zQuestionSourceResponse = z.object({
+    document_name: z.string(),
+    kind: zQuestionKind,
+    passage: z.string()
+});
+
+/**
+ * QuestionResponse
+ */
+export const zQuestionResponse = z.object({
+    expected_answer: z.string().nullable(),
+    id: z.uuid(),
+    question: z.string(),
+    source: zQuestionSourceResponse.nullable()
+});
+
+/**
+ * QuestionSetDetailResponse
+ */
+export const zQuestionSetDetailResponse = z.object({
+    created_at: z.iso.datetime(),
+    generation: zGenerationResponse.nullable(),
+    id: z.uuid(),
+    items: z.array(zQuestionResponse),
+    name: z.string(),
+    questions: z.int(),
+    status: zQuestionSetStatus,
     with_expected_answer: z.int()
 });
 
@@ -3659,10 +3721,12 @@ export const zUploadLimitsResponse = z.object({
  */
 export const zUploadedQuestionSetResponse = z.object({
     created_at: z.iso.datetime(),
+    generation: zGenerationResponse.nullable(),
     id: z.uuid(),
     ignored_columns: z.array(z.string()),
     name: z.string(),
     questions: z.int(),
+    status: zQuestionSetStatus,
     with_expected_answer: z.int()
 });
 
@@ -4871,6 +4935,13 @@ export const zCreateEmptyQuestionSetBody = zQuestionSetNameBody;
  */
 export const zCreateEmptyQuestionSetResponse = zQuestionSetResponse;
 
+export const zGenerateQuestionSetBody = zGenerateQuestionsBody;
+
+/**
+ * Successful Response
+ */
+export const zGenerateQuestionSetResponse = zQuestionSetResponse;
+
 export const zDeleteQuestionSetPath = z.object({
     set_id: z.uuid()
 });
@@ -4899,6 +4970,15 @@ export const zRenameQuestionSetPath = z.object({
  * Successful Response
  */
 export const zRenameQuestionSetResponse = zQuestionSetResponse;
+
+export const zAcceptQuestionSetPath = z.object({
+    set_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAcceptQuestionSetResponse = zQuestionSetResponse;
 
 export const zAddQuestionBody = zQuestionBody;
 
@@ -4932,6 +5012,15 @@ export const zReplaceQuestionPath = z.object({
  * Successful Response
  */
 export const zReplaceQuestionResponse = zQuestionResponse;
+
+export const zStopGeneratingQuestionsPath = z.object({
+    set_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStopGeneratingQuestionsResponse = zQuestionSetResponse;
 
 /**
  * Response List Evaluations

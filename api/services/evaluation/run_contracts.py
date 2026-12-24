@@ -7,7 +7,14 @@ from datetime import datetime
 from typing import NewType, Protocol
 from uuid import UUID
 
-from enums.evaluation import AnswerStatus, EvaluationStatus, MetricName, QuestionFileProblem
+from enums.evaluation import (
+    AnswerStatus,
+    EvaluationStatus,
+    MetricName,
+    QuestionFileProblem,
+    QuestionKind,
+    QuestionSetStatus,
+)
 from libs.caller import AppId, WorkspaceId
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice
@@ -37,10 +44,30 @@ class Question:
 
 
 @dataclass(frozen=True, slots=True)
+class QuestionSource:
+    """What a generated question was written from. Still readable after the document is deleted."""
+
+    kind: QuestionKind
+    document_name: str
+    passage: str
+
+
+@dataclass(frozen=True, slots=True)
 class StoredQuestion:
     id: QuestionId
     question: str
     expected_answer: str | None
+    source: QuestionSource | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GenerationProgress:
+    wanted: int
+    made: int
+    skipped: int
+    """Tries that gave no usable question."""
+    usage: JudgeUsage
+    error_code: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +77,9 @@ class QuestionSet:
     questions: int
     with_expected_answer: int
     created_at: datetime
+    status: QuestionSetStatus = QuestionSetStatus.READY
+    generation: GenerationProgress | None = None
+    """None for a set that was uploaded or written by hand."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +234,18 @@ class QuestionSetEmptyError(EvaluationsError):
     message = "This question set has no questions yet."
 
 
+class QuestionSetNotReadyError(EvaluationsError):
+    message = "The questions of this set are not ready. Review the generated questions first."
+
+
+class QuestionSetGeneratingError(EvaluationsError):
+    message = "The questions of this set are still being generated. Stop it first."
+
+
+class KnowledgeEmptyError(EvaluationsError):
+    message = "The chosen documents have no passage that is long enough to ask about."
+
+
 class InvalidQuestionFileError(EvaluationsError):
     """`reason` lets the Admin UI say what to change in its own language; `row` is the row of the file."""
 
@@ -268,7 +310,9 @@ class QuestionSetStore(Protocol):
     def add_question(
         self, workspace_id: WorkspaceId, set_id: QuestionSetId, question: Question, *, max_questions: int
     ) -> StoredQuestion:
-        """At the end of the set. Raises `QuestionSetNotFoundError` or `QuestionSetFullError`."""
+        """At the end of the set.
+
+        Raises `QuestionSetNotFoundError`, `QuestionSetGeneratingError`, or `QuestionSetFullError`."""
         ...
 
     def replace_question(
@@ -282,7 +326,9 @@ class QuestionSetStore(Protocol):
         ...
 
     def delete(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> None:
-        """Evaluations that used it keep their own copy. Raises `QuestionSetNotFoundError`."""
+        """Evaluations that used it keep their own copy.
+
+        Raises `QuestionSetNotFoundError` or `QuestionSetGeneratingError`."""
         ...
 
 

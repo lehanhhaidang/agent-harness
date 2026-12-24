@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.evaluation import AnswerStatus, EvaluationStatus
+from enums.evaluation import AnswerStatus, EvaluationStatus, QuestionSetStatus
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.column_lengths import CODE_LENGTH, MODEL_LENGTH, NAME_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
@@ -21,6 +21,11 @@ class EvaluationDataset(IdMixin, TimestampMixin, TypeBase):
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
+    status: Mapped[QuestionSetStatus] = mapped_column(
+        EnumText(QuestionSetStatus), default=QuestionSetStatus.READY, server_default="ready"
+    )
+    generation: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
+    """How its questions are generated from documents, and how far that is (spec P7-05a); None for other sets."""
 
 
 class EvaluationDatasetRow(IdMixin, TimestampMixin, TypeBase):
@@ -34,6 +39,8 @@ class EvaluationDatasetRow(IdMixin, TimestampMixin, TypeBase):
     position: Mapped[int] = mapped_column(Integer)
     question: Mapped[str] = mapped_column(LongText)
     expected_answer: Mapped[str | None] = mapped_column(LongText, default=None)
+    source: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
+    """The kind and the passage a generated question comes from; None for others. The passage is a copy."""
 
 
 class EvaluationRun(IdMixin, TimestampMixin, TypeBase):

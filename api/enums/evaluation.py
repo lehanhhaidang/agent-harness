@@ -50,6 +50,27 @@ class AnswerStatus(StrEnum):
     FAILED = "failed"
 
 
+class QuestionSetStatus(StrEnum):
+    """Generated sets: generating → review → ready, or generating → failed without any question (spec P7-05a)."""
+
+    READY = "ready"
+    GENERATING = "generating"
+    REVIEW = "review"
+    """An admin has to look at the generated questions before an evaluation may use them."""
+    FAILED = "failed"
+
+
+class QuestionKind(StrEnum):
+    DIRECT = "direct"
+    """Asks for one fact of the passage."""
+    SITUATIONAL = "situational"
+    """The person describes their situation, then asks."""
+    TWO_PART = "two_part"
+    """Two things in one question."""
+    OUT_OF_SCOPE = "out_of_scope"
+    """Close to the topic, but the documents do not answer it."""
+
+
 class QuestionFileProblem(StrEnum):
     """Why an uploaded file is not a list of questions."""
 

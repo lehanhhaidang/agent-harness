@@ -190,7 +190,10 @@
     "storage_quota_reached": "This workspace has no storage left for this file. Delete some documents, or ask whoever runs this server for more.",
     "question_not_found": "This question is not in the question set any more.",
     "question_set_full": "This question set has the most questions it can hold.",
-    "question_set_empty": "This question set has no questions yet."
+    "question_set_empty": "This question set has no questions yet.",
+    "question_set_not_ready": "This question set is not ready. Open it and review its questions first.",
+    "question_set_generating": "The questions of this set are still being generated. Stop it first.",
+    "knowledge_empty": "The chosen documents have no passage that is long enough to ask about."
   },
   "nav": {
     "label": "Main",
@@ -2568,7 +2571,7 @@
     "sets": {
       "title": "Question sets",
       "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer”.",
-      "empty": "No question sets yet. Upload a file or write a new set.",
+      "empty": "No question sets yet. Upload a file, write a new set, or generate one from documents.",
       "template": "Download template",
       "upload": "Upload questions",
       "uploadHint": "The first row names the columns. Other columns are ignored.",
@@ -2606,7 +2609,13 @@
       "set": "Question set",
       "added": "Added to the question set.",
       "agentAnswerHint": "This is what the agent answered. Correct it if it is wrong, or leave it empty.",
-      "followsUp": "This question came after others and may depend on them. An evaluation asks each question alone, so rewrite it to make sense by itself."
+      "followsUp": "This question came after others and may depend on them. An evaluation asks each question alone, so rewrite it to make sense by itself.",
+      "status": {
+        "ready": "Ready",
+        "generating": "Generating",
+        "review": "To review",
+        "failed": "Failed"
+      }
     },
     "new": {
       "title": "New evaluation",
@@ -2668,6 +2677,62 @@
       "page": "Page {{page}} of {{total}}",
       "previous": "Previous",
       "next": "Next"
+    },
+    "generate": {
+      "title": "Generate from documents",
+      "description": "A model writes questions with their answers from passages of the agent's documents, then checks each one. You review them before use.",
+      "start": "Generate",
+      "name": "Name of the set",
+      "knowledge": "Knowledge bases",
+      "noKnowledge": "This agent has no knowledge base with its own documents.",
+      "documents": "Documents",
+      "allDocuments": "All documents",
+      "someDocuments": "Only some documents",
+      "noDocuments": "No document is ready.",
+      "kinds": "Kinds of questions",
+      "count": "How many questions",
+      "model": "Model that writes and checks the questions",
+      "cost": "About {{calls}} model calls, at most {{most}}.",
+      "gap": "Choose an agent, what to ask about, and a model.",
+      "kind": {
+        "direct": {
+          "name": "One fact",
+          "hint": "Asks for something a document states."
+        },
+        "situational": {
+          "name": "A situation",
+          "hint": "The person tells their situation, then asks."
+        },
+        "two_part": {
+          "name": "Two things at once",
+          "hint": "Two questions in one sentence."
+        },
+        "out_of_scope": {
+          "name": "Not in the documents",
+          "hint": "Close to the topic, to see if the agent makes up an answer."
+        }
+      },
+      "now": {
+        "generating": "{{made}} of {{wanted}} questions",
+        "review": "{{made}} of {{wanted}} questions. Read them, correct what is wrong, then use the set.",
+        "failed": "No question could be made."
+      },
+      "use": "{{calls}} model calls, {{tokens}} tokens, tries without a question: {{skipped}}",
+      "accept": "Use this set",
+      "waiting": "The first questions show here in a moment.",
+      "problems": {
+        "judge_not_configured": "The model's provider has no access key any more.",
+        "model_not_available": "This workspace no longer has that model.",
+        "agent_deleted": "The agent was deleted.",
+        "auth": "The model provider refused the access key.",
+        "quota": "The model provider's quota is used up.",
+        "rate_limit": "The model provider refused because of too many calls.",
+        "unavailable": "The model could not be reached.",
+        "invalid_request": "The model refused the request. Try another model.",
+        "context_too_long": "A passage is too long for this model.",
+        "blocked_address": "The model's address is blocked by the network policy.",
+        "internal_error": "It stopped because of an unexpected error."
+      }
     }
   },
   "signUp": {
