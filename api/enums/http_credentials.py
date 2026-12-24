@@ -9,4 +9,8 @@ class HttpCredentialKind(StrEnum):
     BEARER = "bearer"
     BASIC = "basic"
     HEADER = "header"
+    HEADERS = "headers"
+    """Several headers at once."""
     QUERY = "query"
+    OAUTH2_CLIENT = "oauth2_client"
+    """A token obtained with a client id and secret, sent as `BEARER`."""

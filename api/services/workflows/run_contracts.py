@@ -510,8 +510,10 @@ class HttpFailedError(NodeFailedError):
     """A web request failed. `may_have_acted` is False only when the service surely did nothing: it was never
     reached, or it turned the request away unread (429)."""
 
-    def __init__(self, message: str, *, may_have_acted: bool, status: int | None = None, **retry: Any) -> None:
-        super().__init__("request_failed" if status is None else "http_status", message, **retry)
+    def __init__(
+        self, message: str, *, may_have_acted: bool, status: int | None = None, code: str = "", **retry: Any
+    ) -> None:
+        super().__init__(code or ("request_failed" if status is None else "http_status"), message, **retry)
         self.may_have_acted = may_have_acted
         self.status = status
 

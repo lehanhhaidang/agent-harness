@@ -2359,6 +2359,8 @@
     "deleteHint": "The saved token is deleted. The bot itself stays on the platform."
   },
   "httpCredentials": {
+    "addHeader": "Add header",
+    "clientAuth": { "header": "The Authorization header", "body": "The request body" },
     "title": "HTTP credentials",
     "description": "Tokens and keys that HTTP Request steps send. A step only names the credential.",
     "empty": "No credential yet. Add one to call an API that needs a token or key.",
@@ -2369,12 +2371,19 @@
     "nameHint": "For you, such as \"Shop API\".",
     "kind": "Sent as",
     "kinds": {
+      "headers": "Several headers",
+      "oauth2_client": "OAuth2 client credentials",
       "bearer": "Bearer token",
       "basic": "User name and password",
       "header": "Header",
       "query": "Query parameter"
     },
     "fields": {
+      "token_url": "Token address",
+      "client_id": "Client id",
+      "client_secret": "Client secret",
+      "scope": "Scope (optional)",
+      "client_auth": "Client id and secret go in",
       "token": "Token",
       "username": "User name",
       "password": "Password",

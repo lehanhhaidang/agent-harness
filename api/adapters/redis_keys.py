@@ -31,6 +31,7 @@ CHAT_RESUME_LOCK_PREFIX = "chat:resume"
 WORKFLOW_RUN_LOCK_PREFIX = "workflow:run"
 MCP_SIGN_IN_PREFIX = "mcp:sign-in"
 MCP_TOKEN_LOCK_PREFIX = "mcp:token"
+HTTP_TOKEN_PREFIX = "http:token"
 
 
 def redis_key(prefix: str, *parts: object) -> str:

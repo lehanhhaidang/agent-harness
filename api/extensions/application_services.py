@@ -68,6 +68,7 @@ from adapters.setup_agent.bundle import bundle_source
 from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
+from adapters.workflows.client_tokens import ClientTokens, RedisTokenStore
 from adapters.workflows.limits import CeilingWorkflowLimits
 from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
 from adapters.workflows.resource_http import GuardedResourceHttp
@@ -1153,16 +1154,22 @@ def _workflow_slice(
         tools=parts.tools,
         new_id=new_id,
     )
+    http_cipher = AesGcmCredentialCipher(parts.http_credential_key)
     http_credentials = HttpCredentialService(
         store=SqlHttpCredentialStore(session_factory),
-        cipher=AesGcmCredentialCipher(parts.http_credential_key),
+        cipher=http_cipher,
         new_id=lambda: HttpCredentialId(new_id()),
         max_per_workspace=lambda: parts.limits().http_credentials_per_workspace,
     )
     resources = WorkflowResources(
         SqlResourceStore(session_factory),
         parts.files.store,
-        GuardedResourceHttp(parts.outbound, parts.outbound, settings.TOOL_DOWNLOAD_MAX_BYTES),
+        GuardedResourceHttp(
+            parts.outbound,
+            parts.outbound,
+            settings.TOOL_DOWNLOAD_MAX_BYTES,
+            ClientTokens(parts.outbound, parts.outbound, RedisTokenStore(redis, http_cipher)),
+        ),
         _run_limits(settings, parts.limits),
         lambda: parts.files.ceiling_bytes,
         Spreadsheets(),

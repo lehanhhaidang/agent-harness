@@ -14,7 +14,7 @@ function codes(): Set<string> {
     for (const name of readdirSync(root).filter((file) => file.endsWith(".py"))) {
       const source = readFileSync(join(root, name), "utf8");
       for (const match of source.matchAll(
-        /(?:NodeFailedError|TestProblemError|CollectionError)\(\s*"([a-z_]+)"/g,
+        /(?:(?:NodeFailedError|TestProblemError|CollectionError)\(\s*|\bcode=)"([a-z_]+)"/g,
       ))
         found.add(match[1]!);
     }

@@ -130,6 +130,7 @@
         "variable_missing": "Có biến mà bước này dùng chưa có giá trị.",
         "workflow_not_found": "Workflow này không còn nữa.",
         "run_stopped": "Lần chạy đã bị dừng.",
+        "credential_token_failed": "Dịch vụ cấp token cho thông tin xác thực này từ chối hoặc không trả lời. Request chính chưa được gửi.",
         "credential_missing": "Thông tin xác thực của bước này đã bị xoá. Hãy chọn cái khác.",
         "credential_host_not_allowed": "Thông tin xác thực của bước này không được phép gửi tới host này nên chưa có gì được gửi. Kiểm tra URL, hoặc thêm host ở trang Kết nối.",
         "credential_needs_https": "Thông tin xác thực chỉ được gửi qua https nên chưa có gì được gửi."

@@ -20,7 +20,7 @@ import { PairsSetting } from "./pairs-setting";
 import { PathSetting } from "./path-fields";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-/** The headers the API accepts; credentials never travel in a workflow's settings. */
+/** The headers offered first; credentials never travel in a workflow's settings. */
 const HEADERS = ["Accept", "Accept-Language", "Content-Type", "User-Agent"];
 
 /** An HTTP request: the parts everyone needs first, paging and GraphQL behind Options. */

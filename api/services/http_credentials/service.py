@@ -1,9 +1,11 @@
 """Saved HTTP credentials: list, add, edit, delete, and hand to a workflow run."""
 
+import hashlib
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from enums.http_credentials import HttpCredentialKind
 from enums.providers import FieldType
@@ -28,6 +30,7 @@ from services.providers.credentials import mask_secret, mask_values, merge_and_v
 MAX_NAME_LENGTH = 100
 MAX_HOSTS = 20
 MAX_HOST_LENGTH = 253
+MAX_HEADERS = 10
 DEFAULT_MAX_PER_WORKSPACE = 50
 
 _NAME = FormField(name="name", label="Name", type=FieldType.TEXT, required=True)
@@ -40,7 +43,21 @@ SCHEMAS: Mapping[HttpCredentialKind, tuple[FormField, ...]] = {
     ),
     HttpCredentialKind.HEADER: (_NAME, _VALUE),
     HttpCredentialKind.QUERY: (_NAME, _VALUE),
+    HttpCredentialKind.OAUTH2_CLIENT: (
+        FormField(name="token_url", label="Token address", type=FieldType.TEXT, required=True),
+        FormField(name="client_id", label="Client id", type=FieldType.TEXT, required=True),
+        FormField(name="client_secret", label="Client secret", type=FieldType.SECRET, required=True),
+        FormField(name="scope", label="Scope", type=FieldType.TEXT),
+        FormField(
+            name="client_auth",
+            label="Client named in",
+            type=FieldType.SELECT,
+            options=("header", "body"),
+            default="header",
+        ),
+    ),
 }
+"""Every kind but `HEADERS`, whose fields are the headers themselves."""
 
 _LABEL = r"[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?"
 _HOST = re.compile(rf"(?:\*\.{_LABEL}\.)?{_LABEL}(?:\.{_LABEL})*")
@@ -79,7 +96,7 @@ class HttpCredentialService:
         submitted: Mapping[str, str],
     ) -> HttpCredentialView:
         """Raises `InvalidHttpCredentialError`, `InvalidCredentialsInputError`, or the store's errors."""
-        values = _checked(kind, merge_and_validate(SCHEMAS[kind], submitted, None))
+        values = _checked(kind, merge_and_validate(_schema(kind, submitted), submitted, None))
         credential_id = self.new_id()
         new = NewHttpCredential(
             id=credential_id,
@@ -106,12 +123,17 @@ class HttpCredentialService:
         ws = caller.workspace_id
         record = self.store.get(ws, credential_id)
         stored = self._values(ws, record)
-        schema = SCHEMAS[record.kind]
         values = stored
         if submitted is not None:
+            if record.kind is HttpCredentialKind.HEADERS:
+                _refuse_moved_masks(submitted, stored)
+            schema = _schema(record.kind, submitted)
             values = _checked(record.kind, merge_and_validate(schema, submitted, stored))
         allowed = record.allowed_hosts if hosts is None else _hosts(hosts)
-        if _reaches_further(allowed, record.allowed_hosts) and not _entered_again(schema, stored, submitted or {}):
+        elsewhere = _reaches_further(allowed, record.allowed_hosts) or values.get("token_url") != stored.get(
+            "token_url"
+        )
+        if elsewhere and not _entered_again(_schema(record.kind, values), stored, submitted or {}):
             raise HttpCredentialSecretNeededError
         change = HttpCredentialChange(
             name=record.name if name is None else _name(name),
@@ -134,14 +156,17 @@ class HttpCredentialService:
     def auth(self, workspace_id: WorkspaceId, credential_id: HttpCredentialId) -> HttpAuth:
         """For a request about to be sent. Raises `HttpCredentialNotFoundError`."""
         record = self.store.get(workspace_id, credential_id)
-        return HttpAuth(record.kind, record.allowed_hosts, self._values(workspace_id, record))
+        saved = hashlib.sha256(record.encrypted_values.encode()).hexdigest()[:16]
+        key = f"{workspace_id}:{record.id}:{saved}"
+        return HttpAuth(record.kind, record.allowed_hosts, self._values(workspace_id, record), key)
 
     # ---------- helpers ----------
 
     def _view(
         self, ws: WorkspaceId, record: HttpCredentialRecord, used_by: tuple[WorkflowUse, ...]
     ) -> HttpCredentialView:
-        return HttpCredentialView(record, mask_values(SCHEMAS[record.kind], self._values(ws, record)), used_by)
+        values = self._values(ws, record)
+        return HttpCredentialView(record, mask_values(_schema(record.kind, values), values), used_by)
 
     def _values(self, ws: WorkspaceId, record: HttpCredentialRecord) -> CredentialValues:
         decoded = json.loads(self.cipher.decrypt(record.encrypted_values, _context(ws, record.id)))
@@ -174,18 +199,58 @@ def _hosts(hosts: Sequence[str]) -> tuple[str, ...]:
     return clean
 
 
+def _schema(kind: HttpCredentialKind, values: Mapping[str, str]) -> tuple[FormField, ...]:
+    if kind is not HttpCredentialKind.HEADERS:
+        return SCHEMAS[kind]
+    return tuple(FormField(name=name, label=name, type=FieldType.SECRET, required=True) for name in values)
+
+
+def _refuse_moved_masks(submitted: Mapping[str, str], stored: CredentialValues) -> None:
+    """A masked value under another name is not the secret, only its picture."""
+    masks = {mask_secret(value) for value in stored.values()}
+    for name, value in submitted.items():
+        if name not in stored and value.strip() in masks:
+            raise InvalidHttpCredentialError(f"Enter the value of {name} again.")
+
+
 def _checked(kind: HttpCredentialKind, values: dict[str, str]) -> dict[str, str]:
     """What a header can carry; other text would fail only when a workflow runs."""
-    if kind is HttpCredentialKind.HEADER and (
-        not _HEADER_NAME.fullmatch(values["name"]) or values["name"].lower() in _CONNECTION_HEADERS
+    if kind is HttpCredentialKind.HEADERS and not 1 <= len({name.lower() for name in values}) == len(values) <= (
+        MAX_HEADERS
     ):
-        raise InvalidHttpCredentialError("This header name cannot carry a credential.")
+        raise InvalidHttpCredentialError(f"Enter 1 to {MAX_HEADERS} headers with different names.")
+    for name in _header_names(kind, values):
+        if not _HEADER_NAME.fullmatch(name) or name.lower() in _CONNECTION_HEADERS:
+            raise InvalidHttpCredentialError("This header name cannot carry a credential.")
     if kind is HttpCredentialKind.BASIC and ":" in values["username"]:
         raise InvalidHttpCredentialError("The user name cannot contain a colon.")
-    sent_as_is = {HttpCredentialKind.BEARER: "token", HttpCredentialKind.HEADER: "value"}.get(kind)
-    if sent_as_is and not (values[sent_as_is].isascii() and values[sent_as_is].isprintable()):
+    if kind is HttpCredentialKind.OAUTH2_CLIENT and not _is_address(values["token_url"]):
+        raise InvalidHttpCredentialError("Enter the full token address, such as https://id.example.com/token.")
+    if not all(value.isascii() and value.isprintable() for value in _sent_as_is(kind, values)):
         raise InvalidHttpCredentialError("The secret has characters a header cannot carry.")
     return values
+
+
+def _header_names(kind: HttpCredentialKind, values: Mapping[str, str]) -> list[str]:
+    if kind is HttpCredentialKind.HEADERS:
+        return list(values)
+    return [values["name"]] if kind is HttpCredentialKind.HEADER else []
+
+
+def _sent_as_is(kind: HttpCredentialKind, values: Mapping[str, str]) -> list[str]:
+    if kind is HttpCredentialKind.HEADERS:
+        return list(values.values())
+    name = {HttpCredentialKind.BEARER: "token", HttpCredentialKind.HEADER: "value"}.get(kind)
+    return [values[name]] if name else []
+
+
+def _is_address(url: str) -> bool:
+    """Whether http is good enough depends on the network, so the request decides that."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme in {"http", "https"} and bool(parts.hostname) and "@" not in parts.netloc
 
 
 def _reaches_further(hosts: tuple[str, ...], before: tuple[str, ...]) -> bool:
@@ -193,6 +258,6 @@ def _reaches_further(hosts: tuple[str, ...], before: tuple[str, ...]) -> bool:
 
 
 def _entered_again(schema: tuple[FormField, ...], stored: CredentialValues, submitted: Mapping[str, str]) -> bool:
-    secret = next(field.name for field in schema if field.type is FieldType.SECRET)
-    entered = submitted.get(secret, "").strip()
-    return bool(entered) and entered != mask_secret(stored.get(secret, ""))
+    """Whether every secret was typed anew."""
+    entered = {field.name: submitted.get(field.name, "").strip() for field in schema if field.type is FieldType.SECRET}
+    return all(value and value != mask_secret(stored.get(name, "")) for name, value in entered.items())

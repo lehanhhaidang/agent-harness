@@ -1070,7 +1070,9 @@ export const zHttpCredentialKind = z.enum([
     'bearer',
     'basic',
     'header',
-    'query'
+    'headers',
+    'query',
+    'oauth2_client'
 ]);
 
 /**

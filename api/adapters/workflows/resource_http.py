@@ -5,7 +5,9 @@ from typing import Any
 
 import httpx
 
+from adapters.workflows.client_tokens import ClientTokens
 from adapters.workflows.http_auth import check_target, with_auth, without_secret
+from enums.http_credentials import HttpCredentialKind
 from libs.outbound_http import OutboundHttp, OutboundNetworkCheck, OutboundRefusedError
 from services.http_credentials.contracts import HttpAuth
 from services.workflows.resources import WebResponse
@@ -34,16 +36,42 @@ class GuardedResourceHttp:
     outbound: OutboundHttp
     network: OutboundNetworkCheck
     max_bytes: int
+    tokens: ClientTokens | None = None
 
     def request(
         self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
     ) -> WebResponse:
+        if auth is None or auth.kind is not HttpCredentialKind.OAUTH2_CLIENT:
+            return self._send(method, url, headers, body, auth)
+        if self.tokens is None:
+            raise NodeFailedError("resources_unavailable")
+        # Before the token is asked for: an address the credential may not go to gets nothing at all.
+        self._target(url, auth)
+        try:
+            return self._send(method, url, headers, body, _bearer(auth, self.tokens.token(auth)))
+        except HttpFailedError as error:
+            if error.status != 401:
+                raise
+        # Refused, so nothing was done: the token may have ended early.
+        return self._send(method, url, headers, body, _bearer(auth, self.tokens.token(auth, renew=True)))
+
+    def _target(self, url: str, auth: HttpAuth | None) -> httpx.URL:
         try:
             target = httpx.URL(url)
-            if target.userinfo or target.scheme not in ("https", "http") or not target.host:
-                raise NodeFailedError("invalid_url", retryable=False)
+        except httpx.InvalidURL as error:
+            raise NodeFailedError("request_failed", "This address is not allowed.", retryable=False) from error
+        if target.userinfo or target.scheme not in ("https", "http") or not target.host:
+            raise NodeFailedError("invalid_url", retryable=False)
+        if auth is not None:
+            check_target(auth, target, self.network)
+        return target
+
+    def _send(
+        self, method: str, url: str, headers: dict[str, str], body: dict[str, Any] | None, auth: HttpAuth | None
+    ) -> WebResponse:
+        try:
+            target = self._target(url, auth)
             if auth is not None:
-                check_target(auth, target, self.network)
                 target, headers = with_auth(auth, target, headers)
             with (
                 self.outbound.client() as client,
@@ -73,3 +101,7 @@ class GuardedResourceHttp:
             ) from error
         except (OutboundRefusedError, httpx.InvalidURL, ValueError) as error:
             raise NodeFailedError("request_failed", "This address is not allowed.", retryable=False) from error
+
+
+def _bearer(auth: HttpAuth, token: str) -> HttpAuth:
+    return HttpAuth(HttpCredentialKind.BEARER, auth.allowed_hosts, {"token": token})
