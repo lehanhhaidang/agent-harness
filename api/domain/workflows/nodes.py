@@ -18,6 +18,7 @@ from domain.workflows.collections import Binding, FilterSettings
 from domain.workflows.control import CONTROL_NODES
 from domain.workflows.definition import Check as Check
 from domain.workflows.definition import Definition, Settings
+from domain.workflows.events import is_event_trigger
 from domain.workflows.graph import ERROR, ON_ERROR_BRANCH, Graph, Node, Problem, upstream
 from domain.workflows.resource_nodes import RESOURCE_NODES
 from domain.workflows.service_catalog import SERVICE_NODES, SERVICES
@@ -180,6 +181,8 @@ def _check_start(settings: Settings) -> Iterable[str | tuple[str, str]]:
         yield "response_seconds"
     if settings.get("chat") is not None and not is_chat_trigger(settings["chat"]):
         yield "chat"
+    if settings.get("sse") is not None and not is_event_trigger(settings["sse"]):
+        yield "sse"
     yield from _check_form(settings.get("form"), inputs)
     yield from _check_schedule(settings.get("schedule"))
 
@@ -510,7 +513,7 @@ REGISTRY = register(
             frozenset({"inputs", "time", "trigger", "body", "caller", "message"}),
             _check_start,
             input_ports=(),
-            summary=("schedule", "webhook", "form", "chat"),
+            summary=("schedule", "webhook", "form", "chat", "sse"),
         ),
         Definition(
             NodeType.AGENT,

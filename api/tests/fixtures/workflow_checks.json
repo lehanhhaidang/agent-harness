@@ -5393,6 +5393,373 @@
           "setting": "blocks"
         }
       ]
+    },
+    {
+      "name": "a stream of events: {\"url\": \"https://a.vn/events\"}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": "https://a.vn/events"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a stream of events: {\"url\": \"http://a.vn/events\", \"credential_id\": \"6f1c1c1e-0000-4000-8000-000000000000\"}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": "http://a.vn/events",
+                "credential_id": "6f1c1c1e-0000-4000-8000-000000000000"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a stream of events: {\"url\": \"https://a.vn\", \"credential_id\": null}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": "https://a.vn",
+                "credential_id": null
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a stream of events: {\"url\": \"\"}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": ""
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "sse"
+        }
+      ]
+    },
+    {
+      "name": "a stream of events: {\"url\": \"ftp://a.vn\"}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": "ftp://a.vn"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "sse"
+        }
+      ]
+    },
+    {
+      "name": "a stream of events: {\"url\": \"https://me:x@a.vn\"}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": "https://me:x@a.vn"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "sse"
+        }
+      ]
+    },
+    {
+      "name": "a stream of events: {\"url\": \"https://a.vn\", \"credential_id\": \"\"}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {
+                "url": "https://a.vn",
+                "credential_id": ""
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "sse"
+        }
+      ]
+    },
+    {
+      "name": "a stream of events: {}",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "sse": {}
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "sse"
+        }
+      ]
     }
   ],
   "services": {

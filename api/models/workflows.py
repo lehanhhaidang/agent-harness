@@ -35,6 +35,8 @@ class Workflow(IdMixin, TimestampMixin, TypeBase):
     created_by: Mapped[UUID | None] = mapped_column(
         StringUUID, ForeignKey("accounts.id", ondelete="SET NULL"), default=None
     )
+    listens: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    """The published version listens to a stream of events."""
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None, index=True)
     """When the published schedule fires next; None while off or without a schedule."""
     error_workflow_id: Mapped[UUID | None] = mapped_column(

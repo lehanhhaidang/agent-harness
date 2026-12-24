@@ -3924,6 +3924,43 @@ export type ListedWorkflowsBody = {
 };
 
 /**
+ * ListenerResponse
+ */
+export type ListenerResponse = {
+    /**
+     * Code
+     *
+     * Why it is not connected.
+     */
+    code: string | null;
+    /**
+     * Detail
+     */
+    detail: string | null;
+    /**
+     * Since
+     */
+    since: string | null;
+    /**
+     * Skipped
+     *
+     * Events that started no run: not JSON, or above the limits.
+     */
+    skipped: number;
+    /**
+     * `off` while nothing listens, also for up to a minute after a change.
+     */
+    status: ListenerStatus;
+};
+
+/**
+ * ListenerStatus
+ *
+ * How a workflow's connection to its stream of events is.
+ */
+export type ListenerStatus = 'off' | 'connecting' | 'connected' | 'retrying';
+
+/**
  * LockWorkspaceRequest
  */
 export type LockWorkspaceRequest = {
@@ -6156,7 +6193,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp' | 'chat';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp' | 'chat' | 'sse';
 
 /**
  * SandboxLimitsModel
@@ -15925,6 +15962,36 @@ export type RotateWorkflowFormAddressResponses = {
 };
 
 export type RotateWorkflowFormAddressResponse = RotateWorkflowFormAddressResponses[keyof RotateWorkflowFormAddressResponses];
+
+export type GetWorkflowListenerData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/listener';
+};
+
+export type GetWorkflowListenerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWorkflowListenerError = GetWorkflowListenerErrors[keyof GetWorkflowListenerErrors];
+
+export type GetWorkflowListenerResponses = {
+    /**
+     * Successful Response
+     */
+    200: ListenerResponse;
+};
+
+export type GetWorkflowListenerResponse = GetWorkflowListenerResponses[keyof GetWorkflowListenerResponses];
 
 export type ListWorkflowPinsData = {
     body?: never;

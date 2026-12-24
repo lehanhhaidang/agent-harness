@@ -309,6 +309,7 @@ export function ErrorTriggerSetting({ settings, onChange, issueOf }: SettingsPro
                 schedule: undefined,
                 webhook: false,
                 form: undefined,
+                sse: undefined,
               }
             : { ...settings, error_workflow_id: undefined },
         )

@@ -401,6 +401,7 @@ export function useSummaryWords(): SummaryWords {
     daily: (time) => t("workflows.canvas.summary.daily", { time }),
     weekdays: (time) => t("workflows.canvas.summary.weekdays", { time }),
     webhook: t("workflows.triggers.webhook"),
+    sse: t("workflows.triggers.sse"),
     form: t("workflows.triggers.form"),
     chat: t("workflows.triggers.chat"),
     manual: t("workflows.triggers.manual"),

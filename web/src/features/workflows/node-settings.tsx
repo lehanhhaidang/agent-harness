@@ -44,6 +44,7 @@ import {
 import { StartFields } from "./start-fields";
 import { ChatReplySettings, SendSettings } from "./send-settings";
 import { WebhookWait } from "./webhook-reply";
+import { EventStreamSettings } from "./event-stream";
 import { ChatTriggerSettings } from "./workflow-chat";
 import { type ToolChoice, workflowToolChoices } from "./tool-names";
 import { defaultSchedule } from "./triggers";
@@ -123,6 +124,7 @@ function StartSettings(props: SettingsProps) {
         onChange={(on) => set("webhook", on || undefined)}
       />
       {props.settings.webhook ? <WebhookWait {...props} /> : null}
+      <EventStreamSettings {...props} />
       <FlagSetting
         label={t("workflows.start.chat")}
         hint={t("workflows.start.chatHint")}

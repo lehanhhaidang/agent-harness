@@ -395,12 +395,30 @@ function chatOk(chat: unknown): boolean {
   );
 }
 
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The address of a stream of events holds no secret: that is what a credential is for. */
+function streamOk(sse: unknown): boolean {
+  if (!isObject(sse) || typeof sse.url !== "string" || sse.url.length > 2000) return false;
+  if (!Object.keys(sse).every((name) => ["url", "credential_id"].includes(name))) return false;
+  const credential = sse.credential_id ?? null;
+  if (credential !== null && !ID.test(String(credential))) return false;
+  if (!/^https?:\/\//i.test(sse.url.trim())) return false;
+  try {
+    const url = new URL(sse.url.trim());
+    return Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function startProblems(settings: Settings): Found[] {
   const found: Found[] = [];
   if (settings.inputs !== undefined && settings.inputs !== null && !formOk(settings.inputs))
     found.push("inputs");
   if (typeof or(settings.webhook, false) !== "boolean") found.push("webhook");
   found.push(...webhookProblems(settings));
+  if ((settings.sse ?? null) !== null && !streamOk(settings.sse)) found.push("sse");
   if ((settings.chat ?? null) !== null && !chatOk(settings.chat)) found.push("chat");
   found.push(...formProblems(settings));
   const schedule = settings.schedule;

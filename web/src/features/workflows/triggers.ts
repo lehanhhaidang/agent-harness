@@ -8,6 +8,7 @@ import {
   type LucideIcon,
   MousePointerClick,
   Plug,
+  Radio,
   TriangleAlert,
   Webhook,
 } from "lucide-react";
@@ -16,7 +17,7 @@ import type { RunTrigger } from "@/shared/api";
 
 import type { Graph } from "./graph";
 
-export type TriggerKind = "manual" | "schedule" | "webhook" | "form" | "chat";
+export type TriggerKind = "manual" | "schedule" | "webhook" | "form" | "chat" | "sse";
 
 export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   manual: MousePointerClick,
@@ -25,6 +26,7 @@ export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   webhook: Webhook,
   form: ClipboardList,
   chat: MessageCircle,
+  sse: Radio,
   agent: Bot,
   api: KeyRound,
   mcp: Plug,
@@ -54,6 +56,7 @@ export const TRIGGERS: {
     settings: () => ({ schedule: defaultSchedule() }),
   },
   { kind: "webhook", icon: TRIGGER_ICONS.webhook, settings: () => ({ webhook: true }) },
+  { kind: "sse", icon: TRIGGER_ICONS.sse, settings: () => ({ sse: { url: "" } }) },
   { kind: "chat", icon: TRIGGER_ICONS.chat, settings: () => ({ chat: {} }) },
   {
     kind: "form",

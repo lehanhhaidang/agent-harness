@@ -216,6 +216,7 @@ class SqlWorkflowStore:
             session.flush()
             row.published_version = version.version
             row.error_workflow_id = error_source
+            row.listens = RunTrigger.SSE in triggers_of(graph)
             return _version_summary(version)
 
     def versions(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> list[VersionSummary]:
@@ -310,6 +311,18 @@ class SqlWorkflowStore:
                 )
             )
             return [_target(row) for row in rows]
+
+    def listening(self) -> list[tuple[TriggerTarget, Mapping[str, Any]]]:
+        published = (WorkflowVersion.workflow_id == Workflow.id) & (
+            WorkflowVersion.version == Workflow.published_version
+        )
+        with self._sessions() as session:
+            rows = session.execute(
+                select(Workflow, WorkflowVersion.graph)
+                .join(WorkflowVersion, published)
+                .where(Workflow.enabled.is_(True), Workflow.listens.is_(True), workspace_open(Workflow.workspace_id))
+            )
+            return [(_target(row), graph) for row, graph in rows]
 
     def due(self, now: datetime, limit: int) -> list[TriggerTarget]:
         with self._sessions() as session:

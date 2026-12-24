@@ -553,6 +553,19 @@ class WorkflowRunService:
         """The same for a server with an API key, who may be waiting for the end. Raises as `start_for_agent`."""
         return self._start_called(start, start.trigger, {"client": dict(start.client), "awaited": True})
 
+    def start_for_event(
+        self, workspace_id: WorkspaceId, workflow_id: WorkflowId, version: int, body: Mapping[str, Any]
+    ) -> WorkflowRunId:
+        """Queue a run for an event of the stream that `version` listens to; the limits of webhook calls hold.
+
+        Raises `WorkflowOffError` also when another version is published by now, `RateLimitedError`, or
+        `TooManyRunsError`."""
+        target, graph = self._callable(workspace_id, workflow_id)
+        if target.published_version != version:
+            raise WorkflowOffError
+        self._count_call(target)
+        return self._start_system(target, graph, RunTrigger.SSE, body=body)
+
     def chat_trigger(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> ChatTrigger | None:
         """How chat messages start the published workflow; None when it is off or they do not."""
         try:

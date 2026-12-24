@@ -2041,7 +2041,8 @@
       "error": "Workflow failure",
       "api": "API",
       "mcp": "MCP",
-      "agent": "Agent"
+      "agent": "Agent",
+      "sse": "Event stream"
     },
     "fields": {
       "model": "Model",
@@ -2092,7 +2093,28 @@
         "checkbox": "Checkbox",
         "choice": "Choice"
       },
-      "publicUrlHint": "Set PUBLIC_URL to get the full address."
+      "publicUrlHint": "Set PUBLIC_URL to get the full address.",
+      "sse": "From a stream of events (SSE)",
+      "sseHint": "Keeps a connection open; each JSON message starts a run. Steps read it as start.body.",
+      "sseUrl": "Address of the stream",
+      "sseUrlHint": "Without a user or password: save those as a credential.",
+      "sseState": "Event stream",
+      "sseSkipped": "Messages that started nothing (not JSON, or too many at once): {{count}}",
+      "sseStates": {
+        "off": "Not listening. It starts within 15 seconds once the workflow is published and on.",
+        "connecting": "Connecting…",
+        "connected": "Connected",
+        "retrying": "Not connected. It tries again by itself."
+      },
+      "sseReasons": {
+        "stream_refused": "The server refused the connection.",
+        "not_an_event_stream": "The address does not answer with a stream of events.",
+        "connection_failed": "The server could not be reached, or the connection broke.",
+        "stream_ended": "The server ended the stream.",
+        "address_not_allowed": "This address is not allowed.",
+        "event_too_large": "A message was too large.",
+        "credential_missing": "The credential was deleted. Choose another one."
+      }
     },
     "agent": {
       "use": "Use an agent",
@@ -2250,7 +2272,8 @@
       "until": "Stop when",
       "wait_seconds": "Wait between rounds",
       "max_rounds": "Most rounds",
-      "on_limit": "If it never stops"
+      "on_limit": "If it never stops",
+      "sse": "Event stream"
     },
     "checklist": {
       "title": "Checklist",
@@ -2290,15 +2313,24 @@
     },
     "send": {
       "buttonDoes": "When pressed",
-      "buttonKinds": { "url": "Open an address", "value": "Give a value back" },
+      "buttonKinds": {
+        "url": "Open an address",
+        "value": "Give a value back"
+      },
       "buttonValue": "Value",
       "buttonValueHint": "Up to 61 bytes. It answers this step when it waits; otherwise it starts the workflow the bot belongs to.",
       "operation": "Action",
-      "operations": { "send": "Send a new message", "edit": "Change a message sent before" },
+      "operations": {
+        "send": "Send a new message",
+        "edit": "Change a message sent before"
+      },
       "messageId": "Message id",
       "messageIdHint": "From an earlier Send message step, such as {{example}}. Only messages this bot sent can be changed; for one with a file, its caption changes.",
       "fileAs": "Send the file as",
-      "fileAsOptions": { "document": "A file", "photo": "A picture" },
+      "fileAsOptions": {
+        "document": "A file",
+        "photo": "A picture"
+      },
       "fileAsHint": "A picture must be PNG, JPEG, or WebP, up to 10 MB.",
       "caption": "Put the message and the file together",
       "captionHint": "With one file and a short text. A longer text goes first, on its own.",
@@ -2453,7 +2485,10 @@
     "signInDone": "Signed in. Workflows can use this credential now.",
     "signInFailed": "The sign-in did not succeed.",
     "addHeader": "Add header",
-    "clientAuth": { "header": "The Authorization header", "body": "The request body" },
+    "clientAuth": {
+      "header": "The Authorization header",
+      "body": "The request body"
+    },
     "title": "HTTP credentials",
     "description": "Tokens and keys that HTTP Request steps send. A step only names the credential.",
     "empty": "No credential yet. Add one to call an API that needs a token or key.",

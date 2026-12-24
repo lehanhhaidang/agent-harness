@@ -40,7 +40,7 @@ function schemaOf(start: GraphNode | undefined): FormSchema {
 export function asksInput(start: GraphNode) {
   return (
     Object.keys(schemaOf(start).properties).length > 0 ||
-    Boolean(start.settings.webhook ?? start.settings.chat)
+    Boolean(start.settings.webhook || start.settings.sse || start.settings.chat)
   );
 }
 
@@ -195,7 +195,7 @@ function InputForm({
           defaultValue={last?.message}
         />
       ) : null}
-      {startNode?.settings.webhook ? (
+      {startNode?.settings.webhook || startNode?.settings.sse ? (
         <TextareaField
           label={t("workflows.sampleBody")}
           name="body"
@@ -206,7 +206,7 @@ function InputForm({
       ) : null}
       <Disclosure variant="inline" title={t("workflows.execution.advanced")}>
         <div className="flex flex-col gap-3">
-          {startNode?.settings.webhook ? null : (
+          {startNode?.settings.webhook || startNode?.settings.sse ? null : (
             <TextareaField
               label={t("workflows.sampleBody")}
               name="body"

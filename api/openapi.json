@@ -6757,6 +6757,74 @@
         "title": "ListedWorkflowsBody",
         "type": "object"
       },
+      "ListenerResponse": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not connected.",
+            "title": "Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "skipped": {
+            "description": "Events that started no run: not JSON, or above the limits.",
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ListenerStatus",
+            "description": "`off` while nothing listens, also for up to a minute after a change."
+          }
+        },
+        "required": [
+          "status",
+          "since",
+          "code",
+          "detail",
+          "skipped"
+        ],
+        "title": "ListenerResponse",
+        "type": "object"
+      },
+      "ListenerStatus": {
+        "description": "How a workflow's connection to its stream of events is.",
+        "enum": [
+          "off",
+          "connecting",
+          "connected",
+          "retrying"
+        ],
+        "title": "ListenerStatus",
+        "type": "string"
+      },
       "LockWorkspaceRequest": {
         "properties": {
           "locked": {
@@ -10442,7 +10510,8 @@
           "agent",
           "api",
           "mcp",
-          "chat"
+          "chat",
+          "sse"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -26005,6 +26074,50 @@
           }
         },
         "summary": "Rotate Workflow Form Address",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/listener": {
+      "get": {
+        "description": "How the connection to the stream of events that starts the workflow is.",
+        "operationId": "get_workflow_listener",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListenerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workflow Listener",
         "tags": [
           "workflows"
         ]

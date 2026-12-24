@@ -179,6 +179,10 @@ class WorkflowStore(Protocol):
 
     def error_handlers(self, workspace_id: WorkspaceId, source: WorkflowId) -> list[TriggerTarget]: ...
 
+    def listening(self) -> list[tuple["TriggerTarget", Mapping[str, Any]]]:
+        """Workflows that are on and whose published version, given too, listens to a stream of events."""
+        ...
+
     def due(self, now: datetime, limit: int) -> list["TriggerTarget"]:
         """Workflows that are on and whose next scheduled run is at or before `now`."""
         ...

@@ -1,5 +1,6 @@
 """Workflows of the workspace: drafts, publishing, versions, and turning them on (spec P4-05, items 1, 2, 10)."""
 
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -12,7 +13,7 @@ from domain.workflows.collections import FilterSettings
 from domain.workflows.nodes import REGISTRY, Definition
 from domain.workflows.service_nodes import CredentialUse, FieldKind, Service, ServiceField
 from enums.apps import AppUseKind
-from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
+from enums.workflows import Effect, ListenerStatus, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.application_services import ApplicationServices
 from extensions.dependencies import ServicesDep
 from libs.caller import AdminCaller
@@ -576,6 +577,21 @@ def get_workflow_form_address(workflow_id: UUID, caller: AdminDep, services: Ser
 def rotate_workflow_form_address(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> WebhookResponse:
     """A new address; the old one stops working at once."""
     return _address(services, caller, workflow_id, "form", rotate=True)
+
+
+class ListenerResponse(BaseModel):
+    status: ListenerStatus = Field(description="`off` while nothing listens, also for up to a minute after a change.")
+    since: datetime | None
+    code: str | None = Field(description="Why it is not connected.")
+    detail: str | None
+    skipped: int = Field(description="Events that started no run: not JSON, or above the limits.")
+
+
+@router.get("/{workflow_id}/listener", response_model=ListenerResponse)
+def get_workflow_listener(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> ListenerResponse:
+    """How the connection to the stream of events that starts the workflow is."""
+    state = services.workflow_listeners.state(caller, WorkflowId(workflow_id))
+    return ListenerResponse(**asdict(state))
 
 
 requests_router = APIRouter(prefix="/console/api/workflow-requests", tags=["workflows"])
