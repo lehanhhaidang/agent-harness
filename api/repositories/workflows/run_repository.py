@@ -11,8 +11,8 @@ from itertools import starmap
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, delete, func, select, update
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import CursorResult, delete, func, or_, select, update
+from sqlalchemy.orm import Session, aliased, sessionmaker
 
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
@@ -25,6 +25,7 @@ from repositories.workspace_access import workspace_open
 from services.workflows.contracts import WorkflowId
 from services.workflows.run_contracts import (
     SILENT,
+    TERMINAL,
     AlreadyQueuedError,
     Attempt,
     NewRun,
@@ -43,6 +44,7 @@ from services.workflows.run_contracts import (
     WorkflowRunId,
 )
 
+Child = aliased(WorkflowRun)
 OPEN = (WorkflowRunStatus.QUEUED, WorkflowRunStatus.RUNNING, WorkflowRunStatus.WAITING)
 
 
@@ -374,6 +376,43 @@ class SqlWorkflowRunStore:
                 )
             )
             return None if found is None else WorkflowRunId(found)
+
+    def overdue_parents(self, limit: int) -> list[WorkflowRunId]:
+        ended = (
+            select(WorkflowNodeRun.id)
+            .join(Child, Child.id == WorkflowNodeRun.waiting_on)
+            .where(
+                WorkflowNodeRun.run_id == WorkflowRun.id,
+                WorkflowNodeRun.status == NodeRunStatus.WAITING,
+                Child.status.in_(TERMINAL),
+            )
+            .exists()
+        )
+        with self._sessions() as session:
+            ids = session.scalars(
+                select(WorkflowRun.id)
+                .where(
+                    WorkflowRun.status == WorkflowRunStatus.WAITING,
+                    or_(ended, WorkflowRun.stop_requested),
+                    workspace_open(WorkflowRun.workspace_id),
+                )
+                .order_by(WorkflowRun.updated_at)
+                .limit(limit)
+            )
+            return [WorkflowRunId(i) for i in ids]
+
+    def open_children(self, run_id: WorkflowRunId) -> list[WorkflowRunId]:
+        with self._sessions() as session:
+            ids = session.scalars(
+                select(WorkflowRun.id)
+                .join(WorkflowNodeRun, WorkflowNodeRun.waiting_on == WorkflowRun.id)
+                .where(
+                    WorkflowNodeRun.run_id == run_id,
+                    WorkflowNodeRun.status == NodeRunStatus.WAITING,
+                    WorkflowRun.status.in_(OPEN),
+                )
+            )
+            return [WorkflowRunId(i) for i in ids]
 
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
         self._update_node(run_id, key, outputs=dict(outputs))
