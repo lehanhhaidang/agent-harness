@@ -87,8 +87,8 @@ class Call:
 
 
 type Run = Callable[[Call], Iterable[Row]]
-type Lookup = Callable[[Api, str, str], Iterable[Choice]]
-"""From the text typed so far, and the setting the list depends on."""
+type Lookup = Callable[[Api, str, Sequence[str]], Iterable[Choice]]
+"""From the text typed so far, and the settings the list depends on."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,8 +97,8 @@ class Integration:
     operations: Mapping[str, Run]
     lookups: Mapping[str, Lookup] = field(default_factory=dict)
     headers: Mapping[str, str] = field(default_factory=dict)
-    at_once: bool = False
-    """Runs once for all rows of the source, not once per row."""
+    at_once: frozenset[str] = frozenset()
+    """Operations that run once for all rows of the source, not once per row."""
 
 
 def iso(milliseconds: float) -> str:

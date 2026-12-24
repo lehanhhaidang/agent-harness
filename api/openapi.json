@@ -8118,6 +8118,7 @@
           "quickchart",
           "notion",
           "x",
+          "google_sheets",
           "reply",
           "end"
         ],
@@ -10806,16 +10807,12 @@
             "title": "Lookup"
           },
           "lookup_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Send this setting's value as `by`.",
-            "title": "Lookup By"
+            "description": "Send the values of these settings as `by`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lookup By",
+            "type": "array"
           },
           "low": {
             "anyOf": [
@@ -24809,16 +24806,26 @@
             }
           },
           {
-            "description": "The setting this list depends on.",
+            "description": "The values of the settings in the field's `lookup_by`, in order.",
             "in": "query",
             "name": "by",
             "required": false,
             "schema": {
-              "default": "",
-              "description": "The setting this list depends on.",
-              "maxLength": 500,
-              "title": "By",
-              "type": "string"
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "maxItems": 5,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The values of the settings in the field's `lookup_by`, in order.",
+              "title": "By"
             }
           },
           {

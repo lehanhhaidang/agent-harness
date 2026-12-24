@@ -113,7 +113,7 @@ it("edits rows of a form, and asks for choices with what they depend on", async 
   expect(saved().conditions).toEqual([{ property: "Price", condition: "greater_than" }]);
   expect(choices.mock.lastCall?.[0]).toMatchObject({
     path: { service: "notion", lookup: "properties" },
-    query: { by: "d1", credential_id: "c1" },
+    query: { by: ["d1"], credential_id: "c1" },
   });
 });
 

@@ -1,6 +1,6 @@
 """Run the steps of outside services (spec W11-01)."""
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -26,7 +26,7 @@ MAX_CHOICES = 100
 @dataclass(frozen=True, slots=True)
 class ChoiceQuery:
     text: str = ""
-    by: str = ""
+    by: tuple[str, ...] = ()
     credential_id: UUID | None = None
 
 
@@ -64,7 +64,7 @@ def _execute(step: Step, deps: StepTools, service: Service, out: Output) -> Node
         return resources.save(step.workspace_id, step.run_id, name, data).model_dump(mode="json")
 
     run = integration.operations[operation.name]
-    if integration.at_once:
+    if operation.name in integration.at_once:
         if every:
             _emit(out, run(Call(api, every[0], save, every, [row["json"] for row in rows])), rows)
     else:
@@ -96,7 +96,7 @@ def _auth(workspace_id: WorkspaceId, resources: WorkflowResources, credential: A
 
 
 def lookup_options(  # noqa: PLR0913 - which list, asked how, and of what
-    kind: NodeType, lookup: str, http: ResourceHttp, auth: HttpAuth | None, text: str, by: str = ""
+    kind: NodeType, lookup: str, http: ResourceHttp, auth: HttpAuth | None, text: str, by: Sequence[str] = ()
 ) -> list[Choice]:
     """What a field offers, for the editor. Raises `NodeFailedError`."""
     integration = INTEGRATIONS.get(kind)
@@ -104,7 +104,7 @@ def lookup_options(  # noqa: PLR0913 - which list, asked how, and of what
     if integration is None or find is None:
         raise NodeFailedError("unknown_lookup")
     try:
-        return list(_limited(find(_api(http, integration, auth), text.strip(), by.strip())))
+        return list(_limited(find(_api(http, integration, auth), text.strip(), [value.strip() for value in by])))
     except (KeyError, TypeError, ValueError) as error:
         raise NodeFailedError("unexpected_answer") from error
 

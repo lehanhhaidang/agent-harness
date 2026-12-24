@@ -53,6 +53,7 @@ import {
   ChartLine,
   NotebookText,
   Newspaper,
+  Sheet,
   Coins,
   Repeat,
   Send,
@@ -117,6 +118,7 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   quickchart: ChartLine,
   notion: NotebookText,
   x: Newspaper,
+  google_sheets: Sheet,
   end: CircleStop,
 };
 

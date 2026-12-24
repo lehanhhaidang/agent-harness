@@ -80,7 +80,7 @@ class ServiceFieldResponse(BaseModel):
     high: float | None
     shown: dict[str, list[Any]] = Field(description="Counts only while each named field has one of these values.")
     lookup: str | None = Field(description="Ask `/workflow-services/{service}/choices/{lookup}` for values.")
-    lookup_by: str | None = Field(description="Send this setting's value as `by`.")
+    lookup_by: list[str] = Field(description="Send the values of these settings as `by`.")
     advanced: bool
     columns: list["ServiceFieldResponse"] = Field(description="The form of one row, for `rows`.")
 
@@ -135,7 +135,7 @@ def _field(field: ServiceField) -> ServiceFieldResponse:
         high=field.high,
         shown={name: list(values) for name, values in field.shown.items()},
         lookup=field.lookup,
-        lookup_by=field.lookup_by,
+        lookup_by=list(field.lookup_by),
         advanced=field.advanced,
         columns=[_field(column) for column in field.columns],
     )

@@ -7,7 +7,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
 from domain.workflows.resource_nodes import TableSchema
@@ -130,6 +130,9 @@ def download_workflow_file(file_id: UUID, caller: AdminDep, services: ServicesDe
 services_router = APIRouter(prefix="/console/api/workflow-services", tags=["workflows"])
 
 
+BY = "The values of the settings in the field's `lookup_by`, in order."
+
+
 class ServiceChoiceResponse(BaseModel):
     value: str
     label: str
@@ -142,11 +145,11 @@ def list_service_choices(  # noqa: PLR0913 - path and query parameters
     caller: AdminDep,
     services: ServicesDep,
     q: Annotated[str, Query(max_length=200)] = "",
-    by: Annotated[str, Query(max_length=500, description="The setting this list depends on.")] = "",
+    by: Annotated[list[Annotated[str, Field(max_length=500)]] | None, Query(max_length=5, description=BY)] = None,
     credential_id: UUID | None = None,
 ) -> list[ServiceChoiceResponse]:
     """What a field of a service step offers, asked from the service with the step's credential."""
-    query = ChoiceQuery(q, by, credential_id)
+    query = ChoiceQuery(q, tuple(by or ()), credential_id)
     try:
         found = choices(services.workflow_resources, caller.workspace_id, service, lookup, query)
     except NodeFailedError as error:

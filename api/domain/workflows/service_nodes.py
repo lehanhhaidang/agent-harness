@@ -55,8 +55,8 @@ class ServiceField:
     """Counts only while every named field has one of these values."""
     lookup: str | None = None
     """The list of the service that offers values."""
-    lookup_by: str | None = None
-    """The setting this list depends on, such as the database whose properties it offers."""
+    lookup_by: tuple[str, ...] = ()
+    """The settings this list depends on, such as the database whose properties it offers."""
     advanced: bool = False
     """Shown under Options."""
     columns: "tuple[ServiceField, ...]" = ()

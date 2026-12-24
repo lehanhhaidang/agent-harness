@@ -140,6 +140,7 @@
         "quickchart": "Vẽ biểu đồ thành ảnh để gửi hoặc lưu.",
         "notion": "Đọc và ghi trang, cơ sở dữ liệu Notion.",
         "x": "Tìm và đăng bài trên X.",
+        "google_sheets": "Đọc và ghi các dòng của Google Sheets.",
         "respond_to_webhook": "Trả lời lệnh gọi webhook đã khởi động lần chạy.",
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
       },

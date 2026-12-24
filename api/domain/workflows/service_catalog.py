@@ -153,7 +153,7 @@ _SIMPLE = ServiceField("simple", FLAG, default=True)
 _PAGE = ServiceField("page_id", required=True)
 _BLOCK = ServiceField("block_id", required=True)
 _DATA_SOURCE = ServiceField("data_source_id", required=True, lookup="data_sources")
-_PROPERTY = ServiceField("property", required=True, lookup="properties", lookup_by="data_source_id")
+_PROPERTY = ServiceField("property", required=True, lookup="properties", lookup_by=("data_source_id",))
 _PROPERTIES = ServiceField("properties", ROWS, columns=(_PROPERTY, ServiceField("value", LONG)))
 _ICON = ServiceField("icon", advanced=True)
 _TRANSCRIPT = ServiceField("transcript", FLAG, advanced=True)
@@ -336,17 +336,131 @@ X = Service(
     ),
 )
 
+# ---------- Google Sheets ----------
+
+_SPREADSHEET = ServiceField("spreadsheet_id", required=True, lookup="spreadsheets")
+_SHEET = ServiceField("sheet", required=True, lookup="sheets", lookup_by=("spreadsheet_id",))
+_COLUMN = ServiceField("column", required=True, lookup="columns", lookup_by=("spreadsheet_id", "sheet"))
+_HEADER_ROW = ServiceField("header_row", NUMBER, default=1, low=1, advanced=True)
+_DATA_ROW = ServiceField("data_row", NUMBER, default=2, low=1, advanced=True)
+_FROM_ROW = {"columns_from": ("row",)}
+_WRITTEN = (
+    ServiceField("columns_from", CHOICE, default="fields", choices=("fields", "row")),
+    ServiceField(
+        "columns",
+        ROWS,
+        required=True,
+        columns=(_COLUMN, ServiceField("value", LONG)),
+        shown={"columns_from": ("fields",)},
+    ),
+    ServiceField("extra", CHOICE, default="add", choices=("add", "ignore", "error"), advanced=True),
+    ServiceField("cell_format", CHOICE, default="USER_ENTERED", choices=("USER_ENTERED", "RAW"), advanced=True),
+    _HEADER_ROW,
+)
+_MATCH_COLUMN = replace(_COLUMN, name="match_column")
+_START_COLUMN = ServiceField("start_column", required=True, default="A", shown={"what": ("columns",)})
+_START_ROW = ServiceField("start_row", NUMBER, required=True, default=2, low=1, shown={"what": ("rows",)})
+_COUNT = ServiceField("count", NUMBER, default=1, low=1, shown={"what": ("rows", "columns")})
+
+GOOGLE_SHEETS = Service(
+    credential=CredentialUse.REQUIRED,
+    hosts=("sheets.googleapis.com", "www.googleapis.com"),
+    operations=(
+        ServiceOperation(
+            "rows",
+            (
+                _SPREADSHEET,
+                _SHEET,
+                ServiceField("filters", ROWS, columns=(_COLUMN, ServiceField("value"))),
+                ServiceField("match", CHOICE, default="all", choices=("all", "any"), advanced=True),
+                ServiceField("first_only", FLAG, advanced=True),
+                ServiceField("range", advanced=True),
+                _HEADER_ROW,
+                _DATA_ROW,
+                ServiceField("read_until", CHOICE, default="last", choices=("last", "empty"), advanced=True),
+                ServiceField(
+                    "show",
+                    CHOICE,
+                    default="UNFORMATTED_VALUE",
+                    choices=("UNFORMATTED_VALUE", "FORMATTED_VALUE", "FORMULA"),
+                    advanced=True,
+                ),
+                ServiceField(
+                    "show_dates",
+                    CHOICE,
+                    default="FORMATTED_STRING",
+                    choices=("FORMATTED_STRING", "SERIAL_NUMBER"),
+                    advanced=True,
+                ),
+            ),
+        ),
+        ServiceOperation("append", (_SPREADSHEET, _SHEET, *_WRITTEN), WRITE, rows_when=_FROM_ROW),
+        ServiceOperation(
+            "upsert", (_SPREADSHEET, _SHEET, _MATCH_COLUMN, *_WRITTEN, _DATA_ROW), WRITE, rows_when=_FROM_ROW
+        ),
+        ServiceOperation(
+            "update", (_SPREADSHEET, _SHEET, _MATCH_COLUMN, *_WRITTEN, _DATA_ROW), WRITE, rows_when=_FROM_ROW
+        ),
+        ServiceOperation(
+            "clear",
+            (
+                _SPREADSHEET,
+                _SHEET,
+                ServiceField("what", CHOICE, default="sheet", choices=("sheet", "rows", "columns", "range")),
+                ServiceField("keep_header", FLAG, shown={"what": ("sheet",)}),
+                _START_ROW,
+                _START_COLUMN,
+                _COUNT,
+                ServiceField("range", required=True, shown={"what": ("range",)}),
+            ),
+            WRITE,
+        ),
+        ServiceOperation(
+            "remove",
+            (
+                _SPREADSHEET,
+                _SHEET,
+                ServiceField("what", CHOICE, default="rows", choices=("rows", "columns")),
+                _START_ROW,
+                _START_COLUMN,
+                _COUNT,
+            ),
+            WRITE,
+        ),
+        ServiceOperation(
+            "sheet_create",
+            (
+                _SPREADSHEET,
+                ServiceField("title", required=True),
+                ServiceField("index", NUMBER, low=0, advanced=True),
+                ServiceField("tab_color", advanced=True),
+                ServiceField("hidden", FLAG, advanced=True),
+            ),
+            WRITE,
+        ),
+        ServiceOperation("sheet_delete", (_SPREADSHEET, _SHEET), WRITE),
+        ServiceOperation(
+            "spreadsheet_create",
+            (ServiceField("title", required=True), ServiceField("sheets", LIST), ServiceField("locale", advanced=True)),
+            WRITE,
+        ),
+        ServiceOperation("spreadsheet_delete", (_SPREADSHEET,), WRITE),
+    ),
+)
+
 SERVICES: Mapping[NodeType, Service] = {
     NodeType.COINGECKO: COINGECKO,
     NodeType.QUICKCHART: QUICKCHART,
     NodeType.NOTION: NOTION,
     NodeType.X: X,
+    NodeType.GOOGLE_SHEETS: GOOGLE_SHEETS,
 }
 _ALIASES: Mapping[NodeType, tuple[str, ...]] = {
     NodeType.COINGECKO: ("crypto", "bitcoin", "price", "coin"),
     NodeType.QUICKCHART: ("chart", "graph", "image"),
     NodeType.NOTION: ("database", "page", "note", "wiki"),
     NodeType.X: ("twitter", "tweet", "post", "social"),
+    NodeType.GOOGLE_SHEETS: ("spreadsheet", "excel", "table"),
 }
 
 SERVICE_NODES = tuple(

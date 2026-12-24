@@ -57,4 +57,4 @@ def _chart(call: Call) -> Iterable[Row]:
     return [{"file": call.save(f"{values['filename']}.{values['format']}", picture)}]
 
 
-QUICKCHART = Integration("https://quickchart.io", {"chart": _chart}, at_once=True)
+QUICKCHART = Integration("https://quickchart.io", {"chart": _chart}, at_once=frozenset({"chart"}))
