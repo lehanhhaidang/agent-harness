@@ -4,6 +4,7 @@ The bot token travels in the Authorization header and must never appear in any e
 Malformed tokens and non-snowflake targets are rejected before calling Discord to avoid invalid-request bans.
 """
 
+import json
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -23,6 +24,7 @@ from services.channels.contracts import (
     ChatInfo,
     InboundButtonPress,
     InboundMessage,
+    LinkButton,
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
@@ -70,6 +72,7 @@ MANIFEST = ChannelPluginManifest(
         ),
     ),
     max_message_length=MAX_LENGTH,
+    max_caption_length=MAX_LENGTH,
     buttons=True,
     receive_modes=(ChannelReceiveMode.GATEWAY,),
 )
@@ -115,11 +118,26 @@ class DiscordChannelPlugin:
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         token = credentials.get("bot_token", "").strip()
         channel_id = self._resolve_channel(token, chat)
-        payload = _content(message.text, everyone=message.mention_everyone) if message.file is None else {}
+        payload = _payload(message)
         status, body, retry_after = self._send_post(f"/channels/{channel_id}/messages", token, payload, message.file)
         if status in (200, 201) and isinstance(body, dict):
             return str(body.get("id", ""))
         raise _send_error(status, body, retry_after)
+
+    def replace_text(self, credentials: CredentialValues, chat: str, message_id: str, message: OutgoingMessage) -> None:
+        token = credentials.get("bot_token", "").strip()
+        if not SNOWFLAKE_PATTERN.match(message_id):
+            raise ChannelSendError("refused", "The message id is not a Discord message id (17-20 digits).")
+        payload = {**_content(message.text, everyone=message.mention_everyone), "components": _links(message.buttons)}
+        path = f"/channels/{self._resolve_channel(token, chat)}/messages/{message_id}"
+        try:
+            status, body, retry_after = self._request(
+                "PATCH", path, token, body={"json": payload}, timeout=SEND_TIMEOUT_SECONDS
+            )
+        except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        if status != 200:
+            raise _send_error(status, body, retry_after)
 
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
         token = credentials.get("bot_token", "").strip()
@@ -155,7 +173,7 @@ class DiscordChannelPlugin:
                 "PATCH",
                 f"/channels/{channel_id}/messages/{edit.message_id}",
                 token,
-                content=payload,
+                body={"json": payload},
                 timeout=CHECK_TIMEOUT_SECONDS,
             )
         except (httpx.HTTPError, OutboundRefusedError, ValueError):
@@ -234,8 +252,9 @@ class DiscordChannelPlugin:
     ) -> tuple[int, Any, int | None]:
         try:
             if file is not None:
-                return self._request("POST", path, token, content=file, timeout=UPLOAD_TIMEOUT_SECONDS)
-            return self._request("POST", path, token, content=dict(payload), timeout=SEND_TIMEOUT_SECONDS)
+                form = {"files": {"files[0]": (file.name, file.data)}, "data": {"payload_json": json.dumps(payload)}}
+                return self._request("POST", path, token, body=form, timeout=UPLOAD_TIMEOUT_SECONDS)
+            return self._request("POST", path, token, body={"json": dict(payload)}, timeout=SEND_TIMEOUT_SECONDS)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.HTTPStatusError, OutboundRefusedError) as error:
             raise ChannelSendError("temporary", UNREACHABLE) from error
         except (httpx.HTTPError, ValueError) as error:
@@ -248,20 +267,19 @@ class DiscordChannelPlugin:
         token: str,
         *,
         timeout: float,
-        content: dict[str, Any] | OutgoingFile | None = None,
+        body: Mapping[str, Any] | None = None,
     ) -> tuple[int, Any, int | None]:
         """One Discord REST API call returning `(status, decoded_json, retry_after_seconds)`.
+
+        `body` is how httpx takes it, as `json` or as `data` and `files`.
 
         Raises `httpx.HTTPError` for 5xx or transport errors, `ValueError` for non-JSON responses.
         """
         if not TOKEN_PATTERN.match(token):
             return 401, {"code": 0, "message": "401: Unauthorized"}, None
         headers = {"Authorization": f"Bot {token}", "User-Agent": USER_AGENT}
-        body: dict[str, Any] = {"json": content}
-        if isinstance(content, OutgoingFile):
-            body = {"files": {"files[0]": (content.name, content.data)}}
         with self._outbound.client() as client:
-            response = client.request(method, f"{API_BASE}{path}", headers=headers, timeout=timeout, **body)
+            response = client.request(method, f"{API_BASE}{path}", headers=headers, timeout=timeout, **(body or {}))
         if response.status_code >= 500:
             raise httpx.HTTPStatusError("Discord error", request=response.request, response=response)
         if response.status_code == 204 or not response.content:
@@ -275,6 +293,33 @@ def _content(text: str, *, everyone: bool = False) -> dict[str, Any]:
     """Text that notifies the people it names. Discord also notifies `@everyone` and roles unless told not to."""
     parse = ["users", "roles", "everyone"] if everyone else ["users"]
     return {"content": text, "allowed_mentions": {"parse": parse}}
+
+
+def _payload(message: OutgoingMessage) -> dict[str, Any]:
+    payload = _content(message.text, everyone=message.mention_everyone) if message.text or not message.file else {}
+    if message.silent:
+        payload["flags"] = SUPPRESS_NOTIFICATIONS
+    if message.buttons:
+        payload["components"] = _links(message.buttons)
+    return payload
+
+
+def _links(rows: Sequence[Sequence[LinkButton]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "type": COMPONENT_ACTION_ROW,
+            "components": [
+                {
+                    "type": COMPONENT_BUTTON,
+                    "style": BUTTON_STYLE_LINK,
+                    "label": button.label[:MAX_BUTTON_LABEL],
+                    "url": button.url,
+                }
+                for button in row
+            ],
+        }
+        for row in rows
+    ]
 
 
 def _parse_retry_after(body: Any, header: str | None) -> int | None:
@@ -393,6 +438,8 @@ def _track_fence(chunk: str) -> tuple[str, str] | None:
 
 COMPONENT_ACTION_ROW = 1
 COMPONENT_BUTTON = 2
+BUTTON_STYLE_LINK = 5
+SUPPRESS_NOTIFICATIONS = 1 << 12
 BUTTON_STYLE_SECONDARY = 2
 BUTTON_STYLE_SUCCESS = 3
 BUTTONS_PER_ROW = 5

@@ -8,7 +8,14 @@ from domain.workflows.graph import parse
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from repositories.workflows.resource_repository import SqlResourceStore
 from services.workflows.claims import may_have_acted
-from services.workflows.run_contracts import NodeFailedError, NodeState, RunFilter, SendLaterError, WorkflowRunId
+from services.workflows.run_contracts import (
+    NodeFailedError,
+    NodeState,
+    RunFilter,
+    SendDraft,
+    SendLaterError,
+    WorkflowRunId,
+)
 from tests.unit.services.workflows.support import Bench, WorkerDiedError, bench, node
 from tests.unit.services.workflows.test_containers import FakeModels, edge, llm, pipeline
 
@@ -33,13 +40,12 @@ class FakeChannels:
         self.failures = list(failures)
         self.sent: list[str] = []
 
-    def prepare(self, workspace_id: Any, connection_id: str, text: str, **options: Any) -> list[str]:
-        del workspace_id, connection_id, options
-        return list(text)
+    def compose(self, workspace_id: Any, connection_id: str, draft: SendDraft) -> list[str]:
+        del workspace_id, connection_id
+        return list(draft.text)
 
-    def attach(self, name: str, data: bytes) -> str:
-        del data
-        return name
+    def replace(self, workspace_id: Any, connection_id: str, chat: str, message_id: str, draft: SendDraft) -> None:
+        raise NotImplementedError
 
     def send(self, workspace_id: Any, connection_id: str, chat: str, message: str) -> str:
         del workspace_id, connection_id, chat

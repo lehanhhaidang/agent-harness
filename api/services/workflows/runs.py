@@ -1209,7 +1209,7 @@ def _without_running(run: RunRecord, node: Node, ports: Mapping[str, Mapping[str
 def _unknown_outcome(node: Node) -> NodeFailedError | None:
     """The failure of a step whose action may have happened, or None when running it again is safe."""
     if node.type is NodeType.SEND:
-        return DELIVERY_UNKNOWN
+        return None if node.settings.get("operation") == "edit" else DELIVERY_UNKNOWN
     if node.type is NodeType.LOOP:
         return UNKNOWN_OUTCOME if _step_type(node) is NodeType.TOOL else None
     if node.type in OWN_RECOVERY or effect_of(node) is not Effect.WRITE:

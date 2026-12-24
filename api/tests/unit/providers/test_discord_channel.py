@@ -10,11 +10,19 @@ import pytest
 
 from enums.channels import ChannelErrorKind
 from providers.channel.discord import DiscordChannelPlugin
-from services.channels.contracts import ChannelButton, ChannelSendError, MessageEdit, OutgoingFile, OutgoingMessage
+from services.channels.contracts import (
+    ChannelButton,
+    ChannelSendError,
+    LinkButton,
+    MessageEdit,
+    OutgoingFile,
+    OutgoingMessage,
+)
 
 TOKEN = ".".join(["A" * 24, "B" * 6, "test_discord_hmac_0123456789"])
 CREDENTIALS = {"bot_token": TOKEN}
 CHANNEL_ID = "123456789012345678"
+MESSAGE_ID = "222222222222222222"
 USER_ID = "987654321098765432"
 DM_CHANNEL_ID = "555555555555555555"
 
@@ -322,3 +330,46 @@ def test_a_file_is_uploaded_without_text() -> None:
     assert request.headers["content-type"].startswith("multipart/form-data")
     assert b'name="files[0]"; filename="jobs.md"' in request.content
     assert b"# Jobs" in request.content
+
+
+ROWS = ((LinkButton("Open", "https://example.com/btc"),), (LinkButton("Help", "https://example.com/help"),))
+
+
+def test_a_file_carries_text_buttons_and_silence() -> None:
+    outbound = MockOutbound(answer(200, {"id": "9"}))
+    message = OutgoingMessage("Gold", file=OutgoingFile("chart.png", b"PNG"), buttons=ROWS, silent=True)
+
+    DiscordChannelPlugin(outbound).send(CREDENTIALS, CHANNEL_ID, message)
+
+    body = outbound.requests[0].content.decode()
+    payload = json.loads(body.split('name="payload_json"')[1].split("\r\n\r\n")[1].split("\r\n")[0])
+    assert 'name="files[0]"; filename="chart.png"' in body
+    assert (payload["content"], payload["flags"], payload["allowed_mentions"]) == ("Gold", 4096, {"parse": ["users"]})
+    assert [row["components"] for row in payload["components"]] == [
+        [{"type": 2, "style": 5, "label": "Open", "url": "https://example.com/btc"}],
+        [{"type": 2, "style": 5, "label": "Help", "url": "https://example.com/help"}],
+    ]
+
+
+def test_a_text_is_replaced_and_failures_are_raised() -> None:
+    outbound = MockOutbound(answer(200, {"id": "9"}))
+    DiscordChannelPlugin(outbound).replace_text(
+        CREDENTIALS, CHANNEL_ID, MESSAGE_ID, OutgoingMessage("Gold", buttons=ROWS)
+    )
+
+    [request] = outbound.requests
+    body = json.loads(request.content)
+    assert (request.method, request.url.path) == ("PATCH", f"/api/v10/channels/{CHANNEL_ID}/messages/{MESSAGE_ID}")
+    assert (body["content"], len(body["components"])) == ("Gold", 2)
+    refused = MockOutbound(answer(404, {"code": 10008, "message": "Unknown Message"}))
+    with pytest.raises(ChannelSendError) as error:
+        DiscordChannelPlugin(refused).replace_text(CREDENTIALS, CHANNEL_ID, MESSAGE_ID, OutgoingMessage("Gold"))
+    assert error.value.kind == "refused"
+
+
+@pytest.mark.parametrize("message_id", ["../../guilds/1", "", "12"])
+def test_an_edit_of_something_that_is_not_a_message_id_calls_nothing(message_id: str) -> None:
+    outbound = MockOutbound(answer(200, {}))
+    with pytest.raises(ChannelSendError):
+        DiscordChannelPlugin(outbound).replace_text(CREDENTIALS, CHANNEL_ID, message_id, OutgoingMessage("Gold"))
+    assert outbound.requests == []

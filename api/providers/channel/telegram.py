@@ -3,6 +3,7 @@
 The token is part of every Bot API URL, so no error message or log line may include a request URL.
 """
 
+import json
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, cast
@@ -22,6 +23,7 @@ from services.channels.contracts import (
     ChatInfo,
     InboundButtonPress,
     InboundMessage,
+    LinkButton,
     MessageEdit,
     OutgoingFile,
     OutgoingMessage,
@@ -33,6 +35,8 @@ CHECK_TIMEOUT_SECONDS = 10.0
 SEND_TIMEOUT_SECONDS = 20.0
 UPLOAD_TIMEOUT_SECONDS = 120.0
 MAX_LENGTH = 4096
+MAX_CAPTION = 1024
+MAX_LABEL = 64
 TOKEN_PATTERN = re.compile(r"^\d{5,20}:[A-Za-z0-9_-]{30,64}$")
 REFUSED = "Telegram does not accept this bot token. Copy it again from @BotFather."
 UNREACHABLE = "Telegram could not be reached. Try again in a moment."
@@ -42,6 +46,8 @@ NOT_STARTED = "The bot cannot write to this chat: the person has not started it,
 NO_CHAT = "This chat does not exist, or the bot was never in it. Check the chat id or @channel name."
 NOT_ADMIN = "The bot cannot post here: add it to the channel or group as an admin."
 WEBHOOK_SET = "This bot receives messages through a webhook, so its chats cannot be listed. Type the chat id instead."
+NO_TEXT = "no text in the message"
+NOT_MODIFIED = "message is not modified"
 CHAT_KINDS = {"private": "private", "group": "group", "supergroup": "group", "channel": "channel"}
 
 ALLOWED_UPDATES = ["message", "callback_query"]
@@ -62,6 +68,7 @@ MANIFEST = ChannelPluginManifest(
         ),
     ),
     max_message_length=MAX_LENGTH,
+    max_caption_length=MAX_CAPTION,
     buttons=True,
     receive_modes=(ChannelReceiveMode.WEBHOOK, ChannelReceiveMode.POLLING),
 )
@@ -109,18 +116,53 @@ class TelegramChannelPlugin:
 
     def send(self, credentials: CredentialValues, chat: str, message: OutgoingMessage) -> str:
         token = credentials.get("bot_token", "")
+        body_name, entities_name = ("caption", "caption_entities") if message.file else ("text", "entities")
         payload: dict[str, Any] = {"chat_id": chat.strip()}
-        if message.file is None:
-            payload["text"] = message.text
+        if message.text or message.file is None:
+            payload[body_name] = message.text
         if message.formatting:
-            payload["entities"] = list(message.formatting)
+            payload[entities_name] = list(message.formatting)
+        if message.buttons:
+            payload["reply_markup"] = _keyboard(message.buttons)
+        if message.silent:
+            payload["disable_notification"] = True
         status, body = self._send(token, payload, message.file)
         if not body.get("ok") and message.formatting and _bad_formatting(body):
-            payload.pop("entities")
-            status, body = self._send(token, payload)
+            payload.pop(entities_name)
+            status, body = self._send(token, payload, message.file)
         if body.get("ok"):
             return str((body.get("result") or {}).get("message_id", ""))
         raise _send_error(status, body)
+
+    def replace_text(self, credentials: CredentialValues, chat: str, message_id: str, message: OutgoingMessage) -> None:
+        token = credentials.get("bot_token", "")
+        payload: dict[str, Any] = {
+            "chat_id": chat.strip(),
+            "message_id": int(message_id) if message_id.isdecimal() else message_id,
+            "text": message.text,
+        }
+        if message.formatting:
+            payload["entities"] = list(message.formatting)
+        if message.buttons:
+            payload["reply_markup"] = _keyboard(message.buttons)
+        status, body = self._edit(token, "editMessageText", payload)
+        if NO_TEXT in _description(body):  # a picture or a file: what it says is its caption
+            renamed = {"text": "caption", "entities": "caption_entities"}
+            payload = {renamed.get(name, name): value for name, value in payload.items()}
+            status, body = self._edit(token, "editMessageCaption", payload)
+        if not body.get("ok") and NOT_MODIFIED not in _description(body):
+            raise _send_error(status, body)
+
+    def _edit(self, token: str, method: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """One edit; formatting Telegram refuses is left out."""
+        try:
+            status, body = self._post(token, method, payload, SEND_TIMEOUT_SECONDS)
+            if _bad_formatting(body):
+                plain = {name: value for name, value in payload.items() if "entities" not in name}
+                status, body = self._post(token, method, plain, SEND_TIMEOUT_SECONDS)
+        except (httpx.HTTPError, OutboundRefusedError, ValueError) as error:
+            raise ChannelSendError("temporary", UNREACHABLE) from error
+        return status, body
 
     def recent_chats(self, credentials: CredentialValues) -> list[ChatInfo]:
         token = credentials.get("bot_token", "")
@@ -247,7 +289,9 @@ class TelegramChannelPlugin:
     ) -> tuple[int, dict[str, Any]]:
         try:
             if file is not None:
-                return self._post(token, "sendDocument", payload, UPLOAD_TIMEOUT_SECONDS, file)
+                return self._post(
+                    token, "sendPhoto" if file.as_photo else "sendDocument", payload, UPLOAD_TIMEOUT_SECONDS, file
+                )
             return self._post(token, "sendMessage", payload, SEND_TIMEOUT_SECONDS)
         except (httpx.ConnectError, httpx.ConnectTimeout, OutboundRefusedError) as error:
             raise ChannelSendError("temporary", UNREACHABLE) from error
@@ -267,9 +311,10 @@ class TelegramChannelPlugin:
             if file is None:
                 response = client.post(url, json=dict(payload), timeout=timeout)
             else:
-                response = client.post(
-                    url, data=dict(payload), files={"document": (file.name, file.data)}, timeout=timeout
-                )
+                # Form fields hold objects as JSON.
+                data = {k: v if isinstance(v, str) else json.dumps(v) for k, v in payload.items()}
+                part = "photo" if file.as_photo else "document"
+                response = client.post(url, data=data, files={part: (file.name, file.data)}, timeout=timeout)
         if response.status_code >= 500:
             raise httpx.HTTPStatusError("Telegram error", request=response.request, response=response)
         body = response.json()
@@ -278,8 +323,16 @@ class TelegramChannelPlugin:
         return response.status_code, body
 
 
+def _keyboard(rows: Sequence[Sequence[LinkButton]]) -> dict[str, Any]:
+    return {"inline_keyboard": [[{"text": b.label[:MAX_LABEL], "url": b.url} for b in row] for row in rows]}
+
+
+def _description(body: Mapping[str, Any]) -> str:
+    return str(body.get("description", "")).lower()
+
+
 def _bad_formatting(body: Mapping[str, Any]) -> bool:
-    return body.get("error_code") == 400 and "entit" in str(body.get("description", "")).lower()
+    return body.get("error_code") == 400 and "entit" in _description(body)
 
 
 REFUSALS = (
@@ -300,7 +353,7 @@ def _send_error(status: int, body: Mapping[str, Any]) -> ChannelSendError:
         return ChannelSendError("temporary", "Telegram asked to slow down.", int(retry_after or 0) or None)
     if status in (401, 404):
         return ChannelSendError("credentials", REVOKED)
-    description = str(body.get("description", "")).lower()
+    description = _description(body)
     for fragment, message in REFUSALS:
         if fragment in description:
             return ChannelSendError("refused", message)

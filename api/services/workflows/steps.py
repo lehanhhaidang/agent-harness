@@ -3,10 +3,9 @@
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
-from itertools import starmap
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -35,6 +34,7 @@ from services.workflows.run_contracts import (
     NodeResult,
     NodeWaitingError,
     RequestState,
+    SendDraft,
     SendLaterError,
     WorkflowAgents,
 )
@@ -253,35 +253,40 @@ def _attached(step: Step, deps: StepTools) -> list[tuple[str, bytes]]:
 
 
 def _send(step: Step, deps: StepTools) -> NodeResult:
-    """Send the message through a connection, part by part, then its files (spec P4-08, items 9-13).
+    """Send the message through a connection, part by part, then its files (spec P4-08, items 9-13), or change one
+    sent before (spec W10-04).
 
     A temporary failure waits and retries without holding a worker; parts already sent are not sent again. A dead
     worker mid-send fails the node as `delivery_outcome_unknown` (the run service's recovery), so nothing is sent
-    twice."""
+    twice; an edit is safe to repeat and simply runs again."""
     if deps.channels is None:
         raise NodeFailedError("send_unavailable")
-    settings = step.settings
-    connection = str(settings["connection_id"])
-    chat = fill(str(settings["chat"]), step.scope).strip()
+    connection = str(step.settings["connection_id"])
+    chat = fill(str(step.settings["chat"]), step.scope).strip()
     if not chat:
         raise NodeFailedError("chat_missing", "The chat is empty.")
-    markdown = settings.get("format", "markdown") == "markdown"
-    messages = deps.channels.prepare(
-        step.workspace_id,
-        connection,
-        fill(str(settings["message"]), step.scope),
-        markdown=markdown,
-        mention_everyone=settings.get("mention_everyone") is True,
-    )
+    editing = step.settings.get("operation") == "edit"
+    # Files are read and buttons checked before the first message, so a mistake in them sends nothing.
+    messages = deps.channels.compose(step.workspace_id, connection, _draft(step, deps, editing=editing))
     if not messages:
         raise NodeFailedError("message_empty", "The message is empty.")
-    # Read before the first message, so a missing file sends nothing.
-    messages = [*messages, *starmap(deps.channels.attach, _attached(step, deps))]
+    if not editing:
+        return _send_all(step, deps, chat, messages, partial(deps.channels.send, step.workspace_id, connection, chat))
+    target, change = _edited(step, messages), deps.channels.replace
+
+    def edit(message: Any) -> str:
+        change(step.workspace_id, connection, chat, target, message)
+        return target
+
+    return _send_all(step, deps, chat, messages, edit)
+
+
+def _send_all(step: Step, deps: StepTools, chat: str, messages: list[Any], send: Callable[[Any], str]) -> NodeResult:
     sent = [str(i) for i in step.earlier.get("message_ids", [])]
     failures = list(step.earlier.get("attempts", []))
     for message in messages[len(sent) :]:
         try:
-            sent.append(deps.channels.send(step.workspace_id, connection, chat, message))
+            sent.append(send(message))
         except SendLaterError as error:
             failures.append({"at": deps.clock().isoformat(), "error": error.message})
             if len(failures) > len(deps.limits.send_retry_seconds) or deps.later is None:
@@ -293,6 +298,38 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
             error.outputs = _progress(sent, failures)
             raise
     return NodeResult({"message_ids": sent, "chat": chat, "attempts": failures}, OUT)
+
+
+def _draft(step: Step, deps: StepTools, *, editing: bool) -> SendDraft:
+    settings = step.settings
+    draft = SendDraft(
+        fill(str(settings["message"]), step.scope),
+        markdown=settings.get("format", "markdown") == "markdown",
+        mention_everyone=settings.get("mention_everyone") is True,
+        buttons=tuple(
+            tuple((fill(str(b["text"]), step.scope), fill(str(b["url"]), step.scope).strip()) for b in row)
+            for row in settings.get("buttons") or ()
+        ),
+    )
+    if editing:
+        return draft
+    return replace(
+        draft,
+        files=tuple(_attached(step, deps)),
+        as_photo=settings.get("file_as") == "photo",
+        caption=settings.get("caption") is True,
+        silent=settings.get("silent") is True,
+    )
+
+
+def _edited(step: Step, messages: list[Any]) -> str:
+    """The id of the message to change."""
+    message_id = fill(str(step.settings["message_id"]), step.scope).strip()
+    if not message_id:
+        raise NodeFailedError("message_id_missing", "The id of the message to edit is empty.")
+    if len(messages) > 1:
+        raise NodeFailedError("message_too_long", "The new text does not fit in one message.")
+    return message_id
 
 
 def _progress(sent: list[str], failures: list[dict[str, str]]) -> dict[str, Any]:

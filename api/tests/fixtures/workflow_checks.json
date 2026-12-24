@@ -1977,6 +1977,254 @@
       ]
     },
     {
+      "name": "photos, buttons, and an edit in a send step",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "good",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "Hi",
+              "operation": "edit",
+              "message_id": "{{start.trigger}}",
+              "buttons": [
+                [
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  },
+                  {
+                    "text": "Open",
+                    "url": "https://b.example"
+                  }
+                ]
+              ],
+              "silent": true,
+              "caption": true,
+              "file_as": "photo"
+            }
+          },
+          {
+            "version": 1,
+            "key": "nameless",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "Hi",
+              "operation": "edit",
+              "buttons": []
+            }
+          },
+          {
+            "version": 1,
+            "key": "wrong",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "Hi",
+              "operation": "delete",
+              "file_as": "video",
+              "silent": "yes",
+              "caption": 1,
+              "buttons": [
+                [
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  },
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  },
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  },
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  },
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  },
+                  {
+                    "text": "Open",
+                    "url": "https://a.example"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "blank",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "Hi",
+              "buttons": [
+                [
+                  {
+                    "text": "Open",
+                    "url": " "
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "lost",
+            "type": "send",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "connection_id": "c-1",
+              "chat": "@news",
+              "message": "Hi",
+              "buttons": [
+                [
+                  {
+                    "text": "Open",
+                    "url": "{{nope.url}}"
+                  }
+                ]
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "good"
+          },
+          {
+            "source": "good",
+            "handle": "out",
+            "target": "nameless"
+          },
+          {
+            "source": "nameless",
+            "handle": "out",
+            "target": "wrong"
+          },
+          {
+            "source": "wrong",
+            "handle": "out",
+            "target": "blank"
+          },
+          {
+            "source": "blank",
+            "handle": "out",
+            "target": "lost"
+          },
+          {
+            "source": "lost",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "nameless",
+          "setting": "message_id"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "wrong",
+          "setting": "operation"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "wrong",
+          "setting": "file_as"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "wrong",
+          "setting": "silent"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "wrong",
+          "setting": "caption"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "wrong",
+          "setting": "buttons"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "blank",
+          "setting": "buttons"
+        },
+        {
+          "code": "unknown_variable",
+          "node": "lost",
+          "setting": "buttons"
+        }
+      ]
+    },
+    {
       "name": "markdown file and an attached file",
       "graph": {
         "version": 1,

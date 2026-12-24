@@ -51,6 +51,8 @@ const ASK_KINDS = ["approval", "confirm", "choose", "form"];
 const FORM_TEXT = { title: 200, description: 2000 };
 const FIELD_TYPES = ["string", "number", "integer", "boolean", "array"];
 export const LIMITS = {
+  buttonRows: 5,
+  buttonsInRow: 5,
   retries: 3,
   topK: 20,
   rules: 20,
@@ -534,13 +536,36 @@ function templateProblems(settings: Settings): Found[] {
 }
 
 const SEND_FORMATS = ["markdown", "plain"];
+const SEND_FILE_AS = ["document", "photo"];
+const SEND_OPERATIONS = ["send", "edit"];
 
 function sendProblems(settings: Settings): Found[] {
   const found: Found[] = missing(settings, "connection_id", "chat", "message");
   if (!SEND_FORMATS.includes(String(or(settings.format, "markdown")))) found.push("format");
   if (typeof or(settings.file, "") !== "string") found.push("file");
-  if (typeof or(settings.mention_everyone, false) !== "boolean") found.push("mention_everyone");
+  for (const flag of ["mention_everyone", "caption", "silent"]) {
+    if (typeof or(settings[flag], false) !== "boolean") found.push(flag);
+  }
+  if (!SEND_FILE_AS.includes(String(or(settings.file_as, "document")))) found.push("file_as");
+  if (!SEND_OPERATIONS.includes(String(or(settings.operation, "send")))) found.push("operation");
+  if (settings.operation === "edit") found.push(...missing(settings, "message_id"));
+  if (!buttonsOk(or(settings.buttons, []))) found.push("buttons");
   return found;
+}
+
+function buttonsOk(rows: unknown): boolean {
+  const filled = (value: unknown) => typeof value === "string" && value.trim() !== "";
+  return (
+    Array.isArray(rows) &&
+    rows.length <= LIMITS.buttonRows &&
+    rows.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length > 0 &&
+        row.length <= LIMITS.buttonsInRow &&
+        row.every((button) => isObject(button) && filled(button.text) && filled(button.url)),
+    )
+  );
 }
 
 function endProblems(settings: Settings): Found[] {
