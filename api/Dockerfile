@@ -13,16 +13,18 @@ WORKDIR /app
 
 FROM base AS deps
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 
 FROM base AS runtime
 RUN groupadd --system harness && useradd --system --gid harness --home /app harness
-COPY --from=deps /app/.venv /app/.venv
-COPY . .
-COPY --from=guide . guide/
+# Owned as they are copied: a later `chown -R` would store every file a second time.
+COPY --from=deps --chown=harness:harness /app/.venv /app/.venv
+COPY --chown=harness:harness . .
+COPY --from=guide --chown=harness:harness . guide/
 # /app/storage holds the generated master key; mount a volume there.
 # /app/sandbox-key holds the key the sandbox process shares with api and worker.
-RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage /app/sandbox-key && chown -R harness:harness /app
+RUN chmod +x docker/entrypoint.sh && mkdir -p /app/storage /app/sandbox-key \
+    && chown harness:harness /app /app/storage /app/sandbox-key
 USER harness
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5001

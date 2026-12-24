@@ -6,3 +6,6 @@
 tests
 .env
 *.pyc
+.import_linter_cache
+# Files and the master key of a local run. In the image they would also fill a new storage volume.
+storage
