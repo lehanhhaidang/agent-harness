@@ -2041,7 +2041,8 @@
       "error": "Lỗi quy trình",
       "api": "API",
       "mcp": "MCP",
-      "agent": "Agent"
+      "agent": "Agent",
+      "sse": "Luồng sự kiện"
     },
     "fields": {
       "model": "Model",
@@ -2092,7 +2093,28 @@
         "checkbox": "Ô đánh dấu",
         "choice": "Lựa chọn"
       },
-      "publicUrlHint": "Đặt PUBLIC_URL để có địa chỉ đầy đủ."
+      "publicUrlHint": "Đặt PUBLIC_URL để có địa chỉ đầy đủ.",
+      "sse": "Từ một luồng sự kiện (SSE)",
+      "sseHint": "Giữ kết nối mở; mỗi tin nhắn JSON chạy workflow một lần. Các bước đọc bằng start.body.",
+      "sseUrl": "Địa chỉ luồng",
+      "sseUrlHint": "Không kèm tên hay mật khẩu: hãy lưu chúng thành thông tin đăng nhập.",
+      "sseState": "Luồng sự kiện",
+      "sseSkipped": "Tin nhắn không chạy workflow (không phải JSON, hoặc đến quá nhiều cùng lúc): {{count}}",
+      "sseStates": {
+        "off": "Chưa nghe. Sẽ bắt đầu trong vòng 15 giây sau khi workflow được xuất bản và bật.",
+        "connecting": "Đang kết nối…",
+        "connected": "Đã kết nối",
+        "retrying": "Mất kết nối. Hệ thống tự thử lại."
+      },
+      "sseReasons": {
+        "stream_refused": "Máy chủ từ chối kết nối.",
+        "not_an_event_stream": "Địa chỉ này không trả về luồng sự kiện.",
+        "connection_failed": "Không tới được máy chủ, hoặc kết nối bị ngắt.",
+        "stream_ended": "Máy chủ đã kết thúc luồng.",
+        "address_not_allowed": "Địa chỉ này không được phép.",
+        "event_too_large": "Có tin nhắn quá lớn.",
+        "credential_missing": "Thông tin đăng nhập đã bị xóa. Hãy chọn cái khác."
+      }
     },
     "agent": {
       "use": "Dùng agent có sẵn",
@@ -2250,7 +2272,8 @@
       "until": "Dừng khi",
       "wait_seconds": "Chờ giữa các vòng",
       "max_rounds": "Số vòng tối đa",
-      "on_limit": "Nếu mãi không dừng"
+      "on_limit": "Nếu mãi không dừng",
+      "sse": "Luồng sự kiện"
     },
     "checklist": {
       "title": "Checklist",
@@ -2290,15 +2313,24 @@
     },
     "send": {
       "buttonDoes": "Khi bấm",
-      "buttonKinds": { "url": "Mở một địa chỉ", "value": "Trả về một giá trị" },
+      "buttonKinds": {
+        "url": "Mở một địa chỉ",
+        "value": "Trả về một giá trị"
+      },
       "buttonValue": "Giá trị",
       "buttonValueHint": "Tối đa 61 byte. Khi bước này đang chờ, nút trả lời cho bước; nếu không, nút khởi động workflow của bot.",
       "operation": "Việc cần làm",
-      "operations": { "send": "Gửi tin mới", "edit": "Sửa tin đã gửi" },
+      "operations": {
+        "send": "Gửi tin mới",
+        "edit": "Sửa tin đã gửi"
+      },
       "messageId": "Id tin nhắn",
       "messageIdHint": "Lấy từ bước Gửi tin nhắn trước đó, ví dụ {{example}}. Chỉ sửa được tin do bot này gửi; tin có file thì sửa phần chú thích.",
       "fileAs": "Gửi file dưới dạng",
-      "fileAsOptions": { "document": "File", "photo": "Ảnh" },
+      "fileAsOptions": {
+        "document": "File",
+        "photo": "Ảnh"
+      },
       "fileAsHint": "Ảnh phải là PNG, JPEG hoặc WebP, tối đa 10 MB.",
       "caption": "Gộp tin nhắn và file làm một",
       "captionHint": "Khi có một file và chữ ngắn. Chữ dài hơn sẽ được gửi trước, thành tin riêng.",
@@ -2439,7 +2471,11 @@
   },
   "httpCredentials": {
     "service": "Dịch vụ",
-    "services": { "google": "Google (Sheets, Gmail)", "x": "X (Twitter)", "other": "Dịch vụ khác" },
+    "services": {
+      "google": "Google (Sheets, Gmail)",
+      "x": "X (Twitter)",
+      "other": "Dịch vụ khác"
+    },
     "callbackHint": "Trước hết hãy tạo một ứng dụng ở dịch vụ đó, và nhập địa chỉ này làm địa chỉ chuyển hướng:",
     "callbackMissing": "Đăng nhập cần địa chỉ công khai của máy chủ này. Hãy đặt PUBLIC_URL trước.",
     "signIn": "Đăng nhập",
@@ -2449,7 +2485,10 @@
     "signInDone": "Đã đăng nhập. Workflow dùng được thông tin này rồi.",
     "signInFailed": "Đăng nhập không thành công.",
     "addHeader": "Thêm header",
-    "clientAuth": { "header": "Header Authorization", "body": "Nội dung request" },
+    "clientAuth": {
+      "header": "Header Authorization",
+      "body": "Nội dung request"
+    },
     "title": "Thông tin xác thực HTTP",
     "description": "Token và khoá mà các bước HTTP Request gửi đi. Trong bước chỉ chọn tên.",
     "empty": "Chưa có thông tin xác thực nào. Thêm một cái để gọi API cần token hoặc khoá.",

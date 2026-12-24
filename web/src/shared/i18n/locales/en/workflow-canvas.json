@@ -191,8 +191,10 @@
         "manual": "Runs when you press the run button.",
         "schedule": "Runs every day, week, or at any time you set.",
         "webhook": "Runs when another app sends data to its address.",
-        "form": "Runs when someone sends the form on its public page."
-      }
+        "form": "Runs when someone sends the form on its public page.",
+        "sse": "Runs on each message of a stream it keeps open."
+      },
+      "sse": "On an event of a stream (SSE)"
     },
     "history": {
       "status": "Status",

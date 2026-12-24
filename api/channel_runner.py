@@ -1,4 +1,5 @@
-"""Background runner for polling (Telegram) and Gateway WebSocket (Discord) channel deployments (spec P4-12).
+"""Background runner for polling (Telegram) and Gateway WebSocket (Discord) channel deployments (spec P4-12), and for
+the streams of events that workflows listen to (`event_listener`).
 
 Start one instance per installation (`MODE=channels`):
     uv run python -m channel_runner
@@ -26,6 +27,7 @@ from enums.channels import (
     ChannelSendErrorKind,
     ConnectionStatus,
 )
+from event_listener import EventListener
 from extensions.application_services import ApplicationServices, build_application_services
 from extensions.logging_setup import configure_logging
 from libs.caller import DeploymentId
@@ -322,6 +324,7 @@ def _runner_coro(services: ApplicationServices, target: ChannelDeploymentTarget,
 async def run_supervisor(settings: HarnessSettings) -> None:
     services = build_application_services(settings)
     running: dict[DeploymentId, _Running] = {}
+    events = EventListener(services.workflow_listeners)
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -332,6 +335,7 @@ async def run_supervisor(settings: HarnessSettings) -> None:
     await pubsub.subscribe(CHANNELS_RELOAD_CHANNEL)
     try:
         await _reconcile_targets(services, running, settings.OUTBOUND_PROXY_URL)
+        await events.reconcile()
         while not stop_event.is_set():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(
@@ -340,9 +344,11 @@ async def run_supervisor(settings: HarnessSettings) -> None:
                 )
             if not stop_event.is_set():
                 await _reconcile_targets(services, running, settings.OUTBOUND_PROXY_URL)
+                await events.reconcile()
     finally:
         await pubsub.unsubscribe(CHANNELS_RELOAD_CHANNEL)
         await pubsub.aclose()
+        await events.close()
         for entry in running.values():
             entry.task.cancel()
         for entry in running.values():

@@ -122,6 +122,17 @@ class RunTrigger(StrEnum):
     """A server called it with an API key, over `/v1` or MCP (spec W10-09)."""
     CHAT = "chat"
     """Someone wrote to the workflow's bot (spec W10-10)."""
+    SSE = "sse"
+    """An event of the stream the workflow listens to (spec W11-07)."""
+
+
+class ListenerStatus(StrEnum):
+    """How a workflow's connection to its stream of events is."""
+
+    OFF = "off"
+    CONNECTING = "connecting"
+    CONNECTED = "connected"
+    RETRYING = "retrying"
 
 
 class WorkflowRequestStatus(StrEnum):

@@ -85,6 +85,24 @@ class GuardedResourceHttp:
         # Refused, so nothing was done: the token may have ended early.
         return self._send(method, url, headers, body, _bearer(auth, self.tokens.token(auth, renew=True)))
 
+    def renews(self, auth: HttpAuth | None) -> bool:
+        """Whether the credential can get a new token when a service refuses the one it has."""
+        return auth is not None and auth.kind in TOKEN_KINDS
+
+    def signed(
+        self, url: str, headers: dict[str, str], auth: HttpAuth | None, *, renew: bool = False
+    ) -> tuple[httpx.URL, dict[str, str], HttpAuth | None]:
+        """The address, headers and credential to send, for a request made elsewhere. Raises `NodeFailedError`."""
+        target = self._target(url, auth)
+        if auth is None:
+            return target, headers, None
+        if self.renews(auth):
+            if self.tokens is None:
+                raise NodeFailedError("resources_unavailable")
+            auth = _bearer(auth, self.tokens.token(auth, renew=renew))
+        target, headers = with_auth(auth, target, headers)
+        return target, headers, auth
+
     def _target(self, url: str, auth: HttpAuth | None) -> httpx.URL:
         try:
             target = httpx.URL(url)

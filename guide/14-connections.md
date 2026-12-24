@@ -63,7 +63,7 @@ How sending behaves:
 
 ## HTTP credentials
 
-An **HTTP credential** is a token or key that **HTTP Request** steps send, saved once for the workspace. A step only names the credential, so the secret never appears in the workflow, its run history, or an exported file.
+An **HTTP credential** is a token or key that workflow steps send to other services, saved once for the workspace. A step only names the credential, so the secret never appears in the workflow, its run history, or an exported file.
 
 1. Open **Connections** and click **Add credential** under **HTTP credentials**.
 2. Choose how the service expects it:
@@ -89,6 +89,47 @@ How it behaves:
 - A credential that a workflow uses, in its draft or its published version, cannot be deleted.
 - An imported workflow asks which of your credentials to use.
 - A workspace can have up to 50 credentials. The system admin can change this in **Settings > Limits**.
+
+### Signing in with a browser (Google, X)
+
+Google and X give no fixed key. You register an app of your own with them once, then sign in.
+
+1. The operator sets `PUBLIC_URL`, the address people open Agent Harness at.
+2. In **Connections > HTTP credentials > Add credential**, choose **Sign in with an account (OAuth2)**, then **Google** or **X**. The form shows a **redirect address**.
+3. Register an app with the service and enter that redirect address there:
+   - **Google:** in Google Cloud Console, turn on the APIs you need (Google Sheets, Google Drive, Gmail), set up the consent screen, and create an OAuth client of the type **Web application**. While the consent screen is in testing, add your account as a test user; Google then ends the sign-in after 7 days.
+   - **X:** in the X developer portal, create an app with OAuth 2.0 of the type **Web app**, with read and write access. X charges for the API.
+4. Copy the client id and client secret into the form, save, and click **Sign in**.
+
+The tokens are stored encrypted and renewed by themselves. When the service ends the sign-in, steps fail and say so: click **Sign in** again.
+
+## Steps for other services
+
+The canvas has a step for each of these services. Choose what it should do, and the form shows the fields for it. Lists such as sheets or labels are read from your account.
+
+| Step | What it does | Credential |
+|---|---|---|
+| **CoinGecko** | Prices, candles, price history, market lists, exchanges | None, or your API key |
+| **QuickChart** | Turns numbers into a chart picture, which a Send message step can post | None |
+| **Notion** | Databases, pages, blocks, and people | Bearer token of a Notion integration. Share the pages with it. |
+| **X (Twitter)** | Search, write, like, repost, look up a person, lists, direct messages | Sign in with X |
+| **Google Sheets** | Reads, adds, changes, and clears rows; makes and deletes sheets | Sign in with Google |
+| **Gmail** | Sends, answers, reads, labels, and deletes mail; drafts | Sign in with Google |
+
+- With a **source**, a step runs once for each row, and its fields can read `{{item.name}}`. Writing rows to Google Sheets sends them all at once.
+- In Google Sheets, **Change rows** and **Add or change rows** find a row by one column. **Get rows** also gives `row_number`, which can be used for that.
+- **Delete a message for good** in Gmail skips the trash. X charges for each post read, and one search reads at least 10.
+
+## A stream of events that starts a workflow
+
+Some services keep a connection open and send events as they happen (server-sent events, SSE). In **Start**, tick **From a stream of events (SSE)** and enter the address.
+
+- Each message whose data is JSON starts one run, which reads it as `start.body`. Events with a name of their own, and data that is not JSON, start nothing.
+- Listening begins within 15 seconds after the workflow is published and turned on. Start shows whether it is connected, and why not.
+- After a break it connects again by itself. Whether missed events come again depends on the server.
+- The limits for webhook calls hold here too. Events above them are skipped and counted.
+- Do not put a password in the address: save it as an HTTP credential and choose it.
+- The `channels` service of the compose file holds these connections, so it must be running.
 
 ## A bot that runs a workflow
 

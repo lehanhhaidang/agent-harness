@@ -6,6 +6,7 @@ export type SummaryWords = {
   daily: (time: string) => string;
   weekdays: (time: string) => string;
   webhook: string;
+  sse: string;
   chat: string;
   form: string;
   manual: string;
@@ -75,6 +76,7 @@ function trigger(settings: Settings, words: SummaryWords): string {
   }
   if (cron) return cron;
   if (settings.webhook) return words.webhook;
+  if (settings.sse) return shortUrl((settings.sse as Settings).url) || words.sse;
   if (settings.chat) return words.chat;
   return settings.form ? words.form : words.manual;
 }

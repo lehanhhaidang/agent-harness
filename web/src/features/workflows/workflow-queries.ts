@@ -10,6 +10,7 @@ import {
   getWorkflowOptions,
   getWorkflowQueryKey,
   getWorkflowVersionOptions,
+  getWorkflowListenerOptions,
   getWorkflowWebhookOptions,
   getWorkflowWebhookQueryKey,
   listAttachedToolsQueryKey,
@@ -53,6 +54,14 @@ export function useWorkflowVersion(workflowId: string, version: number | null | 
 
 export function useWorkflowWebhook(workflowId: string, enabled: boolean) {
   return useQuery({ ...getWorkflowWebhookOptions({ path: { workflow_id: workflowId } }), enabled });
+}
+
+/** How the connection to the workflow's stream of events is, asked again while it is on screen. */
+export function useWorkflowListener(workflowId: string) {
+  return useQuery({
+    ...getWorkflowListenerOptions({ path: { workflow_id: workflowId } }),
+    refetchInterval: 5000,
+  });
 }
 
 export function useWorkflowForm(workflowId: string) {

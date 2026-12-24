@@ -69,7 +69,9 @@ from adapters.setup_agent.models import ProviderModelOptions
 from adapters.storage.local_file_store import LocalFileStore
 from adapters.streams.run_events import AsyncRedisRunEventWaiter, RedisRunEventStream, RedisStopFlags
 from adapters.workflows.client_tokens import ClientTokens, RedisTokenStore
+from adapters.workflows.event_source import HttpEventSource
 from adapters.workflows.limits import CeilingWorkflowLimits
+from adapters.workflows.listener_states import RedisListenerStates
 from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
 from adapters.workflows.reply_signal import AsyncRedisReplySignal, RedisReplyBell
 from adapters.workflows.resource_http import GuardedResourceHttp
@@ -243,6 +245,7 @@ from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
 from services.workflows.bots import WorkflowBotService
 from services.workflows.chats import ChatAnswers, ChatReplies, WorkflowChatService
+from services.workflows.listeners import WorkflowListeners
 from services.workflows.packages import Choice, WorkflowPackages
 from services.workflows.questions import ChatQuestions
 from services.workflows.replies import ReplySignal
@@ -337,6 +340,7 @@ class ApplicationServices:
     setup_agent: SetupAgentService
     workflows: WorkflowService
     workflow_runs: WorkflowRunService
+    workflow_listeners: WorkflowListeners
     workflow_replies: ReplySignal
     workflow_resources: WorkflowResources
     workflow_packages: WorkflowPackages
@@ -704,6 +708,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         setup_agent=setup_agent,
         workflows=workflow.workflows,
         workflow_runs=workflow.runs,
+        workflow_listeners=workflow.listeners,
         workflow_replies=AsyncRedisReplySignal(async_redis),
         workflow_resources=workflow.resources,
         workflow_packages=workflow.packages,
@@ -1156,6 +1161,7 @@ class WorkflowSlice:
     questions: ChatQuestions
     http_credentials: HttpCredentialService
     http_sign_in: HttpSignInService
+    listeners: WorkflowListeners
 
 
 def _workflow_slice(
@@ -1204,15 +1210,11 @@ def _workflow_slice(
         new_secret=lambda: secrets.token_urlsafe(48),
         public_url=settings.PUBLIC_URL,
     )
+    web = GuardedResourceHttp(parts.outbound, parts.outbound, settings.TOOL_DOWNLOAD_MAX_BYTES, tokens)
     resources = WorkflowResources(
         SqlResourceStore(session_factory),
         parts.files.store,
-        GuardedResourceHttp(
-            parts.outbound,
-            parts.outbound,
-            settings.TOOL_DOWNLOAD_MAX_BYTES,
-            tokens,
-        ),
+        web,
         _run_limits(settings, parts.limits),
         lambda: parts.files.ceiling_bytes,
         Spreadsheets(),
@@ -1306,7 +1308,16 @@ def _workflow_slice(
             ),
         ]
 
+    listeners = WorkflowListeners(
+        workflows=store,
+        runs=runs,
+        credentials=http_credentials,
+        source=HttpEventSource(web, settings.WORKFLOW_MAX_PAYLOAD_MB * 1024 * 1024),
+        states=RedisListenerStates(redis),
+        clock=utcnow,
+    )
     return WorkflowSlice(
+        listeners=listeners,
         workflows=workflows,
         resources=resources,
         packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),

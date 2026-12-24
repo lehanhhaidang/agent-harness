@@ -1329,6 +1329,29 @@ export const zListedWorkflowsBody = z.object({
 });
 
 /**
+ * ListenerStatus
+ *
+ * How a workflow's connection to its stream of events is.
+ */
+export const zListenerStatus = z.enum([
+    'off',
+    'connecting',
+    'connected',
+    'retrying'
+]);
+
+/**
+ * ListenerResponse
+ */
+export const zListenerResponse = z.object({
+    code: z.string().nullable(),
+    detail: z.string().nullable(),
+    since: z.iso.datetime().nullable(),
+    skipped: z.int(),
+    status: zListenerStatus
+});
+
+/**
  * LockWorkspaceRequest
  */
 export const zLockWorkspaceRequest = z.object({
@@ -2760,7 +2783,8 @@ export const zRunTrigger = z.enum([
     'agent',
     'api',
     'mcp',
-    'chat'
+    'chat',
+    'sse'
 ]);
 
 /**
@@ -6807,6 +6831,15 @@ export const zRotateWorkflowFormAddressPath = z.object({
  * Successful Response
  */
 export const zRotateWorkflowFormAddressResponse = zWebhookResponse;
+
+export const zGetWorkflowListenerPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkflowListenerResponse = zListenerResponse;
 
 export const zListWorkflowPinsPath = z.object({
     workflow_id: z.uuid()

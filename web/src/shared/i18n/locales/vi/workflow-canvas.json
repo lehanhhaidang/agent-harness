@@ -191,8 +191,10 @@
         "manual": "Chạy khi bạn bấm nút chạy.",
         "schedule": "Chạy mỗi ngày, mỗi tuần hoặc theo giờ bạn đặt.",
         "webhook": "Chạy khi ứng dụng khác gửi dữ liệu tới địa chỉ của workflow.",
-        "form": "Chạy khi có người gửi form ở trang công khai."
-      }
+        "form": "Chạy khi có người gửi form ở trang công khai.",
+        "sse": "Chạy với mỗi tin nhắn của một luồng luôn mở."
+      },
+      "sse": "Khi có sự kiện từ luồng (SSE)"
     },
     "history": {
       "status": "Trạng thái",
