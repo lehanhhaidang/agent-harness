@@ -146,6 +146,8 @@
         "mark_busy": "Another run of this workflow is still handling newer items. Try again when it has finished.",
         "mark_mode_changed": "Earlier runs compared another kind of value. Choose Start over in the step's settings.",
         "chat_restarted": "The person started a new conversation instead of answering.",
+        "unexpected_answer": "The service answered in a form this step does not know.",
+        "unknown_lookup": "This list does not exist.",
         "no_chat": "No chat started this run, so there is nobody to answer.",
         "chat_closed": "The chat is gone, its bot is off, or the person may no longer write.",
         "reply_text_only": "This chat takes text only, without files or buttons.",

@@ -196,7 +196,7 @@ def _apply(step: Step, resources: WorkflowResources, config: Settings, rows: Row
             out.emit({"file": ref.model_dump(mode="json")}, rows)
 
 
-def _once(error: NodeFailedError, sent: int) -> NodeFailedError:
+def once(error: NodeFailedError, sent: int) -> NodeFailedError:
     """The error of a step that changes something: no retry unless surely nothing was done yet."""
     if not isinstance(error, HttpFailedError):
         return NodeFailedError(error.code, error.message, retryable=False)
@@ -221,7 +221,7 @@ def execute_resource(step: Step, deps: StepTools) -> NodeResult:
         writes = REGISTRY[step.kind, step.version].effect_of(step.settings) is Effect.WRITE
         if not writes or step.kind is NodeType.RSS_FEED_READ:
             raise
-        raise _once(error, len(out.rows)) from error
+        raise once(error, len(out.rows)) from error
 
 
 def _execute(step: Step, deps: StepTools, context: CollectionContext, out: Output) -> NodeResult:

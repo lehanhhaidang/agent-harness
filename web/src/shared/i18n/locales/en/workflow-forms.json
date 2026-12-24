@@ -55,10 +55,6 @@
           "title": "Binance: price candles",
           "about": "Open, high, low and close prices of a pair. No key needed."
         },
-        "coingecko_price": {
-          "title": "CoinGecko: coin price",
-          "about": "Current price and 24-hour change. No key needed, with a low rate limit."
-        },
         "exchange_rates": {
           "title": "Exchange rates",
           "about": "Rates of every currency for one US dollar, updated daily by ExchangeRate-API. No key needed."
@@ -66,10 +62,6 @@
         "x_posts": {
           "title": "X: recent posts of an account",
           "about": "Replace ACCOUNT. Needs a Bearer credential for api.x.com. X charges for each post read."
-        },
-        "quickchart": {
-          "title": "QuickChart: draw a chart",
-          "about": "Makes a picture to send or attach. The chart's data goes to quickchart.io."
         }
       }
     },

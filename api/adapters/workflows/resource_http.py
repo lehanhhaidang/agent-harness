@@ -1,6 +1,8 @@
 """Guard each request individually, including every next page. Reject automatic redirects."""
 
+import json
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -14,20 +16,50 @@ from services.workflows.run_contracts import HttpFailedError, NodeFailedError
 
 NOT_REACHED = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 """Failures before any byte of the request left."""
+MAX_REFUSAL_BYTES = 64 * 1024
+MAX_SAID = 300
 PASSING_STATUS = frozenset({408, 429})
 """Refusals that may be gone on the next try, besides every 5xx."""
 
 
-def _refused(response: httpx.Response) -> HttpFailedError:
+def _refused(response: httpx.Response, auth: HttpAuth | None) -> HttpFailedError:
     status = response.status_code
+    said = _said(response, auth)
     after = response.headers.get("retry-after", "")
     return HttpFailedError(
-        f"HTTP {status}",
+        f"HTTP {status}: {said}" if said else f"HTTP {status}",
         status=status,
         may_have_acted=status != 429,
         retryable=status in PASSING_STATUS or status >= 500,
         retry_after_seconds=int(after) if after.isascii() and after.isdigit() else None,
     )
+
+
+def _said(response: httpx.Response, auth: HttpAuth | None) -> str:
+    """The service's own words about the refusal, for the people who read the run."""
+    data = bytearray()
+    try:
+        for chunk in response.iter_bytes():
+            data.extend(chunk)
+            if len(data) > MAX_REFUSAL_BYTES:
+                return ""
+        found = _message(json.loads(without_secret(auth, bytes(data)) if auth is not None else bytes(data)))
+    except (httpx.HTTPError, OSError, ValueError):
+        return ""
+    return " ".join(found.split())[:MAX_SAID] if found else ""
+
+
+def _message(value: Any, depth: int = 0) -> str | None:
+    """The first message in an error answer; services nest it in their own ways."""
+    if isinstance(value, list):
+        value = value[0] if value else None
+    if not isinstance(value, dict) or depth > 3:
+        return None
+    for name in ("message", "error_message", "error_description", "detail", "title", "error"):
+        if isinstance(value.get(name), str) and value[name].strip():
+            return value[name]
+    inside = (_message(value.get(name), depth + 1) for name in ("error", "errors", "status"))
+    return next((text for text in inside if text), None)
 
 
 @dataclass(frozen=True)
@@ -73,7 +105,7 @@ class GuardedResourceHttp:
                 client.stream(method, target, headers=headers, json=body, follow_redirects=False) as response,
             ):
                 if not response.is_success:
-                    raise _refused(response)
+                    raise _refused(response, auth)
                 data = bytearray()
                 for chunk in response.iter_bytes():
                     if len(data) + len(chunk) > self.max_bytes:

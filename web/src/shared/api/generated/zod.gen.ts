@@ -569,6 +569,15 @@ export const zCreatedApiKeyResponse = z.object({
 });
 
 /**
+ * CredentialUse
+ */
+export const zCredentialUse = z.enum([
+    'none',
+    'optional',
+    'required'
+]);
+
+/**
  * CredentialsRequest
  */
 export const zCredentialsRequest = z.object({
@@ -934,6 +943,20 @@ export const zExternalSourceBody = z.object({
     api_id: z.uuid(),
     knowledge_id: z.string().min(1).max(512)
 });
+
+/**
+ * FieldKind
+ */
+export const zFieldKind = z.enum([
+    'text',
+    'long',
+    'number',
+    'flag',
+    'choice',
+    'list',
+    'json',
+    'date'
+]);
 
 /**
  * FileRef
@@ -1812,37 +1835,11 @@ export const zNodeType = z.enum([
     'template',
     'respond_to_webhook',
     'send',
+    'coingecko',
+    'quickchart',
     'reply',
     'end'
 ]);
-
-/**
- * NodeDefinitionResponse
- */
-export const zNodeDefinitionResponse = z.object({
-    aliases: z.array(z.string()),
-    can_fail: z.boolean(),
-    can_retry: z.boolean(),
-    collection_fields: z.array(z.string()),
-    container: z.boolean(),
-    costly: z.boolean(),
-    effect: zEffect,
-    form: z.string(),
-    group: z.string(),
-    icon: z.string(),
-    input_ports: z.array(z.string()),
-    label: z.string(),
-    mode: z.string(),
-    operators: z.record(z.string(), z.array(z.string())),
-    output_ports: z.array(z.string()),
-    outputs: z.array(z.string()),
-    pinnable: z.boolean(),
-    settings_schema: z.record(z.string(), z.unknown()),
-    summary: z.array(z.string()),
-    testable: z.boolean(),
-    type: zNodeType,
-    version: z.int()
-});
 
 /**
  * OfferedWorkflowResponse
@@ -2882,6 +2879,77 @@ export const zSegmentResponse = z.object({
 export const zSegmentPageResponse = z.object({
     items: z.array(zSegmentResponse),
     total: z.int()
+});
+
+/**
+ * ServiceChoiceResponse
+ */
+export const zServiceChoiceResponse = z.object({
+    label: z.string(),
+    value: z.string()
+});
+
+/**
+ * ServiceFieldResponse
+ */
+export const zServiceFieldResponse = z.object({
+    advanced: z.boolean(),
+    choices: z.array(z.string()),
+    default: z.unknown().optional(),
+    high: z.number().nullable(),
+    kind: zFieldKind,
+    lookup: z.string().nullable(),
+    low: z.number().nullable(),
+    name: z.string(),
+    required: z.boolean(),
+    shown: z.record(z.string(), z.array(z.unknown()))
+});
+
+/**
+ * ServiceOperationResponse
+ */
+export const zServiceOperationResponse = z.object({
+    effect: zEffect,
+    fields: z.array(zServiceFieldResponse),
+    name: z.string(),
+    rows_when: z.record(z.string(), z.array(z.unknown())).nullable()
+});
+
+/**
+ * ServiceResponse
+ */
+export const zServiceResponse = z.object({
+    credential: zCredentialUse,
+    operations: z.array(zServiceOperationResponse)
+});
+
+/**
+ * NodeDefinitionResponse
+ */
+export const zNodeDefinitionResponse = z.object({
+    aliases: z.array(z.string()),
+    can_fail: z.boolean(),
+    can_retry: z.boolean(),
+    collection_fields: z.array(z.string()),
+    container: z.boolean(),
+    costly: z.boolean(),
+    effect: zEffect,
+    form: z.string(),
+    group: z.string(),
+    icon: z.string(),
+    input_ports: z.array(z.string()),
+    label: z.string(),
+    mode: z.string(),
+    operators: z.record(z.string(), z.array(z.string())),
+    output_ports: z.array(z.string()),
+    outputs: z.array(z.string()),
+    pinnable: z.boolean(),
+    service: zServiceResponse.nullable(),
+    settings_schema: z.record(z.string(), z.unknown()),
+    summary: z.array(z.string()),
+    testable: z.boolean(),
+    type: zNodeType,
+    version: z.int()
 });
 
 /**
@@ -6435,6 +6503,23 @@ export const zCreateWorkflowTableBody = zTableSchema;
  * Successful Response
  */
 export const zCreateWorkflowTableResponse = zTableInfo;
+
+export const zListServiceChoicesPath = z.object({
+    service: zNodeType,
+    lookup: z.string()
+});
+
+export const zListServiceChoicesQuery = z.object({
+    q: z.string().max(200).optional().default(''),
+    credential_id: z.uuid().nullish()
+});
+
+/**
+ * Response List Service Choices
+ *
+ * Successful Response
+ */
+export const zListServiceChoicesResponse = z.array(zServiceChoiceResponse);
 
 /**
  * Response List Workflow Tools

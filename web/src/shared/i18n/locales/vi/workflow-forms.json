@@ -55,10 +55,6 @@
           "title": "Binance: nến giá",
           "about": "Giá mở, cao, thấp, đóng của một cặp. Không cần key."
         },
-        "coingecko_price": {
-          "title": "CoinGecko: giá coin",
-          "about": "Giá hiện tại và biến động 24 giờ. Không cần key, giới hạn số lần gọi thấp."
-        },
         "exchange_rates": {
           "title": "Tỉ giá",
           "about": "Tỉ giá mọi loại tiền so với 1 đô la Mỹ, ExchangeRate-API cập nhật mỗi ngày. Không cần key."
@@ -66,10 +62,6 @@
         "x_posts": {
           "title": "X: bài mới của một tài khoản",
           "about": "Thay ACCOUNT. Cần thông tin xác thực Bearer cho api.x.com. X tính tiền theo từng bài đọc."
-        },
-        "quickchart": {
-          "title": "QuickChart: vẽ biểu đồ",
-          "about": "Tạo ảnh để gửi hoặc đính kèm. Dữ liệu của biểu đồ được gửi tới quickchart.io."
         }
       }
     },

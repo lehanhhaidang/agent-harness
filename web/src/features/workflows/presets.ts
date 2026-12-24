@@ -1,9 +1,7 @@
 import {
   ArrowLeftRight,
   CandlestickChart,
-  ChartLine,
   CircleDot,
-  Coins,
   FileText,
   type LucideIcon,
   MessageSquare,
@@ -17,10 +15,8 @@ export type PresetId =
   | "slack_message"
   | "notion_page"
   | "binance_candles"
-  | "coingecko_price"
   | "exchange_rates"
-  | "x_posts"
-  | "quickchart";
+  | "x_posts";
 
 export type NodePreset = {
   id: PresetId;
@@ -79,10 +75,6 @@ export const PRESETS: readonly NodePreset[] = [
     url: "https://data-api.binance.vision/api/v3/klines",
     query: { symbol: "BTCUSDT", interval: "1h", limit: "24" },
   }),
-  preset("coingecko_price", Coins, ["crypto", "bitcoin", "coin"], false, {
-    url: "https://api.coingecko.com/api/v3/simple/price",
-    query: { ids: "bitcoin", vs_currencies: "usd", include_24hr_change: "true" },
-  }),
   preset("exchange_rates", ArrowLeftRight, ["currency", "money", "usd", "vnd"], false, {
     url: "https://open.er-api.com/v6/latest/USD",
   }),
@@ -92,25 +84,6 @@ export const PRESETS: readonly NodePreset[] = [
       query: "from:ACCOUNT -is:retweet",
       max_results: "10",
       "tweet.fields": "created_at",
-    },
-  }),
-  preset("quickchart", ChartLine, ["chart", "graph", "image"], false, {
-    method: "POST",
-    // It draws and stores nothing, so it may run again after a crash and in tests without asking.
-    read_only: true,
-    url: "https://quickchart.io/chart",
-    response: "file",
-    filename: "chart.png",
-    body: {
-      version: "3",
-      format: "png",
-      width: 800,
-      height: 400,
-      backgroundColor: "white",
-      chart: {
-        type: "line",
-        data: { labels: ["Mon", "Tue", "Wed"], datasets: [{ label: "Price", data: [1, 3, 2] }] },
-      },
     },
   }),
 ];

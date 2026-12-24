@@ -10,6 +10,8 @@ import enResources from "./locales/en/workflow-resources.json";
 import viExtras from "./locales/vi/workflow-extras.json";
 import viEngine from "./locales/vi/workflow-engine.json";
 import viResources from "./locales/vi/workflow-resources.json";
+import enServices from "./locales/en/workflow-services.json";
+import viServices from "./locales/vi/workflow-services.json";
 import enCommon from "./locales/en/common.json";
 import viCommon from "./locales/vi/common.json";
 
@@ -28,6 +30,7 @@ export const resources = {
         ...enCanvas.workflows,
         ...enExecution.workflows,
         ...enForms.workflows,
+        ...enServices.workflows,
       },
     },
   },
@@ -42,6 +45,7 @@ export const resources = {
         ...viCanvas.workflows,
         ...viExecution.workflows,
         ...viForms.workflows,
+        ...viServices.workflows,
       },
     },
   },

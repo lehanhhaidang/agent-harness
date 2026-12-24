@@ -50,6 +50,8 @@ import {
   RefreshCw,
   Reply,
   MessageCircleReply,
+  ChartLine,
+  Coins,
   Repeat,
   Send,
   Sparkles,
@@ -109,6 +111,8 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   template: Type,
   send: Send,
   reply: MessageCircleReply,
+  coingecko: Coins,
+  quickchart: ChartLine,
   end: CircleStop,
 };
 

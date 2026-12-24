@@ -1961,6 +1961,11 @@ export type CreatedApiKeyResponse = {
 };
 
 /**
+ * CredentialUse
+ */
+export type CredentialUse = 'none' | 'optional' | 'required';
+
+/**
  * CredentialsRequest
  */
 export type CredentialsRequest = {
@@ -3059,6 +3064,11 @@ export type ExternalSourceBody = {
      */
     knowledge_id: string;
 };
+
+/**
+ * FieldKind
+ */
+export type FieldKind = 'text' | 'long' | 'number' | 'flag' | 'choice' | 'list' | 'json' | 'date';
 
 /**
  * FileRef
@@ -4691,6 +4701,10 @@ export type NodeDefinitionResponse = {
      */
     pinnable: boolean;
     /**
+     * What a step for one outside service can do.
+     */
+    service: ServiceResponse | null;
+    /**
      * Settings Schema
      */
     settings_schema: {
@@ -4721,7 +4735,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'reply' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'reply' | 'end';
 
 /**
  * OfferedWorkflowResponse
@@ -6318,6 +6332,103 @@ export type SegmentResponse = {
      * Position
      */
     position: number;
+};
+
+/**
+ * ServiceChoiceResponse
+ */
+export type ServiceChoiceResponse = {
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
+ * ServiceFieldResponse
+ */
+export type ServiceFieldResponse = {
+    /**
+     * Advanced
+     */
+    advanced: boolean;
+    /**
+     * Choices
+     */
+    choices: Array<string>;
+    /**
+     * Default
+     */
+    default?: unknown;
+    /**
+     * High
+     */
+    high: number | null;
+    kind: FieldKind;
+    /**
+     * Lookup
+     *
+     * Ask `/workflow-services/{service}/choices/{lookup}` for values.
+     */
+    lookup: string | null;
+    /**
+     * Low
+     */
+    low: number | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Required
+     */
+    required: boolean;
+    /**
+     * Shown
+     *
+     * Counts only while each named field has one of these values.
+     */
+    shown: {
+        [key: string]: Array<unknown>;
+    };
+};
+
+/**
+ * ServiceOperationResponse
+ */
+export type ServiceOperationResponse = {
+    effect: Effect;
+    /**
+     * Fields
+     */
+    fields: Array<ServiceFieldResponse>;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Rows When
+     *
+     * Needs `source` while the fields have these values.
+     */
+    rows_when: {
+        [key: string]: Array<unknown>;
+    } | null;
+};
+
+/**
+ * ServiceResponse
+ */
+export type ServiceResponse = {
+    credential: CredentialUse;
+    /**
+     * Operations
+     */
+    operations: Array<ServiceOperationResponse>;
 };
 
 /**
@@ -14910,6 +15021,48 @@ export type CreateWorkflowTableResponses = {
 };
 
 export type CreateWorkflowTableResponse = CreateWorkflowTableResponses[keyof CreateWorkflowTableResponses];
+
+export type ListServiceChoicesData = {
+    body?: never;
+    path: {
+        service: NodeType;
+        /**
+         * Lookup
+         */
+        lookup: string;
+    };
+    query?: {
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Credential Id
+         */
+        credential_id?: string | null;
+    };
+    url: '/console/api/workflow-services/{service}/choices/{lookup}';
+};
+
+export type ListServiceChoicesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListServiceChoicesError = ListServiceChoicesErrors[keyof ListServiceChoicesErrors];
+
+export type ListServiceChoicesResponses = {
+    /**
+     * Response List Service Choices
+     *
+     * Successful Response
+     */
+    200: Array<ServiceChoiceResponse>;
+};
+
+export type ListServiceChoicesResponse = ListServiceChoicesResponses[keyof ListServiceChoicesResponses];
 
 export type ListWorkflowToolsData = {
     body?: never;

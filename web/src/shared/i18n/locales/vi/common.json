@@ -1926,6 +1926,7 @@
       "people": "Con người",
       "data": "Dữ liệu",
       "channels": "Kênh",
+      "services": "Dịch vụ",
       "resources": "Tài nguyên"
     },
     "unavailable": "Định dạng workflow hoặc phiên bản node này không được hỗ trợ. Cấu hình được hiển thị bên dưới.",
@@ -1998,6 +1999,8 @@
       "wait": "Chờ",
       "execute_workflow": "Chạy quy trình",
       "stop_error": "Dừng với lỗi",
+      "coingecko": "CoinGecko",
+      "quickchart": "QuickChart",
       "respond_to_webhook": "Trả lời webhook",
       "reply": "Trả lời trong chat",
       "no_op": "Bỏ qua",

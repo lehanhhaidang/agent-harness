@@ -1926,6 +1926,7 @@
       "people": "People",
       "data": "Data",
       "channels": "Channels",
+      "services": "Services",
       "resources": "Resources"
     },
     "unavailable": "This workflow format or node version is unavailable. Its configuration is shown below.",
@@ -1998,6 +1999,8 @@
       "wait": "Wait",
       "execute_workflow": "Execute workflow",
       "stop_error": "Stop with error",
+      "coingecko": "CoinGecko",
+      "quickchart": "QuickChart",
       "respond_to_webhook": "Respond to webhook",
       "reply": "Reply in chat",
       "no_op": "No operation",

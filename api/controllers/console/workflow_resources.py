@@ -2,20 +2,22 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel
 
 from controllers.console.admission import AdminDep
 from domain.workflows.resource_nodes import TableSchema
+from enums.workflows import NodeType
 from extensions.dependencies import ServicesDep
 from services.workflows.contracts import WorkflowId
 from services.workflows.packages import Package, PackageError, Preview, Receipt
 from services.workflows.resources import ClaimInfo, FileRef, MarkInfo, TableInfo
 from services.workflows.run_contracts import NodeFailedError
+from services.workflows.service_steps import ChoiceQuery, choices
 
 router = APIRouter(prefix="/console/api/workflow-resources", tags=["workflows"])
 
@@ -123,3 +125,30 @@ def download_workflow_file(file_id: UUID, caller: AdminDep, services: ServicesDe
                 "Cache-Control": "private, no-store",
             },
         )
+
+
+services_router = APIRouter(prefix="/console/api/workflow-services", tags=["workflows"])
+
+
+class ServiceChoiceResponse(BaseModel):
+    value: str
+    label: str
+
+
+@services_router.get("/{service}/choices/{lookup}")
+def list_service_choices(  # noqa: PLR0913 - path and query parameters
+    service: NodeType,
+    lookup: str,
+    caller: AdminDep,
+    services: ServicesDep,
+    q: Annotated[str, Query(max_length=200)] = "",
+    credential_id: UUID | None = None,
+) -> list[ServiceChoiceResponse]:
+    """What a field of a service step offers, asked from the service with the step's credential."""
+    query = ChoiceQuery(q, credential_id)
+    try:
+        found = choices(services.workflow_resources, caller.workspace_id, service, lookup, query)
+    except NodeFailedError as error:
+        detail = {"code": error.code, "message": error.message}
+        raise HTTPException(status_code=422, detail=detail) from error
+    return [ServiceChoiceResponse(value=value, label=label) for value, label in found]

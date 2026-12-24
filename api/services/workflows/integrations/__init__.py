@@ -1,0 +1,10 @@
+"""What each service step does, by operation (spec W11-01)."""
+
+from collections.abc import Mapping
+
+from enums.workflows import NodeType
+from services.workflows.integrations.base import Integration
+from services.workflows.integrations.coingecko import COINGECKO
+from services.workflows.integrations.quickchart import QUICKCHART
+
+INTEGRATIONS: Mapping[NodeType, Integration] = {NodeType.COINGECKO: COINGECKO, NodeType.QUICKCHART: QUICKCHART}

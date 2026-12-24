@@ -158,12 +158,15 @@ export function HttpSettings({ node, settings: s, variables, issueOf, onChange }
 const NO_CREDENTIAL = "none";
 
 /** Which saved credential goes with the request. An imported step has "" until someone chooses, which blocks publishing. */
-function CredentialSetting({
+export function CredentialSetting({
   value,
   issue,
   onChange,
+  required = false,
 }: {
   value: unknown;
+  /** The step does nothing without one. */
+  required?: boolean;
   issue: ReturnType<SettingsProps["issueOf"]>;
   onChange: (id: string | null) => void;
 }) {
@@ -174,10 +177,10 @@ function CredentialSetting({
       <ChoiceSetting
         label={t("workflows.http.credential")}
         hint={t("workflows.http.credentialHint")}
-        value={value ?? NO_CREDENTIAL}
+        value={required ? value : (value ?? NO_CREDENTIAL)}
         issue={issue}
         options={[
-          { value: NO_CREDENTIAL, label: t("workflows.http.noCredential") },
+          ...(required ? [] : [{ value: NO_CREDENTIAL, label: t("workflows.http.noCredential") }]),
           ...(credentials.data ?? []).map((c) => ({ value: c.id, label: c.name })),
         ]}
         onChange={(id) => onChange(id === NO_CREDENTIAL ? null : id)}

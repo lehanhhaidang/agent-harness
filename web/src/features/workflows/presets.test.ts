@@ -44,7 +44,7 @@ it("finds a preset by its service or what it is for", () => {
   const found = (query: string) =>
     matchingPresets(query, (id) => en.workflows.presets.items[id].title).map((p) => p.id);
   expect(found("twitter")).toEqual(["x_posts"]);
-  expect(found("chart")).toContain("quickchart");
+  expect(found("ohlc")).toContain("binance_candles");
   expect(found("")).toHaveLength(PRESETS.length);
   expect(found("nothing like this")).toEqual([]);
 });

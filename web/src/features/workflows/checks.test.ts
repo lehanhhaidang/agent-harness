@@ -13,6 +13,7 @@ const cases = JSON.parse(
   outputs: Record<string, string[]>;
   can_fail: Record<string, boolean>;
   containers: Record<string, number>;
+  services: Record<string, unknown>;
   cases: { name: string; graph: Graph; problems: Problem[] }[];
 };
 
@@ -27,7 +28,10 @@ describe("workflow checks match the API", () => {
 
   it.each(cases.cases.map((item) => [item.name, item] as const))("%s", (_, item) => {
     for (const node of item.graph.nodes)
-      node.definition = { outputs: cases.outputs[node.type] } as typeof node.definition;
+      node.definition = {
+        outputs: cases.outputs[node.type],
+        service: cases.services[node.type],
+      } as typeof node.definition;
     expect(sorted(checkGraph(item.graph))).toEqual(sorted(item.problems));
   });
 });
