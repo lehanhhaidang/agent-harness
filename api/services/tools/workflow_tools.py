@@ -1,4 +1,5 @@
-"""Workflows as tools (spec W10-02): an agent starts a published workflow and goes on without its result.
+"""Workflows as tools (specs W10-02 and W10-03): an agent starts a published workflow, and goes on without its result
+or waits for it, as the admin set for that agent.
 
 Invariants:
 - Only a published workflow that is on is offered or started; its Start fields are the tool's arguments.
@@ -6,6 +7,8 @@ Invariants:
 - A call never reaches a workflow already in the chain of agents and workflows that led to it
   (`workflow_tool_loop`), nor a chain longer than the limit (`workflow_tool_depth_exceeded`). The chain is read back
   from stored runs, not carried in memory.
+- A call that waits holds no worker: the chat run pauses, and the same call, made again, finds its run and reads the
+  result. Why a step failed stays with admins, except the message of a Stop and Error step, which they wrote.
 - Who chats comes from the run (`ToolContext`), never from the model's arguments.
 """
 
@@ -16,19 +19,35 @@ from typing import Any, NewType, Protocol
 from uuid import UUID, uuid5
 
 from domain.tools.naming import SEPARATOR, identifier_from, model_safe_name
+from enums.providers import FieldType
 from enums.tools import ToolErrorCode, ToolSource
+from enums.workflows import WorkflowRunStatus
 from libs.caller import AdminCaller, WorkspaceId
-from services.chat.contracts import RunId, RunTool, ToolCall, ToolOutcome
+from services.chat.contracts import RunId, RunTool, ToolCall, ToolOutcome, WorkflowWait
+from services.providers.contracts import FormField
 from services.tools.contracts import ToolContext, ToolDefinition, ToolHints, ToolsError
 from services.workflows.contracts import WorkflowId, WorkflowsError
-from services.workflows.run_contracts import AgentStart, InvalidInputsError, TooManyRunsError, WorkflowRunId
+from services.workflows.run_contracts import (
+    AgentResult,
+    AgentStart,
+    InvalidInputsError,
+    TooManyRunsError,
+    WorkflowRunId,
+)
 
 WorkflowToolId = NewType("WorkflowToolId", UUID)
 WORKFLOW_PREFIX = "workflow"
+TOOL_NAME_START = f"{WORKFLOW_PREFIX}{SEPARATOR}"
 STARTED_GUIDANCE = (
     "This starts a background job and returns at once, without its result. Tell the user that it has started, never "
     "that it is done."
 )
+RESULT_GUIDANCE = "This runs a job and answers with its result, which may take a while."
+STILL_RUNNING = "The job is not finished yet and goes on by itself. Tell the user so, never that it is done."
+REPLY, WAIT_SECONDS, ON_STOP = "reply", "wait_seconds", "on_stop"
+STARTED, RESULT = "started", "result"
+SUGGESTED_WAIT_SECONDS = 300
+MIN_WAIT_SECONDS = 5
 NO_ARGUMENTS: Mapping[str, Any] = {"type": "object", "properties": {}}
 
 
@@ -105,6 +124,12 @@ class WorkflowToolStore(Protocol):
 class WorkflowStarter(Protocol):
     def start_for_agent(self, start: AgentStart) -> WorkflowRunId: ...
 
+    def result_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> AgentResult | None:
+        """How the run stands; None when it is gone."""
+        ...
+
+    def stop_for_agent(self, workspace_id: WorkspaceId, run_id: UUID) -> None: ...
+
 
 class LateWorkflowStarter:
     """A `WorkflowStarter` given its target once, at startup: workflows run tools, and this tool runs workflows."""
@@ -115,10 +140,52 @@ class LateWorkflowStarter:
     def use(self, target: WorkflowStarter) -> None:
         self._target = target
 
-    def start_for_agent(self, start: AgentStart) -> WorkflowRunId:
+    @property
+    def target(self) -> WorkflowStarter:
         if self._target is None:
             raise RuntimeError("workflows were used before startup finished")
-        return self._target.start_for_agent(start)
+        return self._target
+
+    def start_for_agent(self, start: AgentStart) -> WorkflowRunId:
+        return self.target.start_for_agent(start)
+
+    def result_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> AgentResult | None:
+        return self.target.result_for_agent(workspace_id, run_id)
+
+    def stop_for_agent(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
+        self.target.stop_for_agent(workspace_id, run_id)
+
+
+def workflow_tool_settings(max_wait_seconds: int) -> tuple[FormField, ...]:
+    """What an admin sets for a workflow tool on one agent. The defaults only start the workflow."""
+    return (
+        FormField(
+            REPLY,
+            "Answer with",
+            FieldType.SELECT,
+            default=STARTED,
+            options=(STARTED, RESULT),
+            help="started: the agent only says that the job began. result: it waits and answers with the outputs of "
+            "the End step, which anyone who chats with this agent can then read.",
+        ),
+        FormField(
+            WAIT_SECONDS,
+            "Longest wait in seconds",
+            FieldType.NUMBER,
+            default=str(min(SUGGESTED_WAIT_SECONDS, max_wait_seconds)),
+            minimum=MIN_WAIT_SECONDS,
+            maximum=max_wait_seconds,
+            help="Only with result. After this the agent says the job is not finished; the workflow goes on.",
+        ),
+        FormField(
+            ON_STOP,
+            "When the chat is stopped",
+            FieldType.SELECT,
+            default="stop",
+            options=("stop", "keep"),
+            help="Only with result. stop: the workflow stops too. keep: it goes on.",
+        ),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,11 +239,12 @@ class WorkflowToolService:
 
         return RunTool(
             name=record.name,
-            description=_description(record),
+            description=_description(record, RESULT_GUIDANCE if _waits(context) else STARTED_GUIDANCE),
             parameters=_parameters(record),
             invoke=invoke,
             label=record.label,
             repeatable=True,
+            waits=_waits(context),
         )
 
     def _call(self, record: WorkflowToolRecord, context: ToolContext, call: ToolCall) -> ToolOutcome:
@@ -231,11 +299,32 @@ class WorkflowToolService:
             return ToolOutcome.error(
                 ToolErrorCode.WORKFLOW_UNAVAILABLE, "This job is turned off, so nothing was started. Tell the user."
             )
+        if _waits(context):
+            return self._result(context, run_id, call)
         return ToolOutcome.ok(json.dumps({"status": "started", "run_id": str(run_id), "note": STARTED_GUIDANCE}))
+
+    def _result(self, context: ToolContext, run_id: WorkflowRunId, call: ToolCall) -> ToolOutcome:
+        """The run's outputs when it ended; otherwise wait, unless the wait is already over."""
+        found = self.workflows.result_for_agent(context.workspace_id, run_id)
+        if found is None:
+            return ToolOutcome.error(ToolErrorCode.WORKFLOW_FAILED, "The job is gone, so its result cannot be read.")
+        if found.status is WorkflowRunStatus.SUCCEEDED:
+            return ToolOutcome.ok(
+                json.dumps({"status": "succeeded", "outputs": found.outputs}, ensure_ascii=False, default=str)
+            )
+        if found.status is WorkflowRunStatus.STOPPED:
+            return ToolOutcome.error(ToolErrorCode.WORKFLOW_STOPPED, "The job was stopped before it finished.")
+        if found.status is WorkflowRunStatus.FAILED:
+            why = f" Reason: {found.message}" if found.message else ""
+            return ToolOutcome.error(ToolErrorCode.WORKFLOW_FAILED, f"The job did not succeed.{why}")
+        if call.answer is not None and call.answer.timed_out:
+            return ToolOutcome.ok(json.dumps({"status": "running", "run_id": str(run_id), "note": STILL_RUNNING}))
+        seconds = int(float(context.settings.get(WAIT_SECONDS) or SUGGESTED_WAIT_SECONDS))
+        return ToolOutcome(wait=WorkflowWait(run_id, seconds, context.settings.get(ON_STOP) != "keep"))
 
 
 def tool_name(label: str) -> str:
-    return model_safe_name(f"{WORKFLOW_PREFIX}{SEPARATOR}{identifier_from(label)}")
+    return model_safe_name(f"{TOOL_NAME_START}{identifier_from(label)}")
 
 
 def _checked(label: str, description: str) -> tuple[str, str]:
@@ -245,8 +334,12 @@ def _checked(label: str, description: str) -> tuple[str, str]:
     return label, description
 
 
-def _description(record: WorkflowToolRecord) -> str:
-    return f"{record.description}\n\n{STARTED_GUIDANCE}"
+def _waits(context: ToolContext) -> bool:
+    return context.settings.get(REPLY) == RESULT
+
+
+def _description(record: WorkflowToolRecord, guidance: str = STARTED_GUIDANCE) -> str:
+    return f"{record.description}\n\n{guidance}"
 
 
 def _parameters(record: WorkflowToolRecord) -> dict[str, Any]:

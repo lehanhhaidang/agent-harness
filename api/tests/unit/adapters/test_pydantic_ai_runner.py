@@ -39,6 +39,7 @@ from services.chat.contracts import (
     ToolLimitReachedError,
     ToolOutcome,
     Turn,
+    WorkflowWait,
 )
 from tests.fakes.chat import scripted_model
 
@@ -507,3 +508,62 @@ def test_a_run_near_the_context_window_keeps_only_its_newest_tool_results() -> N
 
     assert [("word word" in text) for text in seen[-1]] == [False, False, True, True, True]
     assert all("word word" in call.result for call in result.tool_calls)
+
+
+class Waits:
+    """A tool that starts a workflow and waits for its result (spec W10-03)."""
+
+    WAIT = WorkflowWait(uuid4(), 300)
+
+    def __init__(self, calls: int = 1, limits: ToolLimits | None = None) -> None:
+        self.made: list[ToolCall] = []
+        self.runner = PydanticAIChatRunner(lambda *_: tool_then_answer(calls=calls), OUTBOUND, limits)
+        waits = replace(tool(self._invoke), waits=True, repeatable=True)
+        self.request = replace(REQUEST, tools=(waits,), can_pause=True)
+
+    def _invoke(self, call: ToolCall) -> ToolOutcome:
+        self.made.append(call)
+        return ToolOutcome.ok("refunded") if call.answer else ToolOutcome(wait=self.WAIT)
+
+
+def test_a_call_that_waits_pauses_and_is_announced_once_and_counted_once() -> None:
+    world = Waits(limits=ToolLimits(max_tool_calls=1))
+
+    paused, events = run(world.runner, world.request)
+    assert (paused.completed, [c.wait for c in paused.pending]) == (False, [Waits.WAIT])
+    assert [e.again for e in events if isinstance(e, ToolCallBegan)] == [False]
+    decisions = tuple(
+        DecidedCall(
+            c.call_id,
+            c.tool,
+            c.arguments,
+            arguments_hash(c.arguments),
+            answer=InputAnswer(InputAction.ACCEPT),
+            started=True,
+        )
+        for c in paused.pending
+    )
+    state = json.loads(json.dumps(paused.state))
+    done, events = run(world.runner, replace(world.request, question="", resume=AgentResume(state, decisions)))
+
+    assert done.completed
+    assert [c.result for c in done.tool_calls] == ["refunded"]
+    assert [e.again for e in events if isinstance(e, ToolCallBegan)] == [True]
+
+
+def test_a_waiting_call_is_not_made_where_the_run_cannot_pause() -> None:
+    world = Waits()
+
+    result, _ = run(world.runner, replace(world.request, can_pause=False))
+
+    assert (result.pending, world.made) == ((), [])
+    assert [c.error_code for c in result.tool_calls] == ["workflow_wait_not_supported"]
+
+
+def test_waiting_calls_past_the_limit_are_not_made() -> None:
+    world = Waits(limits=ToolLimits(max_pending_approvals=0))
+
+    result, _ = run(world.runner, world.request)
+
+    assert (result.pending, world.made) == ((), [])
+    assert [c.error_code for c in result.tool_calls] == ["too_many_approvals"]

@@ -25,6 +25,8 @@ ApprovalId = NewType("ApprovalId", UUID)
 
 TIMED_OUT = "system:timeout"
 """`decided_by` of a request nobody decided in time."""
+WORKFLOW_ENDED = "system:workflow"
+"""`decided_by` of a wait whose workflow run ended."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +47,9 @@ class NewApproval:
     message: str | None = None
     """What a question says; None for an approval."""
     request: Mapping[str, Any] = field(default_factory=dict)
-    """A question's `options` and `multiple`, or its `schema`."""
+    """A question's `options` and `multiple`, or its `schema`; whether a workflow stops with the chat."""
+    waiting_on: UUID | None = None
+    """The workflow run a `WORKFLOW` request waits for."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +80,7 @@ class ApprovalRecord:
     request: Mapping[str, Any] = field(default_factory=dict)
     answer: Mapping[str, Any] | None = None
     """A question's answer content, secret values masked; None otherwise."""
+    waiting_on: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,8 +186,19 @@ class ApprovalStore(Protocol):
         """Apply the timeout outcome to requests past their expiry; the runs that must be queued."""
         ...
 
+    def end_waits(self, now: datetime, limit: int, workflow_run: UUID | None = None) -> builtins.list[RunId]:
+        """Settle requests whose workflow run has ended or is gone, all or only those of `workflow_run`; the chat
+        runs that must be queued. A request is settled once, so repeating this queues nothing twice."""
+        ...
+
     def lost_resumes(self, before: datetime, now: datetime) -> builtins.list[RunId]:
         """Runs queued before `before` that did not finish or pause again; marked as queued now."""
+        ...
+
+
+class WorkflowStopper(Protocol):
+    def stop_for_agent(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
+        """Ask a workflow run an agent started to stop. Does nothing when it ended or is gone."""
         ...
 
 

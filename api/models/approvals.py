@@ -46,7 +46,7 @@ class RunState(IdMixin, TimestampMixin, TypeBase):
 
 
 class ApprovalRequest(IdMixin, TimestampMixin, TypeBase):
-    """One tool call that waits, or waited, for a person: an approval or a question (`kind`).
+    """One tool call that waits, or waited: for a person (an approval or a question) or a workflow run (`kind`).
 
     The class keeps its P3 name; the table is `input_requests` since P4-01.
 
@@ -99,6 +99,8 @@ class ApprovalRequest(IdMixin, TimestampMixin, TypeBase):
     """A question's `options` and `multiple`, or its `schema`, as asked (handler names included)."""
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True, default=None)
     """A question's answer content; None for an approval and for a question not answered with values."""
+    waiting_on: Mapped[UUID | None] = mapped_column(StringUUID, nullable=True, default=None, index=True)
+    """The workflow run a `workflow` request waits for."""
 
 
 class ToolExecution(IdMixin, TimestampMixin, TypeBase):

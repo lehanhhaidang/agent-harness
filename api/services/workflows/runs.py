@@ -34,7 +34,7 @@ from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all, resolve
 from enums.audit import AuditAction, AuditActor
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
-from libs.caller import AdminCaller
+from libs.caller import AdminCaller, WorkspaceId
 from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLimiter, RateRule, rate_limit_key
 from services.audit.contracts import AuditLog, NewAuditEvent
 from services.workflows.claims import may_have_acted
@@ -56,6 +56,7 @@ from services.workflows.run_contracts import (
     NO_CALLER,
     SILENT,
     TERMINAL,
+    AgentResult,
     AgentStart,
     AlreadyQueuedError,
     Attempt,
@@ -164,6 +165,8 @@ class WorkflowRunService:
     schedules: CronSchedules
     limiter: RateLimiter
     sleep: Callable[[float], None] = time.sleep
+    chats: Callable[[UUID], None] | None = None
+    """Told that a run an agent started has ended, for a chat that may wait for it (spec W10-03)."""
 
     # ---------- the Admin UI ----------
 
@@ -379,7 +382,10 @@ class WorkflowRunService:
 
     def stop(self, caller: AdminCaller, run_id: WorkflowRunId) -> None:
         """Raises `RunNotFoundError`. Sub-workflow runs it waits on stop too: they only run for it."""
-        self.runs.request_stop(caller.workspace_id, run_id)
+        self._stop(caller.workspace_id, run_id)
+
+    def _stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
+        self.runs.request_stop(workspace_id, run_id)
         run = self.runs.load(run_id)
         if run and run.summary.status in TERMINAL:
             self._after_end(run)
@@ -521,6 +527,28 @@ class WorkflowRunService:
         except AlreadyQueuedError:
             return start.reserved_id
 
+    def result_for_agent(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> AgentResult | None:
+        run = self.runs.load(run_id)
+        if run is None or run.workspace_id != workspace_id:
+            return None
+        status = run.summary.status
+        message = self._stop_message(run) if status is WorkflowRunStatus.FAILED else None
+        return AgentResult(status, run.outputs if status is WorkflowRunStatus.SUCCEEDED else {}, message)
+
+    def _stop_message(self, run: RunRecord) -> str | None:
+        stops = {n["key"] for n in run.graph.get("nodes", []) if n.get("type") == NodeType.STOP_ERROR}
+        failed = (n.key for n in self.runs.node_states(run.summary.id) if n.status is NodeRunStatus.FAILED)
+        ended_by = next((key for key in failed if key.rpartition(":")[2] in stops), None)
+        found = self.runs.node_run(run.summary.id, ended_by) if ended_by else None
+        return found.error_message if found else None
+
+    def stop_for_agent(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
+        """Stop a run together with the chat that waits for it. Does nothing when it is gone."""
+        try:
+            self._stop(workspace_id, WorkflowRunId(run_id))
+        except RunNotFoundError:
+            return
+
     def _published(self, target: TriggerTarget) -> Graph:
         raw = self.workflows.version(target.workspace_id, target.workflow_id, target.published_version or 0).graph
         try:
@@ -631,14 +659,16 @@ class WorkflowRunService:
             return True
 
     def _after_end(self, run: RunRecord) -> None:
-        """Every way a run ends comes here: its parent goes on, and the runs it still waited on stop. Safe to
-        repeat. The minute tick (`overdue_parents`) covers a worker that died before this."""
+        """Every way a run ends comes here: its parent or the chat goes on, and the runs it still waited on
+        stop. Safe to repeat. The minute tick (`overdue_parents`) covers a worker that died before this."""
         if run.summary.status is WorkflowRunStatus.STOPPED:
             # A run stopped while it waited never went through `_finish`.
             release = self._did_nothing(run, run.summary.status)
             self.runs.settle_claims(run.summary.id, run.summary.status, release=release)
         if run.execution.get("parent_id"):
             self.continue_after(run.summary.id)
+        if self.chats is not None and run.execution.get("origin"):
+            self.chats(run.summary.id)
         for child_id in self.runs.open_children(run.summary.id):
             self.runs.request_stop(run.workspace_id, child_id)
             child = self.runs.load(child_id)

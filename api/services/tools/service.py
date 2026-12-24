@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from enums.tools import ToolErrorCode, ToolSource
 from libs.caller import AdminCaller, WorkspaceId
@@ -49,6 +49,8 @@ class ToolService:
     cipher: CredentialCipher
     custom: Sequence[CustomTools] = ()
     """Workspace-defined tools (imports, HTTP tools, apps); their names contain `__`, native ones never do."""
+    custom_settings: Mapping[str, tuple[FormField, ...]] = field(default_factory=dict)
+    """What an admin may set per agent for workspace-defined tools, by the start of their names."""
 
     def list_plugins(self, caller: AdminCaller) -> list[ToolPluginSummary]:
         """Installed plugins, without the admin tools only the Setup Agent uses (spec AC-00, item 17a)."""
@@ -70,11 +72,12 @@ class ToolService:
         return [*native, *(d for source in self.custom for d in source.definitions(workspace_id))]
 
     def settings_schema(self, tool: str) -> tuple[FormField, ...]:
-        """The values an admin sets per app for a native tool; tools the workspace defined itself have none."""
+        """The values an admin sets per app for a tool; of those the workspace defined itself, only the kinds in
+        `custom_settings` have any."""
         try:
             plugin = self.catalog.plugin_of(tool)
         except UnknownToolError:
-            return ()
+            return next((s for start, s in self.custom_settings.items() if tool.startswith(start)), ())
         return next(s.settings_schema for s in plugin.manifest.tools if s.name == tool)
 
     def unconfigured_plugins(self, workspace_id: WorkspaceId) -> frozenset[str]:
@@ -132,13 +135,14 @@ class ToolService:
         `model_parameters`), so they may depend on the caller.
         Credentials are decrypted here, for `context.workspace_id` only. A tool whose plugin needs
         credentials that are not saved is still built; each call returns `credentials_missing`.
-        Custom tools take no settings. Raises `UnknownToolError` or `InvalidToolSettingsError`.
+        Raises `UnknownToolError` or `InvalidToolSettingsError`.
         """
         try:
             plugin = self.catalog.plugin_of(tool)
         except UnknownToolError:
+            given = replace(context, settings=settings)
             for source in self.custom:
-                custom = source.run_tool(tool, context)
+                custom = source.run_tool(tool, given)
                 if custom is not None:
                     return custom
             raise

@@ -58,10 +58,20 @@ def _problem(spec: FormField, value: str) -> str | None:
         return f"{spec.label} is required" if spec.required else None
     if spec.type is FieldType.SELECT and value not in spec.options:
         return f"{spec.label} must be one of: {', '.join(spec.options)}"
-    if spec.type is FieldType.NUMBER and not _is_number(value):
-        return f"{spec.label} must be a number"
+    if spec.type is FieldType.NUMBER:
+        return _number_problem(spec, value)
     if spec.type is FieldType.BOOLEAN and value not in {"true", "false"}:
         return f"{spec.label} must be true or false"
+    return None
+
+
+def _number_problem(spec: FormField, value: str) -> str | None:
+    if not _is_number(value):
+        return f"{spec.label} must be a number"
+    if spec.minimum is not None and not float(value) >= spec.minimum:
+        return f"{spec.label} must be at least {spec.minimum}"
+    if spec.maximum is not None and not float(value) <= spec.maximum:
+        return f"{spec.label} must be at most {spec.maximum}"
     return None
 
 

@@ -15,7 +15,7 @@ from domain.inputs.forms import (
     secret_handlers,
 )
 from domain.tools.calls import argument_descriptions, arguments_hash
-from enums.approvals import ApprovalDecision, ApprovalStatus, InputAction, InputKind
+from enums.approvals import ApprovalDecision, ApprovalStatus, InputAction, InputAsker, InputKind
 from enums.tool_policy import ToolApprover
 from enums.tools import ToolErrorCode
 from libs.caller import AdminCaller, ChatCaller, EndUserCaller
@@ -33,6 +33,7 @@ from services.approvals.contracts import (
     NotApproverError,
     SecretHandler,
     Settled,
+    WorkflowStopper,
 )
 from services.chat.contracts import (
     AnsweredQuestion,
@@ -90,15 +91,23 @@ class ApprovalService:
     """Secret handlers by name."""
     question_timeout_seconds: int = QUESTION_TIMEOUT_SECONDS
     """Where the tool's attachment sets none."""
+    workflows: WorkflowStopper | None = None
+    """Needed only to stop workflows together with the chat that waits for them (spec W10-03)."""
 
     # ---------- a run ----------
 
     def pause(self, pause: NewPause) -> tuple[InputRequest, ...]:
+        """What people are asked. Waits for workflows are stored too, but asked of nobody."""
         now = self.clock()
         requests = tuple(
             request for call, tool in pause.calls if (request := self._request(call, tool, now)) is not None
         )
-        return tuple(_input_request(r) for r in requests) if self.store.pause(pause, requests) else ()
+        if not self.store.pause(pause, requests):
+            return ()
+        for request in requests:
+            if request.waiting_on is not None:
+                self.workflow_ended(request.waiting_on)  # it may have ended before the wait was stored
+        return tuple(_input_request(r) for r in requests if r.kind is not InputKind.WORKFLOW)
 
     def _request(self, call: PendingCall, tool: RunTool, now: datetime) -> NewApproval | None:
         base = NewApproval(
@@ -112,6 +121,15 @@ class ApprovalService:
             expires_at=now,
             label=tool.label,
         )
+        if call.wait is not None:
+            return replace(
+                base,
+                kind=InputKind.WORKFLOW,
+                asker=InputAsker.TOOL,
+                waiting_on=call.wait.run_id,
+                request={"stop_with_chat": call.wait.stop_with_chat},
+                expires_at=now + timedelta(seconds=call.wait.seconds),
+            )
         if call.ask is not None:
             seconds = tool.ask_timeout_seconds or self.question_timeout_seconds
             return _asking(base, call.ask, now + timedelta(seconds=seconds))
@@ -139,7 +157,16 @@ class ApprovalService:
             prompt_version=claimed.prompt_version,
             show_sources=claimed.show_sources,
             decisions=tuple(
-                DecidedCall(r.call_id, r.tool, r.arguments, r.arguments_hash, refusal_of(r), r.label, answer_of(r))
+                DecidedCall(
+                    r.call_id,
+                    r.tool,
+                    r.arguments,
+                    r.arguments_hash,
+                    refusal_of(r),
+                    r.label,
+                    answer_of(r),
+                    started=r.kind is InputKind.WORKFLOW,
+                )
                 for r in claimed.requests
             ),
             attempts=claimed.attempts,
@@ -147,9 +174,13 @@ class ApprovalService:
 
     def cancel(self, run_id: RunId) -> bool:
         now = self.clock()
+        open_requests = self.store.open_requests(run_id)
         run = self.store.cancel(run_id, now)
         if run is None:
             return False
+        for request in open_requests:
+            if self.workflows and request.waiting_on and request.request.get("stop_with_chat"):
+                self.workflows.stop_for_agent(request.workspace_id, request.waiting_on)
         self.events.publish(run_id, Stopped(run_id=run.run_id, conversation_id=run.conversation_id, created_at=now))
         return True
 
@@ -159,7 +190,9 @@ class ApprovalService:
 
     def open_requests(self, run: RunRecord) -> tuple[InputRequest, ...]:
         """What the run waits for, as its end user may see it. The caller has checked who owns the run."""
-        return tuple(_input_request(r) for r in self.store.open_requests(run.run_id))
+        return tuple(
+            _input_request(r) for r in self.store.open_requests(run.run_id) if r.kind is not InputKind.WORKFLOW
+        )
 
     def answered_questions(self, run_ids: Sequence[RunId]) -> dict[RunId, tuple[AnsweredQuestion, ...]]:
         """The decided questions of runs the caller already read as their owner, for the conversation history."""
@@ -224,7 +257,7 @@ class ApprovalService:
         if run.owner.end_user_id != caller.end_user_id:
             raise NotApproverError
         request = self.store.find(request_id, caller.workspace_id, run.run_id)
-        if request is None:
+        if request is None or request.kind is InputKind.WORKFLOW:
             raise ApprovalNotFoundError
         if request.kind is InputKind.APPROVAL:
             if action is InputAction.CANCEL:
@@ -276,10 +309,17 @@ class ApprovalService:
                 raise InvalidInputError(name, failed)
         return masked(values, tuple(handlers))
 
+    def workflow_ended(self, workflow_run: UUID) -> None:
+        """Queue the chat run that waits for this workflow run, once it ended. Safe to repeat."""
+        for run_id in self.store.end_waits(self.clock(), EXPIRE_BATCH, workflow_run):
+            self.queue.enqueue_resume(run_id)
+
     def expire_due(self) -> list[RunId]:
-        """Run every minute: apply timeouts, and queue again runs whose resume got lost. Safe to run twice."""
+        """Run every minute: apply timeouts, end waits whose workflow ended unnoticed, and queue again runs whose
+        resume got lost. Safe to run twice."""
         now = self.clock()
-        runs = [*self.store.expire(now, EXPIRE_BATCH), *self.store.lost_resumes(now - LOST_AFTER, now)]
+        ended = self.store.end_waits(now, EXPIRE_BATCH)
+        runs = [*ended, *self.store.expire(now, EXPIRE_BATCH), *self.store.lost_resumes(now - LOST_AFTER, now)]
         for run_id in runs:
             self.queue.enqueue_resume(run_id)
         return runs
@@ -314,7 +354,7 @@ def refusal_of(request: ApprovalRecord) -> ToolOutcome | None:
 
 
 def answer_of(request: ApprovalRecord) -> InputAnswer | None:
-    """What a question's tool runs again with; None for an approval."""
+    """What a question's tool, or one that waited for a workflow, runs again with; None for an approval."""
     if request.kind is InputKind.APPROVAL:
         return None
     action = ACTION_OF_STATUS.get(request.status, InputAction.CANCEL)
