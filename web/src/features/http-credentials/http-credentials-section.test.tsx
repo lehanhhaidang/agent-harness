@@ -4,11 +4,18 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { type HttpCredentialResponse, listHttpCredentialsQueryKey } from "@/shared/api";
+import {
+  getHttpSignInQueryKey,
+  type HttpCredentialResponse,
+  listHttpCredentialsQueryKey,
+} from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 
 import * as queries from "./http-credential-queries";
 import { HttpCredentialsSection } from "./http-credentials-section";
+
+const search = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
 
 const save = vi.fn<(variables: unknown, options: unknown) => void>();
 const mutation = { mutate: save, reset: vi.fn<() => void>(), isError: false, isPending: false };
@@ -20,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   save.mockReset();
+  search.value = "";
   vi.restoreAllMocks();
 });
 
@@ -30,6 +38,7 @@ const shop: HttpCredentialResponse = {
   allowed_hosts: ["api.shop.vn"],
   values: { name: "X-Key", value: "sk-****cdef" },
   used_by: [{ id: "w1", name: "Orders" }],
+  signed_in: null,
   created_at: "2026-12-23T00:00:00Z",
   updated_at: "2026-12-23T00:00:00Z",
 };
@@ -37,6 +46,7 @@ const shop: HttpCredentialResponse = {
 function show(credentials: HttpCredentialResponse[]) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(listHttpCredentialsQueryKey(), credentials);
+  client.setQueryData(getHttpSignInQueryKey(), { callback_url: "https://h.test/callback" });
   render(
     <QueryClientProvider client={client}>
       <I18nextProvider i18n={createI18n("en")}>
@@ -115,4 +125,32 @@ it("shows where client credentials get their token, and leaves the scope optiona
   fireEvent.submit(screen.getByLabelText("Client id").closest("form")!);
 
   expect(save.mock.calls[0]?.[0]).toMatchObject({ body: { values: { ...values, scope: "" } } });
+});
+
+it("fills in what a known service needs, and says how a sign-in ended", async () => {
+  search.value = "http_signed_in=1";
+  show([{ ...shop, kind: "oauth2_user", signed_in: false, used_by: [] }]);
+  expect(screen.getByText(/^Signed in\. Workflows/)).toBeTruthy();
+  expect(screen.getByText(/Not signed in yet/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add credential" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "Sent as" }));
+  const option = await screen.findByRole("option", { name: "Sign in with an account (OAuth2)" });
+  fireEvent.pointerDown(option, { pointerType: "mouse" });
+  fireEvent.mouseUp(option);
+  fireEvent.click(option);
+
+  expect(screen.getByText("https://h.test/callback")).toBeTruthy();
+  type("Name", "Google");
+  type("Client id", "app");
+  type("Client secret", "s");
+  fireEvent.submit(screen.getByLabelText("Client id").closest("form")!);
+  expect(save.mock.calls[0]?.[0]).toMatchObject({
+    body: {
+      kind: "oauth2_user",
+      allowed_hosts: ["sheets.googleapis.com", "gmail.googleapis.com", "www.googleapis.com"],
+      values: { client_auth: "body", token_url: "https://oauth2.googleapis.com/token" },
+    },
+  });
 });

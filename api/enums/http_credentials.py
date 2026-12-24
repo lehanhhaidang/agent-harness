@@ -14,3 +14,5 @@ class HttpCredentialKind(StrEnum):
     QUERY = "query"
     OAUTH2_CLIENT = "oauth2_client"
     """A token obtained with a client id and secret, sent as `BEARER`."""
+    OAUTH2_USER = "oauth2_user"
+    """A token of the account an admin signed in with, sent as `BEARER` (spec W11-03)."""

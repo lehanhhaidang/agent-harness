@@ -1097,7 +1097,8 @@ export const zHttpCredentialKind = z.enum([
     'header',
     'headers',
     'query',
-    'oauth2_client'
+    'oauth2_client',
+    'oauth2_user'
 ]);
 
 /**
@@ -1117,9 +1118,17 @@ export const zHttpCredentialResponse = z.object({
     id: z.uuid(),
     kind: zHttpCredentialKind,
     name: z.string(),
+    signed_in: z.boolean().nullable(),
     updated_at: z.iso.datetime(),
     used_by: z.array(zHttpCredentialUseResponse),
     values: z.record(z.string(), z.string())
+});
+
+/**
+ * HttpSignInResponse
+ */
+export const zHttpSignInResponse = z.object({
+    callback_url: z.string().nullable()
 });
 
 /**
@@ -3203,6 +3212,13 @@ export const zStandaloneSettingsResponse = z.object({
     appearance: zDeploymentAppearanceSchema.optional(),
     deployment_name: z.string(),
     history_enabled: z.boolean()
+});
+
+/**
+ * StartHttpSignInResponse
+ */
+export const zStartHttpSignInResponse = z.object({
+    authorization_url: z.string()
 });
 
 /**
@@ -5446,6 +5462,17 @@ export const zCreateHttpCredentialBody2 = zCreateHttpCredentialBody;
  */
 export const zCreateHttpCredentialResponse = zHttpCredentialResponse;
 
+/**
+ * Successful Response
+ */
+export const zGetHttpSignInResponse = zHttpSignInResponse;
+
+export const zFinishHttpSignInQuery = z.object({
+    state: z.string().optional().default(''),
+    code: z.string().max(8000).optional().default(''),
+    error: z.string().max(2000).optional().default('')
+});
+
 export const zDeleteHttpCredentialPath = z.object({
     credential_id: z.uuid()
 });
@@ -5465,6 +5492,15 @@ export const zUpdateHttpCredentialPath = z.object({
  * Successful Response
  */
 export const zUpdateHttpCredentialResponse = zHttpCredentialResponse;
+
+export const zStartHttpSignInPath = z.object({
+    credential_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zStartHttpSignInResponse2 = zStartHttpSignInResponse;
 
 export const zCreateHttpToolBody = zHttpToolRequest;
 

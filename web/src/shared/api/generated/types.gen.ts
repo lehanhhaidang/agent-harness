@@ -1902,7 +1902,7 @@ export type CreateHttpCredentialBody = {
      */
     name: string;
     /**
-     * `bearer`: token. `basic`: username, password. `header` and `query`: name, value. `headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, scope, client_auth (`header` or `body`).
+     * `bearer`: token. `basic`: username, password. `header` and `query`: name, value. `headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, scope, client_auth (`header` or `body`). `oauth2_user`: the same, and auth_url.
      */
     values: Values;
 };
@@ -3353,7 +3353,7 @@ export type Hosts = Array<string>;
  *
  * Where a request carries the credential.
  */
-export type HttpCredentialKind = 'bearer' | 'basic' | 'header' | 'headers' | 'query' | 'oauth2_client';
+export type HttpCredentialKind = 'bearer' | 'basic' | 'header' | 'headers' | 'query' | 'oauth2_client' | 'oauth2_user';
 
 /**
  * HttpCredentialResponse
@@ -3376,6 +3376,12 @@ export type HttpCredentialResponse = {
      * Name
      */
     name: string;
+    /**
+     * Signed In
+     *
+     * For `oauth2_user`: whether an admin signed in. Null for other kinds.
+     */
+    signed_in: boolean | null;
     /**
      * Updated At
      */
@@ -3408,6 +3414,18 @@ export type HttpCredentialUseResponse = {
      * Name
      */
     name: string;
+};
+
+/**
+ * HttpSignInResponse
+ */
+export type HttpSignInResponse = {
+    /**
+     * Callback Url
+     *
+     * Register it at the service; null until `PUBLIC_URL` is set.
+     */
+    callback_url: string | null;
 };
 
 /**
@@ -6773,6 +6791,16 @@ export type StartEvaluationBody = {
      * Variants
      */
     variants: Array<VariantBody>;
+};
+
+/**
+ * StartHttpSignInResponse
+ */
+export type StartHttpSignInResponse = {
+    /**
+     * Authorization Url
+     */
+    authorization_url: string;
 };
 
 /**
@@ -11822,6 +11850,51 @@ export type CreateHttpCredentialResponses = {
 
 export type CreateHttpCredentialResponse = CreateHttpCredentialResponses[keyof CreateHttpCredentialResponses];
 
+export type GetHttpSignInData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/console/api/http-credentials/oauth';
+};
+
+export type GetHttpSignInResponses = {
+    /**
+     * Successful Response
+     */
+    200: HttpSignInResponse;
+};
+
+export type GetHttpSignInResponse = GetHttpSignInResponses[keyof GetHttpSignInResponses];
+
+export type FinishHttpSignInData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * State
+         */
+        state?: string;
+        /**
+         * Code
+         */
+        code?: string;
+        /**
+         * Error
+         */
+        error?: string;
+    };
+    url: '/console/api/http-credentials/oauth/callback';
+};
+
+export type FinishHttpSignInErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FinishHttpSignInError = FinishHttpSignInErrors[keyof FinishHttpSignInErrors];
+
 export type DeleteHttpCredentialData = {
     body?: never;
     path: {
@@ -11881,6 +11954,36 @@ export type UpdateHttpCredentialResponses = {
 };
 
 export type UpdateHttpCredentialResponse = UpdateHttpCredentialResponses[keyof UpdateHttpCredentialResponses];
+
+export type StartHttpSignInData = {
+    body?: never;
+    path: {
+        /**
+         * Credential Id
+         */
+        credential_id: string;
+    };
+    query?: never;
+    url: '/console/api/http-credentials/{credential_id}/oauth/start';
+};
+
+export type StartHttpSignInErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartHttpSignInError = StartHttpSignInErrors[keyof StartHttpSignInErrors];
+
+export type StartHttpSignInResponses = {
+    /**
+     * Successful Response
+     */
+    200: StartHttpSignInResponse;
+};
+
+export type StartHttpSignInResponse2 = StartHttpSignInResponses[keyof StartHttpSignInResponses];
 
 export type CreateHttpToolData = {
     body: HttpToolRequest;

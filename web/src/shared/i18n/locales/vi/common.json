@@ -2435,6 +2435,16 @@
     "deleteHint": "Token đã lưu bị xoá. Bot vẫn còn trên nền tảng."
   },
   "httpCredentials": {
+    "service": "Dịch vụ",
+    "services": { "google": "Google (Sheets, Gmail)", "x": "X (Twitter)", "other": "Dịch vụ khác" },
+    "callbackHint": "Trước hết hãy tạo một ứng dụng ở dịch vụ đó, và nhập địa chỉ này làm địa chỉ chuyển hướng:",
+    "callbackMissing": "Đăng nhập cần địa chỉ công khai của máy chủ này. Hãy đặt PUBLIC_URL trước.",
+    "signIn": "Đăng nhập",
+    "signInAgain": "Đăng nhập lại",
+    "signedIn": "Đã đăng nhập",
+    "notSignedIn": "Chưa đăng nhập",
+    "signInDone": "Đã đăng nhập. Workflow dùng được thông tin này rồi.",
+    "signInFailed": "Đăng nhập không thành công.",
     "addHeader": "Thêm header",
     "clientAuth": { "header": "Header Authorization", "body": "Nội dung request" },
     "title": "Thông tin xác thực HTTP",
@@ -2447,6 +2457,7 @@
     "nameHint": "Để bạn dễ nhận ra, ví dụ \"API của shop\".",
     "kind": "Gửi dưới dạng",
     "kinds": {
+      "oauth2_user": "Đăng nhập bằng tài khoản (OAuth2)",
       "headers": "Nhiều header",
       "oauth2_client": "OAuth2 client credentials",
       "bearer": "Bearer token",
@@ -2455,6 +2466,7 @@
       "query": "Tham số query"
     },
     "fields": {
+      "auth_url": "Địa chỉ đăng nhập",
       "token_url": "Địa chỉ lấy token",
       "client_id": "Client id",
       "client_secret": "Client secret",

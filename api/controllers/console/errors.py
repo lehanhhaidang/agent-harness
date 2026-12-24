@@ -104,6 +104,7 @@ from services.http_credentials.contracts import (
     HttpCredentialSecretNeededError,
     HttpCredentialsError,
     InvalidHttpCredentialError,
+    SignInAddressMissingError,
 )
 from services.knowledge.contracts import (
     DocumentNotFoundError,
@@ -280,6 +281,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     HttpCredentialInUseError: (status.HTTP_409_CONFLICT, "http_credential_in_use"),
     HttpCredentialLimitError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "http_credential_limit_reached"),
     HttpCredentialSecretNeededError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "http_credential_secret_needed"),
+    SignInAddressMissingError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "public_url_not_set"),
     InvalidHttpCredentialError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_http_credential"),
     SetupAlreadyDoneError: (status.HTTP_409_CONFLICT, "setup_already_done"),
     InitPasswordRequiredError: (status.HTTP_403_FORBIDDEN, "init_password_required"),

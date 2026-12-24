@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from enums.http_credentials import HttpCredentialKind
 from enums.providers import FieldType
@@ -57,7 +58,16 @@ SCHEMAS: Mapping[HttpCredentialKind, tuple[FormField, ...]] = {
         ),
     ),
 }
+SCHEMAS = {
+    **SCHEMAS,
+    HttpCredentialKind.OAUTH2_USER: (
+        FormField(name="auth_url", label="Sign-in address", type=FieldType.TEXT, required=True),
+        *SCHEMAS[HttpCredentialKind.OAUTH2_CLIENT],
+    ),
+}
 """Every kind but `HEADERS`, whose fields are the headers themselves."""
+SIGN_IN_VALUES = frozenset({"refresh_token", "access_token"})
+"""Kept with an `OAUTH2_USER` credential once an admin signed in, and never shown."""
 
 _LABEL = r"[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?"
 _HOST = re.compile(rf"(?:\*\.{_LABEL}\.)?{_LABEL}(?:\.{_LABEL})*")
@@ -129,6 +139,8 @@ class HttpCredentialService:
                 _refuse_moved_masks(submitted, stored)
             schema = _schema(record.kind, submitted)
             values = _checked(record.kind, merge_and_validate(schema, submitted, stored))
+            if record.kind is HttpCredentialKind.OAUTH2_USER and values == _shown(stored):
+                values = stored  # nothing changed, so the sign-in still counts
         allowed = record.allowed_hosts if hosts is None else _hosts(hosts)
         elsewhere = _reaches_further(allowed, record.allowed_hosts) or values.get("token_url") != stored.get(
             "token_url"
@@ -160,13 +172,37 @@ class HttpCredentialService:
         key = f"{workspace_id}:{record.id}:{saved}"
         return HttpAuth(record.kind, record.allowed_hosts, self._values(workspace_id, record), key)
 
+    # ---------- the tokens of a sign-in (spec W11-03) ----------
+
+    def reload(self, key: str) -> HttpAuth:
+        """The credential `HttpAuth.key` names, as it is now. Raises `HttpCredentialNotFoundError`."""
+        return self.auth(*_named(key))
+
+    def keep(self, key: str, tokens: Mapping[str, str]) -> HttpAuth:
+        """Save tokens with the credential; its key changes. Raises `HttpCredentialNotFoundError`."""
+        workspace_id, credential_id = _named(key)
+        record = self.store.get(workspace_id, credential_id)
+        kept = {name: value for name, value in tokens.items() if name in SIGN_IN_VALUES}
+        values = {**_shown(self._values(workspace_id, record)), **kept}
+        change = HttpCredentialChange(
+            name=record.name,
+            allowed_hosts=record.allowed_hosts,
+            encrypted_values=self._encrypt(workspace_id, credential_id, values),
+        )
+        self.store.update(workspace_id, credential_id, change)
+        return self.auth(workspace_id, credential_id)
+
     # ---------- helpers ----------
 
     def _view(
         self, ws: WorkspaceId, record: HttpCredentialRecord, used_by: tuple[WorkflowUse, ...]
     ) -> HttpCredentialView:
         values = self._values(ws, record)
-        return HttpCredentialView(record, mask_values(_schema(record.kind, values), values), used_by)
+        signed_in = None
+        if record.kind is HttpCredentialKind.OAUTH2_USER:
+            signed_in = bool(SIGN_IN_VALUES & values.keys())
+            values = _shown(values)
+        return HttpCredentialView(record, mask_values(_schema(record.kind, values), values), used_by, signed_in)
 
     def _values(self, ws: WorkspaceId, record: HttpCredentialRecord) -> CredentialValues:
         decoded = json.loads(self.cipher.decrypt(record.encrypted_values, _context(ws, record.id)))
@@ -178,6 +214,15 @@ class HttpCredentialService:
 
 def _context(workspace_id: WorkspaceId, credential_id: HttpCredentialId) -> str:
     return f"http-credential:{workspace_id}:{credential_id}"
+
+
+def _shown(values: CredentialValues) -> dict[str, str]:
+    return {name: value for name, value in values.items() if name not in SIGN_IN_VALUES}
+
+
+def _named(key: str) -> tuple[WorkspaceId, HttpCredentialId]:
+    workspace_id, credential_id, _ = key.split(":")
+    return WorkspaceId(UUID(workspace_id)), HttpCredentialId(UUID(credential_id))
 
 
 def _name(name: str) -> str:
@@ -224,11 +269,16 @@ def _checked(kind: HttpCredentialKind, values: dict[str, str]) -> dict[str, str]
             raise InvalidHttpCredentialError("This header name cannot carry a credential.")
     if kind is HttpCredentialKind.BASIC and ":" in values["username"]:
         raise InvalidHttpCredentialError("The user name cannot contain a colon.")
-    if kind is HttpCredentialKind.OAUTH2_CLIENT and not _is_address(values["token_url"]):
-        raise InvalidHttpCredentialError("Enter the full token address, such as https://id.example.com/token.")
+    for name in ("token_url", "auth_url"):
+        if name in _schema_names(kind) and not _is_address(values[name]):
+            raise InvalidHttpCredentialError("Enter full addresses, such as https://id.example.com/token.")
     if not all(value.isascii() and value.isprintable() for value in _sent_as_is(kind, values)):
         raise InvalidHttpCredentialError("The secret has characters a header cannot carry.")
     return values
+
+
+def _schema_names(kind: HttpCredentialKind) -> set[str]:
+    return {field.name for field in SCHEMAS.get(kind, ())}
 
 
 def _header_names(kind: HttpCredentialKind, values: Mapping[str, str]) -> list[str]:

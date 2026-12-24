@@ -148,6 +148,7 @@
         "chat_restarted": "Người đó mở cuộc trò chuyện mới thay vì trả lời.",
         "unexpected_answer": "Dịch vụ trả về dữ liệu mà bước này không hiểu.",
         "unknown_lookup": "Danh sách này không tồn tại.",
+        "credential_sign_in_needed": "Hãy đăng nhập lại ở trang Kết nối. Chưa gửi gì đi.",
         "no_chat": "Không có cuộc chat nào khởi động lần chạy này nên không có ai để trả lời.",
         "chat_closed": "Cuộc chat không còn, bot đang tắt, hoặc người đó không còn được nhắn.",
         "reply_text_only": "Cuộc chat này chỉ nhận chữ, không nhận file hay nút.",

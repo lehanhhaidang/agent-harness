@@ -1,8 +1,11 @@
-"""Access tokens for the OAuth2 client credentials grant (RFC 6749, section 4.4; spec W10-06)."""
+"""Access tokens for OAuth2 credentials: the client credentials grant (RFC 6749, section 4.4; spec W10-06), and the
+account an admin signed in with (sections 4.1 and 6; spec W11-03)."""
 
 import base64
 import json
 import re
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Any, Protocol
 from urllib.parse import quote_plus
 
@@ -10,8 +13,9 @@ import httpx
 from redis import Redis
 
 from adapters.redis_keys import HTTP_TOKEN_PREFIX, redis_key
+from enums.http_credentials import HttpCredentialKind
 from libs.outbound_http import OutboundHttp, OutboundNetworkCheck, OutboundRefusedError
-from services.http_credentials.contracts import HttpAuth
+from services.http_credentials.contracts import HttpAuth, HttpSignInError
 from services.providers.contracts import CredentialCipher
 from services.workflows.run_contracts import HttpFailedError
 
@@ -48,28 +52,102 @@ class RedisTokenStore:
         self._redis.set(redis_key(HTTP_TOKEN_PREFIX, key), self._cipher.encrypt(token, _context(key)), ex=seconds)
 
 
+class SignInKeeper(Protocol):
+    """The saved credential behind an `HttpAuth`, found by its key."""
+
+    def reload(self, key: str) -> HttpAuth: ...
+
+    def keep(self, key: str, tokens: dict[str, str]) -> HttpAuth:
+        """Saves the tokens with it. Its key changes."""
+        ...
+
+
 class ClientTokens:
-    def __init__(self, outbound: OutboundHttp, network: OutboundNetworkCheck, store: TokenStore) -> None:
+    def __init__(
+        self,
+        outbound: OutboundHttp,
+        network: OutboundNetworkCheck,
+        store: TokenStore,
+        keeper: SignInKeeper | None = None,
+        lock: Callable[[str], AbstractContextManager[bool]] | None = None,
+    ) -> None:
         self._outbound = outbound
         self._network = network
         self._store = store
+        self._keeper = keeper
+        self._lock = lock
 
     def token(self, auth: HttpAuth, *, renew: bool = False) -> str:
-        """A kept token, or a new one. Raises `HttpFailedError` (`credential_token_failed`)."""
+        """A kept token, or a new one. Raises `HttpFailedError` (`credential_token_failed`,
+        `credential_sign_in_needed`)."""
         kept = None if renew else self._store.get(auth.key)
         if kept:
             return kept
-        token, seconds = self._ask(auth)
-        if seconds > 0:
-            self._store.put(auth.key, token, seconds)
-        return token
+        if auth.kind is HttpCredentialKind.OAUTH2_USER:
+            return self._renewed(auth, renew=renew)
+        form = {"grant_type": "client_credentials"}
+        if auth.values.get("scope"):
+            form["scope"] = auth.values["scope"]
+        answer = self._ask(auth, form)
+        self._put(auth.key, answer)
+        return answer["access_token"]
 
-    def _ask(self, auth: HttpAuth) -> tuple[str, int]:
+    def exchange(self, auth: HttpAuth, code: str, verifier: str, redirect_uri: str) -> None:
+        """Trade the code of a sign-in for tokens and keep them. Raises `HttpSignInError`."""
+        assert self._keeper is not None
+        form = {
+            "grant_type": "authorization_code",
+            "code": code,
+            "code_verifier": verifier,
+            "redirect_uri": redirect_uri,
+        }
+        try:
+            answer = self._ask(auth, form)
+        except HttpFailedError as error:
+            raise HttpSignInError(error.message) from error
+        self._keep(auth, answer)
+
+    def _renewed(self, auth: HttpAuth, *, renew: bool) -> str:
+        """One run at a time: many services spend a refresh token when it is used."""
+        if self._keeper is None or self._lock is None:
+            raise SIGN_IN_NEEDED
+        with self._lock(auth.key.rpartition(":")[0]) as held:
+            if not held:
+                raise _failed("Another run is still renewing the sign-in.", retryable=True)
+            now = self._keeper.reload(auth.key)
+            changed = now.key != auth.key
+            if (not renew or changed) and (kept := self._store.get(now.key)):
+                return kept
+            if lasting := now.values.get("access_token"):
+                return lasting
+            if not (refresh := now.values.get("refresh_token")):
+                raise SIGN_IN_NEEDED
+            try:
+                answer = self._ask(now, {"grant_type": "refresh_token", "refresh_token": refresh})
+            except HttpFailedError as error:
+                raise error if error.retryable else SIGN_IN_NEEDED from error
+            self._keep(now, answer)
+            return answer["access_token"]
+
+    def _keep(self, auth: HttpAuth, answer: dict[str, Any]) -> None:
+        """The refresh token goes to the credential before the access token is used, so a crash loses no sign-in."""
+        assert self._keeper is not None
+        refresh = answer.get("refresh_token")
+        if isinstance(refresh, str) and refresh:
+            if refresh != auth.values.get("refresh_token"):
+                auth = self._keeper.keep(auth.key, {"refresh_token": refresh})
+        elif not auth.values.get("refresh_token") and answer.get("expires_in") is None:
+            auth = self._keeper.keep(auth.key, {"access_token": answer["access_token"]})
+        self._put(auth.key, answer)
+
+    def _put(self, key: str, answer: dict[str, Any]) -> None:
+        if (seconds := _seconds(answer.get("expires_in"))) > 0:
+            self._store.put(key, answer["access_token"], seconds)
+
+    def _ask(self, auth: HttpAuth, form: dict[str, str]) -> dict[str, Any]:
+        """The token server's answer; its `access_token` is one a header can carry."""
         values = auth.values
         headers = {"Accept": "application/json"}
-        form = {"grant_type": "client_credentials"}
-        if values.get("scope"):
-            form["scope"] = values["scope"]
         if values.get("client_auth") == "body":
             form |= {"client_id": values["client_id"], "client_secret": values["client_secret"]}
         else:
@@ -83,7 +161,7 @@ class ClientTokens:
         token = answer.get("access_token")
         if not isinstance(token, str) or not token or not (token.isascii() and token.isprintable()):
             raise _failed("The token server sent no token.")
-        return token, _seconds(answer.get("expires_in"))
+        return answer
 
     def _post(self, url: str, headers: dict[str, str], form: dict[str, str]) -> tuple[int, dict[str, Any]]:
         try:
@@ -114,6 +192,14 @@ def _context(key: str) -> str:
 def _failed(message: str, *, retryable: bool = False) -> HttpFailedError:
     """The API itself was not called, so nothing was done there."""
     return HttpFailedError(message, may_have_acted=False, code="credential_token_failed", retryable=retryable)
+
+
+SIGN_IN_NEEDED = HttpFailedError(
+    "Sign in again on the Connections page. Nothing was sent.",
+    may_have_acted=False,
+    code="credential_sign_in_needed",
+    retryable=False,
+)
 
 
 def _object(data: bytes) -> dict[str, Any]:

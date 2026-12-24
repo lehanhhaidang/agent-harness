@@ -62,6 +62,8 @@ class HttpCredentialView:
     values: Mapping[str, str]
     """Secret values masked; send a masked value back to keep it."""
     used_by: tuple[WorkflowUse, ...]
+    signed_in: bool | None = None
+    """For a credential that signs in with a browser; None for every other kind."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +116,18 @@ class HttpCredentialInUseError(HttpCredentialsError):
         names = ", ".join(use.name for use in used_by)
         super().__init__(f"This credential is in use by {names}. Stop using it there first.")
         self.used_by = used_by
+
+
+class SignInAddressMissingError(HttpCredentialsError):
+    message = "Signing in needs the public address of this server (PUBLIC_URL)."
+
+
+class HttpSignInError(HttpCredentialsError):
+    message = "The sign-in did not succeed."
+
+
+class HttpSignInExpiredError(HttpSignInError):
+    message = "This sign-in is no longer valid. Start it again."
 
 
 # ---------- ports ----------

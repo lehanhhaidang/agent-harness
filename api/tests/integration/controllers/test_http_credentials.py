@@ -1,7 +1,9 @@
 """Saved HTTP credentials end to end: real PostgreSQL, a fake web service, inline workers."""
 
 import logging
+from dataclasses import replace
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 import httpx
 import pytest
@@ -159,3 +161,94 @@ def test_a_token_is_kept_encrypted_and_used_again(client: TestClient, monkeypatc
     [name] = list(redis.scan_iter("http:token:*"))
     assert "token-0123456789" not in str(redis.get(name))
     assert 3000 < redis.ttl(name) <= 3540
+
+
+SIGNS_IN = {
+    "auth_url": "https://id.shop.vn/authorize?access_type=offline",
+    "token_url": "https://id.shop.vn/token",
+    "client_id": "app",
+    "client_secret": SECRET,
+    "scope": "orders.read",
+}
+
+
+@pytest.fixture
+def signing_in(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
+    """The forms the token server got."""
+    forms: list[dict[str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "id.shop.vn":
+            return httpx.Response(200, json={"sent": request.headers["authorization"]})
+        forms.append(dict(parse_qsl(request.content.decode())))
+        tokens = {"access_token": "access-0123456789", "refresh_token": "refresh-0123456789", "expires_in": 3600}
+        return httpx.Response(200, json=tokens)
+
+    monkeypatch.setattr(
+        GuardedOutboundHttp, "client", lambda _self: httpx.Client(transport=httpx.MockTransport(answer))
+    )
+    app: Any = client.app
+    services: ApplicationServices = app.state.services
+    app.state.services = replace(
+        services, http_sign_in=replace(services.http_sign_in, public_url="https://harness.test")
+    )
+    return forms
+
+
+def start(client: TestClient, csrf: dict[str, str], credential: str) -> dict[str, str]:
+    started = client.post(f"{CREDENTIALS}/{credential}/oauth/start", headers=csrf)
+    assert started.status_code == 200, started.text
+    url = started.json()["authorization_url"]
+    assert url.startswith("https://id.shop.vn/authorize?access_type=offline&")
+    return dict(parse_qsl(urlsplit(url).query))
+
+
+def test_signing_in_with_a_browser(client: TestClient, signing_in: list[dict[str, str]]) -> None:
+    csrf, _ = setup(client, [])
+    created = save(client, csrf, kind="oauth2_user", values=SIGNS_IN).json()
+    assert created["signed_in"] is False
+    callback = "https://harness.test/console/api/http-credentials/oauth/callback"
+    assert client.get(f"{CREDENTIALS}/oauth").json() == {"callback_url": callback}
+
+    asked = start(client, csrf, created["id"])
+    assert (asked["redirect_uri"], asked["scope"], asked["code_challenge_method"]) == (callback, "orders.read", "S256")
+    back = f"{CREDENTIALS}/oauth/callback"
+    done = client.get(back, params={"state": asked["state"], "code": "c1"}, follow_redirects=False)
+    assert (done.status_code, done.headers["location"]) == (303, "https://harness.test/connections?http_signed_in=1")
+    again = client.get(back, params={"state": asked["state"], "code": "c1"}, follow_redirects=False)
+    assert "http_sign_in_error=http_sign_in_expired" in again.headers["location"]
+
+    [listed] = client.get(CREDENTIALS).json()
+    assert listed["signed_in"] is True
+    assert "refresh" not in str(listed)
+    result = run(client, csrf, fetching(client, csrf, credential_id=created["id"]))
+    assert by_key(result)["fetch"]["outputs"]["items"][0]["json"]["body"] == {"sent": "Bearer ***"}
+    assert len(signing_in) == 1
+
+    edit = f"{CREDENTIALS}/{created['id']}"
+    renamed = client.patch(edit, json={"name": "Orders"}, headers=csrf)
+    assert renamed.json()["signed_in"] is True
+    masked = {**renamed.json()["values"], "scope": "orders.write"}
+    assert client.patch(edit, json={"values": masked}, headers=csrf).json()["signed_in"] is False
+
+
+def test_a_sign_in_that_cannot_go_on(client: TestClient, signing_in: list[dict[str, str]]) -> None:
+    csrf, _ = setup(client, [])
+    header = save(client, csrf).json()["id"]
+    refused = client.post(f"{CREDENTIALS}/{header}/oauth/start", headers=csrf)
+    assert (refused.status_code, refused.json()["code"]) == (422, "invalid_http_credential")
+
+    created = save(client, csrf, "Orders", kind="oauth2_user", values=SIGNS_IN).json()["id"]
+    asked = start(client, csrf, created)
+    said_no = {"state": asked["state"], "error": "access_denied"}
+    back = client.get(f"{CREDENTIALS}/oauth/callback", params=said_no, follow_redirects=False)
+    assert "access_denied" in back.headers["location"]
+
+    asked = start(client, csrf, created)
+    client.patch(f"{CREDENTIALS}/{created}", json={"name": "Changed meanwhile"}, headers=csrf)
+    back = client.get(
+        f"{CREDENTIALS}/oauth/callback", params={"state": asked["state"], "code": "c"}, follow_redirects=False
+    )
+    assert ("http_sign_in_expired" in back.headers["location"], signing_in) == (True, [])
+    result = run(client, csrf, fetching(client, csrf, credential_id=created))
+    assert by_key(result)["fetch"]["error_code"] == "credential_sign_in_needed"
