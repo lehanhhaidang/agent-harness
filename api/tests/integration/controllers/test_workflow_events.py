@@ -55,3 +55,15 @@ def test_how_the_connection_is(client: TestClient) -> None:
     found = client.get(url).json()
     assert datetime.fromisoformat(found.pop("since")) == now
     assert found == {"status": "retrying", "code": "stream_refused", "detail": "HTTP 404", "skipped": 3}
+
+
+def test_start_settings_survive_an_export(client: TestClient) -> None:
+    csrf, _ = setup(client)
+    start = {"chat": {"history": 5}, **SSE}
+    workflow = client.post(BASE, json={"name": "Chatty"}, headers=csrf).json()
+    client.put(f"{BASE}/{workflow['id']}/draft", json={"graph": graph(start)}, headers=csrf)
+    package = client.get(f"/console/api/workflow-resources/packages/{workflow['id']}").json()
+    assert package["dependencies"] == []
+    assert package["graph"]["nodes"][0]["settings"] == start
+    preview = client.post("/console/api/workflow-resources/preview", json=package, headers=csrf)
+    assert preview.status_code == 200, preview.text

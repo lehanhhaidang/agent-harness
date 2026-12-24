@@ -10,6 +10,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from domain.workflows.chat import is_chat_trigger
 from domain.workflows.checks import publish_problems
 from domain.workflows.graph import GraphShapeError, dump, parse
 from domain.workflows.nodes import REGISTRY
@@ -94,13 +95,15 @@ def _walk(value: Any, replace: Callable[[str, Any], Any], *, export: bool = Fals
         return [_walk(v, replace, export=export) for v in value]
     if not isinstance(value, dict):
         return value
-    result = {}
+    result: dict[str, Any] = {}
     for key, child in value.items():
         if key in _RUNTIME and export:
             continue
         if _PRIVATE.fullmatch(key.replace("-", "_")) or key in _RUNTIME:
             raise PackageError("secret_in_package", "settings")
-        if key in _SLOTS and child and not (key == "chat" and str(child).startswith("{{")):
+        if key == "chat" and isinstance(child, dict) and is_chat_trigger(child):
+            result[key] = child  # Start's settings for chat messages, not a chat to send to
+        elif key in _SLOTS and child and not (key == "chat" and str(child).startswith("{{")):
             kind = "workflow_id" if key == "error_workflow_id" else key
             result[key] = [replace(kind, c) for c in child] if isinstance(child, list) else replace(kind, child)
         else:
