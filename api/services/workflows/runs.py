@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID, uuid4, uuid5
 
 from domain.inputs.forms import InputProblemError, check_values
+from domain.workflows.chat import NO_MESSAGE, ChatTrigger, chat_trigger, message_of
 from domain.workflows.checks import publish_problems
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
 from domain.workflows.graph import (
@@ -62,6 +63,8 @@ from services.workflows.run_contracts import (
     AgentStart,
     AlreadyQueuedError,
     Attempt,
+    ChatAnswering,
+    ChatStart,
     ClientRun,
     ClientStart,
     ConversationWriter,
@@ -175,6 +178,8 @@ class WorkflowRunService:
     """Told that a run an agent started has ended, for a chat that may wait for it (spec W10-03)."""
     posts: ConversationWriter | None = None
     """Adds what a background run reports to the conversation it was started from (spec W10-03b)."""
+    answers: ChatAnswering | None = None
+    """Answers the chat message that started a run (spec W10-10)."""
 
     # ---------- the Admin UI ----------
 
@@ -267,7 +272,9 @@ class WorkflowRunService:
         results = self.runs.latest_results(owner, self.steps.limits.reuse_runs)
         plan, execution = planner.plan(request, self.runs.pins(owner), results)
         start = (
-            self._start_outputs(graph, StartRequest(request.inputs, request.body, True), RunTrigger.TEST)
+            self._start_outputs(
+                graph, StartRequest(request.inputs, request.body, True, request.message), RunTrigger.TEST
+            )
             if _start_of(graph).key in plan.keys(Source.EXECUTE)
             else {}
         )
@@ -364,6 +371,7 @@ class WorkflowRunService:
             "time": self.clock().isoformat(),
             "trigger": trigger.value,
             "caller": dict(NO_CALLER),
+            "message": dict(NO_MESSAGE) if request.message is None else message_of(request.message, channel="test"),
         }
 
     def recent(
@@ -519,7 +527,7 @@ class WorkflowRunService:
     def _skip_schedule(self, target: TriggerTarget, graph: Graph, reason: str) -> None:
         """Leave a line in the history, so that a schedule that starts nothing does not look broken."""
         start = {"inputs": {}, "body": {}, "time": self.clock().isoformat(), "trigger": RunTrigger.SCHEDULE.value}
-        start["caller"] = dict(NO_CALLER)
+        start |= {"caller": dict(NO_CALLER), "message": dict(NO_MESSAGE)}
         version = target.published_version
         self.runs.create(
             target.workspace_id,
@@ -534,16 +542,37 @@ class WorkflowRunService:
         """Queue the published version for a tool call. The same `reserved_id` again is the run it started.
 
         Raises `WorkflowOffError`, `InvalidInputsError`, `TooManyRunsError`, or another `WorkflowsError`."""
-        execution = {"ancestors": list(start.chain), "origin": dict(start.origin)}
+        execution: dict[str, Any] = {"ancestors": list(start.chain), "origin": dict(start.origin)}
+        if conversation := start.origin.get("conversation_id"):
+            execution["chat"] = conversation
         return self._start_called(start, RunTrigger.AGENT, execution, start.report)
 
     def start_for_client(self, start: ClientStart) -> WorkflowRunId:
         """The same for a server with an API key, who may be waiting for the end. Raises as `start_for_agent`."""
         return self._start_called(start, start.trigger, {"client": dict(start.client), "awaited": True})
 
+    def chat_trigger(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> ChatTrigger | None:
+        """How chat messages start the published workflow; None when it is off or they do not."""
+        try:
+            return chat_trigger(self._callable(workspace_id, workflow_id)[1])
+        except WorkflowsError:
+            return None
+
+    def start_for_chat(self, start: ChatStart) -> WorkflowRunId:
+        """The same for a message to the workflow's bot. Raises as `start_for_agent`."""
+        execution = {"chat": str(start.report.conversation_id)}
+        return self._start_called(start, RunTrigger.CHAT, execution, start.report)
+
+    def _callable(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> tuple[TriggerTarget, Graph]:
+        summary = self.workflows.get(workspace_id, workflow_id).summary
+        if not summary.enabled or summary.published_version is None:
+            raise WorkflowOffError
+        target = TriggerTarget(workspace_id, workflow_id, True, summary.published_version, None)
+        return target, self._published(target)
+
     def _start_called(
         self,
-        start: AgentStart | ClientStart,
+        start: AgentStart | ClientStart | ChatStart,
         trigger: RunTrigger,
         execution: Mapping[str, Any],
         report: Report | None = None,
@@ -551,21 +580,21 @@ class WorkflowRunService:
         reserved = start.reserved_id
         if reserved is not None and self.runs.load(reserved) is not None:
             return reserved
-        summary = self.workflows.get(start.workspace_id, start.workflow_id).summary
-        if not summary.enabled or summary.published_version is None:
-            raise WorkflowOffError
-        target = TriggerTarget(start.workspace_id, start.workflow_id, True, summary.published_version, None)
-        graph = self._published(target)
+        target, graph = self._callable(start.workspace_id, start.workflow_id)
+        if isinstance(start, ChatStart):
+            given = {"message": start.message}
+        else:
+            given = {"inputs": _checked_inputs(graph, start.inputs)}
         try:
             return self._start_system(
                 target,
                 graph,
                 trigger,
                 reserved_id=reserved,
-                inputs=_checked_inputs(graph, start.inputs),
                 caller=start.caller,
                 execution=execution,
                 report=report,
+                **given,
             )
         except AlreadyQueuedError:
             if reserved is None:
@@ -625,8 +654,8 @@ class WorkflowRunService:
         report: Report | None = None,
         **given: Mapping[str, Any],
     ) -> WorkflowRunId:
-        """`given` is what the run starts with: a call's `body`, a form's `inputs`, an agent's `caller`; and the
-        run's `execution`."""
+        """`given` is what the run starts with: a call's `body`, a form's `inputs`, an agent's `caller`, a chat
+        `message`; and the run's `execution`."""
         if self.runs.count_queued(target.workspace_id, target.workflow_id) >= self.steps.limits.max_queued:
             raise TooManyRunsError
         start = {
@@ -635,6 +664,7 @@ class WorkflowRunService:
             "time": self.clock().isoformat(),
             "trigger": trigger.value,
             "caller": dict(given.get("caller", NO_CALLER)),
+            "message": dict(given.get("message", NO_MESSAGE)),
         }
         new = NewRun(
             target.workflow_id,
@@ -743,9 +773,24 @@ class WorkflowRunService:
         if self.posts is None or run is None or run.report is None or run.summary.status not in TERMINAL:
             return
         succeeded = run.summary.status is WorkflowRunStatus.SUCCEEDED
+        if run.report.chat_run_id is not None:
+            if self.answers is None:
+                return
+            text = run.report.answer(succeeded=succeeded, outputs={} if self._replied(run) else run.outputs)
+            self.answers.finish(run.report.chat_run_id, text, succeeded=succeeded)
+            self.runs.mark_reported(run_id)
+            return
         text = run.report.written(succeeded=succeeded, outputs=run.outputs)
         self.posts.post(run.workspace_id, run.report.conversation_id, run_id, text)
         self.runs.mark_reported(run_id)
+
+    def _replied(self, run: RunRecord) -> bool:
+        """Whether a Reply step of the run already answered."""
+        replies = {n["key"] for n in run.graph.get("nodes", []) if n.get("type") == NodeType.REPLY}
+        return any(
+            n.status is NodeRunStatus.SUCCEEDED and n.key.rpartition(":")[2] in replies
+            for n in self.runs.node_states(run.summary.id)
+        )
 
     def continue_after(self, waiting_on: UUID) -> None:
         """An agent run or a request a node waits on has ended: queue its run again."""
@@ -889,6 +934,8 @@ class WorkflowRunService:
             linked=_linked(graph, node),
             graph=graph,
             ports=ports,
+            chat=UUID(chat) if (chat := run.execution.get("chat")) else None,
+            is_test=run.summary.trigger is RunTrigger.TEST,
         )
         execute = partial(self._contain, run, node, step, nodes) if is_container(node) else None
         return self._try(run, node, step, execute or partial(self._execute, run, node, step, earlier), inside)
@@ -1071,10 +1118,12 @@ class WorkflowRunService:
             graph = parse(raw, self.graph_limits.max_nodes(run.workspace_id))
             request = StartRequest(inputs=fill_all(step.settings.get("inputs", {}), step.scope))
             start = self._start_outputs(graph, request, run.summary.trigger)
-            start["caller"] = run.start.get("caller", start["caller"])
+            start |= {name: run.start[name] for name in ("caller", "message") if name in run.start}
         except (GraphShapeError, WorkflowsError, VariableMissingError) as exc:
             raise NodeFailedError("invalid_child_workflow") from exc
         execution = {"parent_id": str(run.summary.id), "ancestors": chain}
+        if chat := run.execution.get("chat"):
+            execution["chat"] = chat
         new = NewRun(
             workflow_id,
             version,
@@ -1255,6 +1304,8 @@ def _without_running(run: RunRecord, node: Node, ports: Mapping[str, Mapping[str
 
 def _unknown_outcome(node: Node) -> NodeFailedError | None:
     """The failure of a step whose action may have happened, or None when running it again is safe."""
+    if node.type is NodeType.REPLY:
+        return DELIVERY_UNKNOWN
     if node.type is NodeType.SEND:
         return None if node.settings.get("operation") == "edit" else DELIVERY_UNKNOWN
     if node.type is NodeType.LOOP:

@@ -57,7 +57,7 @@ class SqlWorkflowAgentStore:
             if app is None:
                 app = App(
                     workspace_id=workspace_id,
-                    name=f"Workflow {str(workflow_id)[:8]} {node_key}",
+                    name=f"Workflow {workflow_id} {node_key}",
                     managed=MANAGED_WORKFLOW_AGENT,
                     workflow_id=workflow_id,
                     workflow_node=node_key,

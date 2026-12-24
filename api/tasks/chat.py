@@ -22,7 +22,7 @@ def run_chat(run_id: str) -> None:
     services = task_services()
     run = RunId(UUID(run_id))
     try:
-        services.chat_runs.execute(run)
+        answer_message(services, run)
     except Exception:
         # Adapter boundary: any unexpected failure still ends the run with one terminal error event.
         logger.exception("chat run %s failed unexpectedly", run_id)
@@ -53,6 +53,12 @@ def compact_conversation(run_id: str) -> None:
     """Summarize the older turns of a finished run's conversation (spec P4-15). Not retried: the next answer asks
     again."""
     task_services().chat_memory.compact(RunId(UUID(run_id)))
+
+
+def answer_message(services: ApplicationServices, run: RunId) -> None:
+    """A message to a workflow's bot starts the workflow; every other one is answered by its agent."""
+    if not services.workflow_chats.take(run):
+        services.chat_runs.execute(run)
 
 
 def _reply_in_channel(services: ApplicationServices, run: RunId) -> None:

@@ -100,6 +100,7 @@ export const CAN_FAIL: Partial<Record<NodeKind, boolean>> = {
   tool: true,
   knowledge: true,
   send: false,
+  reply: false,
 };
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
@@ -127,6 +128,7 @@ export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {
   ask: { kind: "approval", message: "", wait_hours: 24 },
   template: { text: "" },
   send: { connection_id: "", chat: "", message: "", format: "markdown" },
+  reply: { message: "", format: "markdown" },
   end: { outputs: [] },
 };
 
@@ -331,6 +333,20 @@ export function variablesInside(graph: Graph, container: GraphNode): string[] {
   return [...loopNames(container), ...variablesOf(graph, new Set(inside.map((node) => node.key)))];
 }
 
+/** What a chat message carries; the API's `NO_MESSAGE` has every field. */
+const MESSAGE_FIELDS = [
+  "text",
+  "command",
+  "args",
+  "history",
+  "sender.id",
+  "sender.name",
+  "sender.username",
+  "channel",
+  "conversation_id",
+  "message_id",
+];
+
 function variablesOf(graph: Graph, before: ReadonlySet<string>): string[] {
   const names: string[] = [];
   for (const node of graph.nodes) {
@@ -343,6 +359,8 @@ function variablesOf(graph: Graph, before: ReadonlySet<string>): string[] {
         node.settings.inputs as { properties?: Record<string, unknown> } | undefined
       )?.properties;
       for (const name of Object.keys(properties ?? {})) names.push(`${node.key}.inputs.${name}`);
+      if (node.settings.chat)
+        for (const path of MESSAGE_FIELDS) names.push(`${node.key}.message.${path}`);
     }
     if (canFail(node) && node.settings.on_error === "branch") {
       names.push(`${node.key}.error.code`, `${node.key}.error.message`);

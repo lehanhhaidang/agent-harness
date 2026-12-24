@@ -71,7 +71,29 @@ export const LIMITS = {
 
 /** Every problem of `graph`: how its steps connect, then each step's settings and variables. */
 export function checkGraph(graph: Graph): Problem[] {
-  return [...structureProblems(graph), ...graph.nodes.flatMap((node) => nodeProblems(graph, node))];
+  return [
+    ...structureProblems(graph),
+    ...graph.nodes.flatMap((node) => nodeProblems(graph, node)),
+    ...chatProblems(graph),
+  ];
+}
+
+/** What would leave the person who wrote without an answer, or the run without its inputs. */
+function chatProblems(graph: Graph): Problem[] {
+  const start = graph.nodes.find((node) => node.type === "start");
+  if (!start || (start.settings.chat ?? null) === null) return [];
+  const answers = graph.nodes.some(
+    ({ type, settings, disabled }) =>
+      !disabled &&
+      (type === "reply" ||
+        (type === "end" && Array.isArray(settings.outputs) && settings.outputs.length > 0)),
+  );
+  const inputs = start.settings.inputs;
+  const required = isObject(inputs) && Array.isArray(inputs.required) && inputs.required.length > 0;
+  return [
+    ...(answers ? [] : [problem("chat_never_answers", start.key, "chat")]),
+    ...(required ? [problem("chat_has_no_fields", start.key, "inputs")] : []),
+  ];
 }
 
 // ---------- structure ----------
@@ -348,12 +370,33 @@ function formProblems({ form, inputs }: Settings): Found[] {
   return [...(ok ? [] : ["form"]), ...(asks ? [] : [["inputs", "form_needs_fields"] as Found])];
 }
 
+const CHAT_SETTINGS = ["history", "on_busy", "queue_limit", "failed_text"];
+
+function chatOk(chat: unknown): boolean {
+  if (!isObject(chat)) return false;
+  const within = (value: unknown, least: number, most: number) =>
+    value === undefined ||
+    (Number.isInteger(value) && Number(value) >= least && Number(value) <= most);
+  const text = chat.failed_text === undefined ? "" : chat.failed_text;
+  return (
+    Object.keys(chat).every((name) => CHAT_SETTINGS.includes(name)) &&
+    within(chat.history, 0, 50) &&
+    within(chat.queue_limit, 1, 100) &&
+    ["queue", "parallel", "skip"].includes(
+      String(chat.on_busy === undefined ? "queue" : chat.on_busy),
+    ) &&
+    typeof text === "string" &&
+    text.length <= 2000
+  );
+}
+
 function startProblems(settings: Settings): Found[] {
   const found: Found[] = [];
   if (settings.inputs !== undefined && settings.inputs !== null && !formOk(settings.inputs))
     found.push("inputs");
   if (typeof or(settings.webhook, false) !== "boolean") found.push("webhook");
   found.push(...webhookProblems(settings));
+  if ((settings.chat ?? null) !== null && !chatOk(settings.chat)) found.push("chat");
   found.push(...formProblems(settings));
   const schedule = settings.schedule;
   if (schedule === undefined || schedule === null) return found;
@@ -548,14 +591,26 @@ const SEND_OPERATIONS = ["send", "edit"];
 
 function sendProblems(settings: Settings): Found[] {
   const found: Found[] = missing(settings, "connection_id", "chat", "message");
+  found.push(...messageProblems(settings));
+  if (typeof or(settings.mention_everyone, false) !== "boolean") found.push("mention_everyone");
+  if (!SEND_OPERATIONS.includes(String(or(settings.operation, "send")))) found.push("operation");
+  if (settings.operation === "edit") found.push(...missing(settings, "message_id"));
+  return found;
+}
+
+function replyProblems(settings: Settings): Found[] {
+  return [...missing(settings, "message"), ...messageProblems(settings)];
+}
+
+/** How a message to a chat app looks. */
+function messageProblems(settings: Settings): Found[] {
+  const found: Found[] = [];
   if (!SEND_FORMATS.includes(String(or(settings.format, "markdown")))) found.push("format");
   if (typeof or(settings.file, "") !== "string") found.push("file");
-  for (const flag of ["mention_everyone", "caption", "silent"]) {
+  for (const flag of ["caption", "silent"]) {
     if (typeof or(settings[flag], false) !== "boolean") found.push(flag);
   }
   if (!SEND_FILE_AS.includes(String(or(settings.file_as, "document")))) found.push("file_as");
-  if (!SEND_OPERATIONS.includes(String(or(settings.operation, "send")))) found.push("operation");
-  if (settings.operation === "edit") found.push(...missing(settings, "message_id"));
   if (!buttonsOk(or(settings.buttons, []))) found.push("buttons");
   return found;
 }
@@ -604,6 +659,7 @@ const CHECKS: Record<NodeKind, (settings: Settings) => Found[]> = {
   ask: askProblems,
   template: templateProblems,
   send: sendProblems,
+  reply: replyProblems,
   end: endProblems,
 };
 

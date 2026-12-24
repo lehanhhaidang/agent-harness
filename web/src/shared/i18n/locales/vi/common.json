@@ -1997,6 +1997,7 @@
       "execute_workflow": "Chạy quy trình",
       "stop_error": "Dừng với lỗi",
       "respond_to_webhook": "Trả lời webhook",
+      "reply": "Trả lời trong chat",
       "no_op": "Bỏ qua",
       "switch": "Rẽ nhiều nhánh"
     },
@@ -2022,6 +2023,7 @@
       "skipped": "Bỏ qua"
     },
     "triggers": {
+      "chat": "Tin nhắn chat",
       "manual": "Chạy tay",
       "test": "Chạy thử",
       "schedule": "Theo lịch",
@@ -2058,6 +2060,8 @@
       "missedSkip": "Bỏ qua",
       "skipIfRunning": "Bỏ qua nếu lần trước chưa xong",
       "webhook": "Từ webhook",
+      "chat": "Từ tin nhắn chat",
+      "chatHint": "Mỗi tin nhắn gửi tới bot đã kết nối tạo một lần chạy, và lần chạy đó trả lời tin nhắn.",
       "webhookAddress": "Địa chỉ webhook",
       "form": "Từ form",
       "formHint": "Một trang công khai hỏi các trường nhập ở trên. Ai có địa chỉ cũng gửi được.",
@@ -2244,6 +2248,29 @@
       "empty": "Không còn gì chặn việc xuất bản.",
       "hint": "Sửa các mục này trước khi xuất bản. Bấm một mục để mở bước đó.",
       "workflow": "Workflow"
+    },
+    "chat": {
+      "onBusy": "Khi tin nhắn trước chưa trả lời xong",
+      "onBusyHint": "Tính riêng cho từng cuộc trò chuyện.",
+      "busy": {
+        "queue": "Đợi xong rồi trả lời",
+        "skip": "Báo là đang bận",
+        "parallel": "Trả lời cả hai cùng lúc"
+      },
+      "queueLimit": "Số tin nhắn được đợi",
+      "history": "Số tin nhắn trước đó kèm theo",
+      "historyHint": "Đọc bằng {{example}}.",
+      "failedText": "Nói gì khi lần chạy lỗi",
+      "failedTextHint": "Để trống sẽ dùng một câu ngắn có sẵn.",
+      "bots": "Bot",
+      "botsHint": "Thay đổi ở đây có hiệu lực ngay. Bot trả lời khi workflow đã phát hành và đang bật.",
+      "connect": "Kết nối bot",
+      "connectNow": "Kết nối",
+      "connectHint": "Mỗi bot chỉ phục vụ một agent hoặc một workflow.",
+      "bot": "Bot",
+      "replyHint": "Trả lời vào cuộc chat đã khởi động lần chạy, hoặc cuộc chat mà agent gọi nó đang nói. Chạy thử không gửi gì.",
+      "testMessage": "Tin nhắn",
+      "testMessageHint": "Nội dung một người sẽ nhắn cho bot. Chạy thử không gửi lại gì."
     },
     "send": {
       "operation": "Việc cần làm",

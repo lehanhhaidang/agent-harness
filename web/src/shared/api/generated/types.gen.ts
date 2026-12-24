@@ -2533,6 +2533,12 @@ export type DraftTest = {
     inputs?: {
         [key: string]: unknown;
     };
+    /**
+     * Message
+     *
+     * A chat message that starts the test.
+     */
+    message?: string | null;
     mode?: Mode;
     /**
      * Plan Id
@@ -4571,6 +4577,28 @@ export type NewSigningKeyBody = {
 };
 
 /**
+ * NewWorkflowBotBody
+ */
+export type NewWorkflowBotBody = {
+    /**
+     * Who may write to it. Chosen every time: a message acts.
+     */
+    access_mode: ChannelAccessMode;
+    /**
+     * Allowed Users
+     */
+    allowed_users?: Array<AllowedChannelUserSchema>;
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+    /**
+     * Welcome Message
+     */
+    welcome_message?: string | null;
+};
+
+/**
  * NodeDefinitionResponse
  */
 export type NodeDefinitionResponse = {
@@ -4679,7 +4707,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'reply' | 'end';
 
 /**
  * OfferedWorkflowResponse
@@ -6082,7 +6110,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp' | 'chat';
 
 /**
  * SandboxLimitsModel
@@ -7944,6 +7972,27 @@ export type WorkflowAnswerBody = {
     content?: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * WorkflowBotPatchBody
+ *
+ * Only the sent fields change.
+ */
+export type WorkflowBotPatchBody = {
+    access_mode?: ChannelAccessMode | null;
+    /**
+     * Allowed Users
+     */
+    allowed_users?: Array<AllowedChannelUserSchema> | null;
+    /**
+     * Enabled
+     */
+    enabled?: boolean | null;
+    /**
+     * Welcome Message
+     */
+    welcome_message?: string | null;
 };
 
 /**
@@ -15302,6 +15351,136 @@ export type RenameWorkflowResponses = {
 };
 
 export type RenameWorkflowResponse = RenameWorkflowResponses[keyof RenameWorkflowResponses];
+
+export type ListWorkflowBotsData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/chats';
+};
+
+export type ListWorkflowBotsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkflowBotsError = ListWorkflowBotsErrors[keyof ListWorkflowBotsErrors];
+
+export type ListWorkflowBotsResponses = {
+    /**
+     * Response List Workflow Bots
+     *
+     * Successful Response
+     */
+    200: Array<DeploymentResponse>;
+};
+
+export type ListWorkflowBotsResponse = ListWorkflowBotsResponses[keyof ListWorkflowBotsResponses];
+
+export type ConnectWorkflowBotData = {
+    body: NewWorkflowBotBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/chats';
+};
+
+export type ConnectWorkflowBotErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConnectWorkflowBotError = ConnectWorkflowBotErrors[keyof ConnectWorkflowBotErrors];
+
+export type ConnectWorkflowBotResponses = {
+    /**
+     * Successful Response
+     */
+    201: DeploymentResponse;
+};
+
+export type ConnectWorkflowBotResponse = ConnectWorkflowBotResponses[keyof ConnectWorkflowBotResponses];
+
+export type RemoveWorkflowBotData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Bot Id
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/chats/{bot_id}';
+};
+
+export type RemoveWorkflowBotErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveWorkflowBotError = RemoveWorkflowBotErrors[keyof RemoveWorkflowBotErrors];
+
+export type RemoveWorkflowBotResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveWorkflowBotResponse = RemoveWorkflowBotResponses[keyof RemoveWorkflowBotResponses];
+
+export type UpdateWorkflowBotData = {
+    body: WorkflowBotPatchBody;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Bot Id
+         */
+        bot_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflows/{workflow_id}/chats/{bot_id}';
+};
+
+export type UpdateWorkflowBotErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateWorkflowBotError = UpdateWorkflowBotErrors[keyof UpdateWorkflowBotErrors];
+
+export type UpdateWorkflowBotResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeploymentResponse;
+};
+
+export type UpdateWorkflowBotResponse = UpdateWorkflowBotResponses[keyof UpdateWorkflowBotResponses];
 
 export type SaveWorkflowDraftData = {
     body: ControllersConsoleWorkflowsDraftBody;

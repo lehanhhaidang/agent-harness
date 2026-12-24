@@ -4375,6 +4375,19 @@
             "title": "Inputs",
             "type": "object"
           },
+          "message": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A chat message that starts the test.",
+            "title": "Message"
+          },
           "mode": {
             "$ref": "#/components/schemas/Mode",
             "default": "workflow"
@@ -7771,6 +7784,44 @@
         "title": "NewSigningKeyBody",
         "type": "object"
       },
+      "NewWorkflowBotBody": {
+        "properties": {
+          "access_mode": {
+            "$ref": "#/components/schemas/ChannelAccessMode",
+            "description": "Who may write to it. Chosen every time: a message acts."
+          },
+          "allowed_users": {
+            "items": {
+              "$ref": "#/components/schemas/AllowedChannelUserSchema"
+            },
+            "title": "Allowed Users",
+            "type": "array"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "welcome_message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Message"
+          }
+        },
+        "required": [
+          "connection_id",
+          "access_mode"
+        ],
+        "title": "NewWorkflowBotBody",
+        "type": "object"
+      },
       "NodeDefinitionResponse": {
         "properties": {
           "aliases": {
@@ -7967,6 +8018,7 @@
           "template",
           "respond_to_webhook",
           "send",
+          "reply",
           "end"
         ],
         "title": "NodeType",
@@ -10286,7 +10338,8 @@
           "form",
           "agent",
           "api",
-          "mcp"
+          "mcp",
+          "chat"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -13268,6 +13321,60 @@
           "action"
         ],
         "title": "WorkflowAnswerBody",
+        "type": "object"
+      },
+      "WorkflowBotPatchBody": {
+        "description": "Only the sent fields change.",
+        "properties": {
+          "access_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelAccessMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowed_users": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AllowedChannelUserSchema"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Users"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "welcome_message": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Welcome Message"
+          }
+        },
+        "title": "WorkflowBotPatchBody",
         "type": "object"
       },
       "WorkflowCallErrorResponse": {
@@ -24905,6 +25012,212 @@
           }
         },
         "summary": "Rename Workflow",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/chats": {
+      "get": {
+        "operationId": "list_workflow_bots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeploymentResponse"
+                  },
+                  "title": "Response List Workflow Bots",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Workflow Bots",
+        "tags": [
+          "workflows"
+        ]
+      },
+      "post": {
+        "description": "Let people start the workflow by writing to a connected bot.",
+        "operationId": "connect_workflow_bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWorkflowBotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Workflow Bot",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/console/api/workflows/{workflow_id}/chats/{bot_id}": {
+      "delete": {
+        "operationId": "remove_workflow_bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Workflow Bot",
+        "tags": [
+          "workflows"
+        ]
+      },
+      "patch": {
+        "operationId": "update_workflow_bot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowBotPatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Workflow Bot",
         "tags": [
           "workflows"
         ]

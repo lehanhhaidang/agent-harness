@@ -135,6 +135,7 @@
         "wait": "Tạm dừng một lúc hoặc tới giờ đã đặt.",
         "execute_workflow": "Chạy một workflow khác và dùng kết quả của nó.",
         "stop_error": "Dừng lần chạy và báo lỗi với nội dung bạn đặt.",
+        "reply": "Trả lời vào cuộc chat đã khởi động lần chạy.",
         "respond_to_webhook": "Trả lời lệnh gọi webhook đã khởi động lần chạy.",
         "no_op": "Chuyển dữ liệu qua, không thay đổi gì."
       },
@@ -172,6 +173,7 @@
       }
     },
     "starts": {
+      "chat": "Khi có tin nhắn chat",
       "title": "Kích hoạt",
       "first": "Thêm bước đầu tiên",
       "manual": "Chạy thủ công",
@@ -179,6 +181,7 @@
       "webhook": "Khi có webhook gọi tới",
       "form": "Từ form",
       "about": {
+        "chat": "Chạy khi có người nhắn cho bot của workflow.",
         "manual": "Chạy khi bạn bấm nút chạy.",
         "schedule": "Chạy mỗi ngày, mỗi tuần hoặc theo giờ bạn đặt.",
         "webhook": "Chạy khi ứng dụng khác gửi dữ liệu tới địa chỉ của workflow.",

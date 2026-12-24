@@ -3,13 +3,12 @@
 import math
 import secrets
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
 from domain.appearance import DeploymentAppearance, InvalidAppearanceError, normalize_appearance
 from enums.accounts import AccountStatus
-from enums.channels import ChannelReceiveMode
 from enums.deployments import DeploymentKind, StandaloneAccessMode, TokenFailureReason
 from libs.caller import AdminCaller, AppId, DeploymentId, EndUserCaller
 from services.accounts.contracts import AccountStore, InvalidSessionError
@@ -41,6 +40,7 @@ from services.deployments.contracts import (
     InvalidRateLimitsError,
     InvalidSigningKeyError,
     LimitAboveCeilingError,
+    NewChannel,
     NewDeployment,
     PlaygroundSession,
     RateLimitCeilings,
@@ -126,29 +126,29 @@ class DeploymentService:
             max_per_app=self.max_per_app(),
         )
 
-    def create_channel(
-        self,
-        caller: AdminCaller,
-        app_id: AppId,
-        name: str,
-        connection_id: ConnectionId,
-        receive_mode: ChannelReceiveMode | None = None,
-    ) -> DeploymentRecord:
-        """Create an enabled channel deployment bound to `connection_id` and connect it immediately."""
+    def create_channel(self, caller: AdminCaller, app_id: AppId, new: NewChannel) -> DeploymentRecord:
+        """Create an enabled channel deployment bound to a connection and connect it immediately."""
         if self.channel_hooks is None:
             raise InvalidDeploymentKindError
         self._may_open(caller, app_id, opening=True)
-        settings = self.channel_hooks.prepare_create(caller.workspace_id, connection_id, receive_mode)
+        settings = self.channel_hooks.prepare_create(caller.workspace_id, new.connection_id, new.receive_mode)
+        if (access := new.access) is not None:
+            settings = replace(
+                settings,
+                access_mode=access.mode,
+                allowed_users=access.allowed_users,
+                welcome_message=access.welcome_message,
+            )
         created = self.store.create_deployment(
             caller.workspace_id,
             app_id,
             NewDeployment(
                 kind=DeploymentKind.CHANNEL,
-                name=_check_name(name),
+                name=_check_name(new.name),
                 code=self.new_token(CONSOLE_CODE_BYTES),
                 site_key=None,
                 enabled=True,
-                connection_id=connection_id,
+                connection_id=new.connection_id,
                 channel_settings=settings,
             ),
             max_per_app=self.max_per_app(),
@@ -261,6 +261,11 @@ class DeploymentService:
         if current.kind is DeploymentKind.CHANNEL and self.channel_hooks is not None:
             self.channel_hooks.disconnect(caller.workspace_id, current)
         self.store.delete_deployment(caller.workspace_id, deployment_id)
+
+    def disconnect(self, caller: AdminCaller, deployment: DeploymentRecord) -> None:
+        """Let go of the bot of a deployment that is already deleted."""
+        if self.channel_hooks is not None:
+            self.channel_hooks.disconnect(caller.workspace_id, deployment)
 
     def list_chat_pages(self, caller: AdminCaller) -> list[ChatPage]:
         """The private standalone pages every member may open (the landing page of members)."""

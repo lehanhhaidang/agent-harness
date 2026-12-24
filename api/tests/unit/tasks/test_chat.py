@@ -13,7 +13,8 @@ RUN = UUID(int=5)
 
 @pytest.fixture
 def services(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    fake = SimpleNamespace(chat_runs=MagicMock(), channel_chat=MagicMock())
+    fake = SimpleNamespace(chat_runs=MagicMock(), channel_chat=MagicMock(), workflow_chats=MagicMock())
+    fake.workflow_chats.take.return_value = False
     monkeypatch.setattr(chat_tasks, "task_services", lambda: fake)
     return fake
 
@@ -23,6 +24,15 @@ def test_a_finished_run_replies_in_its_channel(services: SimpleNamespace) -> Non
 
     services.chat_runs.execute.assert_called_once_with(RUN)
     services.channel_chat.deliver.assert_called_once_with(RUN)
+
+
+def test_a_message_to_a_workflow_is_not_answered_by_a_model(services: SimpleNamespace) -> None:
+    services.workflow_chats.take.return_value = True
+
+    chat_tasks.run_chat(str(RUN))
+
+    services.workflow_chats.take.assert_called_once_with(RUN)
+    services.chat_runs.execute.assert_not_called()
 
 
 def test_a_crashed_run_still_replies_after_its_error_event(services: SimpleNamespace) -> None:

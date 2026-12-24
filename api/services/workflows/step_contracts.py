@@ -16,6 +16,7 @@ from services.workflows.run_contracts import (
     RunLimits,
     WorkflowAgents,
     WorkflowChannels,
+    WorkflowChats,
     WorkflowKnowledge,
     WorkflowModels,
     WorkflowRequests,
@@ -49,6 +50,9 @@ class Step:
     ports: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     call: int = 0
     """Which call of the node this is, when one node asks a model or an agent once per row."""
+    chat: UUID | None = None
+    """The conversation the run came from."""
+    is_test: bool = False
 
     @property
     def node_key(self) -> str:
@@ -75,6 +79,7 @@ class StepTools:
     requests: WorkflowRequests | None = None
     clock: Callable[[], datetime] = utcnow
     channels: WorkflowChannels | None = None
+    chats: WorkflowChats | None = None
     later: Callable[[WorkflowRunId, float], None] | None = None
     """Queue the run again after a number of seconds, for a send retried later."""
 

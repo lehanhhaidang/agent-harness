@@ -281,6 +281,35 @@ def _send(step: Step, deps: StepTools) -> NodeResult:
     return _send_all(step, deps, chat, messages, edit)
 
 
+def _reply(step: Step, deps: StepTools) -> NodeResult:
+    """Answer the conversation the run came from (spec W10-10). Sent and retried like Send; the text stays in the
+    conversation."""
+    text = fill(str(step.settings["message"]), step.scope)
+    if step.is_test:
+        return NodeResult({"message_ids": [], "message": text}, OUT)
+    if step.chat is None:
+        raise NodeFailedError("no_chat", "No chat message or agent started this run, so there is nobody to answer.")
+    if deps.chats is None or deps.channels is None:
+        raise NodeFailedError("send_unavailable")
+    target = deps.chats.target(step.workspace_id, step.chat)
+    if target is None:
+        raise NodeFailedError("chat_closed", "The chat is gone, its bot is off, or the person may no longer write.")
+    if not text.strip():
+        raise NodeFailedError("message_empty", "The message is empty.")
+    if target.connection_id is None:
+        if step.settings.get("file") or step.settings.get("buttons"):
+            raise NodeFailedError("reply_text_only", "This chat takes text only, without files or buttons.")
+        result = NodeResult({"message_ids": [str(step.reserved_id)], "message": text}, OUT)
+    else:
+        connection = str(target.connection_id)
+        messages = deps.channels.compose(step.workspace_id, connection, _draft(step, deps, editing=False))
+        send = partial(deps.channels.send, step.workspace_id, connection, target.chat)
+        sent = _send_all(step, deps, target.chat, messages, send)
+        result = replace(sent, outputs={**sent.outputs, "message": text})
+    deps.chats.keep(step.workspace_id, step.chat, step.reserved_id, text)
+    return result
+
+
 def _send_all(step: Step, deps: StepTools, chat: str, messages: list[Any], send: Callable[[Any], str]) -> NodeResult:
     sent = [str(i) for i in step.earlier.get("message_ids", [])]
     failures = list(step.earlier.get("attempts", []))
@@ -404,6 +433,7 @@ RUNNERS = register_runners(
         (NodeType.AGENT, 1): _agent,
         (NodeType.ASK, 1): _ask,
         (NodeType.SEND, 1): _send,
+        (NodeType.REPLY, 1): _reply,
     },
 )
 """For-each runs in the run service, which stores each item as it ends."""

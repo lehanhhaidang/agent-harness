@@ -135,6 +135,7 @@
         "wait": "Pauses for a while or until a set time.",
         "execute_workflow": "Runs another workflow and uses its outputs.",
         "stop_error": "Ends the run as failed, with your message.",
+        "reply": "Answers in the chat the run came from.",
         "respond_to_webhook": "Answers the webhook call that started the run.",
         "no_op": "Passes data through unchanged."
       },
@@ -172,6 +173,7 @@
       }
     },
     "starts": {
+      "chat": "On a chat message",
       "title": "Triggers",
       "first": "Add the first step",
       "manual": "Run by hand",
@@ -179,6 +181,7 @@
       "webhook": "On a webhook call",
       "form": "From a form",
       "about": {
+        "chat": "Runs when someone writes to its bot.",
         "manual": "Runs when you press the run button.",
         "schedule": "Runs every day, week, or at any time you set.",
         "webhook": "Runs when another app sends data to its address.",

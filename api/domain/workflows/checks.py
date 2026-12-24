@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from domain.workflows.chat import chat_problems
 from domain.workflows.graph import Edge, Graph, Node, Problem, children, reachable, sorted_keys
 from domain.workflows.nodes import REGISTRY, can_disable, handles, is_container, node_problems
 from enums.workflows import NodeType
@@ -12,7 +13,7 @@ NOT_INSIDE = frozenset({NodeType.START, NodeType.END, NodeType.FOR_EACH, NodeTyp
 
 def publish_problems(graph: Graph) -> list[Problem]:
     """Everything that blocks publishing `graph`, each named by node and setting; empty when it may be published."""
-    return [*structure_problems(graph), *node_problems(graph)]
+    return [*structure_problems(graph), *node_problems(graph), *chat_problems(graph)]
 
 
 def structure_problems(graph: Graph) -> list[Problem]:

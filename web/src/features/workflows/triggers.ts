@@ -4,6 +4,7 @@ import {
   ClipboardList,
   FlaskConical,
   KeyRound,
+  MessageCircle,
   type LucideIcon,
   MousePointerClick,
   Plug,
@@ -15,7 +16,7 @@ import type { RunTrigger } from "@/shared/api";
 
 import type { Graph } from "./graph";
 
-export type TriggerKind = "manual" | "schedule" | "webhook" | "form";
+export type TriggerKind = "manual" | "schedule" | "webhook" | "form" | "chat";
 
 export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   manual: MousePointerClick,
@@ -23,6 +24,7 @@ export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   schedule: CalendarClock,
   webhook: Webhook,
   form: ClipboardList,
+  chat: MessageCircle,
   agent: Bot,
   api: KeyRound,
   mcp: Plug,
@@ -52,6 +54,7 @@ export const TRIGGERS: {
     settings: () => ({ schedule: defaultSchedule() }),
   },
   { kind: "webhook", icon: TRIGGER_ICONS.webhook, settings: () => ({ webhook: true }) },
+  { kind: "chat", icon: TRIGGER_ICONS.chat, settings: () => ({ chat: {} }) },
   {
     kind: "form",
     icon: TRIGGER_ICONS.form,

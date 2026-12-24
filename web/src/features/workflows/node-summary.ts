@@ -6,6 +6,7 @@ export type SummaryWords = {
   daily: (time: string) => string;
   weekdays: (time: string) => string;
   webhook: string;
+  chat: string;
   form: string;
   manual: string;
   seconds: (count: number) => string;
@@ -74,6 +75,7 @@ function trigger(settings: Settings, words: SummaryWords): string {
   }
   if (cron) return cron;
   if (settings.webhook) return words.webhook;
+  if (settings.chat) return words.chat;
   return settings.form ? words.form : words.manual;
 }
 
@@ -92,6 +94,7 @@ const SUMMARIES: Partial<Record<GraphNode["type"], Summarize>> = {
   llm: message,
   ask: message,
   send: message,
+  reply: message,
   tool: (s) => text(s.tool),
   knowledge: (s) => text(s.query),
   condition: firstRule,

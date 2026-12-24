@@ -156,6 +156,7 @@ from repositories.tools.workflow_list_repository import SqlWorkflowListStore
 from repositories.tools.workflow_tool_repository import SqlWorkflowToolStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from repositories.workflows.agent_repository import SqlWorkflowAgentStore
+from repositories.workflows.chat_repository import SqlWorkflowChatStore
 from repositories.workflows.request_repository import SqlWorkflowRequests
 from repositories.workflows.resource_repository import SqlResourceStore
 from repositories.workflows.run_repository import SqlWorkflowRunStore
@@ -237,6 +238,8 @@ from services.tools.workflow_tools import (
 )
 from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
+from services.workflows.bots import WorkflowBotService
+from services.workflows.chats import ChatAnswers, ChatReplies, WorkflowChatService
 from services.workflows.packages import Choice, WorkflowPackages
 from services.workflows.replies import ReplySignal
 from services.workflows.requests import WorkflowRequestService
@@ -339,6 +342,8 @@ class ApplicationServices:
     api_keys: ApiKeyService
     api_admission: ApiAdmissionService
     workflow_api: WorkflowApiService
+    workflow_chats: WorkflowChatService
+    workflow_bots: WorkflowBotService
     usage: UsageService
     conversation_logs: ConversationLogService
     files: FileService
@@ -676,6 +681,20 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         scoring,
         retrieval,
     )
+    deployments = DeploymentService(
+        store=SqlDeploymentStore(session_factory),
+        accounts=accounts,
+        key_validator=PyJwkSigningKeyValidator(),
+        inspector=host_tokens,
+        widget_tokens=widget_tokens,
+        clock=utcnow,
+        max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
+        widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
+        rate_limit_ceilings=rate_limit_ceilings,
+        max_per_app=lambda: limits().deployments_per_agent,
+        admin_tools=admin_db,
+        channel_hooks=channel_lifecycle,
+    )
     services = ApplicationServices(
         setup_agent=setup_agent,
         workflows=workflow.workflows,
@@ -763,20 +782,9 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             run_ended=run_ended,
             clock=utcnow,
         ),
-        deployments=DeploymentService(
-            store=SqlDeploymentStore(session_factory),
-            accounts=accounts,
-            key_validator=PyJwkSigningKeyValidator(),
-            inspector=host_tokens,
-            widget_tokens=widget_tokens,
-            clock=utcnow,
-            max_signing_keys=settings.DEPLOYMENT_MAX_SIGNING_KEYS,
-            widget_token_ttl=settings.WIDGET_TOKEN_TTL_SECONDS,
-            rate_limit_ceilings=rate_limit_ceilings,
-            max_per_app=lambda: limits().deployments_per_agent,
-            admin_tools=admin_db,
-            channel_hooks=channel_lifecycle,
-        ),
+        deployments=deployments,
+        workflow_chats=workflow.chats,
+        workflow_bots=WorkflowBotService(workflow.chat_store, deployments, connections, workflow.workflows),
         prompts=PromptService(prompts=SqlPromptStore(session_factory)),
         widget=WidgetAdmissionService(
             directory=public_apps,
@@ -1136,6 +1144,8 @@ class WorkflowSlice:
     requests: WorkflowRequestService
     connections: ConnectionService
     """Built with the workflows because Send nodes deliver through it (spec P4-08)."""
+    chats: WorkflowChatService
+    chat_store: SqlWorkflowChatStore
     http_credentials: HttpCredentialService
 
 
@@ -1186,6 +1196,8 @@ def _workflow_slice(
         BuiltinReader(),
         http_credentials,
     )
+    chat_messages = SqlWorkflowChatStore(session_factory)
+    channel_queue = CeleryChannelQueue(settings.REDIS_URL)
     steps = StepTools(
         resources=resources,
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
@@ -1196,6 +1208,7 @@ def _workflow_slice(
         requests=requests,
         clock=utcnow,
         channels=ConnectionWorkflowChannels(parts.connections),
+        chats=ChatReplies(chat_messages, SqlChannelDeploymentStore(session_factory), parts.chat_store),
         later=queue.enqueue_later,
         replies=run_store.reply,
         woken=RedisReplyBell(redis),
@@ -1214,7 +1227,17 @@ def _workflow_slice(
         schedules=schedules,
         limiter=RedisSlidingWindowLimiter(redis),
         chats=parts.chat_waits,
-        posts=ConversationPosts(parts.chat_store, CeleryChannelQueue(settings.REDIS_URL).enqueue_deliver_post),
+        posts=ConversationPosts(parts.chat_store, channel_queue.enqueue_deliver_post),
+        answers=(
+            answers := ChatAnswers(
+                store=chat_messages,
+                runs=parts.chat_store,
+                events=parts.chat_runs.events,
+                queue=parts.chat_queue,
+                deliver=channel_queue.enqueue_deliver_run,
+                clock=utcnow,
+            )
+        ),
     )
     run_ended.target = runs.continue_after
     workflows = WorkflowService(
@@ -1263,6 +1286,8 @@ def _workflow_slice(
         packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),
         runs=runs,
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
+        chats=WorkflowChatService(chat_messages, runs, answers),
+        chat_store=chat_messages,
         connections=parts.connections,
         http_credentials=http_credentials,
     )

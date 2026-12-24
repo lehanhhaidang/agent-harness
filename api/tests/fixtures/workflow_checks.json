@@ -125,6 +125,7 @@
       "body",
       "caller",
       "inputs",
+      "message",
       "time",
       "trigger"
     ],
@@ -170,6 +171,10 @@
       "kept",
       "received",
       "removed"
+    ],
+    "reply": [
+      "message",
+      "message_ids"
     ]
   },
   "can_fail": {
@@ -185,7 +190,8 @@
     "llm": true,
     "tool": true,
     "knowledge": true,
-    "send": false
+    "send": false,
+    "reply": false
   },
   "containers": {
     "for_each": 2,
@@ -4401,6 +4407,347 @@
           "code": "setting_invalid",
           "node": "start",
           "setting": "response_seconds"
+        }
+      ]
+    },
+    {
+      "name": "a chat message answered by End",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {
+                "history": 5,
+                "on_busy": "skip",
+                "queue_limit": 3,
+                "failed_text": "Sorry"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "answer",
+                  "value": "{{start.message.text}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a chat message answered by Reply",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {}
+            }
+          },
+          {
+            "version": 1,
+            "key": "say",
+            "type": "reply",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "message": "Hi {{start.message.sender.name}}",
+              "buttons": [
+                [
+                  {
+                    "text": "Open",
+                    "url": "https://example.com"
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "say"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "a chat message nobody answers",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {}
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "chat_never_answers",
+          "node": "start",
+          "setting": "chat"
+        }
+      ]
+    },
+    {
+      "name": "a chat message with required fields",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {},
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "answer",
+                  "value": "{{start.message.text}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "chat_has_no_fields",
+          "node": "start",
+          "setting": "inputs"
+        }
+      ]
+    },
+    {
+      "name": "wrong chat settings",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "chat": {
+                "history": 51,
+                "on_busy": "later"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": [
+                {
+                  "name": "answer",
+                  "value": "{{start.message.text}}"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "start",
+          "setting": "chat"
+        }
+      ]
+    },
+    {
+      "name": "a reply without a message",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "say",
+            "type": "reply",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "format": "html",
+              "file_as": "video",
+              "caption": "yes",
+              "buttons": [
+                []
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "say"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_required",
+          "node": "say",
+          "setting": "message"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "say",
+          "setting": "format"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "say",
+          "setting": "file_as"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "say",
+          "setting": "caption"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "say",
+          "setting": "buttons"
         }
       ]
     }

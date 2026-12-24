@@ -201,6 +201,8 @@ class StartRequest:
     body: Mapping[str, Any] | None = None
     test: bool = False
     """Run the draft instead of the published version."""
+    message: str | None = None
+    """What a person would have written to the workflow's bot, for a test."""
 
 
 NO_CALLER: Mapping[str, Any] = {"agent_id": None, "user_id": None, "attributes": {}}
@@ -243,6 +245,21 @@ class ClientStart:
 
 
 @dataclass(frozen=True, slots=True)
+class ChatStart:
+    """A message to the workflow's bot starts it (spec W10-10)."""
+
+    workspace_id: WorkspaceId
+    workflow_id: WorkflowId
+    reserved_id: WorkflowRunId
+    """The same for the same message."""
+    message: Mapping[str, Any]
+    """`start.message`."""
+    caller: Mapping[str, Any]
+    report: Report
+    """How the message is answered when the run ends."""
+
+
+@dataclass(frozen=True, slots=True)
 class ClientRun:
     status: WorkflowRunStatus
     outputs: Mapping[str, Any]
@@ -270,6 +287,31 @@ class AgentResult:
 class ConversationWriter(Protocol):
     def post(self, workspace_id: WorkspaceId, conversation_id: UUID, message_id: UUID, text: str) -> None:
         """Add a message of the agent to a conversation, unless it is gone. Safe to repeat with one `message_id`."""
+        ...
+
+
+class ChatAnswering(Protocol):
+    def finish(self, chat_run_id: UUID, text: str, *, succeeded: bool) -> None:
+        """Answer the message a run was started by. Safe to repeat."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class ReplyTarget:
+    """Where a Reply step's message goes."""
+
+    connection_id: UUID | None
+    """None outside chat apps: the message is only added to the conversation."""
+    chat: str
+
+
+class WorkflowChats(Protocol):
+    def target(self, workspace_id: WorkspaceId, conversation_id: UUID) -> ReplyTarget | None:
+        """None when the conversation is gone, its bot is off, or the person may no longer write to it."""
+        ...
+
+    def keep(self, workspace_id: WorkspaceId, conversation_id: UUID, message_id: UUID, text: str) -> None:
+        """Add the text to the conversation without sending it. Safe to repeat with one `message_id`."""
         ...
 
 
