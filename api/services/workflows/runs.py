@@ -373,7 +373,11 @@ class WorkflowRunService:
         return found
 
     def stop(self, caller: AdminCaller, run_id: WorkflowRunId) -> None:
+        """Raises `RunNotFoundError`. Sub-workflow runs it waits on stop too: they only run for it."""
         self.runs.request_stop(caller.workspace_id, run_id)
+        run = self.runs.load(run_id)
+        if run and run.summary.status in TERMINAL:
+            self._after_end(run)
 
     # ---------- schedules and webhooks (spec P4-05, item 4) ----------
 
@@ -439,6 +443,8 @@ class WorkflowRunService:
             self.queue.enqueue(waiting)
         for lost in self.runs.requeue(now - timedelta(seconds=self.steps.limits.requeue_after_seconds), limit):
             self.queue.enqueue(lost)
+        for parent in self.runs.overdue_parents(limit):
+            self.queue.enqueue(parent)
         for failed in self.runs.unnotified(now - NOTIFY_AGAIN_AFTER, limit):
             if run := self.runs.load(failed):
                 self._notify_failure(run)
@@ -570,19 +576,31 @@ class WorkflowRunService:
             if not held:
                 return False
             run = self.runs.load(run_id)
-            if run is None or run.summary.status in TERMINAL:
+            if run is None:
+                return True
+            if run.summary.status in TERMINAL:
+                self._after_end(run)  # the worker that ended it may have died before telling anyone
                 return True
             if run.stop_requested:
                 self.runs.finish(run_id, WorkflowRunStatus.STOPPED, {})
-                return True
-            if self.runs.mark_running(run_id):
+            elif self.runs.mark_running(run_id):
                 self._drive(run)
-                after = self.runs.load(run_id)
-                if after and after.summary.status in TERMINAL:
-                    self._notify_failure(after)
-                    if run.execution.get("parent_id"):
-                        self.continue_after(run_id)
+            after = self.runs.load(run_id)
+            if after and after.summary.status in TERMINAL:
+                self._notify_failure(after)
+                self._after_end(after)
             return True
+
+    def _after_end(self, run: RunRecord) -> None:
+        """Every way a run ends comes here: its parent goes on, and the runs it still waited on stop. Safe to
+        repeat. The minute tick (`overdue_parents`) covers a worker that died before this."""
+        if run.execution.get("parent_id"):
+            self.continue_after(run.summary.id)
+        for child_id in self.runs.open_children(run.summary.id):
+            self.runs.request_stop(run.workspace_id, child_id)
+            child = self.runs.load(child_id)
+            if child and child.summary.status in TERMINAL:
+                self._after_end(child)
 
     def continue_after(self, waiting_on: UUID) -> None:
         """An agent run or a request a node waits on has ended: queue its run again."""
@@ -595,6 +613,7 @@ class WorkflowRunService:
         self.runs.finish(run_id, WorkflowRunStatus.FAILED, {}, NodeFailedError("internal_error", "The run failed."))
         if after := self.runs.load(run_id):
             self._notify_failure(after)
+            self._after_end(after)
 
     def _drive(self, run: RunRecord) -> None:
         try:

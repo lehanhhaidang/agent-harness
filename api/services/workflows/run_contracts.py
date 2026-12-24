@@ -325,6 +325,15 @@ class WorkflowRunStore(Protocol):
         """The waiting run whose node waits on `waiting_on`."""
         ...
 
+    def overdue_parents(self, limit: int) -> list[WorkflowRunId]:
+        """Waiting runs that should have moved on: the sub-workflow run they wait on ended, or they were asked to
+        stop just as they began to wait."""
+        ...
+
+    def open_children(self, run_id: WorkflowRunId) -> list[WorkflowRunId]:
+        """Sub-workflow runs that a step of the run waits on and that have not ended."""
+        ...
+
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
         """Store a For-each's results so far."""
         ...
