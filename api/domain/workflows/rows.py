@@ -25,11 +25,6 @@ def token(value: Any) -> str:
     return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"))
 
 
-def check_count(context: CollectionContext, count: int) -> None:
-    if count > context.item_limit:
-        raise CollectionError("item_limit_exceeded", f"Expected at most {context.item_limit} items.")
-
-
 def _linked(raw: Any, index: int) -> Row:
     if not (
         isinstance(raw, dict)
@@ -44,7 +39,6 @@ def _linked(raw: Any, index: int) -> Row:
 def inputs(raw: Any, binding: Binding, context: CollectionContext, linked: bool) -> Rows:
     if not isinstance(raw, list):
         raise CollectionError("collection_expected", f"{binding.node_key}: {binding.path} expected array.")
-    check_count(context, len(raw))
     context.check(raw)
     if linked:
         return [_linked(row, i) for i, row in enumerate(raw)]
@@ -66,7 +60,6 @@ class Output:
     size: int = 0
 
     def append(self, row: Row) -> None:
-        check_count(self.context, len(self.rows) + 1)
         self.size += len(json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode())
         if self.size > self.context.byte_limit:
             raise CollectionError("payload_limit_exceeded", "Collection exceeds the payload limit.")

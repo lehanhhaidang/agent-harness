@@ -9,7 +9,7 @@ from domain.workflows.graph import GraphShapeError, dump, parse
 from domain.workflows.nodes import REGISTRY, register
 from enums.workflows import NodeType
 
-CONTEXT = CollectionContext("run", 5, 4096)
+CONTEXT = CollectionContext("run", 4096)
 SOURCE = Binding(node_key="start", port="out", path=["body", "jobs"])
 SCOPE = {"start": {"body": {"jobs": [{"score": 41}, {"score": 82}, {"score": 75}]}}}
 
@@ -55,13 +55,13 @@ def test_reject_incompatible_operator_and_duplicate_registration() -> None:
         register([entry, entry])
 
 
-@pytest.mark.parametrize(
-    ("count", "size", "code"), [(2, 4096, "item_limit_exceeded"), (3, 32, "payload_limit_exceeded")]
-)
-def test_limits(count: int, size: int, code: str) -> None:
+def test_rows_are_limited_by_size_and_not_by_number() -> None:
     with pytest.raises(CollectionError) as caught:
-        filter_rows(settings(), SCOPE, CollectionContext("run", count, size))
-    assert caught.value.code == code
+        filter_rows(settings(), SCOPE, CollectionContext("run", 32))
+    assert caught.value.code == "payload_limit_exceeded"
+
+    many = {"start": {"body": {"jobs": [{"score": 90}] * 2000}}}
+    assert len(filter_rows(settings(), many, CollectionContext("run", 1024 * 1024))["items"]) == 2000
 
 
 def test_version_is_required_and_unknown_version_is_preserved() -> None:
@@ -75,7 +75,7 @@ def test_version_is_required_and_unknown_version_is_preserved() -> None:
 def test_metadata_counts_towards_limit_and_input_cannot_supply_identity() -> None:
     raw = {"score": 82, "id": "user", "sources": ["user data"]}
     scope = {"start": {"body": {"jobs": [raw]}}}
-    context = CollectionContext("run", 5, 100)
+    context = CollectionContext("run", 100)
     context.check([raw])
     with pytest.raises(CollectionError) as caught:
         filter_rows(settings(), scope, context)

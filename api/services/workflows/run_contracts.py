@@ -178,7 +178,7 @@ class Passage:
 @dataclass(frozen=True, slots=True)
 class RunLimits:
     max_items: int
-    """Items one For-each may run."""
+    """Items one For-each may run, or rows one step may ask a model about one by one."""
     max_working_seconds: int
     max_queued: int
     """Runs of one workflow that may wait in the queue."""
@@ -189,7 +189,8 @@ class RunLimits:
     """Waits before each retry of a message its platform may accept later."""
     retention_days: Callable[[], int] = lambda: 30
     webhook_calls_per_minute: int = 30
-    max_body_bytes: int = 256 * 1024
+    max_body_bytes: int = 16 * 1024 * 1024
+    """The data of one step, or of a webhook call."""
     reuse_runs: int = 20
     """How many of an admin's last tests are searched for results to use again."""
     requeue_after_seconds: int = 300

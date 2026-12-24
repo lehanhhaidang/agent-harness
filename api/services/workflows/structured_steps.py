@@ -90,6 +90,8 @@ def _execute(step: Step, deps: StepTools, runner: Runner, calls: Calls) -> NodeR
     batches: list[Rows] = [[]]
     if config.source:
         rows = source_rows(step, config.source, calls.output.context)
+        if config.mode == "item" and len(rows) > deps.limits.max_items:
+            raise NodeFailedError("item_limit_exceeded")  # every row is a paid call
         batches = [[row] for row in rows] if config.mode == "item" else ([rows] if rows else [])
     first = len(calls.output.rows)
     for number, batch in enumerate(batches[first:], first):
@@ -107,7 +109,7 @@ def _execute(step: Step, deps: StepTools, runner: Runner, calls: Calls) -> NodeR
 
 
 def structured(step: Step, deps: StepTools, runner: Runner) -> NodeResult:
-    context = CollectionContext(str(step.run_id), deps.limits.max_items, deps.limits.max_body_bytes)
+    context = CollectionContext(str(step.run_id), deps.limits.max_body_bytes)
     try:
         config = OutputSettings.model_validate(step.settings["structured"])
         if config.strategy == "native":

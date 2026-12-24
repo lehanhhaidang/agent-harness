@@ -105,7 +105,6 @@ class FilterSettings(StrictRecord):
 @dataclass(frozen=True)
 class CollectionContext:
     run: str
-    item_limit: int
     byte_limit: int
 
     def check(self, value: Any) -> None:
@@ -121,8 +120,6 @@ def filter_rows(
     rows = source.resolve(scope)
     if not isinstance(rows, list):
         raise CollectionError("collection_expected", "Select an array of objects.")
-    if len(rows) > context.item_limit:
-        raise CollectionError("item_limit_exceeded", "Too many items.")
     context.check(rows)
     kept = []
     combine = all if settings.match == "all" else any

@@ -134,7 +134,7 @@ def fixture(node: Node, handle: str, data: dict[str, Any], limits: RunLimits) ->
     if len(json.dumps(data).encode()) > limits.max_body_bytes:
         raise TestProblemError("payload_limit_exceeded")
     for name in (set(definition.collection_fields) & outputs_of(node)) - set(definition.ports):
-        if not isinstance(data.get(name), list) or len(data[name]) > limits.max_items:
+        if not isinstance(data.get(name), list):
             raise TestProblemError("pin_schema_mismatch")
     if outputs_of(node) and not outputs_of(node).intersection(data):
         raise TestProblemError("pin_schema_mismatch")

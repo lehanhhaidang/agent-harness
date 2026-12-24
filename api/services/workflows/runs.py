@@ -189,7 +189,7 @@ class WorkflowRunService:
     ) -> dict[str, Any]:
         """Check caller-supplied data only. Never create a run or invoke upstream steps."""
         limits = self.steps.limits
-        context = CollectionContext(str(caller.workspace_id), limits.max_items, limits.max_body_bytes)
+        context = CollectionContext(str(caller.workspace_id), limits.max_body_bytes)
         try:
             context.check(sample)
             return filter_rows(settings, {settings.source.node_key: sample}, context, linked)
