@@ -49,3 +49,17 @@ class WorkflowClaim(IdMixin, TimestampMixin, TypeBase):
     digest: Mapped[str] = mapped_column(String(64))
     run_id: Mapped[UUID] = mapped_column(StringUUID, index=True)
     state: Mapped[str] = mapped_column(String(20), default="pending")
+
+
+class WorkflowMark(IdMixin, TimestampMixin, TypeBase):
+    """The highest number or latest time a step has handled. The pending one counts once its run has ended."""
+
+    __tablename__ = "workflow_marks"
+    __table_args__ = (UniqueConstraint("workflow_id", "node"),)
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    workflow_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workflows.id", ondelete="CASCADE"))
+    node: Mapped[str] = mapped_column(String(100))
+    mode: Mapped[str] = mapped_column(String(20))
+    value: Mapped[str | None] = mapped_column(String(64), default=None)
+    pending_value: Mapped[str | None] = mapped_column(String(64), default=None)
+    pending_run_id: Mapped[UUID | None] = mapped_column(StringUUID, default=None, index=True)

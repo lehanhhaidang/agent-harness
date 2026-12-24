@@ -3847,6 +3847,220 @@
           "setting": "headers"
         }
       ]
+    },
+    {
+      "name": "keeping newer items compares one value",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "one",
+            "type": "remove_duplicates",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "keys": [
+                [
+                  "id"
+                ]
+              ],
+              "persistent": true,
+              "mode": "higher"
+            }
+          },
+          {
+            "version": 1,
+            "key": "two",
+            "type": "remove_duplicates",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "keys": [
+                [
+                  "id"
+                ],
+                [
+                  "at"
+                ]
+              ],
+              "persistent": true,
+              "mode": "later"
+            }
+          },
+          {
+            "version": 1,
+            "key": "seen",
+            "type": "remove_duplicates",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "keys": [
+                [
+                  "id"
+                ],
+                [
+                  "at"
+                ]
+              ],
+              "persistent": true,
+              "mode": "seen"
+            }
+          },
+          {
+            "version": 1,
+            "key": "once",
+            "type": "remove_duplicates",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "keys": [
+                [
+                  "id"
+                ],
+                [
+                  "at"
+                ]
+              ],
+              "mode": "higher"
+            }
+          },
+          {
+            "version": 1,
+            "key": "odd",
+            "type": "remove_duplicates",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "keys": [
+                [
+                  "id"
+                ]
+              ],
+              "persistent": true,
+              "mode": "newest"
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "outputs": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "one"
+          },
+          {
+            "source": "one",
+            "handle": "out",
+            "target": "two"
+          },
+          {
+            "source": "two",
+            "handle": "out",
+            "target": "seen"
+          },
+          {
+            "source": "seen",
+            "handle": "out",
+            "target": "once"
+          },
+          {
+            "source": "once",
+            "handle": "out",
+            "target": "odd"
+          },
+          {
+            "source": "odd",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "one_key",
+          "node": "two",
+          "setting": "keys"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "odd",
+          "setting": "mode"
+        }
+      ]
     }
   ]
 }

@@ -14,7 +14,7 @@ from domain.workflows.resource_nodes import TableSchema
 from extensions.dependencies import ServicesDep
 from services.workflows.contracts import WorkflowId
 from services.workflows.packages import Package, PackageError, Preview, Receipt
-from services.workflows.resources import ClaimInfo, FileRef, TableInfo
+from services.workflows.resources import ClaimInfo, FileRef, MarkInfo, TableInfo
 from services.workflows.run_contracts import NodeFailedError
 
 router = APIRouter(prefix="/console/api/workflow-resources", tags=["workflows"])
@@ -77,6 +77,17 @@ def list_workflow_claims(workflow_id: UUID, caller: AdminDep, services: Services
 @router.delete("/claims/{workflow_id}/{claim_id}", status_code=204)
 def release_workflow_claim(workflow_id: UUID, claim_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
     services.workflow_resources.store.release(caller.workspace_id, workflow_id, claim_id)
+
+
+@router.get("/marks/{workflow_id}")
+def list_workflow_marks(workflow_id: UUID, caller: AdminDep, services: ServicesDep) -> list[MarkInfo]:
+    return services.workflow_resources.store.marks(caller.workspace_id, workflow_id)
+
+
+@router.delete("/marks/{workflow_id}/{node}", status_code=204)
+def forget_workflow_mark(workflow_id: UUID, node: str, caller: AdminDep, services: ServicesDep) -> None:
+    with _errors():
+        services.workflow_resources.store.forget_mark(caller.workspace_id, workflow_id, node)
 
 
 @router.post("/files")

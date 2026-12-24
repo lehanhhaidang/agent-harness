@@ -3678,6 +3678,13 @@ export type InputRequired = {
 };
 
 /**
+ * Keep
+ *
+ * Which items Remove duplicates keeps, compared with earlier runs.
+ */
+export type Keep = 'seen' | 'higher' | 'later';
+
+/**
  * KeySource
  */
 export type KeySource = 'signing_key' | 'jwks_url';
@@ -4000,6 +4007,21 @@ export type LoggedToolCallResponse = {
  * What a model lent by the system admin is for.
  */
 export type ManagedModelKind = 'chat' | 'embedding' | 'rerank';
+
+/**
+ * MarkInfo
+ */
+export type MarkInfo = {
+    mode: Keep;
+    /**
+     * Node
+     */
+    node: string;
+    /**
+     * Value
+     */
+    value: string | null;
+};
 
 /**
  * MatchedChildResponse
@@ -14495,6 +14517,72 @@ export type ImportWorkflowPackageResponses = {
 };
 
 export type ImportWorkflowPackageResponse = ImportWorkflowPackageResponses[keyof ImportWorkflowPackageResponses];
+
+export type ListWorkflowMarksData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-resources/marks/{workflow_id}';
+};
+
+export type ListWorkflowMarksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkflowMarksError = ListWorkflowMarksErrors[keyof ListWorkflowMarksErrors];
+
+export type ListWorkflowMarksResponses = {
+    /**
+     * Response List Workflow Marks
+     *
+     * Successful Response
+     */
+    200: Array<MarkInfo>;
+};
+
+export type ListWorkflowMarksResponse = ListWorkflowMarksResponses[keyof ListWorkflowMarksResponses];
+
+export type ForgetWorkflowMarkData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+        /**
+         * Node
+         */
+        node: string;
+    };
+    query?: never;
+    url: '/console/api/workflow-resources/marks/{workflow_id}/{node}';
+};
+
+export type ForgetWorkflowMarkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ForgetWorkflowMarkError = ForgetWorkflowMarkErrors[keyof ForgetWorkflowMarkErrors];
+
+export type ForgetWorkflowMarkResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ForgetWorkflowMarkResponse = ForgetWorkflowMarkResponses[keyof ForgetWorkflowMarkResponses];
 
 export type ExportWorkflowPackageData = {
     body?: never;

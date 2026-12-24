@@ -501,6 +501,8 @@ FINAL_CODES = frozenset(
         "approval_required",
         "invalid_inputs",
         "variable_missing",
+        "mark_value_invalid",
+        "mark_mode_changed",
     }
 )
 """Failures another attempt cannot fix, or must not risk."""

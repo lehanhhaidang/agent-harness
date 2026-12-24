@@ -15,7 +15,7 @@
       "nulls_first": "Nulls first",
       "keys": "Keys",
       "last": "Keep last",
-      "persistent": "Skip keys from previous successful runs",
+      "persistent": "Compare with earlier runs",
       "limit": "Item limit",
       "groups": "Group by",
       "metrics": "Metrics",
@@ -83,7 +83,16 @@
       "mismatch": "Sample mismatch at",
       "valid": "Sample matches",
       "deleteRow": "Remove row",
-      "add": "Add"
+      "add": "Add",
+      "keepItems": "Keep items",
+      "seen": "Not seen before",
+      "higher": "With a higher number than before",
+      "later": "With a later date than before",
+      "higherHint": "Compares one number, such as an id that only goes up.",
+      "laterHint": "Compares one date: ISO 8601 or a feed's date. Without a time zone it is read as UTC.",
+      "newest": "Newest so far: {{value}}",
+      "startOver": "Start over",
+      "startOverHint": "The next run will treat every item as new."
     }
   }
 }

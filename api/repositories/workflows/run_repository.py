@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, aliased, sessionmaker
 from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 from libs.clock import utcnow
-from models import WorkflowClaim, WorkflowNodeRun, WorkflowRun
+from models import WorkflowClaim, WorkflowMark, WorkflowNodeRun, WorkflowRun
 from models.workflows import Workflow
 from models.workflows import WorkflowNodeAttempt as History
 from models.workflows import WorkflowPin as Fixture
@@ -615,11 +615,15 @@ def _settle(session: Session, run_id: WorkflowRunId, status: WorkflowRunStatus, 
         WorkflowClaim.state == "pending",
         WorkflowClaim.workspace_id == workspace,
     )
+    mark = update(WorkflowMark).where(WorkflowMark.pending_run_id == run_id)
+    done = {"pending_value": None, "pending_run_id": None}
     if release and status != WorkflowRunStatus.SUCCEEDED:
+        session.execute(mark.values(**done))
         session.execute(delete(WorkflowClaim).where(*pending))
         return
     state = "confirmed" if status == WorkflowRunStatus.SUCCEEDED else "uncertain"
     session.execute(update(WorkflowClaim).where(*pending).values(state=state))
+    session.execute(mark.values(value=WorkflowMark.pending_value, **done))
 
 
 def _changed(session: Session, statement: Any) -> int:

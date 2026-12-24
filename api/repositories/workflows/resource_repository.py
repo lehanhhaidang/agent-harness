@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from collections.abc import Sequence
 from datetime import datetime, timedelta
+from operator import gt
 from typing import Any
 from uuid import UUID
 
@@ -11,21 +13,24 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from domain.workflows.collections import matches_type
+from domain.workflows.marks import Mark, mark_text, read_mark
 from domain.workflows.resource_nodes import Operation, Table, TableSchema
 from domain.workflows.rows import token
-from enums.workflows import NodeType, RunTrigger
+from enums.workflows import Keep, NodeType, RunTrigger
 from libs.caller import WorkspaceId
 from models import (
     Workflow,
     WorkflowClaim,
     WorkflowFile,
+    WorkflowMark,
     WorkflowRun,
     WorkflowTable,
     WorkflowTableRow,
     WorkflowVersion,
 )
 from repositories.quotas.quota_repository import require_room
-from services.workflows.resources import ClaimInfo, FileRef, TableInfo
+from repositories.workflows.run_repository import OPEN
+from services.workflows.resources import ClaimInfo, FileRef, MarkInfo, TableInfo
 from services.workflows.run_contracts import NodeFailedError, WorkflowRunId
 
 RENEW_MARGIN = timedelta(days=1)
@@ -203,9 +208,7 @@ class SqlResourceStore:
         runs again after a crash keeps its items; the caller must not claim one key twice in one execution."""
         try:
             with self.sessions.begin() as session:
-                owner = session.scalar(select(WorkflowRun).where(WorkflowRun.workspace_id == ws, WorkflowRun.id == run))
-                if owner is None:
-                    raise NodeFailedError("run_missing")
+                owner = _owner(session, ws, run)
                 if owner.trigger == RunTrigger.TEST:
                     return True
                 digest = _digest([node, key])
@@ -250,6 +253,77 @@ class SqlResourceStore:
                     WorkflowClaim.state != "pending",
                 )
             )
+
+    def newer(self, ws: WorkspaceId, run: WorkflowRunId, node: str, mode: Keep, marks: Sequence[Mark]) -> list[bool]:
+        try:
+            with self.sessions.begin() as session:
+                owner = _owner(session, ws, run)
+                if owner.trigger == RunTrigger.TEST or not marks:
+                    return [True] * len(marks)
+                row = _mark(session, ws, owner.workflow_id, node)
+                if row is None:
+                    row = WorkflowMark(workspace_id=ws, workflow_id=owner.workflow_id, node=node, mode=mode)
+                    session.add(row)
+                held = _held(session, row, run)
+                if row.mode != mode:
+                    if row.value or held:
+                        raise NodeFailedError("mark_mode_changed")
+                    row.mode = mode
+                floor = read_mark(mode, row.value) if row.value else None
+                fresh = [floor is None or gt(mark, floor) for mark in marks]
+                if any(fresh):
+                    if held:
+                        raise NodeFailedError("mark_busy")
+                    tops = [*marks, *([read_mark(mode, row.pending_value)] if row.pending_value else [])]
+                    row.pending_value, row.pending_run_id = mark_text(max(tops)), run
+                session.flush()
+                return fresh
+        except IntegrityError as error:
+            # Another run created the row first.
+            raise NodeFailedError("mark_busy") from error
+
+    def marks(self, ws: WorkspaceId, workflow: UUID) -> list[MarkInfo]:
+        with self.sessions() as session:
+            rows = session.scalars(
+                select(WorkflowMark).where(WorkflowMark.workspace_id == ws, WorkflowMark.workflow_id == workflow)
+            )
+            return [MarkInfo(node=row.node, mode=Keep(row.mode), value=row.value) for row in rows]
+
+    def forget_mark(self, ws: WorkspaceId, workflow: UUID, node: str) -> None:
+        with self.sessions.begin() as session:
+            row = _mark(session, ws, workflow, node)
+            if row is None:
+                return
+            if _held(session, row, None):
+                raise NodeFailedError("mark_busy")
+            session.delete(row)
+
+
+def _owner(session: Session, ws: WorkspaceId, run: WorkflowRunId) -> WorkflowRun:
+    owner = session.scalar(select(WorkflowRun).where(WorkflowRun.workspace_id == ws, WorkflowRun.id == run))
+    if owner is None:
+        raise NodeFailedError("run_missing")
+    return owner
+
+
+def _mark(session: Session, ws: WorkspaceId, workflow: UUID, node: str) -> WorkflowMark | None:
+    return session.scalar(
+        select(WorkflowMark)
+        .where(WorkflowMark.workspace_id == ws, WorkflowMark.workflow_id == workflow, WorkflowMark.node == node)
+        .with_for_update()
+    )
+
+
+def _held(session: Session, row: WorkflowMark, run: WorkflowRunId | None) -> bool:
+    """Whether another run that is still open is about to raise the mark. One that ended without saying so may have
+    acted, so its mark is taken over."""
+    if row.pending_run_id is None or row.pending_run_id == run:
+        return False
+    status = session.scalar(select(WorkflowRun.status).where(WorkflowRun.id == row.pending_run_id))
+    if status in OPEN:
+        return True
+    row.value, row.pending_value, row.pending_run_id = row.pending_value, None, None
+    return False
 
 
 def _extracted_files(graph: Any) -> set[UUID]:

@@ -1234,6 +1234,17 @@ export const zAnsweredQuestionResponse = z.object({
 });
 
 /**
+ * Keep
+ *
+ * Which items Remove duplicates keeps, compared with earlier runs.
+ */
+export const zKeep = z.enum([
+    'seen',
+    'higher',
+    'later'
+]);
+
+/**
  * KeySource
  */
 export const zKeySource = z.enum(['signing_key', 'jwks_url']);
@@ -1309,6 +1320,15 @@ export const zAddWorkspaceModelRequest = z.object({
 export const zCheckSystemCredentialRequest = z.object({
     kind: zManagedModelKind,
     model: z.string().min(1).max(200)
+});
+
+/**
+ * MarkInfo
+ */
+export const zMarkInfo = z.object({
+    mode: zKeep,
+    node: z.string(),
+    value: z.string().nullable()
 });
 
 /**
@@ -6256,6 +6276,27 @@ export const zImportWorkflowPackageBody = zImportConfirmation;
  * Successful Response
  */
 export const zImportWorkflowPackageResponse = z.uuid();
+
+export const zListWorkflowMarksPath = z.object({
+    workflow_id: z.uuid()
+});
+
+/**
+ * Response List Workflow Marks
+ *
+ * Successful Response
+ */
+export const zListWorkflowMarksResponse = z.array(zMarkInfo);
+
+export const zForgetWorkflowMarkPath = z.object({
+    workflow_id: z.uuid(),
+    node: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zForgetWorkflowMarkResponse = z.void();
 
 export const zExportWorkflowPackagePath = z.object({
     workflow_id: z.uuid()

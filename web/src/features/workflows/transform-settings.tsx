@@ -3,6 +3,7 @@ import type { SettingsProps } from "./node-settings";
 import { useTranslation } from "react-i18next";
 import { ModelChoiceFields } from "@/features/providers";
 import {
+  byMark,
   initialMetric,
   initialSort,
   initialAssignment,
@@ -11,7 +12,7 @@ import {
   TRANSFORM_DEFAULTS,
 } from "./transform-config";
 import { type Config, Field, fields, Repeat, SchemaEditor, useLabel } from "./transform-fields";
-import { Group, Hint, IssueText, Nested } from "./node-fields";
+import { ChoiceSetting, Group, Hint, IssueText, Nested } from "./node-fields";
 import { SourceSetting } from "./path-fields";
 import { TextareaField } from "@/shared/ui";
 
@@ -35,6 +36,7 @@ function paths(props: SettingsProps, name: string) {
 function GroupFields(props: SettingsProps) {
   const { node, settings, onChange } = props;
   const field = fields(settings, onChange);
+  const text = useLabel();
   switch (node.type) {
     case "sort":
       return (
@@ -58,8 +60,17 @@ function GroupFields(props: SettingsProps) {
       return (
         <>
           {paths(props, "keys")}
-          {field("last", "flag")}
+          {byMark(settings) ? null : field("last", "flag")}
           {field("persistent", "flag")}
+          {settings.persistent ? (
+            <ChoiceSetting
+              label={text("keepItems")}
+              hint={byMark(settings) ? text(`${settings.mode}Hint`) : undefined}
+              value={String(settings.mode ?? "seen")}
+              options={["seen", "higher", "later"].map((value) => ({ value, label: text(value) }))}
+              onChange={(mode) => onChange({ ...settings, mode })}
+            />
+          ) : null}
         </>
       );
     case "limit":

@@ -6,6 +6,7 @@ from operator import itemgetter
 from typing import Any
 
 from domain.workflows.collections import CollectionError, Path, matches_type, read_path
+from domain.workflows.marks import Mark, read_mark
 from domain.workflows.markup import date_time, extract, markdown, xml
 from domain.workflows.rows import Output, Row, Rows, check_count, token, value
 from domain.workflows.transform_nodes import Convert, DateTime, Dedupe, Edit, Html, Metric, Project, Sort, Summary
@@ -115,6 +116,23 @@ def dedupe(config: Dedupe, rows: Rows, out: Output, claim: Callable[[str], bool]
     discarded = []
     for i, (row, key) in enumerate(zip(rows, keys, strict=True)):
         if selected[key] == i and (not config.persistent or claim(key)):
+            out.append(row)
+        else:
+            discarded.append(row)
+    return discarded
+
+
+def keep_newer(config: Dedupe, rows: Rows, out: Output, newer: Callable[[list[Mark]], list[bool]]) -> Rows:
+    """Every value is read before `newer` stores anything, so one bad item leaves the mark as it was."""
+    marks = []
+    for i, row in enumerate(rows):
+        try:
+            marks.append(read_mark(config.mode, value(row, config.keys[0], i)))
+        except CollectionError as error:
+            raise CollectionError(error.code, f"Item {i + 1}: {error}") from error
+    discarded = []
+    for row, passes in zip(rows, newer(marks), strict=True):
+        if passes:
             out.append(row)
         else:
             discarded.append(row)

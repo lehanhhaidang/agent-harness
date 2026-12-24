@@ -3,6 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from decimal import Decimal
 from itertools import pairwise
 from threading import Barrier
 from uuid import UUID, uuid4
@@ -12,12 +13,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
 from adapters.workflows.resource_http import GuardedResourceHttp
+from enums.workflows import Keep, RunTrigger
 from extensions.application_services import ApplicationServices
 from libs.clock import utcnow
 from repositories.workflows import resource_repository
 from services.workflows import resources
-from services.workflows.resources import WebResponse
-from services.workflows.run_contracts import RunRecord, WorkflowRunId
+from services.workflows.resources import ResourceStore, WebResponse
+from services.workflows.run_contracts import NewRun, NodeFailedError, RunRecord, WorkflowRunId
 from tests.integration.controllers.test_workflow_runs import BASE, by_key, edge, node, run, setup, workflow
 
 RES = "/console/api/workflow-resources"
@@ -271,18 +273,25 @@ def test_page_sync_and_export(
         assert client.get(f"{RES}/files/{file_id}").content.splitlines() == [b"id", b"A", b"B", b"C"]
 
 
-def test_only_duplicate_claims_are_skipped(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def two_open_runs(client: TestClient) -> tuple[ResourceStore, list[RunRecord]]:
     csrf, _ = setup(client, [])
     services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
     key = workflow(client, csrf, [node("start", "start"), node("end", "end")], [edge("start", "end")])
     assert client.post(f"{BASE}/{key}/publish", headers=csrf).status_code == 201
-    runs = []
-    for _ in range(2):
-        started = client.post(f"{BASE}/{key}/runs", json={}, headers=csrf).json()
-        record = services.workflow_runs.runs.load(WorkflowRunId(UUID(started["run_id"])))
-        assert record
-        runs.append(record)
-    store = services.workflow_resources.store
+    started = client.post(f"{BASE}/{key}/runs", json={}, headers=csrf).json()
+    store = services.workflow_runs.runs
+    done = store.load(WorkflowRunId(UUID(started["run_id"])))
+    assert done
+    # Made in the store, not started: a started one would already have ended here.
+    new = NewRun(done.summary.workflow_id, 1, RunTrigger.SCHEDULE, done.graph, {}, None)
+    runs = [store.load(store.create(done.workspace_id, new)) for _ in range(2)]
+    assert runs[0]
+    assert runs[1]
+    return services.workflow_resources.store, [runs[0], runs[1]]
+
+
+def test_only_duplicate_claims_are_skipped(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    store, runs = two_open_runs(client)
     barrier = Barrier(2)
 
     def claim(record: RunRecord) -> bool:
@@ -294,3 +303,24 @@ def test_only_duplicate_claims_are_skipped(client: TestClient, monkeypatch: pyte
     monkeypatch.setattr(resource_repository, "_digest", lambda _value: None)
     with pytest.raises(IntegrityError):
         store.claim(runs[0].workspace_id, runs[0].summary.id, "feed", "B")
+
+
+def test_only_one_of_two_runs_at_once_raises_a_mark(client: TestClient) -> None:
+    store, runs = two_open_runs(client)
+
+    def both(value: int) -> list[str]:
+        barrier = Barrier(2)
+
+        def raise_mark(record: RunRecord) -> str:
+            barrier.wait(timeout=10)
+            try:
+                store.newer(record.workspace_id, record.summary.id, "new", Keep.HIGHER, [Decimal(value)])
+            except NodeFailedError as error:
+                return error.code
+            return "raised"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            return sorted(pool.map(raise_mark, runs))
+
+    assert both(1) == ["mark_busy", "raised"], "the step's first mark"
+    assert both(2) == ["mark_busy", "raised"], "a mark that already exists"

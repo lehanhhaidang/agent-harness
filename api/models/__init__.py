@@ -40,7 +40,7 @@ from models.sandbox import CodeSandboxSetting
 from models.system import SystemSetting
 from models.tool_policy import AppToolAttachment
 from models.tools import AppTool, ToolCredential, ToolImport, WorkflowTool
-from models.workflow_resources import WorkflowClaim, WorkflowFile, WorkflowTable, WorkflowTableRow
+from models.workflow_resources import WorkflowClaim, WorkflowFile, WorkflowMark, WorkflowTable, WorkflowTableRow
 from models.workflows import Workflow, WorkflowNodeRun, WorkflowRequest, WorkflowRun, WorkflowVersion
 
 __all__ = [
@@ -96,6 +96,7 @@ __all__ = [
     "UploadedFile",
     "Workflow",
     "WorkflowClaim",
+    "WorkflowMark",
     "WorkflowFile",
     "WorkflowTable",
     "WorkflowTableRow",

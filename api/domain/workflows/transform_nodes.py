@@ -10,7 +10,7 @@ from pydantic import Field, ValidationError, model_validator
 from domain.workflows.collections import Binding, Path, StrictRecord
 from domain.workflows.definition import Definition, Settings
 from domain.workflows.structured import check_schema
-from enums.workflows import Effect, NodeType
+from enums.workflows import Effect, Keep, NodeType
 
 type RequiredPath = Annotated[Path, Field(min_length=1)]
 type Name = Annotated[str, Field(min_length=1)]
@@ -101,6 +101,18 @@ class Dedupe(Single):
     keys: list[RequiredPath] = Field(min_length=1)
     last: bool = False
     persistent: bool = False
+    mode: Annotated[Keep, Field(strict=False)] = Keep.SEEN
+    """Used only with `persistent`."""
+
+    @property
+    def by_mark(self) -> bool:
+        return self.persistent and self.mode is not Keep.SEEN
+
+    @model_validator(mode="after")
+    def validate_keys(self) -> Self:
+        if self.by_mark and len(self.keys) != 1:
+            raise ValueError("one_key")
+        return self
 
 
 class Metric(StrictRecord):
@@ -172,6 +184,8 @@ def _check(model: type[Transform], settings: Settings) -> Iterable[str | tuple[s
             key = str((issue["loc"] or ("settings",))[0])
             if "field_collision" in issue["msg"]:
                 yield ("fields" if model is Edit else "metrics", "field_collision")
+            elif "one_key" in issue["msg"]:
+                yield ("keys", "one_key")
             elif model is Limit and key == "limit":
                 yield ("limit", "invalid_limit")
             else:
