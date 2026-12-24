@@ -237,11 +237,16 @@ TELLS_NOTHING = {
     "GET /workflow-resources/files/{file_id}": (422, "file_missing"),
     "GET /workflow-resources/files/{file_id}/info": (422, "file_missing"),
     "DELETE /workflow-resources/claims/{workflow_id}/{claim_id}": (204, ""),
+    "GET /workflow-services/{service}/choices/{lookup}": (422, "unknown_lookup"),
     "PUT /apps/{app_id}/deployments/console": (410, "console_reserved"),
 }
 """Routes that answer an id of another workspace exactly as they answer an id that never existed, without a 404."""
-UNREADABLE = {f"{API}/connections/{{connection_id}}/chats", f"{API}/evaluation/runs/{{evaluation_id}}/result"}
-"""Routes left out of the comparison: one asks another service, one writes the time into the file it builds."""
+UNREADABLE = {
+    f"{API}/connections/{{connection_id}}/chats",
+    f"{API}/workflow-services/{{service}}/choices/{{lookup}}",
+    f"{API}/evaluation/runs/{{evaluation_id}}/result",
+}
+"""Routes left out of the comparison: two ask another service, one writes the time into the file it builds."""
 
 
 class Seeder:
@@ -479,6 +484,8 @@ class Seeder:
         file = self.call("POST", "/workflow-resources/files", files={"file": ("a.txt", b"hello")})
         return {
             "workflow_id": workflow,
+            "service": "coingecko",
+            "lookup": "none",
             "workflow-tools/tool_id": tool["id"],
             "version": str(version["version"]),
             "run_id": run,
