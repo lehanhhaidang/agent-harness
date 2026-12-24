@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   type HttpCredentialKind,
   type HttpCredentialResponse,
+  getHttpSignInOptions,
+  startHttpSignInMutation,
   useApiErrorText,
 } from "@/shared/api";
 import {
@@ -29,6 +33,8 @@ import {
   useUpdateHttpCredential,
 } from "./http-credential-queries";
 
+import { SIGN_IN_SERVICES, type SignInService } from "./sign-in-services";
+
 type FieldSpec = { name: string; secret: boolean; optional?: boolean };
 const NAMED = [
   { name: "name", secret: false },
@@ -51,6 +57,13 @@ const FIELDS = {
     { name: "client_secret", secret: true },
     { name: "scope", secret: false, optional: true },
   ],
+  oauth2_user: [
+    { name: "client_id", secret: false },
+    { name: "client_secret", secret: true },
+    { name: "scope", secret: false, optional: true },
+    { name: "auth_url", secret: false },
+    { name: "token_url", secret: false },
+  ],
 } as const satisfies Record<HttpCredentialKind, readonly FieldSpec[]>;
 type FieldName = (typeof FIELDS)[HttpCredentialKind][number]["name"];
 /** What the API accepts in one credential. */
@@ -68,6 +81,10 @@ export function HttpCredentialsSection() {
       description={t("httpCredentials.description")}
       actions={<CredentialDialog />}
     >
+      {/* The address is only known in the browser. */}
+      <Suspense fallback={null}>
+        <SignInResult />
+      </Suspense>
       <FormError>{credentials.error ? errorText(credentials.error) : null}</FormError>
       {credentials.isPending ? <SkeletonLines rows={2} label={t("common.loading")} /> : null}
       {credentials.data?.length === 0 ? (
@@ -98,10 +115,13 @@ function CredentialRow({ credential }: { credential: HttpCredentialResponse }) {
             {t(`httpCredentials.kinds.${credential.kind}`)} · {credential.allowed_hosts.join(", ")}
           </span>
           <span className="text-xs text-muted">
+            {credential.signed_in === false ? `${t("httpCredentials.notSignedIn")} · ` : null}
+            {credential.signed_in ? `${t("httpCredentials.signedIn")} · ` : null}
             {names ? t("httpCredentials.usedBy", { names }) : t("httpCredentials.unused")}
           </span>
         </span>
         <span className="flex flex-wrap gap-2">
+          {credential.kind === "oauth2_user" ? <SignInButton credential={credential} /> : null}
           <CredentialDialog credential={credential} />
           <ConfirmButton
             title={t("httpCredentials.deleteTitle", { name: credential.name })}
@@ -129,6 +149,8 @@ function CredentialDialog({ credential }: { credential?: HttpCredentialResponse 
   const mutation = credential ? update : create;
   const [chosen, setChosen] = useState<HttpCredentialKind>("bearer");
   const kind = credential?.kind ?? chosen;
+  const [service, setService] = useState<SignInService>("google");
+  const suggested = kind === "oauth2_user" && !credential ? SIGN_IN_SERVICES[service] : undefined;
   return (
     <FormDialog
       label={credential ? t("common.edit") : t("httpCredentials.add")}
@@ -161,13 +183,83 @@ function CredentialDialog({ credential }: { credential?: HttpCredentialResponse 
           options={KINDS.map((value) => ({ value, label: t(`httpCredentials.kinds.${value}`) }))}
         />
       )}
-      <ValueFields kind={kind} values={credential?.values} />
-      <HostsField hosts={credential?.allowed_hosts} />
+      {kind === "oauth2_user" ? <CallbackAddress /> : null}
+      {suggested ? (
+        <SelectField
+          label={t("httpCredentials.service")}
+          value={service}
+          onValueChange={(value) => setService(value as SignInService)}
+          options={(["google", "x", "other"] as const).map((value) => ({
+            value,
+            label: t(`httpCredentials.services.${value}`),
+          }))}
+        />
+      ) : null}
+      {/* Another service starts from its own values. */}
+      <ValueFields key={service} kind={kind} values={credential?.values ?? suggested} />
+      <HostsField key={`${service}:hosts`} hosts={credential?.allowed_hosts ?? suggested?.hosts} />
     </FormDialog>
   );
 }
 
-function HostsField({ hosts }: { hosts: string[] | undefined }) {
+/** What the admin registers at the service before signing in. */
+function CallbackAddress() {
+  const { t } = useTranslation();
+  const signIn = useQuery(getHttpSignInOptions());
+  if (!signIn.data) return null;
+  return signIn.data.callback_url ? (
+    <div className="flex flex-col gap-1 text-xs text-muted">
+      <span>{t("httpCredentials.callbackHint")}</span>
+      <code className="rounded-control bg-foreground/5 p-2 break-all">
+        {signIn.data.callback_url}
+      </code>
+    </div>
+  ) : (
+    <p className="text-xs text-warning">{t("httpCredentials.callbackMissing")}</p>
+  );
+}
+
+/** Opens the service; the browser comes back to this page. */
+function SignInButton({ credential }: { credential: HttpCredentialResponse }) {
+  const { t } = useTranslation();
+  const errorText = useApiErrorText();
+  const start = useMutation({
+    ...startHttpSignInMutation(),
+    onSuccess: ({ authorization_url }) => window.location.assign(authorization_url),
+  });
+  return (
+    <>
+      <Button
+        variant={credential.signed_in ? "secondary" : "primary"}
+        disabled={start.isPending}
+        onClick={() => start.mutate({ path: { credential_id: credential.id } })}
+      >
+        {t(credential.signed_in ? "httpCredentials.signInAgain" : "httpCredentials.signIn")}
+      </Button>
+      <FormError>{start.error ? errorText(start.error) : null}</FormError>
+    </>
+  );
+}
+
+/** How the last sign-in ended, from the address the browser came back to. */
+function SignInResult() {
+  const { t } = useTranslation();
+  const query = useSearchParams();
+  const failure = query.get("http_sign_in_error");
+  if (failure)
+    return (
+      <FormError>
+        {t("httpCredentials.signInFailed")} {query.get("message")}
+      </FormError>
+    );
+  return query.get("http_signed_in") ? (
+    <p role="status" className="text-sm text-success">
+      {t("httpCredentials.signInDone")}
+    </p>
+  ) : null;
+}
+
+function HostsField({ hosts }: { hosts: readonly string[] | undefined }) {
   const { t } = useTranslation();
   return (
     <TextareaField
@@ -187,9 +279,11 @@ function ValueFields({
   values,
 }: {
   kind: HttpCredentialKind;
-  values: Record<string, string> | undefined;
+  values: Readonly<Record<string, unknown>> | undefined;
 }) {
   const { t } = useTranslation();
+  const given = (name: string) =>
+    typeof values?.[name] === "string" ? (values[name] as string) : undefined;
   const label = (name: FieldName) =>
     name === "name"
       ? t(`httpCredentials.fields.${kind === "query" ? "queryName" : "headerName"}`)
@@ -202,17 +296,19 @@ function ValueFields({
             name={name}
             type={secret ? "password" : "text"}
             required={!("optional" in field)}
-            defaultValue={values?.[name]}
+            defaultValue={given(name)}
             autoComplete="off"
           />
         </Field>
       ))}
-      {kind === "headers" ? <HeaderFields values={values} /> : null}
-      {kind === "oauth2_client" ? (
+      {kind === "headers" ? (
+        <HeaderFields values={values as Record<string, string> | undefined} />
+      ) : null}
+      {kind === "oauth2_client" || kind === "oauth2_user" ? (
         <SelectField
           name="client_auth"
           label={t("httpCredentials.fields.client_auth")}
-          defaultValue={values?.client_auth ?? "header"}
+          defaultValue={given("client_auth") ?? "header"}
           options={(["header", "body"] as const).map((value) => ({
             value,
             label: t(`httpCredentials.clientAuth.${value}`),
@@ -279,7 +375,9 @@ function readValues(form: FormData, kind: HttpCredentialKind): Record<string, st
     );
   }
   const read = Object.fromEntries(FIELDS[kind].map(({ name }) => [name, formText(form, name)]));
-  return kind === "oauth2_client" ? { ...read, client_auth: formText(form, "client_auth") } : read;
+  return kind === "oauth2_client" || kind === "oauth2_user"
+    ? { ...read, client_auth: formText(form, "client_auth") }
+    : read;
 }
 
 function readCredential(form: FormData, kind: HttpCredentialKind) {

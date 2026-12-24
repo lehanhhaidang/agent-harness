@@ -2435,6 +2435,20 @@
     "deleteHint": "The saved token is deleted. The bot itself stays on the platform."
   },
   "httpCredentials": {
+    "service": "Service",
+    "services": {
+      "google": "Google (Sheets, Gmail)",
+      "x": "X (Twitter)",
+      "other": "Another service"
+    },
+    "callbackHint": "Create an app at the service first, and enter this as its redirect address there:",
+    "callbackMissing": "Signing in needs the public address of this server. Set PUBLIC_URL first.",
+    "signIn": "Sign in",
+    "signInAgain": "Sign in again",
+    "signedIn": "Signed in",
+    "notSignedIn": "Not signed in yet",
+    "signInDone": "Signed in. Workflows can use this credential now.",
+    "signInFailed": "The sign-in did not succeed.",
     "addHeader": "Add header",
     "clientAuth": { "header": "The Authorization header", "body": "The request body" },
     "title": "HTTP credentials",
@@ -2447,6 +2461,7 @@
     "nameHint": "For you, such as \"Shop API\".",
     "kind": "Sent as",
     "kinds": {
+      "oauth2_user": "Sign in with an account (OAuth2)",
       "headers": "Several headers",
       "oauth2_client": "OAuth2 client credentials",
       "bearer": "Bearer token",
@@ -2455,6 +2470,7 @@
       "query": "Query parameter"
     },
     "fields": {
+      "auth_url": "Sign-in address",
       "token_url": "Token address",
       "client_id": "Client id",
       "client_secret": "Client secret",

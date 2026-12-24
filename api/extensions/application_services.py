@@ -74,6 +74,7 @@ from adapters.workflows.notify import LateRunEnd, WorkflowNotifyingRunStore
 from adapters.workflows.reply_signal import AsyncRedisReplySignal, RedisReplyBell
 from adapters.workflows.resource_http import GuardedResourceHttp
 from adapters.workflows.schedules import CroniterSchedules
+from adapters.workflows.sign_in_store import RedisHttpSignInStore, RedisRenewalLock
 from adapters.workflows.spreadsheets import Spreadsheets
 from adapters.workflows.steps import (
     ChatWorkflowModels,
@@ -194,6 +195,7 @@ from services.external_knowledge.service import ExternalKnowledgeService
 from services.files.service import FileService
 from services.http_credentials.contracts import HttpCredentialId
 from services.http_credentials.service import HttpCredentialService
+from services.http_credentials.sign_in import HttpSignInService
 from services.ingestion.indexing import IndexingService
 from services.knowledge.app_knowledge import AppKnowledgeService
 from services.knowledge.preview import ChunkPreviewService
@@ -310,6 +312,7 @@ class ApplicationServices:
     context_windows: ContextWindowService
     connections: ConnectionService
     http_credentials: HttpCredentialService
+    http_sign_in: HttpSignInService
     channel_lifecycle: ChannelDeploymentLifecycle
     channel_chat: ChannelChatService
     tools: ToolService
@@ -752,6 +755,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         context_windows=context_windows,
         connections=workflow.connections,
         http_credentials=workflow.http_credentials,
+        http_sign_in=workflow.http_sign_in,
         channel_lifecycle=channel_lifecycle,
         channel_chat=replace(channel_chat, questions=workflow.questions),
         tools=tools,
@@ -1151,6 +1155,7 @@ class WorkflowSlice:
     chat_store: SqlWorkflowChatStore
     questions: ChatQuestions
     http_credentials: HttpCredentialService
+    http_sign_in: HttpSignInService
 
 
 def _workflow_slice(
@@ -1185,6 +1190,20 @@ def _workflow_slice(
         new_id=lambda: HttpCredentialId(new_id()),
         max_per_workspace=lambda: parts.limits().http_credentials_per_workspace,
     )
+    tokens = ClientTokens(
+        parts.outbound,
+        parts.outbound,
+        RedisTokenStore(redis, http_cipher),
+        keeper=http_credentials,
+        lock=RedisRenewalLock(redis).hold,
+    )
+    http_sign_in = HttpSignInService(
+        credentials=http_credentials,
+        sign_ins=RedisHttpSignInStore(redis),
+        tokens=tokens,
+        new_secret=lambda: secrets.token_urlsafe(48),
+        public_url=settings.PUBLIC_URL,
+    )
     resources = WorkflowResources(
         SqlResourceStore(session_factory),
         parts.files.store,
@@ -1192,7 +1211,7 @@ def _workflow_slice(
             parts.outbound,
             parts.outbound,
             settings.TOOL_DOWNLOAD_MAX_BYTES,
-            ClientTokens(parts.outbound, parts.outbound, RedisTokenStore(redis, http_cipher)),
+            tokens,
         ),
         _run_limits(settings, parts.limits),
         lambda: parts.files.ceiling_bytes,
@@ -1298,4 +1317,5 @@ def _workflow_slice(
         chat_store=chat_messages,
         connections=parts.connections,
         http_credentials=http_credentials,
+        http_sign_in=http_sign_in,
     )

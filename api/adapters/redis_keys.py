@@ -33,6 +33,8 @@ WORKFLOW_RUN_LOCK_PREFIX = "workflow:run"
 MCP_SIGN_IN_PREFIX = "mcp:sign-in"
 MCP_TOKEN_LOCK_PREFIX = "mcp:token"
 HTTP_TOKEN_PREFIX = "http:token"
+HTTP_SIGN_IN_PREFIX = "http:sign-in"
+HTTP_TOKEN_LOCK_PREFIX = "http:token-lock"
 
 
 def redis_key(prefix: str, *parts: object) -> str:

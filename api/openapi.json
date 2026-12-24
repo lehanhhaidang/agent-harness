@@ -3163,7 +3163,7 @@
           },
           "values": {
             "$ref": "#/components/schemas/Values",
-            "description": "`bearer`: token. `basic`: username, password. `header` and `query`: name, value. `headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, scope, client_auth (`header` or `body`)."
+            "description": "`bearer`: token. `basic`: username, password. `header` and `query`: name, value. `headers`: up to 10 header names with their values. `oauth2_client`: token_url, client_id, client_secret, scope, client_auth (`header` or `body`). `oauth2_user`: the same, and auth_url."
           }
         },
         "required": [
@@ -5804,7 +5804,8 @@
           "header",
           "headers",
           "query",
-          "oauth2_client"
+          "oauth2_client",
+          "oauth2_user"
         ],
         "title": "HttpCredentialKind",
         "type": "string"
@@ -5835,6 +5836,18 @@
             "title": "Name",
             "type": "string"
           },
+          "signed_in": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `oauth2_user`: whether an admin signed in. Null for other kinds.",
+            "title": "Signed In"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -5864,6 +5877,7 @@
           "allowed_hosts",
           "values",
           "used_by",
+          "signed_in",
           "created_at",
           "updated_at"
         ],
@@ -5887,6 +5901,27 @@
           "name"
         ],
         "title": "HttpCredentialUseResponse",
+        "type": "object"
+      },
+      "HttpSignInResponse": {
+        "properties": {
+          "callback_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Register it at the service; null until `PUBLIC_URL` is set.",
+            "title": "Callback Url"
+          }
+        },
+        "required": [
+          "callback_url"
+        ],
+        "title": "HttpSignInResponse",
         "type": "object"
       },
       "HttpToolParameterRequest": {
@@ -11413,6 +11448,19 @@
           "metrics"
         ],
         "title": "StartEvaluationBody",
+        "type": "object"
+      },
+      "StartHttpSignInResponse": {
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "StartHttpSignInResponse",
         "type": "object"
       },
       "StartSignInResponse": {
@@ -19618,6 +19666,86 @@
         ]
       }
     },
+    "/console/api/http-credentials/oauth": {
+      "get": {
+        "operationId": "get_http_sign_in",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpSignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Http Sign In",
+        "tags": [
+          "http-credentials"
+        ]
+      }
+    },
+    "/console/api/http-credentials/oauth/callback": {
+      "get": {
+        "description": "The service sends the browser here; it goes on to the Connections page, always at our own address.",
+        "operationId": "finish_http_sign_in",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 8000,
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 2000,
+              "title": "Error",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Http Sign In",
+        "tags": [
+          "http-credentials"
+        ]
+      }
+    },
     "/console/api/http-credentials/{credential_id}": {
       "delete": {
         "description": "Refused with `http_credential_in_use` while a workflow uses it.",
@@ -19701,6 +19829,49 @@
           }
         },
         "summary": "Update Http Credential",
+        "tags": [
+          "http-credentials"
+        ]
+      }
+    },
+    "/console/api/http-credentials/{credential_id}/oauth/start": {
+      "post": {
+        "operationId": "start_http_sign_in",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Credential Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartHttpSignInResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Http Sign In",
         "tags": [
           "http-credentials"
         ]

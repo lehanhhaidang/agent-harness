@@ -18,6 +18,7 @@ NOT_REACHED = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 """Failures before any byte of the request left."""
 MAX_REFUSAL_BYTES = 64 * 1024
 MAX_SAID = 300
+TOKEN_KINDS = frozenset({HttpCredentialKind.OAUTH2_CLIENT, HttpCredentialKind.OAUTH2_USER})
 PASSING_STATUS = frozenset({408, 429})
 """Refusals that may be gone on the next try, besides every 5xx."""
 
@@ -70,7 +71,7 @@ class GuardedResourceHttp:
     tokens: ClientTokens | None = None
 
     def request(self, method: str, url: str, headers: dict[str, str], body: Body, auth: HttpAuth | None) -> WebResponse:
-        if auth is None or auth.kind is not HttpCredentialKind.OAUTH2_CLIENT:
+        if auth is None or auth.kind not in TOKEN_KINDS:
             return self._send(method, url, headers, body, auth)
         if self.tokens is None:
             raise NodeFailedError("resources_unavailable")
