@@ -54,10 +54,6 @@
         "exchange_rates": {
           "title": "Tỉ giá",
           "about": "Tỉ giá mọi loại tiền so với 1 đô la Mỹ, ExchangeRate-API cập nhật mỗi ngày. Không cần key."
-        },
-        "x_posts": {
-          "title": "X: bài mới của một tài khoản",
-          "about": "Thay ACCOUNT. Cần thông tin xác thực Bearer cho api.x.com. X tính tiền theo từng bài đọc."
         }
       }
     },

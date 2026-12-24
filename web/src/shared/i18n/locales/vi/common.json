@@ -2002,6 +2002,7 @@
       "coingecko": "CoinGecko",
       "quickchart": "QuickChart",
       "notion": "Notion",
+      "x": "X (Twitter)",
       "respond_to_webhook": "Trả lời webhook",
       "reply": "Trả lời trong chat",
       "no_op": "Bỏ qua",

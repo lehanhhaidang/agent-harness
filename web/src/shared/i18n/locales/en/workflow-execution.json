@@ -149,6 +149,7 @@
         "unexpected_answer": "The service answered in a form this step does not know.",
         "unknown_lookup": "This list does not exist.",
         "credential_sign_in_needed": "Sign in again on the Connections page. Nothing was sent.",
+        "service_refused": "The service refused the request.",
         "no_chat": "No chat started this run, so there is nobody to answer.",
         "chat_closed": "The chat is gone, its bot is off, or the person may no longer write.",
         "reply_text_only": "This chat takes text only, without files or buttons.",

@@ -11,6 +11,7 @@ export const serviceDefaults = {
   coingecko: { operation: "price", coin_ids: "bitcoin", currencies: "usd" },
   quickchart: { operation: "chart", type: "line", mode: "lists" },
   notion: { operation: "rows", credential_id: "" },
+  x: { operation: "search", credential_id: "" },
 } satisfies Record<string, Settings>;
 
 /** Settings every operation has; the API has the same list. */

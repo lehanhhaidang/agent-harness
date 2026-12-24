@@ -105,6 +105,7 @@ export const CAN_FAIL: Partial<Record<NodeKind, boolean>> = {
   coingecko: true,
   quickchart: true,
   notion: true,
+  x: true,
 };
 
 export const STARTER_SETTINGS: Record<NodeKind, Record<string, unknown>> = {

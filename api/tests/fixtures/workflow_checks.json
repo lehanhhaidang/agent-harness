@@ -189,6 +189,10 @@
     "notion": [
       "count",
       "items"
+    ],
+    "x": [
+      "count",
+      "items"
     ]
   },
   "can_fail": {
@@ -208,7 +212,8 @@
     "reply": false,
     "coingecko": true,
     "quickchart": true,
-    "notion": true
+    "notion": true,
+    "x": true
   },
   "containers": {
     "for_each": 2,
@@ -8134,6 +8139,389 @@
               "lookup": "users",
               "lookup_by": null,
               "advanced": false,
+              "columns": []
+            }
+          ]
+        }
+      ]
+    },
+    "x": {
+      "credential": "required",
+      "hosts": [
+        "api.x.com"
+      ],
+      "operations": [
+        {
+          "name": "search",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "query",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 10,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "sort",
+              "kind": "choice",
+              "required": false,
+              "default": null,
+              "choices": [
+                "recency",
+                "relevancy"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "after",
+              "kind": "date",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "before",
+              "kind": "date",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "tweet_fields",
+              "kind": "list",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "post",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "text",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "reply_to",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "quote",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "media_ids",
+              "kind": "list",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "place_id",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "post_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "like",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "post_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "repost",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "post_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "user",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "me",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "user",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "me": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "list_add",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "list_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "user",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "user",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "text",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "media_ids",
+              "kind": "list",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
               "columns": []
             }
           ]

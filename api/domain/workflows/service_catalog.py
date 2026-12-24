@@ -294,15 +294,59 @@ NOTION = Service(
     ),
 )
 
+# ---------- X ----------
+
+_POST = ServiceField("post_id", required=True)
+_USER = ServiceField("user", required=True)
+_TEXT = ServiceField("text", LONG, required=True)
+_MEDIA = ServiceField("media_ids", LIST, advanced=True)
+
+X = Service(
+    credential=CredentialUse.REQUIRED,
+    hosts=("api.x.com",),
+    operations=(
+        ServiceOperation(
+            "search",
+            (
+                ServiceField("query", required=True),
+                *_up_to(10),
+                ServiceField("sort", CHOICE, choices=("recency", "relevancy"), advanced=True),
+                ServiceField("after", DATE, advanced=True),
+                ServiceField("before", DATE, advanced=True),
+                ServiceField("tweet_fields", LIST, advanced=True),
+            ),
+        ),
+        ServiceOperation(
+            "post",
+            (
+                _TEXT,
+                ServiceField("reply_to", advanced=True),
+                ServiceField("quote", advanced=True),
+                _MEDIA,
+                ServiceField("place_id", advanced=True),
+            ),
+            WRITE,
+        ),
+        ServiceOperation("delete", (_POST,), WRITE),
+        ServiceOperation("like", (_POST,), WRITE),
+        ServiceOperation("repost", (_POST,), WRITE),
+        ServiceOperation("user", (ServiceField("me", FLAG, default=False), replace(_USER, shown={"me": (False,)}))),
+        ServiceOperation("list_add", (ServiceField("list_id", required=True), _USER), WRITE),
+        ServiceOperation("message", (_USER, _TEXT, _MEDIA), WRITE),
+    ),
+)
+
 SERVICES: Mapping[NodeType, Service] = {
     NodeType.COINGECKO: COINGECKO,
     NodeType.QUICKCHART: QUICKCHART,
     NodeType.NOTION: NOTION,
+    NodeType.X: X,
 }
 _ALIASES: Mapping[NodeType, tuple[str, ...]] = {
     NodeType.COINGECKO: ("crypto", "bitcoin", "price", "coin"),
     NodeType.QUICKCHART: ("chart", "graph", "image"),
     NodeType.NOTION: ("database", "page", "note", "wiki"),
+    NodeType.X: ("twitter", "tweet", "post", "social"),
 }
 
 SERVICE_NODES = tuple(
