@@ -72,6 +72,8 @@ class ToolContext:
     app_id: AppId
     requester: Requester
     run_id: UUID
+    settings: Mapping[str, str] = field(default_factory=dict)
+    """What the admin set for a workspace-defined tool on this agent."""
 
 
 @dataclass(frozen=True, slots=True)

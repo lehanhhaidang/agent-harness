@@ -42,6 +42,9 @@ class FormField:
     placeholder: str | None = None
     help: str | None = None
     options: tuple[str, ...] = ()
+    minimum: int | None = None
+    maximum: int | None = None
+    """Bounds of a `FieldType.NUMBER`."""
 
 
 @dataclass(frozen=True, slots=True)

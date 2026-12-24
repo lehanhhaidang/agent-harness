@@ -89,6 +89,7 @@ from services.chat.contracts import (
     ToolCallRefused,
     ToolLimitReachedError,
     ToolOutcome,
+    WorkflowWait,
 )
 from services.chat.events import Usage
 
@@ -113,6 +114,10 @@ TOO_MANY = ToolOutcome.error(
     ToolErrorCode.TOO_MANY_APPROVALS, "Too many actions already wait for approval. This one was not done."
 )
 CHANGED = ToolOutcome.error(ToolErrorCode.TOOL_NOT_ALLOWED, "The approved action changed. It was not done.")
+NO_WAIT = ToolOutcome.error(
+    ToolErrorCode.WORKFLOW_WAIT_NOT_SUPPORTED,
+    "This job's result cannot be waited for here, so it was not started. Say so in your answer.",
+)
 NO_QUESTION = ToolOutcome.error(
     ToolErrorCode.APPROVAL_NOT_SUPPORTED_IN_APP_TOOL,
     "This needs an answer from the user, which cannot be asked for here. Answer without it.",
@@ -179,8 +184,11 @@ class _RunState:
         decisions = request.resume.decisions if request.resume else ()
         self.approved = {d.call_id: d for d in decisions if d.refusal is None}
         self.answers: dict[str, InputAnswer] = {d.call_id: d.answer for d in decisions if d.answer is not None}
+        self.started = {d.call_id for d in decisions if d.started}
         self.questions: dict[str, InputAsk] = {}
         """What the calls that wait for an answer ask, by call id."""
+        self.waits: dict[str, WorkflowWait] = {}
+        """What the calls that were made and have no result yet wait for, by call id."""
 
     def emit(self, event: RunnerEvent) -> None:
         if not self.sink(event):
@@ -218,19 +226,26 @@ class _RunState:
         self.questions[call.call_id] = asked
         return self._wait(NO_QUESTION, limits)
 
+    def no_wait(self, spec: RunTool, limits: ToolLimits) -> ToolOutcome | None:
+        """Why a call that may have to wait for its result must not be made; it then has done nothing yet."""
+        return self._cannot_pause(NO_WAIT, limits) if spec.waits else None
+
     def _wait(self, cannot: ToolOutcome, limits: ToolLimits) -> ToolOutcome:
         """Why the call cannot wait; raises `ApprovalRequired` when it can, after counting it."""
-        if not self.can_pause:
-            return cannot
-        if self.asked >= limits.max_pending_approvals:
-            return TOO_MANY
+        if refused := self._cannot_pause(cannot, limits):
+            return refused
         self.asked += 1
         raise ApprovalRequired
+
+    def _cannot_pause(self, cannot: ToolOutcome, limits: ToolLimits) -> ToolOutcome | None:
+        if not self.can_pause:
+            return cannot
+        return TOO_MANY if self.asked >= limits.max_pending_approvals else None
 
     def deny(self, call: DecidedCall, refusal: ToolOutcome) -> None:
         """Report a call that was not approved, as a call that failed."""
         code, failed = refusal.error_code, ToolCallStatus.FAILED
-        self.emit(ToolCallBegan(call_id=call.call_id, tool=call.tool))
+        self.emit(ToolCallBegan(call_id=call.call_id, tool=call.tool, again=call.started))
         self.calls.append(ToolCallRecord(call.call_id, call.tool, call.arguments, failed, refusal.text, code, 0))
         self.emit(ToolCallEnded(call_id=call.call_id, tool=call.tool, status=failed, error_code=code))
 
@@ -240,7 +255,9 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
         call_id = ctx.tool_call_id or f"call-{len(state.calls) + 1}"
         made = ToolCall(call_id=call_id, arguments=dict(arguments), answer=state.answers.get(call_id))
         refusal = state.refusal(spec, ctx, arguments, limits) or state.question(spec, made, limits)
-        state.emit(ToolCallBegan(call_id=call_id, tool=spec.name))
+        if refusal is None and spec.waits and call_id not in state.started:
+            refusal = state.no_wait(spec, limits)
+        state.emit(ToolCallBegan(call_id=call_id, tool=spec.name, again=call_id in state.started))
         started = time.monotonic()
         try:
             if state.stop_requested:
@@ -253,6 +270,10 @@ def _agent_tool(spec: RunTool, state: _RunState, limits: ToolLimits) -> Tool[Non
                 ToolCallEnded(call_id=call_id, tool=spec.name, status=ToolCallStatus.FAILED, error_code=TOOL_ERROR)
             )
             raise
+        if outcome.wait is not None:
+            state.waits[call_id] = outcome.wait
+            state.asked += 1
+            raise ApprovalRequired
         result = cut(outcome.text or (outcome.error_code or ""), limits.result_max_chars)
         status = ToolCallStatus.FAILED if outcome.error_code else ToolCallStatus.SUCCEEDED
         state.calls.append(
@@ -293,7 +314,7 @@ async def _invoke(spec: RunTool, call: ToolCall, timeout: float, executor: Threa
 
 
 def _paused(
-    result: AgentRunResult[Any], max_calls: int, questions: dict[str, InputAsk]
+    result: AgentRunResult[Any], max_calls: int, run: _RunState
 ) -> tuple[tuple[PendingCall, ...], dict[str, Any] | None]:
     """The calls the loop stopped at and the state to continue from; nothing when the model answered."""
     output = result.output
@@ -304,7 +325,8 @@ def _paused(
             c.tool_call_id,
             c.tool_name,
             output.validated_args.get(c.tool_call_id) or c.args_as_dict(),
-            questions.get(c.tool_call_id),
+            run.questions.get(c.tool_call_id),
+            run.waits.get(c.tool_call_id),
         )
         for c in output.approvals
     )
@@ -445,7 +467,7 @@ class PydanticAIChatRunner:
                 completed = False
                 async for event in events:
                     if isinstance(event, AgentRunResultEvent):
-                        pending, agent_state = _paused(event.result, max_calls, state.questions)
+                        pending, agent_state = _paused(event.result, max_calls, state)
                         completed = not pending
                         break
                     if isinstance(event, FunctionToolCallEvent) and event.args_valid is False:

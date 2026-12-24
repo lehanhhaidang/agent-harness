@@ -3574,8 +3574,10 @@ export type InputAnswerRequest = {
  * InputKind
  *
  * What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.
+ *
+ * `WORKFLOW` asks nobody: the call waits until a workflow run ends (spec W10-03). It is never shown to a person.
  */
-export type InputKind = 'approval' | 'confirm' | 'choose' | 'form';
+export type InputKind = 'approval' | 'confirm' | 'choose' | 'form' | 'workflow';
 
 /**
  * InputOptionView

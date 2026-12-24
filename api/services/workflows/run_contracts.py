@@ -220,6 +220,18 @@ class AgentStart:
     """What the run's page shows about the call: the agent, and the conversation when admins can open it."""
 
 
+@dataclass(frozen=True, slots=True)
+class AgentResult:
+    """How a run an agent started stands, as far as the model may know."""
+
+    status: WorkflowRunStatus
+    outputs: Mapping[str, Any]
+    """What the End step gives; empty until the run succeeded."""
+    message: str | None = None
+    """The message of the Stop and Error step that ended the run. Other failures may name internal things, so they
+    stay with admins."""
+
+
 # ---------- ports ----------
 
 

@@ -23,12 +23,15 @@ class ApprovalDecision(StrEnum):
 
 
 class InputKind(StrEnum):
-    """What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool."""
+    """What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.
+
+    `WORKFLOW` asks nobody: the call waits until a workflow run ends (spec W10-03). It is never shown to a person."""
 
     APPROVAL = "approval"
     CONFIRM = "confirm"
     CHOOSE = "choose"
     FORM = "form"
+    WORKFLOW = "workflow"
 
 
 class InputAsker(StrEnum):

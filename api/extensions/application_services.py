@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import UUID
 
 from pydantic import SecretStr
 from redis import Redis
@@ -223,7 +224,12 @@ from services.tools.app_tools import AppToolLimits, AppToolService, LateNestedCh
 from services.tools.custom import CustomToolLimits, CustomToolService
 from services.tools.service import ToolService
 from services.tools.trial import ToolTrialService
-from services.tools.workflow_tools import LateWorkflowStarter, WorkflowToolService
+from services.tools.workflow_tools import (
+    TOOL_NAME_START,
+    LateWorkflowStarter,
+    WorkflowToolService,
+    workflow_tool_settings,
+)
 from services.widget.admission import WidgetAdmissionService
 from services.workflows.agents import WorkflowAgentService
 from services.workflows.packages import Choice, WorkflowPackages
@@ -514,6 +520,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         store=tool_credentials,
         cipher=tool_cipher,
         custom=(custom_tools, app_tools, workflow_tools, mcp_tools),
+        custom_settings={TOOL_NAME_START: workflow_tool_settings(settings.APPROVAL_MAX_TIMEOUT_SECONDS)},
     )
     tool_policies = ToolPolicyService(
         store=SqlToolPolicyStore(session_factory),
@@ -549,6 +556,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         clock=utcnow,
         new_id=new_id,
         secrets={PROVIDER_KEY_HANDLER: ProviderKeyHandler(admin_db, providers)},
+        workflows=workflow_starter,
     )
     setup_agent = _setup_agent_service(session_factory, settings, providers, tools, files, knowledge_store)
     public_apps, end_users, api_key_store, chat_memory = (
@@ -630,6 +638,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             connections=connections,
             http_credential_key=derive_key(master_key, "http-credentials"),
             limits=limits,
+            chat_waits=approvals.workflow_ended,
         ),
         run_ended,
     )
@@ -1104,6 +1113,8 @@ class WorkflowParts:
     connections: ConnectionService
     http_credential_key: bytes
     limits: Callable[[], SystemLimits]
+    chat_waits: Callable[[UUID], None]
+    """Told that a workflow run an agent started has ended."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1183,6 +1194,7 @@ def _workflow_slice(
         clock=utcnow,
         schedules=schedules,
         limiter=RedisSlidingWindowLimiter(redis),
+        chats=parts.chat_waits,
     )
     run_ended.target = runs.continue_after
     workflows = WorkflowService(

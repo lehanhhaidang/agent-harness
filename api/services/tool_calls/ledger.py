@@ -91,7 +91,8 @@ class ToolLedger:
         except Exception:
             self.store.finish(made, ToolOutcome.error("tool_error"))
             raise
-        self.store.finish(made, outcome)
+        if outcome.wait is None:  # else it is still under way, and is made again for its result
+            self.store.finish(made, outcome)
         return outcome
 
     def _earlier(self, known: Execution, made: ExecutionCall) -> ToolOutcome:

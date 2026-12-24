@@ -188,8 +188,12 @@ function answerParts(message: ChatMessage, text: string): AnswerPart[] {
   return parts;
 }
 
-/** Whether to show that more is coming: nothing is written yet, or the last thing shown is a finished call. */
+/**
+ * Whether to show that more is coming: nothing is written yet, the last thing shown is a finished call, or the answer
+ * waits for something nobody here has to answer, such as a workflow.
+ */
 function isThinking(message: ChatMessage, parts: AnswerPart[]): boolean {
+  if (message.status === "waiting") return !message.waiting?.requests.length;
   if (message.status !== "pending" && message.status !== "streaming") return false;
   const last = parts.at(-1);
   if (!last) return true;

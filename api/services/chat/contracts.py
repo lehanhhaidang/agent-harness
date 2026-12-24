@@ -159,6 +159,17 @@ class ChatConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class WorkflowWait:
+    """The call started a workflow run and goes on when that ends (spec W10-03)."""
+
+    run_id: UUID
+    seconds: int
+    """After this long the call goes on without the result."""
+    stop_with_chat: bool = True
+    """Whether stopping the chat meanwhile stops the workflow run too."""
+
+
+@dataclass(frozen=True, slots=True)
 class ToolOutcome:
     """What a tool returns: text for the model, or a stable error code (with optional text for the model).
 
@@ -169,6 +180,9 @@ class ToolOutcome:
     text: str = ""
     error_code: str | None = None
     sources: tuple["MessageSource", ...] = ()
+    wait: WorkflowWait | None = None
+    """The call has no result yet: the run pauses, and the same call is made again when the wait is over. Only a
+    tool with `waits` returns it."""
 
     @classmethod
     def ok(cls, text: str, sources: tuple["MessageSource", ...] = ()) -> "ToolOutcome":
@@ -263,6 +277,8 @@ class RunTool:
     """Set on admin tools (spec P4-02): how much confirmation a call needs."""
     repeatable: bool = False
     """The same idempotency key never acts twice, so a call whose worker died is made again."""
+    waits: bool = False
+    """A call may answer with `ToolOutcome.wait`, so it is not made where the run cannot pause. Needs `repeatable`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,6 +302,8 @@ class PendingCall:
     arguments: Mapping[str, Any]
     ask: InputAsk | None = None
     """What the call asks; None when it waits for approval."""
+    wait: WorkflowWait | None = None
+    """What the call waits for, when it already started that."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,7 +319,9 @@ class DecidedCall:
     """Why the call must not be made, with the text for the model; None when it was approved or answered."""
     label: str | None = None
     answer: InputAnswer | None = None
-    """For a call that asked something: the answer it runs again with."""
+    """For a call that asked something, or waited for a workflow: what it runs again with."""
+    started: bool = False
+    """The call was already made and only waited for its result."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,6 +427,8 @@ class TextChunk:
 class ToolCallBegan:
     call_id: str
     tool: str
+    again: bool = False
+    """The call goes on after waiting for its result; it was announced before."""
 
 
 @dataclass(frozen=True, slots=True)

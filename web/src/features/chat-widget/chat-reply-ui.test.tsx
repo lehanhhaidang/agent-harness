@@ -58,4 +58,27 @@ describe("Chat reply UI", () => {
     expect(status.textContent).toContain("Thinking");
     expect(status.querySelectorAll(".animate-bounce")).toHaveLength(3);
   });
+
+  it("shows that more is coming while an answer waits for a workflow after a reload", () => {
+    render(
+      <I18nextProvider i18n={createI18n("en")}>
+        <MessageList
+          messages={[
+            {
+              id: "a1",
+              role: "assistant",
+              text: "Let me check.",
+              status: "waiting",
+              runId: "r1",
+              waiting: { requests: [], outcomes: {} },
+            },
+          ]}
+          onDecide={vi.fn<DecideRequest>()}
+          onAnswer={vi.fn<AnswerRequest>()}
+        />
+      </I18nextProvider>,
+    );
+
+    expect(screen.getByRole("status").textContent).toContain("Thinking");
+  });
 });

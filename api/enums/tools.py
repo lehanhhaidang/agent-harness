@@ -80,6 +80,10 @@ class ToolErrorCode(StrEnum):
     """Too many runs of the workflow wait already; none was started."""
     WORKFLOW_UNAVAILABLE = "workflow_unavailable"
     """The workflow was turned off after the tool was offered."""
+    WORKFLOW_FAILED = "workflow_failed"
+    WORKFLOW_STOPPED = "workflow_stopped"
+    WORKFLOW_WAIT_NOT_SUPPORTED = "workflow_wait_not_supported"
+    """The tool waits for a workflow inside an agent called as a tool, which cannot pause."""
     TOOL_ERROR = "tool_error"
     TOOL_TIMEOUT = "tool_timeout"
 

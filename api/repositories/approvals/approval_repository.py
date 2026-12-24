@@ -5,12 +5,12 @@ request locks the state row first, so "was that the last open request?" has one 
 """
 
 import builtins
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, func, select, update
+from sqlalchemy import ColumnElement, CursorResult, and_, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.approvals import ApprovalDecision, ApprovalStatus, InputKind
@@ -18,11 +18,12 @@ from enums.audit import AuditAction, AuditActor
 from enums.chat import MessageStatus
 from enums.tool_policy import ToolApprover
 from libs.caller import AppId, EndUserId, WorkspaceId
-from models import App, ApprovalRequest, AuditEvent, EndUser, Message, RunState
+from models import App, ApprovalRequest, AuditEvent, EndUser, Message, RunState, WorkflowRun
 from repositories.audit.audit_repository import audit_row
 from repositories.chat.chat_repository import outcome_values, run_record
 from services.approvals.contracts import (
     TIMED_OUT,
+    WORKFLOW_ENDED,
     ApprovalId,
     ApprovalNotFoundError,
     ApprovalRecord,
@@ -35,6 +36,7 @@ from services.approvals.contracts import (
 )
 from services.audit.contracts import NewAuditEvent
 from services.chat.contracts import ConversationId, NewPause, RunId, RunRecord, Turn
+from services.workflows.run_contracts import TERMINAL
 
 RECENT_TURNS = 3
 STATUS_OF = {ApprovalDecision.APPROVE: ApprovalStatus.APPROVED, ApprovalDecision.REJECT: ApprovalStatus.REJECTED}
@@ -82,6 +84,8 @@ class SqlApprovalStore:
             for new in requests:
                 row = _new_row(run, new, number)
                 session.add(row)
+                if new.kind is InputKind.WORKFLOW:
+                    continue  # asks nobody; the ledger audits the call itself
                 asked = AuditAction.APPROVAL_REQUESTED if _approves(row) else AuditAction.INPUT_REQUESTED
                 session.add(_event(row, asked, AuditActor.MODEL, None))
             return True
@@ -162,7 +166,7 @@ class SqlApprovalStore:
             select(ApprovalRequest)
             .where(
                 ApprovalRequest.run_id.in_(run_ids),
-                ApprovalRequest.kind != InputKind.APPROVAL,
+                ApprovalRequest.kind.not_in((InputKind.APPROVAL, InputKind.WORKFLOW)),
                 ApprovalRequest.status.in_(DECIDED_QUESTIONS),
             )
             .order_by(ApprovalRequest.run_id, ApprovalRequest.pause, ApprovalRequest.id)
@@ -239,15 +243,31 @@ class SqlApprovalStore:
             return Settled(_record(request), applied=applied, resume=_must_queue(session, state, now))
 
     def expire(self, now: datetime, limit: int) -> builtins.list[RunId]:
-        overdue = (
-            select(ApprovalRequest.run_id)
-            .where(ApprovalRequest.status == ApprovalStatus.PENDING, ApprovalRequest.expires_at <= now)
-            .distinct()
-            .limit(limit)
+        return self._settle_all(ApprovalRequest.expires_at <= now, limit, now, _time_out)
+
+    def end_waits(self, now: datetime, limit: int, workflow_run: UUID | None = None) -> builtins.list[RunId]:
+        going_on = select(WorkflowRun.id).where(
+            WorkflowRun.id == ApprovalRequest.waiting_on, WorkflowRun.status.not_in(TERMINAL)
         )
+        mine = (
+            ApprovalRequest.waiting_on.is_not(None)
+            if workflow_run is None
+            else ApprovalRequest.waiting_on == workflow_run
+        )
+        return self._settle_all(and_(mine, ~going_on.exists()), limit, now, _end_wait)
+
+    def _settle_all(
+        self,
+        due: ColumnElement[bool],
+        limit: int,
+        now: datetime,
+        settle: Callable[[Session, ApprovalRequest, datetime], None],
+    ) -> builtins.list[RunId]:
+        """Settle the open requests that are `due`; the runs that must be queued."""
+        found = select(ApprovalRequest.run_id).where(ApprovalRequest.status == ApprovalStatus.PENDING, due)
         with self._sessions() as session:
-            run_ids = session.scalars(overdue).all()
-        return [RunId(run_id) for run_id in run_ids if self._expire_run(run_id, now)]
+            run_ids = session.scalars(found.distinct().limit(limit)).all()
+        return [RunId(run_id) for run_id in run_ids if self._settle_run(run_id, due, now, settle)]
 
     def lost_resumes(self, before: datetime, now: datetime) -> builtins.list[RunId]:
         with self._sessions.begin() as session:
@@ -259,22 +279,24 @@ class SqlApprovalStore:
             )
             return [RunId(run_id) for run_id in session.scalars(statement)]
 
-    def _expire_run(self, run_id: UUID, now: datetime) -> bool:
+    def _settle_run(
+        self,
+        run_id: UUID,
+        due: ColumnElement[bool],
+        now: datetime,
+        settle: Callable[[Session, ApprovalRequest, datetime], None],
+    ) -> bool:
         """One transaction per run, so one that fails does not hold up the others. True when it must be queued."""
         with self._sessions.begin() as session:
             state = _locked_state(session, run_id)
-            due = (
+            open_ones = (
                 select(ApprovalRequest)
-                .where(
-                    ApprovalRequest.run_id == run_id,
-                    ApprovalRequest.status == ApprovalStatus.PENDING,
-                    ApprovalRequest.expires_at <= now,
-                )
+                .where(ApprovalRequest.run_id == run_id, ApprovalRequest.status == ApprovalStatus.PENDING, due)
                 .with_for_update()
             )
-            requests = session.scalars(due).all()
+            requests = session.scalars(open_ones).all()
             for request in requests:
-                _time_out(session, request, now)
+                settle(session, request, now)
             return bool(requests) and _must_queue(session, state, now)
 
 
@@ -321,6 +343,10 @@ def _time_out(session: Session, request: ApprovalRequest, now: datetime) -> None
     _settle(session, request, status, TIMED_OUT, now, None)
 
 
+def _end_wait(session: Session, request: ApprovalRequest, now: datetime) -> None:
+    _settle(session, request, ApprovalStatus.ANSWERED, WORKFLOW_ENDED, now, None)
+
+
 def _approves(request: ApprovalRequest) -> bool:
     return request.kind is InputKind.APPROVAL
 
@@ -334,6 +360,8 @@ def _settle(  # noqa: PLR0913 - the columns a decision sets
     reason: str | None,
 ) -> None:
     request.status, request.decided_by, request.decided_at, request.reason = status, decided_by, now, reason
+    if request.kind is InputKind.WORKFLOW:
+        return
     actor, _, actor_id = decided_by.partition(":")
     approves = _approves(request)
     if decided_by == TIMED_OUT:
@@ -430,6 +458,7 @@ def _new_row(run: RunRecord, new: NewApproval, pause: int) -> ApprovalRequest:
         asker=new.asker,
         message=new.message,
         request=dict(new.request),
+        waiting_on=new.waiting_on,
     )
     row.id = new.id
     return row
@@ -461,4 +490,5 @@ def _record(row: ApprovalRequest) -> ApprovalRecord:
         message=row.message,
         request=row.request,
         answer=row.answer,
+        waiting_on=row.waiting_on,
     )

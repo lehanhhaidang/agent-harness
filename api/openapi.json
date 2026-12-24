@@ -6135,12 +6135,13 @@
         "type": "object"
       },
       "InputKind": {
-        "description": "What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.",
+        "description": "What an input request asks for. `APPROVAL` comes from the tool policy; the others from a tool.\n\n`WORKFLOW` asks nobody: the call waits until a workflow run ends (spec W10-03). It is never shown to a person.",
         "enum": [
           "approval",
           "confirm",
           "choose",
-          "form"
+          "form",
+          "workflow"
         ],
         "title": "InputKind",
         "type": "string"

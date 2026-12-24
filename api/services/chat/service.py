@@ -116,6 +116,10 @@ NO_LONGER_ALLOWED = ToolOutcome.error(
 NO_LONGER_AVAILABLE = ToolOutcome.error(
     ToolErrorCode.TOOL_UNAVAILABLE, "This action was approved, but the tool cannot run right now. It was not done."
 )
+RESULT_LOST = ToolOutcome.error(
+    ToolErrorCode.TOOL_UNAVAILABLE,
+    "This job was started, but the tool was turned off meanwhile, so its result cannot be read. Tell the user so.",
+)
 
 
 def owner_of(caller: ChatCaller) -> Owner:
@@ -468,7 +472,9 @@ class ChatRunService:
             tool_notices=toolset.notices,
         )
         answer = written.text
-        if result.pending and not self.stop_flags.is_stop_requested(run.run_id):
+        # What a call already started is stopped by cancelling the pause, so it is stored even when a stop was asked.
+        started = any(call.wait for call in result.pending)
+        if result.pending and (started or not self.stop_flags.is_stop_requested(run.run_id)):
             self._wait(
                 NewPause(
                     run=run,
@@ -526,9 +532,8 @@ class ChatRunService:
             raise RuntimeError("the model runner paused a run that cannot wait")
         run = pause.run
         requests = self.pauses.pause(pause)
-        if not requests:
-            return
-        self.events.publish(run.run_id, InputRequired(**self.event_meta(run), requests=list(requests)))
+        if requests:  # a run that only waits for workflows asks nobody, and its readers stay
+            self.events.publish(run.run_id, InputRequired(**self.event_meta(run), requests=list(requests)))
         if self.stop_flags.is_stop_requested(run.run_id):  # asked between the last check and the pause
             self.pauses.cancel(run.run_id)
 
@@ -615,10 +620,11 @@ class _RunListener:
             case ToolCallRefused(record=record):
                 if self.chat.refusals is not None:
                     self.chat.refusals.call_refused(self.run, record)
-            case ToolCallBegan(call_id=call_id, tool=tool):
+            case ToolCallBegan(call_id=call_id, tool=tool, again=again):
                 self.end_text()
                 self.positions[call_id] = len(self.written.text)
-                self._publish_activity(ToolCallStarted, call_id=call_id, tool=tool)
+                if not again:
+                    self._publish_activity(ToolCallStarted, call_id=call_id, tool=tool)
             case ToolCallEnded(call_id=call_id, tool=tool, status=status, error_code=error_code):
                 self.written.add_sources(event.sources)
                 self._publish_activity(
@@ -651,12 +657,12 @@ def _placed(
 
 
 def _with_tools(result: ModelResult, toolset: RunToolset) -> tuple[tuple[PendingCall, RunTool], ...]:
-    """Each pending call with its tool: one that asks a question, or one with approval terms."""
+    """Each pending call with its tool: one that asks or waits for something, or one with approval terms."""
     offered = {tool.name: tool for tool in toolset.tools}
     calls = tuple(
         (call, found)
         for call in result.pending
-        if (found := offered.get(call.tool)) is not None and (call.ask is not None or found.approval is not None)
+        if (found := offered.get(call.tool)) is not None and (call.ask or call.wait or found.approval)
     )
     if len(calls) != len(result.pending):
         raise RuntimeError("a pending call has no approval terms and asks nothing")
@@ -674,6 +680,8 @@ def _still_allowed(resume: AgentResume | None, toolset: RunToolset) -> AgentResu
     def judged(call: DecidedCall) -> DecidedCall:
         if call.refusal is not None or call.tool in offered:
             return call
+        if call.started:
+            return replace(call, refusal=RESULT_LOST)
         unavailable = any(call.tool == subject or call.tool.startswith(f"{subject}__") for subject in broken)
         return replace(call, refusal=NO_LONGER_AVAILABLE if unavailable else NO_LONGER_ALLOWED)
 
