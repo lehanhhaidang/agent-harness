@@ -955,7 +955,8 @@ export const zFieldKind = z.enum([
     'choice',
     'list',
     'json',
-    'date'
+    'date',
+    'rows'
 ]);
 
 /**
@@ -1837,6 +1838,7 @@ export const zNodeType = z.enum([
     'send',
     'coingecko',
     'quickchart',
+    'notion',
     'reply',
     'end'
 ]);
@@ -2895,10 +2897,12 @@ export const zServiceChoiceResponse = z.object({
 export const zServiceFieldResponse = z.object({
     advanced: z.boolean(),
     choices: z.array(z.string()),
+    columns: z.array(z.lazy((): any => zServiceFieldResponse)),
     default: z.unknown().optional(),
     high: z.number().nullable(),
     kind: zFieldKind,
     lookup: z.string().nullable(),
+    lookup_by: z.string().nullable(),
     low: z.number().nullable(),
     name: z.string(),
     required: z.boolean(),
@@ -2920,6 +2924,7 @@ export const zServiceOperationResponse = z.object({
  */
 export const zServiceResponse = z.object({
     credential: zCredentialUse,
+    hosts: z.array(z.string()),
     operations: z.array(zServiceOperationResponse)
 });
 
@@ -6511,6 +6516,7 @@ export const zListServiceChoicesPath = z.object({
 
 export const zListServiceChoicesQuery = z.object({
     q: z.string().max(200).optional().default(''),
+    by: z.string().max(500).optional().default(''),
     credential_id: z.uuid().nullish()
 });
 

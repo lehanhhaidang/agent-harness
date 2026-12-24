@@ -71,3 +71,35 @@ def test_values_that_do_not_fit() -> None:
 def test_defaults_fill_in_and_empty_options_are_left_out() -> None:
     fields = [ServiceField("limit", FieldKind.NUMBER, default=100), ServiceField("order", FieldKind.TEXT)]
     assert values_for(fields, {"order": ""}, {}) == {"limit": 100}
+
+
+ROWS = ServiceField(
+    "rows",
+    FieldKind.ROWS,
+    columns=(
+        ServiceField("kind", FieldKind.CHOICE, default="text", choices=("text", "image")),
+        ServiceField("text", required=True, shown={"kind": ("text",)}),
+        ServiceField("size", FieldKind.NUMBER),
+    ),
+)
+
+
+def test_rows_are_small_forms() -> None:
+    raw = [{"text": "{{rows.n}}!", "size": "2"}, {"kind": "image"}]
+    assert values_for([ROWS], {"rows": raw}, SCOPE) == {
+        "rows": [{"kind": "text", "text": "3!", "size": 2}, {"kind": "image"}]
+    }
+    given = {"made": {"list": [{"text": "a"}, {"text": "b"}]}}
+    assert len(values_for([ROWS], {"rows": "{{made.list}}"}, given)["rows"]) == 2
+    with pytest.raises(InvalidValueError):
+        values_for([ROWS], {"rows": "{{rows.names}}"}, SCOPE)
+
+
+def test_a_wrong_row_is_a_problem_of_its_field() -> None:
+    base = {"operation": "rows", "data_source_id": "x", "credential_id": "6f1c1c1e-0000-4000-8000-000000000000"}
+    good = {"property": "Price", "condition": "equals", "value": "1"}
+    conditions = {**base, "filter_by": "conditions"}
+    assert codes(NodeType.NOTION, **conditions, conditions=[good]) == []
+    for bad in ({"condition": "equals"}, {**good, "condition": "is near"}, {**good, "extra": 1}):
+        assert codes(NodeType.NOTION, **conditions, conditions=[good, bad]) == [("conditions", "setting_invalid")]
+    assert codes(NodeType.NOTION, operation="users") == [("credential_id", "setting_required")]

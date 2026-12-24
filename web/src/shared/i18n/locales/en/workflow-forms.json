@@ -47,10 +47,6 @@
           "title": "Slack: send a message",
           "about": "Needs a Bearer credential for slack.com with a bot token. Slack reports errors in the answer's body, not its status."
         },
-        "notion_page": {
-          "title": "Notion: add a page",
-          "about": "Fill in the parent page's id. Needs a Bearer credential for api.notion.com."
-        },
         "binance_candles": {
           "title": "Binance: price candles",
           "about": "Open, high, low and close prices of a pair. No key needed."

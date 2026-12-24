@@ -132,6 +132,7 @@ const SUMMARIES: Partial<Record<GraphNode["type"], Summarize>> = {
   xml: byField,
   coingecko: (s) => text(s.coin_id) || text(s.coin_ids) || text(s.currency),
   quickchart: (s) => text(s.type),
+  notion: (s) => text(s.title) || text(s.query),
 };
 
 /** One line under the card saying what this step is set up to do; empty until it is set up. */

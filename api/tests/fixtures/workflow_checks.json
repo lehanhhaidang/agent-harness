@@ -185,6 +185,10 @@
     "quickchart": [
       "count",
       "items"
+    ],
+    "notion": [
+      "count",
+      "items"
     ]
   },
   "can_fail": {
@@ -203,7 +207,8 @@
     "send": false,
     "reply": false,
     "coingecko": true,
-    "quickchart": true
+    "quickchart": true,
+    "notion": true
   },
   "containers": {
     "for_each": 2,
@@ -5163,11 +5168,222 @@
           "setting": "credential_id"
         }
       ]
+    },
+    {
+      "name": "rows of a service step",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "a",
+            "type": "notion",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "operation": "rows",
+              "data_source_id": "x",
+              "credential_id": "6f1c1c1e-0000-4000-8000-000000000000",
+              "filter_by": "conditions",
+              "conditions": [
+                {
+                  "property": "Price",
+                  "condition": "equals",
+                  "value": "1"
+                },
+                {
+                  "property": "Price",
+                  "condition": "equals",
+                  "value": "{{start.body.x}}"
+                }
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "b",
+            "type": "notion",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "operation": "rows",
+              "data_source_id": "x",
+              "credential_id": "6f1c1c1e-0000-4000-8000-000000000000",
+              "filter_by": "conditions",
+              "conditions": [
+                {
+                  "condition": "equals"
+                }
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "c",
+            "type": "notion",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "operation": "rows",
+              "data_source_id": "x",
+              "credential_id": "6f1c1c1e-0000-4000-8000-000000000000",
+              "filter_by": "conditions",
+              "conditions": [
+                {
+                  "property": "Price",
+                  "condition": "near",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "d",
+            "type": "notion",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "operation": "rows",
+              "data_source_id": "x",
+              "credential_id": "6f1c1c1e-0000-4000-8000-000000000000",
+              "filter_by": "conditions",
+              "conditions": [
+                {
+                  "property": "Price",
+                  "condition": "equals",
+                  "value": "1",
+                  "extra": 1
+                }
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "e",
+            "type": "notion",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "operation": "users"
+            }
+          },
+          {
+            "version": 1,
+            "key": "f",
+            "type": "notion",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "operation": "block_append",
+              "credential_id": "6f1c1c1e-0000-4000-8000-000000000000",
+              "block_id": "x",
+              "blocks": [
+                {
+                  "text": "hi"
+                },
+                {
+                  "type": "image"
+                }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "a"
+          },
+          {
+            "source": "a",
+            "handle": "out",
+            "target": "b"
+          },
+          {
+            "source": "b",
+            "handle": "out",
+            "target": "c"
+          },
+          {
+            "source": "c",
+            "handle": "out",
+            "target": "d"
+          },
+          {
+            "source": "d",
+            "handle": "out",
+            "target": "e"
+          },
+          {
+            "source": "e",
+            "handle": "out",
+            "target": "f"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "b",
+          "setting": "conditions"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "c",
+          "setting": "conditions"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "d",
+          "setting": "conditions"
+        },
+        {
+          "code": "setting_required",
+          "node": "e",
+          "setting": "credential_id"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "f",
+          "setting": "blocks"
+        }
+      ]
     }
   ],
   "services": {
     "coingecko": {
       "credential": "optional",
+      "hosts": [],
       "operations": [
         {
           "name": "price",
@@ -5187,7 +5403,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "coin_ids",
@@ -5203,7 +5421,9 @@
                 ]
               },
               "lookup": "coins",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "platform",
@@ -5219,7 +5439,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "contract_addresses",
@@ -5235,7 +5457,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "currencies",
@@ -5247,7 +5471,9 @@
               "high": null,
               "shown": {},
               "lookup": "currencies",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "include_24hr_change",
@@ -5259,7 +5485,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "include_24hr_vol",
@@ -5271,7 +5499,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "include_last_updated_at",
@@ -5283,7 +5513,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "include_market_cap",
@@ -5295,7 +5527,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             }
           ]
         },
@@ -5314,7 +5548,9 @@
               "high": null,
               "shown": {},
               "lookup": "coins",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "currency",
@@ -5326,7 +5562,9 @@
               "high": null,
               "shown": {},
               "lookup": "currencies",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "days",
@@ -5347,7 +5585,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             }
           ]
         },
@@ -5369,7 +5609,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "coin_id",
@@ -5385,7 +5627,9 @@
                 ]
               },
               "lookup": "coins",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "platform",
@@ -5401,7 +5645,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "contract_address",
@@ -5417,7 +5663,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "currency",
@@ -5429,7 +5677,9 @@
               "high": null,
               "shown": {},
               "lookup": "currencies",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "days",
@@ -5450,7 +5700,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             }
           ]
         },
@@ -5469,7 +5721,9 @@
               "high": null,
               "shown": {},
               "lookup": "currencies",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "all",
@@ -5481,7 +5735,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "limit",
@@ -5497,7 +5753,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "ids",
@@ -5509,7 +5767,9 @@
               "high": null,
               "shown": {},
               "lookup": "coins",
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "category",
@@ -5521,7 +5781,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "order",
@@ -5542,7 +5804,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "price_change_percentage",
@@ -5554,7 +5818,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "sparkline",
@@ -5566,7 +5832,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             }
           ]
         },
@@ -5588,7 +5856,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "coin_id",
@@ -5604,7 +5874,9 @@
                 ]
               },
               "lookup": "coins",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "platform",
@@ -5620,7 +5892,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "contract_address",
@@ -5636,7 +5910,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "market_data",
@@ -5648,7 +5924,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "tickers",
@@ -5660,7 +5938,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "community_data",
@@ -5672,7 +5952,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "developer_data",
@@ -5684,7 +5966,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "localization",
@@ -5696,7 +5980,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "sparkline",
@@ -5708,7 +5994,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             }
           ]
         },
@@ -5727,7 +6015,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "limit",
@@ -5743,7 +6033,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             }
           ]
         },
@@ -5762,7 +6054,9 @@
               "high": null,
               "shown": {},
               "lookup": "coins",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "date",
@@ -5774,7 +6068,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "localization",
@@ -5786,7 +6082,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             }
           ]
         },
@@ -5805,7 +6103,9 @@
               "high": null,
               "shown": {},
               "lookup": "coins",
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "all",
@@ -5817,7 +6117,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "limit",
@@ -5833,7 +6135,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "exchange_ids",
@@ -5845,7 +6149,9 @@
               "high": null,
               "shown": {},
               "lookup": "exchanges",
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "order",
@@ -5861,7 +6167,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "include_exchange_logo",
@@ -5873,7 +6181,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             }
           ]
         }
@@ -5881,6 +6191,7 @@
     },
     "quickchart": {
       "credential": "none",
+      "hosts": [],
       "operations": [
         {
           "name": "chart",
@@ -5907,7 +6218,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "mode",
@@ -5922,7 +6235,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "labels",
@@ -5938,7 +6253,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "data",
@@ -5954,7 +6271,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "label",
@@ -5970,7 +6289,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "label_column",
@@ -5986,7 +6307,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "value_columns",
@@ -6002,7 +6325,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": false
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             },
             {
               "name": "background_color",
@@ -6014,7 +6339,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "border_color",
@@ -6026,7 +6353,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "fill",
@@ -6042,7 +6371,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "point_style",
@@ -6069,7 +6400,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "horizontal",
@@ -6085,7 +6418,9 @@
                 ]
               },
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "chart_background",
@@ -6097,7 +6432,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "width",
@@ -6109,7 +6446,9 @@
               "high": 3000.0,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "height",
@@ -6121,7 +6460,9 @@
               "high": 3000.0,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "device_pixel_ratio",
@@ -6133,7 +6474,9 @@
               "high": 2.0,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "format",
@@ -6150,7 +6493,9 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
             },
             {
               "name": "filename",
@@ -6162,7 +6507,1634 @@
               "high": null,
               "shown": {},
               "lookup": null,
-              "advanced": true
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        }
+      ]
+    },
+    "notion": {
+      "credential": "required",
+      "hosts": [
+        "api.notion.com"
+      ],
+      "operations": [
+        {
+          "name": "row_create",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "data_source_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "data_sources",
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "title",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "properties",
+              "kind": "rows",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "property",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": "properties",
+                  "lookup_by": "data_source_id",
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "value",
+                  "kind": "long",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            },
+            {
+              "name": "content_type",
+              "kind": "choice",
+              "required": false,
+              "default": "blocks",
+              "choices": [
+                "blocks",
+                "markdown",
+                "json"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "blocks",
+              "kind": "rows",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "content_type": [
+                  "blocks"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "type",
+                  "kind": "choice",
+                  "required": false,
+                  "default": "paragraph",
+                  "choices": [
+                    "paragraph",
+                    "heading_1",
+                    "heading_2",
+                    "heading_3",
+                    "toggle",
+                    "to_do",
+                    "bulleted_list_item",
+                    "numbered_list_item",
+                    "image"
+                  ],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "text",
+                  "kind": "long",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "paragraph",
+                      "heading_1",
+                      "heading_2",
+                      "heading_3",
+                      "toggle",
+                      "to_do",
+                      "bulleted_list_item",
+                      "numbered_list_item"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "checked",
+                  "kind": "flag",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "to_do"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "url",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "image"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            },
+            {
+              "name": "markdown",
+              "kind": "long",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "content_type": [
+                  "markdown"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "blocks_json",
+              "kind": "json",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "content_type": [
+                  "json"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "icon",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "row_get",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "page_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "rows",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "data_source_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "data_sources",
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "filter_by",
+              "kind": "choice",
+              "required": false,
+              "default": "none",
+              "choices": [
+                "none",
+                "conditions",
+                "json"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "match",
+              "kind": "choice",
+              "required": false,
+              "default": "any",
+              "choices": [
+                "any",
+                "all"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {
+                "filter_by": [
+                  "conditions"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "conditions",
+              "kind": "rows",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "filter_by": [
+                  "conditions"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "property",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": "properties",
+                  "lookup_by": "data_source_id",
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "condition",
+                  "kind": "choice",
+                  "required": true,
+                  "default": null,
+                  "choices": [
+                    "equals",
+                    "does_not_equal",
+                    "contains",
+                    "does_not_contain",
+                    "starts_with",
+                    "ends_with",
+                    "greater_than",
+                    "less_than",
+                    "greater_than_or_equal_to",
+                    "less_than_or_equal_to",
+                    "before",
+                    "after",
+                    "on_or_before",
+                    "on_or_after",
+                    "is_empty",
+                    "is_not_empty",
+                    "this_week",
+                    "past_week",
+                    "past_month",
+                    "past_year",
+                    "next_week",
+                    "next_month",
+                    "next_year"
+                  ],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "value",
+                  "kind": "text",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            },
+            {
+              "name": "filter_json",
+              "kind": "json",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "filter_by": [
+                  "json"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 100,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "sorts",
+              "kind": "rows",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": [
+                {
+                  "name": "property",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": "properties",
+                  "lookup_by": "data_source_id",
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "direction",
+                  "kind": "choice",
+                  "required": false,
+                  "default": "ascending",
+                  "choices": [
+                    "ascending",
+                    "descending"
+                  ],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "row_update",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "page_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "properties",
+              "kind": "rows",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "property",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": "properties",
+                  "lookup_by": "data_source_id",
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "value",
+                  "kind": "long",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "icon",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "page_create",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "page_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "title",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "content_type",
+              "kind": "choice",
+              "required": false,
+              "default": "blocks",
+              "choices": [
+                "blocks",
+                "markdown",
+                "json"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "blocks",
+              "kind": "rows",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "content_type": [
+                  "blocks"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "type",
+                  "kind": "choice",
+                  "required": false,
+                  "default": "paragraph",
+                  "choices": [
+                    "paragraph",
+                    "heading_1",
+                    "heading_2",
+                    "heading_3",
+                    "toggle",
+                    "to_do",
+                    "bulleted_list_item",
+                    "numbered_list_item",
+                    "image"
+                  ],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "text",
+                  "kind": "long",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "paragraph",
+                      "heading_1",
+                      "heading_2",
+                      "heading_3",
+                      "toggle",
+                      "to_do",
+                      "bulleted_list_item",
+                      "numbered_list_item"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "checked",
+                  "kind": "flag",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "to_do"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "url",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "image"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            },
+            {
+              "name": "markdown",
+              "kind": "long",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "content_type": [
+                  "markdown"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "blocks_json",
+              "kind": "json",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "content_type": [
+                  "json"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "icon",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "page_archive",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "page_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "page_search",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "query",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 100,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "edited",
+              "kind": "choice",
+              "required": false,
+              "default": null,
+              "choices": [
+                "ascending",
+                "descending"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "page_markdown",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "page_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "transcript",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "page_markdown_update",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "page_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "update",
+              "kind": "choice",
+              "required": false,
+              "default": "replace",
+              "choices": [
+                "replace",
+                "parts"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "markdown",
+              "kind": "long",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "update": [
+                  "replace"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "updates",
+              "kind": "rows",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "update": [
+                  "parts"
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "old",
+                  "kind": "long",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "new",
+                  "kind": "long",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "every",
+                  "kind": "flag",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "block_append",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "block_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "blocks",
+              "kind": "rows",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": [
+                {
+                  "name": "type",
+                  "kind": "choice",
+                  "required": false,
+                  "default": "paragraph",
+                  "choices": [
+                    "paragraph",
+                    "heading_1",
+                    "heading_2",
+                    "heading_3",
+                    "toggle",
+                    "to_do",
+                    "bulleted_list_item",
+                    "numbered_list_item",
+                    "image"
+                  ],
+                  "low": null,
+                  "high": null,
+                  "shown": {},
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "text",
+                  "kind": "long",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "paragraph",
+                      "heading_1",
+                      "heading_2",
+                      "heading_3",
+                      "toggle",
+                      "to_do",
+                      "bulleted_list_item",
+                      "numbered_list_item"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "checked",
+                  "kind": "flag",
+                  "required": false,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "to_do"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                },
+                {
+                  "name": "url",
+                  "kind": "text",
+                  "required": true,
+                  "default": null,
+                  "choices": [],
+                  "low": null,
+                  "high": null,
+                  "shown": {
+                    "type": [
+                      "image"
+                    ]
+                  },
+                  "lookup": null,
+                  "lookup_by": null,
+                  "advanced": false,
+                  "columns": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "block_children",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "block_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 100,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "nested",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "block_markdown",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "block_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "transcript",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "data_source",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "data_source_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "data_sources",
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "data_sources",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "query",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 100,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "edited",
+              "kind": "choice",
+              "required": false,
+              "default": null,
+              "choices": [
+                "ascending",
+                "descending"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "database",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "database_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "users",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 100,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "user",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "user_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "users",
+              "lookup_by": null,
+              "advanced": false,
+              "columns": []
             }
           ]
         }

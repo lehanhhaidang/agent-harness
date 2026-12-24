@@ -10,7 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from controllers.console.admission import AdminDep
 from domain.workflows.collections import FilterSettings
 from domain.workflows.nodes import REGISTRY, Definition
-from domain.workflows.service_nodes import CredentialUse, FieldKind, Service
+from domain.workflows.service_nodes import CredentialUse, FieldKind, Service, ServiceField
 from enums.apps import AppUseKind
 from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from extensions.application_services import ApplicationServices
@@ -80,7 +80,9 @@ class ServiceFieldResponse(BaseModel):
     high: float | None
     shown: dict[str, list[Any]] = Field(description="Counts only while each named field has one of these values.")
     lookup: str | None = Field(description="Ask `/workflow-services/{service}/choices/{lookup}` for values.")
+    lookup_by: str | None = Field(description="Send this setting's value as `by`.")
     advanced: bool
+    columns: list["ServiceFieldResponse"] = Field(description="The form of one row, for `rows`.")
 
 
 class ServiceOperationResponse(BaseModel):
@@ -92,6 +94,7 @@ class ServiceOperationResponse(BaseModel):
 
 class ServiceResponse(BaseModel):
     credential: CredentialUse
+    hosts: list[str] = Field(description="What the credential must allow.")
     operations: list[ServiceOperationResponse]
 
 
@@ -121,29 +124,33 @@ class NodeDefinitionResponse(BaseModel):
     service: ServiceResponse | None = Field(description="What a step for one outside service can do.")
 
 
+def _field(field: ServiceField) -> ServiceFieldResponse:
+    return ServiceFieldResponse(
+        name=field.name,
+        kind=field.kind,
+        required=field.required,
+        default=field.default,
+        choices=list(field.choices),
+        low=field.low,
+        high=field.high,
+        shown={name: list(values) for name, values in field.shown.items()},
+        lookup=field.lookup,
+        lookup_by=field.lookup_by,
+        advanced=field.advanced,
+        columns=[_field(column) for column in field.columns],
+    )
+
+
 def _service(service: Service) -> ServiceResponse:
     return ServiceResponse(
         credential=service.credential,
+        hosts=list(service.hosts),
         operations=[
             ServiceOperationResponse(
                 name=op.name,
                 effect=op.effect,
                 rows_when=None if op.rows_when is None else {k: list(v) for k, v in op.rows_when.items()},
-                fields=[
-                    ServiceFieldResponse(
-                        name=f.name,
-                        kind=f.kind,
-                        required=f.required,
-                        default=f.default,
-                        choices=list(f.choices),
-                        low=f.low,
-                        high=f.high,
-                        shown={k: list(v) for k, v in f.shown.items()},
-                        lookup=f.lookup,
-                        advanced=f.advanced,
-                    )
-                    for f in op.fields
-                ],
+                fields=[_field(f) for f in op.fields],
             )
             for op in service.operations
         ],

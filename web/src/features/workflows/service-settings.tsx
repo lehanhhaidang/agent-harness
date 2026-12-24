@@ -12,10 +12,10 @@ import {
 import { Button, Disclosure, FormError, Input } from "@/shared/ui";
 
 import { CredentialSetting } from "./http-settings";
-import { ChoiceSetting, FlagSetting, Hint, TextSetting } from "./node-fields";
+import { ChoiceSetting, FlagSetting, Group, Hint, RowList, TextSetting } from "./node-fields";
 import type { SettingsProps } from "./node-settings";
 import { SourceSetting } from "./path-fields";
-import { fieldsOf, operationOf, withOperation } from "./service-config";
+import { fieldsOf, operationOf, shownOf, withOperation } from "./service-config";
 
 /** The form of a step for one outside service, drawn from what the API says the service can do (spec W11-01). */
 export function ServiceSettings(props: SettingsProps) {
@@ -40,6 +40,14 @@ export function ServiceSettings(props: SettingsProps) {
           onChange={(credential_id) => onChange({ ...settings, credential_id })}
         />
       )}
+      {service.hosts.length ? (
+        <Hint>
+          {t(`workflows.services.credentials.${node.type}` as never, {
+            defaultValue: "",
+            hosts: service.hosts.join(", "),
+          })}
+        </Hint>
+      ) : null}
       {service.operations.length > 1 ? (
         <ChoiceSetting
           label={t("workflows.services.operation")}
@@ -68,9 +76,21 @@ export function ServiceSettings(props: SettingsProps) {
   );
 }
 
-function ServiceFieldControl({ field, ...props }: SettingsProps & { field: ServiceField }) {
+type ControlProps = Pick<
+  SettingsProps,
+  "node" | "settings" | "variables" | "issueOf" | "onChange"
+> & {
+  field: ServiceField;
+  /** Tells apart the text editors of rows that hold the same field. */
+  place?: string;
+  /** The step's own settings, when `settings` is one of its rows. */
+  step?: Record<string, unknown>;
+};
+
+function ServiceFieldControl({ field, place = "", step, ...props }: ControlProps) {
   const { t, i18n } = useTranslation();
   const { node, settings, variables, issueOf } = props;
+  const whole = step ?? settings;
   const value = settings[field.name] ?? field.default;
   const onChange = (next: unknown) =>
     props.onChange({ ...settings, [field.name]: next === "" ? undefined : next });
@@ -78,6 +98,31 @@ function ServiceFieldControl({ field, ...props }: SettingsProps & { field: Servi
   const hintKey = `workflows.services.hints.${field.name}`;
   const kindHint = field.kind === "list" ? t("workflows.services.listHint") : undefined;
   const hint = i18n.exists(hintKey) ? t(hintKey as never) : kindHint;
+  const issue = step ? undefined : issueOf(field.name);
+  if (field.kind === "rows" && typeof value !== "string")
+    return (
+      <Group label={label} hint={hint} issue={issue}>
+        <RowList
+          items={(value as Record<string, unknown>[] | undefined) ?? []}
+          blank={{}}
+          addLabel={t("workflows.services.addRow")}
+          onChange={(rows) => onChange(rows.length ? rows : undefined)}
+          render={(row, change, index) =>
+            shownOf(field.columns, row).map((column) => (
+              <ServiceFieldControl
+                key={column.name}
+                {...props}
+                field={column}
+                settings={row}
+                step={whole}
+                place={`${place}:${field.name}:${index}`}
+                onChange={change}
+              />
+            ))
+          }
+        />
+      </Group>
+    );
   if (field.kind === "flag" && typeof value !== "string")
     return <FlagSetting label={label} hint={hint} value={value} onChange={onChange} />;
   if (field.kind === "choice" && !String(value ?? "").includes("{{"))
@@ -86,7 +131,7 @@ function ServiceFieldControl({ field, ...props }: SettingsProps & { field: Servi
         label={label}
         hint={hint}
         value={value}
-        issue={issueOf(field.name)}
+        issue={issue}
         options={field.choices.map((choice) => ({
           value: choice,
           label: t(`workflows.services.choices.${choice}` as never, { defaultValue: choice }),
@@ -99,20 +144,21 @@ function ServiceFieldControl({ field, ...props }: SettingsProps & { field: Servi
   return (
     <div className="flex flex-col gap-1.5">
       <TextSetting
-        inputKey={`${node.key}:${settings.operation}:${field.name}`}
+        inputKey={`${node.key}:${whole.operation}${place}:${field.name}`}
         label={label}
         hint={hint}
         value={text}
-        variables={settings.source ? ["item", ...variables] : variables}
+        variables={whole.source ? ["item", ...variables] : variables}
         multiline={field.kind === "long" || field.kind === "json"}
-        issue={issueOf(field.name)}
+        issue={issue}
         onChange={onChange}
       />
       {field.lookup ? (
         <Choices
           service={node.type}
           lookup={field.lookup}
-          credential={settings.credential_id}
+          by={field.lookup_by ? String(whole[field.lookup_by] ?? "") : ""}
+          credential={whole.credential_id}
           onPick={(picked) =>
             onChange(field.kind === "list" && text.trim() ? `${text}, ${picked}` : picked)
           }
@@ -132,11 +178,14 @@ function asText(value: unknown): string {
 function Choices({
   service,
   lookup,
+  by,
   credential,
   onPick,
 }: {
   service: string;
   lookup: string;
+  /** The setting the list depends on. */
+  by: string;
   credential: unknown;
   onPick: (value: string) => void;
 }) {
@@ -149,7 +198,7 @@ function Choices({
   const found = useQuery({
     ...listServiceChoicesOptions({
       path: { service: service as never, lookup },
-      query: { q, credential_id: typeof credential === "string" ? credential || null : null },
+      query: { q, by, credential_id: typeof credential === "string" ? credential || null : null },
     }),
     enabled: open,
     retry: false,
