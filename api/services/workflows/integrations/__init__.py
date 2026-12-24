@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from enums.workflows import NodeType
 from services.workflows.integrations.base import Integration
 from services.workflows.integrations.coingecko import COINGECKO
+from services.workflows.integrations.gmail import GMAIL
 from services.workflows.integrations.google_sheets import GOOGLE_SHEETS
 from services.workflows.integrations.notion import NOTION
 from services.workflows.integrations.quickchart import QUICKCHART
@@ -16,4 +17,5 @@ INTEGRATIONS: Mapping[NodeType, Integration] = {
     NodeType.NOTION: NOTION,
     NodeType.X: X,
     NodeType.GOOGLE_SHEETS: GOOGLE_SHEETS,
+    NodeType.GMAIL: GMAIL,
 }

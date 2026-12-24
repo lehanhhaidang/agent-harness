@@ -197,6 +197,10 @@
     "google_sheets": [
       "count",
       "items"
+    ],
+    "gmail": [
+      "count",
+      "items"
     ]
   },
   "can_fail": {
@@ -218,7 +222,8 @@
     "quickchart": true,
     "notion": true,
     "x": true,
-    "google_sheets": true
+    "google_sheets": true,
+    "gmail": true
   },
   "containers": {
     "for_each": 2,
@@ -9723,6 +9728,1528 @@
               "high": null,
               "shown": {},
               "lookup": "spreadsheets",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        }
+      ]
+    },
+    "gmail": {
+      "credential": "required",
+      "hosts": [
+        "gmail.googleapis.com"
+      ],
+      "operations": [
+        {
+          "name": "message_send",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "to",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "subject",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body_type",
+              "kind": "choice",
+              "required": false,
+              "default": "html",
+              "choices": [
+                "html",
+                "text"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "files",
+              "kind": "files",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "cc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "bcc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "replies_to",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "sender_name",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_reply",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body_type",
+              "kind": "choice",
+              "required": false,
+              "default": "html",
+              "choices": [
+                "html",
+                "text"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "answer_to",
+              "kind": "choice",
+              "required": false,
+              "default": "everyone",
+              "choices": [
+                "everyone",
+                "sender",
+                "recipients"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "files",
+              "kind": "files",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "cc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "bcc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "sender_name",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_get",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "simple": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "messages",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 50,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "query",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "label_ids",
+              "kind": "list",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "sender",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "read_status",
+              "kind": "choice",
+              "required": false,
+              "default": "both",
+              "choices": [
+                "both",
+                "unread",
+                "read"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "after",
+              "kind": "date",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "before",
+              "kind": "date",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "spam_and_trash",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "simple": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_read",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_unread",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_label_add",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "label_ids",
+              "kind": "list",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_label_remove",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "label_ids",
+              "kind": "list",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "message_delete",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_get",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "simple",
+              "kind": "flag",
+              "required": false,
+              "default": true,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {
+                "simple": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "only_messages",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "threads",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 50,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "query",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "label_ids",
+              "kind": "list",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "sender",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "read_status",
+              "kind": "choice",
+              "required": false,
+              "default": "both",
+              "choices": [
+                "both",
+                "unread",
+                "read"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "after",
+              "kind": "date",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "before",
+              "kind": "date",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "spam_and_trash",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_reply",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "message_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "thread_messages",
+              "lookup_by": [
+                "thread_id"
+              ],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body_type",
+              "kind": "choice",
+              "required": false,
+              "default": "html",
+              "choices": [
+                "html",
+                "text"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "answer_to",
+              "kind": "choice",
+              "required": false,
+              "default": "everyone",
+              "choices": [
+                "everyone",
+                "sender",
+                "recipients"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "files",
+              "kind": "files",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "cc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "bcc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "sender_name",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_label_add",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "label_ids",
+              "kind": "list",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_label_remove",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "label_ids",
+              "kind": "list",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_trash",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_untrash",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "thread_delete",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "draft_create",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "subject",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body_type",
+              "kind": "choice",
+              "required": false,
+              "default": "html",
+              "choices": [
+                "html",
+                "text"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "body",
+              "kind": "long",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "to",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "files",
+              "kind": "files",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "cc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "bcc",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "replies_to",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "from_alias",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "aliases",
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "thread_id",
+              "kind": "text",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "draft_get",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "draft_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "drafts",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 50,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "spam_and_trash",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "download_files",
+              "kind": "flag",
+              "required": false,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "draft_delete",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "draft_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "label_create",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "name",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "in_label_list",
+              "kind": "choice",
+              "required": false,
+              "default": "labelShow",
+              "choices": [
+                "labelShow",
+                "labelShowIfUnread",
+                "labelHide"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            },
+            {
+              "name": "in_message_list",
+              "kind": "choice",
+              "required": false,
+              "default": "show",
+              "choices": [
+                "show",
+                "hide"
+              ],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": true,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "label_get",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "label_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "labels",
+          "effect": "read",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "all",
+              "kind": "flag",
+              "required": false,
+              "default": false,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            },
+            {
+              "name": "limit",
+              "kind": "number",
+              "required": false,
+              "default": 50,
+              "choices": [],
+              "low": 1.0,
+              "high": null,
+              "shown": {
+                "all": [
+                  false
+                ]
+              },
+              "lookup": null,
+              "lookup_by": [],
+              "advanced": false,
+              "columns": []
+            }
+          ]
+        },
+        {
+          "name": "label_delete",
+          "effect": "write",
+          "rows_when": null,
+          "fields": [
+            {
+              "name": "label_id",
+              "kind": "text",
+              "required": true,
+              "default": null,
+              "choices": [],
+              "low": null,
+              "high": null,
+              "shown": {},
+              "lookup": "labels",
               "lookup_by": [],
               "advanced": false,
               "columns": []

@@ -21,10 +21,13 @@ class Web:
     answers: dict[str, Any] = field(default_factory=dict)
     """By the end of the path."""
     sent: list[tuple[str, str, dict[str, str], Any]] = field(default_factory=list)
+    asked: list[list[tuple[str, str]]] = field(default_factory=list)
+    """The query of each request, with repeated names."""
 
     def request(self, method: str, url: str, headers: dict[str, str], body: Any, auth: Any) -> WebResponse:
         del headers, auth
         parts = urlsplit(url)
+        self.asked.append(parse_qsl(parts.query))
         self.sent.append((method, parts.path, dict(parse_qsl(parts.query)), body))
         answer = next(value for end, value in self.answers.items() if parts.path.endswith(end))
         if isinstance(answer, list) and answer and isinstance(answer[0], Page):
@@ -49,6 +52,9 @@ class Saved:
         return {"file_id": "f1", "name": self.name, "size": len(self.data)}
 
 
+FILE_ID = str(uuid4())
+
+
 @dataclass
 class Resources:
     http: Web
@@ -57,6 +63,11 @@ class Resources:
     def save(self, workspace_id: Any, run_id: Any, name: str, data: bytes) -> Saved:
         del workspace_id, run_id
         return Saved(name, data)
+
+    def read(self, workspace_id: Any, key: Any) -> tuple[Saved, bytes]:
+        del workspace_id
+        assert str(key) == FILE_ID
+        return Saved("báo.png", b""), b"PNG"
 
 
 def run(kind: NodeType, web: Web, scope: dict[str, Any] | None = None, **settings: Any) -> list[dict[str, Any]]:

@@ -52,6 +52,7 @@ import {
   MessageCircleReply,
   ChartLine,
   NotebookText,
+  Mail,
   Newspaper,
   Sheet,
   Coins,
@@ -119,6 +120,7 @@ export const ICONS: Record<NodeKind, LucideIcon> = {
   notion: NotebookText,
   x: Newspaper,
   google_sheets: Sheet,
+  gmail: Mail,
   end: CircleStop,
 };
 

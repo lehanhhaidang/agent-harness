@@ -141,6 +141,7 @@
         "notion": "Reads and writes Notion pages and databases.",
         "x": "Searches and writes posts on X.",
         "google_sheets": "Reads and writes rows of a Google spreadsheet.",
+        "gmail": "Sends, reads and labels mail in Gmail.",
         "respond_to_webhook": "Answers the webhook call that started the run.",
         "no_op": "Passes data through unchanged."
       },

@@ -133,6 +133,7 @@ const SUMMARIES: Partial<Record<GraphNode["type"], Summarize>> = {
   coingecko: (s) => text(s.coin_id) || text(s.coin_ids) || text(s.currency),
   quickchart: (s) => text(s.type),
   notion: (s) => text(s.title) || text(s.query),
+  gmail: (s) => text(s.to) || text(s.subject) || text(s.query),
   google_sheets: (s) => text(s.sheet) || text(s.title),
   x: (s) => text(s.query) || text(s.text) || text(s.user),
 };

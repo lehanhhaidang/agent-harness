@@ -32,6 +32,8 @@ class FieldKind(StrEnum):
     """Typed with commas or as JSON, or one variable that holds a list."""
     JSON = "json"
     DATE = "date"
+    FILES = "files"
+    """One variable that holds a file or the items of a step that makes files."""
     ROWS = "rows"
     """A list of small forms, or one variable that holds a list of objects."""
 
@@ -163,7 +165,7 @@ def _fits(given: ServiceField, value: Any) -> bool:
         return value in given.choices
     if given.kind is FieldKind.ROWS:
         return isinstance(value, list) and all(_row_fits(given.columns, row) for row in value)
-    if given.kind not in {FieldKind.NUMBER, FieldKind.FLAG, FieldKind.JSON}:
+    if given.kind not in {FieldKind.NUMBER, FieldKind.FLAG, FieldKind.JSON, FieldKind.FILES}:
         return isinstance(value, str) or (given.kind is FieldKind.LIST and isinstance(value, list))
     try:
         _convert(given, value)
@@ -234,6 +236,8 @@ def _convert(given: ServiceField, value: Any) -> Any:
             return _flag(given, value)
         case FieldKind.LIST:
             return _list(value)
+        case FieldKind.FILES:
+            return _files(given, value)
         case FieldKind.JSON:
             return _json(given, value)
         case FieldKind.CHOICE if value not in given.choices:
@@ -273,6 +277,13 @@ def _list(value: Any) -> list[Any]:
             return [part.strip() for part in value.split(",") if part.strip()]
         return parsed
     return value if isinstance(value, list) else [value]
+
+
+def _files(given: ServiceField, value: Any) -> list[dict[str, Any]]:
+    entries = value if isinstance(value, list) else [value]
+    if not all(isinstance(entry, dict) for entry in entries):
+        raise InvalidValueError(given.name)
+    return [entry.get("json", entry) for entry in entries]
 
 
 def _json(given: ServiceField, value: Any) -> Any:

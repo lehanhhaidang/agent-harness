@@ -51,6 +51,7 @@ class NodeType(StrEnum):
     NOTION = "notion"
     X = "x"
     GOOGLE_SHEETS = "google_sheets"
+    GMAIL = "gmail"
     REPLY = "reply"
     """Answer the chat the run came from (spec W10-10)."""
     END = "end"
