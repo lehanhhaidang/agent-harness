@@ -7,9 +7,11 @@ from services.workflows.integrations.base import Integration
 from services.workflows.integrations.coingecko import COINGECKO
 from services.workflows.integrations.notion import NOTION
 from services.workflows.integrations.quickchart import QUICKCHART
+from services.workflows.integrations.x import X
 
 INTEGRATIONS: Mapping[NodeType, Integration] = {
     NodeType.COINGECKO: COINGECKO,
     NodeType.QUICKCHART: QUICKCHART,
     NodeType.NOTION: NOTION,
+    NodeType.X: X,
 }

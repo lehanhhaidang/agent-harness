@@ -11,6 +11,7 @@
       "find": "Find",
       "nothing": "Nothing found.",
       "credentials": {
+        "x": "Sign in with X on the Connections page. X charges for each post read, and one search reads at least 10.",
         "notion": "Save the token of a Notion integration as a Bearer credential for {{hosts}}, and share the pages with that integration."
       },
       "fields": {
@@ -90,6 +91,18 @@
         "new": "Replace with",
         "every": "Every match",
         "nested": "Go into nested blocks",
+        "post_id": "Post",
+        "user": "Person",
+        "media_ids": "Media ids",
+        "sort": "Order",
+        "after": "Written after",
+        "before": "Written before",
+        "tweet_fields": "Extra fields",
+        "reply_to": "Answer to post",
+        "quote": "Quote post",
+        "place_id": "Place id",
+        "me": "The signed-in account",
+        "list_id": "List",
         "width": "Width (px)",
         "height": "Height (px)",
         "device_pixel_ratio": "Pixel ratio",
@@ -112,6 +125,13 @@
         "icon": "An emoji or the address of a picture.",
         "filter_json": "A filter as in Notion's API reference.",
         "blocks_json": "A list of block objects as in Notion's API reference.",
+        "post_id": "A link or an id.",
+        "user": "@name, a link, or an id.",
+        "list_id": "A link or an id.",
+        "reply_to": "A link or an id.",
+        "quote": "A link or an id.",
+        "tweet_fields": "Such as created_at, author_id, public_metrics.",
+        "after": "Within the last 7 days, such as 2026-12-31T08:00:00+07:00.",
         "label_column": "The name of a column of the rows, such as time.",
         "value_columns": "Each column becomes one series, such as price."
       },
@@ -125,6 +145,16 @@
           "coins": "List all coins",
           "history": "Get a coin on a date",
           "tickers": "Get exchanges trading a coin"
+        },
+        "x": {
+          "search": "Search posts of the last 7 days",
+          "post": "Write a post",
+          "delete": "Delete a post",
+          "like": "Like a post",
+          "repost": "Repost",
+          "user": "Get a person",
+          "list_add": "Add a person to a list",
+          "message": "Send a direct message"
         },
         "notion": {
           "row_create": "Add a row to a database",
@@ -147,6 +177,8 @@
         }
       },
       "choices": {
+        "recency": "Newest first",
+        "relevancy": "Most relevant first",
         "blocks": "Blocks",
         "markdown": "Markdown",
         "json": "JSON",

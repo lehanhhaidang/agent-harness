@@ -1848,6 +1848,7 @@ export const zNodeType = z.enum([
     'coingecko',
     'quickchart',
     'notion',
+    'x',
     'reply',
     'end'
 ]);

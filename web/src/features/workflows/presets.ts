@@ -4,17 +4,11 @@ import {
   CircleDot,
   type LucideIcon,
   MessageSquare,
-  Newspaper,
 } from "lucide-react";
 
 import { resourceDefaults } from "./resource-config";
 
-export type PresetId =
-  | "github_issue"
-  | "slack_message"
-  | "binance_candles"
-  | "exchange_rates"
-  | "x_posts";
+export type PresetId = "github_issue" | "slack_message" | "binance_candles" | "exchange_rates";
 
 export type NodePreset = {
   id: PresetId;
@@ -66,14 +60,6 @@ export const PRESETS: readonly NodePreset[] = [
   }),
   preset("exchange_rates", ArrowLeftRight, ["currency", "money", "usd", "vnd"], false, {
     url: "https://open.er-api.com/v6/latest/USD",
-  }),
-  preset("x_posts", Newspaper, ["twitter", "tweet", "social"], true, {
-    url: "https://api.x.com/2/tweets/search/recent",
-    query: {
-      query: "from:ACCOUNT -is:retweet",
-      max_results: "10",
-      "tweet.fields": "created_at",
-    },
   }),
 ];
 

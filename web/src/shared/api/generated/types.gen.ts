@@ -4753,7 +4753,7 @@ export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'sk
 /**
  * NodeType
  */
-export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'notion' | 'reply' | 'end';
+export type NodeType = 'edit_fields' | 'date_time' | 'split_out' | 'aggregate' | 'sort' | 'limit' | 'remove_duplicates' | 'summarize' | 'merge' | 'compare_datasets' | 'code' | 'html' | 'markdown' | 'xml' | 'http_request' | 'extract_from_file' | 'convert_to_file' | 'data_table' | 'compression' | 'rss_feed_read' | 'wait' | 'execute_workflow' | 'stop_error' | 'no_op' | 'switch' | 'filter' | 'start' | 'agent' | 'llm' | 'tool' | 'knowledge' | 'condition' | 'for_each' | 'loop' | 'ask' | 'template' | 'respond_to_webhook' | 'send' | 'coingecko' | 'quickchart' | 'notion' | 'x' | 'reply' | 'end';
 
 /**
  * OfferedWorkflowResponse

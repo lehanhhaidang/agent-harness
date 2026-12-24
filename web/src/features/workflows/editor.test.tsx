@@ -123,9 +123,9 @@ it("offers ready-made requests, also from the keyboard", () => {
   expect(preset.mock.lastCall?.[0].id).toBe("binance_candles");
 
   const input = screen.getByRole("textbox");
-  fireEvent.change(input, { target: { value: "twitter" } });
+  fireEvent.change(input, { target: { value: "ohlc" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(preset.mock.lastCall?.[0].id).toBe("x_posts");
+  expect(preset.mock.lastCall?.[0].id).toBe("binance_candles");
 });
 
 it("queues the next snapshot against the acknowledged revision and blocks conflicts", async () => {

@@ -11,6 +11,7 @@
       "find": "Tìm",
       "nothing": "Không tìm thấy gì.",
       "credentials": {
+        "x": "Đăng nhập X ở trang Kết nối. X tính tiền theo từng bài đọc, mỗi lần tìm đọc ít nhất 10 bài.",
         "notion": "Lưu token của Notion integration dạng Bearer cho {{hosts}}, rồi chia sẻ trang cho integration đó."
       },
       "fields": {
@@ -90,6 +91,18 @@
         "new": "Thay bằng",
         "every": "Mọi chỗ khớp",
         "nested": "Đọc cả khối con",
+        "post_id": "Bài viết",
+        "user": "Người dùng",
+        "media_ids": "Các id ảnh hoặc video",
+        "sort": "Thứ tự",
+        "after": "Viết sau lúc",
+        "before": "Viết trước lúc",
+        "tweet_fields": "Các trường thêm",
+        "reply_to": "Trả lời bài viết",
+        "quote": "Trích bài viết",
+        "place_id": "Id địa điểm",
+        "me": "Tài khoản đã đăng nhập",
+        "list_id": "Danh sách",
         "width": "Rộng (px)",
         "height": "Cao (px)",
         "device_pixel_ratio": "Tỷ lệ điểm ảnh",
@@ -112,6 +125,13 @@
         "icon": "Một emoji hoặc địa chỉ ảnh.",
         "filter_json": "Bộ lọc theo tài liệu API của Notion.",
         "blocks_json": "Danh sách khối theo tài liệu API của Notion.",
+        "post_id": "Link hoặc id.",
+        "user": "@tên, link hoặc id.",
+        "list_id": "Link hoặc id.",
+        "reply_to": "Link hoặc id.",
+        "quote": "Link hoặc id.",
+        "tweet_fields": "Ví dụ created_at, author_id, public_metrics.",
+        "after": "Trong 7 ngày gần đây, ví dụ 2026-12-31T08:00:00+07:00.",
         "label_column": "Tên một cột của các dòng, ví dụ time.",
         "value_columns": "Mỗi cột thành một chuỗi, ví dụ price."
       },
@@ -125,6 +145,16 @@
           "coins": "Danh sách đồng coin",
           "history": "Xem coin vào một ngày",
           "tickers": "Các sàn giao dịch một coin"
+        },
+        "x": {
+          "search": "Tìm bài trong 7 ngày gần đây",
+          "post": "Đăng bài",
+          "delete": "Xóa bài",
+          "like": "Thích bài",
+          "repost": "Đăng lại",
+          "user": "Xem một người dùng",
+          "list_add": "Thêm người vào danh sách",
+          "message": "Gửi tin nhắn riêng"
         },
         "notion": {
           "row_create": "Thêm dòng vào cơ sở dữ liệu",
@@ -147,6 +177,8 @@
         }
       },
       "choices": {
+        "recency": "Mới nhất trước",
+        "relevancy": "Liên quan nhất trước",
         "blocks": "Khối",
         "markdown": "Markdown",
         "json": "JSON",

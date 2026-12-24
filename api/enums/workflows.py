@@ -49,6 +49,7 @@ class NodeType(StrEnum):
     COINGECKO = "coingecko"
     QUICKCHART = "quickchart"
     NOTION = "notion"
+    X = "x"
     REPLY = "reply"
     """Answer the chat the run came from (spec W10-10)."""
     END = "end"

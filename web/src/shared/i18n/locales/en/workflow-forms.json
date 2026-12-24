@@ -54,10 +54,6 @@
         "exchange_rates": {
           "title": "Exchange rates",
           "about": "Rates of every currency for one US dollar, updated daily by ExchangeRate-API. No key needed."
-        },
-        "x_posts": {
-          "title": "X: recent posts of an account",
-          "about": "Replace ACCOUNT. Needs a Bearer credential for api.x.com. X charges for each post read."
         }
       }
     },

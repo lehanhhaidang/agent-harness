@@ -139,6 +139,7 @@
         "coingecko": "Coin prices, candles, and market data.",
         "quickchart": "Draws a chart as a picture to send or save.",
         "notion": "Reads and writes Notion pages and databases.",
+        "x": "Searches and writes posts on X.",
         "respond_to_webhook": "Answers the webhook call that started the run.",
         "no_op": "Passes data through unchanged."
       },
