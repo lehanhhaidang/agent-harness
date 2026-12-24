@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import { Button, type ButtonVariant } from "./button";
+import { Button, type ButtonProps, type ButtonVariant } from "./button";
 import { DialogContent, DialogRoot } from "./dialog";
 import { FormError } from "./native-fields";
 
@@ -13,6 +13,8 @@ export type FormDialogProps = {
   submitLabel?: ReactNode;
   /** Style of the opening button. */
   variant?: ButtonVariant;
+  /** Size of the opening button. */
+  size?: ButtonProps["size"];
   title: ReactNode;
   description?: ReactNode;
   cancelLabel: ReactNode;
@@ -33,6 +35,7 @@ export function FormDialog({
   label,
   submitLabel,
   variant,
+  size,
   title,
   description,
   cancelLabel,
@@ -57,6 +60,7 @@ export function FormDialog({
     <>
       <Button
         variant={variant}
+        size={size}
         onClick={() => {
           onOpen?.();
           setOpen(true);

@@ -11,11 +11,15 @@ import type {
 } from "@/shared/api";
 import { client as api } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
+import { ToastProvider } from "@/shared/ui";
 
 import { ConversationsPage } from "./conversations-page";
 
 let query = "";
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(query) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {} }),
+  useSearchParams: () => new URLSearchParams(query),
+}));
 
 const APP = "01a2a110-daf8-72d8-a60c-925fe2a7686f";
 const id = (at: number) => `01a2a110-daf8-72d8-a60c-${String(at).padStart(12, "0")}`;
@@ -93,7 +97,9 @@ function open(
   render(
     <QueryClientProvider client={queries}>
       <I18nextProvider i18n={createI18n("en")}>
-        <ConversationsPage appId={APP} />
+        <ToastProvider>
+          <ConversationsPage appId={APP} />
+        </ToastProvider>
       </I18nextProvider>
     </QueryClientProvider>,
   );

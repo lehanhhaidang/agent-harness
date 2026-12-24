@@ -47,6 +47,16 @@ function split(text: string, numbers: ReadonlySet<number>): Node[] {
   return nodes;
 }
 
+/** The answer as plain text without its citations, for reuse where the sources do not go along. */
+export function withoutCitations(answer: string, sources: readonly RetrievedSource[]): string {
+  const numbers = new Set(sources.map((source) => source.position));
+  return answer.replace(
+    /```[\s\S]*?```|`[^`]*`|\s*\[(\d{1,3})\]/g,
+    (found: string, number: string | undefined) =>
+      number !== undefined && numbers.has(Number(number)) ? "" : found,
+  );
+}
+
 export type DocumentSources = { key: string; name: string; sources: RetrievedSource[] };
 
 /** Sources grouped by document, in the order the answer first cites them. */

@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 from enums.evaluation import QuestionFileProblem
 from services.chat.service import MAX_QUESTION_LENGTH
-from services.evaluation.run_contracts import InvalidQuestionFileError, Question
+from services.evaluation.run_contracts import InvalidEvaluationError, InvalidQuestionFileError, Question
 from services.files.checks import content_matches, extension_of
 from services.workflows.run_contracts import NodeFailedError
 
@@ -17,6 +17,7 @@ HEADERS = (QUESTION, EXPECTED_ANSWER)
 EXAMPLES = (("What are your opening hours?", "Monday to Friday, 9:00 to 17:00."), ("Who can approve a refund?", ""))
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ANSWER_LENGTH = 20_000
+LENGTH_LIMITS = f"A question may have {MAX_QUESTION_LENGTH} characters and an expected answer {MAX_ANSWER_LENGTH}."
 
 
 class Workbooks(Protocol):
@@ -29,6 +30,16 @@ class Workbooks(Protocol):
 
 def template(workbooks: Workbooks) -> bytes:
     return workbooks.write([list(HEADERS), *(list(row) for row in EXAMPLES)])
+
+
+def checked_question(question: str, expected_answer: str | None) -> Question:
+    """A question typed by hand, held to the limits of an uploaded one. Raises `InvalidEvaluationError`."""
+    asked, expected = _text(question), _text(expected_answer)
+    if not asked:
+        raise InvalidEvaluationError("Write a question.")
+    if _too_long(asked, expected):
+        raise InvalidEvaluationError(f"The text is too long. {LENGTH_LIMITS}")
+    return Question(asked, expected or None)
 
 
 def read_questions(
@@ -57,11 +68,10 @@ def read_questions(
                 )
             continue
         expected = _cell(row, columns.get(EXPECTED_ANSWER))
-        if len(question) > MAX_QUESTION_LENGTH or len(expected) > MAX_ANSWER_LENGTH:
+        if _too_long(question, expected):
             raise InvalidQuestionFileError(
                 QuestionFileProblem.ROW_TOO_LONG,
-                f"Row {number} is too long. A question may have {MAX_QUESTION_LENGTH} characters and an expected"
-                f" answer {MAX_ANSWER_LENGTH}.",
+                f"Row {number} is too long. {LENGTH_LIMITS}",
                 number,
             )
         if len(questions) == max_rows:
@@ -121,6 +131,10 @@ def _csv_rows(data: bytes) -> Iterator[Sequence[Any]]:
 
 def _unreadable() -> InvalidQuestionFileError:
     return InvalidQuestionFileError(QuestionFileProblem.UNREADABLE, "The file is damaged or is not what its name says.")
+
+
+def _too_long(question: str, expected_answer: str) -> bool:
+    return len(question) > MAX_QUESTION_LENGTH or len(expected_answer) > MAX_ANSWER_LENGTH
 
 
 def _cell(row: Sequence[Any], index: int | None) -> str:

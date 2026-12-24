@@ -92,6 +92,8 @@ The agent's **Conversations** page lists what people asked it, last active first
 
 Open a conversation to read it with the sources, the tools that were called with their data, the model, tokens, and time of each answer. Sources and tools show here even when you hide them from users.
 
+**Add to question set** under an answer keeps the question for an evaluation. See [15-evaluation.md](15-evaluation.md).
+
 - Only owners and admins can read conversations.
 - Playground chats, evaluations, workflow runs, and calls from other agents are not listed.
 - Conversations are kept until someone deletes them. One that a user deletes is gone here too.

@@ -1,15 +1,15 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type QuestionSetResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
+import { ROUTES } from "@/shared/routes";
 import {
   ConfirmButton,
-  DialogContent,
-  DialogRoot,
-  Button,
   Field,
   FieldControl,
   FileButton,
@@ -17,14 +17,13 @@ import {
   FormError,
   ListCard,
   ListCardSkeleton,
-  SkeletonLines,
   formText,
   useToast,
 } from "@/shared/ui";
 
 import {
+  useCreateQuestionSet,
   useDeleteQuestionSet,
-  useQuestionSet,
   useQuestionSets,
   useUploadQuestionSet,
 } from "./evaluation-queries";
@@ -45,6 +44,7 @@ export function QuestionSets() {
           <a href={TEMPLATE_HREF} download className={QUIET_LINK_BUTTON_CLASS}>
             {t("evaluation.sets.template")}
           </a>
+          <NewQuestionSetDialog />
           <UploadQuestionSetDialog />
         </div>
       </div>
@@ -72,11 +72,15 @@ function QuestionSetRow({ set }: { set: QuestionSetResponse }) {
   const errorText = useApiErrorText();
   const toast = useToast();
   const remove = useDeleteQuestionSet();
-  const [open, setOpen] = useState(false);
   return (
-    <div className="flex items-center gap-4 px-4 py-2.5 text-sm">
+    <div className="relative flex items-center gap-4 px-4 py-2.5 text-sm hover:bg-foreground/4">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium">{set.name}</span>
+        <Link
+          href={ROUTES.questionSet(set.id)}
+          className="truncate font-medium after:absolute after:inset-0"
+        >
+          {set.name}
+        </Link>
         <span className="text-xs text-muted">
           {t("evaluation.sets.size", { count: set.questions })} ·{" "}
           {t("evaluation.sets.withExpected", { count: set.with_expected_answer })}
@@ -85,53 +89,54 @@ function QuestionSetRow({ set }: { set: QuestionSetResponse }) {
       <span className="hidden text-xs text-muted tabular-nums md:block">
         {format.dateTime(set.created_at)}
       </span>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-        {t("evaluation.sets.view")}
-      </Button>
-      <ConfirmButton
-        variant="ghost"
-        disabled={remove.isPending}
-        title={t("evaluation.sets.deleteTitle", { name: set.name })}
-        description={t("evaluation.sets.deleteHint")}
-        confirmLabel={t("common.delete")}
-        cancelLabel={t("common.cancel")}
-        onConfirm={() =>
-          remove.mutate(
-            { path: { set_id: set.id } },
-            { onError: (error) => toast.add({ title: errorText(error) }) },
-          )
-        }
-      >
-        {t("common.delete")}
-      </ConfirmButton>
-      <DialogRoot open={open} onOpenChange={setOpen}>
-        <DialogContent title={set.name} size="xl">
-          <Questions setId={set.id} />
-        </DialogContent>
-      </DialogRoot>
+      <div className="relative">
+        <ConfirmButton
+          variant="ghost"
+          disabled={remove.isPending}
+          title={t("evaluation.sets.deleteTitle", { name: set.name })}
+          description={t("evaluation.sets.deleteHint")}
+          confirmLabel={t("common.delete")}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() =>
+            remove.mutate(
+              { path: { set_id: set.id } },
+              { onError: (error) => toast.add({ title: errorText(error) }) },
+            )
+          }
+        >
+          {t("common.delete")}
+        </ConfirmButton>
+      </div>
     </div>
   );
 }
 
-function Questions({ setId }: { setId: string }) {
+function NewQuestionSetDialog() {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
-  const set = useQuestionSet(setId);
-  if (set.isError) return <FormError>{errorText(set.error)}</FormError>;
-  if (!set.data) return <SkeletonLines rows={4} label={t("common.loading")} />;
+  const router = useRouter();
+  const create = useCreateQuestionSet();
   return (
-    <ol className="flex flex-col divide-y divide-border text-sm">
-      {set.data.items.map((item, index) => (
-        <li key={index} className="flex flex-col gap-1 py-2.5">
-          <span className="font-medium break-words whitespace-pre-wrap">
-            {index + 1}. {item.question}
-          </span>
-          <span className="break-words whitespace-pre-wrap text-muted">
-            {item.expected_answer ?? t("evaluation.sets.noExpected")}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <FormDialog
+      label={t("evaluation.sets.new")}
+      variant="secondary"
+      title={t("evaluation.sets.new")}
+      description={t("evaluation.sets.newHint")}
+      cancelLabel={t("common.cancel")}
+      error={create.isError ? errorText(create.error) : null}
+      pending={create.isPending}
+      onOpen={create.reset}
+      onSubmit={(form) =>
+        create.mutate(
+          { body: { name: formText(form, "name") } },
+          { onSuccess: (created) => router.push(ROUTES.questionSet(created.id)) },
+        )
+      }
+    >
+      <Field label={t("fields.name")}>
+        <FieldControl name="name" required maxLength={200} />
+      </Field>
+    </FormDialog>
   );
 }
 

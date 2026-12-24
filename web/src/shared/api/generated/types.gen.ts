@@ -5078,6 +5078,20 @@ export type ProviderResponse = {
 };
 
 /**
+ * QuestionBody
+ */
+export type QuestionBody = {
+    /**
+     * Expected Answer
+     */
+    expected_answer?: string | null;
+    /**
+     * Question
+     */
+    question: string;
+};
+
+/**
  * QuestionResponse
  */
 export type QuestionResponse = {
@@ -5085,6 +5099,10 @@ export type QuestionResponse = {
      * Expected Answer
      */
     expected_answer: string | null;
+    /**
+     * Id
+     */
+    id: string;
     /**
      * Question
      */
@@ -5119,6 +5137,16 @@ export type QuestionSetDetailResponse = {
      * With Expected Answer
      */
     with_expected_answer: number;
+};
+
+/**
+ * QuestionSetNameBody
+ */
+export type QuestionSetNameBody = {
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -10314,6 +10342,31 @@ export type UploadQuestionSetResponses = {
 
 export type UploadQuestionSetResponse = UploadQuestionSetResponses[keyof UploadQuestionSetResponses];
 
+export type CreateEmptyQuestionSetData = {
+    body: QuestionSetNameBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/question-sets/empty';
+};
+
+export type CreateEmptyQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateEmptyQuestionSetError = CreateEmptyQuestionSetErrors[keyof CreateEmptyQuestionSetErrors];
+
+export type CreateEmptyQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    201: QuestionSetResponse;
+};
+
+export type CreateEmptyQuestionSetResponse = CreateEmptyQuestionSetResponses[keyof CreateEmptyQuestionSetResponses];
+
 export type DeleteQuestionSetData = {
     body?: never;
     path: {
@@ -10373,6 +10426,134 @@ export type GetQuestionSetResponses = {
 };
 
 export type GetQuestionSetResponse = GetQuestionSetResponses[keyof GetQuestionSetResponses];
+
+export type RenameQuestionSetData = {
+    body: QuestionSetNameBody;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}';
+};
+
+export type RenameQuestionSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RenameQuestionSetError = RenameQuestionSetErrors[keyof RenameQuestionSetErrors];
+
+export type RenameQuestionSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuestionSetResponse;
+};
+
+export type RenameQuestionSetResponse = RenameQuestionSetResponses[keyof RenameQuestionSetResponses];
+
+export type AddQuestionData = {
+    body: QuestionBody;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}/questions';
+};
+
+export type AddQuestionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddQuestionError = AddQuestionErrors[keyof AddQuestionErrors];
+
+export type AddQuestionResponses = {
+    /**
+     * Successful Response
+     */
+    201: QuestionResponse;
+};
+
+export type AddQuestionResponse = AddQuestionResponses[keyof AddQuestionResponses];
+
+export type RemoveQuestionData = {
+    body?: never;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+        /**
+         * Question Id
+         */
+        question_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}/questions/{question_id}';
+};
+
+export type RemoveQuestionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveQuestionError = RemoveQuestionErrors[keyof RemoveQuestionErrors];
+
+export type RemoveQuestionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveQuestionResponse = RemoveQuestionResponses[keyof RemoveQuestionResponses];
+
+export type ReplaceQuestionData = {
+    body: QuestionBody;
+    path: {
+        /**
+         * Set Id
+         */
+        set_id: string;
+        /**
+         * Question Id
+         */
+        question_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/question-sets/{set_id}/questions/{question_id}';
+};
+
+export type ReplaceQuestionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReplaceQuestionError = ReplaceQuestionErrors[keyof ReplaceQuestionErrors];
+
+export type ReplaceQuestionResponses = {
+    /**
+     * Successful Response
+     */
+    200: QuestionResponse;
+};
+
+export type ReplaceQuestionResponse = ReplaceQuestionResponses[keyof ReplaceQuestionResponses];
 
 export type ListEvaluationsData = {
     body?: never;

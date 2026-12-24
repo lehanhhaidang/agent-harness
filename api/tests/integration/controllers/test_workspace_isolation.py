@@ -182,6 +182,9 @@ BODIES: dict[str, Any] = {
     "POST /deployments/{deployment_id}/api-keys": {"name": "Mine", "identity_mode": "server_key"},
     "POST /deployments/{deployment_id}/signing-keys": {"label": "Mine", "public_jwk": JWK},
     "POST /deployments/{deployment_id}/verify-token": {"token": "x.y.z"},
+    "PATCH /evaluation/question-sets/{set_id}": {"name": "Taken over"},
+    "POST /evaluation/question-sets/{set_id}/questions": {"question": "Mine?"},
+    "PATCH /evaluation/question-sets/{set_id}/questions/{question_id}": {"question": "Mine?"},
     "PUT /external-knowledge-apis/{api_id}": EXTERNAL,
     "PATCH /http-credentials/{credential_id}": {"name": "Taken over"},
     "PUT /http-tools/{import_id}": HTTP_TOOL,
@@ -455,7 +458,11 @@ class Seeder:
             "metrics": ["context_relevance"],
             "judge": {"provider": "openai", "model": "gpt-judge"},
         }
-        return {"set_id": set_id, "evaluation_id": self.post("/evaluation/runs", run)["id"]}
+        return {
+            "set_id": set_id,
+            "question_id": self.call("GET", f"/evaluation/question-sets/{set_id}")["items"][0]["id"],
+            "evaluation_id": self.post("/evaluation/runs", run)["id"],
+        }
 
 
 @pytest.fixture

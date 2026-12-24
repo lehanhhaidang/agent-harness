@@ -13,6 +13,7 @@ from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice
 
 QuestionSetId = NewType("QuestionSetId", UUID)
+QuestionId = NewType("QuestionId", UUID)
 EvaluationId = NewType("EvaluationId", UUID)
 AnswerId = NewType("AnswerId", UUID)
 
@@ -33,6 +34,13 @@ def conversation_scope(evaluation_id: EvaluationId) -> str:
 class Question:
     question: str
     expected_answer: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StoredQuestion:
+    id: QuestionId
+    question: str
+    expected_answer: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +191,19 @@ class QuestionSetNameTakenError(EvaluationsError):
     message = "A question set with this name already exists."
 
 
+class QuestionNotFoundError(EvaluationsError):
+    message = "This question is not in the question set any more."
+
+
+class QuestionSetFullError(EvaluationsError):
+    def __init__(self, max_questions: int) -> None:
+        super().__init__(f"A question set can have at most {max_questions} questions.")
+
+
+class QuestionSetEmptyError(EvaluationsError):
+    message = "This question set has no questions yet."
+
+
 class InvalidQuestionFileError(EvaluationsError):
     """`reason` lets the Admin UI say what to change in its own language; `row` is the row of the file."""
 
@@ -234,10 +255,30 @@ class QuestionSetStore(Protocol):
         """Raises `QuestionSetNotFoundError`."""
         ...
 
-    def questions(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> list[Question]: ...
+    def questions(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> list[StoredQuestion]: ...
 
     def create(self, workspace_id: WorkspaceId, name: str, questions: Sequence[Question]) -> QuestionSet:
         """Raises `QuestionSetNameTakenError`."""
+        ...
+
+    def rename(self, workspace_id: WorkspaceId, set_id: QuestionSetId, name: str) -> QuestionSet:
+        """Raises `QuestionSetNotFoundError` or `QuestionSetNameTakenError`."""
+        ...
+
+    def add_question(
+        self, workspace_id: WorkspaceId, set_id: QuestionSetId, question: Question, *, max_questions: int
+    ) -> StoredQuestion:
+        """At the end of the set. Raises `QuestionSetNotFoundError` or `QuestionSetFullError`."""
+        ...
+
+    def replace_question(
+        self, workspace_id: WorkspaceId, set_id: QuestionSetId, question_id: QuestionId, question: Question
+    ) -> StoredQuestion:
+        """Raises `QuestionNotFoundError`."""
+        ...
+
+    def remove_question(self, workspace_id: WorkspaceId, set_id: QuestionSetId, question_id: QuestionId) -> None:
+        """The others keep their order. Raises `QuestionNotFoundError`."""
         ...
 
     def delete(self, workspace_id: WorkspaceId, set_id: QuestionSetId) -> None:

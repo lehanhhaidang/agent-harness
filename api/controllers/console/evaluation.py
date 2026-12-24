@@ -1,4 +1,4 @@
-"""Question sets and evaluations of agents (spec P7-02)."""
+"""Question sets and evaluations of agents (specs P7-02 and P7-09)."""
 
 from datetime import datetime
 from typing import Annotated, Any, Self
@@ -11,8 +11,9 @@ from controllers.console.admission import AdminDep
 from enums.evaluation import AnswerStatus, EvaluationStatus, MetricGroup, MetricName, ScoreProblem
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
+from services.chat.service import MAX_QUESTION_LENGTH
 from services.evaluation.contracts import ModelChoice
-from services.evaluation.question_files import MAX_FILE_BYTES
+from services.evaluation.question_files import MAX_ANSWER_LENGTH, MAX_FILE_BYTES
 from services.evaluation.run_contracts import (
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
@@ -21,9 +22,11 @@ from services.evaluation.run_contracts import (
     EvaluationId,
     EvaluationInput,
     Page,
+    QuestionId,
     QuestionSet,
     QuestionSetId,
     StoredAnswer,
+    StoredQuestion,
     VariantInput,
 )
 from services.evaluation.summary import EvaluationSummary
@@ -67,9 +70,23 @@ class UploadedQuestionSetResponse(QuestionSetResponse):
     ignored_columns: list[str]
 
 
+class QuestionSetNameBody(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
+
+
+class QuestionBody(BaseModel):
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
+    expected_answer: str | None = Field(default=None, max_length=MAX_ANSWER_LENGTH)
+
+
 class QuestionResponse(BaseModel):
+    id: UUID
     question: str
     expected_answer: str | None
+
+    @classmethod
+    def of(cls, record: StoredQuestion) -> Self:
+        return cls(id=record.id, question=record.question, expected_answer=record.expected_answer)
 
 
 class QuestionSetDetailResponse(QuestionSetResponse):
@@ -210,11 +227,49 @@ def upload_question_set(
     return UploadedQuestionSetResponse(**_question_set(created), ignored_columns=list(ignored))
 
 
+@router.post("/question-sets/empty", response_model=QuestionSetResponse, status_code=status.HTTP_201_CREATED)
+def create_empty_question_set(
+    body: QuestionSetNameBody, caller: AdminDep, services: ServicesDep
+) -> QuestionSetResponse:
+    """A set to write questions into."""
+    return QuestionSetResponse(**_question_set(services.question_sets.create_empty(caller, body.name)))
+
+
 @router.get("/question-sets/{set_id}", response_model=QuestionSetDetailResponse)
 def get_question_set(set_id: UUID, caller: AdminDep, services: ServicesDep) -> QuestionSetDetailResponse:
     found, questions = services.question_sets.get(caller, QuestionSetId(set_id))
-    items = [QuestionResponse(question=q.question, expected_answer=q.expected_answer) for q in questions]
-    return QuestionSetDetailResponse(**_question_set(found), items=items)
+    return QuestionSetDetailResponse(**_question_set(found), items=[QuestionResponse.of(q) for q in questions])
+
+
+@router.patch("/question-sets/{set_id}", response_model=QuestionSetResponse)
+def rename_question_set(
+    set_id: UUID, body: QuestionSetNameBody, caller: AdminDep, services: ServicesDep
+) -> QuestionSetResponse:
+    renamed = services.question_sets.rename(caller, QuestionSetId(set_id), body.name)
+    return QuestionSetResponse(**_question_set(renamed))
+
+
+@router.post("/question-sets/{set_id}/questions", response_model=QuestionResponse, status_code=status.HTTP_201_CREATED)
+def add_question(set_id: UUID, body: QuestionBody, caller: AdminDep, services: ServicesDep) -> QuestionResponse:
+    """At the end of the set."""
+    added = services.question_sets.add_question(caller, QuestionSetId(set_id), body.question, body.expected_answer)
+    return QuestionResponse.of(added)
+
+
+@router.patch("/question-sets/{set_id}/questions/{question_id}", response_model=QuestionResponse)
+def replace_question(
+    set_id: UUID, question_id: UUID, body: QuestionBody, caller: AdminDep, services: ServicesDep
+) -> QuestionResponse:
+    """Replaces both texts; without `expected_answer` the question has none."""
+    replaced = services.question_sets.replace_question(
+        caller, QuestionSetId(set_id), QuestionId(question_id), body.question, body.expected_answer
+    )
+    return QuestionResponse.of(replaced)
+
+
+@router.delete("/question-sets/{set_id}/questions/{question_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_question(set_id: UUID, question_id: UUID, caller: AdminDep, services: ServicesDep) -> None:
+    services.question_sets.remove_question(caller, QuestionSetId(set_id), QuestionId(question_id))
 
 
 @router.delete("/question-sets/{set_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -91,21 +91,24 @@ class SqlEvaluationStore:
             session.add(run)
             session.flush()
             rows = session.scalars(
-                select(EvaluationDatasetRow).where(
+                select(EvaluationDatasetRow)
+                .where(
                     EvaluationDatasetRow.workspace_id == workspace_id,
                     EvaluationDatasetRow.dataset_id == new.question_set.id,
                 )
+                .order_by(EvaluationDatasetRow.position)
             ).all()
             session.add_all(
                 EvaluationAnswer(
                     workspace_id=workspace_id,
                     run_id=run.id,
-                    position=row.position,
+                    position=position,
                     variant=variant,
                     question=row.question,
                     expected_answer=row.expected_answer,
                 )
-                for row in rows
+                # Numbered again: a set has gaps where questions were removed, and pages of answers count on none.
+                for position, row in enumerate(rows, start=1)
                 for variant in range(len(new.variants))
             )
             return EvaluationId(run.id)

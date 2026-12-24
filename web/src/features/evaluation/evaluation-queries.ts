@@ -4,7 +4,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useEffect } from "react";
 
 import {
+  addQuestionMutation,
   cancelEvaluationMutation,
+  createEmptyQuestionSetMutation,
   deleteEvaluationMutation,
   deleteQuestionSetMutation,
   type EvaluationStatus,
@@ -12,6 +14,7 @@ import {
   getEvaluationQueryKey,
   getPromptOptions,
   getQuestionSetOptions,
+  getQuestionSetQueryKey,
   listEmbeddingProvidersOptions,
   listEvaluationMetricsOptions,
   listEvaluationRowsOptions,
@@ -20,6 +23,9 @@ import {
   listEvaluationsQueryKey,
   listQuestionSetsOptions,
   listQuestionSetsQueryKey,
+  removeQuestionMutation,
+  renameQuestionSetMutation,
+  replaceQuestionMutation,
   resumeEvaluationMutation,
   startEvaluationMutation,
   uploadQuestionSetMutation,
@@ -49,17 +55,44 @@ export function useAgentPrompt(appId: string | null) {
   });
 }
 
-export function useQuestionSets() {
-  return useQuery(listQuestionSetsOptions());
+export function useQuestionSets(enabled = true) {
+  return useQuery({ ...listQuestionSetsOptions(), enabled });
 }
 
 export function useQuestionSet(setId: string) {
   return useQuery(getQuestionSetOptions({ path: { set_id: setId } }));
 }
 
+/** Every change of a set shows in the list and on its own page. */
 function useRefreshQuestionSets() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: listQuestionSetsQueryKey() });
+  return async () => {
+    const anySet = getQuestionSetQueryKey({ path: { set_id: "" } });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: listQuestionSetsQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: operationKeyPrefix(anySet) }),
+    ]);
+  };
+}
+
+export function useCreateQuestionSet() {
+  return useMutation({ ...createEmptyQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useRenameQuestionSet() {
+  return useMutation({ ...renameQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useAddQuestion() {
+  return useMutation({ ...addQuestionMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useReplaceQuestion() {
+  return useMutation({ ...replaceQuestionMutation(), onSuccess: useRefreshQuestionSets() });
+}
+
+export function useRemoveQuestion() {
+  return useMutation({ ...removeQuestionMutation(), onSuccess: useRefreshQuestionSets() });
 }
 
 /** The API checks the file; the request check is off because the generated one takes a file for text and refuses it. */
@@ -70,8 +103,13 @@ export function useUploadQuestionSet() {
   });
 }
 
+/** Refreshes the list only: the page of the deleted set may still be open. */
 export function useDeleteQuestionSet() {
-  return useMutation({ ...deleteQuestionSetMutation(), onSuccess: useRefreshQuestionSets() });
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...deleteQuestionSetMutation(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: listQuestionSetsQueryKey() }),
+  });
 }
 
 /** The newest evaluations, polled while one is running. */

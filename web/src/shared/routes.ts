@@ -30,6 +30,8 @@ export const ROUTES = {
     runId ? `/workflows/${workflowId}/runs?run=${runId}` : `/workflows/${workflowId}/runs`,
 
   evaluations: "/evaluation",
+  questionSets: "/evaluation?tab=sets",
+  questionSet: (setId: string) => `/evaluation/question-sets/${setId}`,
   evaluationNew: "/evaluation/new",
   evaluation: (evaluationId: string) => `/evaluation/${evaluationId}`,
 

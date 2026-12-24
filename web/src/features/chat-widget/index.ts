@@ -1,4 +1,5 @@
 export { ChatMarkdown } from "./chat-markdown";
+export { withoutCitations } from "./citations";
 export { ChatComposer } from "./chat-composer";
 export { ChatWidget } from "./chat-widget";
 export { ConversationList } from "./conversation-list";
