@@ -757,6 +757,10 @@ class WorkflowRunService:
             elif self.runs.mark_running(run_id):
                 self._drive(run)
             after = self.runs.load(run_id)
+            if after and after.stop_requested and after.summary.status is WorkflowRunStatus.WAITING:
+                # Asked to stop after the last look, just before it began to wait.
+                self.runs.request_stop(after.workspace_id, run_id)
+                after = self.runs.load(run_id)
             if after and after.summary.status in TERMINAL:
                 self._notify_failure(after)
                 self._after_end(after)
@@ -776,11 +780,21 @@ class WorkflowRunService:
         if self.chats is not None and run.execution.get("origin"):
             self.chats(run.summary.id)
         self._report(run.summary.id)
+        self._stop_agents(run)
         for child_id in self.runs.open_children(run.summary.id):
             self.runs.request_stop(run.workspace_id, child_id)
             child = self.runs.load(child_id)
             if child and child.summary.status in TERMINAL:
                 self._after_end(child)
+
+    def _stop_agents(self, run: RunRecord) -> None:
+        """The agents its steps waited for work for nobody now."""
+        if self.steps.agents is None:
+            return
+        agents = {n["key"] for n in run.graph.get("nodes", []) if _runs_agent(n)}
+        for key, chat_run_id in self.runs.waited_on(run.summary.id).items():
+            if key.rpartition(":")[2] in agents:
+                self.steps.agents.stop(chat_run_id)
 
     def _report(self, run_id: WorkflowRunId) -> None:
         """Tell the conversation how a run ended. The run's id is the message's, so repeating adds nothing."""
@@ -1296,6 +1310,12 @@ def _broken(nodes: Mapping[str, NodeRun]) -> NodeFailedError | None:
     """The failure that ends the run or the pass: a failed step without an error branch."""
     failed = next((n for n in nodes.values() if n.status is NodeRunStatus.FAILED and n.handle is None), None)
     return NodeFailedError(failed.error_code or "internal_error", failed.error_message or "") if failed else None
+
+
+def _runs_agent(node: Mapping[str, Any]) -> bool:
+    """Whether a stored node is an agent step, or an older For-each or Loop around one."""
+    step = node.get("settings", {}).get("step") or {}
+    return NodeType.AGENT in (node.get("type"), step.get("type"))
 
 
 def _missing_value(error: VariableMissingError) -> NodeFailedError:

@@ -17,7 +17,8 @@
         "stale": "Result from an earlier setup",
         "pinned": "Output pinned",
         "succeeded": "Succeeded",
-        "skipped": "Skipped"
+        "skipped": "Skipped",
+        "stopped": "Stopped"
       },
       "summary": {
         "daily": "Every day at {{time}}",

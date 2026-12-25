@@ -69,7 +69,7 @@ describe("NodeCard running effects", () => {
   );
 
   it("omits the perimeter effect for idle, succeeded, failed, and skipped states", () => {
-    for (const state of [undefined, "succeeded", "failed", "skipped"] as const) {
+    for (const state of [undefined, "succeeded", "failed", "skipped", "stopped"] as const) {
       cleanup();
       const { container } = renderCard("agent", state);
       const card = container.querySelector<HTMLElement>(".wf-node");

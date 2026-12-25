@@ -4785,7 +4785,7 @@ export type NodeDefinitionResponse = {
 /**
  * NodeRunStatus
  */
-export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'skipped';
+export type NodeRunStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'skipped' | 'stopped';
 
 /**
  * NodeType

@@ -17,7 +17,8 @@
         "stale": "Kết quả từ cấu hình trước",
         "pinned": "Đã ghim đầu ra",
         "succeeded": "Thành công",
-        "skipped": "Bỏ qua"
+        "skipped": "Bỏ qua",
+        "stopped": "Đã dừng"
       },
       "summary": {
         "daily": "{{time}} hằng ngày",

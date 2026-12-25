@@ -4,7 +4,14 @@ import "./node-effects.css";
 
 import type { NodeKind } from "./graph";
 
-type ActiveState = "running" | "waiting" | "succeeded" | "failed" | "skipped" | undefined;
+type ActiveState =
+  | "running"
+  | "waiting"
+  | "succeeded"
+  | "failed"
+  | "skipped"
+  | "stopped"
+  | undefined;
 
 /** The card's outline inside a 100x100 box: Start is rounded on its left side, every other card evenly. */
 const BOX = "M 9 1 L 91 1 Q 99 1 99 9 L 99 91 Q 99 99 91 99 L 9 99 Q 1 99 1 91 L 1 9 Q 1 1 9 1 Z";
