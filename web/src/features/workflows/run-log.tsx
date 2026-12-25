@@ -324,11 +324,13 @@ function StepList({
           onChange={(event) => setStatus(event.target.value)}
         >
           <option value="">{t("workflows.editor.all")}</option>
-          {(["running", "succeeded", "failed", "skipped", "waiting"] as const).map((name) => (
-            <option key={name} value={name}>
-              {t(`workflows.states.${name}`)}
-            </option>
-          ))}
+          {(["running", "succeeded", "failed", "skipped", "stopped", "waiting"] as const).map(
+            (name) => (
+              <option key={name} value={name}>
+                {t(`workflows.states.${name}`)}
+              </option>
+            ),
+          )}
         </CompactSelect>
       </div>
       {shown.length ? null : <Empty>{t("workflows.canvas.log.noMatch")}</Empty>}

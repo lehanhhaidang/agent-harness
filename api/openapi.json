@@ -8139,7 +8139,8 @@
           "waiting",
           "succeeded",
           "failed",
-          "skipped"
+          "skipped",
+          "stopped"
         ],
         "title": "NodeRunStatus",
         "type": "string"

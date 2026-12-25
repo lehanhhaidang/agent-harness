@@ -93,6 +93,9 @@
   border-color: var(--color-warning);
   border-style: dashed;
 }
+.wf-node[data-status="stopped"] .wf-card {
+  border-style: dashed;
+}
 .wf-node[data-status="skipped"] .wf-card {
   border-style: dashed;
   opacity: 0.6;

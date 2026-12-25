@@ -133,6 +133,7 @@ type CardStatus =
   | "pinned"
   | "succeeded"
   | "skipped"
+  | "stopped"
   | "idle";
 
 /** The one status a card shows, the most urgent first. */
@@ -156,6 +157,7 @@ const STATUS_ICONS: Record<Exclude<CardStatus, "idle">, { icon: LucideIcon; clas
   pinned: { icon: Pin, className: "text-primary" },
   succeeded: { icon: CircleCheck, className: "text-success" },
   skipped: { icon: CircleMinus, className: "text-muted" },
+  stopped: { icon: CircleStop, className: "text-muted" },
 };
 
 /** One step on the canvas: a square with its icon and status, its title and summary below. */

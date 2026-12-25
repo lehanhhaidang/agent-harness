@@ -17,7 +17,7 @@ from enums.tool_policy import ToolApprover, ToolMode
 from libs.caller import AppId, WorkspaceId
 from services.apps.contracts import PromptStore
 from services.chat.citations import without_citations
-from services.chat.contracts import NestedRunStore, NewRun, Owner, RunId, RunQueue, RunStore
+from services.chat.contracts import NestedRunStore, NewRun, Owner, RunId, RunPauses, RunQueue, RunStore, StopFlags
 from services.tool_policy.contracts import AttachedTool, AttachmentId, ToolPolicyStore
 from services.tools.contracts import ToolDefinition
 from services.workflows.run_contracts import AgentState, DefinedAgent, NodeFailedError
@@ -60,6 +60,9 @@ class WorkflowAgentService:
     attachments: ToolPolicyStore
     tools: ToolDefinitions
     new_id: Callable[[], UUID]
+    stop_flags: StopFlags
+    pauses: RunPauses | None = None
+    """Needed only to stop a run that waits for a person."""
 
     def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> UUID:
         model = (str(agent.model.get("provider", "")), str(agent.model.get("model", "")))
@@ -109,6 +112,15 @@ class WorkflowAgentService:
 
     def launch(self, chat_run_id: UUID) -> None:
         self.queue.enqueue(RunId(chat_run_id))
+
+    def stop(self, chat_run_id: UUID) -> None:
+        run_id = RunId(chat_run_id)
+        run = self.runs.load(run_id)
+        if run is None or run.status in ENDED:
+            return
+        self.stop_flags.request_stop(run_id)
+        if self.pauses is not None:
+            self.pauses.cancel(run_id)
 
     def state(self, chat_run_id: UUID) -> AgentState:
         run = self.runs.load(RunId(chat_run_id))

@@ -1194,6 +1194,8 @@ def _workflow_slice(
         attachments=SqlToolPolicyStore(session_factory),
         tools=parts.tools,
         new_id=new_id,
+        stop_flags=parts.chat_runs.stop_flags,
+        pauses=parts.chat_runs.pauses,
     )
     http_cipher = AesGcmCredentialCipher(parts.http_credential_key)
     http_credentials = HttpCredentialService(

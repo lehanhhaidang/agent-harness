@@ -104,6 +104,8 @@ class NodeRunStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     SKIPPED = "skipped"
+    STOPPED = "stopped"
+    """Still open when its run ended (spec W12)."""
 
 
 class RunTrigger(StrEnum):

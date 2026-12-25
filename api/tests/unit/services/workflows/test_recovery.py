@@ -92,6 +92,8 @@ class DyingAgents:
 
     def launch(self, chat_run_id: UUID) -> None: ...
 
+    def stop(self, chat_run_id: UUID) -> None: ...
+
     def state(self, chat_run_id: UUID) -> AgentState:
         raise NotImplementedError
 

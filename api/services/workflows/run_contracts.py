@@ -455,7 +455,12 @@ class WorkflowRunStore(Protocol):
         ...
 
     def open_children(self, run_id: WorkflowRunId) -> list[WorkflowRunId]:
-        """Sub-workflow runs that a step of the run waits on and that have not ended."""
+        """Sub-workflow runs that a step of the run waits on, or waited on when the run ended, and that have not
+        ended."""
+        ...
+
+    def waited_on(self, run_id: WorkflowRunId) -> dict[str, UUID]:
+        """What each open step waits on, by step key; also for steps closed because their run ended."""
         ...
 
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
@@ -485,7 +490,8 @@ class WorkflowRunStore(Protocol):
         *,
         release: bool = False,
     ) -> bool:
-        """End an open run; False when it already ended. A failure not in `SILENT` is stored as `notify_pending`.
+        """End an open run and its open steps, in one transaction; False when it already ended. A failure not in
+        `SILENT` is stored as `notify_pending`.
         Settles the run's claims as `settle_claims` does."""
         ...
 
@@ -531,7 +537,8 @@ class WorkflowRunStore(Protocol):
         ...
 
     def request_stop(self, workspace_id: WorkspaceId, run_id: WorkflowRunId) -> None:
-        """Raises `RunNotFoundError`. A queued run stops at once; a running one after its current node."""
+        """Raises `RunNotFoundError`. A queued or waiting run stops at once, with its open steps; a running one
+        after its current node."""
         ...
 
 
@@ -774,6 +781,11 @@ class WorkflowAgents(Protocol):
         ...
 
     def state(self, chat_run_id: UUID) -> AgentState: ...
+
+    def stop(self, chat_run_id: UUID) -> None:
+        """Ask the agent's run to stop: it does at its next check, or at once while it waits for a person. Does
+        nothing once it ended. Safe to repeat."""
+        ...
 
 
 ASKS_THE_PERSON = "reply"

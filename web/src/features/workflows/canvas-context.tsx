@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 
 /** How a step looks after a run (spec P4-06, item 6). */
-export type NodeState = "running" | "waiting" | "succeeded" | "failed" | "skipped";
+export type NodeState = "running" | "waiting" | "succeeded" | "failed" | "skipped" | "stopped";
 
 export type StepStatus = {
   state?: NodeState;

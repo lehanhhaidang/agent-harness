@@ -1808,7 +1808,8 @@ export const zNodeRunStatus = z.enum([
     'waiting',
     'succeeded',
     'failed',
-    'skipped'
+    'skipped',
+    'stopped'
 ]);
 
 /**

@@ -12,6 +12,7 @@ from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner
 from extensions.application_services import ApplicationServices
 from libs.clock import utcnow
 from libs.outbound_http import GuardedOutboundHttp, OutboundPolicy
+from services.chat.contracts import RunId
 from services.workflows.agents import WorkflowAgentService
 from tests.fakes.chat import scripted_model
 from tests.integration.controllers.test_console_auth import run_setup, sign_in
@@ -21,6 +22,16 @@ from tests.integration.controllers.test_workflow_runs import InlineRuns, confirm
 BASE = "/console/api/workflows"
 REQUESTS = "/console/api/workflow-requests"
 MODEL = {"provider": "openai", "model": "gpt-test"}
+
+
+class HeldQueue:
+    """Keeps chat runs instead of working on them."""
+
+    def __init__(self) -> None:
+        self.held: list[RunId] = []
+
+    def enqueue(self, run_id: RunId) -> None:
+        self.held.append(run_id)
 
 
 def setup(client: TestClient, answer: str = "Agent says hi") -> dict[str, str]:
@@ -169,3 +180,43 @@ def test_a_for_each_runs_an_agent_defined_in_the_node_for_each_item(client: Test
     assert done["status"] == "succeeded", done
     assert done["outputs"] == {"results": ["Short summary", "Short summary"]}
     assert [a["name"] for a in client.get("/console/api/apps").json()] == []
+
+
+def test_stopping_a_run_stops_the_agent_it_waits_for(client: TestClient) -> None:
+    csrf = setup(client)
+    services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
+    agents = services.workflow_runs.steps.agents
+    assert isinstance(agents, WorkflowAgentService)
+    queue = HeldQueue()
+    worker = services.workflow_runs
+    held = replace(worker, steps=replace(worker.steps, agents=replace(agents, queue=queue)))
+    worker.queue.worker = held  # pyrefly: ignore[missing-attribute]
+    client.app.state.services = replace(services, workflow_runs=held)  # pyrefly: ignore[missing-attribute]
+    step = {"type": "agent", "settings": {"mode": "define", "model": MODEL, "instructions": "Go.", "message": "Hi"}}
+    nodes = [
+        node("start", "start"),
+        node("list", "template", text="first\nsecond"),
+        node("each", "for_each", list="{{list.text}}", step=step),
+        node("end", "end", outputs=[]),
+    ]
+    run_id = run_of(client, csrf, nodes, [edge("start", "list"), edge("list", "each"), edge("each", "end")])
+    assert result(client, run_id)["status"] == "waiting"
+
+    assert client.post(f"{BASE}/runs/{run_id}/stop", headers=csrf).status_code == 204
+    services.chat_runs.execute(queue.held[0])
+
+    done = result(client, run_id)
+    assert (done["status"], by_key(done)["each"]["status"]) == ("stopped", "stopped")
+    chat = services.chat_runs.runs.load(queue.held[0])
+    assert chat is not None
+    assert chat.status == "stopped"
+
+
+def test_stopping_a_run_takes_its_question_off_the_list(client: TestClient) -> None:
+    csrf = setup(client)
+    run_id = run_of(client, csrf, *APPROVAL)
+    assert len(client.get(REQUESTS).json()) == 1
+
+    client.post(f"{BASE}/runs/{run_id}/stop", headers=csrf)
+
+    assert client.get(REQUESTS).json() == []

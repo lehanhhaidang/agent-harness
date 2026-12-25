@@ -47,7 +47,7 @@ def _only_answers(node: Node) -> bool:
 
 def _sent(state: NodeState, load: Callable[[str], NodeRun | None]) -> bool:
     """A refused or postponed message was not accepted; the parts sent before it are in `message_ids`."""
-    if state.status not in {NodeRunStatus.FAILED, NodeRunStatus.WAITING}:
+    if state.status not in {NodeRunStatus.FAILED, NodeRunStatus.WAITING, NodeRunStatus.STOPPED}:
         return True
     if state.error_code == "delivery_outcome_unknown":
         return True

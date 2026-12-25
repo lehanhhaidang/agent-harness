@@ -14,10 +14,10 @@ from uuid import UUID
 from sqlalchemy import CursorResult, delete, func, or_, select, update
 from sqlalchemy.orm import Session, aliased, sessionmaker
 
-from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
+from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRequestStatus, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 from libs.clock import utcnow
-from models import WorkflowClaim, WorkflowMark, WorkflowNodeRun, WorkflowRun
+from models import WorkflowClaim, WorkflowMark, WorkflowNodeRun, WorkflowRequest, WorkflowRun
 from models.workflows import Workflow
 from models.workflows import WorkflowNodeAttempt as History
 from models.workflows import WorkflowPin as Fixture
@@ -47,6 +47,9 @@ from services.workflows.run_contracts import (
 )
 
 Child = aliased(WorkflowRun)
+STILL_WAITS = (NodeRunStatus.WAITING, NodeRunStatus.STOPPED)
+"""Steps whose `waiting_on` may still go on by itself: a step closed with its run keeps naming it, so stopping it
+can be tried again."""
 OPEN = (WorkflowRunStatus.QUEUED, WorkflowRunStatus.RUNNING, WorkflowRunStatus.WAITING)
 
 
@@ -412,11 +415,21 @@ class SqlWorkflowRunStore:
                 .join(WorkflowNodeRun, WorkflowNodeRun.waiting_on == WorkflowRun.id)
                 .where(
                     WorkflowNodeRun.run_id == run_id,
-                    WorkflowNodeRun.status == NodeRunStatus.WAITING,
+                    WorkflowNodeRun.status.in_(STILL_WAITS),
                     WorkflowRun.status.in_(OPEN),
                 )
             )
             return [WorkflowRunId(i) for i in ids]
+
+    def waited_on(self, run_id: WorkflowRunId) -> dict[str, UUID]:
+        row = WorkflowNodeRun
+        with self._sessions() as session:
+            found = session.execute(
+                select(row.node_key, row.waiting_on).where(
+                    row.run_id == run_id, row.waiting_on.is_not(None), row.status.in_(STILL_WAITS)
+                )
+            )
+            return {key: waiting_on for key, waiting_on in found if waiting_on is not None}
 
     def progress_node(self, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any]) -> None:
         self._update_node(run_id, key, outputs=dict(outputs))
@@ -517,6 +530,7 @@ class SqlWorkflowRunStore:
         with self._sessions.begin() as session:
             if _changed(session, statement) != 1:
                 return False
+            _close_steps(session, run_id)
             _settle(session, run_id, status, release=release)
             return True
 
@@ -615,6 +629,8 @@ class SqlWorkflowRunStore:
                 row.stop_requested = True
             if row.status in {WorkflowRunStatus.QUEUED, WorkflowRunStatus.WAITING}:
                 row.status, row.finished_at = WorkflowRunStatus.STOPPED, utcnow()
+                session.flush()
+                _close_steps(session, run_id)
 
 
 def _owner(owner: PinOwner) -> tuple[Any, ...]:
@@ -637,6 +653,29 @@ def _wait(session: Session, run_id: WorkflowRunId, key: str, outputs: Mapping[st
         update(WorkflowRun)
         .where(WorkflowRun.id == run_id, WorkflowRun.status == WorkflowRunStatus.RUNNING)
         .values(status=WorkflowRunStatus.WAITING, updated_at=now)
+    )
+
+
+def _close_steps(session: Session, run_id: WorkflowRunId) -> None:
+    """Nothing of an ended run goes on: its open steps stop, and nobody can answer what it asked."""
+    now = utcnow()
+    session.execute(
+        update(WorkflowNodeRun)
+        .where(
+            WorkflowNodeRun.run_id == run_id,
+            WorkflowNodeRun.status.in_((NodeRunStatus.RUNNING, NodeRunStatus.WAITING)),
+        )
+        .values(status=NodeRunStatus.STOPPED, finished_at=now, wake_at=None, updated_at=now)
+    )
+    session.execute(
+        update(History)
+        .where(History.run_id == run_id, History.finished_at.is_(None))
+        .values(status=NodeRunStatus.STOPPED, finished_at=now)
+    )
+    session.execute(
+        update(WorkflowRequest)
+        .where(WorkflowRequest.run_id == run_id, WorkflowRequest.status == WorkflowRequestStatus.PENDING)
+        .values(status=WorkflowRequestStatus.CANCELLED, decided_by="run_ended", decided_at=now)
     )
 
 
