@@ -986,6 +986,7 @@ export const zFixtureBody = z.object({
 export const zFormFieldResponse = z.object({
     default: z.string().nullable(),
     help: z.string().nullable(),
+    is_address: z.boolean(),
     label: z.string(),
     name: z.string(),
     options: z.array(z.string()),

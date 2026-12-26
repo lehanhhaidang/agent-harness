@@ -45,6 +45,8 @@ class FormField:
     minimum: int | None = None
     maximum: int | None = None
     """Bounds of a `FieldType.NUMBER`."""
+    is_address: bool = False
+    """Decides where the secrets of the same form are sent. A stored secret is kept only while it does not change."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,6 +177,12 @@ class CredentialsNotConfiguredError(ProvidersError):
 
 class InvalidCredentialsInputError(ProvidersError):
     message = "Some credential values are missing or invalid."
+
+
+class SecretNeededForNewAddressError(ProvidersError):
+    """A stored secret, seen only masked, would have been sent to an address it was not entered for."""
+
+    message = "Enter the secret again: it is not sent to a new address."
 
 
 class CustomProviderNotFoundError(ProvidersError):

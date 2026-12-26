@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CredentialField, readCredentialValues } from "@/features/providers";
+import {
+  CredentialField,
+  readCredentialValues,
+  StoredSecrets,
+  storedSecrets,
+} from "@/features/providers";
 import {
   type SystemCredentialResponse,
   type SystemProviderTypeResponse,
@@ -160,9 +165,15 @@ function KeyRow({
           }
         >
           <NameField value={credential.label} />
-          {schema.map((field) => (
-            <CredentialField key={field.name} field={field} value={credential.values[field.name]} />
-          ))}
+          <StoredSecrets {...storedSecrets(schema, credential.values)}>
+            {schema.map((field) => (
+              <CredentialField
+                key={field.name}
+                field={field}
+                value={credential.values[field.name]}
+              />
+            ))}
+          </StoredSecrets>
         </FormDialog>
         <ConfirmButton
           title={t("system.providers.deleteTitle", { name: credential.label })}

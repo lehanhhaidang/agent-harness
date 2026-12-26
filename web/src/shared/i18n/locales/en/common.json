@@ -155,6 +155,7 @@
     "http_credential_name_taken": "A credential with this name already exists.",
     "http_credential_in_use": "This credential is in use. Stop using it there first.",
     "http_credential_limit_reached": "This workspace has reached the maximum number of credentials.",
+    "secret_needed_for_new_address": "Enter the secret again: it is not sent to a new address.",
     "http_credential_secret_needed": "Enter the secret again to allow another host.",
     "invalid_http_credential": "Check the hosts and values. A host is a name such as api.example.com or *.example.com, and a header can only carry plain characters.",
     "channel_refused": "The platform refused the request.",
@@ -296,6 +297,7 @@
     "deleteDescription": "Agents that use this provider stop answering until new credentials are saved.",
     "checkModel": "Model for the connection test",
     "checkModelHint": "The test sends one tiny request to this model with the values above.",
+    "secretForNewAddress": "The address changed: enter the secret again. The stored one is kept for the old address only.",
     "testConnection": "Test connection",
     "contextWindow": {
       "title": "Context window",

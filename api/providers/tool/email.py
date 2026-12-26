@@ -70,8 +70,17 @@ MANIFEST = ToolPluginManifest(
     label="Email",
     description="Send plain-text email through your SMTP server.",
     credential_schema=(
-        FormField(name="host", label="SMTP host", type=FieldType.TEXT, required=True, placeholder="smtp.example.com"),
-        FormField(name="port", label="Port", type=FieldType.NUMBER, required=True, default=DEFAULT_PORT),
+        FormField(
+            name="host",
+            label="SMTP host",
+            type=FieldType.TEXT,
+            required=True,
+            placeholder="smtp.example.com",
+            is_address=True,
+        ),
+        FormField(
+            name="port", label="Port", type=FieldType.NUMBER, required=True, default=DEFAULT_PORT, is_address=True
+        ),
         FormField(
             name="security",
             label="Security",
@@ -80,6 +89,7 @@ MANIFEST = ToolPluginManifest(
             default=Security.STARTTLS,
             options=(Security.STARTTLS, Security.SSL, Security.NONE),
             help="starttls for port 587, ssl for port 465.",
+            is_address=True,
         ),
         FormField(name="username", label="User name", type=FieldType.TEXT),
         FormField(name="password", label="Password", type=FieldType.SECRET),

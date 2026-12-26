@@ -1,14 +1,21 @@
 """Validation and masking of credential values against a plugin's schema. Pure functions."""
 
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 
 from enums.providers import FieldType
-from services.providers.contracts import CredentialValues, FormField, InvalidCredentialsInputError
+from services.providers.contracts import (
+    CredentialValues,
+    FormField,
+    InvalidCredentialsInputError,
+    SecretNeededForNewAddressError,
+)
 
 MASK_VISIBLE_PREFIX = 4
 MASK_VISIBLE_SUFFIX = 2
 MASK_MIN_LENGTH = 10
 MASK_FILL = "*" * 12
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 def mask_secret(value: str) -> str:
@@ -31,6 +38,9 @@ def merge_and_validate(
     A secret submitted exactly as its masked form keeps the existing value, so the
     Admin UI can echo masked values back without the server ever sending secrets.
     Unknown fields are dropped. Raises `InvalidCredentialsInputError` naming the bad fields.
+
+    Invariant: a kept secret goes only to the address it was entered for. Raises
+    `SecretNeededForNewAddressError` when an address field changed and a secret came back masked.
     """
     result: dict[str, str] = {}
     problems: list[str] = []
@@ -43,7 +53,43 @@ def merge_and_validate(
             problems.append(problem)
     if problems:
         raise InvalidCredentialsInputError("; ".join(problems))
+    if existing is not None and _moved(schema, result, existing) and _keeps_a_secret(schema, submitted, existing):
+        raise SecretNeededForNewAddressError
     return result
+
+
+def same_address(one: str, other: str) -> bool:
+    """Whether both name the same place. The case of the host, a stated default port, and a last slash do not
+    count; everything else does, since customers of one host may differ only by path."""
+    return _address(one) == _address(other)
+
+
+def _address(text: str) -> tuple[object, ...]:
+    clean = text.strip()
+    try:
+        parts = urlsplit(clean)
+        port = parts.port or DEFAULT_PORTS.get(parts.scheme)
+    except ValueError:
+        return (clean,)
+    if not parts.hostname:
+        return (clean.lower(),)
+    return (parts.scheme, parts.username, parts.password, parts.hostname, port, parts.path.rstrip("/"), parts.query)
+
+
+def _moved(schema: tuple[FormField, ...], values: CredentialValues, existing: CredentialValues) -> bool:
+    return any(
+        not same_address(values.get(spec.name, ""), existing.get(spec.name, spec.default or ""))
+        for spec in schema
+        if spec.is_address
+    )
+
+
+def _keeps_a_secret(schema: tuple[FormField, ...], submitted: Mapping[str, str], existing: CredentialValues) -> bool:
+    return any(
+        bool(existing.get(spec.name)) and submitted.get(spec.name, "").strip() == mask_secret(existing[spec.name])
+        for spec in schema
+        if spec.type is FieldType.SECRET
+    )
 
 
 def _resolve(spec: FormField, value: str, existing: CredentialValues | None) -> str:

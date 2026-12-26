@@ -3157,6 +3157,12 @@ export type FormFieldResponse = {
      */
     help: string | null;
     /**
+     * Is Address
+     *
+     * Where the secrets are sent: when it changes, they must be entered again.
+     */
+    is_address: boolean;
+    /**
      * Label
      */
     label: string;

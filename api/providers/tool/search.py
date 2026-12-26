@@ -117,6 +117,7 @@ SEARXNG = ToolPluginManifest(
             type=FieldType.TEXT,
             required=True,
             placeholder="https://search.example.com",
+            is_address=True,
         ),
         FormField(
             name="auth_header",

@@ -21,6 +21,7 @@ from services.external_knowledge.contracts import (
 )
 from services.external_knowledge.service import ExternalKnowledgeService
 from services.knowledge.contracts import ExternalSource
+from services.providers.contracts import SecretNeededForNewAddressError
 from services.retrieval.contracts import Requester
 
 CALLER = AdminCaller(account_id=AccountId(uuid4()), workspace_id=WorkspaceId(uuid4()), role=WorkspaceRole.OWNER)
@@ -159,3 +160,17 @@ def test_search_sends_the_verified_identity() -> None:
     connection, sent_query, asker = gateway.asked[0]
     assert (connection.api_key, connection.identity_mode, sent_query) == ("sk-secret-123456", IdentityMode.FULL, query)
     assert asker == Asker(subject="user-1", attributes={"name": "An"})
+
+
+def test_the_stored_key_is_not_sent_to_a_new_endpoint() -> None:
+    gateway = FakeGateway()
+    svc = service(gateway)
+    created = svc.create(CALLER, SETTINGS)
+    moved = replace(SETTINGS, endpoint="https://elsewhere.example.com/api")
+
+    with pytest.raises(SecretNeededForNewAddressError):
+        svc.update(CALLER, created.id, replace(moved, api_key=created.masked_api_key))
+    assert len(gateway.checked) == 1
+    assert svc.get(CALLER, created.id).endpoint == created.endpoint
+
+    assert svc.update(CALLER, created.id, moved).endpoint == moved.endpoint

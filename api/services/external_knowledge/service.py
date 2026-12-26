@@ -28,7 +28,8 @@ from services.external_knowledge.contracts import (
     StoredExternalApi,
 )
 from services.knowledge.contracts import ExternalSource
-from services.providers.credentials import mask_secret
+from services.providers.contracts import SecretNeededForNewAddressError
+from services.providers.credentials import mask_secret, same_address
 from services.retrieval.contracts import Requester
 
 MAX_NAME_LENGTH = 255
@@ -62,11 +63,13 @@ class ExternalKnowledgeService:
         return self.get(caller, api_id)
 
     def update(self, caller: AdminCaller, api_id: ExternalApiId, settings: ExternalApiSettings) -> ExternalApiRecord:
-        """A key sent exactly as its masked form keeps the stored key. Raises like `create`, or
-        `ExternalApiNotFoundError`."""
+        """A key sent exactly as its masked form keeps the stored key, while the endpoint stays the same. Raises like
+        `create`, `SecretNeededForNewAddressError`, or `ExternalApiNotFoundError`."""
         row, _, _ = self.store.get_api(caller.workspace_id, api_id)
         stored_key = self._decrypt(caller.workspace_id, row.encrypted_api_key)
         if settings.api_key.strip() == mask_secret(stored_key):
+            if not same_address(settings.endpoint, row.endpoint):
+                raise SecretNeededForNewAddressError
             settings = replace(settings, api_key=stored_key)
         checked = _checked(settings)
         self._probe(checked)

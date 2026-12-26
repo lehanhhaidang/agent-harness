@@ -23,6 +23,7 @@ import {
   useDeleteCustomProvider,
   useUpdateCustomProvider,
 } from "./provider-queries";
+import { StoredSecrets } from "./stored-secrets";
 
 function parseModels(raw: string): string[] {
   return raw
@@ -229,7 +230,10 @@ function EditCustomProviderForm({
 function CustomProviderFields({ provider }: { provider?: CustomProviderResponse }) {
   const { t } = useTranslation();
   return (
-    <>
+    <StoredSecrets
+      addresses={{ base_url: provider?.base_url }}
+      secrets={{ api_key: provider?.masked_api_key }}
+    >
       <Field label={t("fields.name")}>
         <FieldControl
           name="label"
@@ -264,6 +268,6 @@ function CustomProviderFields({ provider }: { provider?: CustomProviderResponse 
         defaultValue={provider?.models.join("\n") ?? ""}
         placeholder={"deepseek-chat\ndeepseek-reasoner"}
       />
-    </>
+    </StoredSecrets>
   );
 }

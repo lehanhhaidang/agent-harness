@@ -34,9 +34,10 @@ from services.providers.contracts import (
     ProviderModelOverrides,
     ProviderModelOverrideStore,
     ProviderSummary,
+    SecretNeededForNewAddressError,
     UnknownProviderError,
 )
-from services.providers.credentials import mask_secret, mask_values, merge_and_validate
+from services.providers.credentials import mask_secret, mask_values, merge_and_validate, same_address
 
 CUSTOM_SLUG_MAX = 48
 CUSTOM_LABEL_MAX = 120
@@ -51,6 +52,7 @@ class ProviderService:
 
     Invariants:
     - Credentials are stored encrypted, bound to their workspace and provider, and never returned unmasked.
+    - A stored secret is sent only to the address it was entered for (`SecretNeededForNewAddressError`).
     - Stored values always satisfy the plugin's credential schema.
     - The managed provider lists what the system admin lends and cannot be changed here.
     - Custom providers are exposed as `custom:<slug>` and scoped strictly to `workspace_id`.
@@ -264,6 +266,7 @@ class ProviderService:
         store = self._require_custom()
         current = store.get(caller.workspace_id, provider_id)
         label, base_url, models = _validate_custom(data)
+        self._require_same_address(current, base_url, data.api_key)
         encrypted = current.encrypted_api_key
         if data.api_key is not None:
             cleaned = data.api_key.strip()
@@ -295,6 +298,7 @@ class ProviderService:
     ) -> ConnectionCheck:
         item = self._require_custom().get(caller.workspace_id, provider_id)
         resolved_url = _validate_base_url(base_url) if base_url is not None else item.base_url
+        self._require_same_address(item, resolved_url, api_key)
         if api_key is not None and api_key.strip():
             candidate = api_key.strip()
             resolved_key = (
@@ -307,6 +311,12 @@ class ProviderService:
         plugin = self.catalog.get("openai")
         creds = {"api_key": resolved_key or CUSTOM_PROVIDER_NO_KEY, "base_url": resolved_url}
         return plugin.check_connection(creds, model.strip())
+
+    def _require_same_address(self, current: CustomProviderRecord, base_url: str, api_key: str | None) -> None:
+        """Raises `SecretNeededForNewAddressError` when the stored key would go to another address."""
+        keeps = api_key is None or _is_masked_echo(api_key.strip(), current, self.cipher)
+        if current.encrypted_api_key and keeps and not same_address(base_url, current.base_url):
+            raise SecretNeededForNewAddressError
 
     def _require_custom(self) -> CustomProviderStore:
         if self.custom is None:

@@ -9,6 +9,7 @@ import { Button, FormError, useToast } from "@/shared/ui";
 import { ConnectionTest } from "./connection-test";
 import { CredentialField, readCredentialValues } from "./credential-field";
 import { useSaveCredentials } from "./provider-queries";
+import { StoredSecrets, storedSecrets } from "./stored-secrets";
 
 /**
  * Edits a provider's credentials. Secrets arrive masked; sending a mask back
@@ -48,9 +49,11 @@ export function CredentialsForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      {provider.credential_schema.map((field) => (
-        <CredentialField key={field.name} field={field} value={stored?.[field.name]} />
-      ))}
+      <StoredSecrets {...storedSecrets(provider.credential_schema, stored)}>
+        {provider.credential_schema.map((field) => (
+          <CredentialField key={field.name} field={field} value={stored?.[field.name]} />
+        ))}
+      </StoredSecrets>
       <ConnectionTest provider={provider} />
       <FormError>{save.isError ? errorText(save.error) : null}</FormError>
       <div className="flex flex-wrap justify-end gap-2">

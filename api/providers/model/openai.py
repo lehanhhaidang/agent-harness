@@ -25,6 +25,7 @@ MANIFEST = ModelPluginManifest(
             type=FieldType.TEXT,
             placeholder="https://api.openai.com/v1",
             help="Leave empty for OpenAI. Set it for an OpenAI-compatible server.",
+            is_address=True,
         ),
     ),
     model_placeholder="gpt-6-luna",

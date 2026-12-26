@@ -23,8 +23,8 @@ from domain.tools.naming import RESERVED_IDENTIFIERS, SEPARATOR, identifier_from
 from enums.tools import ApiAuthType, ParameterLocation, ToolSource
 from libs.caller import AdminCaller, WorkspaceId
 from services.chat.contracts import RunTool, ToolCall, ToolOutcome
-from services.providers.contracts import CredentialCipher
-from services.providers.credentials import mask_secret
+from services.providers.contracts import CredentialCipher, SecretNeededForNewAddressError
+from services.providers.credentials import mask_secret, same_address
 from services.tools.contracts import ToolContext, ToolDefinition
 from services.tools.custom_contracts import (
     AddressChecker,
@@ -136,6 +136,7 @@ class CustomToolService:
         when listed. Raises `ToolImportNotFoundError` and the create errors."""
         current = self.store.get(caller.workspace_id, import_id)
         secrets = self._secrets(current)
+        _require_same_address(current, save.server_url, _keeps(save.auth, secrets.auth))
         auth = merged_auth(save.auth, secrets.auth)
         new = self._new_import(caller.workspace_id, import_id, save, self._text(save.source), auth)
         return self.store.replace(caller.workspace_id, import_id, new)
@@ -165,6 +166,9 @@ class CustomToolService:
         if current.source is not ToolSource.HTTP:
             raise InvalidAuthError("This import is not an HTTP tool.")
         secrets = self._secrets(current)
+        _, server_url, _ = http_tool_document(save.form)
+        kept = [v for k, v in save.form.headers.items() if _is_mask_of(v, secrets.headers.get(k))]
+        _require_same_address(current, server_url, _keeps(save.auth, secrets.auth) or bool(kept))
         auth = merged_auth(save.auth, secrets.auth)
         new = self._new_http_tool(caller.workspace_id, import_id, save.form, auth, secrets.headers)
         return self.store.replace(caller.workspace_id, import_id, new)
@@ -320,9 +324,24 @@ def merged_auth(submitted: ApiAuth | None, stored: ApiAuth) -> ApiAuth:
     """`submitted` with a masked secret echoed back replaced by the stored one; None keeps `stored`."""
     if submitted is None:
         return stored
-    if submitted.type is stored.type and stored.value and submitted.value == mask_secret(stored.value):
-        return replace(submitted, value=stored.value)
-    return submitted
+    return replace(submitted, value=stored.value) if _keeps(submitted, stored) else submitted
+
+
+def _keeps(submitted: ApiAuth | None, stored: ApiAuth) -> bool:
+    """Whether saving `submitted` keeps a stored secret."""
+    if submitted is None:
+        return bool(stored.value)
+    return submitted.type is stored.type and _is_mask_of(submitted.value, stored.value)
+
+
+def _is_mask_of(value: str, stored: str | None) -> bool:
+    return bool(stored) and value == mask_secret(stored or "")
+
+
+def _require_same_address(current: ToolImportRecord, server_url: str, keeps_a_secret: bool) -> None:
+    """Raises `SecretNeededForNewAddressError` when a stored secret would go to another server."""
+    if keeps_a_secret and not same_address(server_url, current.server_url):
+        raise SecretNeededForNewAddressError
 
 
 def masked(secrets: StoredSecrets) -> StoredSecrets:
@@ -334,7 +353,7 @@ def masked(secrets: StoredSecrets) -> StoredSecrets:
 
 
 def _kept_secret(value: str, stored: str | None) -> str:
-    return stored if stored and value == mask_secret(stored) else value
+    return stored if stored and _is_mask_of(value, stored) else value
 
 
 def _checked(auth: ApiAuth) -> ApiAuth:
