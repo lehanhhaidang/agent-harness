@@ -54,6 +54,8 @@ class TokenFailureReason(StrEnum):
     MISSING_KID = "missing_kid"
     UNKNOWN_KID = "unknown_kid"
     JWKS_UNREACHABLE = "jwks_unreachable"
+    JWKS_BLOCKED = "jwks_blocked"
+    """The address is private, or its port or plain http is not allowed. Says nothing about what is there."""
     INVALID_SIGNATURE = "invalid_signature"
     EXPIRED = "expired"
     WRONG_ISSUER = "wrong_issuer"

@@ -400,7 +400,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         build_rerank_registry(outbound, lent_models),
     )
     app_store = SqlAppStore(session_factory)
-    host_tokens = CompositeHostTokenVerifier()
+    host_tokens = CompositeHostTokenVerifier(outbound)
     widget_tokens = JwtWidgetTokenCodec(
         derive_key(master_key, "widget-session"), settings.WIDGET_TOKEN_TTL_SECONDS, utcnow
     )

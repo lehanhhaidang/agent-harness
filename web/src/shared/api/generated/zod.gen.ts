@@ -3398,6 +3398,7 @@ export const zTokenFailureReason = z.enum([
     'missing_kid',
     'unknown_kid',
     'jwks_unreachable',
+    'jwks_blocked',
     'invalid_signature',
     'expired',
     'wrong_issuer',

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
+from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, let_app_reach, running_host
 from tests.integration.controllers.test_widget_chat import add_widget
 
 HOST_ORIGIN = "https://host.example"
@@ -21,6 +21,7 @@ def host() -> Iterator[HostIdentity]:
 
 def configured_app(client: TestClient, host: HostIdentity, *, anonymous: bool = True) -> dict:
     """Create an app with host JWT settings and optional anonymous access."""
+    let_app_reach(client, host)
     client.post("/console/api/setup", json=OWNER)
     client.post("/console/api/login", json={"email": OWNER["email"], "password": OWNER["password"]})
     csrf = {"X-CSRF-Token": client.cookies["csrf_token"]}

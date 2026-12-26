@@ -51,7 +51,7 @@ Everyone admitted gets the same prompt, knowledge, and tools. When staff and cus
 
 1. **Setup** tab: add your website's origin to **Allowed origins**.
 2. **Keys** tab: click **Generate key pair**. Your browser creates the keys; only the public key is saved in Agent Harness. Copy or **Download .pem** for the **private key** and its **Key ID (kid)** right away, give them to your developer, then click **I stored it**. The private key is shown only once.
-   - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity** tab.
+   - If your company already has keys published at a JWKS URL, you can instead add a public key with **Add public key**, or enter the **JWKS URL** on the **Identity** tab. It must be a public `https` address. An address inside a private network works only when the operator of this server allows that network.
 3. **Identity** tab: under **Host sign-in (JWT)**, optionally set **Issuer** and **Audience**. When set, tokens must carry the same values.
 4. **Connect** tab: copy **User token (Node.js)** or **User token (Python)** for your developer, or use **Copy prompt for AI** to brief a coding assistant. The brief contains no secrets.
 5. Before going live, paste a real token into the **Token Inspector** on the **Connect** tab and click **Check**. It shows whether the token would be admitted, the claims it carries, and, if not, why. Nothing is stored.

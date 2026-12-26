@@ -7220,7 +7220,7 @@ export type TextDelta = {
 /**
  * TokenFailureReason
  */
-export type TokenFailureReason = 'malformed_token' | 'host_auth_not_configured' | 'wrong_algorithm' | 'missing_kid' | 'unknown_kid' | 'jwks_unreachable' | 'invalid_signature' | 'expired' | 'wrong_issuer' | 'wrong_audience' | 'missing_subject';
+export type TokenFailureReason = 'malformed_token' | 'host_auth_not_configured' | 'wrong_algorithm' | 'missing_kid' | 'unknown_kid' | 'jwks_unreachable' | 'jwks_blocked' | 'invalid_signature' | 'expired' | 'wrong_issuer' | 'wrong_audience' | 'missing_subject';
 
 /**
  * TokenHeaderResponse

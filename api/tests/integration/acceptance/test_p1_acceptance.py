@@ -24,7 +24,7 @@ from libs.caller import WorkspaceId
 from models import Message
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
 from tests.fakes.chat import CITE_ALL, ScriptedRunner
-from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, running_host
+from tests.fakes.host_identity import AUDIENCE, ISSUER, HostIdentity, let_app_reach, running_host
 from tests.integration.controllers.test_widget_chat import InlineQueue, sse
 
 OWNER = {"workspace_name": "Default", "email": "owner@example.com", "name": "Owner", "password": "Owner-password1"}
@@ -83,6 +83,7 @@ class Console:
 
 def acceptance_app(client: TestClient, host: HostIdentity) -> dict:
     """The intranet agent, reading the HR handbook; the sales plan belongs to the sales agent."""
+    let_app_reach(client, host)
     console = Console(client)
     console.call("PUT", "/providers/openai/credentials", json={"values": {"api_key": "sk-test-000000"}})
     model = {"provider": "openai", "model": "gpt-test"}

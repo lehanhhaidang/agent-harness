@@ -12,7 +12,7 @@ When a chat does not work, open the agent's **Overview** first: its readiness ch
 | This chat cannot be used on this site. | The website's origin is not in the widget's **Allowed origins** (**Setup** tab). Check `http` or `https`, `www`, and the port. |
 | Sign in on this site to use the chat. | Anonymous visitors are not allowed (or the site key is wrong), and the page has no sign-in token. Turn on **Allow anonymous visitors** on **Identity**, or add sign-in. |
 | This chat is not set up for signed-in users. | The widget has no signing key and no JWKS URL. Add one on **Keys** or **Identity**. |
-| Your sign-in has expired. Reload the page. | The user's token was rejected: expired, wrong issuer or audience, wrong key, or the JWKS URL cannot be reached. Paste the token into the **Token Inspector** (**Connect** tab) to see the reason. |
+| Your sign-in has expired. Reload the page. | The user's token was rejected: expired, wrong issuer or audience, wrong key, or the JWKS URL cannot be reached or is not allowed. Paste the token into the **Token Inspector** (**Connect** tab) to see the reason. |
 | You're sending messages too fast. Try again in N seconds. | The person reached a rate limit. Wait, or raise the limit on the deployment's **Limits** tab. |
 | The assistant is busy right now. Try again in a few seconds. | Too many answers are being generated at once on this deployment. Wait, or raise **Answers generated at once**. |
 | Conversation history is turned off for this chat. | History is off on the deployment's **Setup** tab. |
