@@ -25,6 +25,7 @@ Read:
 - [Repositories](docs/BACKEND_REPOSITORIES.md)
 - [SQLAlchemy](docs/BACKEND_SQLALCHEMY.md)
 - [Database schema](docs/BACKEND_DATABASE_SCHEMA.md)
+- [Security](docs/modules/15-security.md), when the change takes an address, a file, a secret, or a request from outside
 
 ## Before each step
 

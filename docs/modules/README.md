@@ -18,6 +18,7 @@ What each part of the project does, how it works, and where the ideas came from.
 | 12 | [Setup Agent](12-setup-agent.md) | An assistant that configures the workspace |
 | 13 | [Evaluation](13-evaluation.md) | Scoring answers and comparing variants |
 | 14 | [Web app](14-web-app.md) | The Admin UI and the chat interface |
+| 15 | [Security](15-security.md) | Rules for addresses, files, secrets, and requests, with a checklist for any project |
 
 Planned work and known gaps: [Not built yet](not-built-yet.md).
 
