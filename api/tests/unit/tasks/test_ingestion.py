@@ -69,3 +69,37 @@ def test_final_transient_attempt_disallows_further_retry(monkeypatch: pytest.Mon
     assert outcome == IndexOutcome.FAILED.value
     assert calls == [False]
     retry_mock.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("redelivered", "may_go_on", "steps", "outcome"),
+    [
+        (False, True, ["index"], "indexed"),
+        (True, True, ["take over", "index"], "indexed"),
+        (True, False, ["take over"], "failed"),
+    ],
+)
+def test_a_task_whose_worker_died_takes_over(
+    redelivered: bool, may_go_on: bool, steps: list[str], outcome: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done: list[str] = []
+
+    class FakeIndexing:
+        def take_over(self, *_ids: object) -> bool:
+            done.append("take over")
+            return may_go_on
+
+        def index(self, *_ids: object, **_options: object) -> IndexOutcome:
+            done.append("index")
+            return IndexOutcome.INDEXED
+
+    services = SimpleNamespace(indexing=FakeIndexing(), knowledge_graphs=MagicMock())
+    monkeypatch.setattr(ingestion_task, "task_services", lambda: services)
+    task = cast(Any, index_document)
+    task.push_request(delivery_info={"redelivered": redelivered})
+    try:
+        assert task.run(WS, KB, DOC) == outcome
+    finally:
+        task.pop_request()
+
+    assert done == steps

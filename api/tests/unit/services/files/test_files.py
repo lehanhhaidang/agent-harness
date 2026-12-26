@@ -3,6 +3,7 @@
 import hashlib
 import io
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
@@ -11,7 +12,8 @@ import pytest
 from adapters.storage.local_file_store import LocalFileStore
 from enums.accounts import WorkspaceRole
 from libs.caller import AccountId, AdminCaller, WorkspaceId
-from services.files.checks import check_upload, content_matches, extension_of
+from services.files import checks
+from services.files.checks import check_unpacked_size, check_upload, content_matches, extension_of
 from services.files.contracts import (
     DEFAULT_MAX_FILE_BYTES,
     SUPPORTED_EXTENSIONS,
@@ -20,6 +22,7 @@ from services.files.contracts import (
     FileKey,
     FileTooLargeError,
     FileTypeNotAllowedError,
+    FileUnpacksTooLargeError,
     InvalidUploadLimitsError,
     StoredFileMissingError,
     Upload,
@@ -226,3 +229,68 @@ def test_a_refused_upload_writes_nothing(tmp_path: Path) -> None:
         files.store_upload(admin(), Upload("evil.pdf", b"MZ not a pdf"))
 
     assert not any(tmp_path.rglob("*.*"))
+
+
+# ---------- what an Office file unpacks to ----------
+
+
+def packed(**parts: bytes) -> bytes:
+    """An Office file with these parts; `__` in a name stands for `/` and `_x_` for a dot."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in parts.items():
+            archive.writestr(name.replace("__", "/").replace("_x_", "."), content)
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def small_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(checks, "MAX_UNPACKED_BYTES", 10_000)
+    monkeypatch.setattr(checks, "MAX_TEXT_BYTES", {"docx": 2_000, "xlsx": 5_000})
+    monkeypatch.setattr(checks, "MAX_PARTS", 20)
+
+
+XML = b"<a>" + b"x" * 3_000
+PICTURE = b"\x89PNG" + bytes(3_000)
+
+
+@pytest.mark.usefixtures("small_limits")
+@pytest.mark.parametrize(
+    ("extension", "data"),
+    [
+        ("docx", packed(word__document_x_xml=XML)),
+        ("docx", packed(word__document_x_xml=b"<a/>", word__media__image1_x_png=XML)),
+        ("docx", packed(word__document_x_xml=b"<a/>", word__media__image1_x_png=b"\xef\xbb\xbf \n" + XML)),
+        (
+            "docx",
+            packed(
+                word__document_x_xml=b"<a/>", word__media__image1_x_png=("\ufeff" + XML.decode()).encode("utf-16-le")
+            ),
+        ),
+        ("docx", packed(word__document_x_xml=b"<a/>", word__media__image1_x_png=b" " * 3_000)),
+        ("docx", packed(word__document_x_xml=b"<a/>", word__media__a_x_png=PICTURE * 4)),
+        ("docx", packed(word__document_x_xml=b"<a/>", **{f"p{n}": b"" for n in range(20)})),
+        ("xlsx", packed(xl__workbook_x_xml=b"<a/>", xl__sharedStrings_x_xml=XML * 2)),
+    ],
+    ids=["text", "xml named picture", "after a mark and spaces", "utf-16", "only spaces", "total", "parts", "xlsx"],
+)
+def test_a_file_that_unpacks_to_too_much_is_refused(extension: str, data: bytes) -> None:
+    with pytest.raises(FileUnpacksTooLargeError):
+        check_unpacked_size(extension, data)
+    with pytest.raises(FileUnpacksTooLargeError):
+        check_upload(f"file.{extension}", data, replace(LIMITS, max_file_bytes=100_000))
+
+
+@pytest.mark.usefixtures("small_limits")
+@pytest.mark.parametrize(
+    ("extension", "data"),
+    [
+        ("docx", packed(word__document_x_xml=b"<a/>", word__media__a_x_png=PICTURE)),
+        ("xlsx", packed(xl__workbook_x_xml=XML)),
+        ("pdf", b"%PDF-1.7" + bytes(50_000)),
+        ("docx", b"not a zip file"),
+    ],
+    ids=["pictures", "xlsx may hold more", "other types", "damaged"],
+)
+def test_other_files_are_not_refused_for_their_unpacked_size(extension: str, data: bytes) -> None:
+    check_unpacked_size(extension, data)

@@ -317,6 +317,10 @@ class UnreadableFileError(KnowledgeError):
         self.failure = failure
 
 
+class PreviewBusyError(KnowledgeError):
+    message = "Other files are being read for a preview. Try again in a moment."
+
+
 class ExternalKnowledgeBaseError(KnowledgeError):
     message = "External knowledge bases have no documents or segments; their service holds the content."
 

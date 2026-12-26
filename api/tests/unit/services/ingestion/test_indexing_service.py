@@ -20,6 +20,7 @@ from services.files.contracts import FileKey, StoredFileMissingError
 from services.ingestion.contracts import DocumentReader, ExtractedDocument
 from services.ingestion.indexing import (
     FILE_MISSING,
+    LOST_WORKERS,
     READER_UNAVAILABLE,
     IndexedDocument,
     IndexingService,
@@ -67,6 +68,7 @@ class Fakes:
     progress_clears: list[DocumentId] = field(default_factory=list)
     cancel_clears: list[DocumentId] = field(default_factory=list)
     embedded: list[str] = field(default_factory=list)
+    lost: int = 0
 
     # store
     def load_job(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> IndexJob | None:
@@ -90,6 +92,20 @@ class Fakes:
 
     def release(self) -> None:
         return None
+
+    def break_lock(self, doc_id: DocumentId) -> None:
+        del doc_id
+        self.lock_free = True
+
+    # lost workers
+    def add(self, doc_id: DocumentId) -> int:
+        del doc_id
+        self.lost += 1
+        return self.lost
+
+    def forget(self, doc_id: DocumentId) -> None:
+        del doc_id
+        self.lost = 0
 
     # files
     def load(self, key: FileKey) -> bytes:
@@ -141,7 +157,14 @@ class Fakes:
 
     def service(self) -> IndexingService:
         return IndexingService(
-            store=self, locks=self, files=self, readers=self, embedder=self, progress=self, cancels=self
+            store=self,
+            locks=self,
+            files=self,
+            readers=self,
+            embedder=self,
+            progress=self,
+            cancels=self,
+            lost_workers=self,
         )
 
 
@@ -293,3 +316,20 @@ def test_pending_document_is_left_alone_by_indexer() -> None:
     assert run(fakes) is IndexOutcome.UNCHANGED
     assert fakes.statuses == []
     assert fakes.saved == []
+
+
+def test_a_document_whose_worker_died_is_tried_once_more_although_its_lock_is_still_held() -> None:
+    fakes = Fakes(readers={ReaderKind.BUILTIN: OneSection()}, lock_free=False)
+
+    assert fakes.service().take_over(WS, KB, DOC)
+    assert run(fakes) is IndexOutcome.INDEXED
+    assert (fakes.failures, fakes.lost) == ([], 0)
+
+
+def test_a_document_that_stops_the_worker_twice_fails_and_can_be_indexed_again() -> None:
+    fakes = Fakes(readers={ReaderKind.BUILTIN: OneSection()}, lock_free=False)
+
+    assert [fakes.service().take_over(WS, KB, DOC) for _ in range(2)] == [True, False]
+    assert (fakes.failures, fakes.saved, fakes.lost) == ([LOST_WORKERS], [], 0)
+
+    assert run(fakes) is IndexOutcome.INDEXED

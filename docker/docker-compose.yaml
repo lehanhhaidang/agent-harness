@@ -72,6 +72,9 @@ services:
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${HARNESS_NETWORK_SUBNET:-172.30.0.0/24}}
     ports:
       - "${API_PORT:-5001}:5001"
+    # Reading an uploaded file for a preview happens here; without a limit one file could take memory from postgres.
+    mem_limit: ${API_MEMORY_LIMIT:-2g}
+    memswap_limit: ${API_MEMORY_LIMIT:-2g}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=2)"]
       interval: 10s
@@ -89,6 +92,8 @@ services:
       SANDBOX_URL: http://sandbox:8090
       SANDBOX_KEY_FILE: /app/sandbox-key/key
       MODE: worker
+    mem_limit: ${WORKER_MEMORY_LIMIT:-2g}
+    memswap_limit: ${WORKER_MEMORY_LIMIT:-2g}
     depends_on:
       api:
         condition: service_healthy

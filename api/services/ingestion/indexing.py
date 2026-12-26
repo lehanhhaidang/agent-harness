@@ -10,6 +10,8 @@ Invariants:
 - One indexer per document at a time (a lock); a busy document is reported, not waited for.
 - Segments and their index rows are replaced in one transaction, after all network calls
   (embedding) are done, so a reader never sees half of a document.
+- A worker that died does not leave its document mid-way: the redelivered task takes over, and after
+  `MAX_LOST_WORKERS` deaths the document fails, so a file that stops the server is not read forever.
 - A file or settings change during indexing is detected at save time; the stale result is
   discarded and the document stays queued for the newer request.
 """
@@ -165,6 +167,18 @@ class DocumentLock(Protocol):
         """A held lock, or None when another indexer holds it."""
         ...
 
+    def break_lock(self, doc_id: DocumentId) -> None:
+        """Free a lock whose holder is known to be dead."""
+        ...
+
+
+class LostWorkerStore(Protocol):
+    def add(self, doc_id: DocumentId) -> int:
+        """Count one more worker that died indexing the document, and return how many there were."""
+        ...
+
+    def forget(self, doc_id: DocumentId) -> None: ...
+
 
 class LockHandle(Protocol):
     def release(self) -> None: ...
@@ -192,6 +206,8 @@ class ReaderCatalog(Protocol):
 
 READER_UNAVAILABLE = "The chosen reader is not available on this install. Choose another reader or enable the fallback."
 FILE_MISSING = "The uploaded file is missing from storage. Upload it again."
+MAX_LOST_WORKERS = 2
+LOST_WORKERS = "The server stopped twice while indexing this document. Split the file, or try indexing it again."
 UNEXPECTED_FAILURE = "Indexing failed unexpectedly. Try indexing the document again."
 
 
@@ -204,6 +220,7 @@ class IndexingService:
     embedder: DocumentEmbedder
     progress: IndexingProgressStore | None = None
     cancels: IndexingCancelStore | None = None
+    lost_workers: LostWorkerStore | None = None
 
     def index(
         self,
@@ -220,6 +237,16 @@ class IndexingService:
             return self._index(workspace_id, kb_id, doc_id, allow_transient_retry=allow_transient_retry)
         finally:
             handle.release()
+
+    def take_over(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> bool:
+        """Called before `index` when the task's previous worker died. False: it died too often, and the document is
+        now `error`."""
+        self.locks.break_lock(doc_id)
+        if self.lost_workers is None or self.lost_workers.add(doc_id) < MAX_LOST_WORKERS:
+            return True
+        self.store.fail(workspace_id, kb_id, doc_id, LOST_WORKERS)
+        self._clear_runtime(doc_id)
+        return False
 
     def fail_unexpectedly(self, workspace_id: WorkspaceId, kb_id: KnowledgeBaseId, doc_id: DocumentId) -> None:
         """Called by the task adapter after an unexpected error, so the document never stays mid-way."""
@@ -303,6 +330,8 @@ class IndexingService:
             self.progress.clear(doc_id)
         if self.cancels is not None:
             self.cancels.clear_cancel(doc_id)
+        if self.lost_workers is not None:
+            self.lost_workers.forget(doc_id)
 
     def _build(self, job: IndexJob) -> IndexedDocument:
         ids = (job.workspace_id, job.knowledge_base_id, job.document_id)
