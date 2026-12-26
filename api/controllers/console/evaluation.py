@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 
+from controllers.body_limits import UPLOAD_BODY_BYTES
 from controllers.console.admission import AdminDep
 from enums.evaluation import (
     AnswerStatus,
@@ -320,7 +321,12 @@ def list_question_sets(caller: AdminDep, services: ServicesDep) -> list[Question
     return [QuestionSetResponse(**_question_set(s)) for s in services.question_sets.all(caller)]
 
 
-@router.post("/question-sets", response_model=UploadedQuestionSetResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/question-sets",
+    response_model=UploadedQuestionSetResponse,
+    status_code=status.HTTP_201_CREATED,
+    max_body_size=UPLOAD_BODY_BYTES,
+)
 def upload_question_set(
     file: Annotated[UploadFile, File()],
     name: Annotated[str, Form(min_length=1, max_length=MAX_NAME_LENGTH)],

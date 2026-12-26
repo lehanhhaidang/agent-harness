@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from controllers.body_limits import UPLOAD_BODY_BYTES
 from controllers.console.admission import AdminDep
 from domain.workflows.resource_nodes import TableSchema
 from enums.workflows import NodeType
@@ -92,7 +93,7 @@ def forget_workflow_mark(workflow_id: UUID, node: str, caller: AdminDep, service
         services.workflow_resources.store.forget_mark(caller.workspace_id, workflow_id, node)
 
 
-@router.post("/files")
+@router.post("/files", max_body_size=UPLOAD_BODY_BYTES)
 def upload_workflow_file(file: UploadFile, caller: AdminDep, services: ServicesDep) -> FileRef:
     limit = services.files.limits_for(caller).max_file_bytes
     data = file.file.read(limit + 1)

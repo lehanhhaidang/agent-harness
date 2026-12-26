@@ -19,7 +19,7 @@ The main ideas:
 2. In `docker/.env`, set `DB_PASSWORD` and `REDIS_PASSWORD` to strong passwords. Optional values:
    - `HARNESS_SECRET_KEY`: the master key (at least 32 characters) that encrypts saved API keys. If you leave it empty, one is generated on first start and kept in the `harness-storage` volume.
    - `INIT_PASSWORD`: if set, the first-time setup screen asks for it before creating the owner.
-   - `WEB_PORT` (default `3000`) and `API_PORT` (default `5001`).
+   - `WEB_PORT` (default `3000`), the address for people, webhooks, and the server API, and `API_PORT` (default `5001`), which only the server itself can reach unless you set `API_BIND`.
 3. Run `docker compose up -d --build` in `docker/`.
 4. Open the Admin UI at `http://localhost:3000` (or your server's address).
 

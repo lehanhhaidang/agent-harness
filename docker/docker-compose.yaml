@@ -71,7 +71,7 @@ services:
       # Trust X-Forwarded-For only from this compose network (the Admin UI proxy).
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-${HARNESS_NETWORK_SUBNET:-172.30.0.0/24}}
     ports:
-      - "${API_PORT:-5001}:5001"
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-5001}:5001"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=2)"]
       interval: 10s
