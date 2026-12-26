@@ -1,13 +1,18 @@
 # AGENTS.md
 
-Agent Harness, a self-hosted chatbot harness: a service that runs next to another project as a Docker image. It provides an embeddable chat widget (iframe), an Admin UI for configuration, permission-aware RAG, tools with human approval, and evaluation. The design history (component decisions, roadmap, phase plans, behavior specs, decision log) is not published: it lives in the owner's local `notes/design/`, indexed by `notes/PROJECT.md`. When it is available, read the relevant document before changing behavior, and the roadmap to know which phase a task belongs to.
+Agent Harness, a self-hosted chatbot harness: a service that runs next to another project as a Docker image. It provides agents with knowledge and tools, human approval, workflows, a chat widget and other channels, evaluation, and an Admin UI.
+
+What each part does, how it works, and what to know before changing it is in [docs/modules/](docs/modules/README.md). Read the module of the feature you are about to change, above all its section "Before you change it". When a module and the code disagree, trust the code and correct the module.
+
+Current state, plans, and specs of work that is not built are not published: they live in the owner's local `notes/`, starting with `notes/HANDOFF.md`. Read that first when it is available.
 
 Layout:
 
 - `api/`: Python backend (FastAPI + Celery). Follow [api/AGENTS.md](api/AGENTS.md).
 - `web/`: Admin UI and widget (Next.js). Follow [web/AGENTS.md](web/AGENTS.md).
 - `docker/`: compose files and env examples.
-- `docs/`: shared architecture rules.
+- `docs/`: shared architecture rules, and [modules](docs/modules/README.md).
+- `guide/`: the user guide, also the knowledge of the Setup Agent.
 
 Follow the nearest scoped `AGENTS.md` for the files being changed. Explicit user instructions take precedence over this file.
 
@@ -23,8 +28,16 @@ Read:
 
 ## Before each step
 
-- Read the phase plan in `notes/design/phases/` (local only) and research how established platforms handle the topic.
+- Read the module in `docs/modules/`, and research how established platforms handle the topic.
 - Write the step's behavior spec in `notes/design/specs/` (local only, see its README) and get the owner's approval before coding.
+- Update the module, and the user guide when the Admin UI changes, in the same pull request as the feature.
+
+## Research before memory
+
+- Do not rely on what a model remembers about a library, an API, a price, a limit, or how another product works. Look it up first.
+- Look in this order: this repository, the source of the installed version of the library, local clones of reference projects, then the web.
+- Ask the owner before searching the web. Say what you want to look up and why.
+- In a spec, plan, or proposal, name the source of each claim: read in code, read in documentation, tried out, or our own idea. Mark what was not checked.
 
 ## Branches and commits
 
