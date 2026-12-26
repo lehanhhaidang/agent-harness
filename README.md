@@ -142,15 +142,12 @@ Workflows can be called the same way, and offered to MCP clients at `/v1/mcp`. D
 
 ```mermaid
 flowchart LR
-  people["Website · chat page<br>Telegram · Discord · API"] --> api
-  admin["Admin UI"] --> api
-  api["api<br>FastAPI"] <--> redis[("Redis<br>queue and live events")]
-  redis <--> worker["worker<br>agents, workflows, indexing"]
-  api --> pg[("PostgreSQL<br>data, vectors, full text")]
+  people["People and admins"] --> api["API"]
+  api <--> redis[("Redis")]
+  redis <--> worker["Workers"]
+  worker --> out["Models, tools, sandbox"]
+  api --> pg[("PostgreSQL")]
   worker --> pg
-  worker --> models["Model providers"]
-  worker --> tools["Tools, MCP servers,<br>other services"]
-  worker --> sandbox["sandbox<br>model-written Python"]
 ```
 
 - **The API never waits for a model.** A worker runs the agent and streams the answer through Redis, so a client can reconnect and continue where it stopped.
